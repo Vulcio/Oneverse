@@ -50,7 +50,7 @@ try {
 
   await step("My calendar: the date's title leads to its page", async () => {
     await page.goto(`${WEB}/calendar`);
-    await page.locator(`[data-event-id="${sunday.id}"]`).getByTestId("event-date-link").click();
+    await page.locator(`[data-event-id="${sunday.id}"][data-event-date="${date}"]`).getByTestId("event-date-link").click();
     await page.waitForURL(`${WEB}${path}`);
   });
 
@@ -63,7 +63,7 @@ try {
   await step("Oneverse's home: the next date leads to its page there", async () => {
     await page.goto(ONEVERSE);
     await page.getByTestId("home").waitFor();
-    await page.getByTestId("home-dates").locator(`[data-event-id="${sunday.id}"]`).getByTestId("event-date-link").click();
+    await page.getByTestId("home-dates").locator(`[data-event-id="${sunday.id}"][data-event-date="${date}"]`).getByTestId("event-date-link").click();
     await page.waitForURL(`${ONEVERSE}${path}`);
     await page.getByTestId("event-date-title").filter({ hasText: `Sunday ${stamp}` }).waitFor();
     // Its set opens in Songverse.
