@@ -117,7 +117,7 @@ export class SetlistAccessService {
         select: { setlistId: true, eventId: true, date: true, editsSet: true, event: { select: { teamId: true, editsSet: true } } },
       });
       const lineup = rows.length
-        ? await this.prisma.client.teamEventAssignment.findMany({ where: { OR: rows.map((row) => ({ eventId: row.eventId, date: row.date })) }, select: { eventId: true, date: true, userId: true, status: true } })
+        ? await this.prisma.client.teamEventAssignment.findMany({ where: { OR: rows.map((row) => ({ eventId: row.eventId, date: row.date })) }, select: { eventId: true, date: true, userId: true, status: true, partKey: true } })
         : [];
       const out = new Map<string, SetDate[]>();
       for (const row of rows) {

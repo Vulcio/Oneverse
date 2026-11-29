@@ -1,16 +1,23 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, AVAILABILITY_ANSWERS, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange } from "@oneverse/core";
+import { eventDatePath, AVAILABILITY_ANSWERS, peopleOn, peopleShort, teamFull, type EventTeam, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange } from "@oneverse/core";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, partsOf, withGroupsAbove, rehearsalDatesOf, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
 
 const key = (eventId: string, date: string) => `${eventId}|${date}`;
+
+/** A team on a date (TeamEventsService's teamOn), with how many people it has (issue #605): full at its max, short of its min. */
+function withPeople<T extends EventTeam>(team: T | null | undefined, answers: readonly { userId: string; answer: AvailabilityAnswer | null }[], lineup: Parameters<typeof peopleOn>[1]) {
+  if (!team) return null;
+  const on = peopleOn(answers, lineup);
+  return { ...team, on, full: teamFull(team, on), short: peopleShort(team, on) };
+}
 
 /** Counts of a date's answers among the team's members: no answer is counted, never taken as Available. */
 export type AnswerCounts = Record<AvailabilityAnswer | "NONE", number>;
@@ -42,7 +49,7 @@ export class AvailabilityService {
    * counts among its members and how its parts are covered (issue #235,
    * phase 7). Dates come from TeamEventsService.dates().
    */
-  async withAnswers<T extends { eventId: string; date: string; startsAt: string; endsAt: string; parts?: EventPart[]; rehearsalFor?: object | null }>(teamId: string, viewerId: string, isAdmin: boolean, dates: T[]) {
+  async withAnswers<T extends { eventId: string; date: string; startsAt: string; endsAt: string; parts?: EventPart[]; rehearsalFor?: object | null; team?: (EventTeam & { own: object | null }) | null }>(teamId: string, viewerId: string, isAdmin: boolean, dates: T[]) {
     if (dates.length === 0) return [];
     const from = dates.reduce((min, d) => (d.date < min ? d.date : min), dates[0]!.date);
     const to = dates.reduce((max, d) => (d.date > max ? d.date : max), dates[0]!.date);
@@ -56,15 +63,19 @@ export class AvailabilityService {
     const eventRows = await this.prisma.client.teamEvent.findMany({ where: { id: { in: [...new Set(dates.map((d) => d.eventId))] } }, select: { id: true, organizationEventId: true, timeZone: true } });
     const timeZoneOf = new Map(eventRows.map((e) => [e.id, e.timeZone]));
     const viewerAt = viewerUser ? { ...viewerUser, positionIds: viewerMembership?.positionIds ?? [] } : null;
+    // The team's positions, by name (issue #605): those its members wish to play.
+    const positions = await this.prisma.client.teamPosition.findMany({ where: { teamId }, select: { id: true, name: true } });
     // The viewer's teams: the open places (issue #528) they may take.
     // Their groups and those above them (issue #549): whose open places they may take.
     const viewerTeams = await withGroupsAbove(this.prisma.client, (await this.prisma.client.teamMembership.findMany({ where: { userId: viewerId }, select: { teamId: true } })).map((m) => m.teamId));
     const members = isAdmin ? memberRows.map((m) => m.userId) : [viewerId];
     const userIds = members.includes(viewerId) ? members : [...members, viewerId];
-    const [answers, away, lineupRows] = await Promise.all([
+    const [answers, joinedRows, away, lineupRows] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, userId: { in: userIds } },
       }),
+      // Who joined (issue #605), for how many people each date has.
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true } }),
       this.awayOf(userIds, from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) } },
@@ -150,9 +161,11 @@ export class AvailabilityService {
         counts,
         coverage,
         lineup,
-        wishOptions: viewer ? wishOptions(date.parts ?? [], viewer) : [],
+        wishOptions: viewer ? wishOptions(date.parts ?? [], viewer, positions) : [],
         missing: missingRequired(date.parts ?? [], placed),
-        volunteerOptions: coming && !date.rehearsalFor ? volunteerOptions(date.parts ?? [], placed, viewerId, viewerTeams) : [],
+        // Only the places they cover (issue #605); the team's admins name anyone.
+        volunteerOptions: coming && !date.rehearsalFor ? volunteerOptions(date.parts ?? [], placed, viewerId, viewerTeams, viewer ?? undefined) : [],
+        team: withPeople(date.team, joinedRows.filter((one) => one.eventId === date.eventId && dateText(one.date) === date.date), placed),
       };
     });
   }
@@ -174,12 +187,16 @@ export class AvailabilityService {
     }
     // The parts they'd like to play (issue #520): among those they may wish for; none when they can't come.
     const wishes = dto.answer === "UNAVAILABLE" ? [] : dto.wishes === undefined ? undefined : await this.checkedWishes(teamId, event, date, userId, dto.wishes);
+    // Joining a team with all the people it takes (issue #605) is refused, unless they're on it already.
+    if (dto.answer === "AVAILABLE") await refuseWhenFull(this.prisma.client, event, date, userId);
     const data = { answer: dto.answer, note: dto.note === undefined ? undefined : dto.note, answeredByUserId: by, ...(wishes !== undefined && { wishes }) };
     const row = await this.prisma.client.teamEventAnswer.upsert({
       where: { eventId_date_userId: { eventId, date: day(date), userId } },
       create: { eventId, date: day(date), userId, ...data, note: dto.note ?? null },
       update: data,
     });
+    // Can't make it (issue #605): they leave their places that date - those they took themselves go, the others are declined.
+    if (dto.answer === "UNAVAILABLE") await this.leavePlaces(eventId, date, userId);
     if (by) {
       // They're told an admin answered for them (issue #236).
       const [admin, team] = await Promise.all([this.prisma.client.user.findUnique({ where: { id: by }, select: { displayName: true } }), this.prisma.client.team.findUnique({ where: { id: teamId }, select: { name: true } })]);
@@ -189,13 +206,25 @@ export class AvailabilityService {
     return { answer: row.answer, note: row.note, away: false, byAdmin: !!row.answeredByUserId, wishes: row.wishes };
   }
 
-  /** What someone may wish to play on an event's date (issue #520): its parts, else their instruments and roles. */
+  /**
+   * Someone who can't make a date leaves its line-up (issue #605): the
+   * places they took themselves go, those they were given are declined
+   * (their admins see it, as when they decline).
+   */
+  private async leavePlaces(eventId: string, date: string, userId: string): Promise<void> {
+    const where = { eventId, date: day(date), userId };
+    await this.prisma.client.teamEventAssignment.deleteMany({ where: { ...where, assignedByUserId: userId } });
+    await this.prisma.client.teamEventAssignment.updateMany({ where: { ...where, status: { not: "DECLINED" } }, data: { status: "DECLINED", respondedAt: new Date(), swapRequestedAt: null, swapNote: null, swapWidenedAt: null } });
+  }
+
+  /** What someone may wish to play on an event's date (issues #520, #605): its positions, then what they play that it doesn't ask for. */
   private async wishOptionsOf(teamId: string, event: Pick<EventRow, "parts" | "dates" | "organizationEventId">, date: string, userId: string): Promise<EventPart[]> {
-    const [user, membership] = await Promise.all([
+    const [user, membership, positions] = await Promise.all([
       this.prisma.client.user.findUnique({ where: { id: userId }, select: { instruments: true, techRoles: true } }),
       this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } }, select: { positionIds: true } }),
+      this.prisma.client.teamPosition.findMany({ where: { teamId }, select: { id: true, name: true } }),
     ]);
-    return wishOptions(partsOf(event, date), { instruments: user?.instruments ?? [], techRoles: user?.techRoles ?? [], positionIds: membership?.positionIds ?? [] });
+    return wishOptions(partsOf(event, date), { instruments: user?.instruments ?? [], techRoles: user?.techRoles ?? [], positionIds: membership?.positionIds ?? [] }, positions);
   }
 
   private async checkedWishes(teamId: string, event: Pick<EventRow, "parts" | "dates" | "organizationEventId">, date: string, userId: string, wishes: string[]): Promise<string[]> {
@@ -337,8 +366,12 @@ export class AvailabilityService {
       where: { OR: [{ teamId: { in: [...memberTeams] } }, { id: { in: guestOn.map((row) => row.eventId) } }, { rehearsalForId: { in: guestOn.map((row) => row.eventId) } }] },
       include: { ...withDates, team: { select: { name: true, color: true, avatarUrl: true } } },
     });
-    const [answers, away, lineupRows] = await Promise.all([
+    const [answers, joinedRows, positions, away, lineupRows] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({ where: { userId, eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) } } }),
+      // Who joined (issue #605), for how many people each date has.
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true } }),
+      // Their teams' positions, by name (issue #605): what they may wish to play.
+      this.prisma.client.teamPosition.findMany({ where: { teamId: { in: [...memberTeams] } }, select: { id: true, name: true } }),
       this.awayOf([userId], from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) } },
@@ -378,6 +411,7 @@ export class AvailabilityService {
           songCount: row?.setlist?._count.items ?? 0,
           myAnswer: { answer: null, away: false, note: null, byAdmin: false, wishes: [] as string[] },
           parts: [],
+          team: null as ReturnType<typeof withPeople>,
           wishOptions: [] as EventPart[],
           missing: [] as string[],
           volunteerOptions: [] as string[],
@@ -417,12 +451,14 @@ export class AvailabilityService {
             songCount: row?.setlist?._count.items ?? 0,
             myAnswer: { ...effectiveAnswer(mine?.answer ?? null, away.get(userId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [] },
             parts: partsOf(event, date.date),
+            // Its team's leaders and people that date (issue #605), and how many it has.
+            team: withPeople(teamOn(event, date.date), joinedRows.filter((one) => one.eventId === event.id && dateText(one.date) === date.date), dayLineup),
             // What they may say they'd like to play (issue #520).
-            wishOptions: wishOptions(partsOf(event, date.date), { instruments: me?.instruments ?? [], techRoles: me?.techRoles ?? [], positionIds: positionsIn.get(event.teamId) ?? [] }),
+            wishOptions: wishOptions(partsOf(event, date.date), { instruments: me?.instruments ?? [], techRoles: me?.techRoles ?? [], positionIds: positionsIn.get(event.teamId) ?? [] }, positions),
             rehearsalFor: null as RehearsalOf | null,
             // Issue #528: the required parts still to fill, and the open places one may take.
             missing: missingRequired(partsOf(event, date.date), dayLineup),
-            volunteerOptions: date.date >= localDate(new Date(), event.timeZone) ? volunteerOptions(partsOf(event, date.date), dayLineup, userId, reach) : [],
+            volunteerOptions: date.date >= localDate(new Date(), event.timeZone) && me ? volunteerOptions(partsOf(event, date.date), dayLineup, userId, reach, { ...me, positionIds: positionsIn.get(event.teamId) ?? [] }) : [],
             // Who's on which part; one's own place to accept or decline.
             lineup: dayLineup.map((row) => {
                 const part = partsOf(event, date.date).find((one) => partKey(one) === row.partKey);

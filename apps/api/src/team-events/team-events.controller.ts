@@ -7,7 +7,7 @@ import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { TeamAdminGuard } from "../common/guards/team-admin.guard.js";
 import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
+import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { AvailabilityService } from "./availability.service.js";
 import { CalendarFeedService } from "./calendar-feed.service.js";
@@ -186,10 +186,17 @@ export class TeamEventsController {
     return this.events.moveDate(teamId, eventId, dateParam(date), dto.to, user?.id ?? null);
   }
 
+  /** One date's own leaders and people for the team (issue #605, "Change for this date"); null: the event's. */
+  @Put("events/:eventId/dates/:date/team")
+  @UseGuards(TeamAdminGuard)
+  setDateTeam(@Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Body() dto: SetTeamEventDateTeamDto) {
+    return this.events.setDateTeam(teamId, eventId, dateParam(date), dto);
+  }
+
   /**
-   * What a date asks for besides its event's parts (issue #549): the
-   * instruments its music lead wants. The team's admins or the date's music
-   * lead - who may be from another team, on an open place.
+   * What a date asks for besides its event's parts (issues #549, #605): the
+   * instruments and positions its leaders want. The team's admins or the
+   * date's leaders.
    */
   @Put("events/:eventId/dates/:date/asks")
   async setAsks(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Body() dto: SetTeamEventDateAsksDto) {

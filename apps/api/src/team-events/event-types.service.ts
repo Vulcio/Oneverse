@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { EVENT_TYPES_LIMIT, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest } from "@oneverse/core";
+import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { eventResources, RESOURCES_TAKEN, resourcesOnCreate, resourcesOnUpdate, resourcesTaken } from "../locations/resources.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { partsOf, TeamEventsService } from "./team-events.service.js";
+import { storedParts, TeamEventsService } from "./team-events.service.js";
 
 const withCount = { _count: { select: { events: true } }, organization: { select: { name: true } }, rooms: { select: { id: true }, orderBy: { name: "asc" } }, ...RESOURCES_TAKEN } as const;
 
@@ -14,8 +14,8 @@ type TypeRow = Prisma.TeamEventTypeGetPayload<{ include: typeof withCount }>;
 export type EventTypeOwner = { teamId: string } | { organizationId: string };
 
 /**
- * Event types (issue #523): "Service" asks for a Host and a Music leader
- * and gets a set, "Meeting" gets none. A team's admins keep its own; an
+ * Event types (issue #523): "Service" needs the team, led by one of its
+ * members (issue #605), and gets a set; "Meeting" gets none. A team's admins keep its own; an
  * organisation's admins keep types all its groups pick from too (issue
  * #528). A new event picked from one starts as a copy (the web app fills
  * the form), remembering its type, and can ask for more. Changing or
@@ -38,7 +38,9 @@ export class EventTypesService {
       startTime: type.startTime,
       durationMinutes: type.durationMinutes,
       callMinutes: type.callMinutes,
-      parts: partsOf(type),
+      parts: storedParts(type),
+      // The teams it needs (issue #605), with their leaders and people.
+      teams: Array.isArray(type.teams) ? (type.teams as unknown as EventTypeTeam[]) : [],
       withSet: type.withSet,
       editingTeamIds: type.editingTeamIds,
       locationId: type.locationId,
@@ -88,18 +90,35 @@ export class EventTypesService {
     return ids;
   }
 
+  /** The teams a type needs (issue #605): a team's own type, that team ("own"); an organisation's, its groups. Their numbers hold together. */
+  private async checkTeams(owner: EventTypeOwner, teams: EventTypeTeam[] | undefined): Promise<Prisma.InputJsonValue | undefined> {
+    if (teams === undefined) return undefined;
+    for (const team of teams) {
+      const problem = eventTeamProblem(team);
+      if (problem) throw new BadRequestException([`teams: ${problem}`]);
+    }
+    const ids = teams.map((team) => team.teamId);
+    if ("teamId" in owner) {
+      if (ids.some((id) => id !== OWN_TEAM)) throw new BadRequestException([`teams: a team's own type needs only "${OWN_TEAM}"`]);
+    } else if (ids.length > 0 && (await this.prisma.client.team.count({ where: { organizationId: owner.organizationId, id: { in: ids } } })) !== ids.length) {
+      throw new BadRequestException(["teams must be groups of the organisation"]);
+    }
+    return teams.map((team) => ({ teamId: team.teamId, leaders: team.leaders, leadSupervised: team.leadSupervised, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests }));
+  }
+
   private partsOwner = (owner: EventTypeOwner) => ("teamId" in owner ? owner.teamId : owner);
 
   async create(owner: EventTypeOwner, dto: CreateTeamEventTypeRequest) {
     if ((await this.prisma.client.teamEventType.count({ where: owner })) >= EVENT_TYPES_LIMIT) throw new BadRequestException([`At most ${EVENT_TYPES_LIMIT} event types are kept`]);
     const parts = (await this.events.checkParts(dto.parts ?? undefined, this.partsOwner(owner))) ?? [];
+    const teams = (await this.checkTeams(owner, dto.teams ?? undefined)) ?? [];
     const location = dto.locationId ? await eventLocation(this.prisma, owner, dto.locationId) : null;
     const editingTeamIds = (await this.editingTeams(owner, dto.editingTeamIds ?? undefined)) ?? [];
     const rooms = roomsOnCreate(await eventRooms(this.prisma, location?.id ?? null, dto.roomIds ?? undefined));
     const resources = resourcesOnCreate(await eventResources(this.prisma, owner, dto.resources));
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.create({
-        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, withSet: dto.withSet ?? true, editingTeamIds, locationId: location?.id ?? null, rooms, resources },
+        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, editingTeamIds, locationId: location?.id ?? null, rooms, resources },
         include: withCount,
       }),
     );
@@ -108,7 +127,8 @@ export class EventTypesService {
 
   async update(owner: EventTypeOwner, typeId: string, dto: UpdateTeamEventTypeRequest) {
     const before = await this.find(owner, typeId);
-    const parts = await this.events.checkParts(dto.parts, this.partsOwner(owner));
+    const parts = await this.events.checkParts(dto.parts, this.partsOwner(owner), storedParts(before));
+    const teams = await this.checkTeams(owner, dto.teams);
     const location = dto.locationId ? await eventLocation(this.prisma, owner, dto.locationId) : null;
     const editingTeamIds = await this.editingTeams(owner, dto.editingTeamIds);
     const rooms = roomsOnUpdate(await eventRooms(this.prisma, dto.locationId === undefined ? before.locationId : dto.locationId, dto.roomIds ?? undefined, dto.locationId !== undefined && dto.locationId !== before.locationId));
@@ -116,7 +136,7 @@ export class EventTypesService {
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.update({
         where: { id: typeId },
-        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, withSet: dto.withSet, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
+        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
         include: withCount,
       }),
     );

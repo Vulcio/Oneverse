@@ -1,5 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, addDays, asksOpenTo, MUSIC_LEADER, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ONLY_PARTS, INSTRUMENTS, OWN_TEAM, localDate, rehearsalDates, TECH_ROLES, type EventDate, type EventPart, type EventTiming, canMoveDate } from "@oneverse/core";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { eventDatePath, addDays, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ONLY_PARTS, EVENT_ROLES, EVENT_TEAM_DEFAULTS, eventTeamProblem, INSTRUMENTS, LEAD, leadPart, OWN_TEAM, localDate, peopleOn, rehearsalDates, teamFull, teamOnDate, type EventDate, type EventPart, type EventTeam, type EventTiming, canMoveDate } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { NotificationsService, type NotificationInput } from "../notifications/notifications.service.js";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
@@ -9,10 +9,13 @@ import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations
 import { BookingsService } from "../locations/bookings.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import type { CreateTeamEventDto, SetTeamEventDateAsksDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
+import type { CreateTeamEventDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
+
+/** What a group's admins change on an organisation's event, besides its parts (issue #605): their team's leaders and people. */
+const TEAM_FIELDS: readonly string[] = ["leaders", "leadSupervised", "peopleMin", "peopleMax", "required", "takesGuests"];
 
 export type EventRow = Prisma.TeamEventGetPayload<{ include: { dates: { include: { setlist: { select: { id: true; _count: { select: { items: true } } } } } }; rooms: { select: { id: true; name: true } }; resources: { select: { resourceId: true; quantity: true; resource: { select: { name: true } } } }; bookingApprovals: { select: { status: true; room: { select: { name: true } }; resource: { select: { name: true } } } } } }>;
 
@@ -35,15 +38,55 @@ export function changesOf(event: EventRow) {
   return event.dates.map((row) => ({ date: dateText(row.date), cancelled: row.cancelled, startTime: row.startTime, title: row.title }));
 }
 
+/** The positions an event asks of its team (issue #235, phase 7), as stored: without its leading place. */
+export function storedParts(event: { parts: Prisma.JsonValue }): EventPart[] {
+  return Array.isArray(event.parts) ? (event.parts as unknown as EventPart[]) : [];
+}
+
+/** What an event row says of its team (issue #605): its leaders and people. */
+export function eventTeamOf(event: Pick<EventTeam, keyof EventTeam>): EventTeam {
+  return { leaders: event.leaders, leadSupervised: event.leadSupervised, peopleMin: event.peopleMin, peopleMax: event.peopleMax, required: event.required, takesGuests: event.takesGuests };
+}
+
+type DateTeamRow = { date: Date; leaders?: number | null; peopleMin?: number | null; peopleMax?: number | null };
+
+/** The team on one of an event's dates (issue #605): the event's numbers, with the date's own where it changed them (`own`, null when none). */
+export function teamOn(event: Pick<EventTeam, keyof EventTeam> & { dates?: DateTeamRow[] }, date: string) {
+  const row = event.dates?.find((one) => dateText(one.date) === date);
+  const own = row && (row.leaders != null || row.peopleMin != null || row.peopleMax != null) ? { leaders: row.leaders ?? null, peopleMin: row.peopleMin ?? null, peopleMax: row.peopleMax ?? null } : null;
+  return { ...teamOnDate(eventTeamOf(event), row), own };
+}
+
 /**
- * The parts an event needs (issue #235, phase 7), as stored; on a date
- * (issue #549), with what that date asks for besides (withAsks: the
- * instruments its music lead asked for from the set).
+ * The parts an event needs (issue #235, phase 7): its team's leading place
+ * first (issue #605: LEAD, as many as it has leaders - on a date, that
+ * date's number), then its positions; on a date (issue #549), with what that
+ * date asks for besides (withAsks: the instruments its leaders asked for).
+ * A row read without its team (no `teamId` or `leaders`) has no leading place.
  */
-export function partsOf(event: { parts: Prisma.JsonValue; dates?: { date: Date; asks?: Prisma.JsonValue }[] }, date?: string): EventPart[] {
-  const parts = Array.isArray(event.parts) ? (event.parts as unknown as EventPart[]) : [];
+export function partsOf(event: { parts: Prisma.JsonValue; teamId?: string; leaders?: number; required?: boolean; dates?: (DateTeamRow & { asks?: Prisma.JsonValue })[] }, date?: string): EventPart[] {
+  const row = date ? event.dates?.find((one) => dateText(one.date) === date) : undefined;
+  const lead = event.teamId !== undefined && event.leaders !== undefined ? leadPart({ leaders: row?.leaders ?? event.leaders, required: !!event.required }, event.teamId) : null;
+  const parts = lead ? [lead, ...storedParts(event)] : storedParts(event);
   if (!date) return parts;
   return withAsks(parts, asksOn(event, date));
+}
+
+/**
+ * Refused when the team has all the people it takes that date (issue #605,
+ * its max), unless `userId` is one of them already: on its line-up, or
+ * joined (answered Available).
+ */
+export async function refuseWhenFull(client: Prisma.TransactionClient, event: Pick<EventTeam, keyof EventTeam> & { id: string; dates?: DateTeamRow[] }, date: string, userId: string): Promise<void> {
+  const team = teamOn(event, date);
+  if (team.peopleMax === null) return;
+  const where = { eventId: event.id, date: day(date) };
+  const [answers, lineup] = await Promise.all([
+    client.teamEventAnswer.findMany({ where: { ...where, answer: "AVAILABLE" }, select: { userId: true, answer: true } }),
+    client.teamEventAssignment.findMany({ where, select: { userId: true, guestName: true, status: true } }),
+  ]);
+  const already = answers.some((one) => one.userId === userId) || lineup.some((one) => one.userId === userId && one.status !== "DECLINED");
+  if (!already && teamFull(team, peopleOn(answers, lineup))) throw new ConflictException("The team has all the people it takes that date");
 }
 
 /**
@@ -173,7 +216,9 @@ export class TeamEventsService {
       awaitingApproval: awaitingApproval(event.bookingApprovals),
       note: event.note,
       repeat: event.rehearsalForId ? null : (timingOf(event).repeat ?? null),
-      parts: partsOf(event),
+      parts: storedParts(event),
+      // Its team's leaders and people (issue #605).
+      ...eventTeamOf(event),
       rehearsalFor: event.rehearsalForId ? { eventId: event.rehearsalForId, daysBefore: event.daysBefore ?? 0 } : null,
       organizationEventId: event.organizationEventId,
       typeId: event.typeId,
@@ -209,8 +254,10 @@ export class TeamEventsService {
    * and its places open to the group the event is made in (OWN_TEAM) or
    * to named groups of its own.
    */
-  async checkParts(parts: EventPart[] | undefined, owner: string | { organizationId: string }): Promise<Prisma.InputJsonValue | undefined> {
+  async checkParts(parts: EventPart[] | undefined, owner: string | { organizationId: string }, had: readonly EventPart[] = []): Promise<Prisma.InputJsonValue | undefined> {
     if (!parts) return undefined;
+    // A team's leading place is its leaders (issue #605), never a part.
+    if (parts.some((part) => part.part === LEAD)) throw new BadRequestException([`parts: "${LEAD}" is the team's leading place: set leaders instead`]);
     const teamId = typeof owner === "string" ? owner : null;
     // The group's own positions (issue #241): its, not another group's.
     const positionIds = parts.map((part) => part.position).filter((id): id is string => !!id);
@@ -228,10 +275,12 @@ export class TeamEventsService {
     const strangers = positionIds.filter((id) => !positions.has(id) && !groupOf.has(id));
     if (strangers.length > 0) throw new BadRequestException(strangers.map((id) => `parts: "${id}" isn't one of the team's positions`));
     const keys = parts.map((part) => part.part).filter((key): key is string => !!key);
-    const known = new Set<string>([...INSTRUMENTS, ...TECH_ROLES, ...EVENT_ONLY_PARTS]);
+    // The roles events asked for before teams led them (issue #605): kept where the event has them, never added.
+    const kept = new Set(had.map((part) => part.part).filter((key): key is string => !!key && EVENT_ROLES.includes(key)));
+    const known = new Set<string>([...INSTRUMENTS, ...kept]);
     const custom = new Set((await this.prisma.client.customInstrument.findMany({ where: { id: { in: keys.filter((key) => !known.has(key)) } }, select: { id: true } })).map((row) => row.id));
     const unknown = keys.filter((key) => !known.has(key) && !custom.has(key));
-    if (unknown.length > 0) throw new BadRequestException(unknown.map((key) => `parts: "${key}" isn't an instrument or a role`));
+    if (unknown.length > 0) throw new BadRequestException(unknown.map((key) => `parts: "${key}" isn't an instrument`));
     // Open places (issue #528): to the team itself or groups of its organisation, no other.
     const openTo = [...new Set(parts.flatMap((part) => part.openTo ?? []))];
     const mine = (id: string) => (teamId ? id === teamId : id === OWN_TEAM);
@@ -284,6 +333,24 @@ export class TeamEventsService {
     return { ...this.summary(event), planned: (await this.plannedBy([event])).get(event.organizationEventId ?? "") ?? null };
   }
 
+  /**
+   * Its team's leaders and people (issue #605), as given over `base` (an
+   * update's: the event's; left out, it keeps them), checked together.
+   */
+  private teamFields(dto: Partial<{ [K in keyof EventTeam]: EventTeam[K] | null }>, base: EventTeam): EventTeam {
+    const team: EventTeam = {
+      leaders: dto.leaders ?? base.leaders,
+      leadSupervised: dto.leadSupervised ?? base.leadSupervised,
+      peopleMin: dto.peopleMin === undefined ? base.peopleMin : dto.peopleMin,
+      peopleMax: dto.peopleMax === undefined ? base.peopleMax : dto.peopleMax,
+      required: dto.required ?? base.required,
+      takesGuests: dto.takesGuests ?? base.takesGuests,
+    };
+    const problem = eventTeamProblem(team);
+    if (problem) throw new BadRequestException([problem]);
+    return team;
+  }
+
   /** `organizationEventId`: a group's part of an organisation's event (issue #241), made by it. */
   async create(teamId: string, userId: string, dto: CreateTeamEventDto, organizationEventId: string | null = null) {
     if (dto.repeat?.until && dto.repeat.until < dto.date) throw new BadRequestException(["repeat.until must not be before date"]);
@@ -318,6 +385,8 @@ export class TeamEventsService {
           // Left out: a set for a Songverse team, none for a group that only plans (issue #531).
           withSet: dto.withSet ?? (await this.usesSongverse(teamId)),
           editsSet: dto.editsSet ?? true,
+          // Its team (issue #605): a rehearsal's people are its event's.
+          ...(parent ? { leaders: 0, peopleMin: null } : this.teamFields(dto, EVENT_TEAM_DEFAULTS)),
           createdByUserId: userId,
         },
       });
@@ -334,7 +403,7 @@ export class TeamEventsService {
   async update(teamId: string, eventId: string, dto: UpdateTeamEventDto, by: string | null = null, planned = false) {
     const before = await this.find(teamId, eventId);
     // The group's admins choose its parts, its call time and whether it has sets; the rest is the organisation's.
-    if (Object.keys(dto).some((key) => !["parts", "callMinutes", "withSet", "editsSet"].includes(key) && dto[key as keyof UpdateTeamEventDto] !== undefined)) this.notPlanned(before, planned);
+    if (Object.keys(dto).some((key) => !["parts", "callMinutes", "withSet", "editsSet", ...TEAM_FIELDS].includes(key) && dto[key as keyof UpdateTeamEventDto] !== undefined)) this.notPlanned(before, planned);
     const signedUp = await this.signedUp(eventId, localDate(new Date(), before.timeZone));
     const repeat = dto.repeat === undefined ? timingOf(before).repeat : dto.repeat;
     const date = dto.date ?? dateText(before.date);
@@ -360,8 +429,9 @@ export class TeamEventsService {
           note: dto.note,
           repeatEveryWeeks: dto.repeat === undefined ? undefined : (dto.repeat?.everyWeeks ?? null),
           repeatUntil: dto.repeat === undefined ? undefined : dto.repeat?.until ? day(dto.repeat.until) : null,
-          parts: await this.checkParts(dto.parts, teamId),
+          parts: await this.checkParts(dto.parts, teamId, storedParts(before)),
           typeId: await this.checkType(teamId, dto.typeId),
+          ...this.teamFields(dto, eventTeamOf(before)),
           withSet: dto.withSet,
           editsSet: dto.editsSet,
           ...(dto.rehearsalFor === undefined
@@ -527,6 +597,8 @@ export class TeamEventsService {
       // The parts it needs (issue #235, phase 7), with what the date asks for besides (issue #549).
       parts: partsOf(event, date.date),
       asks: asksOn(event, date.date),
+      // Its team's leaders and people that date (issue #605); how many it has is the answers' (AvailabilityService).
+      team: event.rehearsalForId ? null : teamOn(event, date.date),
     };
   }
 
@@ -633,9 +705,10 @@ export class TeamEventsService {
 
   /**
    * What a date asks for besides its event's parts (issue #549): the
-   * instruments its music lead wants that date, open to whoever the event's
-   * Music part is (asksOpenTo). The team's admins and the date's music lead
-   * ask; places on a part no longer asked for go with it.
+   * instruments and positions its leaders want that date, open to the team's
+   * members (issue #605). The team's admins and the date's leaders (its
+   * leading place, not declining) ask; places on a part no longer asked for
+   * go with it.
    */
   async setAsks(teamId: string, eventId: string, date: string, dto: SetTeamEventDateAsksDto, userId: string, isAdmin: boolean) {
     const event = await this.find(teamId, eventId);
@@ -643,13 +716,12 @@ export class TeamEventsService {
     if (!eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
     if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
     if (!isAdmin) {
-      const lead = await this.prisma.client.teamEventAssignment.findFirst({ where: { eventId, date: day(date), partKey: MUSIC_LEADER, userId, status: { not: "DECLINED" } }, select: { id: true } });
-      if (!lead) throw new ForbiddenException("Only the team's admins and the date's music lead ask for the date's instruments");
+      const lead = await this.prisma.client.teamEventAssignment.findFirst({ where: { eventId, date: day(date), partKey: LEAD, userId, status: { not: "DECLINED" } }, select: { id: true } });
+      if (!lead) throw new ForbiddenException("Only the team's admins and the date's leaders ask for the date's positions");
     }
-    const openTo = asksOpenTo(partsOf(event), teamId);
-    // Checked as the team's parts, without the teams they're open to: those are the Music part's.
+    // Checked as the team's parts, open to its members.
     const checked = ((await this.checkParts(dto.parts.map((part) => ({ ...part, openTo: undefined })), teamId)) ?? []) as unknown as EventPart[];
-    const asks = checked.map((part) => ({ ...part, openTo }));
+    const asks = checked.map((part) => ({ ...part, openTo: [teamId] }));
     const before = asksOn(event, date).map((part) => partKey(part));
     await this.prisma.client.teamEventDate.upsert({
       where: { eventId_date: { eventId, date: day(date) } },
@@ -660,6 +732,31 @@ export class TeamEventsService {
     const gone = before.filter((key) => !kept.has(key));
     if (gone.length > 0) await this.prisma.client.teamEventAssignment.deleteMany({ where: { eventId, date: day(date), partKey: { in: gone } } });
     return { parts: asks };
+  }
+
+  /**
+   * One date's own numbers for the team (issue #605, "Change for this
+   * date"): its leaders and the people it needs, null for the event's. By
+   * the team's admins, an organisation's group's too. Fewer leaders than
+   * people on the leading place leaves them on it.
+   */
+  async setDateTeam(teamId: string, eventId: string, date: string, dto: SetTeamEventDateTeamDto) {
+    const event = await this.find(teamId, eventId);
+    if (event.rehearsalForId) throw new BadRequestException(["A rehearsal uses its event's line-up"]);
+    if (!eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
+    if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
+    const row = event.dates.find((one) => dateText(one.date) === date);
+    const data = {
+      leaders: dto.leaders === undefined ? (row?.leaders ?? null) : dto.leaders,
+      peopleMin: dto.peopleMin === undefined ? (row?.peopleMin ?? null) : dto.peopleMin,
+      peopleMax: dto.peopleMax === undefined ? (row?.peopleMax ?? null) : dto.peopleMax,
+    };
+    const problem = eventTeamProblem(teamOnDate(eventTeamOf(event), data));
+    if (problem) throw new BadRequestException([problem]);
+    await this.prisma.client.teamEventDate.upsert({ where: { eventId_date: { eventId, date: day(date) } }, create: { eventId, date: day(date), ...data }, update: data });
+    const fresh = await this.find(teamId, eventId);
+    const [shown] = eventDates(timingOf(fresh), date, date, changesOf(fresh));
+    return this.dateSummary(fresh, shown!, fresh.dates.find((one) => dateText(one.date) === date));
   }
 
   /** A date's set now, however far ahead (someone opening it to plan). */

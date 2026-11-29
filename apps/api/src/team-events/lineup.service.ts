@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, addDays, coversPart, daysBetween, isMembersOnlyPart, placesLeft, type VolunteerRequest, effectiveAnswer, eventDates, eventFallsOn, localDate, partKey, swapCandidates, swapWidensAt, type AssignPartRequest, type EventPart, type NotificationData, type RequestSwapRequest, type RespondAssignmentRequest } from "@oneverse/core";
+import { eventDatePath, addDays, coversPart, LEAD, daysBetween, isMembersOnlyPart, placesLeft, type VolunteerRequest, effectiveAnswer, eventDates, eventFallsOn, localDate, partKey, swapCandidates, swapWidensAt, type AssignPartRequest, type EventPart, type NotificationData, type RequestSwapRequest, type RespondAssignmentRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { changesOf, dateText, day, partsOf, TeamEventsService, timingOf, withDates, withGroupsAbove, type EventRow } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, TeamEventsService, timingOf, withDates, withGroupsAbove, type EventRow } from "./team-events.service.js";
 
 type Client = PrismaService["client"];
 
@@ -84,7 +84,9 @@ export class LineupService {
   }
 
   /** A part as a notification names it: its instrument or role key, else its own name (a team's, or a custom instrument's). */
-  private async partData(event: EventRow, key: string): Promise<Pick<NotificationData, "part" | "partName">> {
+  private async partData(event: EventRow & { team?: { name: string } }, key: string): Promise<Pick<NotificationData, "part" | "partName">> {
+    // A team's leading place (issue #605): by the team's name.
+    if (key === LEAD) return { partName: event.team?.name ?? (await this.prisma.client.team.findUnique({ where: { id: event.teamId }, select: { name: true } }))?.name ?? "" };
     // Its parts, or one a date asks for besides (issue #549).
     const part = [...partsOf(event), ...(event.dates ?? []).flatMap((row) => partsOf({ parts: [], dates: [row] }, dateText(row.date)))].find((one) => partKey(one) === key);
     // One of the group's positions (issue #241): by its name.
@@ -120,7 +122,8 @@ export class LineupService {
     // Someone from the team the place comes from (issue #559: a host from the organisation's Présidence group) needn't be in the team.
     const fromItsTeam = !!dto.userId && !!part.openTo?.length && !!(await this.prisma.client.teamMembership.findFirst({ where: { userId: dto.userId, teamId: { in: part.openTo } }, select: { userId: true } }));
     // Hosting is never a guest's (issue #520): someone of the team or its organisation, with an account.
-    const membersOnly = isMembersOnlyPart(dto.part);
+    // A team that takes guests to lead (issue #605: a guest speaker) takes them on its leading place.
+    const membersOnly = isMembersOnlyPart(dto.part) && !(dto.part === LEAD && event.takesGuests);
     if (membersOnly && !dto.userId) throw new BadRequestException(["Only a member of the team or its organisation can be put on that part"]);
     if (dto.userId) {
       const member = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: dto.userId } } });
@@ -407,14 +410,24 @@ export class LineupService {
     const { mine, reach } = await this.teamsNear(userId);
     if (!part || !part.openTo?.some((id) => reach.has(id))) throw new BadRequestException(["That place isn't open to you"]);
     const member = mine.has(teamId);
-    // A team that has its members' offers confirmed (issue #559): open to them through it, the place waits for an admin.
+    // Only a place they cover (issue #605): a position they have, an instrument they play; the leading place is anyone's in the team.
+    if (part.part !== LEAD) {
+      const [user, membership] = await Promise.all([
+        this.prisma.client.user.findUnique({ where: { id: userId }, select: { instruments: true, techRoles: true } }),
+        this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } }, select: { positionIds: true } }),
+      ]);
+      if (!user || !coversPart({ ...user, positionIds: membership?.positionIds ?? [] }, part)) throw new BadRequestException(["You don't play that part"]);
+    }
+    // Leading waits for an admin when the event says so (issue #605); a position, when the team has its members' offers confirmed (issue #559).
     const through = part.openTo.filter((id) => reach.has(id));
-    const confirm = (await this.prisma.client.team.count({ where: { id: { in: through }, confirmOffers: true } })) > 0;
+    const confirm = part.part === LEAD ? event.leadSupervised : (await this.prisma.client.team.count({ where: { id: { in: through }, confirmOffers: true } })) > 0;
     let row;
     try {
       row = await this.prisma.client.$transaction(async (tx) => {
         const on = await tx.teamEventAssignment.findMany({ where: { eventId, date: day(date), partKey: dto.part }, select: { partKey: true, status: true } });
         if (placesLeft(part, on) === 0) throw new ConflictException("Its places are all taken");
+        // A team with all the people it takes (issue #605): only those on it already take another place.
+        await refuseWhenFull(tx, event, date, userId);
         return tx.teamEventAssignment.create({
           data: { eventId, date: day(date), partKey: dto.part, userId, status: confirm ? "PENDING" : "ACCEPTED", respondedAt: confirm ? null : new Date(), assignedByUserId: userId },
           include: { user: { select: { displayName: true } } },

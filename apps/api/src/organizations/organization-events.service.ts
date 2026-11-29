@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventFallsOn } from "@oneverse/core";
+import { eventFallsOn, type EventTeam } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
@@ -12,7 +12,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
 import { CalendarFeedService } from "../team-events/calendar-feed.service.js";
 import { EventTypesService } from "../team-events/event-types.service.js";
-import { dateText, day, partsOf, TeamEventsService } from "../team-events/team-events.service.js";
+import { dateText, day, eventTeamOf, storedParts, TeamEventsService } from "../team-events/team-events.service.js";
 import type { CreateTeamEventTypeDto, UpdateTeamEventTypeDto } from "../team-events/dto/team-events.dto.js";
 import type { CreateOrganizationEventDto, UpdateOrganizationEventDto } from "./dto/organization-events.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
@@ -24,7 +24,7 @@ const withGroups = {
   rooms: { select: { id: true, name: true }, orderBy: { name: "asc" } },
   ...RESOURCES_TAKEN,
   ...AWAITING_APPROVAL,
-  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
+  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, leaders: true, leadSupervised: true, peopleMin: true, peopleMax: true, required: true, takesGuests: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
 } as const;
 type Row = Prisma.OrganizationEventGetPayload<{ include: typeof withGroups }>;
 
@@ -35,6 +35,11 @@ type Row = Prisma.OrganizationEventGetPayload<{ include: typeof withGroups }>;
  * admins fill its line-up as for any of its events, and its timing follows
  * the organisation's event. Its admins and its host change it.
  */
+/** What a need says of its group (issue #605): its leaders and people, as given (left out: as they are, or the defaults for a new group). */
+function teamOfNeed(need: Partial<EventTeam>): Partial<EventTeam> {
+  return Object.fromEntries((["leaders", "leadSupervised", "peopleMin", "peopleMax", "required", "takesGuests"] as const).filter((field) => need[field] !== undefined).map((field) => [field, need[field]]));
+}
+
 @Injectable()
 export class OrganizationEventsService {
   constructor(
@@ -90,7 +95,7 @@ export class OrganizationEventsService {
       host: event.host,
       // One set per date, for all its groups (issue #578); the groups that edit it.
       withSet: event.withSet,
-      needs: event.teamEvents.map((one) => ({ teamId: one.teamId, teamName: one.team.name, color: one.team.color, avatarUrl: one.team.avatarUrl, teamEventId: one.id, parts: partsOf(one), callMinutes: one.callMinutes, editsSet: one.editsSet })),
+      needs: event.teamEvents.map((one) => ({ teamId: one.teamId, teamName: one.team.name, color: one.team.color, avatarUrl: one.team.avatarUrl, teamEventId: one.id, parts: storedParts(one), ...eventTeamOf(one), callMinutes: one.callMinutes, editsSet: one.editsSet })),
       canManage: role === "ADMIN" || event.hostUserId === viewer.id,
     };
   }
@@ -251,7 +256,7 @@ export class OrganizationEventsService {
     });
     try {
       for (const need of await this.withEditors(dto.needs))
-        await this.events.create(need.teamId, viewer.id, { ...this.timing(event), ...(dto.roomIds?.length ? { roomIds: dto.roomIds } : {}), parts: need.parts, callMinutes: need.callMinutes, withSet: event.withSet, editsSet: need.editsSet }, event.id);
+        await this.events.create(need.teamId, viewer.id, { ...this.timing(event), ...(dto.roomIds?.length ? { roomIds: dto.roomIds } : {}), parts: need.parts, ...teamOfNeed(need), callMinutes: need.callMinutes, withSet: event.withSet, editsSet: need.editsSet }, event.id);
       // Its clashing dates, cancelled for every group.
       await this.cancelDates(event.id, booked.skipped, viewer.id);
     } catch (error) {
@@ -344,12 +349,12 @@ export class OrganizationEventsService {
       }
       const need = needed?.get(part.teamId);
       // A need's call time replaces the group's (none: no call time).
-      const asked = need ? { ...(need.parts ? { parts: need.parts } : {}), callMinutes: need.callMinutes ?? null, editsSet: need.editsSet } : {};
+      const asked = need ? { ...(need.parts ? { parts: need.parts } : {}), ...teamOfNeed(need), callMinutes: need.callMinutes ?? null, editsSet: need.editsSet } : {};
       if (timingChanged || need) await this.events.update(part.teamId, part.id, { ...timing, ...asked, withSet: after.withSet }, viewer.id, true);
     }
     for (const need of needed?.values() ?? []) {
       if (!before.teamEvents.some((part) => part.teamId === need.teamId))
-        await this.events.create(need.teamId, viewer.id, { ...this.timing(after), roomIds: (await this.find(organizationId, eventId)).rooms.map((room) => room.id), parts: need.parts, callMinutes: need.callMinutes, withSet: after.withSet, editsSet: need.editsSet }, eventId);
+        await this.events.create(need.teamId, viewer.id, { ...this.timing(after), roomIds: (await this.find(organizationId, eventId)).rooms.map((room) => room.id), parts: need.parts, ...teamOfNeed(need), callMinutes: need.callMinutes, withSet: after.withSet, editsSet: need.editsSet }, eventId);
     }
     await this.cancelDates(eventId, booked.skipped, viewer.id);
     await this.bookings.tellManagers(booked.requested, viewer.id);
@@ -460,6 +465,8 @@ export class OrganizationEventsService {
             editsSet: date.editsSet,
             dateEditsSet: date.dateEditsSet,
             parts: date.parts,
+            // Its leaders and people that date (issue #605), and how many it has.
+            team: date.team,
             coverage: date.coverage,
             lineup: date.lineup.map((place) => ({ displayName: place.displayName, partKey: place.partKey, status: place.status })),
           });

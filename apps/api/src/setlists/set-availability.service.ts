@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { MUSIC_LEADER, setLeaders, setLeadingKeys, withAsks, type EventPart, type SetAvailability } from "@oneverse/core";
+import { LEAD, setLeaders, setLeadingKeys, withAsks, type EventPart, type SetAvailability } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -10,8 +10,8 @@ import { SetlistAccessService } from "./setlist-access.service.js";
 /**
  * Who can play on the date a set was made for (issue #520): the team's
  * answers, the parts each would like to play, and the date's line-up, for
- * those who can edit the set - the team's admins and the date's host and
- * music leader. Notes stay the admins'.
+ * those who can edit the set - the team's admins and the date's leaders
+ * (issue #605). Notes stay the admins'.
  */
 @Injectable()
 export class SetAvailabilityService {
@@ -29,7 +29,7 @@ export class SetAvailabilityService {
     // group one is an admin of, else in the group that owns the set.
     const rows = await this.prisma.client.teamEventDate.findMany({
       where: { setlistId },
-      select: { eventId: true, date: true, title: true, asks: true, event: { select: { teamId: true, title: true, parts: true } } },
+      select: { eventId: true, date: true, title: true, asks: true, leaders: true, event: { select: { teamId: true, title: true, parts: true, leaders: true, required: true } } },
     });
     const adminOf = rows.length > 1 ? await this.prisma.client.teamMembership.findMany({ where: { userId: user.id, role: "ADMIN", teamId: { in: rows.map((r) => r.event.teamId) } }, select: { teamId: true } }) : [];
     const row = rows.find((r) => adminOf.some((m) => m.teamId === r.event.teamId)) ?? rows.find((r) => r.event.teamId === set.ownerTeamId) ?? rows[0];
@@ -53,15 +53,15 @@ export class SetAvailabilityService {
       date,
       title: row.title || row.event.title,
       // With what the date asks for besides (issue #549).
-      parts: withAsks(partsOf(row.event), asks),
+      parts: withAsks(partsOf({ ...row.event, dates: [row] }, date), []),
       asks,
-      // The team's admins and the date's music lead ask for its instruments.
-      canAsk: isAdmin || places.some((place) => place.userId === user.id && place.partKey === MUSIC_LEADER && place.status !== "DECLINED"),
+      // The team's admins and the date's leaders (issue #605) ask for its positions.
+      canAsk: isAdmin || places.some((place) => place.userId === user.id && place.partKey === LEAD && place.status !== "DECLINED"),
       // Their notes are for the team's admins.
       members: isAdmin ? members : members.map((member) => ({ ...member, note: null })),
       lineup: places,
-      leaders: setLeaders(places, setLeadingKeys(partsOf(row.event))),
-      leadingParts: setLeadingKeys(partsOf(row.event)),
+      leaders: setLeaders(places, setLeadingKeys(partsOf({ ...row.event, dates: [row] }, date))),
+      leadingParts: setLeadingKeys(partsOf({ ...row.event, dates: [row] }, date)),
     };
   }
 }

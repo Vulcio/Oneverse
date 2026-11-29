@@ -1,4 +1,4 @@
-import { AnswerEventDateSchema, AssignPartSchema, VolunteerSchema, CreateAnswerRequestSchema, RequestSwapSchema, RespondAssignmentSchema, CreateAwaySchema, UpdateAwaySchema, MyEventDatesQuerySchema, CreateTeamEventSchema, CreateTeamEventTypeSchema, UpdateTeamEventTypeSchema, TeamEventDatesQuerySchema, UpdateTeamCalendarSchema, UpdateTeamEventDateSchema, MoveEventDateSchema, SetTeamEventDateAsksSchema, UpdateTeamEventSchema } from "@oneverse/core";
+import { AnswerEventDateSchema, AssignPartSchema, VolunteerSchema, CreateAnswerRequestSchema, RequestSwapSchema, RespondAssignmentSchema, CreateAwaySchema, UpdateAwaySchema, MyEventDatesQuerySchema, CreateTeamEventSchema, CreateTeamEventTypeSchema, UpdateTeamEventTypeSchema, TeamEventDatesQuerySchema, UpdateTeamCalendarSchema, UpdateTeamEventDateSchema, MoveEventDateSchema, SetTeamEventDateAsksSchema, SetTeamEventDateTeamSchema, UpdateTeamEventSchema } from "@oneverse/core";
 import { zodDto } from "../../common/zod-validation.js";
 
 export class CreateTeamEventDto extends zodDto(CreateTeamEventSchema) {}
@@ -6,6 +6,7 @@ export class UpdateTeamEventDto extends zodDto(UpdateTeamEventSchema) {}
 export class UpdateTeamEventDateDto extends zodDto(UpdateTeamEventDateSchema) {}
 export class MoveEventDateDto extends zodDto(MoveEventDateSchema) {}
 export class SetTeamEventDateAsksDto extends zodDto(SetTeamEventDateAsksSchema) {}
+export class SetTeamEventDateTeamDto extends zodDto(SetTeamEventDateTeamSchema) {}
 export class TeamEventDatesQueryDto extends zodDto(TeamEventDatesQuerySchema) {}
 export class UpdateTeamCalendarDto extends zodDto(UpdateTeamCalendarSchema) {}
 export class AnswerEventDateDto extends zodDto(AnswerEventDateSchema) {}
