@@ -324,8 +324,8 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
           </ul>
         </CardContent>
       </Card>
-      {/* Beside its members (issue #177): its look and its invite links, for its admins. */}
-      <div className="flex flex-col gap-6">
+      {/* Beside its members (issue #177): its look and its invite links, for its admins; the Teams page's settings button comes here. */}
+      <div id="team-settings" className="flex scroll-mt-20 flex-col gap-6">
 
       {/* Its look (issue #161) and description, in every app (issue #550). */}
       {isAdmin ? (

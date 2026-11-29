@@ -14,7 +14,7 @@ C'est le même compte que celui de Songverse, votre compte Oneverse : Oneverse P
 ## Ce qu'on y trouve
 
 - **Calendrier** : votre calendrier, et celui de chacune de vos organisations et équipes (voir [Calendrier](/fr/plan/#calendrier) plus bas).
-- **Équipes** : toutes vos équipes, y compris celles hors de toute organisation - une sous-équipe sous celle au-dessus, quand vous êtes dans les deux.
+- **Équipes** : toutes vos équipes, sous le nom de leur organisation, puis celles hors de toute organisation, par ordre alphabétique - une sous-équipe sous celle au-dessus, quand vous êtes dans les deux. Chaque ligne dit combien de personnes sont dans l'équipe ; sur une équipe dont vous êtes administrateur, le bouton en forme de roue dentée (**Modifier les réglages**) ouvre sa page à ses réglages.
 - **Organisations** : celles dont vous faites partie, leurs équipes, membres et événements, comme dans Songverse (voir [Organisations](/fr/organizations/)).
 - La page d'une équipe : **Calendrier**, qui ouvre son calendrier là-bas, puis son calendrier, ses membres et leurs postes, et pour ses administrateurs les mêmes outils que dans Songverse - événements, réponses demandées, équipe du jour, liens d'invitation.
 

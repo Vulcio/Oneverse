@@ -3154,6 +3154,8 @@ const fr: typeof en = {
     newSubTeam: "Nouvelle sous-équipe",
     pageTitle: "Équipes",
     standalone: "Équipes",
+    editSettings: "Modifier les réglages",
+    editSettingsOf: "Modifier les réglages de {{name}}",
     noOrganization: "Hors organisation",
     manageInOneverse: "Gérer dans Oneverse",
     noRolesYet: "N'a pas encore dit ce qu'il ou elle joue ou fait",

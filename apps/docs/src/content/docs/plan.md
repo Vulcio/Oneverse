@@ -14,7 +14,7 @@ It's the same account as Songverse's, your Oneverse account: Oneverse Plan sends
 ## What's there
 
 - **Calendar**: your calendar, and each of your organisations' and teams' (see [Calendar](/plan/#calendar) below).
-- **Teams**: every team you're in, those in no organisation too - a sub-team under the one above it, when you're in both.
+- **Teams**: every team you're in, under its organisation's name, then those in no organisation, in alphabetical order - a sub-team under the one above it, when you're in both. Each row says how many people are in the team; on a team you're an admin of, the gear button (**Edit settings**) opens its page at its settings.
 - **Organisations**: the ones you're in, their teams, members and events, as in Songverse (see [Organisations](/organizations/)).
 - A team's page: **Calendar**, which opens its calendar there, then its calendar, members and positions, and for its admins the same tools as in Songverse - events, answers asked for, the line-up, invite links.
 

@@ -1665,6 +1665,8 @@ export interface TeamSummary {
   usesSongverse?: boolean;
   /** The group it's under, in its organisation. */
   parentId?: string | null;
+  /** How many people are in it: in the list of one's teams (`listTeams`) only. */
+  memberCount?: number;
 }
 
 /** A group's own position (issue #241): "Greeter", "Coffee". */
