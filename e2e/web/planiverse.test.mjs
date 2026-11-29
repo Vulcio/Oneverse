@@ -101,7 +101,7 @@ try {
     const inOrg = page.getByTestId(`teams-organization-${org.id}`);
     await inOrg.getByText(`Planiverse org ${stamp}`).waitFor();
     await inOrg.getByTestId("teams-row").filter({ hasText: `Parking ${stamp}` }).waitFor();
-    const names = await inOrg.getByTestId("teams-row").locator(".font-medium").allTextContents();
+    const names = await inOrg.getByTestId("teams-row-name").allTextContents();
     if (names.join("|") !== [`Music ${stamp}`, `Welcome ${stamp}`, `Parking ${stamp}`].join("|")) throw new Error(`not A to Z, a sub-group under its group: ${names.join(", ")}`);
     if (await inOrg.getByText(/part of/i).count()) throw new Error("the organisation repeated on each row");
     const welcomeRow = inOrg.getByTestId("teams-row").filter({ hasText: `Welcome ${stamp}` });

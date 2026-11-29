@@ -68,7 +68,7 @@ function TeamsPart({ title, teams, testId }: { title: string | null; teams: Team
                 <span className="flex min-w-0 items-center gap-3">
                   <EntityAvatar name={team.name} color={team.color} avatarUrl={team.avatarUrl} size={36} />
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{team.name}</span>
+                    <span className="block truncate font-medium" data-testid="teams-row-name">{team.name}</span>
                     {team.description ? <span className="block truncate text-xs text-muted-foreground">{team.description}</span> : null}
                   </span>
                 </span>
