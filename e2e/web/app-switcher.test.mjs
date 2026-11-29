@@ -31,6 +31,17 @@ const role = await api(admin, "POST", "/admin/roles", { name: `Switch screens ${
 await api(admin, "PUT", `/admin/users/${desk.id}/roles`, { roleIds: [role.id, "role_audio_uploads"] });
 
 const appsOf = async (who) => (await api(who, "GET", "/users/me/apps")).map((link) => link.app).join(",");
+// The button is in the server's page: a press before the page has come alive does nothing, so press again.
+async function openSwitcher() {
+  for (let tries = 0; ; tries++) {
+    await page.getByTestId("app-switcher").click();
+    try {
+      return await page.getByTestId("app-switcher-menu").waitFor({ timeout: 1000 });
+    } catch (error) {
+      if (tries >= 10) throw error;
+    }
+  }
+}
 const menuHref = (app) => page.getByTestId(`app-switcher-${app}`).getAttribute("href");
 
 const browser = await chromium.launch();
@@ -88,7 +99,7 @@ try {
   await step("the home's switcher: Oneverse marked, the others at their homes", async () => {
     await page.goto(ONEVERSE);
     await page.getByTestId("home").waitFor();
-    await page.getByTestId("app-switcher").click();
+    await openSwitcher();
     check("Oneverse is the current one", (await page.getByTestId("app-switcher-oneverse").getAttribute("aria-current")) === "page");
     check("Plan's calendar", (await menuHref("plan")) === `${PLANIVERSE}/calendar`, await menuHref("plan"));
     check("Songverse", (await menuHref("songverse")) === WEB, await menuHref("songverse"));
@@ -105,7 +116,7 @@ try {
     });
     await page.goto(`${WEB}/library`);
     await page.getByTestId("app-switcher").waitFor({ timeout: 10000 });
-    await page.getByTestId("app-switcher").click();
+    await openSwitcher();
     await page.getByTestId("app-switcher-loading").waitFor();
     release();
     await page.getByTestId("app-switcher-plan").waitFor();
