@@ -1,4 +1,4 @@
-import { addDays, bookingClashes, type BookingRefusal, wherePlace, coversPart, EVENT_ROLES, fillingGroups, INSTRUMENTS, leadsSet, partsForTeam, localDate, partKey, type CustomInstrument, type EventPart, type MemberEventAnswer, type TeamAnswerRequest, type TeamEvent, type TeamEventDateSummary, type TeamEventType, type TeamPosition } from "@oneverse/core";
+import { addDays, bookingClashes, type BookingRefusal, wherePlace, coversPart, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, INSTRUMENTS, OWN_TEAM, partsForTeam, localDate, partKey, type CustomInstrument, type EventPart, type MemberEventAnswer, type TeamAnswerRequest, type TeamEvent, type TeamEventDateSummary, type TeamEventType, type TeamPosition } from "@oneverse/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Ban, Building2, CalendarArrowUp, CalendarClock, CalendarDays, CalendarPlus, CircleCheck, ExternalLink, Shapes, MapPin, MessageCircleQuestion, MoreHorizontal, Pencil, Repeat, RotateCcw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { EventAnswer } from "./event-answer";
-import { EditsSetField, EventTypesDialog, WithSetField } from "./event-types";
+import { EventTypesDialog, WithSetField } from "./event-types";
+import { TeamAnswerLines } from "./team-answer";
+import { eventTeamBody, EventTeamsSection, newTeamOnEvent, peopleText, Stepper, teamPartBody, type TeamOnEvent } from "./event-teams";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -77,6 +79,7 @@ export function TeamCalendar({
   // Not the team itself: on its own calendar, "Music" is plainly its.
   const otherGroups = openToTeams.filter((one) => one.id !== teamId);
   const partLabel = usePartLabel(customInstruments, otherGroups);
+  const teamName = openToTeams.find((one) => one.id === teamId)?.name ?? "";
   // A date's set, where the app has sets (every group's, issue #531); made only where they're kept.
   const setHref = sets ? sets.href : null;
   const makesSets = Boolean(setHref && sets?.canMake);
@@ -150,7 +153,6 @@ export function TeamCalendar({
     });
 
   // The team's own part names used before: its events' and its types'.
-  const teamNames = [...new Set([...events, ...types].flatMap((one) => one.parts.filter((part) => !part.part && !part.position && part.name).map((part) => part.name!)))];
   const dayFormat = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short" });
   const timeFormat = (zone: string) => new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: zone });
 
@@ -313,6 +315,10 @@ export function TeamCalendar({
                     {/* Whether you can play (issue #235); for the admins, how everyone answered. */}
                     {!date.cancelled && !rehearsal ? (
                       <div className="mt-1 flex flex-wrap items-center gap-2">
+                        {/* Lead, Join, If needed, Can't (issue #605). */}
+                        {date.team ? (
+                          <TeamAnswerLines dates={[{ ...date, teamId, teamName: teamName, teamColor: null, teamAvatarUrl: null }]} partLabel={partLabel} act={act} />
+                        ) : (
                         <EventAnswer
                           value={date.myAnswer}
                           label={t("teamCalendar.yourAnswer")}
@@ -321,6 +327,7 @@ export function TeamCalendar({
                           partLabel={partLabel}
                           onClear={() => act(() => api.clearTeamEventDateAnswer(teamId, date.eventId, date.date))}
                         />
+                        )}
                         {date.counts ? <AnswerCounts counts={date.counts} onOpen={() => setAnswersOf(date)} /> : null}
                         {isAdmin && date.parts.length > 0 ? (
                           <Button variant="outline" size="sm" className="h-7" onClick={() => setLineupOf({ eventId: date.eventId, date: date.date })} data-testid="calendar-lineup">
@@ -331,7 +338,7 @@ export function TeamCalendar({
                       </div>
                     ) : null}
                     {!date.cancelled && !rehearsal ? (
-                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.volunteerOptions} onChanged={() => act(async () => {})} />
+                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team ? [] : date.volunteerOptions} onChanged={() => act(async () => {})} />
                     ) : null}
                   </div>
                   {!date.cancelled && date.setlistId && setHref ? (
@@ -460,6 +467,7 @@ export function TeamCalendar({
             title={`${open.title}, ${dayFormat.format(new Date(`${open.date}T12:00:00Z`))}`}
             parts={open.parts}
             lineup={open.lineup}
+            takesGuests={!!open.team?.takesGuests}
             partLabel={partLabel}
             onChanged={load}
             onClose={() => setLineupOf(null)}
@@ -482,7 +490,6 @@ export function TeamCalendar({
           owner={{ teamId }}
           types={types}
           makesSets={!!setHref}
-          teamNames={teamNames}
           positions={positions}
           customInstruments={customInstruments}
           partLabel={partLabel}
@@ -508,9 +515,10 @@ export function TeamCalendar({
           title={dayFormat.format(new Date(`${editingDate.date}T12:00:00Z`))}
           series={events.find((one) => one.id === editingDate.eventId) ?? null}
           onClose={() => setEditingDate(null)}
-          onSave={(body) =>
+          onSave={(body, team) =>
             act(async () => {
               await api.updateTeamEventDate(teamId, editingDate.eventId, editingDate.date, body);
+              if (team) await api.setTeamEventDateTeam(teamId, editingDate.eventId, editingDate.date, team);
               setEditingDate(null);
             })
           }
@@ -528,7 +536,6 @@ export function TeamCalendar({
           teamEvents={events}
           types={types}
           makesSets={!!setHref}
-          teamNames={teamNames}
           positions={positions}
           customInstruments={customInstruments}
           partLabel={partLabel}
@@ -720,16 +727,29 @@ function DateDialog({
   title: string;
   series: TeamEvent | null;
   onClose: () => void;
-  onSave: (body: { title: string | null; startTime: string | null }) => Promise<void>;
+  onSave: (body: { title: string | null; startTime: string | null }, team: DateTeamNumbers | null) => Promise<void>;
   onEditSeries: (series: TeamEvent) => void;
 }) {
   const { t } = useTranslation();
   const [ownTitle, setOwnTitle] = useState(date.title);
   const [start, setStart] = useState(date.startTime);
+  // The team's own numbers this date (issue #605, "Change for this date"); the event's shown beside them.
+  const shown = date.team ?? null;
+  const [leaders, setLeaders] = useState<number | null>(shown?.leaders ?? null);
+  const [peopleMin, setPeopleMin] = useState<number | null>(shown?.peopleMin ?? null);
+  const [peopleMax, setPeopleMax] = useState<number | null>(shown?.peopleMax ?? null);
+  const eventTeam = series && series.leaders !== undefined ? { leaders: series.leaders, peopleMin: series.peopleMin ?? null, peopleMax: series.peopleMax ?? null } : null;
   const [busy, setBusy] = useState(false);
-  const save = (body: { title: string | null; startTime: string | null }) => {
+  const teamNumbers = (): DateTeamNumbers | null => {
+    if (!shown || !eventTeam) return null;
+    // The event's own values aren't kept as the date's.
+    const own = { leaders: leaders === eventTeam.leaders ? null : leaders, peopleMin: peopleMin === eventTeam.peopleMin ? null : peopleMin, peopleMax: peopleMax === eventTeam.peopleMax ? null : peopleMax };
+    const before = shown.own ?? { leaders: null, peopleMin: null, peopleMax: null };
+    return own.leaders === before.leaders && own.peopleMin === before.peopleMin && own.peopleMax === before.peopleMax ? null : own;
+  };
+  const save = (body: { title: string | null; startTime: string | null }, team: DateTeamNumbers | null = teamNumbers()) => {
     setBusy(true);
-    void onSave(body).finally(() => setBusy(false));
+    void onSave(body, team).finally(() => setBusy(false));
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -755,6 +775,25 @@ function DateDialog({
             <Label htmlFor="date-start">{t("teamCalendar.dateOwnStart")}</Label>
             <Input id="date-start" type="time" value={start} required onChange={(e) => setStart(e.target.value)} data-testid="date-start" />
           </div>
+          {/* Its team this date (issue #605): leaders and people, the event's beside them. */}
+          {shown && eventTeam ? (
+            <fieldset className="flex flex-col gap-2 rounded-md border p-3" data-testid="date-team">
+              <legend className="px-1 text-sm font-medium">{t("eventTeams.forThisDate")}</legend>
+              <div className="grid grid-cols-[6rem_1fr] items-center gap-x-3 gap-y-2">
+                <span className="text-sm text-muted-foreground">{t("eventTeams.leaders")}</span>
+                <Stepper value={leaders} min={0} max={EVENT_LEADERS_MAX} label={t("eventTeams.leaders")} onChange={(value) => setLeaders(value ?? 0)} testId="date-team-leaders" />
+                <span className="text-sm text-muted-foreground">{t("eventTeams.people")}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Stepper value={peopleMin} min={leaders ?? 0} max={peopleMax ?? EVENT_PEOPLE_MAX} label={t("eventTeams.peopleMin")} empty onChange={setPeopleMin} testId="date-team-people-min" />
+                  <span className="text-sm text-muted-foreground">{t("eventTeams.to")}</span>
+                  <Stepper value={peopleMax} min={Math.max(leaders ?? 0, peopleMin ?? 0, 1)} max={EVENT_PEOPLE_MAX} label={t("eventTeams.peopleMax")} empty onChange={setPeopleMax} testId="date-team-people-max" />
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground" data-testid="date-team-event">
+                {t("eventTeams.eventValues", { leaders: eventTeam.leaders === 0 ? t("eventTeams.noLeaders") : t("eventTeams.leadersCount", { count: eventTeam.leaders }), people: peopleText(eventTeam, t) || "—" })}
+              </p>
+            </fieldset>
+          ) : null}
         </form>
         <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-2">
@@ -764,8 +803,8 @@ function DateDialog({
                 {t("teamCalendar.editSeries")}
               </Button>
             ) : null}
-            {date.changed ? (
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => save({ title: null, startTime: null })} data-testid="date-reset">
+            {date.changed || shown?.own ? (
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => save({ title: null, startTime: null }, shown?.own ? { leaders: null, peopleMin: null, peopleMax: null } : null)} data-testid="date-reset">
                 <RotateCcw />
                 {t("teamCalendar.dateBackToSeries")}
               </Button>
@@ -784,6 +823,9 @@ function DateDialog({
     </Dialog>
   );
 }
+
+/** A date's own leaders and people for its team (issue #605); null: the event's. */
+type DateTeamNumbers = { leaders: number | null; peopleMin: number | null; peopleMax: number | null };
 
 /** The team's "Create sets ahead", in weeks (1 to 52). */
 function SetsAhead({ teamId, onSaved }: { teamId: string; onSaved: () => Promise<void> }) {
@@ -844,7 +886,6 @@ function EventDialog({
   teamEvents,
   types,
   makesSets,
-  teamNames,
   positions,
   customInstruments,
   partLabel,
@@ -863,7 +904,6 @@ function EventDialog({
   types: TeamEventType[];
   /** The app has sets: whether the event's dates get one is asked. */
   makesSets: boolean;
-  teamNames: string[];
   positions: readonly TeamPosition[];
   customInstruments: readonly CustomInstrument[];
   partLabel: (part: EventPart) => string;
@@ -876,7 +916,10 @@ function EventDialog({
   // Asked to become the organisation's (issue #549): waiting for its admins.
   const transferAsked = !!event?.transferRequestedAt;
   const { t } = useTranslation();
-  const [parts, setParts] = useState<EventPart[]>(event?.parts ?? []);
+  // Its team (issue #605): its leaders and people, the positions asked of it, its call time, whether it edits the sets.
+  const [team, setTeam] = useState<TeamOnEvent>(
+    newTeamOnEvent(teamId, event ? { ...(event.leaders !== undefined && { leaders: event.leaders, leadSupervised: !!event.leadSupervised, peopleMin: event.peopleMin ?? null, peopleMax: event.peopleMax ?? null, required: !!event.required, takesGuests: !!event.takesGuests }), parts: event.parts, call: event.callMinutes ? String(event.callMinutes) : "", editsSet: event.editsSet ?? true } : null),
+  );
   const planned = event?.planned ?? null;
   // A rehearsal tied to another event (issue #235, phase 7): which, and how many days before.
   const [rehearsalOf, setRehearsalOf] = useState(event?.rehearsalFor?.eventId ?? "");
@@ -906,7 +949,6 @@ function EventDialog({
   const [typeId, setTypeId] = useState(event?.typeId ?? "");
   const [withSet, setWithSet] = useState(event?.withSet ?? setsByDefault);
   // Whether its people on a date's line-up edit the date's set (issue #578).
-  const [editsSet, setEditsSet] = useState(event?.editsSet ?? true);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -922,8 +964,9 @@ function EventDialog({
     if (type.startTime) setStartTime(type.startTime);
     if (type.durationMinutes) setDuration(String(type.durationMinutes));
     setCall(type.callMinutes ? String(type.callMinutes) : "");
-    // Its roles open to the groups that fill them (issue #549), unless the type says who.
-    setParts(withFillingGroups(partsForTeam(type.parts, teamId), openToTeams));
+    // Its team's numbers and positions (issue #605), as the type has them.
+    const own = type.teams?.find((one) => one.teamId === OWN_TEAM);
+    setTeam(newTeamOnEvent(teamId, { ...(own ? eventTeamBody(own) : {}), parts: partsForTeam(type.parts, teamId), call: type.callMinutes ? String(type.callMinutes) : "", editsSet: team.editsSet }));
     setWithSet(type.withSet);
     if (type.resources?.length) setResourceUses(resourceChoices(type.resources));
     // Where its events usually are (issue #559).
@@ -941,6 +984,8 @@ function EventDialog({
     setError(null);
     setClashes(null);
     const repeat = everyWeeks ? { everyWeeks: Number(everyWeeks), until: until || null } : null;
+    const teamCall = team.call ? Number(team.call) : null;
+    const parts = team.parts.map((part) => teamPartBody(part, teamId));
     const body = parentEvent
       ? {
           title,
@@ -961,7 +1006,7 @@ function EventDialog({
           date,
           startTime,
           durationMinutes: Number(duration),
-          callMinutes: call ? Number(call) : null,
+          callMinutes: teamCall,
           timeZone,
           place: place || null,
           locationId: locationId || null,
@@ -969,15 +1014,16 @@ function EventDialog({
           resources: resourceUses,
           note: note || null,
           repeat,
-          parts: parts.map(partBody),
+          parts,
+          ...eventTeamBody(team),
           typeId: typeId || null,
           withSet,
-          editsSet,
+          editsSet: team.editsSet,
           ...(event?.rehearsalFor ? { rehearsalFor: null } : {}),
         };
     try {
       const booking = skipClashes ? { skipClashes: true } : {};
-      if (event && planned) await api.updateTeamEvent(teamId, event.id, { parts: parts.map(partBody), callMinutes: call ? Number(call) : null });
+      if (event && planned) await api.updateTeamEvent(teamId, event.id, { parts, ...eventTeamBody(team), callMinutes: teamCall });
       else if (event) await api.updateTeamEvent(teamId, event.id, { ...body, ...booking });
       else await api.createTeamEvent(teamId, { ...body, ...booking, typeId: typeId || undefined });
       await onSaved();
@@ -1111,15 +1157,29 @@ function EventDialog({
           </div>
           </>
           )}
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <Label htmlFor="event-call">{t("teamCalendar.callMinutes")}</Label>
-            <Input id="event-call" type="number" min={1} max={480} value={call} placeholder="—" onChange={(e) => setCall(e.target.value)} data-testid="event-call" />
-            <p className="text-xs text-muted-foreground">{t("teamCalendar.callMinutesHint")}</p>
-          </div>
+          {/* A rehearsal's call time; an event's is its team's (issue #605). */}
+          {parentEvent ? (
+            <div className="col-span-2 flex flex-col gap-1.5">
+              <Label htmlFor="event-call">{t("teamCalendar.callMinutes")}</Label>
+              <Input id="event-call" type="number" min={1} max={480} value={call} placeholder="—" onChange={(e) => setCall(e.target.value)} data-testid="event-call" />
+              <p className="text-xs text-muted-foreground">{t("teamCalendar.callMinutesHint")}</p>
+            </div>
+          ) : null}
           {/* An organisation's event has one set per date, chosen there with who edits it (issue #578). */}
           {makesSets && !parentEvent && !planned ? <WithSetField id="event-with-set" checked={withSet} onChange={setWithSet} /> : null}
-          {makesSets && !parentEvent && !planned && withSet ? <EditsSetField id="event-edits-set" checked={editsSet} onChange={setEditsSet} /> : null}
-          {parentEvent ? null : <PartsEditor parts={parts} onChange={setParts} teamNames={teamNames} positions={positions} customInstruments={customInstruments} partLabel={partLabel} openToTeams={openToTeams} />}
+          {/* Its team (issue #605): one line, opened - its leaders, people, positions and options. */}
+          {parentEvent ? null : (
+            <EventTeamsSection
+              teams={[team]}
+              onChange={([one]) => one && setTeam(one)}
+              infoOf={() => ({ id: teamId, name: openToTeams.find((one) => one.id === teamId)?.name ?? "", positions, usesSongverse: setsByDefault })}
+              removable={false}
+              showEditsSet={makesSets && withSet && !planned}
+              customInstruments={customInstruments}
+              partLabel={partLabel}
+              hint={t("eventTeams.ownHint")}
+            />
+          )}
         </form>
         {/* Its rooms and resources whose booking waits for a manager's approval (issue #565). */}
         {event?.awaitingApproval?.length ? (
@@ -1271,15 +1331,13 @@ function AskDialog({ teamId, onClose, onAsked }: { teamId: string; onClose: () =
 }
 
 /**
- * The parts an event needs (issue #235, phase 7), each with how many:
- * picked from the instruments, an admin's added instruments and the roles
- * people list on their dashboard, the team's own names used before, or a
- * new name.
+ * Parts with how many of each (issue #235, phase 7): what a date asks for
+ * besides its event's (issue #549) - instruments, an admin's added
+ * instruments, the team's positions and names used before, or a new name.
  */
 export function PartsEditor({
   parts,
   onChange,
-  teamNames,
   positions,
   customInstruments,
   partLabel,
@@ -1288,7 +1346,6 @@ export function PartsEditor({
 }: {
   parts: EventPart[];
   onChange: (parts: EventPart[]) => void;
-  teamNames: string[];
   positions: readonly TeamPosition[];
   customInstruments: readonly CustomInstrument[];
   partLabel: (part: EventPart) => string;
@@ -1307,13 +1364,10 @@ export function PartsEditor({
   const taken = new Set(parts.map((part) => partKey(part)));
   const add = (part: EventPart) => {
     if (taken.has(partKey(part))) return;
-    // A role open to the groups that fill it (issue #549): "Music · Worship".
-    const [filled] = withFillingGroups([part], openToTeams);
-    onChange([...parts, filled!]);
+    onChange([...parts, part]);
   };
   const choices = (keys: readonly string[]) => keys.filter((key) => !taken.has(key)).map((key) => ({ key, label: partLabel({ part: key, count: 1 }) }));
   const instrumentChoices = instruments ? [...choices(INSTRUMENTS), ...choices(customInstruments.map((instrument) => instrument.id))] : [];
-  const names = teamNames.filter((name) => !taken.has(partKey({ name, count: 1 })));
 
   return (
     <div className="col-span-2 flex flex-col gap-2" data-testid="event-parts">
@@ -1349,12 +1403,6 @@ export function PartsEditor({
                   <input type="checkbox" className="size-3.5" checked={!!part.required} onChange={(e) => change(index, { required: e.target.checked || undefined })} data-testid="event-part-required" />
                   {t("teamCalendar.partRequired")}
                 </label>
-                {!instruments ? (
-                  <label className="flex items-center gap-1.5">
-                    <input type="checkbox" className="size-3.5" checked={leadsSet(part)} onChange={(e) => change(index, { leadsSet: e.target.checked })} data-testid="event-part-leads-set" />
-                    {t("teamCalendar.partLeadsSet")}
-                  </label>
-                ) : null}
                 {/* Issue #559: a position comes from a team - its members offer, and are on at once. None: the admins choose who. */}
                 {openToTeams.length > 0 && !instruments ? (
                   <label className="flex items-center gap-1.5">
@@ -1397,16 +1445,6 @@ export function PartsEditor({
           data-testid="event-part-add"
         >
           <option value="">{t("teamCalendar.addPart")}</option>
-          {/* The roles people list on their dashboard (issue #549), or a name of the event's own; each from a team (issue #559). */}
-          {!instruments && choices(EVENT_ROLES).length > 0 ? (
-            <optgroup label={t("teamCalendar.partRoles")}>
-              {choices(EVENT_ROLES).map((choice) => (
-                <option key={choice.key} value={choice.key}>
-                  {choice.label}
-                </option>
-              ))}
-            </optgroup>
-          ) : null}
           {/* The group's own positions (issue #241). */}
           {positions.some((one) => !taken.has(`position:${one.id}`)) ? (
             <optgroup label={t("teamCalendar.partPositions")}>
@@ -1424,15 +1462,6 @@ export function PartsEditor({
               {instrumentChoices.map((choice) => (
                 <option key={choice.key} value={choice.key}>
                   {choice.label}
-                </option>
-              ))}
-            </optgroup>
-          ) : null}
-          {names.length > 0 ? (
-            <optgroup label={t("teamCalendar.partTeamNames")}>
-              {names.map((name) => (
-                <option key={name} value={`name:${name}`}>
-                  {name}
                 </option>
               ))}
             </optgroup>
@@ -1474,24 +1503,12 @@ export function PartsEditor({
   );
 }
 
-/** A team a part may be open to (issue #528), and the roles it fills (issue #549). */
-export type OpenToTeam = { id: string; name: string; fills?: string[] };
-
-/**
- * Parts open to the groups that fill them (issue #549): a role with no
- * teams of its own goes to those - "Music" to Worship. Others as they are.
- */
-export function withFillingGroups(parts: EventPart[], groups: readonly OpenToTeam[]): EventPart[] {
-  return parts.map((part) => {
-    if (part.openTo?.length || !part.part) return part;
-    const filling = fillingGroups(part.part, groups);
-    return filling.length > 0 ? { ...part, openTo: filling } : part;
-  });
-}
+/** A team a part may be open to (issue #528). */
+export type OpenToTeam = { id: string; name: string };
 
 /**
  * The teams a part's places may be open to (issue #528): the team itself,
- * then the other groups of its organisation, each with the roles it fills.
+ * then the other groups of its organisation.
  */
 export function useOpenToTeams(teamId: string | null): OpenToTeam[] {
   const { api } = usePlanning();
@@ -1502,8 +1519,7 @@ export function useOpenToTeams(teamId: string | null): OpenToTeam[] {
     void (async () => {
       const team = await api.getTeam(teamId);
       const others = team.organization ? (await api.getOrganization(team.organization.id).catch(() => null))?.teams ?? [] : [];
-      const own = others.find((one) => one.id === team.id);
-      if (live) setTeams([{ id: team.id, name: team.name, fills: own?.fills ?? [] }, ...others.filter((one) => one.id !== team.id).map((one) => ({ id: one.id, name: one.name, fills: one.fills ?? [] }))]);
+      if (live) setTeams([{ id: team.id, name: team.name }, ...others.filter((one) => one.id !== team.id).map((one) => ({ id: one.id, name: one.name }))]);
     })().catch(() => {});
     return () => {
       live = false;

@@ -1,4 +1,4 @@
-import { INSTRUMENTS, TECH_ROLES, type CustomInstrument, type TechRoleValue, type UserProfile } from "@oneverse/core";
+import { INSTRUMENTS, type CustomInstrument, type UserProfile } from "@oneverse/core";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,7 +29,6 @@ export function ProfilePrompt() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [custom, setCustom] = useState<CustomInstrument[]>([]);
   const [instruments, setInstruments] = useState<string[]>([]);
-  const [techRoles, setTechRoles] = useState<TechRoleValue[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +58,7 @@ export function ProfilePrompt() {
     setBusy(true);
     setError(null);
     try {
-      await apiClient.updateMe({ instruments, techRoles });
+      await apiClient.updateMe({ instruments });
       setOpen(false);
       await router.invalidate();
     } catch (err) {
@@ -92,14 +91,6 @@ export function ProfilePrompt() {
             onToggle={(instrument) => setInstruments((current) => toggled(current, instrument))}
             disabled={busy}
           />
-          <ChipGroup
-            label={t("roles.techRolesLabel")}
-            options={TECH_ROLES}
-            selected={techRoles}
-            labelFor={(role) => t(`roles.techRole.${role}`)}
-            onToggle={(role) => setTechRoles((current) => toggled(current, role))}
-            disabled={busy}
-          />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">{t("profilePrompt.photo")}</legend>
             <AvatarPicker api={apiClient} profile={profile} onChanged={() => void apiClient.getMe().then(setProfile)} />
@@ -114,7 +105,7 @@ export function ProfilePrompt() {
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void skip()} data-testid="profile-prompt-skip">
             {t("profilePrompt.skip")}
           </Button>
-          <Button type="button" disabled={busy || instruments.length + techRoles.length === 0} onClick={() => void save()} data-testid="profile-prompt-save">
+          <Button type="button" disabled={busy || instruments.length === 0} onClick={() => void save()} data-testid="profile-prompt-save">
             {t("profilePrompt.save")}
           </Button>
         </DialogFooter>

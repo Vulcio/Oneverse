@@ -8,6 +8,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
 import { EventAnswer } from "./event-answer";
 import { LineupLine } from "./lineup";
+import { TeamAnswerLines } from "./team-answer";
 
 /**
  * One's dates, each shown once: a group's part of an organisation's event is
@@ -117,7 +118,12 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
             </span>
           ) : null}
         </div>
-        {answering.length > 0 ? (
+        {/* A line per team (issue #605): Lead, Join, If needed, Can't. */}
+        {answering.some((one) => one.team) ? (
+          <div className="mt-1">
+            <TeamAnswerLines dates={answering} partLabel={partLabel} act={act} />
+          </div>
+        ) : answering.length > 0 ? (
           <div className="mt-1">
             <EventAnswer
               value={sharedAnswer(answering)}
@@ -133,7 +139,7 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
         {/* Each group's line-up, where it has one or places to take. */}
         {!date.cancelled && !date.rehearsalFor
           ? dates.map((one) => (
-              <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.volunteerOptions} onChanged={() => act(async () => {})} />
+              <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.team && !one.guest ? [] : one.volunteerOptions} onChanged={() => act(async () => {})} />
             ))
           : null}
       </div>

@@ -1,13 +1,14 @@
 import { addDays, bookingClashes, type BookingRefusal, localDate, needsFromParts, partsFromNeeds, type CustomInstrument, type EventPart, type OrganizationDetail, type OrganizationEvent, type OrganizationEventDate, type TeamEventType, type OrganizationEventTransfer, type OrganizationMember, type OrganizationTeam } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Ban, CalendarArrowUp, CalendarDays, CircleCheck, ExternalLink, MapPin, MoreHorizontal, Pencil, PencilLine, Repeat, RotateCcw, Users, X } from "lucide-react";
+import { ArrowLeft, Ban, CalendarArrowUp, CalendarDays, CircleCheck, ExternalLink, MapPin, MoreHorizontal, Pencil, PencilLine, Repeat, RotateCcw, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { usePartLabel } from "../components/lineup";
-import { DEFAULT_START, firstDateAt, partBody, PartsEditor } from "../components/team-calendar";
+import { DEFAULT_START, firstDateAt } from "../components/team-calendar";
+import { eventTeamBody, EventTeamsSection, newTeamOnEvent, teamPartBody, type TeamOnEvent } from "../components/event-teams";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -541,8 +542,8 @@ function OrganizationEventDialog({
   const [everyWeeks, setEveryWeeks] = useState(event?.repeat ? String(event.repeat.everyWeeks) : "");
   const [until, setUntil] = useState(event?.repeat?.until ?? "");
   const [hostUserId, setHostUserId] = useState(event?.host?.id ?? "");
-  // Each group's parts, and when it's to be there (issue #240: minutes before; blank, none).
-  const [needs, setNeeds] = useState<{ teamId: string; parts: EventPart[]; call: string; editsSet: boolean }[]>(event?.needs.map((need) => ({ teamId: need.teamId, parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
+  // Each group (issue #605): its leaders and people, the positions asked of it, when it's to be there (issue #240: minutes before; blank, none), whether it edits the sets.
+  const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
   // One set per date for all its teams (issue #578); each team edits it or views it.
   const [withSet, setWithSet] = useState(event?.withSet ?? true);
   const [typeName, setTypeName] = useState<string | null>(null);
@@ -550,7 +551,6 @@ function OrganizationEventDialog({
   const [error, setError] = useState<string | null>(null);
   const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [timeZone];
   const teamOf = (teamId: string): OrganizationTeam | undefined => organization.teams.find((team) => team.id === teamId);
-  const choices = organization.teams.filter((team) => !needs.some((need) => need.teamId === team.id));
 
   // Issue #559: a type's positions, each from a team, are what the event needs of those teams.
   const fromType = (type: TeamEventType) => {
@@ -566,9 +566,10 @@ function OrganizationEventDialog({
     setWithSet(type.withSet);
     // The type's teams that edit the set; none chosen, those that use Songverse.
     const edits = (teamId: string) => ((type.editingTeamIds ?? []).length > 0 ? type.editingTeamIds!.includes(teamId) : teamOf(teamId)?.usesSongverse !== false);
-    setNeeds(needsFromParts(type.parts).filter((need) => teamOf(need.teamId)).map((need) => ({ teamId: need.teamId, parts: need.parts, call: type.callMinutes ? String(type.callMinutes) : "", editsSet: edits(need.teamId) })));
+    // Its teams (issue #605), each with its leaders, people and positions.
+    setNeeds(needsFromParts(type.parts, type.teams ?? []).filter((need) => teamOf(need.teamId)).map(({ teamId, parts, ...numbers }) => newTeamOnEvent(teamId, { ...numbers, parts, call: type.callMinutes ? String(type.callMinutes) : "", editsSet: edits(teamId) })));
   };
-  const needsBody = () => needs.map((need) => ({ teamId: need.teamId, parts: need.parts.map(partBody), ...(need.call ? { callMinutes: Number(need.call) } : {}), editsSet: need.editsSet }));
+  const needsBody = () => needs.map((need) => ({ teamId: need.teamId, ...eventTeamBody(need), parts: need.parts.map((part) => teamPartBody(part, need.teamId)), ...(need.call ? { callMinutes: Number(need.call) } : {}), editsSet: need.editsSet }));
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -713,85 +714,18 @@ function OrganizationEventDialog({
               <p className="text-xs text-muted-foreground">{t("organizations.withSetHint")}</p>
             </div>
           ) : null}
-          {/* The groups it needs (issue #241), each with the parts it asks it for. */}
-          <div className="col-span-2 flex flex-col gap-3" data-testid="org-event-needs">
-            <div>
-              <Label>{t("organizations.needs")}</Label>
-              <p className="text-xs text-muted-foreground">{t("organizations.needsHint")}</p>
-            </div>
-            {needs.map((need, index) => {
-              const team = teamOf(need.teamId);
-              return (
-                <div key={need.teamId} className="flex flex-col gap-2 rounded-md border p-3" data-need={team?.name}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <EntityAvatar name={team?.name ?? "?"} color={team?.color ?? null} avatarUrl={team?.avatarUrl ?? null} size={20} />
-                      {team?.name}
-                    </span>
-                    <button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t("organizations.removeGroup", { name: team?.name ?? "" })} onClick={() => setNeeds(needs.filter((_, at) => at !== index))}>
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                  <PartsEditor
-                    parts={need.parts}
-                    onChange={(parts) => setNeeds(needs.map((one, at) => (at === index ? { ...one, parts } : one)))}
-                    teamNames={[]}
-                    positions={team?.positions ?? []}
-                    customInstruments={customInstruments}
-                    partLabel={partLabel}
-                    openToTeams={[...(team ? [team] : []), ...organization.teams.filter((one) => one.id !== need.teamId)].map((one) => ({ id: one.id, name: one.name, fills: one.fills ?? [] }))}
-                  />
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor={`need-call-${need.teamId}`} className="text-xs font-normal text-muted-foreground">
-                      {t("teamCalendar.callMinutes")}
-                    </Label>
-                    <Input
-                      id={`need-call-${need.teamId}`}
-                      type="number"
-                      min={1}
-                      max={480}
-                      className="h-8 w-20"
-                      value={need.call}
-                      placeholder="—"
-                      onChange={(e) => setNeeds(needs.map((one, at) => (at === index ? { ...one, call: e.target.value } : one)))}
-                      data-testid="need-call"
-                    />
-                  </div>
-                  {/* Whether it edits each date's set or only views it (issue #578). */}
-                  {sets && withSet ? (
-                    <label className="flex items-center gap-2 text-sm" htmlFor={`need-edits-set-${need.teamId}`}>
-                      <input
-                        id={`need-edits-set-${need.teamId}`}
-                        type="checkbox"
-                        className="size-4"
-                        checked={need.editsSet}
-                        onChange={(e) => setNeeds(needs.map((one, at) => (at === index ? { ...one, editsSet: e.target.checked } : one)))}
-                        data-testid="need-edits-set"
-                      />
-                      <span className="font-medium">{t("organizations.needEditsSet")}</span>
-                      <span className="text-xs text-muted-foreground">{t("organizations.needEditsSetHint")}</span>
-                    </label>
-                  ) : null}
-                </div>
-              );
-            })}
-            {choices.length > 0 ? (
-              <NativeSelect
-                value=""
-                aria-label={t("organizations.addGroup")}
-                onChange={(e) => {
-                  if (e.target.value) setNeeds([...needs, { teamId: e.target.value, parts: [], call: "", editsSet: teamOf(e.target.value)?.usesSongverse !== false }]);
-                }}
-                data-testid="org-event-add-group"
-              >
-                <option value="">{t("organizations.addGroup")}</option>
-                {choices.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            ) : null}
+          {/* The groups it needs (issue #241), each with its leaders, people and positions (issue #605). */}
+          <div className="col-span-2" data-testid="org-event-needs">
+            <EventTeamsSection
+              teams={needs}
+              onChange={setNeeds}
+              infoOf={(teamId) => teamOf(teamId)}
+              addable={organization.teams}
+              showEditsSet={!!sets && withSet}
+              customInstruments={customInstruments}
+              partLabel={partLabel}
+              hint={t("organizations.needsHint")}
+            />
           </div>
         </form>
         {/* Its rooms and resources whose booking waits for a manager's approval (issue #565). */}

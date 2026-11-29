@@ -215,7 +215,7 @@ function TeamTypes({ teamId, makesSets, positions, customInstruments }: { teamId
       owner={{ teamId }}
       types={types}
       makesSets={!!sets && makesSets}
-      teamNames={[]}
+     
       positions={positions}
       customInstruments={customInstruments}
       partLabel={partLabel}
@@ -235,10 +235,10 @@ function OrganizationTypes({ data }: { data: Extract<CalendarSectionData["chosen
   return (
     <EventTypesDialog
       inline
-      owner={{ organizationId: organization.id, teams: organization.teams.map((team) => ({ id: team.id, name: team.name })) }}
+      owner={{ organizationId: organization.id, teams: organization.teams }}
       types={types}
       makesSets={!!sets}
-      teamNames={[]}
+     
       positions={[]}
       customInstruments={customInstruments}
       partLabel={partLabel}

@@ -34,11 +34,11 @@ export function OrganizationEventTypesButton({ organizationId, teams }: { organi
       </Button>
       {open ? (
         <EventTypesDialog
-          owner={{ organizationId, teams: teams.map((team) => ({ id: team.id, name: team.name })) }}
+          owner={{ organizationId, teams }}
           types={types}
           // Sets aren't only songs: wherever the app keeps sets, a type says whether its dates get one.
           makesSets={!!sets}
-          teamNames={[]}
+         
           positions={[]}
           customInstruments={customInstruments}
           partLabel={partLabel}

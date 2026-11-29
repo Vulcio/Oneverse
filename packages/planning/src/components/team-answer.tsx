@@ -1,0 +1,211 @@
+import { LEAD, partKey, type EventPart, type MyEventDate } from "@oneverse/core";
+import { Check, CircleHelp, Plus, Star, X } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@oneverse/ui/components/button";
+import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
+import { cn } from "@oneverse/ui/lib/utils";
+import { usePlanning } from "../host";
+import { AnswerNote } from "./event-answer";
+import { partOf } from "./lineup";
+
+/** What a team's line needs of a date: one's answer, its line-up and parts, what one may take and wish for, and the team. */
+export type TeamAnswerDate = Pick<MyEventDate, "teamId" | "teamName" | "teamColor" | "teamAvatarUrl" | "eventId" | "date" | "myAnswer" | "lineup" | "parts" | "wishOptions" | "volunteerOptions" | "team">;
+
+/** Where someone stands with a team on a date (issue #605): leading (or asked to), joined, if needed, can't, or not yet. */
+type Standing = "LEAD" | "LEAD_ASKED" | "JOINED" | "IF_NEEDED" | "UNAVAILABLE" | null;
+
+function standingOf(date: TeamAnswerDate): Standing {
+  const lead = date.lineup.find((place) => place.mine && place.partKey === LEAD && place.status !== "DECLINED");
+  if (lead) return lead.status === "PENDING" && lead.volunteered ? "LEAD_ASKED" : "LEAD";
+  if (date.myAnswer.away && !date.myAnswer.answer) return null;
+  if (date.myAnswer.answer === "AVAILABLE") return "JOINED";
+  return date.myAnswer.answer;
+}
+
+/**
+ * One's answer for a date, a line per team (issue #605, "Option A"): Lead
+ * (when a leading place is free; "Ask to lead" when an admin confirms),
+ * Join (with a position, or none: the leader places them), If needed and
+ * Can't. A team with all its people offers If needed and Can't. Answered,
+ * a team folds to one line with Change.
+ */
+export function TeamAnswerLines({ dates, partLabel, act }: { dates: readonly TeamAnswerDate[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void> }) {
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="team-answers">
+      {dates.map((date) => (
+        <TeamAnswerLine key={date.teamId} date={date} partLabel={partLabel} act={act} named={dates.length > 1 || !!date.team?.leaders} />
+      ))}
+    </div>
+  );
+}
+
+function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; named: boolean }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [changing, setChanging] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const team = date.team;
+  const standing = standingOf(date);
+  const mine = date.lineup.filter((place) => place.mine && place.status !== "DECLINED");
+  const myPositions = mine.filter((place) => place.partKey !== LEAD);
+  const wished = (date.wishOptions ?? []).filter((part) => (date.myAnswer.wishes ?? []).includes(partKey(part)));
+  const leadOpen = (date.volunteerOptions ?? []).includes(LEAD);
+  // Full: only those on it already join; the others can be there if needed.
+  const full = !!team?.full && standing !== "JOINED" && standing !== "LEAD" && standing !== "LEAD_ASKED";
+  const ids = { teamId: date.teamId, eventId: date.eventId, date: date.date };
+  const run = (work: () => Promise<unknown>) => {
+    setBusy(true);
+    void act(work).finally(() => setBusy(false));
+  };
+  const answer = (value: "AVAILABLE" | "IF_NEEDED" | "UNAVAILABLE", wishes?: string[]) => api.answerTeamEventDate(date.teamId, date.eventId, date.date, { answer: value, ...(wishes && { wishes }) });
+  const clear = () => api.clearTeamEventDateAnswer(date.teamId, date.eventId, date.date);
+  const done = () => {
+    setChanging(false);
+    setJoining(false);
+    setLeaving(false);
+  };
+
+  const lead = () =>
+    run(async () => {
+      const own = mine.find((place) => place.partKey === LEAD);
+      // Pressed again: no longer leading (one's own offer), else lead.
+      if (own?.volunteered) await api.giveUpOpenPlace(own.id);
+      else if (!own) await api.takeOpenPlace({ ...ids, part: LEAD });
+      done();
+    });
+  const ifNeeded = () => run(async () => (standing === "IF_NEEDED" ? clear() : answer("IF_NEEDED")).then(done));
+  const cant = () => {
+    // On its line-up: they're asked first, as they leave their places.
+    if (standing !== "UNAVAILABLE" && mine.length > 0 && !leaving) return setLeaving(true);
+    run(async () => (standing === "UNAVAILABLE" ? clear() : answer("UNAVAILABLE")).then(done));
+  };
+
+  const count = team && (team.peopleMax ?? team.peopleMin) ? t("eventTeams.onOf", { on: team.on, of: team.peopleMax ?? team.peopleMin }) : null;
+  const folded = standing !== null && !changing && !joining;
+  const summary = standing === "LEAD" ? t("eventTeams.youLead") : standing === "LEAD_ASKED" ? t("eventTeams.leadAsked") : standing === "JOINED" ? [...myPositions.map((place) => partLabel(partOf(date.parts, place.partKey))), ...wished.map(partLabel)].join(", ") || t("eventTeams.joined") : standing === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : standing === "UNAVAILABLE" ? t("eventTeams.cant") : "";
+  const SummaryIcon = standing === "LEAD" || standing === "LEAD_ASKED" ? Star : standing === "JOINED" ? Plus : standing === "IF_NEEDED" ? CircleHelp : X;
+
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="team-answer" data-team={date.teamName} data-standing={standing ?? "NONE"} data-away={date.myAnswer.away ? "" : undefined}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        {named ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+            <EntityAvatar name={date.teamName} color={date.teamColor} avatarUrl={date.teamAvatarUrl} size={16} />
+            <span className="truncate">{date.teamName}</span>
+            {count ? (
+              <span className={cn("text-xs font-normal text-muted-foreground", team?.full && "text-foreground")} data-testid="team-answer-count">
+                {team?.full ? t("eventTeams.full") : count}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        {folded ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <span className={cn("flex items-center gap-1 text-sm [&_svg]:size-3.5", standing === "UNAVAILABLE" && "text-muted-foreground")} data-testid="team-answer-summary">
+              <SummaryIcon aria-hidden />
+              {summary}
+            </span>
+            {date.myAnswer.answer ? <AnswerNote value={date.myAnswer} onSave={(note) => act(() => api.answerTeamEventDate(date.teamId, date.eventId, date.date, { answer: date.myAnswer.answer!, note }))} /> : null}
+            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setChanging(true)} data-testid="team-answer-change">
+              {t("eventTeams.change")}
+            </button>
+          </span>
+        ) : (
+          <div className="flex w-full @lg:w-auto" role="group" aria-label={t("eventTeams.answerFor", { team: date.teamName })}>
+            {[
+              ...(leadOpen || standing === "LEAD" || standing === "LEAD_ASKED"
+                ? [{ key: "lead", label: team?.leadSupervised && standing !== "LEAD" ? t("eventTeams.askToLead") : t("eventTeams.lead"), icon: Star, pressed: standing === "LEAD" || standing === "LEAD_ASKED", on: "border-violet-600 bg-violet-600 text-white", onClick: lead }]
+                : []),
+              ...(!full ? [{ key: "join", label: t("eventTeams.join"), icon: Plus, pressed: standing === "JOINED", on: "border-emerald-600 bg-emerald-600 text-white", onClick: () => (standing === "JOINED" ? run(() => clear().then(done)) : setJoining(true)) }] : []),
+              { key: "if-needed", label: full ? t("eventTeams.backup") : t("teamCalendar.answerIfNeeded"), icon: CircleHelp, pressed: standing === "IF_NEEDED", on: "border-amber-500 bg-amber-500 text-white", onClick: ifNeeded },
+              { key: "cant", label: leaving ? t("eventTeams.cantSure") : t("eventTeams.cant"), icon: X, pressed: standing === "UNAVAILABLE", on: "border-rose-600 bg-rose-600 text-white", onClick: cant },
+            ].map(({ key, label, icon: Icon, pressed, on, onClick }, index, all) => (
+              <button
+                key={key}
+                type="button"
+                disabled={busy}
+                aria-pressed={pressed}
+                onClick={onClick}
+                className={cn(
+                  "flex h-7 min-w-0 flex-1 items-center justify-center gap-1 border px-2 text-xs whitespace-nowrap transition-colors disabled:opacity-50 @lg:flex-none [&_svg]:size-3.5",
+                  index === 0 && "rounded-l-md",
+                  index === all.length - 1 && "rounded-r-md",
+                  index > 0 && "-ml-px",
+                  pressed ? on : "bg-background hover:bg-muted",
+                  key === "cant" && leaving && "border-rose-600 text-rose-600",
+                )}
+                data-testid={`team-answer-${key}`}
+              >
+                <Icon />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {joining ? <JoinPicker date={date} partLabel={partLabel} busy={busy} onCancel={() => setJoining(false)} onJoin={(positions, extras) => run(async () => {
+        // Joined first (an extra they play is a wish), then offered for the positions asked.
+        await answer("AVAILABLE", extras);
+        for (const part of positions) await api.takeOpenPlace({ ...ids, part });
+        done();
+      })} /> : null}
+      {leaving ? <p className="text-xs text-muted-foreground" data-testid="team-answer-leaving">{t("eventTeams.cantLeaves", { places: mine.map((place) => (place.partKey === LEAD ? t("eventTeams.leading") : partLabel(partOf(date.parts, place.partKey)))).join(", ") })}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Join's position (issue #605), optional: the positions asked that they
+ * cover and are free, then what else they play ("extra", kept as a wish
+ * the leaders see). None ticked: the leader places them.
+ */
+function JoinPicker({ date, partLabel, busy, onJoin, onCancel }: { date: TeamAnswerDate; partLabel: (part: EventPart) => string; busy: boolean; onJoin: (positions: string[], extras: string[]) => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const asked = (date.volunteerOptions ?? []).filter((key) => key !== LEAD);
+  const asks = new Set(date.parts.map((part) => partKey(part)));
+  const extras = (date.wishOptions ?? []).filter((part) => !asks.has(partKey(part)));
+  const taken = date.parts.filter((part) => part.part !== LEAD && !asked.includes(partKey(part)));
+  const [picked, setPicked] = useState<string[]>([]);
+  const toggle = (key: string) => setPicked(picked.includes(key) ? picked.filter((one) => one !== key) : [...picked, key]);
+  const chip = (key: string, label: string, note: string | null, disabled = false) => {
+    const on = picked.includes(key);
+    return (
+      <button
+        key={key}
+        type="button"
+        disabled={disabled || busy}
+        aria-pressed={on}
+        onClick={() => toggle(key)}
+        className={cn("flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors disabled:opacity-50 [&_svg]:size-3", on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+        data-join-part={key}
+      >
+        {on ? <Check /> : null}
+        {label}
+        {note ? <span className={cn("text-[10px]", on ? "text-primary-foreground/80" : "text-muted-foreground")}>· {note}</span> : null}
+      </button>
+    );
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-2.5" data-testid="team-join">
+      <span className="text-xs font-medium">{t("eventTeams.yourPosition")}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {asked.map((key) => chip(key, partLabel(partOf(date.parts, key)), t("eventTeams.free")))}
+        {/* Asked, but filled or not theirs: shown, not offered. */}
+        {taken.map((part) => chip(partKey(part), partLabel(part), t("eventTeams.taken"), true))}
+        {extras.map((part) => chip(partKey(part), partLabel(part), t("eventTeams.extra")))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("eventTeams.joinHint")}</p>
+      <div className="flex gap-2">
+        <Button size="sm" className="h-7" disabled={busy} onClick={() => onJoin(picked.filter((key) => asked.includes(key)), picked.filter((key) => !asked.includes(key)))} data-testid="team-join-confirm">
+          {t("eventTeams.join")}
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7" disabled={busy} onClick={onCancel}>
+          {t("teamCalendar.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+}

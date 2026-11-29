@@ -1,4 +1,4 @@
-import { coversPart, isEventOnlyPart, isMembersOnlyPart, partKey, TECH_ROLES, type CustomInstrument, type EventPart, type LineupPlace, type MemberEventAnswer, type Person } from "@oneverse/core";
+import { coversPart, isEventOnlyPart, isMembersOnlyPart, LEAD, partKey, TECH_ROLES, type CustomInstrument, type EventPart, type LineupPlace, type MemberEventAnswer, type Person } from "@oneverse/core";
 import { AlertTriangle, ArrowLeftRight, Check, Clock, HandHelping, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,13 +18,15 @@ export function usePartLabel(customInstruments: readonly CustomInstrument[], gro
   const instrumentLabel = useInstrumentLabel(customInstruments);
   const name = (part: EventPart) => {
     if (!part.part) return part.name ?? "";
+    // A team's leading place (issue #605): named after the team where it's known.
+    if (part.part === LEAD) return groups?.find((group) => group.id === part.openTo?.[0])?.name ?? t("eventTeams.leading");
     // Host and Speaker (issues #520, #523) are named with the roles; an event's role by its high-level name (issue #549: Music).
     if (isEventOnlyPart(part.part) || (TECH_ROLES as readonly string[]).includes(part.part)) return i18n.exists(`roles.eventRole.${part.part}`) ? t(`roles.eventRole.${part.part}`) : t(`roles.techRole.${part.part}`);
     return instrumentLabel(part.part);
   };
   return (part) => {
     // A role filled by a group (issue #549): "Music · Worship".
-    const by = groups && part.openTo?.length ? part.openTo.map((id) => groups.find((group) => group.id === id)?.name).filter(Boolean) : [];
+    const by = groups && part.openTo?.length && part.part !== LEAD ? part.openTo.map((id) => groups.find((group) => group.id === id)?.name).filter(Boolean) : [];
     return by.length > 0 ? `${name(part)} · ${by.join(", ")}` : name(part);
   };
 }
@@ -102,7 +104,7 @@ export function LineupLine({
       ) : null}
       {mine.map((place) => (
         <div key={place.id} className="flex flex-wrap items-center gap-2 text-sm" data-my-place={place.status}>
-          <span className="font-medium">{t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span>
+          <span className="font-medium">{place.partKey === LEAD ? t("eventTeams.youLead") : t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span>
           {place.volunteered && place.status === "PENDING" ? (
             // An offer that waits for an admin (issue #559): taken back, it's open again.
             <>
@@ -229,6 +231,7 @@ export function LineupDialog({
   parts,
   lineup,
   partLabel,
+  takesGuests = false,
   onChanged,
   onClose,
 }: {
@@ -239,6 +242,8 @@ export function LineupDialog({
   parts: EventPart[];
   lineup: LineupPlace[];
   partLabel: (part: EventPart) => string;
+  /** The team takes someone from outside to lead it (issue #605: a guest speaker). */
+  takesGuests?: boolean;
   onChanged: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -268,6 +273,13 @@ export function LineupDialog({
   const answerWord = (member: MemberEventAnswer) =>
     member.away ? t("teamCalendar.conflictAway") : member.answer === "AVAILABLE" ? t("teamCalendar.answerSignedUp") : member.answer === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : member.answer === "UNAVAILABLE" ? t("teamCalendar.answerUnavailable") : "–";
   const conflictWord = { AWAY: t("teamCalendar.conflictAway"), UNAVAILABLE: t("teamCalendar.conflictUnavailable"), ELSEWHERE: t("teamCalendar.conflictElsewhere") } as const;
+  // Only members lead, unless the team takes guests (issue #605).
+  const membersOnly = (key: string) => isMembersOnlyPart(key) && !(key === LEAD && takesGuests);
+  // Who joined with no place yet, and who'd come if needed (issue #605): the leaders place them.
+  const placedIds = new Set(lineup.filter((place) => place.status !== "DECLINED").map((place) => place.userId));
+  const unplaced = members.filter((member) => !member.away && member.answer === "AVAILABLE" && !placedIds.has(member.userId));
+  const backups = members.filter((member) => !member.away && member.answer === "IF_NEEDED" && !placedIds.has(member.userId));
+  const wishText = (member: MemberEventAnswer) => (member.wishes ?? []).map((key) => partLabel(partOf(parts, key))).join(", ");
   const statusWord = { PENDING: t("teamCalendar.lineupPending"), ACCEPTED: t("teamCalendar.lineupAccepted"), DECLINED: t("teamCalendar.lineupDeclined") } as const;
 
   return (
@@ -412,7 +424,7 @@ export function LineupDialog({
                     </optgroup>
                   ) : null}
                   {/* Hosting is never a guest's (issue #520). */}
-                  {!isMembersOnlyPart(key) && people.some((person) => !memberIds.has(person.id) && !on.has(person.id)) ? (
+                  {!membersOnly(key) && people.some((person) => !memberIds.has(person.id) && !on.has(person.id)) ? (
                     <optgroup label={t("teamCalendar.lineupPeople")}>
                       {people
                         .filter((person) => !memberIds.has(person.id) && !on.has(person.id))
@@ -423,12 +435,33 @@ export function LineupDialog({
                         ))}
                     </optgroup>
                   ) : null}
-                  {!isMembersOnlyPart(key) ? <option value="__outside">{t("teamCalendar.lineupOutside")}</option> : null}
+                  {!membersOnly(key) ? <option value="__outside">{t("teamCalendar.lineupOutside")}</option> : null}
                 </NativeSelect>
               </li>
             );
           })}
         </ul>
+        {unplaced.length > 0 || backups.length > 0 ? (
+          <div className="flex flex-col gap-1.5 border-t pt-2.5 text-sm" data-testid="lineup-unplaced">
+            {unplaced.length > 0 ? (
+              <p>
+                <span className="font-medium">{t("eventTeams.noPositionYet")}</span>{" "}
+                {unplaced.map((member, index) => (
+                  <span key={member.userId} data-unplaced={member.userId}>
+                    {index > 0 ? ", " : ""}
+                    {member.displayName}
+                    {wishText(member) ? <span className="text-xs text-muted-foreground"> ({wishText(member)})</span> : null}
+                  </span>
+                ))}
+              </p>
+            ) : null}
+            {backups.length > 0 ? (
+              <p className="text-muted-foreground">
+                <span className="font-medium">{t("teamCalendar.answerIfNeeded")}:</span> {backups.map((member) => member.displayName).join(", ")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {error ? <FieldError>{error}</FieldError> : null}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

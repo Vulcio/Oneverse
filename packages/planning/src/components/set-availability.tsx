@@ -196,7 +196,7 @@ function DateAsks({ data, partLabel, customInstruments, onChanged }: { data: Set
         <div className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">{t("teamCalendar.asksHint")}</p>
           <div className="grid grid-cols-2 gap-3">
-            <PartsEditor parts={editing} onChange={setEditing} teamNames={[]} positions={[]} customInstruments={customInstruments} partLabel={partLabel} instruments />
+            <PartsEditor parts={editing} onChange={setEditing} positions={[]} customInstruments={customInstruments} partLabel={partLabel} instruments />
           </div>
           {error ? <FieldError>{error}</FieldError> : null}
           <div className="flex gap-2">

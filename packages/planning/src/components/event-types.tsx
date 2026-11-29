@@ -1,4 +1,4 @@
-import { EVENT_TYPE_SUGGESTIONS, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EventPart, type TeamEventType, type TeamPosition } from "@oneverse/core";
+import { EVENT_TYPE_SUGGESTIONS, needsFromParts, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EventPart, type TeamEventType, type TeamPosition } from "@oneverse/core";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,14 +13,15 @@ import { Label } from "@oneverse/ui/components/label";
 import { usePlanning } from "../host";
 import { LocationField, useLocations } from "./locations";
 import { resourceChoices, ResourcesField, useResources } from "./resources";
-import { DEFAULT_START, partBody, PartsEditor, useOpenToTeams } from "./team-calendar";
+import { DEFAULT_START, useOpenToTeams } from "./team-calendar";
+import { eventTeamBody, EventTeamsSection, newTeamOnEvent, teamPartBody, type EventTeamInfo, type TeamOnEvent } from "./event-teams";
 import { DurationField } from "./duration-field";
 
 /**
  * Whose event types: a team's own, or (issue #528) an organisation's, which
  * all its groups pick from - `teams`, its groups, for the places it opens.
  */
-export type EventTypesOwner = { teamId: string } | { organizationId: string; teams: readonly { id: string; name: string }[] };
+export type EventTypesOwner = { teamId: string } | { organizationId: string; teams: readonly EventTeamInfo[] };
 
 /** The API calls for the owner's types. */
 function typesApi(api: ReturnType<typeof usePlanning>["api"], owner: EventTypesOwner) {
@@ -49,7 +50,6 @@ export function EventTypesDialog({
   owner,
   types,
   makesSets,
-  teamNames,
   positions,
   customInstruments,
   partLabel,
@@ -63,7 +63,6 @@ export function EventTypesDialog({
   inline?: boolean;
   /** The team keeps sets: whether a type gets them is asked. */
   makesSets: boolean;
-  teamNames: string[];
   positions: readonly TeamPosition[];
   customInstruments: readonly CustomInstrument[];
   partLabel: (part: EventPart) => string;
@@ -95,7 +94,6 @@ export function EventTypesDialog({
         owner={owner}
         type={editing === "new" ? null : editing}
         makesSets={makesSets}
-        teamNames={teamNames}
         positions={positions}
         customInstruments={customInstruments}
         partLabel={partLabel}
@@ -127,6 +125,8 @@ export function EventTypesDialog({
                         durationMinutes: suggestion.durationMinutes,
                         // An organisation's keep "the group the event is in"; a team's, the team.
                         parts: "teamId" in owner ? partsForTeam(suggestion.parts, owner.teamId) : [...suggestion.parts],
+                        // Its team's leaders and people (issue #605); an organisation's picks its groups itself.
+                        ...("teamId" in owner ? { teams: suggestion.teams.map((team) => ({ ...team })) } : {}),
                         withSet: suggestion.withSet,
                       }),
                     )
@@ -226,7 +226,6 @@ function EventTypeDialog({
   owner,
   type,
   makesSets,
-  teamNames,
   positions,
   customInstruments,
   partLabel,
@@ -236,7 +235,6 @@ function EventTypeDialog({
   owner: EventTypesOwner;
   type: TeamEventType | null;
   makesSets: boolean;
-  teamNames: string[];
   positions: readonly TeamPosition[];
   customInstruments: readonly CustomInstrument[];
   partLabel: (part: EventPart) => string;
@@ -246,17 +244,23 @@ function EventTypeDialog({
   const { api } = usePlanning();
   const { t } = useTranslation();
   const calls = typesApi(api, owner);
-  // A team's: the team and its organisation's groups; an organisation's: the group the event is in, then each group.
+  // A team's own type needs the team ("own"); an organisation's, its groups (issue #605).
   const teamTeams = useOpenToTeams("teamId" in owner ? owner.teamId : null);
-  const openToTeams = "teamId" in owner ? teamTeams : [{ id: OWN_TEAM, name: t("teamCalendar.partOpenOwnGroup") }, ...owner.teams];
   const [name, setName] = useState(type?.name ?? "");
   const [startTime, setStartTime] = useState(type?.startTime ?? DEFAULT_START);
   const [duration, setDuration] = useState(String(type?.durationMinutes ?? 90));
   const [call, setCall] = useState(type?.callMinutes ? String(type.callMinutes) : "");
-  const [parts, setParts] = useState<EventPart[]>(type?.parts ?? []);
+  // The teams it needs (issue #605), each with its leaders, people and positions; a group edits the sets when the type names it (none named: those that use Songverse).
+  const editsOf = (teamId: string) => ("organizationId" in owner ? ((type?.editingTeamIds ?? []).length > 0 ? type!.editingTeamIds!.includes(teamId) : owner.teams.find((one) => one.id === teamId)?.usesSongverse !== false) : true);
+  const [teams, setTeams] = useState<TeamOnEvent[]>(() => {
+    const parts = type?.parts ?? [];
+    if ("teamId" in owner) {
+      const own = type?.teams?.find((one) => one.teamId === OWN_TEAM);
+      return [newTeamOnEvent(OWN_TEAM, { ...(own ? eventTeamBody(own) : type ? { leaders: 0, peopleMin: null } : {}), parts })];
+    }
+    return needsFromParts(parts, type?.teams ?? []).map(({ teamId, parts: asked, ...numbers }) => newTeamOnEvent(teamId, { ...numbers, parts: asked, editsSet: editsOf(teamId) }));
+  });
   const [withSet, setWithSet] = useState(type?.withSet ?? true);
-  // An organisation's type (issue #578): the groups that edit its sets; none, every group that uses Songverse.
-  const [editingTeamIds, setEditingTeamIds] = useState<string[]>(type?.editingTeamIds ?? []);
   // Where its events usually are (issue #559): one of the owner's locations.
   const locations = useLocations("teamId" in owner ? { teamId: owner.teamId } : { organizationId: owner.organizationId });
   const resources = useResources("teamId" in owner ? { teamId: owner.teamId } : { organizationId: owner.organizationId });
@@ -272,7 +276,7 @@ function EventTypeDialog({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: parts.map(partBody), withSet, ...("organizationId" in owner ? { editingTeamIds } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
+    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
       if (type) await calls.update(type.id, body);
       else await calls.create(body);
@@ -314,8 +318,18 @@ function EventTypeDialog({
           <LocationField id="event-type-location" locations={locations} value={locationId} place="" rooms={roomIds} onRooms={setRoomIds} onChange={(change) => setLocationId(change.locationId)} />
           <ResourcesField resources={resources} value={resourceUses} onChange={setResourceUses} />
           {makesSets ? <WithSetField id="event-type-with-set" checked={withSet} onChange={setWithSet} /> : null}
-          {makesSets && withSet && "organizationId" in owner ? <EditingTeamsField teams={owner.teams} value={editingTeamIds} onChange={setEditingTeamIds} /> : null}
-          <PartsEditor parts={parts} onChange={setParts} teamNames={teamNames} positions={positions} customInstruments={customInstruments} partLabel={partLabel} openToTeams={openToTeams} />
+          {/* The teams it needs (issue #605), as an event's. */}
+          <EventTeamsSection
+            teams={teams}
+            onChange={setTeams}
+            infoOf={(teamId) => ("teamId" in owner ? { id: teamId, name: teamTeams.find((one) => one.id === owner.teamId)?.name ?? "", positions } : owner.teams.find((one) => one.id === teamId))}
+            addable={"organizationId" in owner ? owner.teams : []}
+            removable={"organizationId" in owner}
+            showEditsSet={makesSets && withSet && "organizationId" in owner}
+            showCall={false}
+            customInstruments={customInstruments}
+            partLabel={partLabel}
+          />
         </form>
         {error ? <FieldError>{error}</FieldError> : null}
         <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-between">
@@ -363,38 +377,5 @@ export function WithSetField({ id, checked, onChange }: { id: string; checked: b
       </label>
       <p className="text-xs text-muted-foreground">{t("teamCalendar.withSetHint")}</p>
     </div>
-  );
-}
-
-/** Whether a team's people on a date's line-up edit the date's set (issue #578); off, only its admins. */
-export function EditsSetField({ id, checked, onChange }: { id: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className="col-span-2 flex flex-col gap-1">
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
-        <input id={id} type="checkbox" className="size-4" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
-        {t("teamCalendar.editsSet")}
-      </label>
-      <p className="text-xs text-muted-foreground">{t("teamCalendar.editsSetHint")}</p>
-    </div>
-  );
-}
-
-/** An organisation's type: the groups that edit its events' sets (issue #578). */
-function EditingTeamsField({ teams, value, onChange }: { teams: readonly { id: string; name: string }[]; value: string[]; onChange: (value: string[]) => void }) {
-  const { t } = useTranslation();
-  return (
-    <fieldset className="col-span-2 flex flex-col gap-1.5" data-testid="event-type-editing-teams">
-      <legend className="text-sm font-medium">{t("organizations.editingTeams")}</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {teams.map((team) => (
-          <label key={team.id} className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" className="size-4" checked={value.includes(team.id)} onChange={(e) => onChange(e.target.checked ? [...value, team.id] : value.filter((id) => id !== team.id))} data-team={team.name} />
-            {team.name}
-          </label>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">{t("organizations.editingTeamsHint")}</p>
-    </fieldset>
   );
 }

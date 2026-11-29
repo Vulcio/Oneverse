@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
+import { TeamAnswerLines } from "../components/team-answer";
 import { EventAnswer } from "../components/event-answer";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
@@ -179,7 +180,10 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
               <CardTitle>{t("teamCalendar.yourAnswer")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <EventAnswer
+{date.team ? (
+                <TeamAnswerLines dates={[date]} partLabel={partLabel} act={act} />
+              ) : (
+                            <EventAnswer
                 value={date.myAnswer}
                 labels
                 label={t("teamCalendar.yourAnswer")}
@@ -188,6 +192,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
                 partLabel={partLabel}
                 onClear={() => act(() => api.clearTeamEventDateAnswer(date.teamId, date.eventId, date.date))}
               />
+              )}
             </CardContent>
           </Card>
         ) : null}
@@ -205,7 +210,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
               {date.lineup.length === 0 && (date.missing ?? []).length === 0 && (date.volunteerOptions ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("teamCalendar.lineupNobody")}</p>
               ) : (
-                <LineupLine teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.volunteerOptions} onChanged={() => act(async () => {})} />
+                <LineupLine teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team && !date.guest ? [] : date.volunteerOptions} onChanged={() => act(async () => {})} />
               )}
             </CardContent>
           </Card>
@@ -241,6 +246,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
           title={`${date.title}, ${shortDay.format(noon(date.date))}`}
           parts={date.parts}
           lineup={date.lineup}
+          takesGuests={!!date.team?.takesGuests}
           partLabel={partLabel}
           onChanged={load}
           onClose={() => setEditingLineup(false)}

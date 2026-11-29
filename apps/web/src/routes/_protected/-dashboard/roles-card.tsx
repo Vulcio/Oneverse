@@ -1,4 +1,4 @@
-import { INSTRUMENTS, TECH_ROLES, type CustomInstrument, type UserProfile } from "@oneverse/core";
+import { INSTRUMENTS, type CustomInstrument, type UserProfile } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,22 +15,21 @@ export function RolesCard({ profile, customInstruments }: { profile: UserProfile
   const instrumentOptions = [...INSTRUMENTS, ...customInstruments.map((instrument) => instrument.id)];
   const router = useRouter();
   const [instruments, setInstruments] = useState(profile.instruments);
-  const [techRoles, setTechRoles] = useState(profile.techRoles);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     setInstruments(profile.instruments);
-    setTechRoles(profile.techRoles);
-  }, [profile.instruments, profile.techRoles]);
+  }, [profile.instruments]);
 
-  const dirty = !sameSet(instruments, profile.instruments) || !sameSet(techRoles, profile.techRoles);
+  const dirty = !sameSet(instruments, profile.instruments);
 
   async function save() {
     setPending(true);
     setMessage(null);
     try {
-      await apiClient.updateMe({ instruments, techRoles });
+      // The roles people listed went (issue #605): teams lead their events now.
+      await apiClient.updateMe({ instruments, techRoles: [] });
       await router.invalidate();
       setMessage({ kind: "ok", text: t("roles.saved") });
     } catch (err) {
@@ -62,17 +61,6 @@ export function RolesCard({ profile, customInstruments }: { profile: UserProfile
             onToggle={(instrument) => {
               setMessage(null);
               setInstruments((current) => toggled(current, instrument));
-            }}
-            disabled={pending}
-          />
-          <ChipGroup
-            label={t("roles.techRolesLabel")}
-            options={TECH_ROLES}
-            selected={techRoles}
-            labelFor={(role) => t(`roles.techRole.${role}`)}
-            onToggle={(role) => {
-              setMessage(null);
-              setTechRoles((current) => toggled(current, role));
             }}
             disabled={pending}
           />

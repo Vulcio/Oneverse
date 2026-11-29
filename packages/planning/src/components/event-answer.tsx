@@ -48,10 +48,8 @@ export function EventAnswer({
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(false);
   const wishes = value.wishes ?? [];
   const wished = wishOptions.filter((part) => wishes.includes(partKey(part)));
-  const [note, setNote] = useState(value.note ?? "");
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -99,50 +97,7 @@ export function EventAnswer({
           {t("teamCalendar.away")}
         </span>
       ) : null}
-      {value.answer && !value.away ? (
-        <Popover
-          open={noteOpen}
-          onOpenChange={(open) => {
-            setNoteOpen(open);
-            if (open) setNote(value.note ?? "");
-          }}
-        >
-          <PopoverTrigger
-            render={
-              <button
-                type="button"
-                className={cn("flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-3.5", value.note && "text-foreground")}
-                aria-label={t("teamCalendar.answerNote")}
-                title={value.note ?? t("teamCalendar.answerNote")}
-                data-testid="answer-note"
-              />
-            }
-          >
-            <MessageSquareText />
-            {value.note ? <span className="max-w-32 truncate">{value.note}</span> : null}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="flex w-72 flex-col gap-2">
-            <label className="text-xs font-medium" htmlFor="answer-note-text">
-              {t("teamCalendar.answerNote")}
-            </label>
-            <Textarea id="answer-note-text" value={note} maxLength={300} rows={2} onChange={(event) => setNote(event.target.value)} />
-            <Button
-              size="sm"
-              className="self-end"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await onAnswer(value.answer!, note.trim() || null);
-                  setNoteOpen(false);
-                })
-              }
-              data-testid="answer-note-save"
-            >
-              {t("teamCalendar.saveNote")}
-            </Button>
-          </PopoverContent>
-        </Popover>
-      ) : null}
+      {value.answer && !value.away ? <AnswerNote value={value} disabled={busy} onSave={(note) => run(() => onAnswer(value.answer!, note))} /> : null}
       {/* What they'd like to play (issue #520): with Available or If needed. */}
       {(value.answer === "AVAILABLE" || value.answer === "IF_NEEDED") && !value.away && wishOptions.length > 0 && partLabel ? (
         <Popover>
@@ -188,5 +143,57 @@ export function EventAnswer({
       ) : null}
       {value.byAdmin && !value.away ? <span className="text-xs text-muted-foreground italic">{t("teamCalendar.byAdmin")}</span> : null}
     </div>
+  );
+}
+
+/** One's note with an answer, for the team's admins: a button showing it, and a box to change it. */
+export function AnswerNote({ value, onSave, disabled = false }: { value: MyEventAnswer; onSave: (note: string | null) => Promise<unknown>; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(value.note ?? "");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setNote(value.note ?? "");
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            className={cn("flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-3.5", value.note && "text-foreground")}
+            aria-label={t("teamCalendar.answerNote")}
+            title={value.note ?? t("teamCalendar.answerNote")}
+            data-testid="answer-note"
+          />
+        }
+      >
+        <MessageSquareText />
+        {value.note ? <span className="max-w-32 truncate">{value.note}</span> : null}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-72 flex-col gap-2">
+        <label className="text-xs font-medium" htmlFor="answer-note-text">
+          {t("teamCalendar.answerNote")}
+        </label>
+        <Textarea id="answer-note-text" value={note} maxLength={300} rows={2} onChange={(event) => setNote(event.target.value)} />
+        <Button
+          size="sm"
+          className="self-end"
+          disabled={busy || disabled}
+          onClick={() => {
+            setBusy(true);
+            void onSave(note.trim() || null)
+              .then(() => setOpen(false))
+              .finally(() => setBusy(false));
+          }}
+          data-testid="answer-note-save"
+        >
+          {t("teamCalendar.saveNote")}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }
