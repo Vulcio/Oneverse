@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { Spinner } from "@oneverse/ui/components/spinner";
-import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { cn } from "@oneverse/ui/lib/utils";
 import { appHref, loadApps } from "../apps";
 
@@ -24,24 +23,14 @@ export function useAppName(): (app: AppKey) => string {
   return useCallback((app: AppKey) => ({ oneverse: "Oneverse", plan: "Plan", songverse: "Songverse", screen: t("hub.screen") })[app], [t]);
 }
 
-/** The last list this device was given, so the menu has it before the API answers (and offline). */
-const rememberedApps = createDeviceStore<AppLink[] | null>("oneverse.apps", {
-  fallback: null,
-  parse: (raw) => (raw ? (JSON.parse(raw) as AppLink[]) : null),
-  format: (value) => (value ? JSON.stringify(value) : null),
-});
-
 /** The apps they can open (issue #552), null while asked. */
 export function useApps(api: { listMyApps(): Promise<AppLink[]> }): AppLink[] | null {
   const [apps, setApps] = useState<AppLink[] | null>(null);
   useEffect(() => {
     let live = true;
     loadApps(api)
-      .then((found) => {
-        rememberedApps.set(found);
-        if (live) setApps(found);
-      })
-      .catch(() => live && setApps(rememberedApps.get() ?? []));
+      .then((found) => live && setApps(found))
+      .catch(() => live && setApps([]));
     return () => {
       live = false;
     };
@@ -53,18 +42,16 @@ export function useApps(api: { listMyApps(): Promise<AppLink[]> }): AppLink[] | 
  * The app switcher (issue #552), in every app's header: a grid opening the
  * apps one can open, this one marked; each opens at the same place where it
  * has one (a team, a date, a set), else at its home. The button is drawn
- * with the rest of the header, on the server too; the list comes after, the
- * device's last one meanwhile. Nothing to switch to, no button.
+ * with the rest of the header, on the server too; the list comes after (a
+ * spinner meanwhile). Nothing to switch to, no button.
  */
 export function AppSwitcher({ current, api, className }: { current: AppKey; api: { listMyApps(): Promise<AppLink[]> }; className?: string }) {
   const { t } = useTranslation();
   const name = useAppName();
-  const fetched = useApps(api);
-  const remembered = rememberedApps.use();
-  const apps = fetched ?? remembered;
+  const apps = useApps(api);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Hidden only once the API said there's nowhere else to go.
-  if (fetched && fetched.filter((one) => one.app !== current).length === 0) return null;
+  if (apps && apps.filter((one) => one.app !== current).length === 0) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("hub.switchApp")} title={t("hub.switchApp")} className={className} data-testid="app-switcher" />}>

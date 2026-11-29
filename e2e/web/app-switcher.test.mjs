@@ -95,7 +95,7 @@ try {
     await page.keyboard.press("Escape");
   });
 
-  await step("the button comes with the header, before the API answers; the device's last list meanwhile", async () => {
+  await step("the button comes with the header, before the API answers; a spinner meanwhile", async () => {
     let release;
     const held = new Promise((resolve) => (release = resolve));
     await page.route("**/users/me/apps", async (route) => {
@@ -106,10 +106,10 @@ try {
     await page.goto(`${WEB}/library`);
     await page.getByTestId("app-switcher").waitFor({ timeout: 10000 });
     await page.getByTestId("app-switcher").click();
-    await page.getByTestId("app-switcher-plan").waitFor();
-    check("the remembered list, before the answer", (await page.getByTestId("app-switcher-loading").count()) === 0);
-    await page.keyboard.press("Escape");
+    await page.getByTestId("app-switcher-loading").waitFor();
     release();
+    await page.getByTestId("app-switcher-plan").waitFor();
+    await page.keyboard.press("Escape");
     await page.unrouteAll({ behavior: "wait" });
   });
 
