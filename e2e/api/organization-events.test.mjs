@@ -89,7 +89,7 @@ await call(drummer, "PUT", `${teamBase}/dates/${first}/answer`, { answer: "AVAIL
 r = await call(host, "GET", `${base}/event-dates?from=${first}&to=${first}`);
 const seen = r.body[0];
 const drums = seen?.groups.find((g) => g.teamId === music.id)?.coverage?.find((part) => part.key === "DRUMS");
-check("the host sees every group's coverage", r.status === 200 && seen.groups.length === 2 && seen.canManage && drums?.available === 1 && drums.missing === 0 && seen.groups.find((g) => g.teamId === welcome.id).coverage[0].missing === 2, JSON.stringify(seen));
+check("the host sees every group's coverage", r.status === 200 && seen.groups.length === 2 && seen.canManage && drums?.available === 1 && drums.missing === 0 && seen.groups.find((g) => g.teamId === welcome.id).coverage.find((part) => part.name === "Greeter").missing === 2, JSON.stringify(seen));
 r = await call(greeter, "GET", `${base}/event-dates?from=${first}&to=${first}`);
 check("others see the groups, not the coverage", r.status === 200 && r.body[0].groups.every((g) => g.coverage === null) && r.body[0].canManage === false && r.body[0].groups.find((g) => g.teamId === welcome.id).mine, JSON.stringify(r.body[0]));
 r = await call(outsider, "GET", `${base}/event-dates?from=${first}&to=${first}`);

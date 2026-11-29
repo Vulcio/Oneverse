@@ -1,7 +1,7 @@
 // One set per event date, viewed by its teams, edited by the ones chosen
 // (issue #578). An organisation's event has one set per date for all the
 // groups it needs: every group views it; in the groups that edit it, their
-// admins and their people on the date's line-up edit it. A date can give
+// admins and their leaders that date edit it (issue #605). A date can give
 // editing to a group that usually only views it, and someone who only views
 // it asks to edit it: those who edit it are told, and grant or decline.
 import { call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
@@ -42,7 +42,7 @@ try {
     timeZone: "UTC",
     hostUserId: planner.id,
     needs: [
-      { teamId: hosts.id, parts: [{ part: "HOST", count: 1 }] },
+      { teamId: hosts.id, parts: [] },
       { teamId: music.id, parts: [{ part: "DRUMS", count: 1 }] },
       { teamId: media.id, editsSet: false },
     ],
@@ -59,14 +59,15 @@ try {
   check("…owned by the first group that edits it (not the hosts, listed first)", (await set(planner)).body.teamId === music.id, JSON.stringify((await set(planner)).body.teamId));
 
   // --- who edits it
-  await call(planner, "POST", `/teams/${music.id}/events/${partOf(music.id)}/dates/${date}/lineup`, { userId: drummer.id, part: "DRUMS" });
-  await call(planner, "POST", `/teams/${hosts.id}/events/${partOf(hosts.id)}/dates/${date}/lineup`, { userId: presider.id, part: "HOST" });
+  await call(planner, "POST", `/teams/${music.id}/events/${partOf(music.id)}/dates/${date}/lineup`, { userId: drummer.id, part: "LEAD" });
+  await call(planner, "POST", `/teams/${music.id}/events/${partOf(music.id)}/dates/${date}/lineup`, { userId: singer.id, part: "DRUMS" });
+  await call(planner, "POST", `/teams/${hosts.id}/events/${partOf(hosts.id)}/dates/${date}/lineup`, { userId: presider.id, part: "LEAD" });
   let mine = (await set(drummer)).body;
-  check("the music group's drummer on the line-up edits it, without deleting it", mine.canEdit === true && mine.canManage === false, JSON.stringify({ canEdit: mine.canEdit, canManage: mine.canManage }));
+  check("the music group's leader that date edits it, without deleting it", mine.canEdit === true && mine.canManage === false, JSON.stringify({ canEdit: mine.canEdit, canManage: mine.canManage }));
   mine = (await set(singer)).body;
-  check("a member of it not on the line-up views it", mine.canEdit === false && mine.canAskToEdit === true, JSON.stringify({ canEdit: mine.canEdit, ask: mine.canAskToEdit }));
+  check("a member of it on the line-up, not leading, views it", mine.canEdit === false && mine.canAskToEdit === true, JSON.stringify({ canEdit: mine.canEdit, ask: mine.canAskToEdit }));
   mine = (await set(presider)).body;
-  check("the host, of a group that views it, views it", mine.canEdit === false && mine.isGuest === false, JSON.stringify(mine.canEdit));
+  check("the hosts' leader, of a group that views it, views it", mine.canEdit === false && mine.isGuest === false, JSON.stringify(mine.canEdit));
   r = await set(techie);
   check("the media group views it too", r.status === 200 && r.body.canEdit === false, String(r.status));
   check("…and it's in their sets", (await call(techie, "GET", "/setlists")).body.some((one) => one.id === setlistId && one.canEdit === false && one.isGuest === false));
@@ -94,7 +95,7 @@ try {
   check("someone who edits it doesn't ask", r.status === 400, JSON.stringify(r.body));
   r = await call(techie, "POST", `/setlists/${setlistId}/edit-requests`);
   check("the techie asks to edit it", (r.status === 201 || r.status === 200) && r.body.status === "PENDING", JSON.stringify(r.body));
-  check("…those who edit it are told: the line-up's drummer", (await notes(drummer, "SET_EDIT_REQUESTED")).some((one) => one.url === `/sets/${setlistId}`));
+  check("…those who edit it are told: the music group's leader", (await notes(drummer, "SET_EDIT_REQUESTED")).some((one) => one.url === `/sets/${setlistId}`));
   check("…not someone who only views it", (await notes(singer, "SET_EDIT_REQUESTED")).length === 0);
   check("…their page says they asked", (await set(techie)).body.myEditRequest?.status === "PENDING");
   r = await call(techie, "POST", `/setlists/${setlistId}/edit-requests`);

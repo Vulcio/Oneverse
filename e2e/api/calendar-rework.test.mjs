@@ -1,9 +1,8 @@
-// The calendar reworked (issue #549). Groups say which roles they fill -
-// Worship fills Music - and a place open to a group is open to the groups
-// under it (Tech > Media). A date of a series can be changed on its own.
-// On a date, its music lead (or the team's admins) asks for instruments:
-// they join the date's parts, open to whoever its Music is open to, and are
-// taken as open places. A team's event moves to its organisation once one
+// The calendar reworked (issues #549, #605). A place open to a group is
+// open to the groups under it (Tech > Media). A date of a series can be
+// changed on its own. On a date, its team's leaders (or the team's admins)
+// ask for instruments: they join the date's parts, open to the team's
+// members who play them. A team's event moves to its organisation once one
 // of the organisation's admins accepts: its dates, line-ups and sets stay.
 import { call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
@@ -36,15 +35,10 @@ try {
   join(drummer, worship.id);
   join(media, mediaGroup.id);
 
-  // --- the roles a group fills
-  let r = await call(planner, "PATCH", `/teams/${worship.id}/group`, { fills: ["HOST"] });
-  check("a group fills Host too, like any role (issue #559)", r.status === 200, JSON.stringify(r.body));
-  r = await call(planner, "PATCH", `/teams/${worship.id}/group`, { fills: ["MUSIC_LEADER"] });
-  check("Worship fills Music", r.status === 200, JSON.stringify(r.body));
-  r = await call(planner, "PATCH", `/teams/${tech.id}/group`, { fills: ["MEDIA_OPERATOR", "SOUND_ENGINEER", "LIGHTS"] });
-  check("Tech fills Media, Audio and Lights", r.status === 200, JSON.stringify(r.body));
-  const detail = (await call(planner, "GET", `/organizations/${org.id}`)).body;
-  check("the organisation's groups say what they fill", detail.teams.find((one) => one.id === worship.id)?.fills.join() === "MUSIC_LEADER" && detail.teams.find((one) => one.id === tech.id)?.fills.length === 3, JSON.stringify(detail.teams));
+  sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmrws1${stamp}', '${sunday.id}', '${lead.id}', 'MEMBER', now(), now()), ('tmrws2${stamp}', '${sunday.id}', '${drummer.id}', 'MEMBER', now(), now())`);
+  sql(`update "User" set instruments='{DRUMS}' where id='${drummer.id}'`);
+  let r = await call(planner, "PATCH", `/teams/${worship.id}/group`, { fills: ["MUSIC_LEADER"] });
+  check("groups no longer fill roles: a team leads its own part (issue #605)", r.status === 400, JSON.stringify(r.body));
 
   // --- a weekly service asking for roles, open to the groups that fill them
   const date = plus(3);
@@ -55,20 +49,22 @@ try {
     timeZone: "UTC",
     repeat: { everyWeeks: 1 },
     parts: [
-      { part: "MUSIC_LEADER", count: 1, required: true, openTo: [worship.id] },
-      { part: "MEDIA_OPERATOR", count: 1, openTo: [tech.id] },
-      { part: "LIGHTS", count: 1 },
+      { name: "Music", count: 1, required: true, openTo: [worship.id] },
+      { name: "Media", count: 1, openTo: [tech.id] },
+      { name: "Lights", count: 1 },
     ],
   });
   check("an event asks for Music, Media and Lights", r.status === 201, JSON.stringify(r.body));
   const event = r.body;
 
   let open = (await call(media, "GET", `/users/me/open-places?from=${date}&to=${date}`)).body;
-  check("a place open to Tech is open to Media, under it", open.some((one) => one.partKey === "MEDIA_OPERATOR" && one.eventId === event.id), JSON.stringify(open));
-  r = await call(media, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "MEDIA_OPERATOR" });
+  check("a place open to Tech is open to Media, under it", open.some((one) => one.partKey === "name:media" && one.eventId === event.id), JSON.stringify(open));
+  r = await call(media, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "name:media" });
   check("…and Media's member takes it", r.status === 201, JSON.stringify(r.body));
-  r = await call(lead, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "MUSIC_LEADER" });
-  check("a Worship member takes Music: the date's music lead", r.status === 201, JSON.stringify(r.body));
+  r = await call(lead, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "name:music" });
+  check("a Worship member takes Music", r.status === 201, JSON.stringify(r.body));
+  r = await call(lead, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "LEAD" });
+  check("…and leads the team that date", r.status === 201, JSON.stringify(r.body));
 
   // --- one date changed on its own
   r = await call(planner, "PATCH", `/teams/${sunday.id}/events/${event.id}/dates/${date}`, { title: "Easter service", startTime: "09:30" });
@@ -79,29 +75,31 @@ try {
   // --- the instruments, asked for from the date
   const asks = (who, parts, on = date) => call(who, "PUT", `/teams/${sunday.id}/events/${event.id}/dates/${on}/asks`, { parts });
   r = await asks(drummer, [{ part: "DRUMS", count: 1 }]);
-  check("not someone who isn't the date's music lead", r.status === 403, JSON.stringify(r.body));
+  check("not someone who doesn't lead the date", r.status === 403, JSON.stringify(r.body));
   r = await asks(stranger, [{ part: "DRUMS", count: 1 }]);
   check("not someone outside", r.status === 403, JSON.stringify(r.body));
   r = await asks(lead, [{ part: "HOST", count: 1 }]);
-  check("not a Host: the event asks for that", r.status === 400, JSON.stringify(r.body));
+  check("not a role that's gone", r.status === 400, JSON.stringify(r.body));
   r = await asks(lead, [{ part: "DRUMS", count: 1 }, { part: "BASS_GUITAR", count: 1 }]);
-  check("the music lead asks for drums and bass, open to Worship", r.status === 200 && r.body.parts.map((one) => one.part).join() === "DRUMS,BASS_GUITAR" && r.body.parts.every((one) => one.openTo.join() === worship.id), JSON.stringify(r.body));
+  check("the date's leader asks for drums and bass, open to the team", r.status === 200 && r.body.parts.map((one) => one.part).join() === "DRUMS,BASS_GUITAR" && r.body.parts.every((one) => one.openTo.join() === sunday.id), JSON.stringify(r.body));
   r = await asks(lead, [{ part: "DRUMS", count: 1 }], plus(10));
   check("only on the date they lead", r.status === 403, JSON.stringify(r.body));
 
   const dateOf = async (who, on = date) => (await call(who, "GET", `/teams/${sunday.id}/event-dates?from=${on}&to=${on}`)).body.find((one) => one.eventId === event.id);
   let seen = await dateOf(planner);
-  check("the date's parts: the event's, then its asks", seen.parts.map((one) => one.part).join() === "MUSIC_LEADER,MEDIA_OPERATOR,LIGHTS,DRUMS,BASS_GUITAR" && seen.asks.length === 2, JSON.stringify(seen.parts));
-  check("…the next date has none of them", (await dateOf(planner, plus(10))).parts.length === 3);
-  open = (await call(drummer, "GET", `/users/me/open-places?from=${date}&to=${date}`)).body;
-  check("a Worship member sees the drums and bass places", ["DRUMS", "BASS_GUITAR"].every((key) => open.some((one) => one.partKey === key)), JSON.stringify(open));
+  check("the date's parts: the event's, then its asks", seen.parts.map((one) => one.part ?? one.name).join() === "LEAD,Music,Media,Lights,DRUMS,BASS_GUITAR" && seen.asks.length === 2, JSON.stringify(seen.parts));
+  check("…the next date has none of them", (await dateOf(planner, plus(10))).parts.length === 4);
+  const drummerSees = await dateOf(drummer);
+  check("a member who plays drums may take the drums, not the bass (issue #605)", drummerSees.volunteerOptions.includes("DRUMS") && !drummerSees.volunteerOptions.includes("BASS_GUITAR"), JSON.stringify(drummerSees.volunteerOptions));
+  r = await call(drummer, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "BASS_GUITAR" });
+  check("…the bass is refused them", r.status === 400, JSON.stringify(r.body));
   r = await call(drummer, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "DRUMS" });
   check("…and takes the drums", r.status === 201, JSON.stringify(r.body));
 
   // The set's page: its music lead sees what's asked, and may change it.
   const { setlistId } = (await call(planner, "POST", `/teams/${sunday.id}/events/${event.id}/dates/${date}/set`)).body;
   r = await call(lead, "GET", `/setlists/${setlistId}/availability`);
-  check("on the set, the music lead sees the asks and may change them", r.status === 200 && r.body.asks.length === 2 && r.body.canAsk === true, JSON.stringify(r.body));
+  check("on the set, the date's leader sees the asks and may change them", r.status === 200 && r.body.asks.length === 2 && r.body.canAsk === true, JSON.stringify(r.body));
   r = await asks(planner, [{ part: "BASS_GUITAR", count: 1 }]);
   check("a team admin asks too: drums no longer asked", r.status === 200 && r.body.parts.length === 1, JSON.stringify(r.body));
   seen = await dateOf(planner);
@@ -134,7 +132,7 @@ try {
   page = (await call(planner, "GET", `/users/me/event-dates/${event.id}/${date}`)).body;
   check("now the organisation's: the date's page leads to its event there, for its organiser", page.event?.id === accepted.id && page.event.organization?.id === org.id && page.event.repeat?.everyWeeks === 1 && page.event.canEdit === true, JSON.stringify(page.event));
   seen = await dateOf(planner);
-  check("the team's dates, line-up and set are kept", seen.setlistId === setlistId && seen.lineup.some((one) => one.partKey === "MUSIC_LEADER") && seen.lineup.some((one) => one.partKey === "MEDIA_OPERATOR"), JSON.stringify(seen));
+  check("the team's dates, line-up and set are kept", seen.setlistId === setlistId && seen.lineup.some((one) => one.partKey === "LEAD") && seen.lineup.some((one) => one.partKey === "name:media"), JSON.stringify(seen));
   r = await call(planner, "POST", `/teams/${sunday.id}/events/${event.id}/transfer`);
   check("it's the organisation's: not asked again", r.status === 400, JSON.stringify(r.body));
   const orgDates = (await call(coAdmin, "GET", `/organizations/${org.id}/event-dates?from=${date}&to=${date}`)).body;

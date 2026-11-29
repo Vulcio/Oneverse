@@ -15,7 +15,6 @@ const bassist = await user("lineup bassist");
 const outsider = await user("lineup outsider");
 sql(`update "User" set instruments='{DRUMS}' where id='${drummer.id}'`);
 sql(`update "User" set instruments='{BACKING_VOCALS}' where id='${singer.id}'`);
-sql(`update "User" set "techRoles"='{SOUND_ENGINEER}' where id='${sound.id}'`);
 const team = (await call(admin, "POST", "/teams", { name: `Lineup ${stamp}` })).body;
 const join = (who, n) => sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tml${n}${stamp}', '${team.id}', '${who.id}', 'MEMBER', now(), now())`);
 [drummer, singer, sound, bassist].forEach((who, n) => join(who, n));
@@ -29,7 +28,7 @@ const event = (await call(admin, "POST", `/teams/${team.id}/events`, {
   parts: [
     { part: "DRUMS", count: 1 },
     { part: "BACKING_VOCALS", count: 2 },
-    { part: "SOUND_ENGINEER", count: 1 },
+    { name: "Sound", count: 1 },
   ],
 })).body;
 // Another of the team's events at the same time: playing both is a clash.
@@ -58,7 +57,7 @@ r = await call(admin, "POST", `${base}/lineup`, { userId: drummer.id, part: "DRU
 check("…twice: refused", r.status === 409, String(r.status));
 const asked = (await notes(drummer, "SCHEDULED"))[0];
 check("…and told: the part, the date", asked?.data.part === "DRUMS" && asked.data.date === date && asked.data.event === "Sunday" && asked.url === `/events/${event.id}/${date}`, JSON.stringify(asked));
-r = await call(admin, "POST", `${base}/lineup`, { userId: sound.id, part: "SOUND_ENGINEER" });
+r = await call(admin, "POST", `${base}/lineup`, { userId: sound.id, part: "name:sound" });
 const soundPlace = r.body;
 await call(admin, "POST", `/teams/${team.id}/events/${other.id}/dates/${date}/lineup`, { userId: drummer.id, part: "DRUMS" });
 r = await call(admin, "POST", `${base}/lineup`, { userId: admin.id, part: "BACKING_VOCALS" });
@@ -97,11 +96,11 @@ check("an answer that isn't one: refused", r.status === 400, String(r.status));
 // --- taken off
 r = await call(admin, "DELETE", `${base}/lineup/${soundPlace.id}`);
 const off = (await notes(sound, "UNSCHEDULED"))[0];
-check("taken off: told", r.status === 204 && off?.data.part === "SOUND_ENGINEER", JSON.stringify(off));
+check("taken off: told", r.status === 204 && off?.data.partName === "Sound", JSON.stringify(off));
 
 // --- My calendar, the calendar link
 const mine = (await call(drummer, "GET", `/users/me/event-dates?from=${date}&to=${date}`)).body.find((one) => one.eventId === event.id);
-check("My calendar: their place, to answer", mine.lineup.some((place) => place.mine && place.partKey === "DRUMS" && place.status === "ACCEPTED") && mine.parts.length === 3, JSON.stringify(mine.lineup));
+check("My calendar: their place, to answer", mine.lineup.some((place) => place.mine && place.partKey === "DRUMS" && place.status === "ACCEPTED") && mine.parts.length === 4 && mine.parts[0].part === "LEAD", JSON.stringify(mine.lineup));
 const feedOf = async (who) => {
   const { url } = (await call(who, "POST", "/users/me/calendar-feed")).body;
   return (await fetch(url)).text();

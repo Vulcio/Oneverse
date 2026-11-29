@@ -39,7 +39,7 @@ check("the guest accepts their place", r.status === 200 && r.body.status === "AC
 r = await call(admin, "POST", `${base}/lineup`, { guestName: "Mo (sub)", guestEmail: "mo@example.org", part: "DRUMS" });
 check("someone without an account, by name: on the line-up, accepted", r.status === 201 && r.body.userId === null && r.body.guest === "external" && r.body.status === "ACCEPTED" && r.body.displayName === "Mo (sub)", JSON.stringify(r.body));
 const seen = await adminDate();
-check("the line-up shows both guests; the parts are filled", seen.lineup.length === 2 && seen.coverage.every((part) => part.missing === 0), JSON.stringify(seen.lineup.map((one) => [one.displayName, one.guest])));
+check("the line-up shows both guests; the parts are filled", seen.lineup.length === 2 && seen.coverage.every((part) => part.key === "LEAD" || part.missing === 0), JSON.stringify(seen.lineup.map((one) => [one.displayName, one.guest])));
 check("signed up: the guest with an account", (await call(bassist, "GET", "/setlists")).body.find((set) => set.id === setlistId)?.signedUp === true);
 
 // --- taken off

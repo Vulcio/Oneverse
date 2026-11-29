@@ -1,8 +1,9 @@
-// Who may host (issues #520, #559): a member of the team or its
-// organisation, never a guest - whoever the admins put there. No role gives
-// it: an event takes its Host from a team ("Présidence", one of the
-// organisation's groups), whose members offer to host and may be put on it
-// without being in the team that has the date.
+// Who leads (issues #520, #559, #605): since #605 the Host and the music
+// leader are gone - each team on an event leads it through its own leading
+// place (LEAD). A member of the team or its organisation, never a guest
+// unless the team takes guests (a visiting speaker); a member offers to
+// lead their own team's date, never another's. "Présidence" is a group on
+// the organisation's event like any other, and leads its own part of it.
 import { call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
 const admin = await user("Org hosts admin");
@@ -26,31 +27,44 @@ try {
   join(musician, music.id, 2);
   join(visitor, null, 3);
 
-  // A team's own event: its admins name whoever they like.
-  const own = (await call(orgAdmin, "POST", `/teams/${music.id}/events`, { title: "Rehearsal", date: plus(4), startTime: "19:00", timeZone: "UTC", parts: [{ part: "HOST", count: 1 }] })).body;
+  // A team's own event: its admins put whoever they like on its leading place.
+  const own = (await call(orgAdmin, "POST", `/teams/${music.id}/events`, { title: "Rehearsal", date: plus(4), startTime: "19:00", timeZone: "UTC" })).body;
   const ownBase = `/teams/${music.id}/events/${own.id}/dates/${plus(4)}`;
-  let r0 = await call(musician, "PUT", `${ownBase}/answer`, { answer: "AVAILABLE", wishes: ["HOST"] });
-  check("a team's own event: any member may wish to host", r0.status === 200 && r0.body.wishes.join() === "HOST", JSON.stringify(r0.body));
-  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { userId: musician.id, part: "HOST" });
-  check("…and its admins put whoever they like on it", r0.status === 201, JSON.stringify(r0.body));
-  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { guestName: "Visiting pastor", part: "HOST" });
-  check("…but never a guest: hosting is a member's", r0.status === 400, JSON.stringify(r0.body));
-  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { userId: visitor.id, part: "HOST" });
-  check("…someone of the team's organisation, though, yes", r0.status === 201, JSON.stringify(r0.body));
+  let r0 = await call(musician, "PUT", `${ownBase}/answer`, { answer: "AVAILABLE", wishes: ["LEAD"] });
+  check("leading isn't a wish: one takes the place", r0.status === 400, JSON.stringify(r0.body));
+  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { guestName: "Visiting pastor", part: "LEAD" });
+  check("…never a guest, unless the team takes guests", r0.status === 400, JSON.stringify(r0.body));
+  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { userId: visitor.id, part: "LEAD" });
+  check("…someone of the team's organisation, yes", r0.status === 201, JSON.stringify(r0.body));
+  await call(orgAdmin, "DELETE", `${ownBase}/lineup/${r0.body.id}`);
+  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { userId: musician.id, part: "LEAD" });
+  check("…and any member", r0.status === 201, JSON.stringify(r0.body));
+  r0 = await call(orgAdmin, "PATCH", `/teams/${music.id}/events/${own.id}`, { leaders: 2, takesGuests: true });
+  r0 = await call(orgAdmin, "POST", `${ownBase}/lineup`, { guestName: "Visiting pastor", guestEmail: "pastor@example.org", part: "LEAD" });
+  check("a team that takes guests: a guest leads", r0.status === 201 && r0.body.guest === "external", JSON.stringify(r0.body));
 
-  // The organisation's event: its Host comes from the Présidence group.
-  const made = (await call(orgAdmin, "POST", `/organizations/${org.id}/events`, { title: "Sunday", date: plus(3), startTime: "10:00", timeZone: "UTC", hostUserId: orgAdmin.id, needs: [{ teamId: music.id, parts: [{ part: "HOST", count: 1, openTo: [presidency.id] }, { part: "DRUMS", count: 1 }] }] })).body;
-  const event = (await call(orgAdmin, "GET", `/teams/${music.id}/events`)).body.find((one) => one.organizationEventId === made.id);
-  check("the organisation's event, on the music group's calendar, its Host from Présidence", event?.parts.find((part) => part.part === "HOST")?.openTo?.join() === presidency.id, JSON.stringify(event));
-  const base = `/teams/${music.id}/events/${event.id}/dates/${plus(3)}`;
-  let r = await call(presider, "POST", "/users/me/open-places", { teamId: music.id, eventId: event.id, date: plus(3), part: "HOST" });
-  check("a member of Présidence offers to host the music group's date", r.status === 201 || r.status === 200, `${r.status} ${JSON.stringify(r.body)}`);
-  r = await call(musician, "POST", "/users/me/open-places", { teamId: music.id, eventId: event.id, date: plus(3), part: "HOST" });
-  check("…the music group's own members can't: it isn't open to them", r.status === 400, JSON.stringify(r.body));
-  r = await call(musician, "PUT", `${base}/answer`, { answer: "AVAILABLE", wishes: ["HOST"] });
-  check("…though they may wish for it, and no role is needed", r.status === 200 && r.body.wishes.join() === "HOST", JSON.stringify(r.body));
-  r = await call(orgAdmin, "POST", `${base}/lineup`, { guestName: "Visiting pastor", part: "HOST" });
-  check("never a guest", r.status === 400, JSON.stringify(r.body));
+  // The organisation's event: Présidence is one of its groups, with its own leading place.
+  const made = (await call(orgAdmin, "POST", `/organizations/${org.id}/events`, {
+    title: "Sunday",
+    date: plus(3),
+    startTime: "10:00",
+    timeZone: "UTC",
+    hostUserId: orgAdmin.id,
+    needs: [
+      { teamId: music.id, parts: [{ part: "DRUMS", count: 1 }] },
+      { teamId: presidency.id, parts: [], leaders: 1, required: true },
+    ],
+  })).body;
+  const events = async (teamId) => (await call(orgAdmin, "GET", `/teams/${teamId}/events`)).body.find((one) => one.organizationEventId === made.id);
+  const event = await events(music.id);
+  const presiding = await events(presidency.id);
+  check("the organisation's event: one per group, Présidence required", !!event && presiding?.required === true && presiding.leaders === 1, JSON.stringify(presiding));
+  let r = await call(presider, "POST", "/users/me/open-places", { teamId: presidency.id, eventId: presiding.id, date: plus(3), part: "LEAD" });
+  check("a member of Présidence leads its part", r.status === 201 && r.body.partKey === "LEAD", `${r.status} ${JSON.stringify(r.body)}`);
+  r = await call(presider, "POST", "/users/me/open-places", { teamId: music.id, eventId: event.id, date: plus(3), part: "LEAD" });
+  check("…not the music group's: that one's its own members'", r.status === 400, JSON.stringify(r.body));
+  r = await call(musician, "POST", "/users/me/open-places", { teamId: music.id, eventId: event.id, date: plus(3), part: "LEAD" });
+  check("…who lead it", r.status === 201, JSON.stringify(r.body));
   const roles = await call(orgAdmin, "POST", `/organizations/${org.id}/roles`, { name: "Hosts", canHost: true });
   check("no role hosts any more", roles.status === 400, JSON.stringify(roles.body));
   await call(admin, "DELETE", `/admin/organizations/${org.id}`);

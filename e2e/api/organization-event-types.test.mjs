@@ -21,11 +21,15 @@ try {
   const other = (await call(admin, "POST", "/teams", { name: `Elsewhere ${stamp}` })).body;
 
   const base = `/organizations/${org.id}/event-types`;
-  const service = { name: "Service", startTime: "10:00", durationMinutes: 120, withSet: true, parts: [{ part: "HOST", count: 1, required: true }, { part: "MUSIC_LEADER", count: 1, required: true, openTo: ["own", youth.id] }] };
+  const service = { name: "Service", startTime: "10:00", durationMinutes: 120, withSet: true, parts: [{ name: "Slides", count: 1, required: true }, { part: "LEAD_VOCALS", count: 1, required: true, openTo: ["own", youth.id] }], teams: [{ teamId: music.id, leaders: 2, leadSupervised: false, peopleMin: 3, peopleMax: 6, required: true, takesGuests: false }, { teamId: youth.id, leaders: 1, leadSupervised: true, peopleMin: null, peopleMax: null, required: false, takesGuests: false }] };
   let r = await call(leader, "POST", base, service);
   check("a group's admin doesn't make the organisation's types", r.status === 403, String(r.status));
-  r = await call(planner, "POST", base, { ...service, parts: [{ part: "MUSIC_LEADER", count: 1, openTo: [other.id] }] });
+  r = await call(planner, "POST", base, { ...service, parts: [{ part: "DRUMS", count: 1, openTo: [other.id] }] });
   check("open only to its own groups", r.status === 400, JSON.stringify(r.body));
+  r = await call(planner, "POST", base, { ...service, teams: [{ ...service.teams[0], teamId: other.id }] });
+  check("teams only of its own groups (issue #605)", r.status === 400, JSON.stringify(r.body));
+  r = await call(planner, "POST", base, { ...service, parts: [{ part: "HOST", count: 1 }] });
+  check("the old roles: refused, a team leads (issue #605)", r.status === 400 && r.body.message.join().includes("HOST"), JSON.stringify(r.body));
   r = await call(planner, "POST", base, { ...service, parts: [{ position: "x", count: 1 }] });
   check("no position that isn't one of its groups'", r.status === 400, JSON.stringify(r.body));
   const greeter = (await call(planner, "POST", `/teams/${youth.id}/positions`, { name: "Greeter" })).body;
@@ -36,6 +40,7 @@ try {
   await call(planner, "DELETE", `${base}/${r.body.id}`);
   r = await call(planner, "POST", base, service);
   check("its admins make one: required parts, a place open to the group the event is in and to Youth", r.status === 201 && r.body.organizationId === org.id && r.body.teamId === null && r.body.parts[1].openTo.join() === `own,${youth.id}`, JSON.stringify(r.body));
+  check("…and its teams: Music with two leaders, Youth supervised", r.body.teams.map((one) => `${one.teamId}:${one.leaders}:${one.leadSupervised}`).join() === `${music.id}:2:false,${youth.id}:1:true`, JSON.stringify(r.body.teams));
   const type = r.body;
   r = await call(planner, "POST", base, { name: "Meeting", withSet: false });
   check("…and one without a set", r.status === 201 && r.body.withSet === false, JSON.stringify(r.body));
@@ -60,10 +65,14 @@ try {
     startTime: "10:00",
     timeZone: "UTC",
     typeId: type.id,
-    parts: [{ part: "HOST", count: 1, required: true }, { part: "MUSIC_LEADER", count: 1, required: true, openTo: [music.id, youth.id] }, { part: "DRUMS", count: 1 }],
+    leaders: 2,
+    peopleMin: 3,
+    peopleMax: 6,
+    required: true,
+    parts: [{ name: "Slides", count: 1, required: true }, { part: "LEAD_VOCALS", count: 1, required: true, openTo: [music.id, youth.id] }, { part: "DRUMS", count: 1 }],
   });
   check("an event from it, with an extra part", r.status === 201 && r.body.typeId === type.id && r.body.parts.length === 3, JSON.stringify(r.body));
-  r = await call(leader, "POST", `/teams/${music.id}/events`, { title: "Sunday", date: plus(3), startTime: "10:00", timeZone: "UTC", parts: [{ part: "MUSIC_LEADER", count: 1, openTo: ["own"] }] });
+  r = await call(leader, "POST", `/teams/${music.id}/events`, { title: "Sunday", date: plus(3), startTime: "10:00", timeZone: "UTC", parts: [{ part: "DRUMS", count: 1, openTo: ["own"] }] });
   check("an event's own places name the group itself", r.status === 400, JSON.stringify(r.body));
   r = await call(admin, "POST", `/teams/${other.id}/events`, { title: "Elsewhere", date: plus(3), startTime: "10:00", timeZone: "UTC", typeId: type.id });
   check("another organisation's type: not for a team outside it", r.status === 400, JSON.stringify(r.body));
