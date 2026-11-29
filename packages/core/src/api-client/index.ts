@@ -71,8 +71,8 @@ import type { CreateSignupInvitationRequest } from "../requests/invitations.js";
 import type { CreatePushSubscriptionRequest, SaveNotificationServerSettingsRequest, UpdateNotificationPreferencesRequest } from "../requests/notifications.js";
 import type { AddQuickSelectionSchema, AddSetlistItemSchema, OperatorPresetsRequest, OperatorTimerPreset, SetlistItemText, UpdateSetlistItemRequest } from "../requests/sets.js";
 import type { CreateNoteRequest, UpdateNoteRequest } from "../requests/notes.js";
-import type { AnswerEventDateRequest, AssignPartRequest, VolunteerRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateAwayRequest, UpdateAwayRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, OrganizationDateEditorsRequest } from "../requests/events.js";
-import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, PartCoverage } from "../calendar/index.js";
+import type { AnswerEventDateRequest, AssignPartRequest, VolunteerRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateAwayRequest, UpdateAwayRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, OrganizationDateEditorsRequest } from "../requests/events.js";
+import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, EventTeam, EventTypeTeam, PartCoverage } from "../calendar/index.js";
 import type { AnalyseRecordingRequest, SaveSonicServerRequest, SaveStemSeparationSettingsRequest, StemSeparationParts } from "../requests/stem-separation.js";
 import type { AssignRolesRequest, CreateInstrumentRequest, CreateOwnRoleRequest, CreateRoleRequest, UpdateInstrumentRequest, UpdateOwnRoleRequest, UpdateRoleRequest } from "../requests/roles.js";
 import type { AttachmentTypeValue, AttachmentVisibilityValue, SaveFileSizeLimitsRequest } from "../requests/files.js";
@@ -1795,8 +1795,6 @@ export interface OrganizationTeam {
   usesSongverse: boolean;
   /** The group it's under, if any. */
   parentId: string | null;
-  /** The roles it fills at the organisation's events (issue #549): "Worship" fills Music. */
-  fills?: string[];
   /** Its members' offers wait for an admin to confirm them (issue #559). */
   confirmOffers?: boolean;
   /** Its own positions, parts an event can ask it for. */
@@ -1902,10 +1900,29 @@ export interface TeamEvent {
   typeId?: string | null;
   /** Whether its dates get a set (issue #523). */
   withSet?: boolean;
-  /** Whether its people on a date's line-up edit the date's set (issue #578); its admins always do. */
+  /** Whether its leaders that date edit the date's set (issues #578, #605); its admins always do. */
   editsSet?: boolean;
   /** Asked to become its organisation's (issue #549), waiting for its admins; null: not asked. */
   transferRequestedAt?: string | null;
+  /** How many lead the team that date (issue #605); left out by older servers. */
+  leaders?: number;
+  leadSupervised?: boolean;
+  peopleMin?: number | null;
+  peopleMax?: number | null;
+  required?: boolean;
+  takesGuests?: boolean;
+}
+
+/**
+ * A team on one date (issue #605): its numbers that day - the date's own
+ * where it changed them (`own`), else the event's - how many people it has
+ * (on its line-up or joined), whether it takes more, and how many it's short.
+ */
+export interface EventTeamOnDateSummary extends EventTeam {
+  own: { leaders: number | null; peopleMin: number | null; peopleMax: number | null } | null;
+  on: number;
+  full: boolean;
+  short: number;
 }
 
 /** A group's event asking to become its organisation's (issue #549). */
@@ -1937,6 +1954,8 @@ export interface TeamEventType {
   durationMinutes: number | null;
   callMinutes: number | null;
   parts: EventPart[];
+  /** The teams it needs (issue #605), with their leaders and people; left out by older servers. */
+  teams?: EventTypeTeam[];
   withSet: boolean;
   /** An organisation's type (issue #578): the groups that edit its events' sets; empty: every group that uses Songverse. */
   editingTeamIds?: string[];
@@ -1950,8 +1969,8 @@ export interface TeamEventType {
   eventCount: number;
 }
 
-/** What an organisation's event needs from one of its groups (issue #241). */
-export interface OrganizationEventNeed {
+/** What an organisation's event needs from one of its groups (issues #241, #605): its leaders and people too. */
+export interface OrganizationEventNeed extends Partial<EventTeam> {
   teamId: string;
   teamName: string;
   color: string | null;
@@ -1961,7 +1980,7 @@ export interface OrganizationEventNeed {
   parts: EventPart[];
   /** When the group is to be there (issue #240): minutes before the start. */
   callMinutes: number | null;
-  /** Whether the group edits each date's set (issue #578): its admins and its people on the date's line-up. Every group views it. */
+  /** Whether the group edits each date's set (issues #578, #605): its admins and its leaders that date. Every group views it. */
   editsSet: boolean;
 }
 
@@ -2070,6 +2089,8 @@ export interface TeamEventDateSummary extends EventDate {
   volunteerOptions?: string[];
   /** Who's on which part (issue #235, phase 7). */
   lineup: LineupPlace[];
+  /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
+  team?: EventTeamOnDateSummary | null;
   /** A rehearsal's date: the event's date it's for. */
   rehearsalFor: RehearsalFor | null;
 }
@@ -2133,9 +2154,9 @@ export interface SetAvailability {
   title: string;
   /** The event's parts with what the date asks for besides (issue #549). */
   parts: EventPart[];
-  /** What the date asks for besides its event's parts (issue #549): the instruments its music lead asked for. */
+  /** What the date asks for besides its event's parts (issues #549, #605): the positions its leaders asked for. */
   asks?: EventPart[];
-  /** The viewer may change the asks: a team admin, or the date's music lead. */
+  /** The viewer may change the asks: a team admin, or one of the date's leaders (issue #605). */
   canAsk?: boolean;
   members: MemberEventAnswer[];
   lineup: { userId: string | null; displayName: string; partKey: string; status: AssignmentStatus }[];
@@ -2196,6 +2217,8 @@ export interface MyEventDate extends EventDate {
   /** The open places (issue #528) the viewer may take, by part key. */
   volunteerOptions?: string[];
   lineup: LineupPlace[];
+  /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
+  team?: EventTeamOnDateSummary | null;
   /** On another team's line-up, as a guest. */
   guest: boolean;
   rehearsalFor: RehearsalFor | null;
@@ -4044,9 +4067,12 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
       request<SetEditRequest>(`/setlists/${setlistId}/edit-requests/${requestId}`, { method: "PUT", body: JSON.stringify({ grant }) }),
     /** Who can play on the date the set was made for (issue #520); 404 for a set not made for a calendar date. */
     getSetAvailability: (setlistId: string) => request<SetAvailability>(`/setlists/${setlistId}/availability`),
-    /** What a date asks for besides its event's parts (issue #549): the instruments its music lead wants. */
+    /** What a date asks for besides its event's parts (issues #549, #605): the positions its leaders want. */
     setTeamEventDateAsks: (teamId: string, eventId: string, date: string, data: SetTeamEventDateAsksRequest) =>
       request<{ parts: EventPart[] }>(`/teams/${teamId}/events/${eventId}/dates/${date}/asks`, { method: "PUT", body: JSON.stringify(data) }),
+    /** One date's own leaders and people for its team (issue #605): null goes back to the event's. */
+    setTeamEventDateTeam: (teamId: string, eventId: string, date: string, data: SetTeamEventDateTeamRequest) =>
+      request<{ leaders: number | null; peopleMin: number | null; peopleMax: number | null }>(`/teams/${teamId}/events/${eventId}/dates/${date}/team`, { method: "PUT", body: JSON.stringify(data) }),
     /** `teamId` moves the set to that team, or (null) makes it the current user's personal set. */
     updateSetlist: (setlistId: string, data: { name?: string | null; eventDate?: string | null; teamId?: string | null }) =>
       request<SetlistDetail>(`/setlists/${setlistId}`, { method: "PATCH", body: JSON.stringify(data) }),

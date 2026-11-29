@@ -1696,7 +1696,6 @@ const en = {
       ELECTRIC_GUITAR: "Electric guitar",
       BASS_GUITAR: "Bass guitar",
       PIANO: "Piano",
-      KEYBOARD: "Keyboard",
       ORGAN: "Organ",
       SYNTH: "Synth",
       DRUMS: "Drums",
@@ -1719,6 +1718,9 @@ const en = {
       DOUBLE_BASS: "Double bass",
       ACCORDION: "Accordion",
       CAJON: "Cajón",
+      OBOE: "Oboe",
+      FRENCH_HORN: "French horn",
+      CHOIR: "Choir",
     },
     techRole: {
       MUSIC_LEADER: "Music leader",

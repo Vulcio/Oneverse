@@ -47,7 +47,7 @@ import { calendarFeed } from "../calendar/ical.js";
 import { isPushEndpoint, notificationEmail, notificationPush, notificationPreferences, notificationUrl, quietHoursEnd, notificationText, withNotificationChanges, type NotificationData, type NotificationKind } from "../notifications/index.js";
 import enMessages from "../i18n/locales/en.js";
 import frMessages from "../i18n/locales/fr.js";
-import { type AssignmentStatus, type EventPart, asksOpenTo, coversPart, fillingGroups, missingRequired, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
+import { type AssignmentStatus, type EventPart, coversPart, missingRequired, leadPart, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
 import { notePasses, notePresetOf, resolveNoteAnchor, shownNotes } from "../notes/index.js";
 import { CreateNoteSchema, UpdateNoteSchema } from "../requests/notes.js";
 import type { z } from "zod";
@@ -2943,36 +2943,41 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a named part: anyone", args: [{ instruments: [], techRoles: [] }, { name: "Worship leader", count: 1 }] },
           { name: "a group's position they ticked (issue #241)", args: [{ instruments: [], techRoles: [], positionIds: ["pos_greeter"] }, { position: "pos_greeter", count: 2 }] },
           { name: "hosting: anyone the event's team sends (issue #559)", args: [{ instruments: ["PIANO"], techRoles: ["MUSIC_LEADER"] }, { part: "HOST", count: 1 }] },
+          { name: "leading a team: any of its members (issue #605)", args: [{ instruments: [], techRoles: [] }, { part: "LEAD", count: 1 }] },
           { name: "a group's position they didn't", args: [{ instruments: ["DRUMS"], techRoles: [], positionIds: ["pos_coffee"] }, { position: "pos_greeter", count: 1 }] },
         ],
       },
       wishOptions: {
-        about: "What someone may say they'd like to play on a date (issue #520): the date's parts when its event lists any, else their own instruments and roles. Wishes are kept by partKey().",
-        params: ["parts", "member"],
+        about: "What someone may say they'd like to play on a date (issues #520, #605): the date's positions (not its leading place), then what they play that it doesn't ask for - their instruments and the team's positions they cover. Wishes are kept by partKey().",
+        params: ["parts", "member", "positions"],
         run: wishOptions,
         cases: [
-          { name: "the date's parts, hosting too (issue #559)", args: [[{ part: "DRUMS", count: 1 }, { part: "HOST", count: 1 }, { name: "Greeter", count: 2 }], { instruments: ["PIANO"], techRoles: [] }] },
-          { name: "no parts: what they play", args: [[], { instruments: ["PIANO", "LEAD_VOCALS"], techRoles: ["MUSIC_LEADER"] }] },
-          { name: "no parts, nothing listed", args: [[], { instruments: [], techRoles: [] }] },
+          { name: "the date's positions, then theirs (issue #605)", args: [[{ part: "LEAD", count: 1 }, { part: "DRUMS", count: 1 }, { name: "Greeter", count: 2 }], { instruments: ["PIANO", "DRUMS"], techRoles: [] }, []] },
+          { name: "no positions: what they play", args: [[], { instruments: ["PIANO", "LEAD_VOCALS"], techRoles: ["MUSIC_LEADER"] }, []] },
+          { name: "the team's positions they cover, by name", args: [[{ position: "p_coffee", name: "Coffee", count: 1 }], { instruments: [], techRoles: [], positionIds: ["p_coffee", "p_greeter"] }, [{ id: "p_coffee", name: "Coffee" }, { id: "p_greeter", name: "Greeter" }]] },
+          { name: "nothing listed", args: [[], { instruments: [], techRoles: [] }, []] },
         ],
       },
       setRight: {
-        about: "What someone may do with a date's set (issue #578): every team it's made for views it (members, and whoever is on its line-up); in a team that edits it (the date's exception, else the event's choice), its admins and its people on the line-up edit it. A viewer granted their ask to edit edits it. Null: none of its teams'.",
+        about: "What someone may do with a date's set (issues #578, #605): every team it's made for views it (members, and whoever is on its line-up); in a team that edits it (the date's exception, else the event's choice), its admins and its leaders that date (on its leading place, LEAD) edit it. A viewer granted their ask to edit edits it. Null: none of its teams'.",
         params: ["viewer", "teams"],
         run: setRight,
         cases: [
           { name: "an admin of the team that edits it", args: [{ userId: "ana", teamRoles: { worship: "ADMIN" } }, [{ teamId: "worship", editsSet: true, lineup: [] }]] },
           { name: "a member not on the line-up views", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [] }]] },
-          { name: "a member on the line-up edits", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "PENDING" }] }]] },
-          { name: "declining doesn't count", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "DECLINED" }] }]] },
-          { name: "a guest on the line-up of a team that edits", args: [{ userId: "max", teamRoles: {} }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "max", status: "ACCEPTED" }] }]] },
+          { name: "a member leading that date edits", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "PENDING", partKey: "LEAD" }] }]] },
+          { name: "a member on a position views", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "ACCEPTED", partKey: "DRUMS" }] }]] },
+          { name: "declining doesn't count", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "DECLINED", partKey: "LEAD" }] }]] },
+          { name: "a guest leading a team that edits", args: [{ userId: "max", teamRoles: {} }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "max", status: "ACCEPTED", partKey: "LEAD" }] }]] },
+          { name: "a guest on a position views", args: [{ userId: "max", teamRoles: {} }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "max", status: "ACCEPTED", partKey: "BASS_GUITAR" }] }]] },
+          { name: "a part the event marked as leading", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, leadingKeys: ["position:p_lead"], lineup: [{ userId: "lou", status: "ACCEPTED", partKey: "position:p_lead" }] }]] },
           {
             name: "the Hosts team's host edits, the Welcome team views",
             args: [
               { userId: "hal", teamRoles: { hosts: "MEMBER" } },
               [
                 { teamId: "worship", editsSet: true, lineup: [] },
-                { teamId: "hosts", editsSet: true, lineup: [{ userId: "hal", status: "ACCEPTED" }] },
+                { teamId: "hosts", editsSet: true, lineup: [{ userId: "hal", status: "ACCEPTED", partKey: "LEAD" }] },
                 { teamId: "welcome", editsSet: false, lineup: [] },
               ],
             ],
@@ -2985,7 +2990,7 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       setEditors: {
-        about: "Who edits a date's set through its teams (issue #578), told when someone asks to edit it: the admins of the teams that edit it and their people on the line-up, not declining. Once each.",
+        about: "Who edits a date's set through its teams (issues #578, #605), told when someone asks to edit it: the admins of the teams that edit it and their leaders that date, not declining. Once each.",
         params: ["teams", "admins"],
         run: setEditors,
         cases: [
@@ -2993,9 +2998,9 @@ export const CONFORMANCE: ConformanceArea[] = [
             name: "the editing teams' admins and line-up",
             args: [
               [
-                { teamId: "worship", editsSet: true, lineup: [{ userId: "sam", status: "ACCEPTED" }, { userId: "ana", status: "PENDING" }, { userId: "max", status: "DECLINED" }, { userId: null, status: "ACCEPTED" }] },
-                { teamId: "welcome", editsSet: false, lineup: [{ userId: "wes", status: "ACCEPTED" }] },
-                { teamId: "hosts", editsSet: false, dateEditsSet: true, lineup: [{ userId: "hal", status: "ACCEPTED" }] },
+                { teamId: "worship", editsSet: true, lineup: [{ userId: "sam", status: "ACCEPTED", partKey: "LEAD" }, { userId: "ana", status: "PENDING", partKey: "LEAD" }, { userId: "max", status: "DECLINED", partKey: "LEAD" }, { userId: null, status: "ACCEPTED", partKey: "LEAD" }, { userId: "lou", status: "ACCEPTED", partKey: "DRUMS" }] },
+                { teamId: "welcome", editsSet: false, lineup: [{ userId: "wes", status: "ACCEPTED", partKey: "LEAD" }] },
+                { teamId: "hosts", editsSet: false, dateEditsSet: true, lineup: [{ userId: "hal", status: "ACCEPTED", partKey: "LEAD" }] },
               ],
               { worship: ["ana", "bob"], welcome: ["wes"], hosts: ["hank"] },
             ],
@@ -3003,7 +3008,7 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       setLeaders: {
-        about: "Who's on a date's line-up on a part that leads its set, not declining (issues #520, #559): they edit the date's set. In the order of the leading keys; without them, Host then Music leader.",
+        about: "Who's on a date's line-up on a part that leads its set, not declining (issues #520, #559, #605): they edit the date's set. In the order of the leading keys; without them, the team's leading place (LEAD).",
         params: ["lineup", "keys"],
         run: setLeaders,
         cases: [
@@ -3019,35 +3024,46 @@ export const CONFORMANCE: ConformanceArea[] = [
             ],
           },
           {
-            name: "host and music leader",
+            name: "the team's leaders",
             args: [
               [
-                { userId: "sam", partKey: "MUSIC_LEADER", status: "ACCEPTED" },
-                { userId: "ana", partKey: "HOST", status: "PENDING" },
+                { userId: "sam", partKey: "LEAD", status: "ACCEPTED" },
+                { userId: "ana", partKey: "LEAD", status: "PENDING" },
                 { userId: "lou", partKey: "DRUMS", status: "ACCEPTED" },
-                { userId: "max", partKey: "HOST", status: "DECLINED" },
-                { userId: null, partKey: "MUSIC_LEADER", status: "ACCEPTED" },
+                { userId: "max", partKey: "LEAD", status: "DECLINED" },
+                { userId: null, partKey: "LEAD", status: "ACCEPTED" },
               ],
             ],
           },
         ],
       },
       setLeadingKeys: {
-        about: "The parts whose people lead a date's set (issue #559): those the event marks, in its order; a part it doesn't mark leads when it's Host or Music leader.",
+        about: "The parts whose people lead a date's set (issues #559, #605): those the event marks, in its order; a part it doesn't mark leads when it's the team's leading place (LEAD).",
         params: ["parts"],
         run: setLeadingKeys,
         cases: [
-          { name: "nothing marked: Host and Music leader", args: [[{ part: "DRUMS", count: 1 }, { part: "MUSIC_LEADER", count: 1 }, { part: "HOST", count: 1 }]] },
+          { name: "nothing marked: the leading place", args: [[{ part: "LEAD", count: 1 }, { part: "DRUMS", count: 1 }, { part: "MUSIC_LEADER", count: 1 }]] },
           { name: "marked: a position leads, Host doesn't", args: [[{ part: "HOST", count: 1, leadsSet: false }, { position: "p_music", count: 2, leadsSet: true }, { name: "Greeter", count: 1 }]] },
         ],
       },
       needsFromParts: {
-        about: "An organisation's event from one of its event types (issue #559): each position goes to the team it comes from, as what the event needs of that team; a position from no team (or the group using the type) is left out.",
-        params: ["parts"],
+        about: "An organisation's event from one of its event types (issues #559, #605): each team the type needs, with its leaders and people, then each position goes to the team it comes from; a position from no team (or the group using the type) is left out.",
+        params: ["parts", "teams"],
         run: needsFromParts,
         cases: [
           { name: "positions grouped by team, in order", args: [[{ part: "HOST", count: 1, openTo: ["t_presidency"] }, { part: "MUSIC_LEADER", count: 1, openTo: ["t_worship"] }, { part: "DRUMS", count: 1, openTo: ["t_worship"] }, { name: "Greeter", count: 2, openTo: ["t_welcome"] }]] },
           { name: "from no team, or the group using it: left out", args: [[{ part: "SPEAKER", count: 1 }, { part: "MEDIA_OPERATOR", count: 1, openTo: ["own"] }, { part: "BASS_GUITAR", count: 1, openTo: ["t_worship"] }]] },
+          {
+            name: "the type's teams first, a team with no positions too",
+            args: [
+              [{ part: "DRUMS", count: 1, openTo: ["t_worship"] }],
+              [
+                { teamId: "t_worship", leaders: 1, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false },
+                { teamId: "t_welcome", leaders: 0, leadSupervised: false, peopleMin: 3, peopleMax: 4, required: false, takesGuests: false },
+                { teamId: "own", leaders: 1, leadSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false },
+              ],
+            ],
+          },
         ],
       },
       partsFromNeeds: {
@@ -3118,24 +3134,89 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a part the event lists already isn't asked twice", args: [[{ part: "DRUMS", count: 2 }], [{ part: "DRUMS", count: 1 }, { name: "Choir", count: 3 }]] },
         ],
       },
-      asksOpenTo: {
-        about: "Who answers a date's asks (issue #549): the teams the event's Music part is open to, else the event's own team.",
-        params: ["parts", "teamId"],
-        run: asksOpenTo,
+      leadPart: {
+        about: "A team's leading place on a date (issue #605), as a part: its leaders, open to its members, required when the team is. None at 0 leaders.",
+        params: ["team", "teamId"],
+        run: leadPart,
         cases: [
-          { name: "Music open to Worship", args: [[{ part: "HOST", count: 1 }, { part: "MUSIC_LEADER", count: 1, openTo: ["worship"] }], "service"] },
-          { name: "Music the team's own", args: [[{ part: "MUSIC_LEADER", count: 1 }], "worship"] },
-          { name: "no Music part", args: [[], "team"] },
+          { name: "one leader, required", args: [{ leaders: 1, required: true }, "worship"] },
+          { name: "two leaders", args: [{ leaders: 2, required: false }, "hosts"] },
+          { name: "no leaders: a Welcome team", args: [{ leaders: 0, required: true }, "welcome"] },
         ],
       },
-      fillingGroups: {
-        about: "Who a role is open to by default (issue #549): the groups that fill it.",
-        params: ["key", "groups"],
-        run: fillingGroups,
+      peopleOn: {
+        about: "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name.",
+        params: ["answers", "lineup"],
+        run: peopleOn,
         cases: [
-          { name: "Music: Worship", args: ["MUSIC_LEADER", [{ id: "worship", fills: ["MUSIC_LEADER"] }, { id: "tech", fills: ["MEDIA_OPERATOR", "SOUND_ENGINEER", "LIGHTS"] }]] },
-          { name: "Lights: Tech", args: ["LIGHTS", [{ id: "worship", fills: ["MUSIC_LEADER"] }, { id: "tech", fills: ["MEDIA_OPERATOR", "SOUND_ENGINEER", "LIGHTS"] }]] },
-          { name: "no group fills it", args: ["TECHNICIAN", [{ id: "worship", fills: ["MUSIC_LEADER"] }, { id: "kids", fills: null }]] },
+          {
+            name: "joined, placed, both, declined, a guest",
+            args: [
+              [
+                { userId: "a", answer: "AVAILABLE" },
+                { userId: "b", answer: "AVAILABLE" },
+                { userId: "c", answer: "IF_NEEDED" },
+                { userId: "d", answer: "UNAVAILABLE" },
+              ],
+              [
+                { userId: "b", status: "ACCEPTED" },
+                { userId: "c", status: "PENDING" },
+                { userId: "e", status: "DECLINED" },
+                { userId: null, guestName: "Paul", status: "ACCEPTED" },
+                { userId: "b", status: "ACCEPTED" },
+              ],
+            ],
+          },
+          { name: "nobody", args: [[], []] },
+        ],
+      },
+      teamFull: {
+        about: "Whether a team has all the people it takes on a date (issue #605): its max reached; without a max, never.",
+        params: ["team", "on"],
+        run: teamFull,
+        cases: [
+          { name: "8 of 8", args: [{ peopleMax: 8 }, 8] },
+          { name: "7 of 8", args: [{ peopleMax: 8 }, 7] },
+          { name: "no max", args: [{ peopleMax: null }, 40] },
+        ],
+      },
+      peopleShort: {
+        about: "How many more people a team needs on a date (issue #605): its min less those on, never below 0.",
+        params: ["team", "on"],
+        run: peopleShort,
+        cases: [
+          { name: "3 of 5", args: [{ peopleMin: 5 }, 3] },
+          { name: "6 of 5", args: [{ peopleMin: 5 }, 6] },
+          { name: "no min", args: [{ peopleMin: null }, 0] },
+        ],
+      },
+      teamOnDate: {
+        about: "A team's numbers on one date (issue #605): the date's own where it changed them (Christmas: 2 leaders, 8 to 12 people), else the event's.",
+        params: ["team", "date"],
+        run: teamOnDate,
+        cases: [
+          { name: "Christmas", args: [{ leaders: 1, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false }, { leaders: 2, peopleMin: 8, peopleMax: 12 }] },
+          { name: "only the max changed", args: [{ leaders: 1, leadSupervised: false, peopleMin: 5, peopleMax: 8, required: false, takesGuests: false }, { leaders: null, peopleMin: null, peopleMax: 10 }] },
+          { name: "nothing changed", args: [{ leaders: 0, leadSupervised: false, peopleMin: 3, peopleMax: null, required: false, takesGuests: false }, null] },
+        ],
+      },
+      eventTeamProblem: {
+        about: "Why a team's numbers don't hold together (issue #605): a max under the min, or under the leaders. Null when they do.",
+        params: ["team"],
+        run: eventTeamProblem,
+        cases: [
+          { name: "5 to 8, 1 leader", args: [{ leaders: 1, peopleMin: 5, peopleMax: 8 }] },
+          { name: "max under min", args: [{ leaders: 1, peopleMin: 5, peopleMax: 4 }] },
+          { name: "max under leaders", args: [{ leaders: 3, peopleMin: null, peopleMax: 2 }] },
+          { name: "nothing said", args: [{ leaders: 0, peopleMin: null, peopleMax: null }] },
+        ],
+      },
+      teamsFromNeeds: {
+        about: "An event type's teams from what an organisation's event needs (issue #605): each team with its leaders and people, what's left out at its defaults (1 leader, 1 person).",
+        params: ["needs"],
+        run: teamsFromNeeds,
+        cases: [
+          { name: "said and left out", args: [[{ teamId: "t_worship", leaders: 2, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true }, { teamId: "t_welcome" }]] },
         ],
       },
       missingRequired: {
@@ -3161,9 +3242,9 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       volunteerOptions: {
-        about: "The open places (issue #528) someone may take: parts open to one of their teams, never Host or Speaker, with places left, they aren't on already.",
-        params: ["parts", "lineup", "userId", "teamIds"],
-        run: (parts: EventPart[], lineup: { userId: string | null; partKey: string; status: AssignmentStatus }[], userId: string, teamIds: string[]) => volunteerOptions(parts, lineup, userId, new Set(teamIds)),
+        about: "The open places (issue #528) someone may take: parts open to one of their teams, with places left, they aren't on already; given what they play (issue #605), only those they cover - the team's leading place is anyone's.",
+        params: ["parts", "lineup", "userId", "teamIds", "member"],
+        run: (parts: EventPart[], lineup: { userId: string | null; partKey: string; status: AssignmentStatus }[], userId: string, teamIds: string[], member?: { instruments: string[]; techRoles: string[]; positionIds?: string[] }) => volunteerOptions(parts, lineup, userId, new Set(teamIds), member),
         cases: [
           {
             name: "open to their team, another team, full, already on it",
@@ -3184,6 +3265,23 @@ export const CONFORMANCE: ConformanceArea[] = [
             ],
           },
           { name: "a declined place is open again", args: [[{ part: "MUSIC_LEADER", count: 1, openTo: ["music"] }], [{ userId: "b", partKey: "MUSIC_LEADER", status: "DECLINED" }], "a", ["music"]] },
+          {
+            name: "only what they cover: the leading place, their instrument, their position",
+            args: [
+              [
+                { part: "LEAD", count: 1, openTo: ["music"] },
+                { part: "DRUMS", count: 1, openTo: ["music"] },
+                { part: "BASS", count: 1, openTo: ["music"] },
+                { position: "p1", count: 1, openTo: ["music"] },
+                { position: "p2", count: 1, openTo: ["music"] },
+                { name: "Slides", count: 1, openTo: ["music"] },
+              ],
+              [],
+              "a",
+              ["music"],
+              { instruments: ["BASS"], techRoles: [], positionIds: ["p2"] },
+            ],
+          },
         ],
       },
       partCoverage: {

@@ -1696,7 +1696,6 @@ const fr: typeof en = {
       ELECTRIC_GUITAR: "Guitare électrique",
       BASS_GUITAR: "Basse",
       PIANO: "Piano",
-      KEYBOARD: "Clavier",
       ORGAN: "Orgue",
       SYNTH: "Synthé",
       DRUMS: "Batterie",
@@ -1719,6 +1718,9 @@ const fr: typeof en = {
       DOUBLE_BASS: "Contrebasse",
       ACCORDION: "Accordéon",
       CAJON: "Cajón",
+      OBOE: "Hautbois",
+      FRENCH_HORN: "Cor",
+      CHOIR: "Chorale",
     },
     techRole: {
       MUSIC_LEADER: "Responsable musique",

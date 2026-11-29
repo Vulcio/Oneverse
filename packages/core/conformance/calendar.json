@@ -1950,6 +1950,20 @@
           "expected": true
         },
         {
+          "name": "leading a team: any of its members (issue #605)",
+          "args": [
+            {
+              "instruments": [],
+              "techRoles": []
+            },
+            {
+              "part": "LEAD",
+              "count": 1
+            }
+          ],
+          "expected": true
+        },
+        {
           "name": "a group's position they didn't",
           "args": [
             {
@@ -1971,22 +1985,23 @@
       ]
     },
     "wishOptions": {
-      "about": "What someone may say they'd like to play on a date (issue #520): the date's parts when its event lists any, else their own instruments and roles. Wishes are kept by partKey().",
+      "about": "What someone may say they'd like to play on a date (issues #520, #605): the date's positions (not its leading place), then what they play that it doesn't ask for - their instruments and the team's positions they cover. Wishes are kept by partKey().",
       "params": [
         "parts",
-        "member"
+        "member",
+        "positions"
       ],
       "cases": [
         {
-          "name": "the date's parts, hosting too (issue #559)",
+          "name": "the date's positions, then theirs (issue #605)",
           "args": [
             [
               {
-                "part": "DRUMS",
+                "part": "LEAD",
                 "count": 1
               },
               {
-                "part": "HOST",
+                "part": "DRUMS",
                 "count": 1
               },
               {
@@ -1996,10 +2011,12 @@
             ],
             {
               "instruments": [
-                "PIANO"
+                "PIANO",
+                "DRUMS"
               ],
               "techRoles": []
-            }
+            },
+            []
           ],
           "expected": [
             {
@@ -2007,17 +2024,17 @@
               "count": 1
             },
             {
-              "part": "HOST",
-              "count": 1
-            },
-            {
               "name": "Greeter",
               "count": 2
+            },
+            {
+              "part": "PIANO",
+              "count": 1
             }
           ]
         },
         {
-          "name": "no parts: what they play",
+          "name": "no positions: what they play",
           "args": [
             [],
             {
@@ -2028,7 +2045,8 @@
               "techRoles": [
                 "MUSIC_LEADER"
               ]
-            }
+            },
+            []
           ],
           "expected": [
             {
@@ -2038,28 +2056,67 @@
             {
               "part": "LEAD_VOCALS",
               "count": 1
+            }
+          ]
+        },
+        {
+          "name": "the team's positions they cover, by name",
+          "args": [
+            [
+              {
+                "position": "p_coffee",
+                "name": "Coffee",
+                "count": 1
+              }
+            ],
+            {
+              "instruments": [],
+              "techRoles": [],
+              "positionIds": [
+                "p_coffee",
+                "p_greeter"
+              ]
+            },
+            [
+              {
+                "id": "p_coffee",
+                "name": "Coffee"
+              },
+              {
+                "id": "p_greeter",
+                "name": "Greeter"
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "position": "p_coffee",
+              "name": "Coffee",
+              "count": 1
             },
             {
-              "part": "MUSIC_LEADER",
+              "position": "p_greeter",
+              "name": "Greeter",
               "count": 1
             }
           ]
         },
         {
-          "name": "no parts, nothing listed",
+          "name": "nothing listed",
           "args": [
             [],
             {
               "instruments": [],
               "techRoles": []
-            }
+            },
+            []
           ],
           "expected": []
         }
       ]
     },
     "setRight": {
-      "about": "What someone may do with a date's set (issue #578): every team it's made for views it (members, and whoever is on its line-up); in a team that edits it (the date's exception, else the event's choice), its admins and its people on the line-up edit it. A viewer granted their ask to edit edits it. Null: none of its teams'.",
+      "about": "What someone may do with a date's set (issues #578, #605): every team it's made for views it (members, and whoever is on its line-up); in a team that edits it (the date's exception, else the event's choice), its admins and its leaders that date (on its leading place, LEAD) edit it. A viewer granted their ask to edit edits it. Null: none of its teams'.",
       "params": [
         "viewer",
         "teams"
@@ -2104,7 +2161,7 @@
           "expected": "view"
         },
         {
-          "name": "a member on the line-up edits",
+          "name": "a member leading that date edits",
           "args": [
             {
               "userId": "lou",
@@ -2119,13 +2176,39 @@
                 "lineup": [
                   {
                     "userId": "lou",
-                    "status": "PENDING"
+                    "status": "PENDING",
+                    "partKey": "LEAD"
                   }
                 ]
               }
             ]
           ],
           "expected": "edit"
+        },
+        {
+          "name": "a member on a position views",
+          "args": [
+            {
+              "userId": "lou",
+              "teamRoles": {
+                "worship": "MEMBER"
+              }
+            },
+            [
+              {
+                "teamId": "worship",
+                "editsSet": true,
+                "lineup": [
+                  {
+                    "userId": "lou",
+                    "status": "ACCEPTED",
+                    "partKey": "DRUMS"
+                  }
+                ]
+              }
+            ]
+          ],
+          "expected": "view"
         },
         {
           "name": "declining doesn't count",
@@ -2143,7 +2226,8 @@
                 "lineup": [
                   {
                     "userId": "lou",
-                    "status": "DECLINED"
+                    "status": "DECLINED",
+                    "partKey": "LEAD"
                   }
                 ]
               }
@@ -2152,7 +2236,7 @@
           "expected": "view"
         },
         {
-          "name": "a guest on the line-up of a team that edits",
+          "name": "a guest leading a team that edits",
           "args": [
             {
               "userId": "max",
@@ -2165,7 +2249,59 @@
                 "lineup": [
                   {
                     "userId": "max",
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
+                  }
+                ]
+              }
+            ]
+          ],
+          "expected": "edit"
+        },
+        {
+          "name": "a guest on a position views",
+          "args": [
+            {
+              "userId": "max",
+              "teamRoles": {}
+            },
+            [
+              {
+                "teamId": "worship",
+                "editsSet": true,
+                "lineup": [
+                  {
+                    "userId": "max",
+                    "status": "ACCEPTED",
+                    "partKey": "BASS_GUITAR"
+                  }
+                ]
+              }
+            ]
+          ],
+          "expected": "view"
+        },
+        {
+          "name": "a part the event marked as leading",
+          "args": [
+            {
+              "userId": "lou",
+              "teamRoles": {
+                "worship": "MEMBER"
+              }
+            },
+            [
+              {
+                "teamId": "worship",
+                "editsSet": true,
+                "leadingKeys": [
+                  "position:p_lead"
+                ],
+                "lineup": [
+                  {
+                    "userId": "lou",
+                    "status": "ACCEPTED",
+                    "partKey": "position:p_lead"
                   }
                 ]
               }
@@ -2194,7 +2330,8 @@
                 "lineup": [
                   {
                     "userId": "hal",
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
                   }
                 ]
               },
@@ -2314,7 +2451,7 @@
       ]
     },
     "setEditors": {
-      "about": "Who edits a date's set through its teams (issue #578), told when someone asks to edit it: the admins of the teams that edit it and their people on the line-up, not declining. Once each.",
+      "about": "Who edits a date's set through its teams (issues #578, #605), told when someone asks to edit it: the admins of the teams that edit it and their leaders that date, not declining. Once each.",
       "params": [
         "teams",
         "admins"
@@ -2330,19 +2467,28 @@
                 "lineup": [
                   {
                     "userId": "sam",
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
                   },
                   {
                     "userId": "ana",
-                    "status": "PENDING"
+                    "status": "PENDING",
+                    "partKey": "LEAD"
                   },
                   {
                     "userId": "max",
-                    "status": "DECLINED"
+                    "status": "DECLINED",
+                    "partKey": "LEAD"
                   },
                   {
                     "userId": null,
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
+                  },
+                  {
+                    "userId": "lou",
+                    "status": "ACCEPTED",
+                    "partKey": "DRUMS"
                   }
                 ]
               },
@@ -2352,7 +2498,8 @@
                 "lineup": [
                   {
                     "userId": "wes",
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
                   }
                 ]
               },
@@ -2363,7 +2510,8 @@
                 "lineup": [
                   {
                     "userId": "hal",
-                    "status": "ACCEPTED"
+                    "status": "ACCEPTED",
+                    "partKey": "LEAD"
                   }
                 ]
               }
@@ -2392,7 +2540,7 @@
       ]
     },
     "setLeaders": {
-      "about": "Who's on a date's line-up on a part that leads its set, not declining (issues #520, #559): they edit the date's set. In the order of the leading keys; without them, Host then Music leader.",
+      "about": "Who's on a date's line-up on a part that leads its set, not declining (issues #520, #559, #605): they edit the date's set. In the order of the leading keys; without them, the team's leading place (LEAD).",
       "params": [
         "lineup",
         "keys"
@@ -2435,17 +2583,17 @@
           ]
         },
         {
-          "name": "host and music leader",
+          "name": "the team's leaders",
           "args": [
             [
               {
                 "userId": "sam",
-                "partKey": "MUSIC_LEADER",
+                "partKey": "LEAD",
                 "status": "ACCEPTED"
               },
               {
                 "userId": "ana",
-                "partKey": "HOST",
+                "partKey": "LEAD",
                 "status": "PENDING"
               },
               {
@@ -2455,39 +2603,43 @@
               },
               {
                 "userId": "max",
-                "partKey": "HOST",
+                "partKey": "LEAD",
                 "status": "DECLINED"
               },
               {
                 "userId": null,
-                "partKey": "MUSIC_LEADER",
+                "partKey": "LEAD",
                 "status": "ACCEPTED"
               }
             ]
           ],
           "expected": [
             {
-              "userId": "ana",
-              "partKey": "HOST"
+              "userId": "sam",
+              "partKey": "LEAD"
             },
             {
-              "userId": "sam",
-              "partKey": "MUSIC_LEADER"
+              "userId": "ana",
+              "partKey": "LEAD"
             }
           ]
         }
       ]
     },
     "setLeadingKeys": {
-      "about": "The parts whose people lead a date's set (issue #559): those the event marks, in its order; a part it doesn't mark leads when it's Host or Music leader.",
+      "about": "The parts whose people lead a date's set (issues #559, #605): those the event marks, in its order; a part it doesn't mark leads when it's the team's leading place (LEAD).",
       "params": [
         "parts"
       ],
       "cases": [
         {
-          "name": "nothing marked: Host and Music leader",
+          "name": "nothing marked: the leading place",
           "args": [
             [
+              {
+                "part": "LEAD",
+                "count": 1
+              },
               {
                 "part": "DRUMS",
                 "count": 1
@@ -2495,16 +2647,11 @@
               {
                 "part": "MUSIC_LEADER",
                 "count": 1
-              },
-              {
-                "part": "HOST",
-                "count": 1
               }
             ]
           ],
           "expected": [
-            "MUSIC_LEADER",
-            "HOST"
+            "LEAD"
           ]
         },
         {
@@ -2534,9 +2681,10 @@
       ]
     },
     "needsFromParts": {
-      "about": "An organisation's event from one of its event types (issue #559): each position goes to the team it comes from, as what the event needs of that team; a position from no team (or the group using the type) is left out.",
+      "about": "An organisation's event from one of its event types (issues #559, #605): each team the type needs, with its leaders and people, then each position goes to the team it comes from; a position from no team (or the group using the type) is left out.",
       "params": [
-        "parts"
+        "parts",
+        "teams"
       ],
       "cases": [
         {
@@ -2655,6 +2803,79 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "the type's teams first, a team with no positions too",
+          "args": [
+            [
+              {
+                "part": "DRUMS",
+                "count": 1,
+                "openTo": [
+                  "t_worship"
+                ]
+              }
+            ],
+            [
+              {
+                "teamId": "t_worship",
+                "leaders": 1,
+                "leadSupervised": true,
+                "peopleMin": 5,
+                "peopleMax": 8,
+                "required": true,
+                "takesGuests": false
+              },
+              {
+                "teamId": "t_welcome",
+                "leaders": 0,
+                "leadSupervised": false,
+                "peopleMin": 3,
+                "peopleMax": 4,
+                "required": false,
+                "takesGuests": false
+              },
+              {
+                "teamId": "own",
+                "leaders": 1,
+                "leadSupervised": false,
+                "peopleMin": 1,
+                "peopleMax": null,
+                "required": false,
+                "takesGuests": false
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "teamId": "t_worship",
+              "leaders": 1,
+              "leadSupervised": true,
+              "peopleMin": 5,
+              "peopleMax": 8,
+              "required": true,
+              "takesGuests": false,
+              "parts": [
+                {
+                  "part": "DRUMS",
+                  "count": 1,
+                  "openTo": [
+                    "t_worship"
+                  ]
+                }
+              ]
+            },
+            {
+              "teamId": "t_welcome",
+              "leaders": 0,
+              "leadSupervised": false,
+              "peopleMin": 3,
+              "peopleMax": 4,
+              "required": false,
+              "takesGuests": false,
+              "parts": []
             }
           ]
         }
@@ -3034,137 +3255,381 @@
         }
       ]
     },
-    "asksOpenTo": {
-      "about": "Who answers a date's asks (issue #549): the teams the event's Music part is open to, else the event's own team.",
+    "leadPart": {
+      "about": "A team's leading place on a date (issue #605), as a part: its leaders, open to its members, required when the team is. None at 0 leaders.",
       "params": [
-        "parts",
+        "team",
         "teamId"
       ],
       "cases": [
         {
-          "name": "Music open to Worship",
+          "name": "one leader, required",
           "args": [
-            [
-              {
-                "part": "HOST",
-                "count": 1
-              },
-              {
-                "part": "MUSIC_LEADER",
-                "count": 1,
-                "openTo": [
-                  "worship"
-                ]
-              }
-            ],
-            "service"
-          ],
-          "expected": [
+            {
+              "leaders": 1,
+              "required": true
+            },
             "worship"
-          ]
+          ],
+          "expected": {
+            "part": "LEAD",
+            "count": 1,
+            "required": true,
+            "openTo": [
+              "worship"
+            ]
+          }
         },
         {
-          "name": "Music the team's own",
+          "name": "two leaders",
           "args": [
-            [
-              {
-                "part": "MUSIC_LEADER",
-                "count": 1
-              }
-            ],
-            "worship"
+            {
+              "leaders": 2,
+              "required": false
+            },
+            "hosts"
           ],
-          "expected": [
-            "worship"
-          ]
+          "expected": {
+            "part": "LEAD",
+            "count": 2,
+            "openTo": [
+              "hosts"
+            ]
+          }
         },
         {
-          "name": "no Music part",
+          "name": "no leaders: a Welcome team",
           "args": [
-            [],
-            "team"
+            {
+              "leaders": 0,
+              "required": true
+            },
+            "welcome"
           ],
-          "expected": [
-            "team"
-          ]
+          "expected": null
         }
       ]
     },
-    "fillingGroups": {
-      "about": "Who a role is open to by default (issue #549): the groups that fill it.",
+    "peopleOn": {
+      "about": "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name.",
       "params": [
-        "key",
-        "groups"
+        "answers",
+        "lineup"
       ],
       "cases": [
         {
-          "name": "Music: Worship",
+          "name": "joined, placed, both, declined, a guest",
           "args": [
-            "MUSIC_LEADER",
             [
               {
-                "id": "worship",
-                "fills": [
-                  "MUSIC_LEADER"
-                ]
+                "userId": "a",
+                "answer": "AVAILABLE"
               },
               {
-                "id": "tech",
-                "fills": [
-                  "MEDIA_OPERATOR",
-                  "SOUND_ENGINEER",
-                  "LIGHTS"
-                ]
+                "userId": "b",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "c",
+                "answer": "IF_NEEDED"
+              },
+              {
+                "userId": "d",
+                "answer": "UNAVAILABLE"
+              }
+            ],
+            [
+              {
+                "userId": "b",
+                "status": "ACCEPTED"
+              },
+              {
+                "userId": "c",
+                "status": "PENDING"
+              },
+              {
+                "userId": "e",
+                "status": "DECLINED"
+              },
+              {
+                "userId": null,
+                "guestName": "Paul",
+                "status": "ACCEPTED"
+              },
+              {
+                "userId": "b",
+                "status": "ACCEPTED"
+              }
+            ]
+          ],
+          "expected": 4
+        },
+        {
+          "name": "nobody",
+          "args": [
+            [],
+            []
+          ],
+          "expected": 0
+        }
+      ]
+    },
+    "teamFull": {
+      "about": "Whether a team has all the people it takes on a date (issue #605): its max reached; without a max, never.",
+      "params": [
+        "team",
+        "on"
+      ],
+      "cases": [
+        {
+          "name": "8 of 8",
+          "args": [
+            {
+              "peopleMax": 8
+            },
+            8
+          ],
+          "expected": true
+        },
+        {
+          "name": "7 of 8",
+          "args": [
+            {
+              "peopleMax": 8
+            },
+            7
+          ],
+          "expected": false
+        },
+        {
+          "name": "no max",
+          "args": [
+            {
+              "peopleMax": null
+            },
+            40
+          ],
+          "expected": false
+        }
+      ]
+    },
+    "peopleShort": {
+      "about": "How many more people a team needs on a date (issue #605): its min less those on, never below 0.",
+      "params": [
+        "team",
+        "on"
+      ],
+      "cases": [
+        {
+          "name": "3 of 5",
+          "args": [
+            {
+              "peopleMin": 5
+            },
+            3
+          ],
+          "expected": 2
+        },
+        {
+          "name": "6 of 5",
+          "args": [
+            {
+              "peopleMin": 5
+            },
+            6
+          ],
+          "expected": 0
+        },
+        {
+          "name": "no min",
+          "args": [
+            {
+              "peopleMin": null
+            },
+            0
+          ],
+          "expected": 0
+        }
+      ]
+    },
+    "teamOnDate": {
+      "about": "A team's numbers on one date (issue #605): the date's own where it changed them (Christmas: 2 leaders, 8 to 12 people), else the event's.",
+      "params": [
+        "team",
+        "date"
+      ],
+      "cases": [
+        {
+          "name": "Christmas",
+          "args": [
+            {
+              "leaders": 1,
+              "leadSupervised": true,
+              "peopleMin": 5,
+              "peopleMax": 8,
+              "required": true,
+              "takesGuests": false
+            },
+            {
+              "leaders": 2,
+              "peopleMin": 8,
+              "peopleMax": 12
+            }
+          ],
+          "expected": {
+            "leaders": 2,
+            "leadSupervised": true,
+            "peopleMin": 8,
+            "peopleMax": 12,
+            "required": true,
+            "takesGuests": false
+          }
+        },
+        {
+          "name": "only the max changed",
+          "args": [
+            {
+              "leaders": 1,
+              "leadSupervised": false,
+              "peopleMin": 5,
+              "peopleMax": 8,
+              "required": false,
+              "takesGuests": false
+            },
+            {
+              "leaders": null,
+              "peopleMin": null,
+              "peopleMax": 10
+            }
+          ],
+          "expected": {
+            "leaders": 1,
+            "leadSupervised": false,
+            "peopleMin": 5,
+            "peopleMax": 10,
+            "required": false,
+            "takesGuests": false
+          }
+        },
+        {
+          "name": "nothing changed",
+          "args": [
+            {
+              "leaders": 0,
+              "leadSupervised": false,
+              "peopleMin": 3,
+              "peopleMax": null,
+              "required": false,
+              "takesGuests": false
+            },
+            null
+          ],
+          "expected": {
+            "leaders": 0,
+            "leadSupervised": false,
+            "peopleMin": 3,
+            "peopleMax": null,
+            "required": false,
+            "takesGuests": false
+          }
+        }
+      ]
+    },
+    "eventTeamProblem": {
+      "about": "Why a team's numbers don't hold together (issue #605): a max under the min, or under the leaders. Null when they do.",
+      "params": [
+        "team"
+      ],
+      "cases": [
+        {
+          "name": "5 to 8, 1 leader",
+          "args": [
+            {
+              "leaders": 1,
+              "peopleMin": 5,
+              "peopleMax": 8
+            }
+          ],
+          "expected": null
+        },
+        {
+          "name": "max under min",
+          "args": [
+            {
+              "leaders": 1,
+              "peopleMin": 5,
+              "peopleMax": 4
+            }
+          ],
+          "expected": "peopleMax must not be less than peopleMin"
+        },
+        {
+          "name": "max under leaders",
+          "args": [
+            {
+              "leaders": 3,
+              "peopleMin": null,
+              "peopleMax": 2
+            }
+          ],
+          "expected": "peopleMax must not be less than leaders"
+        },
+        {
+          "name": "nothing said",
+          "args": [
+            {
+              "leaders": 0,
+              "peopleMin": null,
+              "peopleMax": null
+            }
+          ],
+          "expected": null
+        }
+      ]
+    },
+    "teamsFromNeeds": {
+      "about": "An event type's teams from what an organisation's event needs (issue #605): each team with its leaders and people, what's left out at its defaults (1 leader, 1 person).",
+      "params": [
+        "needs"
+      ],
+      "cases": [
+        {
+          "name": "said and left out",
+          "args": [
+            [
+              {
+                "teamId": "t_worship",
+                "leaders": 2,
+                "leadSupervised": true,
+                "peopleMin": 5,
+                "peopleMax": 8,
+                "required": true
+              },
+              {
+                "teamId": "t_welcome"
               }
             ]
           ],
           "expected": [
-            "worship"
+            {
+              "teamId": "t_worship",
+              "leaders": 2,
+              "leadSupervised": true,
+              "peopleMin": 5,
+              "peopleMax": 8,
+              "required": true,
+              "takesGuests": false
+            },
+            {
+              "teamId": "t_welcome",
+              "leaders": 1,
+              "leadSupervised": false,
+              "peopleMin": 1,
+              "peopleMax": null,
+              "required": false,
+              "takesGuests": false
+            }
           ]
-        },
-        {
-          "name": "Lights: Tech",
-          "args": [
-            "LIGHTS",
-            [
-              {
-                "id": "worship",
-                "fills": [
-                  "MUSIC_LEADER"
-                ]
-              },
-              {
-                "id": "tech",
-                "fills": [
-                  "MEDIA_OPERATOR",
-                  "SOUND_ENGINEER",
-                  "LIGHTS"
-                ]
-              }
-            ]
-          ],
-          "expected": [
-            "tech"
-          ]
-        },
-        {
-          "name": "no group fills it",
-          "args": [
-            "TECHNICIAN",
-            [
-              {
-                "id": "worship",
-                "fills": [
-                  "MUSIC_LEADER"
-                ]
-              },
-              {
-                "id": "kids",
-                "fills": null
-              }
-            ]
-          ],
-          "expected": []
         }
       ]
     },
@@ -3233,12 +3698,13 @@
       ]
     },
     "volunteerOptions": {
-      "about": "The open places (issue #528) someone may take: parts open to one of their teams, never Host or Speaker, with places left, they aren't on already.",
+      "about": "The open places (issue #528) someone may take: parts open to one of their teams, with places left, they aren't on already; given what they play (issue #605), only those they cover - the team's leading place is anyone's.",
       "params": [
         "parts",
         "lineup",
         "userId",
-        "teamIds"
+        "teamIds",
+        "member"
       ],
       "cases": [
         {
@@ -3325,6 +3791,75 @@
           ],
           "expected": [
             "MUSIC_LEADER"
+          ]
+        },
+        {
+          "name": "only what they cover: the leading place, their instrument, their position",
+          "args": [
+            [
+              {
+                "part": "LEAD",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              },
+              {
+                "part": "DRUMS",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              },
+              {
+                "part": "BASS",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              },
+              {
+                "position": "p1",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              },
+              {
+                "position": "p2",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              },
+              {
+                "name": "Slides",
+                "count": 1,
+                "openTo": [
+                  "music"
+                ]
+              }
+            ],
+            [],
+            "a",
+            [
+              "music"
+            ],
+            {
+              "instruments": [
+                "BASS"
+              ],
+              "techRoles": [],
+              "positionIds": [
+                "p2"
+              ]
+            }
+          ],
+          "expected": [
+            "LEAD",
+            "BASS",
+            "position:p2",
+            "name:slides"
           ]
         }
       ]

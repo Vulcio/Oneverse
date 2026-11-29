@@ -225,7 +225,7 @@ export const INSTRUMENTS = [
   "ELECTRIC_GUITAR",
   "BASS_GUITAR",
   "PIANO",
-  "KEYBOARD",
+  // KEYBOARD went into SYNTH (issue #605): too close to tell apart.
   "ORGAN",
   "SYNTH",
   "DRUMS",
@@ -249,11 +249,15 @@ export const INSTRUMENTS = [
   "DOUBLE_BASS",
   "ACCORDION",
   "CAJON",
+  // Issue #605.
+  "OBOE",
+  "FRENCH_HORN",
+  "CHOIR",
 ] as const;
 export type InstrumentValue = (typeof INSTRUMENTS)[number];
 
-// MUSIC_LEADER (issue #520): who takes charge of the music; on a date's line-up, they edit its set.
-// Hosting isn't listed by oneself: an event asks for it (HOST in calendar/parts.ts, issue #559).
+// The roles people listed before teams led events (issue #605): no longer listed or asked for -
+// a Projection or Sound team leads instead - kept so an event still asking for one shows its name.
 export const TECH_ROLES = ["MUSIC_LEADER", "TECHNICIAN", "MEDIA_OPERATOR", "SOUND_ENGINEER", "LIGHTS"] as const;
 export type TechRoleValue = (typeof TECH_ROLES)[number];
 

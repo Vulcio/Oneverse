@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
+import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
 import { EVENT_DURATION_DAYS_MAX } from "../calendar/registration.js";
 import { clearableText, optional, requiredText } from "./fields.js";
 import { EventResourcesSchema } from "./locations.js";
@@ -39,6 +39,48 @@ const eventParts = z
   .refine((parts) => new Set(parts.map((part) => partKey(part))).size === parts.length, "parts must not list the same part twice")
   .describe("The parts it needs (issue #235): instruments, roles, the group's positions or names, with how many");
 
+/**
+ * What an event asks of a team besides positions (issue #605): its leaders,
+ * whether an admin confirms or names them, the people it needs at least and
+ * at most, whether the date misses it without them, and whether a guest may
+ * lead. Left out on a new event: one leader, one person; null: no number said.
+ */
+const leaders = z.number().int().min(0).max(EVENT_LEADERS_MAX).describe("How many lead the team that date (issue #605): 0, nobody leads it");
+const people = (name: string) => z.number().int().min(0).max(EVENT_PEOPLE_MAX).describe(`${name === "peopleMin" ? "The fewest" : "The most"} people the team needs that date, leaders and positions included (issue #605)`);
+const eventTeamFields = {
+  leaders: optional(leaders),
+  leadSupervised: optional(z.boolean()).describe("Leading waits for one of the team's admins, who may also name the leaders (issue #605)"),
+  peopleMin: people("peopleMin").nullable().optional(),
+  peopleMax: people("peopleMax").nullable().optional(),
+  required: optional(z.boolean()).describe("The date says it's missing the team until it has its people (issue #605)"),
+  takesGuests: optional(z.boolean()).describe("Someone from outside may lead it, by name and email: a guest speaker (issue #605)"),
+};
+/** The same, changed: left out keeps it; null clears a number of people. */
+const eventTeamChanges = {
+  leaders: leaders.optional(),
+  leadSupervised: z.boolean().optional(),
+  peopleMin: people("peopleMin").nullable().optional(),
+  peopleMax: people("peopleMax").nullable().optional(),
+  required: z.boolean().optional(),
+  takesGuests: z.boolean().optional(),
+};
+
+/** A team an event type needs (issue #605): one of the organisation's groups, or the team using a team's own type ("own"). */
+const EventTypeTeamSchema = z.strictObject({
+  teamId: z.string().trim().min(1).max(64).describe(`A group of the organisation, or "${OWN_TEAM}" for the team using a team's own type`),
+  leaders,
+  leadSupervised: z.boolean(),
+  peopleMin: people("peopleMin").nullable(),
+  peopleMax: people("peopleMax").nullable(),
+  required: z.boolean(),
+  takesGuests: z.boolean(),
+});
+const eventTypeTeams = z
+  .array(EventTypeTeamSchema)
+  .max(30)
+  .refine((list) => new Set(list.map((team) => team.teamId)).size === list.length, "teams must not list the same team twice")
+  .describe("The teams it needs (issue #605), with their leaders and people");
+
 /** A rehearsal for another of the team's events: that many days before each of its dates. */
 const RehearsalForSchema = z.strictObject({
   eventId: z.string().trim().min(1).max(64),
@@ -63,7 +105,8 @@ export const CreateTeamEventSchema = z.strictObject({
   rehearsalFor: optional(RehearsalForSchema).describe("A rehearsal tied to another event (issue #235): its dates follow that event's"),
   typeId: optional(z.string().trim().min(1).max(64)).describe("The team's event type it's made from (issue #523), kept for reference: the other fields are sent as they are"),
   withSet: optional(z.boolean()).describe("Whether its dates get a set (issue #523); left out, true for a team that uses Songverse and false for a group that only plans (issue #531)"),
-  editsSet: optional(z.boolean()).describe("Whether the team's admins and its people on a date's line-up edit the date's set (issue #578); true when left out. false: only its admins"),
+  editsSet: optional(z.boolean()).describe("Whether the team's admins and its leaders that date edit the date's set (issues #578, #605); true when left out"),
+  ...eventTeamFields,
 });
 export type CreateTeamEventRequest = z.input<typeof CreateTeamEventSchema>;
 
@@ -86,7 +129,8 @@ export const UpdateTeamEventSchema = z.strictObject({
   rehearsalFor: RehearsalForSchema.nullable().optional().describe("null: an event of its own"),
   typeId: z.string().trim().min(1).max(64).nullable().optional().describe("null: no type"),
   withSet: z.boolean().optional().describe("false: coming empty sets are deleted (sets with songs stay); true: they're made"),
-  editsSet: z.boolean().optional().describe("Whether its people on a date's line-up edit the date's set (issue #578)"),
+  editsSet: z.boolean().optional().describe("Whether its admins and its leaders that date edit the date's set (issues #578, #605)"),
+  ...eventTeamChanges,
 });
 export type UpdateTeamEventRequest = z.input<typeof UpdateTeamEventSchema>;
 
@@ -97,6 +141,7 @@ export const CreateTeamEventTypeSchema = z.strictObject({
   durationMinutes: optional(duration),
   callMinutes: optional(callMinutes),
   parts: optional(eventParts),
+  teams: optional(eventTypeTeams),
   withSet: optional(z.boolean()).describe("Whether its events' dates get a set; true when left out"),
   editingTeamIds: optional(z.array(z.string().trim().min(1).max(64)).max(30)).describe("An organisation's type (issue #578): the groups that edit its events' sets. Left out or empty: every group that uses Songverse"),
   locationId: optional(z.string().trim().min(1).max(64)).describe("Where its events usually are (issue #559): one of its owner's locations"),
@@ -112,6 +157,7 @@ export const UpdateTeamEventTypeSchema = z.strictObject({
   durationMinutes: duration.nullable().optional(),
   callMinutes: callMinutes.nullable().optional(),
   parts: eventParts.optional(),
+  teams: eventTypeTeams.optional(),
   withSet: z.boolean().optional(),
   editingTeamIds: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
   locationId: z.string().trim().min(1).max(64).nullable().optional(),
@@ -128,6 +174,17 @@ export const UpdateTeamEventDateSchema = z.strictObject({
 });
 export type UpdateTeamEventDateRequest = z.input<typeof UpdateTeamEventDateSchema>;
 
+/**
+ * One date's own numbers for its team (issue #605): Christmas needs two
+ * leaders and more people. null goes back to the event's; left out keeps it.
+ */
+export const SetTeamEventDateTeamSchema = z.strictObject({
+  leaders: leaders.nullable().optional(),
+  peopleMin: people("peopleMin").nullable().optional(),
+  peopleMax: people("peopleMax").nullable().optional(),
+});
+export type SetTeamEventDateTeamRequest = z.input<typeof SetTeamEventDateTeamSchema>;
+
 /** One date moved to another day (issue #576), with its answers, line-up and set: a day no other date of the event is on. */
 export const MoveEventDateSchema = z.strictObject({
   to: date("to"),
@@ -135,17 +192,17 @@ export const MoveEventDateSchema = z.strictObject({
 export type MoveEventDateRequest = z.input<typeof MoveEventDateSchema>;
 
 /**
- * What a date asks for besides its event's parts (issue #549): the
- * instruments (or the group's positions, or names) its music lead wants
- * that date, each with how many. Whoever the event's Music part is open to
- * answers them; Host and Speaker aren't asked this way (only an event asks for them).
+ * What a date asks for besides its event's parts (issues #549, #605): the
+ * positions (instruments, the team's own, or names) its leaders want that
+ * date, each with how many. The team's members answer them; a leading
+ * place isn't asked this way (the event's or the date's leaders say it).
  */
 export const SetTeamEventDateAsksSchema = z.strictObject({
   parts: z
     .array(EventPartSchema)
     .max(DATE_ASKS_LIMIT)
     .refine((parts) => new Set(parts.map((part) => partKey(part))).size === parts.length, "parts must not list the same part twice")
-    .refine((parts) => parts.every((part) => !part.part || !isEventOnlyPart(part.part)), "parts can't ask for a Host or a Speaker: the event does")
+    .refine((parts) => parts.every((part) => !part.part || !isEventOnlyPart(part.part)), "parts can't ask for a leading place, a Host or a Speaker: the event does")
     .describe("What the date asks for besides its event's parts: instruments, positions or names, with how many"),
 });
 export type SetTeamEventDateAsksRequest = z.input<typeof SetTeamEventDateAsksSchema>;
@@ -253,7 +310,8 @@ const NeedSchema = z.strictObject({
   teamId: z.string().trim().min(1).max(64),
   parts: optional(eventParts),
   callMinutes: optional(callMinutes).describe("When the group is to be there: minutes before it starts"),
-  editsSet: optional(z.boolean()).describe("Whether the group edits the set of each date (issue #578): its admins and its people on the date's line-up. Left out: true for a group that uses Songverse, false for one that only plans. Every group needed views it"),
+  editsSet: optional(z.boolean()).describe("Whether the group edits the set of each date (issues #578, #605): its admins and its leaders that date. Left out: true for a group that uses Songverse, false for one that only plans. Every group needed views it"),
+  ...eventTeamFields,
 });
 const needs = z
   .array(NeedSchema)

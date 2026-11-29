@@ -725,11 +725,9 @@ model Team {
   // the group it's under, in the same organisation; the positions of its own
   // its members cover ("Greeter", "Coffee"), besides instruments and roles.
   usesSongverse        Boolean                @default(true)
-  // The roles it fills at an organisation's events (issue #549): "Worship" fills Music. A part an event asks for
-  // that one of its groups fills is open to that group's members (and those of the groups under it).
-  fills                String[]               @default([])
-  // Its members' offers to fill a place wait for an admin of the event's team
+  // Its members' offers to fill a position wait for an admin of the event's team
   // or organisation to confirm them (issue #559); otherwise they're on at once.
+  // Leading has its own choice, event by event (TeamEvent.leadSupervised, issue #605).
   confirmOffers        Boolean                @default(false)
   parentId             String?
   parent               Team?                  @relation("Subgroups", fields: [parentId], references: [id], onDelete: SetNull)
@@ -1578,6 +1576,16 @@ model TeamEvent {
   // Whether the team edits its dates' sets (issue #578): its admins and its people on a date's line-up.
   // A team's own event: always; a group's part of an organisation's event: as the organisation chose. Every group views them.
   editsSet            Boolean   @default(true)
+  // What it asks of the team besides positions (issue #605): how many lead it each date (their
+  // line-up key is LEAD; 0, nobody leads), whether one of its admins confirms or names them, the
+  // people it needs at least and at most (leaders and positions included), whether a date misses
+  // it until it has them, and whether a guest may lead (a speaker from outside).
+  leaders             Int       @default(0)
+  leadSupervised      Boolean   @default(false)
+  peopleMin           Int?
+  peopleMax           Int?
+  required            Boolean   @default(false)
+  takesGuests         Boolean   @default(false)
   // Asked to become its organisation's event (issue #549), by one of the team's admins: an
   // organisation admin accepts (it becomes the team's part of a new organisation event) or declines.
   transferRequestedAt       DateTime?
@@ -1739,6 +1747,9 @@ model TeamEventType {
   callMinutes     Int?
   // [{ part, position, name, count }], as TeamEvent.parts.
   parts           Json
+  // The teams it needs (issue #605): [{ teamId, leaders, leadSupervised, peopleMin, peopleMax,
+  // required, takesGuests }], teamId "own" for the team using a team's own type.
+  teams           Json     @default("[]")
   withSet         Boolean  @default(true)
   // An organisation's type (issue #578): the groups that edit its events' sets; empty, every group that uses Songverse.
   editingTeamIds  String[] @default([])
@@ -1915,6 +1926,10 @@ model TeamEventDate {
   movedFrom    DateTime? @db.Date
   // This date only (issue #578): whether the team edits its set, against its event's editsSet; null follows the event.
   editsSet     Boolean?
+  // This date only (issue #605): its leaders and people, against its event's; null follows the event.
+  leaders      Int?
+  peopleMin    Int?
+  peopleMax    Int?
 
   event   TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   setlist Setlist?  @relation(fields: [setlistId], references: [id], onDelete: SetNull)

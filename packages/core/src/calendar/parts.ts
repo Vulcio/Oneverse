@@ -24,15 +24,101 @@ export interface EventPart {
   openTo?: string[] | null;
   /**
    * Whoever fills it leads the date's set (issue #559, GLOSSARY.md's "Set
-   * leader"): with the team's admins, they edit it. Left out: the Host and
-   * Music leader parts do, as before (SET_LEADING_PARTS).
+   * leader"): with the team's admins, they edit it. Left out: a team's
+   * leading place does (SET_LEADING_PARTS, issue #605).
    */
   leadsSet?: boolean | null;
 }
 
-/** Whether whoever fills a part leads the date's set (issue #559): as the event marks it, else Host and Music leader. */
+/** Whether whoever fills a part leads the date's set (issues #559, #605): a team's leading place, or a part the event marked. */
 export function leadsSet(part: EventPart): boolean {
   return part.leadsSet ?? (!!part.part && SET_LEADING_PARTS.includes(part.part));
+}
+
+/**
+ * A team's leading places on an event's dates (issue #605): the key of
+ * their line-up rows, shown as the team's name ("Louange"). Its people
+ * lead the team that date - they ask for positions and, in a team whose
+ * leaders edit the set, edit it.
+ */
+export const LEAD = "LEAD";
+
+/**
+ * What an event asks of one of its teams besides positions (issue #605):
+ * how many lead it (0: nobody leads, a Welcome team), whether a team admin
+ * confirms or names them, how many people it needs at least and at most
+ * (leaders and positions included; null: not said), whether the date is
+ * missing it until it has them, and whether someone from outside may lead
+ * (a guest speaker).
+ */
+export interface EventTeam {
+  leaders: number;
+  leadSupervised: boolean;
+  peopleMin: number | null;
+  peopleMax: number | null;
+  required: boolean;
+  takesGuests: boolean;
+}
+
+/** A team added to an event with nothing else said (issue #605): one leader, one person. */
+export const EVENT_TEAM_DEFAULTS: EventTeam = { leaders: 1, leadSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false };
+
+/** The most leaders a team has on an event, and the most people it needs. */
+export const EVENT_LEADERS_MAX = 10;
+export const EVENT_PEOPLE_MAX = 200;
+
+/** One date's own numbers for a team (issue #605), against its event's; null or left out: the event's. */
+export interface EventTeamOnDate {
+  leaders?: number | null;
+  peopleMin?: number | null;
+  peopleMax?: number | null;
+}
+
+/** A team's numbers on one date (issue #605): the date's own where it changed them, else the event's. */
+export function teamOnDate(team: EventTeam, date: EventTeamOnDate | null | undefined): EventTeam {
+  return {
+    ...team,
+    leaders: date?.leaders ?? team.leaders,
+    peopleMin: date?.peopleMin !== undefined && date?.peopleMin !== null ? date.peopleMin : team.peopleMin,
+    peopleMax: date?.peopleMax !== undefined && date?.peopleMax !== null ? date.peopleMax : team.peopleMax,
+  };
+}
+
+/** Why a team's numbers don't hold together (issue #605), worded for a 400; null when they do. */
+export function eventTeamProblem(team: Pick<EventTeam, "leaders" | "peopleMin" | "peopleMax">): string | null {
+  if (team.peopleMin !== null && team.peopleMax !== null && team.peopleMax < team.peopleMin) return "peopleMax must not be less than peopleMin";
+  if (team.peopleMax !== null && team.peopleMax < team.leaders) return "peopleMax must not be less than leaders";
+  return null;
+}
+
+/**
+ * A team's leading place on a date (issue #605), as a part: its leaders,
+ * open to its members. None when it has no leaders.
+ */
+export function leadPart(team: Pick<EventTeam, "leaders" | "required">, teamId: string): EventPart | null {
+  return team.leaders > 0 ? { part: LEAD, count: team.leaders, ...(team.required && { required: true }), openTo: [teamId] } : null;
+}
+
+/**
+ * How many people a team has on a date (issue #605): those on its line-up,
+ * not declining, and those who joined it (answered Available) - each once.
+ * Someone without an account counts by name.
+ */
+export function peopleOn(answers: readonly { userId: string; answer: AvailabilityAnswer | null }[], lineup: readonly { userId: string | null; guestName?: string | null; status: AssignmentStatus }[]): number {
+  const on = new Set<string>();
+  for (const place of lineup) if (place.status !== "DECLINED") on.add(place.userId ?? `guest:${place.guestName ?? ""}`);
+  for (const answer of answers) if (answer.answer === "AVAILABLE") on.add(answer.userId);
+  return on.size;
+}
+
+/** Whether a team has all the people it takes on a date (issue #605): its max reached. Without a max, never. */
+export function teamFull(team: Pick<EventTeam, "peopleMax">, on: number): boolean {
+  return team.peopleMax !== null && on >= team.peopleMax;
+}
+
+/** How many more people a team needs on a date (issue #605): its min less those on (0 when it has them, or says none). */
+export function peopleShort(team: Pick<EventTeam, "peopleMin">, on: number): number {
+  return Math.max(0, (team.peopleMin ?? 0) - on);
 }
 
 /** The keys of a date's parts whose people lead its set (issue #559), in the order the event lists them. */
@@ -54,9 +140,11 @@ export function placesLeft(part: EventPart, lineup: readonly { partKey: string; 
  * open to one of their teams, not given ones, with places left, that
  * they aren't on already.
  */
-export function volunteerOptions(parts: readonly EventPart[], lineup: readonly { userId: string | null; partKey: string; status: AssignmentStatus }[], userId: string, teamIds: ReadonlySet<string>): string[] {
+export function volunteerOptions(parts: readonly EventPart[], lineup: readonly { userId: string | null; partKey: string; status: AssignmentStatus }[], userId: string, teamIds: ReadonlySet<string>, member?: PartMember): string[] {
   return parts
     .filter((part) => part.openTo?.some((id) => teamIds.has(id)))
+    // Issue #605: given what they play, only the places they cover - a team's leading place is anyone's in it.
+    .filter((part) => !member || coversPart(member, part))
     .filter((part) => placesLeft(part, lineup) > 0 && !lineup.some((one) => one.partKey === partKey(part) && one.userId === userId && one.status !== "DECLINED"))
     .map((part) => partKey(part));
 }
@@ -96,13 +184,20 @@ export function partKey(part: EventPart): string {
 }
 
 /**
- * The parts someone may say they'd like to play on a date (issue #520): the
- * date's own parts, when its event lists any; else what they play - their
- * instruments and roles. Wishes are kept by partKey().
+ * The parts someone may say they'd like to play on a date (issues #520,
+ * #605): the date's own positions (not its leading place), then what they
+ * play that it doesn't ask for - their instruments, and the team's positions
+ * they cover (`positions` gives those their names). Wishes are kept by
+ * partKey(); one not asked for is an "extra" the date's leaders see.
  */
-export function wishOptions(parts: readonly EventPart[], member: PartMember): EventPart[] {
-  if (parts.length > 0) return [...parts];
-  return [...member.instruments, ...member.techRoles].map((part) => ({ part, count: 1 }));
+export function wishOptions(parts: readonly EventPart[], member: PartMember, positions: readonly { id: string; name: string }[] = []): EventPart[] {
+  const asked = parts.filter((part) => !(part.part && isEventOnlyPart(part.part)));
+  const taken = new Set(asked.map((part) => partKey(part)));
+  const own: EventPart[] = [
+    ...member.instruments.map((part) => ({ part, count: 1 })),
+    ...(member.positionIds ?? []).map((id) => ({ position: id, name: positions.find((one) => one.id === id)?.name ?? null, count: 1 })),
+  ];
+  return [...asked, ...own.filter((part) => !taken.has(partKey(part)))];
 }
 
 /** The longest list of wishes kept with an answer. */
@@ -123,10 +218,10 @@ export const HOST = "HOST";
  */
 export const SPEAKER = "SPEAKER";
 
-/** Parts only an event asks for (issues #520, #523): never listed by oneself, never a date's ask. */
-export const EVENT_ONLY_PARTS: readonly string[] = [HOST, SPEAKER];
+/** Parts only an event asks for (issues #520, #523, #605): never listed by oneself, never a date's ask - a team's leading place among them. */
+export const EVENT_ONLY_PARTS: readonly string[] = [HOST, SPEAKER, LEAD];
 
-/** Whether only an event asks for a part (EVENT_ONLY_PARTS): Host, Speaker. */
+/** Whether only an event asks for a part (EVENT_ONLY_PARTS): a team's leading place, and the old Host and Speaker. */
 export function isEventOnlyPart(key: string): boolean {
   return EVENT_ONLY_PARTS.includes(key);
 }
@@ -142,23 +237,11 @@ export function isMembersOnlyPart(key: string): boolean {
   return isEventOnlyPart(key) && !GUEST_PARTS.includes(key);
 }
 /**
- * The roles an event asks for (issue #549), in the order they're offered:
- * high level - who hosts, speaks, leads the music, runs the screens and the
- * sound. The instruments are asked for date by date, from its set, by
- * whoever is on the music (a date's asks, withAsks()).
+ * The roles events asked for before teams led them (issue #549): an event
+ * still made that way shows them by name. Since issue #605 an event asks
+ * teams, each with its leaders, and the teams' positions.
  */
 export const EVENT_ROLES: readonly string[] = [HOST, SPEAKER, MUSIC_LEADER, "MEDIA_OPERATOR", "SOUND_ENGINEER", "LIGHTS", "TECHNICIAN"];
-
-/** The roles a group can fill (issues #549, #559): every event role, Host and Speaker included. */
-export const FILLABLE_ROLES: readonly string[] = EVENT_ROLES;
-
-/**
- * Who a role is open to by default (issue #549): the groups that fill it -
- * "Music" to Worship. None: the admins choose who, as before.
- */
-export function fillingGroups(key: string, groups: readonly { id: string; fills?: readonly string[] | null }[]): string[] {
-  return groups.filter((group) => group.fills?.includes(key)).map((group) => group.id);
-}
 
 /** The most parts a date asks for besides its event's (issue #549). */
 export const DATE_ASKS_LIMIT = 20;
@@ -174,14 +257,8 @@ export function withAsks(parts: readonly EventPart[], asks: readonly EventPart[]
   return [...parts, ...asks.filter((part) => !taken.has(partKey(part)))];
 }
 
-/** Who answers a date's asks (issue #549): the teams its Music part is open to, else its own team. */
-export function asksOpenTo(parts: readonly EventPart[], teamId: string): string[] {
-  const music = parts.find((part) => part.part === MUSIC_LEADER);
-  return music?.openTo?.length ? [...music.openTo] : [teamId];
-}
-
-/** The parts whose people lead a date's set when its event doesn't say (issue #520): Host, then Music leader. */
-export const SET_LEADING_PARTS: readonly string[] = [HOST, MUSIC_LEADER];
+/** The parts whose people lead a date's set when the event doesn't say (issues #520, #605): the team's leading place. */
+export const SET_LEADING_PARTS: readonly string[] = [LEAD];
 
 /**
  * Whoever's on a date's line-up on a part that leads its set (issues #520,
@@ -203,8 +280,10 @@ export interface SetDateTeam {
   teamId: string;
   editsSet: boolean;
   dateEditsSet?: boolean | null;
-  /** That team's line-up for the date. */
-  lineup: readonly { userId: string | null; status: AssignmentStatus }[];
+  /** That team's line-up for the date; `partKey` left out counts as a leading place. */
+  lineup: readonly { userId: string | null; status: AssignmentStatus; partKey?: string }[];
+  /** The parts whose people lead the set (setLeadingKeys()); left out, the team's leading place (issue #605). */
+  leadingKeys?: readonly string[];
 }
 
 /** Whether a team edits a date's set (issue #578): this date's exception, else its event's choice. */
@@ -212,31 +291,38 @@ export function teamEditsSet(team: Pick<SetDateTeam, "editsSet" | "dateEditsSet"
   return team.dateEditsSet ?? team.editsSet;
 }
 
+/** Whoever leads a team on a date (issue #605): on one of its leading parts, not declining. */
+function leadingPlaces(team: SetDateTeam) {
+  const keys = team.leadingKeys ?? SET_LEADING_PARTS;
+  return team.lineup.filter((place) => place.status !== "DECLINED" && !!place.userId && (place.partKey === undefined || keys.includes(place.partKey)));
+}
+
 /**
- * What someone may do with a date's set (issue #578): every team it's made
- * for views it - their members, and whoever is on one of their line-ups;
- * in a team that edits it, its admins and its people on the line-up (not
- * declining) edit it. Someone who views it and was granted their ask to edit
- * edits it too. Null: none of its teams'.
+ * What someone may do with a date's set (issues #578, #605): every team it's
+ * made for views it - their members, and whoever is on one of their
+ * line-ups; in a team that edits it, its admins and its leaders that date
+ * (not declining) edit it. Someone who views it and was granted their ask to
+ * edit edits it too. Null: none of its teams'.
  */
 export function setRight(viewer: { userId: string; teamRoles: Readonly<Record<string, "ADMIN" | "MEMBER">>; granted?: boolean }, teams: readonly SetDateTeam[]): "edit" | "view" | null {
   let right: "edit" | "view" | null = null;
   for (const team of teams) {
     const role = viewer.teamRoles[team.teamId];
     const onLineup = team.lineup.some((place) => place.userId === viewer.userId && place.status !== "DECLINED");
-    if (teamEditsSet(team) && (role === "ADMIN" || onLineup)) return "edit";
+    const leads = leadingPlaces(team).some((place) => place.userId === viewer.userId);
+    if (teamEditsSet(team) && (role === "ADMIN" || leads)) return "edit";
     if (role || onLineup) right = "view";
   }
   return right === "view" && viewer.granted ? "edit" : right;
 }
 
 /**
- * Who edits a date's set through its teams (issue #578), to tell when
+ * Who edits a date's set through its teams (issues #578, #605), to tell when
  * someone asks to edit it: the admins of the teams that edit it (`admins`,
- * by team) and their people on the line-up, not declining. Once each.
+ * by team) and their leaders that date. Once each.
  */
 export function setEditors(teams: readonly SetDateTeam[], admins: Readonly<Record<string, readonly string[]>>): string[] {
-  const editors = teams.filter(teamEditsSet).flatMap((team) => [...(admins[team.teamId] ?? []), ...team.lineup.filter((place) => place.status !== "DECLINED" && place.userId).map((place) => place.userId!)]);
+  const editors = teams.filter(teamEditsSet).flatMap((team) => [...(admins[team.teamId] ?? []), ...leadingPlaces(team).map((place) => place.userId!)]);
   return [...new Set(editors)];
 }
 
@@ -331,7 +417,14 @@ export interface EventTypeTemplate {
   startTime: string | null;
   durationMinutes: number | null;
   parts: EventPart[];
+  /** The teams it needs (issue #605), with their leaders and people: a team's own type has one, the team using it (OWN_TEAM). */
+  teams: EventTypeTeam[];
   withSet: boolean;
+}
+
+/** A team an event type needs (issue #605): which (OWN_TEAM for the team using a team's own type), and what of it. */
+export interface EventTypeTeam extends EventTeam {
+  teamId: string;
 }
 
 /** The most types a team keeps. */
@@ -343,21 +436,21 @@ export const EVENT_TYPES_LIMIT = 30;
  */
 export const OWN_TEAM = "own";
 
-/** What an organisation's event asks one of its teams for (issue #241): that team's parts. */
-export interface TeamNeed {
+/** What an organisation's event asks one of its teams for (issues #241, #605): that team's parts, and its leaders and people. */
+export interface TeamNeed extends Partial<EventTeam> {
   teamId: string;
   parts: EventPart[];
 }
 
 /**
- * An organisation's event from one of its event types (issue #559): each
- * position goes to the team it comes from (its first openTo), as what the
- * event needs of that team, in the type's order. A position from no team,
- * or from the group using the type (OWN_TEAM), has no team to go to and is
- * left out: the admins add it to a team.
+ * An organisation's event from one of its event types (issues #559, #605):
+ * each team the type needs, with its leaders and people, and each position
+ * going to the team it comes from (its first openTo), in the type's order.
+ * A position from no team, or from the group using the type (OWN_TEAM), has
+ * no team to go to and is left out: the admins add it to a team.
  */
-export function needsFromParts(parts: readonly EventPart[]): TeamNeed[] {
-  const needs: TeamNeed[] = [];
+export function needsFromParts(parts: readonly EventPart[], teams: readonly EventTypeTeam[] = []): TeamNeed[] {
+  const needs: TeamNeed[] = teams.filter((team) => team.teamId !== OWN_TEAM).map(({ teamId, ...team }) => ({ teamId, ...team, parts: [] }));
   for (const part of parts) {
     const teamId = part.openTo?.[0];
     if (!teamId || teamId === OWN_TEAM) continue;
@@ -377,30 +470,28 @@ export function partsFromNeeds(needs: readonly { teamId: string; parts?: readonl
   return needs.flatMap((need) => (need.parts ?? []).map((part) => (part.openTo?.length ? { ...part } : { ...part, openTo: [need.teamId] })));
 }
 
-/** The one who runs the screens (issue #528: "screen operator"). */
-const MEDIA_OPERATOR = "MEDIA_OPERATOR";
+/** An event type's teams from what an organisation's event needs (issue #605): each team, with its leaders and people. */
+export function teamsFromNeeds(needs: readonly (Partial<EventTeam> & { teamId: string })[]): EventTypeTeam[] {
+  return needs.map((need) => ({
+    teamId: need.teamId,
+    leaders: need.leaders ?? EVENT_TEAM_DEFAULTS.leaders,
+    leadSupervised: need.leadSupervised ?? false,
+    peopleMin: need.peopleMin === undefined ? EVENT_TEAM_DEFAULTS.peopleMin : need.peopleMin,
+    peopleMax: need.peopleMax ?? null,
+    required: need.required ?? false,
+    takesGuests: need.takesGuests ?? false,
+  }));
+}
 
 /**
- * Types a team with none is offered (issue #523): a service with its host,
- * speaker and music leader, all required, and a screen operator - the
- * music leader and the operator open to the team's members (issue #528);
- * a worship night led by its music leader; a meeting, with no set.
+ * Types a team with none is offered (issues #523, #605): a service its
+ * team leads and is needed at, a worship night it leads, a meeting with no
+ * set and nobody leading.
  */
 export const EVENT_TYPE_SUGGESTIONS: readonly EventTypeTemplate[] = [
-  {
-    key: "service",
-    startTime: "10:00",
-    durationMinutes: 120,
-    parts: [
-      { part: HOST, count: 1, required: true },
-      { part: SPEAKER, count: 1, required: true },
-      { part: MUSIC_LEADER, count: 1, required: true, openTo: [OWN_TEAM] },
-      { part: MEDIA_OPERATOR, count: 1, required: true, openTo: [OWN_TEAM] },
-    ],
-    withSet: true,
-  },
-  { key: "worshipNight", startTime: "19:30", durationMinutes: 120, parts: [{ part: MUSIC_LEADER, count: 1, required: true, openTo: [OWN_TEAM] }], withSet: true },
-  { key: "meeting", startTime: "19:00", durationMinutes: 60, parts: [], withSet: false },
+  { key: "service", startTime: "10:00", durationMinutes: 120, parts: [], teams: [{ teamId: OWN_TEAM, ...EVENT_TEAM_DEFAULTS, required: true }], withSet: true },
+  { key: "worshipNight", startTime: "19:30", durationMinutes: 120, parts: [], teams: [{ teamId: OWN_TEAM, ...EVENT_TEAM_DEFAULTS }], withSet: true },
+  { key: "meeting", startTime: "19:00", durationMinutes: 60, parts: [], teams: [{ teamId: OWN_TEAM, ...EVENT_TEAM_DEFAULTS, leaders: 0, peopleMin: null }], withSet: false },
 ];
 
 /** Parts for a team (issue #528): places open to "the group the event is in" (OWN_TEAM) open to that team. */
