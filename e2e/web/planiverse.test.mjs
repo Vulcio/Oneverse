@@ -109,6 +109,16 @@ try {
     await page.getByTestId("nav-teams").click();
     await page.getByTestId("teams-list").getByText(`Welcome ${stamp}`).waitFor();
     await page.getByTestId("teams-list").locator('[data-depth="1"]', { hasText: `Parking ${stamp}` }).waitFor();
+    // Under their organisation's name, A to Z, with how many are in each; an admin's row opens its settings.
+    const inOrg = page.getByTestId(`teams-organization-${org.id}`);
+    await inOrg.getByText(`Planiverse org ${stamp}`).waitFor();
+    const names = await inOrg.getByTestId("teams-row").locator(".font-medium").allTextContents();
+    if (names.join("|") !== [`Music ${stamp}`, `Welcome ${stamp}`, `Parking ${stamp}`].join("|")) throw new Error(`teams not A to Z, sub-group under its group: ${names.join(", ")}`);
+    if (await inOrg.getByText(/part of/i).count()) throw new Error("the organisation repeated on each row");
+    const musicRow = inOrg.getByTestId("teams-row").filter({ hasText: `Music ${stamp}` });
+    if (!/^\d+ members?$/.test((await musicRow.getByTestId("teams-row-members").textContent()) ?? "")) throw new Error("no member count");
+    await musicRow.getByTestId("teams-row-settings").click();
+    await page.waitForURL(`${PLANIVERSE}/teams/${music.id}#team-settings`);
     await page.getByTestId("user-menu").click();
     await page.getByTestId("nav-account").click();
     await page.waitForURL(`${PLANIVERSE}/settings/account`);

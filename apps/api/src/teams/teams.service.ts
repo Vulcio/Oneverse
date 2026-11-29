@@ -30,7 +30,7 @@ export class TeamsService {
   async findMyTeams(userId: string, all = false) {
     const memberships = await this.prisma.client.teamMembership.findMany({
       where: { userId, ...(all ? {} : { team: { usesSongverse: true } }) },
-      include: { team: { include: withOrganization } },
+      include: { team: { include: { ...withOrganization, _count: { select: { memberships: true } } } } },
     });
     return memberships.map((m) => ({
       id: m.team.id,
@@ -46,6 +46,7 @@ export class TeamsService {
       bible: m.team.bible,
       repeatWeeks: m.team.repeatWeeks,
       repeatLimit: m.team.repeatLimit,
+      memberCount: m.team._count.memberships,
     }));
   }
 

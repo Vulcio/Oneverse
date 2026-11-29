@@ -3151,6 +3151,8 @@ const en = {
     newSubTeam: "New sub-team",
     pageTitle: "Teams",
     standalone: "Teams",
+    editSettings: "Edit settings",
+    editSettingsOf: "Edit the settings of {{name}}",
     noOrganization: "In no organisation",
     manageInOneverse: "Manage in Oneverse",
     noRolesYet: "Hasn't said what they play or do yet",

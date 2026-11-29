@@ -155,7 +155,7 @@ Next to each name, the team shows what they play or do (see [Roles](/account/#wh
 
 ## Creating a team and inviting people
 
-Your teams are all on **Teams** in [Oneverse](/getting-started/#oneverses-home), the top of its page: each organisation with its groups, then main teams with their sub-teams under them, then your other teams. Each opens its page there, where its admins manage it: its colour, picture and description, its members, invitations, and deleting it. What only Songverse has - brands, archives, the stem separation server, songs played often, the Bible - is on its page in Songverse (**Open in Songverse**).
+Your teams are all on **Teams** in [Oneverse](/getting-started/#oneverses-home), the top of its page: each organisation with its groups, then main teams with their sub-teams under them, then your other teams, in alphabetical order, each with how many people are in it. On a team you're an admin of, the gear button (**Edit settings**) goes straight to its settings. Each opens its page there, where its admins manage it: its colour, picture and description, its members, invitations, and deleting it. What only Songverse has - brands, archives, the stem separation server, songs played often, the Bible - is on its page in Songverse (**Open in Songverse**).
 
 **New team** makes one, and you're its first admin: give it a name, maybe a description and a colour, and choose where it goes under **Inside** - **On its own**, in an organisation you're an admin of (as one of its groups), or under a main team you're an admin of, as its sub-team. A main team's admins also have **New sub-team** on its page. In Songverse, **Create team** on the Dashboard's **Teams** card still makes one on its own.
 

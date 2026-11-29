@@ -76,5 +76,6 @@ export function usePlanning(): PlanningHost {
 /** A link the host gave: in the app, or to another one (a set in Songverse, from Planiverse). */
 export function HostLink({ href, ...props }: { href: string } & Omit<ComponentProps<"a">, "href">) {
   if (/^https?:\/\//.test(href)) return <a href={href} {...props} />;
-  return <Link to={href} {...props} />;
+  const [to, hash] = href.split("#");
+  return <Link to={to} hash={hash} {...props} />;
 }
