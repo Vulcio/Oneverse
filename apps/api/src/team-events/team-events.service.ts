@@ -40,7 +40,12 @@ export function changesOf(event: EventRow) {
 
 /** The positions an event asks of its team (issue #235, phase 7), as stored: without its leading place. */
 export function storedParts(event: { parts: Prisma.JsonValue }): EventPart[] {
-  return Array.isArray(event.parts) ? (event.parts as unknown as EventPart[]) : [];
+  return partList(event.parts);
+}
+
+/** A stored list of parts: its parts only, [] when it isn't a list (#605's migration left [null] on events that asked for nothing). */
+export function partList(value: Prisma.JsonValue | undefined): EventPart[] {
+  return Array.isArray(value) ? (value.filter((part) => part !== null && typeof part === "object" && !Array.isArray(part)) as unknown as EventPart[]) : [];
 }
 
 /** What an event row says of its team (issue #605): its leaders and people. */
@@ -110,7 +115,7 @@ type PrismaClientLike = { team: { findMany: (args: { where: { id: { in: string[]
 /** What a date asks for besides its event's parts (issue #549). */
 export function asksOn(event: { dates?: { date: Date; asks?: Prisma.JsonValue }[] }, date: string): EventPart[] {
   const asks = event.dates?.find((row) => dateText(row.date) === date)?.asks;
-  return Array.isArray(asks) ? (asks as unknown as EventPart[]) : [];
+  return partList(asks);
 }
 
 /** The organisation's event a group's event is part of (issue #241). */

@@ -163,6 +163,15 @@ try {
   const singerOn = seen.lineup.filter((one) => one.userId === singer.id);
   check("Can't: the singer leaves the places they took, declines the one given", r.status === 200 && !singerOn.some((one) => one.id === leading) && singerOn.length === 1 && singerOn[0].status === "DECLINED", JSON.stringify(singerOn));
 
+  // An event stored as #605's migration left one that asked for nothing:
+  // [null] for its parts. Open places and the calendar read past it.
+  const bare = (await make([], { leaders: 1 })).body;
+  sql(`update "TeamEvent" set parts='[null]' where id='${bare.id}'`);
+  r = await call(singer, "GET", `/users/me/open-places?from=${date}&to=${date}`);
+  check("a stored [null] for parts: open places still answer, the leading place offered", r.status === 200 && r.body.some((one) => one.eventId === bare.id && one.partKey === "LEAD"), `${r.status} ${JSON.stringify(r.body)}`);
+  r = await call(singer, "GET", `/teams/${music.id}/event-dates?from=${date}&to=${date}`);
+  check("…and the team's calendar", r.status === 200 && r.body.find((one) => one.eventId === bare.id)?.parts.map((part) => part.part).join() === "LEAD", `${r.status} ${JSON.stringify(r.body).slice(0, 400)}`);
+
   await call(admin, "DELETE", `/admin/organizations/${org.id}`);
 } finally {
   await call(admin, "DELETE", "/admin/organizations/settings");

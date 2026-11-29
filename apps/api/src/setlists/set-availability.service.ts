@@ -4,7 +4,7 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
-import { dateText, partsOf } from "../team-events/team-events.service.js";
+import { dateText, partList, partsOf } from "../team-events/team-events.service.js";
 import { SetlistAccessService } from "./setlist-access.service.js";
 
 /**
@@ -45,7 +45,7 @@ export class SetAvailabilityService {
       }),
     ]);
     const isAdmin = user.isGlobalAdmin || (await this.policy.teamRole(user.id, teamId)) === "ADMIN";
-    const asks = Array.isArray(row.asks) ? (row.asks as unknown as EventPart[]) : [];
+    const asks = partList(row.asks);
     const places = lineup.map((place) => ({ userId: place.userId, displayName: place.user?.displayName ?? place.guestName ?? "", partKey: place.partKey, status: place.status }));
     return {
       teamId,
