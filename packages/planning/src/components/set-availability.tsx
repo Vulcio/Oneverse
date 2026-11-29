@@ -1,6 +1,6 @@
 import { ApiError, partKey, type AvailabilityAnswer, type CustomInstrument, type EventPart, type MemberEventAnswer, type SetAvailability } from "@oneverse/core";
 import { CalendarDays, Music, Pencil, Plane } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
@@ -36,7 +36,9 @@ export function SetAvailabilityCard({ setlistId, refreshKey }: { setlistId: stri
   // Fetched again after the date's asks change (issue #549).
   const [reload, setReload] = useState(0);
   const [customInstruments, setCustomInstruments] = useState<CustomInstrument[]>([]);
-  const partLabel = usePartLabel(customInstruments);
+  // The team's leading place, named after it (issue #605).
+  const teams = useMemo(() => (data?.teamName ? [{ id: data.teamId, name: data.teamName }] : []), [data]);
+  const partLabel = usePartLabel(customInstruments, undefined, teams);
   useEffect(() => {
     let current = true;
     api.getSetAvailability(setlistId).then(

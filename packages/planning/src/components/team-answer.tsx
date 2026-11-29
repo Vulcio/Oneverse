@@ -1,5 +1,5 @@
 import { LEAD, partKey, type EventPart, type MyEventDate } from "@oneverse/core";
-import { Check, CircleHelp, Plus, Star, X } from "lucide-react";
+import { Check, CircleHelp, Plane, Plus, Star, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -71,8 +71,12 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
   const lead = () =>
     run(async () => {
       const own = mine.find((place) => place.partKey === LEAD);
-      // Pressed again: no longer leading (one's own offer), else lead.
-      if (own?.volunteered) await api.giveUpOpenPlace(own.id);
+      // Pressed again: no longer leading (one's own offer) - and, with no
+      // other place, no longer answered, as taking it answered yes - else lead.
+      if (own?.volunteered) {
+        await api.giveUpOpenPlace(own.id);
+        if (myPositions.length === 0) await clear();
+      }
       else if (!own) await api.takeOpenPlace({ ...ids, part: LEAD });
       done();
     });
@@ -146,6 +150,13 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
           </div>
         )}
       </div>
+      {/* Days away (issue #235): not available unless they answer the date themselves. */}
+      {date.myAnswer.away ? (
+        <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="answer-away">
+          <Plane className="size-3" aria-hidden />
+          {t("teamCalendar.away")}
+        </span>
+      ) : null}
       {joining ? <JoinPicker date={date} partLabel={partLabel} busy={busy} onCancel={() => setJoining(false)} onJoin={(positions, extras) => run(async () => {
         // Joined first (an extra they play is a wish), then offered for the positions asked.
         await answer("AVAILABLE", extras);

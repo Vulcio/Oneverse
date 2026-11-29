@@ -29,7 +29,7 @@ export class SetAvailabilityService {
     // group one is an admin of, else in the group that owns the set.
     const rows = await this.prisma.client.teamEventDate.findMany({
       where: { setlistId },
-      select: { eventId: true, date: true, title: true, asks: true, leaders: true, event: { select: { teamId: true, title: true, parts: true, leaders: true, required: true } } },
+      select: { eventId: true, date: true, title: true, asks: true, leaders: true, event: { select: { teamId: true, title: true, parts: true, leaders: true, required: true, team: { select: { name: true } } } } },
     });
     const adminOf = rows.length > 1 ? await this.prisma.client.teamMembership.findMany({ where: { userId: user.id, role: "ADMIN", teamId: { in: rows.map((r) => r.event.teamId) } }, select: { teamId: true } }) : [];
     const row = rows.find((r) => adminOf.some((m) => m.teamId === r.event.teamId)) ?? rows.find((r) => r.event.teamId === set.ownerTeamId) ?? rows[0];
@@ -49,6 +49,7 @@ export class SetAvailabilityService {
     const places = lineup.map((place) => ({ userId: place.userId, displayName: place.user?.displayName ?? place.guestName ?? "", partKey: place.partKey, status: place.status }));
     return {
       teamId,
+      teamName: row.event.team.name,
       eventId: row.eventId,
       date,
       title: row.title || row.event.title,

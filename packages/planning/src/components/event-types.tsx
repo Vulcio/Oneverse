@@ -155,7 +155,13 @@ export function EventTypesDialog({
                     ) : null}
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    {type.parts.length > 0 ? type.parts.map((part) => `${partLabel(part)}${part.count > 1 ? ` ×${part.count}` : ""}`).join(", ") : t("teamCalendar.eventTypeNoParts")}
+                    {/* The team's leaders (issue #605), then the positions it asks for. */}
+                    {[
+                      "teamId" in owner && type.teams?.[0] ? (type.teams[0].leaders > 0 ? t("eventTeams.leadersCount", { count: type.teams[0].leaders }) : t("eventTeams.noLeaders")) : null,
+                      type.parts.length > 0 ? type.parts.map((part) => `${partLabel(part)}${part.count > 1 ? ` ×${part.count}` : ""}`).join(", ") : "teamId" in owner && type.teams?.[0] ? null : t("teamCalendar.eventTypeNoParts"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     {type.eventCount > 0 ? ` · ${t("teamCalendar.eventTypeEvents", { count: type.eventCount })}` : ""}
                   </span>
                 </div>
@@ -276,7 +282,7 @@ function EventTypeDialog({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
+    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
       if (type) await calls.update(type.id, body);
       else await calls.create(body);

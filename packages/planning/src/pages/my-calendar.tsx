@@ -1,6 +1,6 @@
 import { addDays, localDate, type AwayDays, type CustomInstrument, type MyEventDate, type OpenPlace } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AwayDaysCard } from "../components/away-days-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
@@ -34,7 +34,9 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
   const [openPlaces, setOpenPlaces] = useState<OpenPlace[]>([]);
   const [taking, setTaking] = useState(false);
   const [customInstruments, setCustomInstruments] = useState<CustomInstrument[]>([]);
-  const partLabel = usePartLabel(customInstruments);
+  // Each team's leading place, named after it (issue #605).
+  const teams = useMemo(() => (dates ?? []).flat().map((one) => ({ id: one.teamId, name: one.teamName })), [dates]);
+  const partLabel = usePartLabel(customInstruments, undefined, teams);
   useEffect(() => {
     void api.listCustomInstruments().then(setCustomInstruments, () => {});
   }, []);

@@ -1,7 +1,7 @@
 import { ApiError, wherePlace, type CustomInstrument, type MyEventDateDetail } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { CalendarDays, Clock, MapPin, Pencil, Repeat } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
@@ -36,7 +36,9 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
   // Fetched again after a change, so the set's card reads its answers again too.
   const [revision, setRevision] = useState(0);
   const [customInstruments, setCustomInstruments] = useState<CustomInstrument[]>([]);
-  const partLabel = usePartLabel(customInstruments);
+  // Each team's leading place, named after it (issue #605).
+  const teams = useMemo(() => (date ? [{ id: date.teamId, name: date.teamName }] : []), [date]);
+  const partLabel = usePartLabel(customInstruments, undefined, teams);
   useEffect(() => {
     void api.listCustomInstruments().then(setCustomInstruments, () => {});
   }, []);

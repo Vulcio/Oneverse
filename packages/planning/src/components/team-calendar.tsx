@@ -1,7 +1,7 @@
 import { addDays, bookingClashes, type BookingRefusal, wherePlace, coversPart, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, INSTRUMENTS, OWN_TEAM, partsForTeam, localDate, partKey, type CustomInstrument, type EventPart, type MemberEventAnswer, type TeamAnswerRequest, type TeamEvent, type TeamEventDateSummary, type TeamEventType, type TeamPosition } from "@oneverse/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Ban, Building2, CalendarArrowUp, CalendarClock, CalendarDays, CalendarPlus, CircleCheck, ExternalLink, Shapes, MapPin, MessageCircleQuestion, MoreHorizontal, Pencil, Repeat, RotateCcw, Users, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
@@ -78,8 +78,9 @@ export function TeamCalendar({
   const openToTeams = useOpenToTeams(teamId);
   // Not the team itself: on its own calendar, "Music" is plainly its.
   const otherGroups = openToTeams.filter((one) => one.id !== teamId);
-  const partLabel = usePartLabel(customInstruments, otherGroups);
   const teamName = openToTeams.find((one) => one.id === teamId)?.name ?? "";
+  // Its leading place, named after it (issue #605).
+  const partLabel = usePartLabel(customInstruments, otherGroups, useMemo(() => [{ id: teamId, name: teamName }], [teamId, teamName]));
   // A date's set, where the app has sets (every group's, issue #531); made only where they're kept.
   const setHref = sets ? sets.href : null;
   const makesSets = Boolean(setHref && sets?.canMake);

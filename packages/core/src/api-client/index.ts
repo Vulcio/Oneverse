@@ -2149,6 +2149,8 @@ export interface MemberEventAnswer {
  */
 export interface SetAvailability {
   teamId: string;
+  /** The team's name (issue #605): its leading place is named after it. */
+  teamName?: string;
   eventId: string;
   date: string;
   title: string;
