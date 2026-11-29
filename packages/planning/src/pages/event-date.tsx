@@ -1,6 +1,6 @@
 import { ApiError, wherePlace, type CustomInstrument, type MyEventDateDetail } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
-import { CalendarDays, Clock, MapPin, Repeat } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Pencil, Repeat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -8,10 +8,12 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { FieldError } from "@oneverse/ui/components/field";
+import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { EventAnswer } from "../components/event-answer";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
 import { SetAvailabilityCard } from "../components/set-availability";
+import { editEventHref } from "../edit-link";
 import { HostLink, usePlanning } from "../host";
 
 /**
@@ -19,7 +21,8 @@ import { HostLink, usePlanning } from "../host";
  * Songverse and Oneverse's home, where notifications about a date lead:
  * when and where, one's answer, its line-up, its rehearsals and its set -
  * with who can play for those who edit the set, and the line-up's tools for
- * the team's admins. Changing the event stays on the team's calendar.
+ * the team's admins. Changing the event stays on its calendar, a link away
+ * (issue #599).
  */
 export function EventDatePage({ eventId, date: day }: { eventId: string; date: string }) {
   const { api, links, sets } = usePlanning();
@@ -86,6 +89,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
   const dayAndTime = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: date.timeZone });
   const noon = (value: string) => new Date(`${value}T12:00:00Z`);
   const open = !date.cancelled;
+  const event = date.event;
+  const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: "long", timeZone: "UTC" });
 
   return (
     <div className="flex max-w-3xl flex-col gap-6" data-testid="event-date-page" data-event-id={date.eventId} data-event-date={date.date}>
@@ -107,6 +112,13 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
                 {t("teamCalendar.datePageTeamCalendar", { team: date.teamName })}
               </Button>
             ) : null}
+            {/* The event it comes from (issue #599): its editor, on the calendar where it's changed. */}
+            {event?.canEdit ? (
+              <Button variant="outline" size="sm" render={<HostLink href={editEventHref(links, { id: event.id, teamId: date.teamId, organizationId: event.organization?.id ?? null })} />} data-testid="event-date-edit-event">
+                <Pencil />
+                {event.repeat ? t("teamCalendar.editSeries") : t("teamCalendar.editEvent")}
+              </Button>
+            ) : null}
             {open && sets && date.setlistId ? (
               <Button render={<HostLink href={sets.href(date.setlistId)} />} data-testid="event-date-open-set">
                 {t("teamCalendar.openSet")}
@@ -125,6 +137,21 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
             {time.format(new Date(date.startsAt))} – {(severalDays ? dayAndTime : time).format(new Date(date.endsAt))}
             {date.callAt ? <span data-testid="calendar-call">· {t("teamCalendar.callAt", { time: time.format(new Date(date.callAt)) })}</span> : null}
           </span>
+          {/* How it repeats (issue #599), as the calendar's Events say it. */}
+          {event?.repeat ? (
+            <span className="flex items-center gap-1.5" data-testid="event-date-series">
+              <Repeat className="size-4" aria-hidden />
+              {[
+                t("teamCalendar.everyNWeeks", { count: event.repeat.everyWeeks }),
+                t("teamCalendar.seriesOn", { weekday: weekday.format(noon(event.firstDate)), time: event.startTime }),
+                t("teamCalendar.seriesFrom", { date: formatSetDate(event.firstDate, i18n.language) }),
+                event.repeat.until ? t("teamCalendar.seriesUntil", { date: formatSetDate(event.repeat.until, i18n.language) }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              {event.organization ? <span>· {event.organization.name}</span> : null}
+            </span>
+          ) : null}
           {wherePlace(date.place, date.rooms) ? (
             <span className="flex items-center gap-1.5">
               <MapPin className="size-4" aria-hidden />

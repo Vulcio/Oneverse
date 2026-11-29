@@ -2202,6 +2202,20 @@ export interface MyEventDateDetail extends MyEventDate {
   locationId: string | null;
   note: string | null;
   rehearsals: { eventId: string; date: string; startsAt: string; endsAt: string; title: string }[];
+  /**
+   * The event it comes from (issue #599): the team's, or for a group's part
+   * of an organisation's event the organisation's (`organization` set, `id`
+   * the organisation's event). How it repeats, from its first date, and
+   * whether the viewer may change it. Null for a rehearsal.
+   */
+  event: {
+    id: string;
+    firstDate: string;
+    startTime: string;
+    repeat: { everyWeeks: number; until: string | null } | null;
+    organization: { id: string; name: string } | null;
+    canEdit: boolean;
+  } | null;
 }
 
 /** What a rehearsal's date is for (issue #235, phase 7): its event, that date, and its title. */

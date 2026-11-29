@@ -107,6 +107,10 @@ try {
   seen = await dateOf(planner);
   check("…its place goes with it", !seen.lineup.some((one) => one.partKey === "DRUMS"), JSON.stringify(seen.lineup));
 
+  // --- a date's page leads to its series (issue #599)
+  let page = (await call(planner, "GET", `/users/me/event-dates/${event.id}/${date}`)).body;
+  check("a date's page says how its event repeats, for its team's admin to change", page.event?.id === event.id && page.event.repeat?.everyWeeks === 1 && page.event.firstDate === date && page.event.organization === null && page.event.canEdit === true, JSON.stringify(page.event));
+
   // --- moving an event to the organisation
   r = await call(drummer, "POST", `/teams/${sunday.id}/events/${event.id}/transfer`);
   check("only the team's admins ask", r.status === 403, JSON.stringify(r.body));
@@ -126,6 +130,9 @@ try {
   r = await call(coAdmin, "POST", `/organizations/${org.id}/event-transfers/${event.id}/accept`);
   check("an organisation admin accepts: an organisation event, hosted by who asked", r.status === 201 && r.body.title === "Sunday service" && r.body.repeat?.everyWeeks === 1 && r.body.host?.id === planner.id && r.body.needs.length === 1 && r.body.needs[0].teamEventId === event.id, JSON.stringify(r.body));
   check("the one who asked is told", (await notes(planner, "EVENT_TRANSFER_ACCEPTED")).length === 1);
+  const accepted = r.body;
+  page = (await call(planner, "GET", `/users/me/event-dates/${event.id}/${date}`)).body;
+  check("now the organisation's: the date's page leads to its event there, for its organiser", page.event?.id === accepted.id && page.event.organization?.id === org.id && page.event.repeat?.everyWeeks === 1 && page.event.canEdit === true, JSON.stringify(page.event));
   seen = await dateOf(planner);
   check("the team's dates, line-up and set are kept", seen.setlistId === setlistId && seen.lineup.some((one) => one.partKey === "MUSIC_LEADER") && seen.lineup.some((one) => one.partKey === "MEDIA_OPERATOR"), JSON.stringify(seen));
   r = await call(planner, "POST", `/teams/${sunday.id}/events/${event.id}/transfer`);

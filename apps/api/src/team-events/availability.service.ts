@@ -289,9 +289,34 @@ export class AvailabilityService {
       ...found,
       locationId: parent?.locationId ?? null,
       note: parent?.note ?? null,
+      event: parent ? await this.eventOfDate(userId, parent, found.isAdmin) : null,
       rehearsals: rehearsals
         .flatMap((rehearsal) => rehearsalDatesOf(rehearsal, parent!, addDays(date, -REHEARSAL_DAYS_BEFORE_MAX), date).filter((one) => one.forDate === date && !one.cancelled).map((one) => ({ eventId: rehearsal.id, date: one.date, startsAt: one.startsAt, endsAt: one.endsAt, title: rehearsal.title })))
         .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    };
+  }
+
+  /**
+   * The event a date comes from (issue #599), for its page: how it repeats,
+   * the organisation's event it's a group's part of, and whether the viewer
+   * may change it - a team's admins their team's own event, an organisation's
+   * admins and the event's organiser the organisation's.
+   */
+  private async eventOfDate(userId: string, event: { id: string; date: Date; startTime: string; repeatEveryWeeks: number | null; repeatUntil: Date | null; organizationEventId: string | null }, teamAdmin: boolean) {
+    const repeat = (everyWeeks: number | null, until: Date | null) => (everyWeeks ? { everyWeeks, until: until ? dateText(until) : null } : null);
+    if (!event.organizationEventId) return { id: event.id, firstDate: dateText(event.date), startTime: event.startTime, repeat: repeat(event.repeatEveryWeeks, event.repeatUntil), organization: null, canEdit: teamAdmin };
+    const planned = await this.prisma.client.organizationEvent.findUnique({
+      where: { id: event.organizationEventId },
+      select: { id: true, date: true, startTime: true, repeatEveryWeeks: true, repeatUntil: true, hostUserId: true, organization: { select: { id: true, name: true, memberships: { where: { userId }, select: { role: true } } } } },
+    });
+    if (!planned) return null;
+    return {
+      id: planned.id,
+      firstDate: dateText(planned.date),
+      startTime: planned.startTime,
+      repeat: repeat(planned.repeatEveryWeeks, planned.repeatUntil),
+      organization: { id: planned.organization.id, name: planned.organization.name },
+      canEdit: planned.organization.memberships[0]?.role === "ADMIN" || planned.hostUserId === userId,
     };
   }
 

@@ -30,6 +30,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { FieldError } from "@oneverse/ui/components/field";
 import { DurationField } from "../components/duration-field";
+import { useEditFromLink } from "../edit-link";
 
 const SHOWN_WEEKS = 8;
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -61,6 +62,8 @@ export function OrganizationEventsPage({
   const [weeks, setWeeks] = useState(SHOWN_WEEKS);
   const [dates, setDates] = useState<OrganizationEventDate[] | null>(null);
   const [editing, setEditing] = useState<OrganizationEvent | "new" | null>(null);
+  // Its editor opened from a date's page (issue #599), for those who change it.
+  useEditFromLink(events.filter((one) => one.canManage), setEditing, !managedIn);
   const [moving, setMoving] = useState<OrganizationEventDate | null>(null);
   // Who edits one date's set (issue #578).
   const [editors, setEditors] = useState<OrganizationEventDate | null>(null);

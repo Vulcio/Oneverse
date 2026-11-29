@@ -22,6 +22,7 @@ import { LocationField, useLocations } from "./locations";
 import { resourceChoices, ResourcesField, useResources } from "./resources";
 import { BookingClashes } from "./bookings";
 import { MoveDateDialog } from "./move-date-dialog";
+import { useEditFromLink } from "../edit-link";
 import { HostLink, usePlanning } from "../host";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -96,6 +97,8 @@ export function TeamCalendar({
   const view = shownView ?? ownView;
   // A date changed on its own (issue #549): its title and start time.
   const [editingDate, setEditingDate] = useState<TeamEventDateSummary | null>(null);
+  // Its editor opened from a date's page (issue #599).
+  useEditFromLink(events, setEditing, editsEvents);
   const [movingDate, setMovingDate] = useState<TeamEventDateSummary | null>(null);
   const [answersOf, setAnswersOf] = useState<TeamEventDateSummary | null>(null);
   // The date whose line-up is open, by event and date: shown fresh from `dates` after each change.
