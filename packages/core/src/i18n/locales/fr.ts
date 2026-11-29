@@ -2800,7 +2800,7 @@ const fr: typeof en = {
     repeats: "Se répète",
     dateActions: "Actions pour {{title}}",
     asksTitle: "Instruments pour cette date",
-    asksHint: "Ce dont le groupe a besoin à cette date. Ceux à qui la Musique de l'événement est ouverte voient chaque place et s'y inscrivent.",
+    asksHint: "Ce dont l'équipe a besoin à cette date. Ses membres qui jouent chacun voient la place et s'y inscrivent.",
     asksAdd: "Demander des instruments",
     asksChange: "Modifier",
     asksSave: "Enregistrer",

@@ -17,7 +17,7 @@ On some of those, you can also sign up by asking for your organisation: **Sign u
 
 ## Your first steps
 
-Once your email is verified, you land in your library, empty for now. Songverse asks **What do you play or do?** (see [Roles](/account/#what-you-play-or-do)), and the library shows **Getting started**, the steps from your first song to a set with your band, each ticked as you do it:
+Once your email is verified, you land in your library, empty for now. Songverse asks **What do you play?** (see [Roles](/account/#what-you-play)), and the library shows **Getting started**, the steps from your first song to a set with your band, each ticked as you do it:
 
 1. **Turn on notifications** - so you hear about the sets you're in, invites and changes on this phone or computer, even when Songverse is closed. **Turn on notifications** asks your browser for permission (see [Notifications](/account/#notifications)). This step isn't shown where the device can't have them, or when they're blocked in the browser.
 2. **Add a song** - type or paste its chords and words, or import a file (see [Adding a song](/library/#adding-a-song)). Only you see it until you share it: a lock on it says so.

@@ -2797,7 +2797,7 @@ const en = {
     repeats: "Repeats",
     dateActions: "{{title}} actions",
     asksTitle: "Instruments for this date",
-    asksHint: "What the band needs this date. Whoever the event's Music is open to sees each place and signs up for it.",
+    asksHint: "What the team needs this date. Its members who play each one see the place and sign up for it.",
     asksAdd: "Ask for instruments",
     asksChange: "Change",
     asksSave: "Save",

@@ -24,7 +24,7 @@ Un lien d'invitation à une organisation ou à une équipe, ouvert dans Oneverse
 
 ## Calendrier
 
-**Calendrier** montre d'abord **Mon calendrier** : les prochaines dates de toutes vos équipes, avec vos réponses - Je m'inscris, Si besoin, Pas disponible. **Calendrier**, en haut de son menu, en choisit un autre : celui d'une de vos organisations, ou d'une de vos équipes. Le menu à côté (des onglets en haut sur un téléphone) montre ce que ce calendrier contient :
+**Calendrier** montre d'abord **Mon calendrier** : les prochaines dates de toutes vos équipes, avec vos réponses, équipe par équipe - Mener, Rejoindre, Si besoin, Indisponible. **Calendrier**, en haut de son menu, en choisit un autre : celui d'une de vos organisations, ou d'une de vos équipes. Le menu à côté (des onglets en haut sur un téléphone) montre ce que ce calendrier contient :
 
 - **Dates** : ses prochaines dates - pour une équipe, avec réponses et équipe du jour comme sur sa page ; pour une organisation, les dates de ses événements et les places encore à pourvoir.
 - **Événements** : ses événements, à créer et modifier avec **Nouvel événement**, pour ses administrateurs.

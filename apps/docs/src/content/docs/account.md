@@ -69,13 +69,13 @@ Each section's **Push** and **Email** switch turns all its kinds on or off at on
 
 ## Songverse
 
-**Settings** > **Songverse** has what is Songverse's own: what you play or do, how charts read, your storage and your backups.
+**Settings** > **Songverse** has what is Songverse's own: what you play, how charts read, your storage and your backups.
 
-### What you play or do
+### What you play
 
-Tell your teams what you play or do - **Instruments** (vocals, guitars, keys, drums, harp, accordion, cajón… and any your admin added) and **Other roles** (technician, media operator, sound engineer). They're shown next to your name in team member lists.
+Tell your teams what you play - **Instruments** (vocals, guitars, synth, piano, drums, harp, oboe, French horn, choir, accordion, cajón… and any your admin added). They're shown next to your name in team member lists, and offer you the places you can take on your teams' dates (see [Availability](/teams/#availability)).
 
-Until you've said, Songverse asks **What do you play or do?** after you sign up, with the instruments and roles to tick and a photo to add. **Skip for now** asks again in a month, or when you join a team. Your dashboard shows **Complete your profile** until you have.
+Until you've said, Songverse asks **What do you play?** after you sign up, with the instruments to tick and a photo to add. **Skip for now** asks again in a month, or when you join a team. Your dashboard shows **Complete your profile** until you have.
 
 ### Chart display
 

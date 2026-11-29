@@ -11,22 +11,22 @@ Choose **Sets** > **New set**:
 
 - **Date** (optional) - unless you give it a name, the set is called by its date.
 - **Name** (optional) - "Sunday service", "Youth night".
-- **Owner** - **Just me**, or a team you're an admin of. A team set is seen by the team's members and changed by its admins. A set made for a date of a calendar is also changed by the people on that date's line-up (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
+- **Owner** - **Just me**, or a team you're an admin of. A team set is seen by the team's members and changed by its admins. A set made for a date of a calendar is also changed by the team's leaders that date (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
 
 ### Who edits a date's set
 
-An event's date has one set. Every team the event needs sees it: an organisation's Sunday service has one set for the music team, the hosts and the media team alike. In the teams that edit it, their admins and their people on the date's line-up - who haven't declined - change it: its songs, passages and texts. They can't delete it or give it to someone else; that's for the team that owns it. Everyone else in those teams views it.
+An event's date has one set. Every team the event needs sees it: an organisation's Sunday service has one set for the music team, the welcome team and the media team alike. In the teams that edit it, their admins and their leaders that date (see [Teams and positions](/teams/#teams-and-positions)) change it: its songs, passages and texts. They can't delete it or give it to someone else; that's for the team that owns it. Everyone else in those teams views it.
 
-- On a team's own event, **The line-up edits the set** says whether its line-up does (on by default); off, only the team's admins do.
-- On an organisation's event, each team needed has **Edits the set** (see [Events](/organizations/#events)), and one date can give it to a team that usually only views it.
+- On a team's own event, **Leaders edit the set** says whether its leaders do (on by default); off, only the team's admins do.
+- On an organisation's event, each team needed has **Leaders edit the set** (see [Events](/organizations/#events)), and one date can give it to a team that usually only views it.
 
 Someone who views a date's set and wants to change it chooses **Ask to edit** on the set. Those who edit it are told, and find **Asks to edit** on the set: **Grant** lets that person edit it - it's that date's set, so for that date - and **Decline** doesn't; either way they're told, and can ask again after a decline.
 
 ### Who can play
 
-A set made for a date of the team's calendar shows, to those who can change it, **Who can play** that date: the team's members under **Sign up**, **If needed**, **Can't make it** (with **Away** for days away) and **No answer**, each with the positions they'd like to play and their place on the line-up. The date's **Host** and **Music** are named at the top when it has them. Not every date needs a host: only when the event asks for one (in **Positions needed**) and nobody is on the line-up for it yet does it say so, with who would like to be. Notes are shown to the team's admins only. **Open the calendar** goes to the team's calendar.
+A set made for a date of the team's calendar shows, to those who can change it, **Who can play** that date: the team's members under **Sign up**, **If needed**, **Can't make it** (with **Away** for days away) and **No answer**, each with the positions they'd like to play and their place on the line-up. The team's leaders that date are named at the top ("Worship: Ana"), or, while nobody leads it yet, who would like to. Notes are shown to the team's admins only. **Open the calendar** goes to the team's calendar.
 
-**Instruments for this date**, at the top, lists what the band needs that date, each with who's on it ("Drums 1/1: Sam"). Whoever is on the date's **Music** - and the team's admins - **Ask for instruments** (or **Change** them): the instruments, the team's positions or a name, each with how many, then **Save**. They're open to whoever the event's **Music** is open to - its team, Worship say: its members find each place beside the date and under **Open places** on **My calendar**, and sign up for it. An instrument no longer asked for takes its places with it.
+**Instruments for this date**, at the top, lists what the band needs that date, each with who's on it ("Drums 1/1: Sam"). The team's leaders that date - and the team's admins - **Ask for instruments** (or **Change** them): the instruments, the team's positions or a name, each with how many, then **Save**. They're open to the team's members who play them: they find each place beside the date and sign up for it. An instrument no longer asked for takes its places with it.
 
 ## Songs in a set
 

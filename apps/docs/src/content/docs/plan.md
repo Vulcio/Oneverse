@@ -24,7 +24,7 @@ An invite link to an organisation or a team, opened on Oneverse Plan, joins you 
 
 ## Calendar
 
-**Calendar** shows **My calendar** first: the coming dates of all your teams, answered there - Sign up, If needed, Can't make it. **Calendar**, at the top of its menu, picks another: one of your organisations, or one of your teams. The menu beside it (tabs across the top on a phone) shows what that calendar has:
+**Calendar** shows **My calendar** first: the coming dates of all your teams, answered there, team by team - Lead, Join, If needed, Can't. **Calendar**, at the top of its menu, picks another: one of your organisations, or one of your teams. The menu beside it (tabs across the top on a phone) shows what that calendar has:
 
 - **Dates**: its coming dates - for a team, answered and lined up as on its page; for an organisation, its events' dates and the places still to fill.
 - **Events**: its events, to make and change with **New event**, for its admins.

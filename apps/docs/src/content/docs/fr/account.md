@@ -69,13 +69,13 @@ L'interrupteur **Appareils** ou **E-mail** de chaque section active ou coupe tou
 
 ## Songverse
 
-**Paramètres** > **Songverse** réunit ce qui est propre à Songverse : ce que vous jouez ou faites, l'affichage des grilles, votre stockage et vos sauvegardes.
+**Paramètres** > **Songverse** réunit ce qui est propre à Songverse : ce que vous jouez, l'affichage des grilles, votre stockage et vos sauvegardes.
 
-### Ce que vous jouez ou faites
+### Ce que vous jouez
 
-Dites à vos équipes ce que vous jouez ou faites : des **Instruments** (chant, guitares, claviers, batterie, harpe, accordéon, cajón… et ceux que votre administrateur a ajoutés) et d'**Autres rôles** (technicien, opérateur média, ingénieur du son). Ils s'affichent à côté de votre nom dans les listes de membres des équipes.
+Dites à vos équipes ce que vous jouez : des **Instruments** (chant, guitares, synthé, piano, batterie, harpe, hautbois, cor, chorale, accordéon, cajón… et ceux que votre administrateur a ajoutés). Ils s'affichent à côté de votre nom dans les listes de membres des équipes, et vous proposent les places que vous pouvez prendre aux dates de vos équipes (voir [Disponibilités](/fr/teams/#disponibilités)).
 
-Tant que vous ne l'avez pas dit, Songverse demande **Que jouez-vous ou que faites-vous ?** après votre inscription, avec les instruments et rôles à cocher et une photo à ajouter. **Plus tard** redemande dans un mois, ou quand vous rejoignez une équipe. Votre tableau de bord affiche **Complétez votre profil** tant que ce n'est pas fait.
+Tant que vous ne l'avez pas dit, Songverse demande **Que jouez-vous ?** après votre inscription, avec les instruments à cocher et une photo à ajouter. **Plus tard** redemande dans un mois, ou quand vous rejoignez une équipe. Votre tableau de bord affiche **Complétez votre profil** tant que ce n'est pas fait.
 
 ### Affichage des grilles
 
