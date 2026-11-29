@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AwayDaysCard } from "../components/away-days-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { OpenPlacesCard } from "../components/open-places-card";
-import { EventDateRow } from "../components/event-date-row";
+import { EventDateRow, eventDatesKey, groupEventDates } from "../components/event-date-row";
 import { usePartLabel } from "../components/lineup";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
@@ -28,7 +28,7 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
   const { t } = useTranslation();
   const router = useRouter();
   const [weeks, setWeeks] = useState(SHOWN_WEEKS);
-  const [dates, setDates] = useState<MyEventDate[] | null>(null);
+  const [dates, setDates] = useState<MyEventDate[][] | null>(null);
   const [away, setAway] = useState<AwayDays[]>([]);
   // Open places in other groups one may take (issue #528).
   const [openPlaces, setOpenPlaces] = useState<OpenPlace[]>([]);
@@ -53,7 +53,8 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
     const kept = (teamId: string) => !shown || shown.has(teamId);
     setOpenPlaces(open.filter((place) => place.guest && kept(place.teamId)));
     const now = Date.now();
-    setDates(found.filter((date) => Date.parse(date.endsAt) >= now - 12 * 3600_000 && kept(date.teamId)));
+    // An organisation's event once for all one's groups in it.
+    setDates(groupEventDates(found.filter((date) => Date.parse(date.endsAt) >= now - 12 * 3600_000 && kept(date.teamId))));
     setAway(ranges);
   }, [weeks]);
 
@@ -90,8 +91,8 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
               <p className="text-sm text-muted-foreground">{t("teamCalendar.noDates")}</p>
             ) : (
               <ul className="flex flex-col divide-y" aria-label={t("teamCalendar.myCalendar")}>
-                {dates.map((date) => (
-                  <EventDateRow key={`${date.eventId}-${date.date}`} date={date} partLabel={partLabel} act={act} />
+                {dates.map((group) => (
+                  <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
                 ))}
               </ul>
             )}

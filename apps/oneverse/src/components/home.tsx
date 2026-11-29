@@ -3,7 +3,7 @@ import { ChevronRight, Globe, MessageCircle, Settings } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
-import { EventDateRow } from "@oneverse/planning/components/event-date-row";
+import { EventDateRow, eventDatesKey, groupEventDates } from "@oneverse/planning/components/event-date-row";
 import { usePartLabel } from "@oneverse/planning/components/lineup";
 import { NotificationList } from "@oneverse/planning/components/notification-list";
 import { OpenPlacesCard } from "@oneverse/planning/components/open-places-card";
@@ -108,7 +108,7 @@ function Planning() {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const partLabel = usePartLabel([]);
-  const [dates, setDates] = useState<MyEventDate[] | null>(null);
+  const [dates, setDates] = useState<MyEventDate[][] | null>(null);
   const [places, setPlaces] = useState<OpenPlace[]>([]);
   const [taking, setTaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +118,8 @@ function Planning() {
     const today = localDate(new Date(), browserZone());
     const [found, open] = await Promise.all([api.listMyEventDates(addDays(today, -1), addDays(today, DAYS_AHEAD)), api.listOpenPlaces(today, addDays(today, DAYS_AHEAD)).catch(() => [])]);
     const now = Date.now();
-    setDates(found.filter((date) => !date.cancelled && Date.parse(date.endsAt) >= now).slice(0, SHOWN));
+    // An organisation's event once, whichever of one's groups it needs.
+    setDates(groupEventDates(found.filter((date) => !date.cancelled && Date.parse(date.endsAt) >= now)).slice(0, SHOWN));
     setPlaces(open.filter((place) => place.guest).slice(0, SHOWN));
   }, []);
   useEffect(() => {
@@ -150,8 +151,8 @@ function Planning() {
           ) : (
             <ul className="flex flex-col divide-y">
               {/* My calendar's row (issue #575): its page, its line-up and its set, as everywhere. */}
-              {dates.map((date) => (
-                <EventDateRow key={`${date.eventId}-${date.date}`} date={date} partLabel={partLabel} act={act} />
+              {dates.map((group) => (
+                <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
               ))}
             </ul>
           )}

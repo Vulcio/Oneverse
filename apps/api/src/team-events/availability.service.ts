@@ -361,6 +361,7 @@ export class AvailabilityService {
         return {
           ...date,
           eventId: event.id,
+          organizationEventId: null as string | null,
           title: event.title,
           place: event.place,
           rooms: event.rooms.map((room) => room.name),
@@ -397,6 +398,8 @@ export class AvailabilityService {
           return {
             ...date,
             eventId: event.id,
+            // A group's part of an organisation's event (issue #241): the calendars show the date once for all one's groups.
+            organizationEventId: event.organizationEventId,
             title: date.title || event.title,
             place: event.place,
             // The venue's rooms (issue #563), by name.

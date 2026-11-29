@@ -2168,6 +2168,8 @@ export interface LineupPlace {
 
 export interface MyEventDate extends EventDate {
   eventId: string;
+  /** A group's part of an organisation's event (issue #241): the organisation's event, the same for each group's; null otherwise. Left out by older servers. */
+  organizationEventId?: string | null;
   title: string;
   place: string | null;
   /** The venue's rooms it takes (issue #563), by name. */

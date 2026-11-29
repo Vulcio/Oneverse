@@ -37,6 +37,8 @@ With **Sign up** or **If needed**, the hand button beside your answer opens **Wh
 
 **My calendar**, in the sidebar, lists the coming dates of all your teams that use Songverse (a group that only plans is in Plan's), to answer them in one place. Under **Days away**, **Add days away** opens a calendar: pick the first day, then the last, add a note if you like, and **Add**. Every date in them reads **Can't make it**, marked **Away**, for all your teams - unless you answer that date yourself. Each range can be changed (**Edit**: pick the days again, change the note, **Save**) or removed; your other ranges show struck through on the calendar.
 
+An organisation's event that needs several of your teams shows once, on **My calendar** and in Oneverse's **Your next dates**, with your teams side by side: your answer goes to all of them at once, and each team's **Line-up** shows under it.
+
 The team's admins see, beside each date, how many members signed up, answered if needed, can't make it, and haven't answered. Clicking it opens **Who can play**: everyone's answer, with their notes and days away. An admin can answer there for a member who doesn't use Songverse; it shows as answered by them.
 
 ### A date's page

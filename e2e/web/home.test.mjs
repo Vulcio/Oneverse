@@ -24,6 +24,10 @@ const join = (who, teamId, n) => {
   sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmh${n}${stamp}', '${teamId}', '${who.id}', 'MEMBER', now(), now())`);
 };
 join(anne, kids.id, 1);
+// Anne's second group, and the organisation's event both her groups are needed for: shown once.
+const welcome = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` });
+join(anne, welcome.id, 2);
+const service = await api(planner, "POST", `/organizations/${org.id}/events`, { title: `Service ${stamp}`, date: plus(4), startTime: "10:00", timeZone: "UTC", hostUserId: planner.id, needs: [{ teamId: kids.id }, { teamId: welcome.id }] });
 // Anne's group's date, to answer; the music team's, with a place open to her group.
 await api(planner, "POST", `/teams/${kids.id}/events`, { title: `Kids club ${stamp}`, date: plus(2), startTime: "10:00", timeZone: "UTC" });
 await api(planner, "POST", `/teams/${music.id}/events`, { title: `Sunday ${stamp}`, date: plus(3), startTime: "10:00", timeZone: "UTC", parts: [{ part: "MEDIA_OPERATOR", count: 1, openTo: [kids.id] }] });
@@ -75,6 +79,18 @@ try {
     await row.locator("[data-testid=answer-AVAILABLE][aria-pressed=true]").waitFor();
     const answer = sql(`select answer from "TeamEventAnswer" where "userId"='${anne.id}'`);
     check("the answer is kept", answer === "AVAILABLE", answer);
+  });
+
+  await step("an organisation's event shows once, with both of one's groups, answered once for both", async () => {
+    const rows = page.locator("[data-event-date]", { hasText: `Service ${stamp}` });
+    await rows.first().waitFor();
+    check("one row for the date", (await rows.count()) === 1, String(await rows.count()));
+    const teams = await rows.getByTestId("event-date-team").allTextContents();
+    check("both groups on it", teams.length === 2 && teams.some((name) => name.includes(`Kids ${stamp}`)) && teams.some((name) => name.includes(`Welcome ${stamp}`)), teams.join(", "));
+    await rows.getByTestId("answer-AVAILABLE").click();
+    await rows.locator("[data-testid=answer-AVAILABLE][aria-pressed=true]").waitFor();
+    const answers = sql(`select a.answer from "TeamEventAnswer" a join "TeamEvent" e on e.id = a."eventId" where a."userId"='${anne.id}' and e."organizationEventId"='${service.id}'`).split("\n").filter(Boolean);
+    check("both groups' dates answered", answers.length === 2 && answers.every((answer) => answer === "AVAILABLE"), answers.join(", "));
   });
 
   await step("a place another group opened, taken from the home", async () => {

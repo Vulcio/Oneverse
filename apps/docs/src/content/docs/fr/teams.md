@@ -37,6 +37,8 @@ Avec **Je m'inscris** ou **Si besoin**, le bouton en forme de main à côté de 
 
 **Mon calendrier**, dans la barre latérale, liste les dates à venir de toutes vos équipes qui utilisent Songverse (celles d'un groupe qui ne fait que planifier sont dans Plan), pour y répondre au même endroit. Sous **Absences**, **Ajouter une absence** ouvre un calendrier : choisissez le premier jour, puis le dernier, ajoutez une note si vous voulez, puis **Ajouter**. Chaque date de ces jours se lit **Pas disponible**, marquée **Absent**, pour toutes vos équipes - sauf si vous répondez vous-même à cette date. Chaque absence peut être modifiée (**Modifier** : choisissez de nouveau les jours, changez la note, **Enregistrer**) ou supprimée ; vos autres absences apparaissent barrées sur le calendrier.
 
+Un événement d'une organisation qui a besoin de plusieurs de vos équipes n'apparaît qu'une fois, sur **Mon calendrier** et dans **Vos prochaines dates** de Oneverse, avec vos équipes côte à côte : votre réponse vaut pour toutes à la fois, et l'**Équipe du jour** de chacune s'affiche dessous.
+
 Les administrateurs de l'équipe voient, à côté de chaque date, combien de membres sont inscrits, viennent si besoin, pas disponibles, et n'ont pas répondu. Un clic ouvre **Qui peut jouer** : la réponse de chacun, avec ses notes et ses absences. Un administrateur peut y répondre pour un membre qui n'utilise pas Songverse ; c'est marqué comme répondu par lui.
 
 ### La page d'une date
