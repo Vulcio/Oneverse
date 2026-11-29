@@ -18,7 +18,7 @@ async function headerBadges(expected) {
 const WIDTH = Number(process.env.WIDTH ?? 360);
 const admin = await user("Mobile Auditor");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
-await api(admin, "PATCH", "/users/me", { instruments: ["LEAD_VOCALS", "ACOUSTIC_GUITAR", "ELECTRIC_GUITAR", "BASS_GUITAR"], techRoles: ["SOUND_ENGINEER", "MEDIA_OPERATOR"] });
+await api(admin, "PATCH", "/users/me", { instruments: ["LEAD_VOCALS", "ACOUSTIC_GUITAR", "ELECTRIC_GUITAR", "BASS_GUITAR"] });
 const team = await api(admin, "POST", "/teams", { name: `International Worship Collective of Somewhere Rather Long ${tag}` });
 const song = await api(admin, "POST", "/song-versions", { artists: ["Test Artist"], title: `A Remarkably Long Song Title That Keeps Going And Going ${tag}`, language: "en" });
 await api(admin, "PATCH", `/song-versions/${song.id}`, { key: "G", tempo: 72 });

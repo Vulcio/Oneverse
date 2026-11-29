@@ -21,26 +21,29 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: "UTC" });
   const row = (date) => page.locator(`[data-event-date="${date}"]`).first();
 
-  await step("a member answers Available on the team's calendar, with a note; pressed again, it's taken back", async () => {
+  await step("a member joins the date on the team's line, with a note; If needed taken back with Change", async () => {
     await signIn(page, member);
     await page.goto(`${WEB}/teams/${team.id}`);
-    await row(first).getByTestId("answer-AVAILABLE").click();
-    await row(first).locator('[data-answer="AVAILABLE"]').waitFor();
+    // One line for the team (issue #605): Join, no position asked, then folded.
+    await row(first).getByTestId("team-answer-join").click();
+    await row(first).getByTestId("team-join-confirm").click();
+    await row(first).locator('[data-standing="JOINED"]').waitFor();
     await row(first).getByTestId("answer-note").click();
     await page.getByRole("textbox", { name: "Note for the team's admins" }).fill("Keys only");
     await page.getByTestId("answer-note-save").click();
     await row(first).getByText("Keys only").waitFor();
     if (await row(first).getByTestId("calendar-answers").count()) throw new Error("a member sees the counts");
-    await row(plus(9)).getByTestId("answer-IF_NEEDED").click();
-    await row(plus(9)).locator('[data-answer="IF_NEEDED"]').waitFor();
-    await row(plus(9)).getByTestId("answer-IF_NEEDED").click();
-    await row(plus(9)).locator('[data-answer="NONE"]').waitFor();
+    await row(plus(9)).getByTestId("team-answer-if-needed").click();
+    await row(plus(9)).locator('[data-standing="IF_NEEDED"]').waitFor();
+    await row(plus(9)).getByTestId("team-answer-change").click();
+    await row(plus(9)).getByTestId("team-answer-if-needed").click();
+    await row(plus(9)).locator('[data-standing="NONE"]').waitFor();
   });
 
   await step("My calendar, from the sidebar: days away read Not available, marked Away, until answered", async () => {
     await page.getByTestId("sidebar-rail").getByRole("link", { name: "My calendar" }).click();
     await page.waitForURL(/\/calendar$/);
-    await row(first).getByText(`Avail ${stamp}`).waitFor();
+    await row(first).getByTestId("event-date-team").getByText(`Avail ${stamp}`).waitFor();
     // Days away on the range calendar: the first day, then the last.
     const card = page.getByTestId("away-card");
     await card.getByTestId("away-add-open").click();
@@ -50,9 +53,9 @@ try {
     await card.getByTestId("away-save").click();
     await page.locator(`[data-away-range="${plus(8)}/${plus(10)}"]`).waitFor();
     await row(plus(9)).getByTestId("answer-away").waitFor();
-    await row(plus(9)).locator('[data-answer="UNAVAILABLE"][data-away]').waitFor();
-    await row(plus(16)).getByTestId("answer-UNAVAILABLE").click();
-    await row(plus(16)).locator('[data-answer="UNAVAILABLE"]:not([data-away])').waitFor();
+    await row(plus(9)).locator('[data-standing="UNAVAILABLE"][data-away]').waitFor();
+    await row(plus(16)).getByTestId("team-answer-cant").click();
+    await row(plus(16)).locator('[data-standing="UNAVAILABLE"]:not([data-away])').waitFor();
   });
 
   await step("days away edited on the calendar: a day longer, the note kept", async () => {

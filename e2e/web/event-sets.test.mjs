@@ -64,9 +64,11 @@ try {
     await page.getByRole("link", { name: "My calendar" }).first().click();
     await page.waitForURL(/\/calendar$/);
     const row = page.locator(`[data-event-date="${plus(7)}"]`).first();
-    await row.getByTestId("answer-AVAILABLE").click();
+    await row.getByTestId("team-answer-join").click();
+    await row.getByTestId("team-join-confirm").click();
     await inSidebar(comingOut).waitFor();
-    await row.getByTestId("answer-AVAILABLE").click();
+    await row.getByTestId("team-answer-change").click();
+    await row.getByTestId("team-answer-join").click();
     await inSidebar(comingOut).waitFor({ state: "detached" });
   });
 

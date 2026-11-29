@@ -53,9 +53,9 @@ try {
     await page.getByTestId("calendar-new-event").click();
     const dialog = page.getByTestId("event-dialog");
     await dialog.getByLabel("Title").fill("Sunday welcome");
-    await dialog.getByTestId("event-part-add").selectOption({ label: "Greeter" });
+    await dialog.getByTestId("event-team-ask").selectOption({ label: "Greeter" });
     const part = dialog.locator('[data-part^="position:"]');
-    await part.getByRole("spinbutton").fill("2");
+    await part.getByRole("button", { name: "Greeter +" }).click();
     await dialog.getByRole("button", { name: "Save event" }).click();
     await dialog.waitFor({ state: "hidden" });
     // Alice ticked Greeter but hasn't answered yet: two short.

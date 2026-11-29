@@ -36,7 +36,7 @@ await step("the dashboard is the overview; what you play or do is in Settings > 
     if ((await page.getByText(name, { exact: true }).count()) === 0) throw new Error(`missing ${name}`);
   }
   if ((await page.getByText("Storage", { exact: true }).count()) > 0) throw new Error("the settings should have left the dashboard");
-  await page.getByRole("link", { name: "Add what you play or do" }).click();
+  await page.getByRole("link", { name: "Add what you play" }).click();
   await page.waitForURL(/\/settings\/songverse#roles$/);
   await page.waitForLoadState("networkidle");
   await page.getByText("Storage", { exact: true }).waitFor();
@@ -52,18 +52,19 @@ await step("old links land in Settings", async () => {
   await page.getByRole("button", { name: "Save roles" }).waitFor();
 });
 
-await step("pick instruments and a role, save, badges appear in the header", async () => {
+await step("pick instruments (no roles since issue #605), save, badges appear in the header", async () => {
   const save = page.getByRole("button", { name: "Save roles" });
   if (!(await save.isDisabled())) throw new Error("save enabled before any change");
   await page.getByRole("button", { name: "Drums", exact: true }).click();
   await page.getByRole("button", { name: "Lead vocals", exact: true }).click();
-  await page.getByRole("button", { name: "Audio operator", exact: true }).click();
+  if (await page.getByRole("button", { name: "Audio operator", exact: true }).count()) throw new Error("a role is still offered");
+  await page.getByRole("button", { name: "Synth", exact: true }).waitFor();
   if ((await page.getByRole("button", { name: "Drums", exact: true }).getAttribute("aria-pressed")) !== "true") throw new Error("not pressed");
   await save.click();
   await page.getByText("Saved.", { exact: true }).waitFor();
   await page.goto(`${WEB}/dashboard`);
-  await headerBadges("Lead vocals|Drums|Audio operator");
-  if (sql(`select array_to_string(instruments, ',') || ';' || array_to_string("techRoles", ',') from "User" where id='${member.id}'`) !== "LEAD_VOCALS,DRUMS;SOUND_ENGINEER") throw new Error("db mismatch");
+  await headerBadges("Lead vocals|Drums");
+  if (sql(`select array_to_string(instruments, ',') || ';' || array_to_string("techRoles", ',') from "User" where id='${member.id}'`) !== "LEAD_VOCALS,DRUMS;") throw new Error("db mismatch");
 });
 
 await step("roles survive a reload; unticking and saving removes one", async () => {
@@ -75,7 +76,7 @@ await step("roles survive a reload; unticking and saving removes one", async () 
   await page.getByText("Saved.", { exact: true }).waitFor();
   await page.screenshot({ path: `${SP}/roles-settings.png`, fullPage: true });
   await page.goto(`${WEB}/dashboard`);
-  await headerBadges("Lead vocals|Audio operator");
+  await headerBadges("Lead vocals");
 });
 
 await step("team page shows members' roles", async () => {
@@ -84,7 +85,6 @@ await step("team page shows members' roles", async () => {
   // The team's list, not the sidebar's account button (which shows the email too).
   const row = page.getByRole("main").locator("li", { hasText: member.email }).first();
   await row.getByText("Lead vocals").waitFor();
-  await row.getByText("Audio operator").waitFor();
 });
 await page.screenshot({ path: `${SP}/roles-team.png`, fullPage: true });
 
@@ -94,7 +94,7 @@ await step("French labels", async () => {
   await page.waitForLoadState("networkidle");
   await page.getByRole("heading", { name: "Paramètres" }).waitFor();
   await page.getByRole("button", { name: "Chant principal", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Sono", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Synthé", exact: true }).waitFor();
   await api(member, "PATCH", "/users/me", { locale: "en" });
 });
 

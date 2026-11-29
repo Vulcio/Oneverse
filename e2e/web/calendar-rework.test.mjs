@@ -1,8 +1,7 @@
 // The calendar reworked (issue #549), in the browser: a team's calendar lists
 // its events once (Events) to change a series as a whole, and a date on its
-// own (Edit this date); a group says which roles it fills, and a role added
-// to an event is open to it ("Music · Worship"); the date's music lead asks
-// for instruments on its set; a team's event is moved to the organisation,
+// own (Edit this date); a series asks for instruments and two leaders
+// (issue #605); the date's leader asks for more instruments on its set; a team's event is moved to the organisation,
 // whose page opens on its calendar, and accepted there.
 import { chromium } from "playwright";
 import { PLANIVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
@@ -22,7 +21,7 @@ const org = await api(planner, "POST", "/organizations", { name: `Rework church 
 const sunday = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Sunday ${stamp}`, usesSongverse: true });
 const worship = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Worship ${stamp}`, usesSongverse: true });
 sql(`insert into "OrganizationMembership" (id, "organizationId", "userId", role, "joinedAt", "updatedAt") values ('omwrw${stamp}', '${org.id}', '${lead.id}', 'MEMBER', now(), now())`);
-sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmwrw${stamp}', '${worship.id}', '${lead.id}', 'MEMBER', now(), now())`);
+sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmwrw${stamp}', '${worship.id}', '${lead.id}', 'MEMBER', now(), now()), ('tmwrs${stamp}', '${sunday.id}', '${lead.id}', 'MEMBER', now(), now())`);
 const event = await api(planner, "POST", `/teams/${sunday.id}/events`, { title: "Sunday service", date, startTime: "10:00", timeZone: "UTC", repeat: { everyWeeks: 1 } });
 
 const browser = await chromium.launch();
@@ -31,18 +30,8 @@ try {
   const calendar = page.getByTestId("team-calendar");
   const row = (on) => calendar.locator(`[data-event-date="${on}"]`).first();
 
-  await step("Worship says it fills Music, on its page", async () => {
+  await step("the series, from Events: two leaders, and the bass", async () => {
     await signIn(page, planner);
-    await page.goto(`${PLANIVERSE}/teams/${worship.id}`);
-    await page.waitForLoadState("networkidle");
-    const card = page.getByTestId("team-group-card");
-    await card.locator('[data-fills="MUSIC_LEADER"]').check();
-    if (shots) await card.screenshot({ path: `${shots}/group-fills.png` });
-    await card.getByTestId("team-group-save").click();
-    await page.waitForResponse((response) => response.url().endsWith(`/teams/${worship.id}/group`) && response.ok());
-  });
-
-  await step("the series, from Events: Music added is open to Worship", async () => {
     await page.goto(`${PLANIVERSE}/teams/${sunday.id}`);
     await page.waitForLoadState("networkidle");
     await calendar.getByTestId("calendar-view-events").click();
@@ -51,12 +40,14 @@ try {
     if (shots) await calendar.screenshot({ path: `${shots}/calendar-events.png` });
     await series.getByTestId("series-edit").click();
     const dialog = page.getByTestId("event-dialog");
-    await dialog.getByTestId("event-part-add").selectOption("MUSIC_LEADER");
-    if ((await dialog.getByTestId("event-part-add").locator('option[value="DRUMS"]').count()) > 0) throw new Error("an event still offers instruments");
-    await dialog.locator('[data-part="MUSIC_LEADER"]').getByText(`Music · Worship ${stamp}`).waitFor();
+    if ((await dialog.getByTestId("event-team-ask").locator('option[value="MUSIC_LEADER"]').count()) > 0) throw new Error("an event still offers the music leader");
+    await dialog.getByTestId("event-team-leaders").getByRole("button").last().click();
+    await dialog.getByTestId("event-team-ask").selectOption("BASS_GUITAR");
     await dialog.getByRole("button", { name: "Save event" }).click();
     await dialog.waitFor({ state: "hidden" });
-    await series.getByText(`Music · Worship ${stamp}`).waitFor();
+    await series.getByText("Bass guitar").waitFor();
+    const saved = await api(planner, "GET", `/teams/${sunday.id}/events/${event.id}`);
+    if (saved.leaders !== 2) throw new Error(`leaders: ${saved.leaders}`);
   });
 
   await step("one date changed on its own, from its menu", async () => {
@@ -74,9 +65,9 @@ try {
     if (shots) await calendar.screenshot({ path: `${shots}/calendar-dates.png` });
   });
 
-  await step("the music lead asks for drums on the date's set", async () => {
+  await step("the date's leader asks for drums on the date's set", async () => {
     const { setlistId } = await api(planner, "POST", `/teams/${sunday.id}/events/${event.id}/dates/${date}/set`);
-    await api(lead, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "MUSIC_LEADER" });
+    await api(lead, "POST", "/users/me/open-places", { teamId: sunday.id, eventId: event.id, date, part: "LEAD" });
     await page.context().clearCookies();
     await signIn(page, lead);
     await page.goto(`${WEB}/sets/${setlistId}`);

@@ -40,7 +40,7 @@ await step("the leader signs up and lands in Songverse, asked what they play", a
   await signUp("lead", "Journey Lead");
   if (!page.url().startsWith(`${WEB}/library`)) throw new Error(page.url());
   const prompt = page.getByTestId("profile-prompt");
-  await prompt.getByText("What do you play or do?").waitFor();
+  await prompt.getByText("What do you play?").waitFor();
   await prompt.getByRole("button", { name: "Lead vocals", exact: true }).click();
   await page.getByTestId("profile-prompt-save").click();
   await prompt.waitFor({ state: "hidden" });

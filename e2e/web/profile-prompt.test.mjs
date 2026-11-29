@@ -1,4 +1,4 @@
-// "What do you play or do?" (issue #109): asked after signing up while
+// "What do you play?" (issue #109): asked after signing up while
 // someone hasn't said, skipped for a while, asked again on joining a team;
 // the dashboard's "Complete your profile" card until they have; a team's
 // admins see who hasn't said yet.
@@ -22,7 +22,7 @@ page = await context.newPage();
 await signIn(page, newcomer);
 
 await step("the question comes up after signing in", async () => {
-  await page.getByTestId("profile-prompt").getByText("What do you play or do?").waitFor();
+  await page.getByTestId("profile-prompt").getByText("What do you play?").waitFor();
   if (!(await page.getByTestId("profile-prompt-save").isDisabled())) throw new Error("Save before anything's ticked");
 });
 await step("Skip for now closes it", async () => {
@@ -39,7 +39,7 @@ await step("…not on the next page load either", async () => {
 });
 await step("the dashboard asks to complete the profile", async () => {
   await page.getByTestId("complete-profile").getByText("Complete your profile").waitFor();
-  await page.getByTestId("complete-profile").getByRole("link", { name: "Add what you play or do" }).waitFor();
+  await page.getByTestId("complete-profile").getByRole("link", { name: "Add what you play" }).waitFor();
 });
 
 // A team's admins see who hasn't said.
@@ -51,7 +51,7 @@ check("joining a team asks again", (await api(newcomer, "GET", "/users/me")).ask
 
 await step("asked again on the next visit, after joining", async () => {
   await page.goto(`${WEB}/teams/${team.id}`);
-  await page.getByTestId("profile-prompt").getByText("What do you play or do?").waitFor();
+  await page.getByTestId("profile-prompt").getByText("What do you play?").waitFor();
 });
 await step("ticking what they play and saving", async () => {
   const prompt = page.getByTestId("profile-prompt");

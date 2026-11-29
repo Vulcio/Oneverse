@@ -26,16 +26,17 @@ try {
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: "UTC" });
   const dialog = () => page.getByTestId("org-event-dialog");
 
-  await step("the admin keeps an event type: music from the music team, a greeter from welcome", async () => {
+  await step("the admin keeps an event type: drums from the music team, a greeter from welcome", async () => {
     await signIn(page, alice);
     await page.goto(`${PLANIVERSE}/organizations/${org.id}/events`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("org-new-event").click();
     await dialog().getByLabel("Title").fill("Sunday service");
-    await dialog().getByTestId("org-event-add-group").selectOption({ label: `Music ${stamp}` });
-    await dialog().locator(`[data-need="Music ${stamp}"]`).getByTestId("event-part-add").selectOption({ label: "Music" });
-    await dialog().getByTestId("org-event-add-group").selectOption({ label: `Welcome ${stamp}` });
-    await dialog().locator(`[data-need="Welcome ${stamp}"]`).getByTestId("event-part-add").selectOption({ label: "Greeter" });
+    // A line per team (issue #605), each asking for its own positions.
+    await dialog().getByTestId("event-team-add").selectOption({ label: `Music ${stamp}` });
+    await dialog().locator(`[data-testid=event-team][data-team="Music ${stamp}"]`).getByTestId("event-team-ask").selectOption("DRUMS");
+    await dialog().getByTestId("event-team-add").selectOption({ label: `Welcome ${stamp}` });
+    await dialog().locator(`[data-testid=event-team][data-team="Welcome ${stamp}"]`).getByTestId("event-team-ask").selectOption({ label: "Greeter" });
     await dialog().getByTestId("org-save-type").click();
     await dialog().getByLabel("Event type's name").fill(typeName);
     await dialog().getByTestId("org-type-save").click();
@@ -53,7 +54,7 @@ try {
     await dialog().waitFor({ state: "hidden" });
     const row = page.locator("[data-org-event-date]").first();
     await row.getByText("Organised by Orgev web host").waitFor();
-    await row.locator(`[data-org-group="${music.id}"]`).getByTestId("org-group-short").getByText("Music").waitFor();
+    await row.locator(`[data-org-group="${music.id}"]`).getByTestId("org-group-short").getByText("Drums").waitFor();
     await row.locator(`[data-org-group="${welcome.id}"]`).getByTestId("org-group-short").getByText("Greeter").waitFor();
   });
 
@@ -67,7 +68,7 @@ try {
     await page.getByTestId("calendar-edit-event").click();
     await page.getByTestId("event-planned").waitFor();
     if (await page.getByTestId("event-dialog").getByLabel("Title").count()) throw new Error("its title can be changed from the team");
-    await page.getByTestId("event-dialog").getByTestId("event-parts").waitFor();
+    await page.getByTestId("event-dialog").getByTestId("event-team-positions").waitFor();
     await page.keyboard.press("Escape");
   });
 

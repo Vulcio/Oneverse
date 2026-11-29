@@ -27,12 +27,12 @@ try {
     await page.getByTestId("organization-event-types").click();
     const dialog = page.getByTestId("event-types-dialog");
     await dialog.getByTestId("event-type-suggest-service").click();
-    await dialog.locator('[data-event-type="Service"]').getByText("Host, Speaker, Music, Media operator").waitFor();
+    await dialog.locator('[data-event-type="Service"]').getByText("Asks for no positions").waitFor();
     if (shots) await dialog.screenshot({ path: `${shots}/organization-event-types.png` });
     await page.keyboard.press("Escape");
   });
 
-  await step("a group lists it, marked with the organisation, and a new event takes its parts", async () => {
+  await step("a group lists it, marked with the organisation, and a new event starts from it", async () => {
     await page.goto(`${PLANIVERSE}/teams/${music.id}`);
     await page.waitForLoadState("networkidle");
     const calendar = page.getByTestId("team-calendar");
@@ -45,9 +45,10 @@ try {
     await calendar.getByTestId("calendar-new-event").click();
     const dialog = page.getByTestId("event-dialog");
     await dialog.getByTestId("event-type").selectOption({ label: "Service" });
-    const leader = dialog.locator('[data-part="MUSIC_LEADER"]');
-    if (!(await leader.getByTestId("event-part-required").isChecked())) throw new Error("the music leader isn't required");
-    if (!(await leader.getByTestId("event-part-from").inputValue())) throw new Error("the music leader's place comes from no team");
+    if ((await dialog.getByLabel("Title").inputValue()) !== "Service") throw new Error("the title isn't the type's name");
+    // The group leads it (issue #605): one leader by default.
+    if ((await dialog.getByTestId("event-team-leaders-value").innerText()) !== "1") throw new Error("no leader for the group");
+    await dialog.getByTestId("event-team-required").check();
     await dialog.getByRole("button", { name: "Save event" }).click();
     await dialog.waitFor({ state: "hidden" });
     await calendar.locator("[data-event-date]").filter({ hasText: "Service" }).first().getByTestId("lineup-missing").waitFor();

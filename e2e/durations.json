@@ -192,6 +192,7 @@
 "web/calendar-rework": 20,
 "web/event-types": 8,
 "web/event-sets": 5,
+"web/event-teams": 20,
 "web/set-availability": 6,
 "web/set-editing": 8,
 "web/fast-nav": 13,

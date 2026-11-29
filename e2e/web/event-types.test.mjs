@@ -1,5 +1,5 @@
 // Event types on a team's calendar (issue #523): the admin adds the
-// suggested Service (Host, Speaker, Music, Media operator) and Meeting (no set), then
+// suggested Service (one leader, the team required, issue #605) and Meeting (no leader, no set), then
 // a new event picked from Meeting is filled from it - its title, time and
 // "Make a set for each date" off - and its date gets no set, nor a "Plan set".
 import { chromium } from "playwright";
@@ -23,8 +23,9 @@ try {
     await calendar.getByTestId("calendar-event-types").click();
     const dialog = page.getByTestId("event-types-dialog");
     await dialog.getByTestId("event-type-suggest-service").click();
-    await dialog.locator('[data-event-type="Service"]').getByText("Host, Speaker, Music, Media operator").waitFor();
+    await dialog.locator('[data-event-type="Service"]').getByText("1 leader").waitFor();
     await dialog.getByTestId("event-type-suggest-meeting").click();
+    await dialog.locator('[data-event-type="Meeting"]').getByText("No leaders").waitFor();
     await dialog.locator('[data-event-type="Meeting"]').getByTestId("event-type-no-set").waitFor();
     if (shots) await dialog.screenshot({ path: `${shots}/event-types.png` });
   });
@@ -33,9 +34,10 @@ try {
     const dialog = page.getByTestId("event-types-dialog");
     await dialog.locator('[data-event-type="Service"]').getByTestId("event-type-edit").click();
     const editor = page.getByTestId("event-type-dialog");
-    await editor.getByTestId("event-part-add").selectOption("SOUND_ENGINEER");
+    await editor.getByTestId("event-team-leaders").getByRole("button").last().click();
+    await editor.getByTestId("event-team-ask").selectOption("DRUMS");
     await editor.getByTestId("event-type-save").click();
-    await page.getByTestId("event-types-dialog").locator('[data-event-type="Service"]').getByText("Host, Speaker, Music, Media operator, Audio operator").waitFor();
+    await page.getByTestId("event-types-dialog").locator('[data-event-type="Service"]').getByText("2 leaders · Drums").waitFor();
     await page.keyboard.press("Escape");
     await page.getByTestId("event-types-dialog").waitFor({ state: "hidden" });
   });
@@ -58,13 +60,13 @@ try {
     if (await row.getByTestId("calendar-plan-set").count()) throw new Error("the meeting's date offers to plan a set");
   });
 
-  await step("a Service event asks for its host, speaker and music leader", async () => {
+  await step("a Service event: its two leaders and the drums", async () => {
     await calendar.getByTestId("calendar-new-event").click();
     const dialog = page.getByTestId("event-dialog");
     await dialog.getByTestId("event-type").selectOption({ label: "Service" });
-    await dialog.locator('[data-part="HOST"]').waitFor();
-    await dialog.locator('[data-part="SPEAKER"]').waitFor();
-    await dialog.locator('[data-part="MUSIC_LEADER"]').waitFor();
+    await dialog.locator('[data-part="DRUMS"]').waitFor();
+    if ((await dialog.getByTestId("event-team-leaders-value").innerText()) !== "2") throw new Error("not the type's leaders");
+    if (!(await dialog.getByTestId("event-team-required").isChecked())) throw new Error("the team isn't required");
     if (!(await dialog.getByTestId("event-with-set").isChecked())) throw new Error("a service makes no set");
     await dialog.getByRole("button", { name: "Save event" }).click();
     await dialog.waitFor({ state: "hidden" });
