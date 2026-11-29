@@ -2,7 +2,7 @@
 // browser: the organisation's event (the same page in Plan and Songverse) says whether its dates have a
 // set and which teams edit it, and one date gives editing to a team that
 // usually views it; in Songverse, someone who only views the date's set asks
-// to edit it, and someone on the line-up of a team that edits it grants it.
+// to edit it, and the date's leader of a team that edits it grants it.
 import { chromium } from "playwright";
 import { PLANIVERSE, WEB, api, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -38,11 +38,11 @@ try {
     const dialog = page.getByTestId("org-event-dialog");
     await dialog.locator("#org-event-title").fill(`Sunday ${stamp}`);
     await dialog.getByTestId("org-event-host").selectOption({ label: "Set editing web planner" });
-    for (const team of [music, media]) await dialog.getByTestId("org-event-add-group").selectOption(team.id);
+    for (const team of [music, media]) await dialog.getByTestId("event-team-add").selectOption(team.id);
     check("one set for each date, on by default", await dialog.getByTestId("org-event-with-set").isChecked());
-    const mediaNeed = dialog.locator(`[data-need="${media.name}"]`);
-    check("each team edits it by default", await mediaNeed.getByTestId("need-edits-set").isChecked());
-    await mediaNeed.getByTestId("need-edits-set").uncheck();
+    const mediaNeed = dialog.locator(`[data-testid=event-team][data-team="${media.name}"]`);
+    check("each team edits it by default", await mediaNeed.getByTestId("event-team-edits-set").isChecked());
+    await mediaNeed.getByTestId("event-team-edits-set").uncheck();
     await dialog.getByTestId("org-event-save").click();
     await dialog.waitFor({ state: "hidden" });
     event = (await api(planner, "GET", `/organizations/${org.id}/events`)).find((one) => one.title === `Sunday ${stamp}`);
@@ -65,10 +65,9 @@ try {
     await dialog.getByTestId("org-date-editors-done").click();
   });
 
-  // The music team needs a drummer, who's on the date's line-up.
-  await api(planner, "PATCH", `/organizations/${org.id}/events/${event.id}`, { needs: [{ teamId: music.id, parts: [{ part: "DRUMS", count: 1 }] }, { teamId: media.id, editsSet: false }] });
+  // The drummer leads the music team that date (issue #605: its leaders edit the set).
   const music_ = (await api(planner, "GET", `/teams/${music.id}/events`)).find((one) => one.organizationEventId === event.id);
-  await api(planner, "POST", `/teams/${music.id}/events/${music_.id}/dates/${first()}/lineup`, { userId: drummer.id, part: "DRUMS" });
+  await api(planner, "POST", `/teams/${music.id}/events/${music_.id}/dates/${first()}/lineup`, { userId: drummer.id, part: "LEAD" });
   const { setlistId } = (await api(planner, "GET", `/teams/${music.id}/event-dates?from=${first()}&to=${first()}`)).find((one) => one.eventId === music_.id);
 
   await step("Songverse: the techie, who views the set, asks to edit it", async () => {
@@ -79,7 +78,7 @@ try {
     await page.locator('[data-testid="set-ask-to-edit"][data-status="PENDING"]').waitFor();
   });
 
-  await step("the drummer on the line-up grants it from the set's page", async () => {
+  await step("the drummer, leading the music team that date, grants it from the set's page", async () => {
     await page.context().clearCookies();
     await signIn(page, drummer);
     await page.goto(`${WEB}/sets/${setlistId}`);
