@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
+import { SeriesChip } from "./series";
 import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
 import { EventAnswer } from "./event-answer";
@@ -95,6 +96,7 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
             {date.title}
           </HostLink>
           {date.repeats ? <Repeat className="size-3.5 text-muted-foreground" aria-label={t("teamCalendar.repeats")} /> : null}
+          {date.series ? <SeriesChip series={date.series} /> : null}
           {date.rehearsalFor ? <Badge variant="muted" data-testid="calendar-rehearsal">{t("teamCalendar.rehearsalBadge")}</Badge> : null}
           {date.movedFrom ? <Badge variant="outline" data-testid="calendar-date-moved">{t("teamCalendar.movedFrom", { date: dayFormat.format(new Date(`${date.movedFrom}T12:00:00Z`)) })}</Badge> : null}
           {date.cancelled ? <Badge variant="outline">{t("teamCalendar.cancelled")}</Badge> : null}

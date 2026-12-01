@@ -30,6 +30,7 @@ import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FieldError } from "@oneverse/ui/components/field";
 import { DurationField } from "./duration-field";
+import { DateSeries, EventSeriesField, SeriesChip, useEventSeriesField } from "./series";
 
 /** How far the calendar shows, then how much more each "Show more" adds. */
 const SHOWN_WEEKS = 8;
@@ -268,6 +269,7 @@ export function TeamCalendar({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={cn("text-sm font-medium", date.cancelled && "line-through")}>{date.title}</span>
                       {date.repeats ? <Repeat className="size-3.5 text-muted-foreground" aria-label={t("teamCalendar.repeats")} /> : null}
+                      {date.series ? <SeriesChip series={date.series} /> : null}
                       {date.changed ? <Badge variant="muted" data-testid="calendar-date-changed">{t("teamCalendar.dateChanged")}</Badge> : null}
                       {/* Moved here from another day (issue #576). */}
                       {date.movedFrom ? (
@@ -795,6 +797,11 @@ function DateDialog({
               </p>
             </fieldset>
           ) : null}
+          {/* Its series (issue #612): saved at once, on its own. */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{t("series.title")}</span>
+            <DateSeries eventId={date.eventId} date={date.date} />
+          </div>
         </form>
         <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-between">
           <div className="flex flex-wrap gap-2">
@@ -949,6 +956,8 @@ function EventDialog({
   // Its type (issue #523), and whether its dates get a set.
   const [typeId, setTypeId] = useState(event?.typeId ?? "");
   const [withSet, setWithSet] = useState(event?.withSet ?? setsByDefault);
+  // A one-off event's series (issue #612); a repeating one's dates are put in one on their own.
+  const seriesField = useEventSeriesField({ teamId }, event && !event.repeat && !event.rehearsalFor && !planned ? { eventId: event.id, date: event.date } : null);
   // Whether its people on a date's line-up edit the date's set (issue #578).
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -1026,7 +1035,8 @@ function EventDialog({
       const booking = skipClashes ? { skipClashes: true } : {};
       if (event && planned) await api.updateTeamEvent(teamId, event.id, { parts, ...eventTeamBody(team), callMinutes: teamCall });
       else if (event) await api.updateTeamEvent(teamId, event.id, { ...body, ...booking });
-      else await api.createTeamEvent(teamId, { ...body, ...booking, typeId: typeId || undefined });
+      const saved = event && planned ? null : event ? event : await api.createTeamEvent(teamId, { ...body, ...booking, typeId: typeId || undefined });
+      if (saved && !parentEvent && !everyWeeks) await seriesField.apply(saved.id, date);
       await onSaved();
     } catch (err) {
       // Its rooms or resources already booked (issue #565): who has them, and for a series, its free dates.
@@ -1156,6 +1166,7 @@ function EventDialog({
             <Label htmlFor="event-note">{t("teamCalendar.note")}</Label>
             <Textarea id="event-note" value={note} maxLength={1000} rows={2} onChange={(e) => setNote(e.target.value)} />
           </div>
+          {!parentEvent && !everyWeeks ? <EventSeriesField field={seriesField} /> : null}
           </>
           )}
           {/* A rehearsal's call time; an event's is its team's (issue #605). */}

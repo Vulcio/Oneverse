@@ -15,7 +15,7 @@ function songverseUrl(): string | null {
 /** A set's own address, which opens its running order in the Oneverse app (issue #521). */
 const SET_PATH = /^\/sets\/[^/?#]+($|[?#])/;
 
-const PLANIVERSE_PATHS = /^\/(calendar|events|teams|organizations|account|settings|notifications)(\/|$|[?#])/;
+const PLANIVERSE_PATHS = /^\/(calendar|events|series|teams|organizations|account|settings|notifications)(\/|$|[?#])/;
 
 /**
  * Planiverse's pages (issue #241); a set opens as its running order in the
@@ -34,6 +34,7 @@ export function planningHost(): PlanningHost {
       organization: (organizationId) => `/organizations/${organizationId}`,
       organizationEvents: (organizationId) => `/organizations/${organizationId}/events`,
       eventDate: (eventId, date) => `/events/${eventId}/${date}`,
+      series: (seriesId) => `/series/${seriesId}`,
       notifications: "/notifications",
       notificationSettings: "/settings/notifications",
       // Its own pages here, and a set's running order (/sets/:id redirects there); the rest (a song, People) in Songverse - or My calendar without it.

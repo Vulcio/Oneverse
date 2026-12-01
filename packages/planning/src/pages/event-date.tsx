@@ -13,6 +13,7 @@ import { TeamAnswerLines } from "../components/team-answer";
 import { EventAnswer } from "../components/event-answer";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
+import { DateSeries } from "../components/series";
 import { SetAvailabilityCard } from "../components/set-availability";
 import { editEventHref } from "../edit-link";
 import { HostLink, usePlanning } from "../host";
@@ -171,6 +172,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
             {t("teamCalendar.datePageRehearsalFor", { title: `${date.rehearsalFor.title}, ${shortDay.format(noon(date.rehearsalFor.date))}` })}
           </HostLink>
         ) : null}
+        {/* Its series (issue #612): a theme it shares with other events. */}
+        {!date.rehearsalFor ? <DateSeries eventId={date.eventId} date={date.date} /> : null}
         {date.note ? <p className="text-sm whitespace-pre-line">{date.note}</p> : null}
       </div>
       {error ? <FieldError>{error}</FieldError> : null}

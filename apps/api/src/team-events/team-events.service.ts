@@ -17,7 +17,7 @@ const MAX_RANGE_DAYS = 400;
 /** What a group's admins change on an organisation's event, besides its parts (issue #605): their team's leaders and people. */
 const TEAM_FIELDS: readonly string[] = ["leaders", "leadSupervised", "peopleMin", "peopleMax", "required", "takesGuests"];
 
-export type EventRow = Prisma.TeamEventGetPayload<{ include: { dates: { include: { setlist: { select: { id: true; _count: { select: { items: true } } } } } }; rooms: { select: { id: true; name: true } }; resources: { select: { resourceId: true; quantity: true; resource: { select: { name: true } } } }; bookingApprovals: { select: { status: true; room: { select: { name: true } }; resource: { select: { name: true } } } } } }>;
+export type EventRow = Prisma.TeamEventGetPayload<{ include: { dates: { include: { setlist: { select: { id: true; _count: { select: { items: true } } } }; series: { select: { id: true; name: true; color: true; avatarUrl: true } } } }; rooms: { select: { id: true; name: true } }; resources: { select: { resourceId: true; quantity: true; resource: { select: { name: true } } } }; bookingApprovals: { select: { status: true; room: { select: { name: true } }; resource: { select: { name: true } } } } } }>;
 
 export const day = (date: string) => new Date(`${date}T00:00:00.000Z`);
 export const dateText = (date: Date) => date.toISOString().slice(0, 10);
@@ -129,7 +129,16 @@ export function rehearsalDatesOf(rehearsal: EventRow, parent: EventRow, from: st
   return rehearsalDates(timingOf(parent), { daysBefore: rehearsal.daysBefore ?? 0, startTime: rehearsal.startTime, durationMinutes: rehearsal.durationMinutes }, from, to, changesOf(parent));
 }
 
-export const withDates = { dates: { include: { setlist: { select: { id: true, _count: { select: { items: true } } } } } }, rooms: { select: { id: true, name: true }, orderBy: { name: "asc" } }, ...RESOURCES_TAKEN, ...AWAITING_APPROVAL } as const;
+/** A date's series (issue #612), as the calendars show it. */
+const SERIES_TAG = { select: { id: true, name: true, color: true, avatarUrl: true } } as const;
+
+/** A date's series (issue #612) as the calendars show it: which, and the date's own part of it. */
+export function seriesTag(row: { seriesPart: string | null; series: { id: string; name: string; color: string | null; avatarUrl: string | null } | null } | undefined) {
+  if (!row?.series) return null;
+  return { id: row.series.id, name: row.series.name, color: row.series.color, avatarUrl: row.series.avatarUrl, part: row.seriesPart };
+}
+
+export const withDates = { dates: { include: { setlist: { select: { id: true, _count: { select: { items: true } } } }, series: SERIES_TAG } }, rooms: { select: { id: true, name: true }, orderBy: { name: "asc" } }, ...RESOURCES_TAKEN, ...AWAITING_APPROVAL } as const;
 
 /**
  * A team's calendar (issue #235): its events, the dates they fall on, and
@@ -597,6 +606,10 @@ export class TeamEventsService {
       dateEditsSet: row?.editsSet ?? null,
       setlistId: row?.setlist?.id ?? null,
       songCount: row?.setlist?._count.items ?? 0,
+      // The series it's in (issue #612), if any.
+      series: seriesTag(row),
+      // A group's part of an organisation's event (issue #241).
+      organizationEventId: event.organizationEventId,
       // When an admin said its set is ready (issue #235).
       setReadyAt: row?.setReadyAt?.toISOString() ?? null,
       // The parts it needs (issue #235, phase 7), with what the date asks for besides (issue #549).

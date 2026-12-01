@@ -14,6 +14,7 @@ export const planningHost: PlanningHost = {
     organization: (organizationId) => `/organizations/${organizationId}`,
     organizationEvents: (organizationId) => `/organizations/${organizationId}/events`,
     eventDate: (eventId, date) => `/events/${eventId}/${date}`,
+    series: (seriesId) => `/series/${seriesId}`,
     notifications: "/notifications",
     notificationSettings: "/settings/notifications",
     notification: (url) => url,

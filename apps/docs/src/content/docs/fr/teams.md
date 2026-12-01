@@ -104,6 +104,14 @@ Ceux qui ont rejoint sans poste sont sous **Inscrits, sans poste pour l'instant*
 
 Une répétition avant chaque date : dans **Nouvel événement**, **Répétition pour** choisit l'événement qu'elle prépare, et **Jours avant** combien de jours avant (14 au plus), avec son heure de début et sa durée. Elle suit cet événement : une date déplacée ou annulée déplace ou annule sa répétition. Elle apparaît dans le calendrier marquée **Répétition**, « pour Culte du dimanche, dim. 18 oct. », et **Ouvrir la liste** ouvre la liste de cette date, pour que chacun répète les chants qui seront joués. Une répétition n'a ni réponses ni équipe du jour à elle : les personnes inscrites à sa date (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) la voient dans **Mon calendrier** et dans leur lien de calendrier, et reçoivent un rappel la veille. Supprimer l'événement supprime ses répétitions.
 
+### Séries
+
+Une série est un thème que partagent des événements : une série de prédications, l'Avent, un camp d'été. **Séries**, sur la page de l'équipe, liste celles de l'équipe et de son organisation ; ses administrateurs en créent une avec **Nouvelle série** - un **Nom** et **De quoi elle parle (facultatif)** - et lui donnent une couleur et une image sur sa page. La page d'une série liste tous ses événements, à venir et passés, chacun ouvrant sa date.
+
+Un événement fait partie d'une série ou d'aucune. Un événement ponctuel la choisit avec **Séries** dans sa fenêtre ; les dates d'un événement qui se répète se mettent chacune dans une série, depuis la page de la date ou sa fenêtre dans le calendrier : **Choisir une série**, avec **Sa partie dans la série (facultatif)** (« Semaine 2 : La paix »). Les administrateurs de l'équipe et les responsables de la liste ce jour-là la choisissent. Pour remplir une série à l'avance, ses administrateurs utilisent **Ajouter des événements** sur sa page et cochent les dates - n'importe lesquelles, pas forcément à la suite.
+
+Quiconque voit une date peut **Demander une série** sur sa page : les administrateurs de l'équipe sont prévenus et, sous **Demandées** sur la page de l'équipe, choisissent **La créer** (avec cette date dedans), **Modifier, puis créer**, ou **Refuser**. La personne qui l'a demandée est prévenue dans tous les cas, et peut **Retirer** une demande en attente. **Supprimer la série** garde ses événements, sans série.
+
 ### Sites
 
 Où ont lieu les événements de l'équipe : ses administrateurs les ajoutent sous **Sites** sur la page de l'équipe, avec **Ajouter un site** : un **Nom**, une **Adresse (facultatif)** et un **Fuseau horaire**. **Modifier** en change un, **Retirer** l'enlève (ses événements gardent leur lieu, sans le site). Une équipe dans une organisation peut aussi utiliser les sites de l'organisation (voir [Sites](/fr/organizations/#sites)).

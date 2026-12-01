@@ -2,11 +2,27 @@ import type { ManageRegistrationRequest, RegisterRequest, RegistrationFormReques
 import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, CreateRoomRequest, UpdateLocationRequest, UpdateResourceRequest, UpdateRoomRequest } from "../../requests/locations.js";
 import type { AnswerEventDateRequest, AssignPartRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
-import type { Booking, BookingRequest, EventLocation, EventRegistration, LineupPlace, MemberEventAnswer, MyEventAnswer, MyRegistration, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList, Resource, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType, TeamPosition } from "../index.js";
+import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
+import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary, Booking, BookingRequest, EventLocation, EventRegistration, LineupPlace, MemberEventAnswer, MyEventAnswer, MyRegistration, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList, Resource, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType, TeamPosition } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
 export function planningEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
   return {
+    // Series (issue #612): themes some events share.
+    listOrganizationSeries: (organizationId: string) => request<EventSeriesList>(`/organizations/${organizationId}/series`),
+    createOrganizationSeries: (organizationId: string, data: CreateSeriesRequest) => request<EventSeriesSummary>(`/organizations/${organizationId}/series`, { method: "POST", body: JSON.stringify(data) }),
+    listTeamSeries: (teamId: string) => request<EventSeriesList>(`/teams/${teamId}/series`),
+    createTeamSeries: (teamId: string, data: CreateSeriesRequest) => request<EventSeriesSummary>(`/teams/${teamId}/series`, { method: "POST", body: JSON.stringify(data) }),
+    getSeries: (seriesId: string) => request<EventSeriesPage>(`/series/${seriesId}`),
+    updateSeries: (seriesId: string, data: UpdateSeriesRequest) => request<EventSeriesSummary>(`/series/${seriesId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteSeries: (seriesId: string) => request<void>(`/series/${seriesId}`, { method: "DELETE" }),
+    listSeriesCandidates: (seriesId: string) => request<EventSeriesCandidate[]>(`/series/${seriesId}/candidates`),
+    addSeriesDates: (seriesId: string, data: AddSeriesDatesRequest) => request<EventSeriesPage>(`/series/${seriesId}/dates`, { method: "POST", body: JSON.stringify(data) }),
+    getDateSeries: (eventId: string, date: string) => request<EventDateSeries>(`/event-dates/${eventId}/${date}/series`),
+    setDateSeries: (eventId: string, date: string, data: SetDateSeriesRequest) => request<EventDateSeries>(`/event-dates/${eventId}/${date}/series`, { method: "PUT", body: JSON.stringify(data) }),
+    requestSeries: (eventId: string, date: string, data: RequestSeriesRequest) => request<{ id: string; name: string }>(`/event-dates/${eventId}/${date}/series-requests`, { method: "POST", body: JSON.stringify(data) }),
+    withdrawSeriesRequest: (requestId: string) => request<void>(`/series-requests/${requestId}`, { method: "DELETE" }),
+    decideSeriesRequest: (requestId: string, data: DecideSeriesRequestRequest) => request<EventSeriesSummary | null>(`/series-requests/${requestId}/decide`, { method: "POST", body: JSON.stringify(data) }),
     listTeamPositions: (teamId: string) => request<TeamPosition[]>(`/teams/${teamId}/positions`),
     createTeamPosition: (teamId: string, name: string) => request<TeamPosition>(`/teams/${teamId}/positions`, { method: "POST", body: JSON.stringify({ name }) }),
     renameTeamPosition: (teamId: string, positionId: string, name: string) =>

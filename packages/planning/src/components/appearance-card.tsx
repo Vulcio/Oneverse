@@ -31,7 +31,7 @@ export function AppearanceCard({
   onDescription,
 }: {
   api: Pick<ApiClient, "uploadPicture" | "removePicture">;
-  owner: "teams" | "songbooks";
+  owner: "teams" | "songbooks" | "series";
   id: string;
   name: string;
   color: string | null;

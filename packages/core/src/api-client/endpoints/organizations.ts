@@ -27,13 +27,13 @@ export function organizationsEndpoints({ request }: EndpointContext) {
     getTeam: (teamId: string) => request<TeamSummary>(`/teams/${teamId}`),
     deleteTeam: (teamId: string) => request<void>(`/teams/${teamId}`, { method: "DELETE" }),
     updateTeam: (teamId: string, data: UpdateTeamRequest) => request<TeamSummary>(`/teams/${teamId}`, { method: "PATCH", body: JSON.stringify(data) }),
-    /** A team's or a songbook's picture (issue #161), normalised by the API. */
-    uploadPicture: (owner: "teams" | "songbooks", id: string, file: Blob, filename = "picture") => {
+    /** A team's, a songbook's or a series' (issue #612) picture (issue #161), normalised by the API. */
+    uploadPicture: (owner: "teams" | "songbooks" | "series", id: string, file: Blob, filename = "picture") => {
       const form = new FormData();
       form.append("file", file, filename);
       return request<{ avatarUrl: string }>(`/${owner}/${id}/avatar`, { method: "PUT", body: form });
     },
-    removePicture: (owner: "teams" | "songbooks", id: string) => request<void>(`/${owner}/${id}/avatar`, { method: "DELETE" }),
+    removePicture: (owner: "teams" | "songbooks" | "series", id: string) => request<void>(`/${owner}/${id}/avatar`, { method: "DELETE" }),
     joinTeamByToken: (token: string) => request<TeamSummary>(`/teams/join/${token}`, { method: "POST" }),
     listTeamMembers: (teamId: string) => request<TeamMember[]>(`/teams/${teamId}/members`),
     updateTeamMemberRole: (teamId: string, memberUserId: string, role: TeamRole) =>

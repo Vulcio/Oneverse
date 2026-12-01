@@ -28,6 +28,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/calendar/, "teams"],
   // A date's page (issue #575).
   [/^\/events\//, "teams"],
+  [/^\/series\//, "teams"],
   // Admin > Plugins (issue #157): the Song provider plugin's page.
   [/^\/admin\/plugins/, "song-providers"],
   [/^\/(admin|review)/, "admin"],

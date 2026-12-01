@@ -20,6 +20,8 @@ export interface PlanningHost {
     organizationEvents: (organizationId: string) => string;
     /** One date's page (issue #575): the same path, /events/:eventId/:date, in every app. */
     eventDate: (eventId: string, date: string) => string;
+    /** A series' page (issue #612): the same path, /series/:id, in every app with a date's page. */
+    series: (seriesId: string) => string;
     /** The Notifications page (issue #149). */
     notifications: string;
     /** The Notifications settings card (issue #568): how each kind reaches one, and one's devices. */

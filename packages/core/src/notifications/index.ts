@@ -65,6 +65,11 @@ export const NOTIFICATION_KINDS = [
   // One's ask to edit a date's set is granted, or declined (to the one who asked).
   "SET_EDIT_GRANTED",
   "SET_EDIT_DECLINED",
+  // Someone asks for a new series for a date (issue #612, to the admins of the event's team or organisation).
+  "SERIES_REQUESTED",
+  // The series one asked for is made, with the date in it, or declined (to the one who asked).
+  "SERIES_ACCEPTED",
+  "SERIES_DECLINED",
   // Someone whose event clashes asks one's event to free a room or resource (issue #565).
   "BOOKING_ASKED",
   // A booking of a room or resource one manages waits for approval (issue #565).
@@ -107,9 +112,9 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * who run a team or an organisation, ORGANIZATION_REQUESTED for server admins.
  */
 export const NOTIFICATION_SECTIONS = [
-  { key: "dates", kinds: ["EVENT_DATE_CANCELLED", "EVENT_DATE_CHANGED", "EVENT_DATE_MOVED", "EVENT_CANCELLED", "EVENT_TOMORROW", "SET_READY", "HOSTING"] },
+  { key: "dates", kinds: ["EVENT_DATE_CANCELLED", "EVENT_DATE_CHANGED", "EVENT_DATE_MOVED", "EVENT_CANCELLED", "EVENT_TOMORROW", "SET_READY", "HOSTING", "SERIES_ACCEPTED", "SERIES_DECLINED"] },
   { key: "lineups", kinds: ["SCHEDULED", "UNSCHEDULED", "ANSWERS_REQUESTED", "ANSWER_DEADLINE", "ANSWERED_FOR_YOU", "SWAP_OFFERED", "SWAP_TAKEN", "OFFER_CONFIRMED"] },
-  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "TEAM_JOINED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED"] },
+  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "TEAM_JOINED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED"] },
   { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "NOTE_REPLY", "PART_RECORDED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED"] },
   { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED"] },
   { key: "organizations", kinds: ["ORGANIZATION_REQUESTED", "ORGANIZATION_APPROVED", "ORGANIZATION_DECLINED"] },
@@ -159,6 +164,8 @@ export interface NotificationData {
   canEdit?: boolean;
   /** What the reviewer wrote. */
   note?: string;
+  /** A series' name (issue #612). */
+  series?: string;
   /** An organisation's name (issue #364). */
   organization?: string;
   /** A room's or a resource's name (bookings, issue #565). */
@@ -246,6 +253,7 @@ export function notificationText(kind: NotificationKind, data: NotificationData,
     access: data.canEdit === undefined ? "" : data.canEdit ? messages.notifications.toEdit : messages.notifications.toView,
     note: data.note ?? "",
     organization: data.organization ?? "",
+    series: data.series ?? "",
     what: data.what ?? "",
     // What they wrote, after the rest: ": could you move to the kids room?".
     message: data.note ? `: ${data.note}` : "",

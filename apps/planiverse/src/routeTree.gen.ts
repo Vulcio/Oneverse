@@ -22,6 +22,7 @@ import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as SetsSetlistIdRouteImport } from './routes/sets.$setlistId'
 import { Route as ProtectedOrganizationsIndexRouteImport } from './routes/_protected/organizations/index'
 import { Route as ProtectedOrganizationsOrganizationIdRouteImport } from './routes/_protected/organizations/$organizationId'
+import { Route as ProtectedSeriesSeriesIdRouteImport } from './routes/_protected/series.$seriesId'
 import { Route as ProtectedSettingsIndexRouteImport } from './routes/_protected/settings.index'
 import { Route as ProtectedSettingsSectionRouteImport } from './routes/_protected/settings.$section'
 import { Route as ProtectedTeamsIndexRouteImport } from './routes/_protected/teams/index'
@@ -95,6 +96,11 @@ const ProtectedOrganizationsOrganizationIdRoute =
     path: '/organizations/$organizationId',
     getParentRoute: () => ProtectedRoute,
   } as any)
+const ProtectedSeriesSeriesIdRoute = ProtectedSeriesSeriesIdRouteImport.update({
+  id: '/series/$seriesId',
+  path: '/series/$seriesId',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 const ProtectedSettingsIndexRoute = ProtectedSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/join/$token': typeof JoinTokenRoute
   '/sets/$setlistId': typeof SetsSetlistIdRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
+  '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/settings/$section': typeof ProtectedSettingsSectionRoute
   '/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/organizations/': typeof ProtectedOrganizationsIndexRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/join/$token': typeof JoinTokenRoute
   '/sets/$setlistId': typeof SetsSetlistIdRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
+  '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/settings/$section': typeof ProtectedSettingsSectionRoute
   '/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/organizations': typeof ProtectedOrganizationsIndexRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/join/$token': typeof JoinTokenRoute
   '/sets/$setlistId': typeof SetsSetlistIdRoute
   '/_protected/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
+  '/_protected/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/_protected/settings/$section': typeof ProtectedSettingsSectionRoute
   '/_protected/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/_protected/organizations/': typeof ProtectedOrganizationsIndexRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/sets/$setlistId'
     | '/organizations/$organizationId'
+    | '/series/$seriesId'
     | '/settings/$section'
     | '/teams/$teamId'
     | '/organizations/'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/sets/$setlistId'
     | '/organizations/$organizationId'
+    | '/series/$seriesId'
     | '/settings/$section'
     | '/teams/$teamId'
     | '/organizations'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/sets/$setlistId'
     | '/_protected/organizations/$organizationId'
+    | '/_protected/series/$seriesId'
     | '/_protected/settings/$section'
     | '/_protected/teams/$teamId'
     | '/_protected/organizations/'
@@ -359,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedOrganizationsOrganizationIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/series/$seriesId': {
+      id: '/_protected/series/$seriesId'
+      path: '/series/$seriesId'
+      fullPath: '/series/$seriesId'
+      preLoaderRoute: typeof ProtectedSeriesSeriesIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/settings/': {
       id: '/_protected/settings/'
       path: '/settings'
@@ -409,6 +428,7 @@ interface ProtectedRouteChildren {
   ProtectedCalendarRoute: typeof ProtectedCalendarRoute
   ProtectedNotificationsRoute: typeof ProtectedNotificationsRoute
   ProtectedOrganizationsOrganizationIdRoute: typeof ProtectedOrganizationsOrganizationIdRoute
+  ProtectedSeriesSeriesIdRoute: typeof ProtectedSeriesSeriesIdRoute
   ProtectedSettingsSectionRoute: typeof ProtectedSettingsSectionRoute
   ProtectedTeamsTeamIdRoute: typeof ProtectedTeamsTeamIdRoute
   ProtectedOrganizationsIndexRoute: typeof ProtectedOrganizationsIndexRoute
@@ -424,6 +444,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedNotificationsRoute: ProtectedNotificationsRoute,
   ProtectedOrganizationsOrganizationIdRoute:
     ProtectedOrganizationsOrganizationIdRoute,
+  ProtectedSeriesSeriesIdRoute: ProtectedSeriesSeriesIdRoute,
   ProtectedSettingsSectionRoute: ProtectedSettingsSectionRoute,
   ProtectedTeamsTeamIdRoute: ProtectedTeamsTeamIdRoute,
   ProtectedOrganizationsIndexRoute: ProtectedOrganizationsIndexRoute,

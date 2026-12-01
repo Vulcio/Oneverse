@@ -24,6 +24,7 @@ import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { InvitationsCard, NewTeamForm } from "../components/team-manage";
 import { InviteLinksCard } from "../components/invite-links-card";
 import { LocationsCard } from "../components/locations";
+import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
 import { GroupCard, MemberPositions, PositionsCard, TeamOrganizationCard } from "../components/team-cards";
@@ -348,6 +349,9 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
 
       {/* Its calendar link (issue #240): all its dates, for a shared calendar or a website. */}
       <CalendarFeedCard owner={{ teamId: team.id }} canManage={isAdmin} />
+
+      {/* Its series: themes its events share (issue #612). */}
+      <SeriesCard owner={{ teamId: team.id }} />
 
       {/* Where its events take place (issue #320). */}
       {isAdmin ? <LocationsCard owner={{ teamId: team.id }} /> : null}

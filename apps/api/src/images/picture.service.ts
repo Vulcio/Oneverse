@@ -5,8 +5,8 @@ import { StorageService } from "../storage/storage.service.js";
 import { detectAvatarImageType } from "../users/avatar-image.js";
 import { ImageService } from "./image.service.js";
 
-/** Whose picture: a team's or a songbook's - the path the API serves it under. */
-export type PictureOwner = "teams" | "songbooks";
+/** Whose picture: a team's, a songbook's or a series' (issue #612) - the path the API serves it under. */
+export type PictureOwner = "teams" | "songbooks" | "series";
 
 /**
  * A team's or a songbook's picture (issue #161), kept as a user's avatar
@@ -51,13 +51,16 @@ export class PictureService {
     const row =
       owner === "teams"
         ? await this.prisma.client.team.findUnique({ where: { id }, select: { avatarStorageKey: true } })
-        : await this.prisma.client.songbook.findUnique({ where: { id }, select: { avatarStorageKey: true } });
-    if (!row) throw new NotFoundException(owner === "teams" ? "Team not found" : "Songbook not found");
+        : owner === "series"
+          ? await this.prisma.client.eventSeries.findUnique({ where: { id }, select: { avatarStorageKey: true } })
+          : await this.prisma.client.songbook.findUnique({ where: { id }, select: { avatarStorageKey: true } });
+    if (!row) throw new NotFoundException(owner === "teams" ? "Team not found" : owner === "series" ? "Series not found" : "Songbook not found");
     return row.avatarStorageKey;
   }
 
   private async write(owner: PictureOwner, id: string, data: { avatarStorageKey: string | null; avatarUrl: string | null }) {
     if (owner === "teams") await this.prisma.client.team.update({ where: { id }, data });
+    else if (owner === "series") await this.prisma.client.eventSeries.update({ where: { id }, data });
     else await this.prisma.client.songbook.update({ where: { id }, data });
   }
 

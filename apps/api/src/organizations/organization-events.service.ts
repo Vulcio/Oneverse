@@ -12,7 +12,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
 import { CalendarFeedService } from "../team-events/calendar-feed.service.js";
 import { EventTypesService } from "../team-events/event-types.service.js";
-import { dateText, day, eventTeamOf, storedParts, TeamEventsService } from "../team-events/team-events.service.js";
+import { dateText, day, eventTeamOf, seriesTag, storedParts, TeamEventsService } from "../team-events/team-events.service.js";
 import type { CreateTeamEventTypeDto, UpdateTeamEventTypeDto } from "../team-events/dto/team-events.dto.js";
 import type { CreateOrganizationEventDto, UpdateOrganizationEventDto } from "./dto/organization-events.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
@@ -440,7 +440,7 @@ export class OrganizationEventsService {
     const events = await this.prisma.client.organizationEvent.findMany({ where: { organizationId }, include: withGroups });
     const mine = new Set((await this.prisma.client.teamMembership.findMany({ where: { userId: viewer.id }, select: { teamId: true } })).map((m) => m.teamId));
     const byTeam = new Map<string, Awaited<ReturnType<TeamEventsService["dates"]>>>();
-    const out = new Map<string, { eventId: string; date: string; startsAt: string; endsAt: string; title: string; place: string | null; locationId: string | null; timeZone: string; host: Row["host"]; canManage: boolean; groups: unknown[]; cancelled: boolean }>();
+    const out = new Map<string, { eventId: string; date: string; startsAt: string; endsAt: string; title: string; place: string | null; locationId: string | null; timeZone: string; host: Row["host"]; canManage: boolean; groups: unknown[]; cancelled: boolean; series: ReturnType<typeof seriesTag> }>();
     for (const event of events) {
       const canManage = role === "ADMIN" || event.hostUserId === viewer.id;
       for (const part of event.teamEvents) {
@@ -449,8 +449,10 @@ export class OrganizationEventsService {
         const shown = await this.availability.withAnswers(part.teamId, viewer.id, canManage, dates);
         for (const date of shown) {
           const key = `${event.id}|${date.date}`;
-          const entry = out.get(key) ?? { eventId: event.id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, title: date.title, place: event.place, locationId: event.locationId, timeZone: event.timeZone, host: event.host, canManage, groups: [], cancelled: true };
+          const entry = out.get(key) ?? { eventId: event.id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, title: date.title, place: event.place, locationId: event.locationId, timeZone: event.timeZone, host: event.host, canManage, groups: [], cancelled: true, series: null };
           entry.cancelled &&= date.cancelled;
+          // Its series (issue #612): the same on every group's date.
+          entry.series ??= date.series;
           entry.groups.push({
             teamId: part.teamId,
             teamName: part.team.name,

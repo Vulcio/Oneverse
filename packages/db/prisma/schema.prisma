@@ -381,6 +381,9 @@ model User {
   reviewedProposals            ChangeProposal[]      @relation("ProposalReviewer")
   teamEventsCreated            TeamEvent[]           @relation("TeamEventCreatedBy")
   teamEventTransfersAsked      TeamEvent[]           @relation("TeamEventTransferBy")
+  // Series made (issue #612), and asked for.
+  seriesCreated                EventSeries[]         @relation("EventSeriesCreatedBy")
+  seriesRequested              EventSeriesRequest[]
   eventAnswers                 TeamEventAnswer[]     @relation("TeamEventAnswerUser")
   eventAnswersGiven            TeamEventAnswer[]     @relation("TeamEventAnswerBy")
   awayRanges                   UserAway[]
@@ -713,6 +716,9 @@ model Team {
   // Its calendar (issue #235), and how many weeks ahead each date's set is made (1-52).
   events               TeamEvent[]
   eventTypes           TeamEventType[]
+  // Its own series (issue #612), and the ones asked for, waiting for its admins.
+  series               EventSeries[]
+  seriesRequests       EventSeriesRequest[]
   calendarFeed         CalendarFeed?
   answerRequests       TeamAnswerRequest[]
   setsAheadWeeks       Int                    @default(4)
@@ -816,6 +822,9 @@ model Organization {
   teams           Team[]
   events          OrganizationEvent[]
   eventTypes      TeamEventType[]
+  // Its series (issue #612), offered to all its groups, and the ones asked for.
+  series          EventSeries[]
+  seriesRequests  EventSeriesRequest[]
   // Its calendar link (issue #551): its events' dates, for its members.
   calendarFeed    CalendarFeed?
   // Its screens (issue #222): the church's projector, its stage monitor.
@@ -1614,6 +1623,8 @@ model TeamEvent {
   resources         EventResource[]
   // People register for its dates (issue #593).
   registrationForm  RegistrationForm?
+  // New series asked for one of its dates (issue #612).
+  seriesRequests    EventSeriesRequest[]
 
   @@unique([organizationEventId, teamId])
   @@index([teamId])
@@ -1926,16 +1937,73 @@ model TeamEventDate {
   movedFrom    DateTime? @db.Date
   // This date only (issue #578): whether the team edits its set, against its event's editsSet; null follows the event.
   editsSet     Boolean?
+  // The series it's in (issue #612), if any, and its own part of it ("Week 2: Peace"). An organisation's
+  // event: the same on every group's date that day.
+  seriesId     String?
+  seriesPart   String?
   // This date only (issue #605): its leaders and people, against its event's; null follows the event.
   leaders      Int?
   peopleMin    Int?
   peopleMax    Int?
 
-  event   TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  setlist Setlist?  @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  event   TeamEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  setlist Setlist?     @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  series  EventSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
 
   @@unique([eventId, date])
   @@index([setlistId])
+  @@index([seriesId])
+}
+
+// A theme some events share (issue #612): a sermon series, Advent, a summer
+// camp. An organisation's (offered to all its groups) or a team's own; its
+// admins keep it. An event date is in one series or none (TeamEventDate.seriesId).
+model EventSeries {
+  id               String   @id @default(cuid())
+  organizationId   String?
+  teamId           String?
+  name             String
+  description      String?
+  // A key of ENTITY_COLORS, as a team's.
+  color            String?
+  // Its picture: served by the API at avatarUrl, the stored object at avatarStorageKey (as a team's).
+  avatarUrl        String?
+  avatarStorageKey String?
+  createdByUserId  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  team         Team?           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy    User?           @relation("EventSeriesCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  dates        TeamEventDate[]
+
+  @@unique([organizationId, name])
+  @@unique([teamId, name])
+}
+
+// A new series someone asks for one event date (issue #612), for the admins
+// of whoever holds the event - its team's, or its organisation's - to make
+// (the date then in it) or decline.
+model EventSeriesRequest {
+  id                String   @id @default(cuid())
+  organizationId    String?
+  teamId            String?
+  name              String
+  description       String?
+  // The date it's asked for: one team's event's (for an organisation's event, any of its groups').
+  eventId           String
+  date              DateTime @db.Date
+  requestedByUserId String
+  createdAt         DateTime @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  event        TeamEvent     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  requestedBy  User          @relation(fields: [requestedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([teamId])
 }
 
 // Someone scheduled on a part for one date of an event (issue #235, phase

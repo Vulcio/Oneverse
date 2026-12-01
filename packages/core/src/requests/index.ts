@@ -27,3 +27,4 @@ export * from "./backups.js";
 export * from "./plugins.js";
 export * from "./error-reports.js";
 export * from "./registrations.js";
+export * from "./series.js";

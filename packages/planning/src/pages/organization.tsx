@@ -8,6 +8,7 @@ import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { AnnouncementsCard, type AnnouncementsActions } from "../components/announcements-card";
 import { InviteLinksCard } from "../components/invite-links-card";
 import { LocationsCard } from "../components/locations";
+import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
 import { OrganizationSetupCard } from "../components/organization-setup";
@@ -234,6 +235,9 @@ export function OrganizationPage({
               </ul>
             </CardContent>
           </Card>
+
+          {/* Its series: themes its events share (issue #612). */}
+          <SeriesCard owner={{ organizationId: organization.id }} />
         </div>
 
         {isAdmin ? (

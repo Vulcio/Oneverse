@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, seriesTag, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
@@ -449,6 +449,8 @@ export class AvailabilityService {
             guest: !membership,
             setlistId: row?.setlist?.id ?? null,
             songCount: row?.setlist?._count.items ?? 0,
+            // The series it's in (issue #612), if any.
+            series: seriesTag(row),
             myAnswer: { ...effectiveAnswer(mine?.answer ?? null, away.get(userId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [] },
             parts: partsOf(event, date.date),
             // Its team's leaders and people that date (issue #605), and how many it has.

@@ -1252,6 +1252,18 @@
               "email": true,
               "push": true
             },
+            "SERIES_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SERIES_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "SERIES_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "BOOKING_ASKED": {
               "email": true,
               "push": true
@@ -1466,6 +1478,18 @@
               "push": true
             },
             "SET_EDIT_DECLINED": {
+              "email": true,
+              "push": true
+            },
+            "SERIES_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SERIES_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "SERIES_DECLINED": {
               "email": true,
               "push": true
             },
@@ -1691,6 +1715,18 @@
                 "push": true
               },
               "SET_EDIT_DECLINED": {
+                "email": true,
+                "push": true
+              },
+              "SERIES_REQUESTED": {
+                "email": true,
+                "push": true
+              },
+              "SERIES_ACCEPTED": {
+                "email": true,
+                "push": true
+              },
+              "SERIES_DECLINED": {
                 "email": true,
                 "push": true
               },

@@ -104,6 +104,14 @@ Those who joined without a position are under **Joined, no position yet**, for t
 
 A rehearsal ahead of each date: in **New event**, **Rehearsal for** picks the event it prepares, and **Days before** how many days ahead (up to 14), with its own start time and length. It follows that event: a date moved or cancelled moves or cancels its rehearsal. It shows on the calendar marked **Rehearsal**, "for Sunday service, Sun 18 Oct", and **Open set** opens that date's set, so everyone rehearses the songs that will be played. A rehearsal takes no answers or line-up of its own: the people signed up for its date (see [Line-up](/teams/#line-up)) see it on **My calendar** and in their calendar link, and are reminded the day before. Deleting the event deletes its rehearsals.
 
+### Series
+
+A series is a theme some events share: a sermon series, Advent, a summer camp. **Series**, on the team's page, lists the team's own and its organisation's; its admins make one with **New series** - a **Name** and **What it's about (optional)** - and give it a colour and a picture on its page. A series' page lists all its events, coming and past, each opening its date.
+
+An event is in one series or none. A one-off event picks one with **Series** in its dialog; a repeating event's dates are each put in one on their own, from the date's page or the date's dialog on the calendar: **Pick a series**, with **This event's part (optional)** ("Week 2: Peace"). The team's admins and that date's set leaders pick it. To fill a series ahead of time, its admins use **Add events** on its page and tick the dates - any of them, not only in a row.
+
+Anyone who sees a date can **Ask for a series** on its page: the team's admins are told, and under **Asked for** on the team's page they **Create it** (with that date in it), **Change, then create**, or **Decline**. Whoever asked is told either way, and can **Take back** a request still waiting. **Delete the series** keeps its events, in no series.
+
 ### Venues
 
 Where the team's events take place: its admins add them under **Venues** on the team's page, with **Add venue**: a **Name**, an **Address (optional)** and a **Time zone**. Tick **At someone's home** for a homegroup's house: its address then goes only to those who see its events, never into calendar links. **Edit** changes one, **Remove** takes it off (its events keep their place, without the venue). A team in an organisation can also use the organisation's venues (see [Venues](/organizations/#venues)).

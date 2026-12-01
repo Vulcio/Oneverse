@@ -32,6 +32,7 @@ import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { FieldError } from "@oneverse/ui/components/field";
 import { DurationField } from "../components/duration-field";
 import { useEditFromLink } from "../edit-link";
+import { EventSeriesField, SeriesChip, useEventSeriesField } from "../components/series";
 
 const SHOWN_WEEKS = 8;
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -164,6 +165,7 @@ export function OrganizationEventsPage({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className={cn("text-sm font-medium", date.cancelled && "line-through")}>{date.title}</span>
                             {date.cancelled ? <Badge variant="outline">{t("teamCalendar.cancelled")}</Badge> : null}
+                            {date.series ? <SeriesChip series={date.series} /> : null}
                           </div>
                           <span className="text-xs text-muted-foreground">
                             {date.host ? t("organizations.hostedBy", { name: date.host.displayName }) : null}
@@ -541,6 +543,8 @@ function OrganizationEventDialog({
   const [note, setNote] = useState(event?.note ?? "");
   const [everyWeeks, setEveryWeeks] = useState(event?.repeat ? String(event.repeat.everyWeeks) : "");
   const [until, setUntil] = useState(event?.repeat?.until ?? "");
+  // Its series (issue #612): a one-off's own date; a repeating event's dates are each put in one on their own.
+  const seriesField = useEventSeriesField({ organizationId: organization.id }, event && !event.repeat ? { eventId: event.id, date: event.date } : null);
   const [hostUserId, setHostUserId] = useState(event?.host?.id ?? "");
   // Each group (issue #605): its leaders and people, the positions asked of it, when it's to be there (issue #240: minutes before; blank, none), whether it edits the sets.
   const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
@@ -591,9 +595,12 @@ function OrganizationEventDialog({
     run(() => {
       const booking = skipClashes ? { skipClashes: true } : {};
       const timing = { title, date, startTime, durationMinutes: Number(duration), timeZone, note: note || null, repeat: everyWeeks ? { everyWeeks: Number(everyWeeks), until: until || null } : null };
-      return event
+      const saving = event
         ? api.updateOrganizationEvent(organization.id, event.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, withSet, needs: needsBody(), ...booking, ...(isAdmin ? { hostUserId } : {}) })
         : api.createOrganizationEvent(organization.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, hostUserId, withSet, needs: needsBody(), ...booking });
+      return saving.then(async (saved) => {
+        if (!everyWeeks) await seriesField.apply(saved.id, date);
+      });
     });
 
   return (
@@ -669,6 +676,7 @@ function OrganizationEventDialog({
             <Label htmlFor="org-event-until">{t("teamCalendar.until")}</Label>
             <DatePicker id="org-event-until" value={until} min={date} disabled={!everyWeeks} clearable onChange={setUntil} testId="org-event-until" />
           </div>
+          {!everyWeeks ? <EventSeriesField field={seriesField} id="org-event-series" /> : null}
           <LocationField
             id="org-event-location"
             locations={locations}

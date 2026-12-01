@@ -115,6 +115,10 @@ An organisation has a calendar link too, in Oneverse Plan's [Calendar](/plan/#ca
 
 **Event types**, at the top of the organisation's page, keeps the kinds of events all its teams hold - a service, a prayer night, a meeting - for its admins: each with its usual timing and **Venue**, its **Teams**, each with its leaders, people, positions and whether its leaders edit the set (see [Teams and positions](/teams/#teams-and-positions)), and **Make a set for each date**. They're offered to every team: on a team's calendar, **Event types** lists them, marked with the organisation's name, and **New event** picks from them like the team's own. An event made from one can still ask for more. Only the organisation's admins change or delete them; the team's admins can still keep types of their own.
 
+## Series
+
+An organisation's series are themes its events share - a sermon series, Advent - made by its admins under **Series** on its page, and seen by all its teams (see [Series](/teams/#series)). One of its events is in a series once, for every team it needs: its admins and organiser pick it with **Series** in the event's dialog (for one that doesn't repeat) or on a date's page, and the date's set leaders can too. Its teams' own events can use the organisation's series as well. A request for a new series for one of its events goes to the organisation's admins, who answer it under **Asked for**.
+
 ## Venues
 
 Where the organisation's events take place - a church, a hall, a campus: its admins add them under **Venues** on its page, with **Add venue** (a **Name**, an **Address (optional)**, a **Time zone**, maybe **At someone's home**), **Edit** and **Remove**, and the rooms in each with **Add room**. Its events pick one with **Venue** in their dialog, which fills the place and the time zone, and the rooms they take; each team's part follows it, and an event type keeps it too. Its teams' own events can use them as well, beside the team's own (see [Venues](/teams/#venues)).

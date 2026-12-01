@@ -25,7 +25,7 @@ export function appAddresses() {
 
 /** The paths Plan has (as planiverse's planning-host.ts): a notification's path that isn't one opens in Songverse. */
 /** The home's own pages a notification opens here: a date's (issue #575), a set's running order (issue #521). */
-const HOME_PATHS = /^\/(events\/|teams(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
+const HOME_PATHS = /^\/(events\/|series\/|teams(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
 
 const PLAN_PATHS = /^\/(calendar|teams|organizations|account|notifications)(\/|$|[?#])/;
 
@@ -54,6 +54,8 @@ export function planningHost(): PlanningHost {
       organizationEvents: (organizationId) => `${planning}/organizations/${organizationId}/events`,
       // A date's page is the home's own (issue #575), as in Plan and Songverse.
       eventDate: (eventId, date) => `/events/${eventId}/${date}`,
+      // A series' page (issue #612) too.
+      series: (seriesId) => `/series/${seriesId}`,
       notifications: `${planning}/notifications`,
       // The Notifications settings (issues #568, #540): here, as in every app.
       notificationSettings: "/settings/notifications",

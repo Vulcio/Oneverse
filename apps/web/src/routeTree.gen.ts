@@ -68,6 +68,7 @@ import { Route as ProtectedOrganizationsIndexRouteImport } from './routes/_prote
 import { Route as ProtectedOrganizationsOrganizationIdRouteImport } from './routes/_protected/organizations/$organizationId'
 import { Route as ProtectedReviewIndexRouteImport } from './routes/_protected/review/index'
 import { Route as ProtectedReviewSubmissionIdRouteImport } from './routes/_protected/review/$submissionId'
+import { Route as ProtectedSeriesSeriesIdRouteImport } from './routes/_protected/series.$seriesId'
 import { Route as ProtectedSetsIndexRouteImport } from './routes/_protected/sets/index'
 import { Route as ProtectedSetsSetlistIdRouteImport } from './routes/_protected/sets/$setlistId'
 import { Route as ProtectedSetsCurrentRouteImport } from './routes/_protected/sets/current'
@@ -399,6 +400,11 @@ const ProtectedReviewSubmissionIdRoute =
     path: '/$submissionId',
     getParentRoute: () => ProtectedReviewRoute,
   } as any)
+const ProtectedSeriesSeriesIdRoute = ProtectedSeriesSeriesIdRouteImport.update({
+  id: '/series/$seriesId',
+  path: '/series/$seriesId',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 const ProtectedSetsIndexRoute = ProtectedSetsIndexRouteImport.update({
   id: '/sets/',
   path: '/sets/',
@@ -589,6 +595,7 @@ export interface FileRoutesByFullPath {
   '/library/songs': typeof ProtectedLibrarySongsRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
+  '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
   '/sets/current': typeof ProtectedSetsCurrentRoute
   '/sets/new': typeof ProtectedSetsNewRoute
@@ -671,6 +678,7 @@ export interface FileRoutesByTo {
   '/library/songs': typeof ProtectedLibrarySongsRoute
   '/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
+  '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
   '/sets/current': typeof ProtectedSetsCurrentRoute
   '/sets/new': typeof ProtectedSetsNewRoute
@@ -757,6 +765,7 @@ export interface FileRoutesById {
   '/_protected/library/songs': typeof ProtectedLibrarySongsRoute
   '/_protected/organizations/$organizationId': typeof ProtectedOrganizationsOrganizationIdRoute
   '/_protected/review/$submissionId': typeof ProtectedReviewSubmissionIdRoute
+  '/_protected/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/_protected/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
   '/_protected/sets/current': typeof ProtectedSetsCurrentRoute
   '/_protected/sets/new': typeof ProtectedSetsNewRoute
@@ -843,6 +852,7 @@ export interface FileRouteTypes {
     | '/library/songs'
     | '/organizations/$organizationId'
     | '/review/$submissionId'
+    | '/series/$seriesId'
     | '/sets/$setlistId'
     | '/sets/current'
     | '/sets/new'
@@ -925,6 +935,7 @@ export interface FileRouteTypes {
     | '/library/songs'
     | '/organizations/$organizationId'
     | '/review/$submissionId'
+    | '/series/$seriesId'
     | '/sets/$setlistId'
     | '/sets/current'
     | '/sets/new'
@@ -1010,6 +1021,7 @@ export interface FileRouteTypes {
     | '/_protected/library/songs'
     | '/_protected/organizations/$organizationId'
     | '/_protected/review/$submissionId'
+    | '/_protected/series/$seriesId'
     | '/_protected/sets/$setlistId'
     | '/_protected/sets/current'
     | '/_protected/sets/new'
@@ -1471,6 +1483,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedReviewSubmissionIdRouteImport
       parentRoute: typeof ProtectedReviewRoute
     }
+    '/_protected/series/$seriesId': {
+      id: '/_protected/series/$seriesId'
+      path: '/series/$seriesId'
+      fullPath: '/series/$seriesId'
+      preLoaderRoute: typeof ProtectedSeriesSeriesIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
     '/_protected/sets/': {
       id: '/_protected/sets/'
       path: '/sets'
@@ -1732,6 +1751,7 @@ interface ProtectedRouteChildren {
   ProtectedLibraryProgressionsRoute: typeof ProtectedLibraryProgressionsRoute
   ProtectedLibrarySongsRoute: typeof ProtectedLibrarySongsRoute
   ProtectedOrganizationsOrganizationIdRoute: typeof ProtectedOrganizationsOrganizationIdRoute
+  ProtectedSeriesSeriesIdRoute: typeof ProtectedSeriesSeriesIdRoute
   ProtectedSetsSetlistIdRoute: typeof ProtectedSetsSetlistIdRoute
   ProtectedSetsCurrentRoute: typeof ProtectedSetsCurrentRoute
   ProtectedSetsNewRoute: typeof ProtectedSetsNewRoute
@@ -1783,6 +1803,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedLibrarySongsRoute: ProtectedLibrarySongsRoute,
   ProtectedOrganizationsOrganizationIdRoute:
     ProtectedOrganizationsOrganizationIdRoute,
+  ProtectedSeriesSeriesIdRoute: ProtectedSeriesSeriesIdRoute,
   ProtectedSetsSetlistIdRoute: ProtectedSetsSetlistIdRoute,
   ProtectedSetsCurrentRoute: ProtectedSetsCurrentRoute,
   ProtectedSetsNewRoute: ProtectedSetsNewRoute,

@@ -237,7 +237,7 @@ export class StorageService {
         if (files === 0 && !(await deferIfHeld(hash, location))) await this.delete(hash, location);
         continue;
       }
-      const [attachments, avatars, songImages, artistPictures, teamPictures, songbookPictures, themeFiles, brandFiles, bibleFiles, archives] = await Promise.all([
+      const [attachments, avatars, songImages, artistPictures, teamPictures, songbookPictures, seriesPictures, themeFiles, brandFiles, bibleFiles, archives] = await Promise.all([
         // A file, or a lossless original kept beside one (issue #182).
         this.prisma.client.attachment.count({ where: { storedInOrganizationId: null, OR: [{ storageKey: hash }, { originalStorageKey: hash }] } }),
         this.prisma.client.user.count({ where: { avatarStorageKey: hash } }),
@@ -248,6 +248,8 @@ export class StorageService {
         // Teams' and songbooks' pictures (issue #161).
         this.prisma.client.team.count({ where: { avatarStorageKey: hash } }),
         this.prisma.client.songbook.count({ where: { avatarStorageKey: hash } }),
+        // Series' pictures (issue #612).
+        this.prisma.client.eventSeries.count({ where: { avatarStorageKey: hash } }),
         // Screen themes' pictures, videos and fonts (issue #194).
         this.prisma.client.screenThemeAsset.count({ where: { storageKey: hash } }),
         // Brands' logos, backgrounds and fonts (issue #279).
@@ -257,7 +259,7 @@ export class StorageService {
         // People's, teams' and organisations' archives, and ones waiting to be imported (issue #351).
         this.prisma.client.contentArchive.count({ where: { storageKey: hash } }),
       ]);
-      if (attachments === 0 && avatars === 0 && songImages === 0 && artistPictures === 0 && teamPictures === 0 && songbookPictures === 0 && themeFiles === 0 && brandFiles === 0 && bibleFiles === 0 && archives === 0) {
+      if (attachments === 0 && avatars === 0 && songImages === 0 && artistPictures === 0 && teamPictures === 0 && songbookPictures === 0 && seriesPictures === 0 && themeFiles === 0 && brandFiles === 0 && bibleFiles === 0 && archives === 0) {
         if (!(await deferIfHeld(hash, null))) await this.delete(hash);
       }
     }
@@ -329,6 +331,7 @@ export class StorageService {
         UNION SELECT "imageStorageKey" FROM "Artist"
         UNION SELECT "avatarStorageKey" FROM "Team"
         UNION SELECT "avatarStorageKey" FROM "Songbook"
+        UNION SELECT "avatarStorageKey" FROM "EventSeries"
         UNION SELECT "storageKey" FROM "ScreenThemeAsset"
         UNION SELECT "storageKey" FROM "BrandAsset"
         UNION SELECT "sourceStorageKey" FROM "Bible"

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@onev
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
+import { SeriesChip } from "./series";
 
 /** How many coming dates the card shows, over how many weeks. */
 const SHOWN_DATES = 6;
@@ -73,6 +74,7 @@ export function OrganizationComingUp({ organizationId, isAdmin }: { organization
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={cn("text-sm font-medium", date.cancelled && "line-through")}>{date.title}</span>
                       {date.cancelled ? <Badge variant="outline">{t("teamCalendar.cancelled")}</Badge> : null}
+                      {date.series ? <SeriesChip series={date.series} /> : null}
                       {short && !date.cancelled ? (
                         <Badge variant="warning">
                           <Users />
