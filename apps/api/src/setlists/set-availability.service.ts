@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { LEAD, setLeaders, setLeadingKeys, withAsks, type EventPart, type SetAvailability } from "@oneverse/core";
+import { LEAD, setLeaders, setLeadingKeys, withAsks, type SetAvailability } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
