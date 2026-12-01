@@ -9,9 +9,6 @@
   "exports": {
     ".": "./dist/index.js"
   },
-  "prisma": {
-    "seed": "tsx seeds/seed.ts"
-  },
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "lint": "vp lint src seeds --deny-warnings",
@@ -22,13 +19,14 @@
     "studio": "prisma studio"
   },
   "dependencies": {
-    "@prisma/client": "^6.2.1"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1"
   },
   "devDependencies": {
     "@oneverse/core": "workspace:*",
     "@oneverse/tsconfig": "workspace:*",
     "@types/node": "^22.10.5",
-    "prisma": "^6.2.1",
+    "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "vite-plus": "1.8.0"

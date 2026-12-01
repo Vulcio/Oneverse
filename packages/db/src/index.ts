@@ -1,3 +1,4 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 declare global {
@@ -15,8 +16,23 @@ const SONG_READS = new Set(["findMany", "findFirst", "findFirstOrThrow", "findUn
  * Relations loaded from another model (a set item's song) aren't filtered:
  * those check `deletedAt` where they show a song (AccessPolicyService).
  */
+/**
+ * A client on a database (Prisma 7, issue #617: through node-postgres, the
+ * `pg` driver adapter). With no address, DATABASE_URL, read when it first
+ * connects rather than when this module loads: in development the API's
+ * ConfigModule loads its .env after the imports.
+ */
+export function prismaClientFor(databaseUrl?: string): PrismaClient {
+  const config = databaseUrl ? { connectionString: databaseUrl } : {
+    get connectionString() {
+      return process.env.DATABASE_URL;
+    },
+  };
+  return new PrismaClient({ adapter: new PrismaPg(config) });
+}
+
 function createClient(): PrismaClient {
-  return new PrismaClient().$extends({
+  return prismaClientFor().$extends({
     query: {
       songVersion: {
         $allOperations({ operation, args, query }) {

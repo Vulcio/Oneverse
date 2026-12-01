@@ -4,8 +4,7 @@ packages:
   - "e2e"
 auditConfig:
   ignoreCves:
-    - GHSA-ggr8-5vv4-36mx
-
+    - GHSA-7589-6fvf-x4pw
 onlyBuiltDependencies:
   - "@prisma/client"
   - "@prisma/engines"

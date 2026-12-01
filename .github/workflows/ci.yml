@@ -82,10 +82,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      # GHSA-ggr8-5vv4-36mx: deepmerge-ts 7 in Prisma's CLI (@prisma/config),
-      # which only merges our own configuration; fixed by a Prisma upgrade.
+      # GHSA-7589-6fvf-x4pw: effect 3.20 in Prisma's CLI (@prisma/config, pinned
+      # there, still in Prisma 7.10), a slow regex in its Schema.TemplateLiteral,
+      # which only reads our own prisma.config.ts; fixed by a Prisma upgrade (#617).
       - name: Audit the dependencies
-        run: pnpm audit --prod --audit-level high --ignore GHSA-ggr8-5vv4-36mx
+        run: pnpm audit --prod --audit-level high --ignore GHSA-7589-6fvf-x4pw
 
   # What a push changes: whether more than documentation (the user docs in
   # apps/docs, the website in apps/site, the specs in docs/, Markdown

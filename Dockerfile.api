@@ -9,7 +9,8 @@
 # in" regardless of a separately configured context path — keeping the
 # Dockerfile at the root sidesteps that entirely.
 FROM node:22-slim AS base
-# node:22-slim doesn't ship OpenSSL, which Prisma's query engine needs to
+# node:22-slim doesn't ship OpenSSL, which Prisma's schema engine (the
+# migrations; queries go through node-postgres since Prisma 7, #617) needs to
 # detect at runtime to pick the right binary — without it Prisma falls
 # back to a guess ("Defaulting to openssl-1.1.x") that happens to work by
 # luck on some hosts and may not on others.
@@ -69,10 +70,11 @@ ARG ONEVERSE_COMMIT=
 ENV ONEVERSE_VERSION=${ONEVERSE_VERSION} ONEVERSE_COMMIT=${ONEVERSE_COMMIT}
 WORKDIR /repo/apps/api
 EXPOSE 3001
-# Applies pending Prisma migrations before the API starts, so a deploy never
+# Applies pending Prisma migrations before the API starts (the database's
+# address from prisma.config.ts, which reads DATABASE_URL), so a deploy never
 # runs new code against an old schema. Safe when several instances start at
 # once (Prisma takes a database lock), and a failed migration keeps the new
 # version from starting. The Worker's command override (`node
 # dist/worker.js`) replaces this line, so only the API migrates. `exec` makes
 # node PID 1 so it receives the container's stop signal.
-CMD ["sh", "-c", "/repo/packages/db/node_modules/.bin/prisma migrate deploy --schema /repo/packages/db/prisma/schema.prisma && exec node dist/main.js"]
+CMD ["sh", "-c", "/repo/packages/db/node_modules/.bin/prisma migrate deploy --config /repo/packages/db/prisma.config.ts && exec node dist/main.js"]

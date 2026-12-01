@@ -399,7 +399,7 @@ The Worker doesn't migrate: its command override (`node dist/worker.js`) replace
 
 To run migrations manually anyway (e.g. to retry after fixing a failure), open a shell in the running **API** container and run:
 ```
-/repo/packages/db/node_modules/.bin/prisma migrate deploy --schema /repo/packages/db/prisma/schema.prisma
+/repo/packages/db/node_modules/.bin/prisma migrate deploy --config /repo/packages/db/prisma.config.ts
 ```
 Don't use `pnpm --filter @oneverse/db exec ...` there: the image doesn't include the pnpm workspace files, so pnpm finds no matching project and silently does nothing.
 

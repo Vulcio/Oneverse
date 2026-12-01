@@ -72,8 +72,8 @@ async function restoreDatabase(target: BackupTarget, databaseUrl: string) {
 
 /** How many tables the database has (a restore wants none), and its server's major version. */
 async function inspect(databaseUrl: string): Promise<{ tables: number; major: number | null }> {
-  const { PrismaClient } = await import("@oneverse/db");
-  const client = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  const { prismaClientFor } = await import("@oneverse/db");
+  const client = prismaClientFor(databaseUrl);
   try {
     const rows = await client.$queryRaw<{ count: bigint }[]>`SELECT count(*) AS count FROM information_schema.tables WHERE table_schema = 'public'`;
     const version = await client.$queryRaw<{ server_version_num: string }[]>`SHOW server_version_num`;
@@ -85,8 +85,8 @@ async function inspect(databaseUrl: string): Promise<{ tables: number; major: nu
 
 async function restoreFiles(target: BackupTarget, databaseUrl: string) {
   // Its own client on the restored database (the shared one is on DATABASE_URL).
-  const [{ PrismaClient }, { StorageService }] = await Promise.all([import("@oneverse/db"), import("../storage/storage.service.js")]);
-  const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  const [{ prismaClientFor }, { StorageService }] = await Promise.all([import("@oneverse/db"), import("../storage/storage.service.js")]);
+  const prisma = prismaClientFor(databaseUrl);
   const config = { get: (name: string) => process.env[name] };
   const storage = new StorageService(config as never, { client: prisma } as never);
   const where = await storage.describe();
