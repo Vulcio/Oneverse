@@ -56,6 +56,30 @@ export function cueAt(cues: CuePoint[], position: number): number | null {
 }
 
 /**
+ * The section around `at` (s), as the player loops it (issue #162): from
+ * its cue to the next one's (before the first: from 0:00 to it), the end
+ * of the recording after the last. `bar` moves each cue onto a bar line
+ * (issue #448), so the loop is whole bars.
+ */
+export function cueSpan(cues: CuePoint[], at: number, duration: number, bar: (seconds: number) => number = (seconds) => seconds): { start: number; end: number } {
+  const index = cueAt(cues, at);
+  if (index === null) return { start: 0, end: cues[0] ? bar(cues[0].at) : duration };
+  return { start: bar(cues[index]!.at), end: cues[index + 1] ? bar(cues[index + 1]!.at) : duration };
+}
+
+/** Where "previous section" goes from `position` (s): the start of the one playing when a couple of seconds into it, else the one before's (or 0:00). */
+export function previousCueStart(cues: CuePoint[], position: number): number {
+  const index = cueAt(cues, position);
+  if (index !== null && position - cues[index]!.at > 2) return cues[index]!.at;
+  return index === null || index === 0 ? 0 : cues[index - 1]!.at;
+}
+
+/** The next cue after `position` (s), for "next section"; none after the last. */
+export function nextCueAfter(cues: CuePoint[], position: number): CuePoint | undefined {
+  return cues.find((cue) => cue.at > position + 0.05);
+}
+
+/**
  * The section to place next when tapping along (issue #110): the one after
  * the last placed in the song's order, counting how many times each has
  * been placed - so a recording that sings the order through gets it in
