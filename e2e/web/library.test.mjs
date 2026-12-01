@@ -88,6 +88,8 @@ await step("sorting by title is done across all songs", async () => {
   await rangeIs("1–50 of 55");
   await page.getByRole("button", { name: "Title" }).click();
   await page.waitForURL(/sort=title/);
+  // The header turns the sort the table shows: wait for the list to show it (A to Z) before the second press.
+  await page.waitForFunction((s) => document.querySelector("tbody tr td")?.textContent?.includes(`Shelf ${s} 01`), stamp);
   await page.getByRole("button", { name: "Title" }).click();
   await page.waitForURL(/dir=desc/);
   await page.waitForFunction((s) => document.querySelector("tbody tr td")?.textContent?.includes(`Shelf ${s} 55`), stamp);
