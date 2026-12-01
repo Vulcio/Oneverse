@@ -1,16 +1,4 @@
-import {
-  lyricsSearchText,
-  NoteAnchorSchema,
-  readItemPassage,
-  readItemScreenTemplate,
-  readItemText,
-  readItemTimer,
-  readRecordingChords,
-  safeParseArrangementDocumentV2,
-  safeParseSongDocumentV2,
-  slugify,
-  validateSongbookSections,
-} from "@oneverse/core";
+import { NoteAnchorSchema, readItemPassage, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -28,15 +16,37 @@ import {
   ArchiveContentSchemas,
   ArchiveManifestSchema,
   isSha256,
+  type ArchiveAttachment,
   type ArchiveContent,
   type ArchiveImportSummary,
+  type ArchiveSet,
   type ArchiveSong,
+  type ArchiveSongbook,
 } from "./archive-format.js";
 import type { ArchiveOwner } from "./archive-export.js";
+import {
+  attachmentData,
+  freeName,
+  matchingTagIds,
+  noteContent,
+  noteWhere,
+  parentsFirst,
+  sameEntries,
+  sameJson,
+  setEventDate,
+  setFingerprint,
+  setItemCommon,
+  songbookSections,
+  songData,
+  Summary,
+  usableIdentifiers,
+  visibilityFor,
+  type Owner,
+  type ServerTag,
+} from "./archive-import-rules.js";
 import { readArchive } from "./archive-zip.js";
 
 type Tx = Prisma.TransactionClient;
-type Owner = { ownerScope: "USER"; ownerUserId: string; ownerTeamId: null } | { ownerScope: "TEAM"; ownerUserId: null; ownerTeamId: string };
 
 export interface ImportDeps {
   prisma: PrismaService;
@@ -44,23 +54,6 @@ export interface ImportDeps {
   quota: StorageQuotaService;
   policy: AccessPolicyService;
   history: SongHistoryService;
-}
-
-/** Same set-item chords as a set's own (UpdateSetlistItemSchema). */
-const TRANSITION_CHORD = /^[#b]?[1-7][^/\s]{0,12}(?:\/[#b]?[1-7])?$/;
-const LEFT_OUT_SHOWN = 100;
-
-class Summary {
-  readonly result: ArchiveImportSummary = {
-    created: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, notes: 0, files: 0, teams: 0 },
-    kept: { songs: 0, arrangements: 0, songbooks: 0, sets: 0 },
-    leftOut: [],
-    leftOutCount: 0,
-  };
-  leave(why: string) {
-    this.result.leftOutCount += 1;
-    if (this.result.leftOut.length < LEFT_OUT_SHOWN) this.result.leftOut.push(why);
-  }
 }
 
 /** Reads and checks an archive's content: what's missing is empty, what's wrong is refused with why. */
@@ -126,25 +119,99 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
   const db = deps.prisma.client;
   const summary = new Summary();
   const importer = await db.user.findUniqueOrThrow({ where: { id: importerId }, select: { id: true, isGlobalAdmin: true } });
-  const viewer = { id: importer.id, isGlobalAdmin: false };
   const importerTeams = new Set(await deps.policy.teamIds(importer.id));
 
   // Where each of the archive's teams' content goes.
   const teamMap = await planTeams(deps, content, destination);
-
   // Storage: what the files will count, checked before anything is written.
+  await checkStorage(deps, content, teamMap, importer.id, present);
+  const songs = await songResolver(deps, content, importer.id);
+
+  const tags = await db.tag.findMany({ select: { id: true, slug: true, label: true, scope: true, ownerUserId: true, ownerTeamId: true, isApproved: true } });
+  const tuning = new Map((await db.tuningPreset.findMany({ select: { id: true, slug: true } })).map((preset) => [preset.slug, preset.id]));
+
+  await db.$transaction(
+    async (tx) => {
+      await teamMap.create(tx, importer.id, summary);
+      const run: ImportRun = {
+        deps,
+        tx,
+        content,
+        destination,
+        importerId: importer.id,
+        importerTeams,
+        present,
+        summary,
+        teamMap,
+        songs,
+        tags,
+        tuning,
+        links: new Map(),
+        attachments: [],
+        arrangementIds: new Map(),
+        songbookIds: new Map(),
+        setIds: new Map(),
+      };
+      await importSongs(run);
+      await importArrangements(run);
+      await importSongbooks(run);
+      await importSets(run);
+      await pointMultitracksAtSets(run);
+      await importNotes(run);
+    },
+    { timeout: 30 * 60 * 1000, maxWait: 30_000 },
+  );
+  return summary.result;
+}
+
+type TeamMap = Awaited<ReturnType<typeof planTeams>>;
+type SongResolver = Awaited<ReturnType<typeof songResolver>>;
+
+/** One import in its transaction: what it reads from, and the IDs it gave so far (the archive's ID to the new one). */
+interface ImportRun {
+  deps: ImportDeps;
+  tx: Tx;
+  content: ArchiveContent;
+  destination: ArchiveOwner;
+  importerId: string;
+  importerTeams: ReadonlySet<string>;
+  /** The files the archive held (already stored). */
+  present: ReadonlySet<string>;
+  summary: Summary;
+  teamMap: TeamMap;
+  songs: SongResolver;
+  tags: ServerTag[];
+  /** Tuning presets by slug. */
+  tuning: ReadonlyMap<string, string>;
+  links: Map<string, string>;
+  /** Files made, to point a multitrack's at its set once the sets are in. */
+  attachments: { archive: ArchiveAttachment; id: string }[];
+  arrangementIds: Map<string, string>;
+  songbookIds: Map<string, string>;
+  setIds: Map<string, string>;
+}
+
+/** Refuses an import whose files don't fit where they go (a team made by the import has nothing to count yet). */
+async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: TeamMap, importerId: string, present: ReadonlySet<string>) {
   const bytesByOwner = new Map<string, number>();
   for (const song of content.songs) {
-    const target = teamMap.ownerOf(song.teamId);
-    const key = target.ownerTeamId ?? "me";
+    const key = teamMap.ownerOf(song.teamId).ownerTeamId ?? "me";
     for (const file of song.attachments) if (present.has(file.sha256)) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + file.sizeBytes);
   }
   for (const [key, bytes] of bytesByOwner) {
-    if (key === "me") await deps.quota.assertCanStore(importer.id, bytes);
-    else if (!teamMap.created.has(key)) await deps.quota.assertCanStoreForTeam(importer.id, key, bytes);
+    if (key === "me") await deps.quota.assertCanStore(importerId, bytes);
+    else if (!teamMap.created.has(key)) await deps.quota.assertCanStoreForTeam(importerId, key, bytes);
   }
+}
 
-  // Songs the archive points at without holding them: kept if the importer can see them.
+/**
+ * The songs things point at: the archive's own, once imported (`held`), and
+ * songs the archive points at without holding them, kept if the importer can
+ * see them - looked up before the transaction.
+ */
+async function songResolver(deps: ImportDeps, content: ArchiveContent, importerId: string) {
+  const db = deps.prisma.client;
+  const viewer = { id: importerId, isGlobalAdmin: false };
   const outside = new Map<string, string | null>();
   const outsideSong = async (songId: string): Promise<string | null> => {
     if (outside.has(songId)) return outside.get(songId)!;
@@ -156,394 +223,314 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
     outside.set(songId, seen);
     return seen;
   };
-  const songIds = new Map<string, string>();
-  const resolveSong = async (songId: string) => songIds.get(songId) ?? (await outsideSong(songId));
   for (const ref of [...content.arrangements, ...content.songbooks.flatMap((book) => book.entries), ...content.notes, ...content.sets.flatMap((set) => set.items)]) {
     const id = "songId" in ref ? ref.songId : null;
     if (id && !content.songs.some((song) => song.id === id)) await outsideSong(id);
   }
-
-  const tags = await db.tag.findMany({ select: { id: true, slug: true, label: true, scope: true, ownerUserId: true, ownerTeamId: true, isApproved: true } });
-  const tuning = new Map((await db.tuningPreset.findMany({ select: { id: true, slug: true } })).map((preset) => [preset.slug, preset.id]));
-
-  await db.$transaction(
-    async (tx) => {
-      await teamMap.create(tx, importer.id, summary);
-      const visibilityFor = (owner: Owner, visibility: string, teamId: string | null | undefined): { visibility: "PRIVATE" | "TEAM" | "SONG" | "SHARED"; visibleToTeamId: string | null } => {
-        if (visibility !== "TEAM") return { visibility: visibility as "PRIVATE" | "SONG" | "SHARED", visibleToTeamId: null };
-        const team = owner.ownerTeamId ?? (teamId && importerTeams.has(teamId) ? teamId : null);
-        return team ? { visibility: "TEAM", visibleToTeamId: team } : { visibility: "PRIVATE", visibleToTeamId: null };
-      };
-
-      // Songs: parents first, so a version goes in its original's Work.
-      const links = new Map<string, string>();
-      const attachments: { archive: ArchiveSong["attachments"][number]; id: string }[] = [];
-      const workOf = new Map<string, string>();
-      for (const song of parentsFirst(content.songs)) {
-        const owner = teamMap.ownerOf(song.teamId);
-        const parsed = safeParseSongDocumentV2(song.documentJson);
-        if (!parsed.success) {
-          summary.leave(`Song "${song.title}": its chart can't be read`);
-          continue;
-        }
-        const document = parsed.data;
-        const existing = await tx.songVersion.findFirst({
-          where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, title: song.title, documentJson: { equals: document as object } },
-          select: { id: true, workId: true },
-        });
-        if (existing) {
-          songIds.set(song.id, existing.id);
-          workOf.set(existing.id, existing.workId);
-          summary.result.kept.songs += 1;
-          continue;
-        }
-        const parentId = song.parentId ? songIds.get(song.parentId) : undefined;
-        const workId = (parentId && workOf.get(parentId)) || (await tx.work.create({ data: {}, select: { id: true } })).id;
-        const usableTag = (tag: (typeof tags)[number]) =>
-          (tag.scope === "GLOBAL" && tag.isApproved) || (tag.scope === "USER" && tag.ownerUserId === owner.ownerUserId) || (tag.scope === "TEAM" && tag.ownerTeamId === owner.ownerTeamId);
-        const tagIds = [
-          ...new Set(
-            song.tags
-              .map((wanted) => tags.find((tag) => usableTag(tag) && (tag.slug === wanted.slug || tag.label.toLowerCase() === wanted.label.toLowerCase()))?.id)
-              .filter((id): id is string => !!id),
-          ),
-        ];
-        const created = await tx.songVersion.create({
-          data: {
-            ...owner,
-            workId,
-            title: song.title,
-            alternateTitle: song.alternateTitle ?? null,
-            versionName: song.versionName ?? null,
-            sortTitle: song.sortTitle ?? null,
-            language: song.language,
-            trustLabel: song.trustLabel ?? null,
-            imageStorageKey: song.imageSha256 && present.has(song.imageSha256) ? song.imageSha256 : null,
-            imageSourceUrl: song.imageSha256 && present.has(song.imageSha256) ? (song.imageSourceUrl ?? null) : null,
-            copyright: song.copyright ?? null,
-            copyrightYear: song.copyrightYear ?? null,
-            publisher: song.publisher ?? null,
-            album: song.album ?? null,
-            year: song.year ?? null,
-            isrc: song.isrc ?? null,
-            reference: song.reference ?? null,
-            notes: song.notes ?? null,
-            ccli: song.ccli ?? null,
-            capo: song.capo ?? null,
-            documentJson: document as object,
-            lyricsText: lyricsSearchText(document),
-            ...(parentId && { parentVersionId: parentId, relationshipType: song.relationshipType ?? "UNKNOWN_ORIGIN" }),
-            defaultGrooveStyleId: song.defaultGrooveStyleId ?? null,
-            defaultGrooveVariant: song.defaultGrooveVariant ?? null,
-          },
-          select: { id: true },
-        });
-        if (!parentId) await tx.work.update({ where: { id: workId }, data: { preferredOriginalVersionId: created.id } });
-        songIds.set(song.id, created.id);
-        workOf.set(created.id, workId);
-        if (song.credits.length) {
-          await tx.versionContributor.createMany({ data: song.credits.map((credit, displayOrder) => ({ songVersionId: created.id, source: credit.source ?? null, roles: credit.roles, displayOrder })) });
-        }
-        if (tagIds.length) await tx.songVersionTag.createMany({ data: tagIds.map((tagId) => ({ songVersionId: created.id, tagId })) });
-        const identifierTypes = new Set<string>();
-        for (const identifier of song.identifiers) {
-          if (identifierTypes.has(identifier.type) || !IDENTIFIER_TYPES.has(identifier.type)) continue;
-          identifierTypes.add(identifier.type);
-          await tx.songVersionIdentifier.create({
-            data: {
-              songVersionId: created.id,
-              type: identifier.type as never,
-              value: identifier.value,
-              sourceUrl: identifier.sourceUrl ?? null,
-              note: identifier.note ?? null,
-              ...(identifier.details !== undefined && identifier.details !== null && { details: identifier.details as object }),
-            },
-          });
-        }
-        for (const link of song.links) {
-          const made = await tx.songLink.create({
-            data: {
-              songVersionId: created.id,
-              url: link.url,
-              service: link.service,
-              value: link.value ?? null,
-              label: link.label,
-              startSeconds: link.startSeconds ?? null,
-              addedByUserId: importer.id,
-              ...visibilityFor(owner, link.visibility, link.visibleToTeamId),
-            },
-            select: { id: true },
-          });
-          links.set(link.id, made.id);
-        }
-        for (const file of song.attachments) {
-          if (!present.has(file.sha256)) {
-            summary.leave(`File "${file.filename}" of "${song.title}": not in the archive`);
-            continue;
-          }
-          const original = file.originalSha256 && present.has(file.originalSha256);
-          const made = await tx.attachment.create({
-            data: {
-              songVersionId: created.id,
-              type: file.type,
-              filename: file.filename,
-              mimeType: file.mimeType,
-              storageKey: file.sha256,
-              sizeBytes: file.sizeBytes,
-              ...(original && { originalStorageKey: file.originalSha256, originalMimeType: file.originalMimeType ?? null, originalSizeBytes: file.originalSizeBytes ?? null }),
-              stemPart: file.stemPart ?? null,
-              pitchOffset: file.pitchOffset ?? null,
-              ...(file.cuePoints !== undefined && file.cuePoints !== null && { cuePoints: file.cuePoints as object }),
-              locked: file.locked,
-              origin: file.origin,
-              detected: file.detected,
-              partName: file.partName ?? null,
-              recordingKey: file.recordingKey ?? null,
-              recordingTempo: file.recordingTempo ?? null,
-              recordingFirstBeat: file.recordingFirstBeat ?? null,
-              recordingFreeIntro: file.recordingFreeIntro,
-              recordingBeats: file.recordingBeats,
-              recordingDownbeats: file.recordingDownbeats,
-              ...(readRecordingChords(file.recordingChords) && { recordingChords: readRecordingChords(file.recordingChords) as unknown as Prisma.InputJsonValue }),
-              recordingTimeSignature: file.recordingTimeSignature ?? null,
-              multitrackId: file.multitrackId ?? null,
-              multitrackName: file.multitrackName ?? null,
-              otherTake: file.otherTake,
-              uploadedByUserId: importer.id,
-              ...visibilityFor(owner, file.visibility, file.visibleToTeamId),
-            },
-            select: { id: true },
-          });
-          attachments.push({ archive: file, id: made.id });
-          summary.result.created.files += 1;
-        }
-        await deps.history.record(tx, created.id, { kind: "CREATED", authorUserId: importer.id });
-        summary.result.created.songs += 1;
-      }
-
-      // Arrangements (a set's own come with the set).
-      const arrangementIds = new Map<string, string>();
-      const arrangementData = async (arrangement: ArchiveContent["arrangements"][number], owner: Owner, songId: string, setlistItemId: string | null) => {
-        const parsed = safeParseArrangementDocumentV2(arrangement.documentJson);
-        if (!parsed.success) return null;
-        return {
-          ...owner,
-          songVersionId: songId,
-          name: arrangement.name,
-          description: arrangement.description ?? null,
-          instrumentation: arrangement.instrumentation?.slice(0, 100) || null,
-          documentJson: { ...parsed.data, songVersionId: songId } as object,
-          isTeamDefault: !!owner.ownerTeamId && arrangement.isTeamDefault && (await tx.arrangement.count({ where: { songVersionId: songId, ownerTeamId: owner.ownerTeamId, isTeamDefault: true } })) === 0,
-          setlistItemId,
-          linkId: arrangement.linkId ? (links.get(arrangement.linkId) ?? null) : null,
-          multitrackId: arrangement.multitrackId ?? null,
-          guitarTuningPresetId: arrangement.guitarTuningSlug ? (tuning.get(arrangement.guitarTuningSlug) ?? null) : null,
-        };
-      };
-      for (const arrangement of content.arrangements.filter((one) => !one.setItemId)) {
-        const owner = teamMap.ownerOf(arrangement.teamId);
-        const songId = await resolveSong(arrangement.songId);
-        if (!songId) {
-          summary.leave(`Arrangement "${arrangement.name}" of "${arrangement.songTitle ?? arrangement.songId}": its song isn't on this server, or you can't see it`);
-          continue;
-        }
-        const data = await arrangementData(arrangement, owner, songId, null);
-        if (!data) {
-          summary.leave(`Arrangement "${arrangement.name}": it can't be read`);
-          continue;
-        }
-        const existing = await tx.arrangement.findFirst({
-          where: { songVersionId: songId, ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: arrangement.name, setlistItemId: null },
-          select: { id: true, documentJson: true },
-        });
-        if (existing && sameJson(existing.documentJson, data.documentJson)) {
-          arrangementIds.set(arrangement.id, existing.id);
-          summary.result.kept.arrangements += 1;
-          continue;
-        }
-        const made = await tx.arrangement.create({ data, select: { id: true } });
-        arrangementIds.set(arrangement.id, made.id);
-        summary.result.created.arrangements += 1;
-      }
-
-      // Songbooks.
-      const songbookIds = new Map<string, string>();
-      for (const songbook of content.songbooks) {
-        const owner = teamMap.ownerOf(songbook.teamId);
-        const entries: { songVersionId: string; entryCode: string | null }[] = [];
-        const codes = new Set<string>();
-        const inIt = new Set<string>();
-        for (const entry of songbook.entries) {
-          const songId = await resolveSong(entry.songId);
-          if (!songId) {
-            summary.leave(`"${entry.songTitle ?? entry.songId}" in songbook "${songbook.name}": not on this server, or you can't see it`);
-            continue;
-          }
-          const code = entry.entryCode?.trim() || null;
-          if (inIt.has(songId) || (code && codes.has(code))) continue;
-          inIt.add(songId);
-          if (code) codes.add(code);
-          entries.push({ songVersionId: songId, entryCode: code });
-        }
-        const sameName = await tx.songbook.findMany({
-          where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: { startsWith: songbook.name } },
-          select: { id: true, name: true, entries: { select: { songVersionId: true, entryCode: true } } },
-        });
-        const same = sameName.find((book) => book.name === songbook.name && sameEntries(book.entries, entries));
-        if (same) {
-          songbookIds.set(songbook.id, same.id);
-          summary.result.kept.songbooks += 1;
-          continue;
-        }
-        let sections: object | undefined;
-        try {
-          sections = songbook.sections === undefined || songbook.sections === null ? undefined : (validateSongbookSections(songbook.sections) as object);
-        } catch {
-          sections = undefined;
-        }
-        const made = await tx.songbook.create({
-          data: {
-            ...owner,
-            name: freeName(songbook.name, sameName.map((book) => book.name)),
-            abbreviation: songbook.abbreviation ?? null,
-            language: songbook.language ?? null,
-            publisher: songbook.publisher ?? null,
-            year: songbook.year ?? null,
-            kind: songbook.kind,
-            color: songbook.color ?? null,
-            avatarStorageKey: songbook.avatarSha256 && present.has(songbook.avatarSha256) ? songbook.avatarSha256 : null,
-            ...(sections && { sections }),
-            entries: { create: entries },
-          },
-          select: { id: true },
-        });
-        songbookIds.set(songbook.id, made.id);
-        summary.result.created.songbooks += 1;
-      }
-
-      // Sets, their items and the arrangements of their own.
-      const setIds = new Map<string, string>();
-      for (const set of content.sets) {
-        const owner = teamMap.ownerOf(set.teamId);
-        const items: { archive: (typeof set.items)[number]; data: Prisma.SetlistItemCreateWithoutSetlistInput }[] = [];
-        for (const item of [...set.items].sort((a, b) => a.position - b.position)) {
-          const common = {
-            transposeSteps: item.transposeSteps,
-            tempoOverride: item.tempoOverride ?? null,
-            notes: item.notes ?? null,
-            transition: item.transition ?? null,
-            transitionNote: item.transitionNote ?? null,
-            transitionChords: item.transitionChords.filter((chord) => TRANSITION_CHORD.test(chord)),
-            ...(readItemTimer(item.timer) && { timer: readItemTimer(item.timer) as object }),
-          };
-          if (item.kind === "SONG") {
-            const songId = item.songId ? await resolveSong(item.songId) : null;
-            if (!songId) {
-              summary.leave(`"${item.songTitle ?? item.songId}" in set "${set.name ?? set.eventDate ?? ""}": not on this server, or you can't see it`);
-              continue;
-            }
-            const arrangementId = item.arrangementId ? arrangementIds.get(item.arrangementId) : undefined;
-            items.push({ archive: item, data: { kind: "SONG", position: items.length, ...common, songVersion: { connect: { id: songId } }, ...(arrangementId && { arrangement: { connect: { id: arrangementId } } }) } });
-          } else if (item.kind === "TEXT") {
-            const text = readItemText(item.text);
-            if (!text) continue;
-            items.push({ archive: item, data: { kind: "TEXT", position: items.length, ...common, text } });
-          } else {
-            const passage = readItemPassage(item.passage);
-            if (!passage) continue;
-            const template = readItemScreenTemplate(item.screenTemplate);
-            items.push({ archive: item, data: { kind: "PASSAGE", position: items.length, ...common, passage, ...(template && "builtIn" in template && { screenTemplate: template }) } });
-          }
-        }
-        const eventDate = set.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(set.eventDate) ? new Date(`${set.eventDate}T00:00:00Z`) : null;
-        const sameName = await tx.setlist.findMany({
-          where: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, eventDate },
-          select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true } } },
-        });
-        const fingerprint = (rows: { kind: string; songVersionId?: string | null; text?: unknown; passage?: unknown }[]) =>
-          // Sorted: the database keeps a JSON object's keys in its own order.
-          JSON.stringify(sorted(rows.map((row) => [row.kind, row.songVersionId ?? null, row.text ?? null, row.passage ?? null])));
-        const mine = fingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage })));
-        const same = sameName.find((one) => fingerprint(one.items) === mine);
-        if (same) {
-          setIds.set(set.id, same.id);
-          summary.result.kept.sets += 1;
-          continue;
-        }
-        const made = await tx.setlist.create({
-          data: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, description: set.description ?? null, eventDate },
-          select: { id: true },
-        });
-        setIds.set(set.id, made.id);
-        for (const { archive, data } of items) {
-          const item = await tx.setlistItem.create({ data: { ...data, setlist: { connect: { id: made.id } } }, select: { id: true, songVersionId: true } });
-          const own = content.arrangements.find((arrangement) => arrangement.setItemId === archive.id);
-          if (own && item.songVersionId) {
-            const arrangement = await arrangementData(own, owner, item.songVersionId, item.id);
-            if (arrangement) {
-              const created = await tx.arrangement.create({ data: arrangement, select: { id: true } });
-              if (archive.arrangementId === own.id) await tx.setlistItem.update({ where: { id: item.id }, data: { arrangementId: created.id } });
-              summary.result.created.arrangements += 1;
-            }
-          }
-        }
-        summary.result.created.sets += 1;
-      }
-
-      // A multitrack's files belong to a set; pointed at the new one.
-      for (const { archive, id } of attachments) {
-        const setId = archive.multitrackSetId ? setIds.get(archive.multitrackSetId) : undefined;
-        if (setId) await tx.attachment.update({ where: { id }, data: { multitrackSetlistId: setId } });
-      }
-
-      // Notes: the importer's; another's say who wrote them.
-      for (const note of content.notes) {
-        const songId = await resolveSong(note.songId);
-        const anchor = NoteAnchorSchema.safeParse(note.anchor);
-        if (!songId || !anchor.success) {
-          summary.leave(`A note on "${note.songTitle ?? note.songId}": ${songId ? "it can't be read" : "its song isn't on this server, or you can't see it"}`);
-          continue;
-        }
-        const owner = teamMap.ownerOf(note.teamId);
-        let where: { place: "ME" | "TEAM" | "SONGBOOK" | "SET" | "SONG"; teamId: string | null; songbookId: string | null; setlistId: string | null } | null = null;
-        if (note.place === "ME") where = note.mine || destination.scope === "USER" ? { place: "ME", teamId: null, songbookId: null, setlistId: null } : null;
-        else if (note.place === "TEAM") {
-          const teamId = owner.ownerTeamId ?? (note.teamId && importerTeams.has(note.teamId) ? note.teamId : null);
-          where = teamId ? { place: "TEAM", teamId, songbookId: null, setlistId: null } : { place: "ME", teamId: null, songbookId: null, setlistId: null };
-        } else if (note.place === "SONGBOOK") {
-          const songbookId = note.songbookId ? songbookIds.get(note.songbookId) : undefined;
-          where = songbookId ? { place: "SONGBOOK", teamId: null, songbookId, setlistId: null } : null;
-        } else if (note.place === "SET") {
-          const setlistId = note.setId ? setIds.get(note.setId) : undefined;
-          where = setlistId ? { place: "SET", teamId: null, songbookId: null, setlistId } : null;
-        } else where = songIds.has(note.songId) ? { place: "SONG", teamId: null, songbookId: null, setlistId: null } : null;
-        if (!where) {
-          summary.leave(`A note on "${note.songTitle ?? note.songId}": where it was isn't in the archive`);
-          continue;
-        }
-        const content_ = note.mine || !note.authorName ? note.content : `${note.authorName}: ${note.content}`;
-        const already = await tx.note.count({ where: { ...where, songVersionId: songId, authorUserId: importer.id, content: content_ } });
-        if (already > 0) continue;
-        await tx.note.create({
-          data: {
-            ...where,
-            songVersionId: songId,
-            authorUserId: importer.id,
-            content: content_,
-            anchor: anchor.data as object,
-            resolvedAt: note.resolvedAt ? new Date(note.resolvedAt) : null,
-            replies: { create: note.replies.map((reply) => ({ authorUserId: importer.id, content: reply.authorName ? `${reply.authorName}: ${reply.content}` : reply.content })) },
-          },
-        });
-        summary.result.created.notes += 1;
-      }
-    },
-    { timeout: 30 * 60 * 1000, maxWait: 30_000 },
-  );
-  return summary.result;
+  const held = new Map<string, string>();
+  return { held, resolve: async (songId: string) => held.get(songId) ?? (await outsideSong(songId)) };
 }
 
-const IDENTIFIER_TYPES = new Set(["CCLI", "ISWC", "ISRC", "MUSICBRAINZ_WORK", "MUSICBRAINZ_RECORDING", "SPOTIFY", "APPLE_MUSIC", "DEEZER", "YOUTUBE", "CUSTOM", "METADATA_MATCH"]);
+/** Songs, parents first so a version goes in its original's Work; one already there the same is kept. */
+async function importSongs(run: ImportRun) {
+  const { tx, summary, songs } = run;
+  const workOf = new Map<string, string>();
+  for (const song of parentsFirst(run.content.songs)) {
+    const owner = run.teamMap.ownerOf(song.teamId);
+    const parsed = safeParseSongDocumentV2(song.documentJson);
+    if (!parsed.success) {
+      summary.leave(`Song "${song.title}": its chart can't be read`);
+      continue;
+    }
+    const document = parsed.data;
+    const existing = await tx.songVersion.findFirst({
+      where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, title: song.title, documentJson: { equals: document as object } },
+      select: { id: true, workId: true },
+    });
+    if (existing) {
+      songs.held.set(song.id, existing.id);
+      workOf.set(existing.id, existing.workId);
+      summary.result.kept.songs += 1;
+      continue;
+    }
+    const parentId = song.parentId ? songs.held.get(song.parentId) : undefined;
+    const workId = (parentId && workOf.get(parentId)) || (await tx.work.create({ data: {}, select: { id: true } })).id;
+    const created = await tx.songVersion.create({ data: songData(song, document, owner, workId, parentId, run.present), select: { id: true } });
+    if (!parentId) await tx.work.update({ where: { id: workId }, data: { preferredOriginalVersionId: created.id } });
+    songs.held.set(song.id, created.id);
+    workOf.set(created.id, workId);
+    await importSongParts(run, song, owner, created.id);
+    await run.deps.history.record(tx, created.id, { kind: "CREATED", authorUserId: run.importerId });
+    summary.result.created.songs += 1;
+  }
+}
+
+/** A new song's credits, tags, identifiers, links and files. */
+async function importSongParts(run: ImportRun, song: ArchiveSong, owner: Owner, songVersionId: string) {
+  const { tx, summary } = run;
+  if (song.credits.length) {
+    await tx.versionContributor.createMany({ data: song.credits.map((credit, displayOrder) => ({ songVersionId, source: credit.source ?? null, roles: credit.roles, displayOrder })) });
+  }
+  const tagIds = matchingTagIds(run.tags, owner, song.tags);
+  if (tagIds.length) await tx.songVersionTag.createMany({ data: tagIds.map((tagId) => ({ songVersionId, tagId })) });
+  for (const identifier of usableIdentifiers(song.identifiers)) {
+    await tx.songVersionIdentifier.create({
+      data: {
+        songVersionId,
+        type: identifier.type as never,
+        value: identifier.value,
+        sourceUrl: identifier.sourceUrl ?? null,
+        note: identifier.note ?? null,
+        ...(identifier.details !== undefined && identifier.details !== null && { details: identifier.details as object }),
+      },
+    });
+  }
+  for (const link of song.links) {
+    const made = await tx.songLink.create({
+      data: {
+        songVersionId,
+        url: link.url,
+        service: link.service,
+        value: link.value ?? null,
+        label: link.label,
+        startSeconds: link.startSeconds ?? null,
+        addedByUserId: run.importerId,
+        ...visibilityFor(owner, link.visibility, link.visibleToTeamId, run.importerTeams),
+      },
+      select: { id: true },
+    });
+    run.links.set(link.id, made.id);
+  }
+  for (const file of song.attachments) {
+    if (!run.present.has(file.sha256)) {
+      summary.leave(`File "${file.filename}" of "${song.title}": not in the archive`);
+      continue;
+    }
+    const visibility = visibilityFor(owner, file.visibility, file.visibleToTeamId, run.importerTeams);
+    const made = await tx.attachment.create({ data: attachmentData(file, songVersionId, run.importerId, visibility, run.present), select: { id: true } });
+    run.attachments.push({ archive: file, id: made.id });
+    summary.result.created.files += 1;
+  }
+}
+
+/** An arrangement's row on `songId` (a set item's own with `setlistItemId`), or null when it can't be read. */
+async function arrangementData(run: ImportRun, arrangement: ArchiveContent["arrangements"][number], owner: Owner, songId: string, setlistItemId: string | null) {
+  const parsed = safeParseArrangementDocumentV2(arrangement.documentJson);
+  if (!parsed.success) return null;
+  return {
+    ...owner,
+    songVersionId: songId,
+    name: arrangement.name,
+    description: arrangement.description ?? null,
+    instrumentation: arrangement.instrumentation?.slice(0, 100) || null,
+    documentJson: { ...parsed.data, songVersionId: songId } as object,
+    isTeamDefault: !!owner.ownerTeamId && arrangement.isTeamDefault && (await run.tx.arrangement.count({ where: { songVersionId: songId, ownerTeamId: owner.ownerTeamId, isTeamDefault: true } })) === 0,
+    setlistItemId,
+    linkId: arrangement.linkId ? (run.links.get(arrangement.linkId) ?? null) : null,
+    multitrackId: arrangement.multitrackId ?? null,
+    guitarTuningPresetId: arrangement.guitarTuningSlug ? (run.tuning.get(arrangement.guitarTuningSlug) ?? null) : null,
+  };
+}
+
+/** Arrangements (a set's own come with the set); one already there the same is kept. */
+async function importArrangements(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const arrangement of run.content.arrangements.filter((one) => !one.setItemId)) {
+    const owner = run.teamMap.ownerOf(arrangement.teamId);
+    const songId = await run.songs.resolve(arrangement.songId);
+    if (!songId) {
+      summary.leave(`Arrangement "${arrangement.name}" of "${arrangement.songTitle ?? arrangement.songId}": its song isn't on this server, or you can't see it`);
+      continue;
+    }
+    const data = await arrangementData(run, arrangement, owner, songId, null);
+    if (!data) {
+      summary.leave(`Arrangement "${arrangement.name}": it can't be read`);
+      continue;
+    }
+    const existing = await tx.arrangement.findFirst({
+      where: { songVersionId: songId, ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: arrangement.name, setlistItemId: null },
+      select: { id: true, documentJson: true },
+    });
+    if (existing && sameJson(existing.documentJson, data.documentJson)) {
+      run.arrangementIds.set(arrangement.id, existing.id);
+      summary.result.kept.arrangements += 1;
+      continue;
+    }
+    const made = await tx.arrangement.create({ data, select: { id: true } });
+    run.arrangementIds.set(arrangement.id, made.id);
+    summary.result.created.arrangements += 1;
+  }
+}
+
+/** Songbooks: a song or an entry code once each; one already there the same is kept, a new one with a free name. */
+async function importSongbooks(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const songbook of run.content.songbooks) {
+    const owner = run.teamMap.ownerOf(songbook.teamId);
+    const entries = await songbookEntries(run, songbook);
+    const sameName = await tx.songbook.findMany({
+      where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: { startsWith: songbook.name } },
+      select: { id: true, name: true, entries: { select: { songVersionId: true, entryCode: true } } },
+    });
+    const same = sameName.find((book) => book.name === songbook.name && sameEntries(book.entries, entries));
+    if (same) {
+      run.songbookIds.set(songbook.id, same.id);
+      summary.result.kept.songbooks += 1;
+      continue;
+    }
+    const sections = songbookSections(songbook.sections);
+    const made = await tx.songbook.create({
+      data: {
+        ...owner,
+        name: freeName(songbook.name, sameName.map((book) => book.name)),
+        abbreviation: songbook.abbreviation ?? null,
+        language: songbook.language ?? null,
+        publisher: songbook.publisher ?? null,
+        year: songbook.year ?? null,
+        kind: songbook.kind,
+        color: songbook.color ?? null,
+        avatarStorageKey: songbook.avatarSha256 && run.present.has(songbook.avatarSha256) ? songbook.avatarSha256 : null,
+        ...(sections && { sections }),
+        entries: { create: entries },
+      },
+      select: { id: true },
+    });
+    run.songbookIds.set(songbook.id, made.id);
+    summary.result.created.songbooks += 1;
+  }
+}
+
+async function songbookEntries(run: ImportRun, songbook: ArchiveSongbook) {
+  const entries: { songVersionId: string; entryCode: string | null }[] = [];
+  const codes = new Set<string>();
+  const inIt = new Set<string>();
+  for (const entry of songbook.entries) {
+    const songId = await run.songs.resolve(entry.songId);
+    if (!songId) {
+      run.summary.leave(`"${entry.songTitle ?? entry.songId}" in songbook "${songbook.name}": not on this server, or you can't see it`);
+      continue;
+    }
+    const code = entry.entryCode?.trim() || null;
+    if (inIt.has(songId) || (code && codes.has(code))) continue;
+    inIt.add(songId);
+    if (code) codes.add(code);
+    entries.push({ songVersionId: songId, entryCode: code });
+  }
+  return entries;
+}
+
+/** Sets, their items and the arrangements of their own; one already there the same (name, date, items) is kept. */
+async function importSets(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const set of run.content.sets) {
+    const owner = run.teamMap.ownerOf(set.teamId);
+    const items = await setItems(run, set);
+    const eventDate = setEventDate(set.eventDate);
+    const sameName = await tx.setlist.findMany({
+      where: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, eventDate },
+      select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true } } },
+    });
+    const mine = setFingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage })));
+    const same = sameName.find((one) => setFingerprint(one.items) === mine);
+    if (same) {
+      run.setIds.set(set.id, same.id);
+      summary.result.kept.sets += 1;
+      continue;
+    }
+    const made = await tx.setlist.create({
+      data: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, description: set.description ?? null, eventDate },
+      select: { id: true },
+    });
+    run.setIds.set(set.id, made.id);
+    for (const { archive, data } of items) {
+      const item = await tx.setlistItem.create({ data: { ...data, setlist: { connect: { id: made.id } } }, select: { id: true, songVersionId: true } });
+      const own = run.content.arrangements.find((arrangement) => arrangement.setItemId === archive.id);
+      if (own && item.songVersionId) {
+        const arrangement = await arrangementData(run, own, owner, item.songVersionId, item.id);
+        if (arrangement) {
+          const created = await tx.arrangement.create({ data: arrangement, select: { id: true } });
+          if (archive.arrangementId === own.id) await tx.setlistItem.update({ where: { id: item.id }, data: { arrangementId: created.id } });
+          summary.result.created.arrangements += 1;
+        }
+      }
+    }
+    summary.result.created.sets += 1;
+  }
+}
+
+/** A set's items in order, as rows: a song the importer can't have, or a text or passage that can't be read, left out. */
+async function setItems(run: ImportRun, set: ArchiveSet) {
+  const items: { archive: ArchiveSet["items"][number]; data: Prisma.SetlistItemCreateWithoutSetlistInput }[] = [];
+  for (const item of [...set.items].sort((a, b) => a.position - b.position)) {
+    const common = setItemCommon(item);
+    if (item.kind === "SONG") {
+      const songId = item.songId ? await run.songs.resolve(item.songId) : null;
+      if (!songId) {
+        run.summary.leave(`"${item.songTitle ?? item.songId}" in set "${set.name ?? set.eventDate ?? ""}": not on this server, or you can't see it`);
+        continue;
+      }
+      const arrangementId = item.arrangementId ? run.arrangementIds.get(item.arrangementId) : undefined;
+      items.push({ archive: item, data: { kind: "SONG", position: items.length, ...common, songVersion: { connect: { id: songId } }, ...(arrangementId && { arrangement: { connect: { id: arrangementId } } }) } });
+    } else if (item.kind === "TEXT") {
+      const text = readItemText(item.text);
+      if (!text) continue;
+      items.push({ archive: item, data: { kind: "TEXT", position: items.length, ...common, text } });
+    } else {
+      const passage = readItemPassage(item.passage);
+      if (!passage) continue;
+      const template = readItemScreenTemplate(item.screenTemplate);
+      items.push({ archive: item, data: { kind: "PASSAGE", position: items.length, ...common, passage, ...(template && "builtIn" in template && { screenTemplate: template }) } });
+    }
+  }
+  return items;
+}
+
+/** A multitrack's files belong to a set: pointed at the new one. */
+async function pointMultitracksAtSets(run: ImportRun) {
+  for (const { archive, id } of run.attachments) {
+    const setId = archive.multitrackSetId ? run.setIds.get(archive.multitrackSetId) : undefined;
+    if (setId) await run.tx.attachment.update({ where: { id }, data: { multitrackSetlistId: setId } });
+  }
+}
+
+/** Notes: the importer's; another's say who wrote them. One already there the same isn't added again. */
+async function importNotes(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const note of run.content.notes) {
+    const songId = await run.songs.resolve(note.songId);
+    const anchor = NoteAnchorSchema.safeParse(note.anchor);
+    if (!songId || !anchor.success) {
+      summary.leave(`A note on "${note.songTitle ?? note.songId}": ${songId ? "it can't be read" : "its song isn't on this server, or you can't see it"}`);
+      continue;
+    }
+    const where = noteWhere(note, run.teamMap.ownerOf(note.teamId), {
+      personal: run.destination.scope === "USER",
+      importerTeams: run.importerTeams,
+      songbookIds: run.songbookIds,
+      setIds: run.setIds,
+      songsHeld: run.songs.held,
+    });
+    if (!where) {
+      summary.leave(`A note on "${note.songTitle ?? note.songId}": where it was isn't in the archive`);
+      continue;
+    }
+    const content = noteContent(note);
+    const already = await tx.note.count({ where: { ...where, songVersionId: songId, authorUserId: run.importerId, content } });
+    if (already > 0) continue;
+    await tx.note.create({
+      data: {
+        ...where,
+        songVersionId: songId,
+        authorUserId: run.importerId,
+        content,
+        anchor: anchor.data as object,
+        resolvedAt: note.resolvedAt ? new Date(note.resolvedAt) : null,
+        replies: { create: note.replies.map((reply) => ({ authorUserId: run.importerId, content: reply.authorName ? `${reply.authorName}: ${reply.content}` : reply.content })) },
+      },
+    });
+    summary.result.created.notes += 1;
+  }
+}
 
 /** Where each of an archive's teams' content goes, and the teams an organisation's import makes. */
 async function planTeams(deps: ImportDeps, content: ArchiveContent, destination: ArchiveOwner) {
@@ -582,44 +569,4 @@ async function planTeams(deps: ImportDeps, content: ArchiveContent, destination:
       }
     },
   };
-}
-
-/** Songs with their original (in the archive) before them. */
-function parentsFirst(songs: ArchiveSong[]): ArchiveSong[] {
-  const byId = new Map(songs.map((song) => [song.id, song]));
-  const done = new Set<string>();
-  const order: ArchiveSong[] = [];
-  const visit = (song: ArchiveSong, depth: number) => {
-    if (done.has(song.id)) return;
-    done.add(song.id);
-    const parent = song.parentId ? byId.get(song.parentId) : undefined;
-    if (parent && depth < 50) visit(parent, depth + 1);
-    order.push(song);
-  };
-  for (const song of songs) visit(song, 0);
-  return order;
-}
-
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
-}
-
-function sorted(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sorted);
-  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted((value as Record<string, unknown>)[key])]));
-  return value;
-}
-
-function sameEntries(a: { songVersionId: string; entryCode: string | null }[], b: { songVersionId: string; entryCode: string | null }[]): boolean {
-  const key = (rows: typeof a) => rows.map((row) => `${row.songVersionId}:${row.entryCode ?? ""}`).sort().join("|");
-  return key(a) === key(b);
-}
-
-/** `name`, or "name (imported)", "name (imported 2)"… when it's taken. */
-function freeName(name: string, taken: string[]): string {
-  if (!taken.includes(name)) return name;
-  for (let n = 1; ; n += 1) {
-    const candidate = n === 1 ? `${name} (imported)` : `${name} (imported ${n})`;
-    if (!taken.includes(candidate)) return candidate;
-  }
 }
