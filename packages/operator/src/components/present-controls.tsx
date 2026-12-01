@@ -1,4 +1,4 @@
-import { barBeatPlaces, lyricSlideLines, setItemSlides, slideAtPosition, slideKey, stepSlide, structureOf, sungAtPosition, type ChartBar, type RenderedChart, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
+import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
 import { AudioLines, ChevronLeft, ChevronRight, MonitorOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -81,24 +81,8 @@ export function PresentControls({
 }) {
   const { t } = useTranslation();
   const sync = useLive();
-  const { present, takeScreens } = useOperatorHost();
-  const confirmed = sync.ready && (sync.leading || sync.canPresent) ? (sync.session?.presenting ?? null) : null;
-  // What was last sent, until the session says so (or otherwise): a pedal pressed twice quickly goes two slides on.
-  const [sent, setSent] = useState<SyncPresenting | null>(null);
-  useEffect(() => {
-    // Dropped once the session has it (an echo of something else - the song changing - isn't it), or once nobody's presenting.
-    if (!confirmed || (sent && confirmed.itemId === sent.itemId && confirmed.slide === sent.slide && confirmed.line === sent.line && confirmed.black === sent.black)) setSent(null);
-  }, [confirmed]);
-  const presenting = confirmed ? (sent ?? confirmed) : null;
   const slides = useMemo(() => setItemSlides({ chart, text, passage }), [chart, text, passage]);
-  // A song's slides with each line's ID (the same cut as `slides`): which line the music is at.
-  const slideLines = useMemo(() => (chart ? lyricSlideLines(chart) : null), [chart]);
-  // With what the slides say (issue #247): a screen whose own differ shows no words rather than the wrong ones.
-  const show = (next: SyncPresenting) => {
-    const keyed = { ...next, slideKey: slideKey(slides) };
-    setSent(keyed);
-    present(keyed);
-  };
+  const { presenting, show } = usePresenting(slides);
   const steps = useMemo(() => (chart ? structureOf(chart) : []), [chart]);
   const screens = sync.ready ? sync.members.filter((member) => member.screen) : [];
   // An operator running the screens alone (issues #275, #305): this Live shows what's on them, and waits.
@@ -107,13 +91,7 @@ export function PresentControls({
   const operatorsItem = !chart && !!sync.session?.screens && !sync.screensMine;
   const locked = lockedAlone || operatorsItem;
 
-  // Another song opened while presenting: its first slide (its last, stepping back), as black or not as it was.
-  useEffect(() => {
-    if (!presenting || presenting.itemId === itemId) return;
-    const slide = openOnLastSlide ? Math.max(0, slides.length - 1) : 0;
-    openOnLastSlide = false;
-    show({ itemId, slide, black: presenting.black });
-  }, [presenting?.itemId, itemId, slides.length]);
+  useOpensOtherSong(presenting, itemId, slides.length, show);
 
   const slide = presenting && presenting.itemId === itemId ? Math.min(presenting.slide, Math.max(0, slides.length - 1)) : 0;
   const current = slides[slide];
@@ -128,38 +106,11 @@ export function PresentControls({
     onSlidePass(current.passId);
   }, [presenting, current?.passId]);
 
-  // Follow the music: the slide of the words about to be sung, sent when it isn't the one shown.
-  const [follow, setFollow] = useState(readFollow);
-  const changeFollow = (on: boolean) => {
-    setFollow(on);
-    saveFollow(on);
-  };
-  const places = useMemo(() => (chart && music ? barBeatPlaces(chart, music.bars) : null), [chart, music?.bars]);
-  const following = follow && !!chart && !!music && !!places;
-  const latest = useRef({ presenting, slide, line, show });
-  latest.current = { presenting, slide, line, show };
-  useEffect(() => {
-    const position = music?.position;
-    if (!following || !position || !chart || !places || locked) return;
-    const timer = window.setInterval(() => {
-      const { presenting: now, slide: shown, line: shownLine, show: send } = latest.current;
-      if (!now || now.black || now.itemId !== itemId) return;
-      const at = position();
-      const to = slideAtPosition(chart, music.bars, places, at + FOLLOW_AHEAD);
-      if (to === null) return;
-      // The line sung now, on that slide (none while the slide's ahead of the words: the slide's lines).
-      const sung = sungAtPosition(chart, music.bars, places, at);
-      const found = sung ? (slideLines?.[to]?.lines.findIndex((one) => one.lineId === sung.lineId) ?? -1) : -1;
-      const sungLine = found >= 0 ? found : null;
-      if (to !== shown || sungLine !== shownLine) send({ ...now, itemId, slide: to, line: sungLine ?? undefined });
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [following, music?.position, chart, places, slideLines, locked, itemId]);
+  const { follow, changeFollow, takeInHand } = useFollowMusic({ chart, music, itemId, locked, presenting, slide, line, show });
 
   function go(by: 1 | -1) {
     if (!presenting) return;
-    // Taken in hand: no longer following the music.
-    if (follow) changeFollow(false);
+    takeInHand();
     const to = stepSlide(slides.length, slide, by);
     if (to !== null) return show({ ...presenting, itemId, slide: to, line: undefined });
     if (by > 0) next?.();
@@ -168,12 +119,178 @@ export function PresentControls({
       previous();
     }
   }
+  useSlideKeys(!!presenting && !locked, go);
 
-  // Keys and page-turner pedals, while presenting: down or Page Down for the next slide, up or Page Up for the one before.
+  if (!presenting) return null;
+
+  return (
+    <section className="flex shrink-0 flex-col gap-2 border-t-2 border-t-primary bg-card px-2 py-2 sm:px-4" aria-label={t("screens.presenting")} data-testid="present-panel" data-slide={slide} data-black={String(presenting.black)} data-sending={String(!!sync.sending)}>
+      {locked ? <LockedNotice alone={lockedAlone} /> : null}
+      <fieldset disabled={locked} className="contents">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="icon" className="size-12 shrink-0" onClick={() => go(-1)} aria-label={t("screens.previousSlide")} data-testid="present-previous">
+            <ChevronLeft />
+          </Button>
+          <SlideShown
+            presenting={presenting}
+            slide={slide}
+            count={slides.length}
+            screens={screens.length}
+            lines={current?.lines ?? []}
+            line={line}
+            // A song's line: tapped, it's the one sung (issue #561), marked on every device in the session.
+            onLine={
+              chart
+                ? (index) => {
+                    takeInHand();
+                    show({ ...presenting, itemId, slide, line: index });
+                  }
+                : null
+            }
+          />
+          <Button
+            type="button"
+            variant={presenting.black ? "default" : "outline"}
+            size="icon"
+            className="size-12 shrink-0"
+            aria-pressed={presenting.black}
+            onClick={() => show({ ...presenting, itemId, slide, black: !presenting.black })}
+            aria-label={t("screens.blackButton")}
+            title={t("screens.blackButton")}
+            data-testid="present-black"
+          >
+            <MonitorOff />
+          </Button>
+          <Button type="button" size="icon" className="size-12 shrink-0" onClick={() => go(1)} aria-label={t("screens.nextSlide")} data-testid="present-next">
+            <ChevronRight />
+          </Button>
+        </div>
+      </fieldset>
+      {/* The song's sections, to jump to one: V1 C V2 C B C. */}
+      <div className="flex items-center gap-1.5 overflow-x-auto">
+        {steps.map((step) => {
+          const first = slides.findIndex((one) => one.passId === step.passId);
+          if (first < 0) return null;
+          return (
+            <SectionChip
+              key={step.passId}
+              step={step}
+              here={current?.passId === step.passId}
+              disabled={locked}
+              onClick={() => {
+                takeInHand();
+                show({ ...presenting, itemId, slide: first, line: undefined, black: false });
+              }}
+            />
+          );
+        })}
+        {chart && music ? <FollowButton follow={follow} waiting={follow && !music.position} disabled={locked} onChange={changeFollow} /> : null}
+        {manage}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * What the screens show (`presenting`, null when nothing is presented here),
+ * and `show` to change it, with what the slides say (issue #247): a screen
+ * whose own differ shows no words rather than the wrong ones. What was last
+ * sent counts until the session says so (or otherwise): a pedal pressed
+ * twice quickly goes two slides on.
+ */
+function usePresenting(slides: ReturnType<typeof setItemSlides>) {
+  const sync = useLive();
+  const { present } = useOperatorHost();
+  const confirmed = sync.ready && (sync.leading || sync.canPresent) ? (sync.session?.presenting ?? null) : null;
+  const [sent, setSent] = useState<SyncPresenting | null>(null);
+  useEffect(() => {
+    // Dropped once the session has it (an echo of something else - the song changing - isn't it), or once nobody's presenting.
+    if (!confirmed || (sent && samePresenting(confirmed, sent))) setSent(null);
+  }, [confirmed]);
+  const presenting = confirmed ? (sent ?? confirmed) : null;
+  const show = (next: SyncPresenting) => {
+    const keyed = { ...next, slideKey: slideKey(slides) };
+    setSent(keyed);
+    present(keyed);
+  };
+  return { presenting, show };
+}
+
+function samePresenting(a: SyncPresenting, b: SyncPresenting): boolean {
+  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black;
+}
+
+/** Another song opened while presenting: its first slide (its last, stepping back), as black or not as it was. */
+function useOpensOtherSong(presenting: SyncPresenting | null, itemId: string, slideCount: number, show: (next: SyncPresenting) => void) {
+  useEffect(() => {
+    if (!presenting || presenting.itemId === itemId) return;
+    const slide = openOnLastSlide ? Math.max(0, slideCount - 1) : 0;
+    openOnLastSlide = false;
+    show({ itemId, slide, black: presenting.black });
+  }, [presenting?.itemId, itemId, slideCount]);
+}
+
+/**
+ * Follow the music (issue #238): kept on this device; while on, the slide
+ * of the words about to be sung, and the line sung on it, sent when they
+ * aren't the ones shown. `takeInHand` turns it off (Previous, Next, a line
+ * or a section chosen).
+ */
+function useFollowMusic({
+  chart,
+  music,
+  itemId,
+  locked,
+  presenting,
+  slide,
+  line,
+  show,
+}: {
+  chart: RenderedChart | null;
+  music: { bars: readonly ChartBar[]; position: (() => number) | null } | null | undefined;
+  itemId: string;
+  locked: boolean;
+  presenting: SyncPresenting | null;
+  slide: number;
+  line: number | null;
+  show: (next: SyncPresenting) => void;
+}) {
+  const [follow, setFollow] = useState(readFollow);
+  const changeFollow = (on: boolean) => {
+    setFollow(on);
+    saveFollow(on);
+  };
+  // A song's slides with each line's ID (the same cut as setItemSlides): which line the music is at.
+  const slideLines = useMemo(() => (chart ? lyricSlideLines(chart) : null), [chart]);
+  const places = useMemo(() => (chart && music ? barBeatPlaces(chart, music.bars) : null), [chart, music?.bars]);
+  const following = follow && !!chart && !!music && !!places;
+  const latest = useRef({ presenting, slide, line, show });
+  latest.current = { presenting, slide, line, show };
+  useEffect(() => {
+    const position = music?.position;
+    if (!following || !position || !chart || !places || !slideLines || locked) return;
+    const timer = window.setInterval(() => {
+      const { presenting: now, slide: shown, line: shownLine, show: send } = latest.current;
+      if (!now || now.black || now.itemId !== itemId) return;
+      const to = followMusicAt(chart, music.bars, places, position(), FOLLOW_AHEAD, slideLines);
+      if (to === null) return;
+      if (to.slide !== shown || to.line !== shownLine) send({ ...now, itemId, slide: to.slide, line: to.line ?? undefined });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [following, music?.position, chart, places, slideLines, locked, itemId]);
+  // Taken in hand: no longer following the music.
+  const takeInHand = () => {
+    if (follow) changeFollow(false);
+  };
+  return { follow, changeFollow, takeInHand };
+}
+
+/** Keys and page-turner pedals, while `on`: down or Page Down for the next slide, up or Page Up for the one before. */
+function useSlideKeys(on: boolean, go: (by: 1 | -1) => void) {
   const goRef = useRef(go);
   goRef.current = go;
   useEffect(() => {
-    if (!presenting || locked) return;
+    if (!on) return;
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
@@ -187,128 +304,119 @@ export function PresentControls({
     }
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [!!presenting, locked]);
+  }, [on]);
+}
 
-  if (!presenting) return null;
-  const firstOf = (passId: string) => slides.findIndex((one) => one.passId === passId);
-
+/** Who runs the screens instead (`alone`: locked to them; else the item is theirs to move), and Take back for the leader. */
+function LockedNotice({ alone }: { alone: boolean }) {
+  const { t } = useTranslation();
+  const sync = useLive();
+  const { takeScreens } = useOperatorHost();
+  const screens = sync.session?.screens;
   return (
-    <section className="flex shrink-0 flex-col gap-2 border-t-2 border-t-primary bg-card px-2 py-2 sm:px-4" aria-label={t("screens.presenting")} data-testid="present-panel" data-slide={slide} data-black={String(presenting.black)} data-sending={String(!!sync.sending)}>
-      {locked ? (
-        <div className="flex items-center gap-2">
-          <p className="flex-1 text-xs text-muted-foreground" data-testid="present-locked">
-            {lockedAlone
-              ? t(sync.session?.screens?.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name: sync.session?.screens?.name })
-              : t("screens.operator.operatorMoves", { name: sync.session?.screens?.name })}
-          </p>
-          {/* The leader leads the music: overrules whoever runs the screens (issue #561). */}
-          {sync.leading ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => takeScreens("shared")} data-testid="present-take">
-              {t("screens.operator.takeBack")}
-            </Button>
-          ) : null}
-        </div>
+    <div className="flex items-center gap-2">
+      <p className="flex-1 text-xs text-muted-foreground" data-testid="present-locked">
+        {alone ? t(screens?.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name: screens?.name }) : t("screens.operator.operatorMoves", { name: screens?.name })}
+      </p>
+      {/* The leader leads the music: overrules whoever runs the screens (issue #561). */}
+      {sync.leading ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => takeScreens("shared")} data-testid="present-take">
+          {t("screens.operator.takeBack")}
+        </Button>
       ) : null}
-      <fieldset disabled={locked} className="contents">
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="icon" className="size-12 shrink-0" onClick={() => go(-1)} aria-label={t("screens.previousSlide")} data-testid="present-previous">
-          <ChevronLeft />
-        </Button>
-        {/* What the screens show now. */}
-        <div className={cn("min-w-0 flex-1 rounded-md border px-3 py-1.5", presenting.black && "bg-neutral-950 text-neutral-500")} data-testid="present-slide">
-          <p className="truncate text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
-            {presenting.black ? t("screens.black") : `${t("screens.slideOf", { slide: slide + 1, count: slides.length })}${screens.length ? ` · ${t("screens.screenCount", { count: screens.length })}` : ` · ${t("screens.noScreens")}`}`}
-            {/* Not yet confirmed by the server (issue #247): a weak connection, sent again once it's back. */}
-            {sync.sending ? <span data-testid="present-sending">{` · ${t("screens.sending")}`}</span> : null}
-          </p>
-          {current && current.lines.length ? (
-            current.lines.map((words, index) =>
-              chart ? (
-                // A song's line: tapped, it's the one sung (issue #561), marked on every device in the session.
-                <button
-                  key={index}
-                  type="button"
-                  className={cn("block w-full truncate text-left text-sm leading-snug", line === null ? "" : index === line ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}
-                  aria-current={index === line ? "true" : undefined}
-                  onClick={() => {
-                    if (follow) changeFollow(false);
-                    show({ ...presenting, itemId, slide, line: index });
-                  }}
-                  data-testid="present-line"
-                >
-                  {words}
-                </button>
-              ) : (
-                <p key={index} className="truncate text-sm leading-snug">
-                  {words}
-                </p>
-              ),
-            )
-          ) : (
-            <p className="truncate text-sm leading-snug text-muted-foreground italic">{t("screens.noWords")}</p>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant={presenting.black ? "default" : "outline"}
-          size="icon"
-          className="size-12 shrink-0"
-          aria-pressed={presenting.black}
-          onClick={() => show({ ...presenting, itemId, slide, black: !presenting.black })}
-          aria-label={t("screens.blackButton")}
-          title={t("screens.blackButton")}
-          data-testid="present-black"
-        >
-          <MonitorOff />
-        </Button>
-        <Button type="button" size="icon" className="size-12 shrink-0" onClick={() => go(1)} aria-label={t("screens.nextSlide")} data-testid="present-next">
-          <ChevronRight />
-        </Button>
-      </div>
-      </fieldset>
-      {/* The song's sections, to jump to one: V1 C V2 C B C. */}
-      <div className="flex items-center gap-1.5 overflow-x-auto">
-        {steps.map((step) => {
-          const first = firstOf(step.passId);
-          if (first < 0) return null;
-          const name = `${t(`chart.sections.${step.type}`)}${step.number ? ` ${step.number}` : ""}`;
-          const here = current?.passId === step.passId;
-          return (
+    </div>
+  );
+}
+
+/** What the screens show now: the slide's place, the screens, and its lines (a song's, to tap the one sung: `onLine`). */
+function SlideShown({
+  presenting,
+  slide,
+  count,
+  screens,
+  lines,
+  line,
+  onLine,
+}: {
+  presenting: SyncPresenting;
+  slide: number;
+  count: number;
+  screens: number;
+  lines: readonly string[];
+  line: number | null;
+  onLine: ((index: number) => void) | null;
+}) {
+  const { t } = useTranslation();
+  const sync = useLive();
+  return (
+    <div className={cn("min-w-0 flex-1 rounded-md border px-3 py-1.5", presenting.black && "bg-neutral-950 text-neutral-500")} data-testid="present-slide">
+      <p className="truncate text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
+        {presenting.black ? t("screens.black") : `${t("screens.slideOf", { slide: slide + 1, count })}${screens ? ` · ${t("screens.screenCount", { count: screens })}` : ` · ${t("screens.noScreens")}`}`}
+        {/* Not yet confirmed by the server (issue #247): a weak connection, sent again once it's back. */}
+        {sync.sending ? <span data-testid="present-sending">{` · ${t("screens.sending")}`}</span> : null}
+      </p>
+      {lines.length ? (
+        lines.map((words, index) =>
+          onLine ? (
             <button
-              key={step.passId}
+              key={index}
               type="button"
-              className={cn("h-7 min-w-8 shrink-0 rounded-full border px-2 text-xs font-semibold", here ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}
-              disabled={locked}
-              onClick={() => {
-                if (follow) changeFollow(false);
-                show({ ...presenting, itemId, slide: first, line: undefined, black: false });
-              }}
-              aria-label={t("live.goToPass", { name })}
-              aria-current={here ? "step" : undefined}
-              data-testid="present-section"
+              className={cn("block w-full truncate text-left text-sm leading-snug", line === null ? "" : index === line ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}
+              aria-current={index === line ? "true" : undefined}
+              onClick={() => onLine(index)}
+              data-testid="present-line"
             >
-              {t(`live.short.${step.type}`)}
-              {step.number ?? ""}
+              {words}
             </button>
-          );
-        })}
-        {chart && music ? (
-          <button
-            type="button"
-            className={cn("flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold", follow ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent")}
-            disabled={locked}
-            aria-pressed={follow}
-            title={t("screens.followMusicHint")}
-            onClick={() => changeFollow(!follow)}
-            data-testid="present-follow"
-            data-waiting={follow && !music.position ? "" : undefined}
-          >
-            <AudioLines className="size-3.5" />
-            {follow && !music.position ? t("screens.followMusicWaiting") : t("screens.followMusic")}
-          </button>
-        ) : null}
-        {manage}
-      </div>
-    </section>
+          ) : (
+            <p key={index} className="truncate text-sm leading-snug">
+              {words}
+            </p>
+          ),
+        )
+      ) : (
+        <p className="truncate text-sm leading-snug text-muted-foreground italic">{t("screens.noWords")}</p>
+      )}
+    </div>
+  );
+}
+
+/** A section of the song to jump to: V1, C, B. */
+function SectionChip({ step, here, disabled, onClick }: { step: ReturnType<typeof structureOf>[number]; here: boolean; disabled: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  const name = `${t(`chart.sections.${step.type}`)}${step.number ? ` ${step.number}` : ""}`;
+  return (
+    <button
+      type="button"
+      className={cn("h-7 min-w-8 shrink-0 rounded-full border px-2 text-xs font-semibold", here ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={t("live.goToPass", { name })}
+      aria-current={here ? "step" : undefined}
+      data-testid="present-section"
+    >
+      {t(`live.short.${step.type}`)}
+      {step.number ?? ""}
+    </button>
+  );
+}
+
+/** Follow the music, on or off; `waiting` while nothing plays. */
+function FollowButton({ follow, waiting, disabled, onChange }: { follow: boolean; waiting: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      className={cn("flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold", follow ? "border-primary bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent")}
+      disabled={disabled}
+      aria-pressed={follow}
+      title={t("screens.followMusicHint")}
+      onClick={() => onChange(!follow)}
+      data-testid="present-follow"
+      data-waiting={waiting ? "" : undefined}
+    >
+      <AudioLines className="size-3.5" />
+      {waiting ? t("screens.followMusicWaiting") : t("screens.followMusic")}
+    </button>
   );
 }

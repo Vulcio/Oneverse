@@ -234,6 +234,28 @@ export function slideAtPosition(
 }
 
 /**
+ * Follow the music (issue #238), as presenting does it: the slide of the
+ * words `ahead` beats after `position` (read before they're sung, see
+ * slideAtPosition), and the line on it sung at `position` - its index on
+ * that slide, null while the slide's ahead of the words (its lines then).
+ * `slideLines` is the chart's lyricSlideLines. Null outside the song.
+ */
+export function followMusicAt(
+  chart: Pick<RenderedChart, "passes">,
+  bars: readonly ChartBar[],
+  places: readonly (BeatPlace | null)[][],
+  position: number,
+  ahead: number,
+  slideLines: readonly { lines: readonly ScreenSlideLine[] }[] = lyricSlideLines(chart),
+): { slide: number; line: number | null } | null {
+  const slide = slideAtPosition(chart, bars, places, position + ahead);
+  if (slide === null) return null;
+  const sung = sungAtPosition(chart, bars, places, position);
+  const found = sung ? (slideLines[slide]?.lines.findIndex((one) => one.lineId === sung.lineId) ?? -1) : -1;
+  return { slide, line: found >= 0 ? found : null };
+}
+
+/**
  * A text item's slides (issue #305): its body's paragraphs, split by a blank
  * line, each one slide of its lines as written - none dropped, none joined -
  * with the item's title as their label. An empty body is one empty slide,
