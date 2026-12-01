@@ -24,12 +24,12 @@
   "dependencies": {
     "libphonenumber-js": "^1.13.17",
     "nanoid": "^5.0.9",
-    "postcode-validator": "^3.10.33",
+    "postcode-validator": "^3.10.35",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
     "typescript": "^5.7.3",
-    "vite-plus": "1.0.0"
+    "vite-plus": "1.8.0"
   }
 }

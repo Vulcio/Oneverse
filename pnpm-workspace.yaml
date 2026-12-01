@@ -24,6 +24,8 @@ overrides:
   # source-map-js: security fixes in packages that others bring in (issue
   # #418), each kept within the version its parent asks for. Drop a line once
   # the parent asks for the fixed version itself.
+  # webpack: an optional peer of @nestjs/cli and TanStack's router plugin, kept
+  # at an old 5.97 in the lockfile though @nestjs/cli now asks ^5.105.4 (#615).
   "@types/node": ^22.10.5
   fast-uri@3: ^3.1.9
   js-yaml@4: ^4.3.2
@@ -31,6 +33,7 @@ overrides:
   seroval-plugins@1: ~1.6.12
   seroval@1: ~1.6.12
   source-map-js@1: ^1.2.2
+  webpack@5: ^5.105.4
   # Vite+ (issue #159): every Vite and Vitest in the workspace is the one
   # vite-plus bundles, so plugins (TanStack Start's) and vp test share one copy.
   # Upgrade these two with the vite-plus version in the package.json files.
@@ -39,8 +42,8 @@ overrides:
   # (react-start's vite peer) name vite as that core too, or a plain Vite
   # comes back into the lockfile when the workspace's peers are resolved
   # again (Vitest's, once apps/planiverse came).
-  vite@*: npm:@voidzero-dev/vite-plus-core@1.0.0
-  vitest@*: 5.0.1
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest@*: 5.1.1
 patchedDependencies:
   # Typing together (issue #27): y-tiptap 3.0.6+ second-guesses where a cursor goes after someone else's
   # change and puts it back at its old offset whenever their change is in the same line (the text differs, so
