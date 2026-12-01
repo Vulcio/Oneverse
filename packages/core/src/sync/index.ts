@@ -411,6 +411,31 @@ export interface SyncMember {
   screen?: boolean;
 }
 
+/** How a device stands in a set's live session (issues #13, #561): not in it, leading it, following someone, or in it with nobody leading. */
+export type SyncStanding = "off" | "leading" | "following" | "on";
+
+export function syncStanding(device: { joined: boolean; leading: boolean; session: Pick<SyncSession, "leader"> | null }): SyncStanding {
+  if (!device.joined) return "off";
+  if (device.leading) return "leading";
+  return device.session ? "following" : "on";
+}
+
+/** What a device is told of the session it's in, or not: connecting, leading, who leads (online or not), or nobody yet - which it may lead, or waits for. */
+export type SyncStatus = "off" | "connecting" | "leading" | "leaderOnline" | "leaderOffline" | "noLeader" | "waitingForLeader";
+
+export function syncStatus(device: { joined: boolean; connecting: boolean; leading: boolean; canLead: boolean; session: Pick<SyncSession, "leader"> | null }): SyncStatus {
+  if (!device.joined) return "off";
+  if (device.connecting && !device.session) return "connecting";
+  if (device.leading) return "leading";
+  if (device.session) return device.session.leader.online ? "leaderOnline" : "leaderOffline";
+  return device.canLead ? "noLeader" : "waitingForLeader";
+}
+
+/** Who someone moving the screens may let move them too (issue #561): the people in the session besides the leader and themselves, each once (not screens). */
+export function presenterChoices(members: readonly SyncMember[], me: string | null | undefined): SyncMember[] {
+  return [...new Map(members.filter((member) => !member.screen && !member.leading && member.id !== me).map((member) => [member.id, member])).values()];
+}
+
 export type SyncClientMessage =
   | { type: "hello"; token: string }
   /** On Oneverse Pulse's own server (issue #247), in place of hello: a pass the cloud signed (live/pass.ts). Answered with `ready`. */
