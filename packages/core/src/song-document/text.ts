@@ -138,35 +138,52 @@ export function songFromText(text: string, format: SupportedImportFormat, option
   if (!file.body.trim()) return { sections: [], flow: [], key: details.key ?? null, copyright: details.copyright ?? null, details };
   // An LRC file is its words.
   if (file.body !== text && isLrc(text)) format = "RAW_TEXT";
-  text = file.body;
+  // Bar lines written among the chords (issue #460): made each section's rhythm once it's tidied.
+  const bars = importedBars();
+  const reader = new ChartReader(bars, !!options.mergeRepeats);
+  reader.readAll(parsedSectionsToV2(parseSongText(markText(file.body, format === "CHORDPRO"), format), bars));
+  return reader.finish(details, options.beatsPerBar);
+}
+
+const unmark = (value: string) => value.replaceAll(OPEN, "[").replaceAll(CLOSE, "]");
+
+/**
+ * The text with what the parsers can't read marked for songFromText: a
+ * repeat ("Repeat chorus", "{chorus}"), a "{key}" and a comment, each a
+ * section of its own holding a marker (or a note line, for a comment
+ * within a section), brackets hidden; a comment naming a section its
+ * heading; "Verse 1: Amazing grace…" a heading, then its words.
+ */
+function markText(text: string, chordPro: boolean): string {
   const hide = (value: string) => value.replaceAll("[", OPEN).replaceAll("]", CLOSE);
-  const unmark = (value: string) => value.replaceAll(OPEN, "[").replaceAll(CLOSE, "]");
-  const chordPro = format === "CHORDPRO";
   let inBlock = false;
   // A marker is a section of its own: in ChordPro an environment (blank lines don't end one), elsewhere a block between blank lines.
   const marker = (mark: string, value: string) => (inBlock ? "" : chordPro ? `{start_of_other}\n${mark}${hide(value)}\n{end_of_other}` : `\n${mark}${hide(value)}\n`);
   const repeatMarker = (call: RepeatCall, label: string, written: string) => marker(REPEAT_MARK, [call.type, call.number ?? "", call.times, label, written].join(FIELD));
   const lines = expandTabs(text).split(/\r\n|\r|\n/);
   const nextLine = (from: number) => lines.slice(from + 1).find((line) => line.trim() !== "")?.trim() ?? "";
-  const marked = lines
+  const chordProLine = (line: string, index: number): string | null => {
+    if (BLOCK_START.test(line)) inBlock = true;
+    else if (BLOCK_END.test(line)) inBlock = false;
+    const comment = COMMENT_LINE.exec(line);
+    if (comment) {
+      const said = comment[1]!;
+      const call = inBlock ? null : repeatCall(said);
+      if (call) return repeatMarker(call, "", said);
+      // A comment that only names a section starts it, unless an environment follows to say so.
+      if (!inBlock && sectionHeading(said) && !BLOCK_START.test(nextLine(index))) return `\n${said}`;
+      return NOTE_MARK + hide(said);
+    }
+    const repeat = REPEAT_CHORUS.exec(line);
+    if (repeat) return repeatMarker({ type: "chorus", number: null, times: 1 }, repeat[1] ?? "", "");
+    const key = KEY_LINE.exec(line);
+    if (key) return marker(KEY_MARK, key[1]!);
+    return null;
+  };
+  return lines
     .map((line, index) => {
-      if (chordPro) {
-        if (BLOCK_START.test(line)) inBlock = true;
-        else if (BLOCK_END.test(line)) inBlock = false;
-        const comment = COMMENT_LINE.exec(line);
-        if (comment) {
-          const said = comment[1]!;
-          const call = inBlock ? null : repeatCall(said);
-          if (call) return repeatMarker(call, "", said);
-          // A comment that only names a section starts it, unless an environment follows to say so.
-          if (!inBlock && sectionHeading(said) && !BLOCK_START.test(nextLine(index))) return `\n${said}`;
-          return NOTE_MARK + hide(said);
-        }
-        const repeat = REPEAT_CHORUS.exec(line);
-        if (repeat) return repeatMarker({ type: "chorus", number: null, times: 1 }, repeat[1] ?? "", "");
-        const key = KEY_LINE.exec(line);
-        if (key) return marker(KEY_MARK, key[1]!);
-      }
+      const read = chordPro ? chordProLine(line, index) : null;
+      if (read !== null) return read;
       if (inBlock) return line;
       // "Repeat chorus", "Chorus x2", "Refrain (bis)": the section sung again.
       const call = repeatCall(line);
@@ -177,179 +194,232 @@ export function songFromText(text: string, format: SupportedImportFormat, option
       return line;
     })
     .join("\n");
+}
 
-  const sections: SectionV2[] = [];
-  const flow: SectionInstance[] = [];
+/**
+ * Reads the parsed sections of a marked text (see markText) into a chart,
+ * one at a time, in order: the sections kept, the flow, and what's carried
+ * to the next pass - a cue (comments standing between sections) and a key
+ * change.
+ */
+class ChartReader {
+  readonly sections: SectionV2[] = [];
+  readonly flow: SectionInstance[] = [];
   // Comments standing between sections: a cue for the pass that follows.
-  let cue: SectionV2 | null = null;
-  let songKey: string | null = null;
-  let currentKey: string | null = null;
-  let shift = 0;
-  let keyChange: SectionInstance["keyChange"] = null;
-  let copyright: string | null = null;
+  private cue: SectionV2 | null = null;
+  private songKey: string | null = null;
+  private currentKey: string | null = null;
+  // Semitones the text has moved from the song's key: what's written after a key change is stored back in the song's key.
+  private shift = 0;
+  private keyChange: SectionInstance["keyChange"] = null;
+  private copyright: string | null = null;
   // Just after a "{key}" line: a comment saying so is left out.
-  let afterKey = false;
-  // A comment naming the section that follows ("{comment: Verse 2}") is its heading, not part of its note.
-  const takeHeading = () => {
-    const found = cue ? sectionHeading(cue.lines[0]!.text) : null;
-    if (!found) return null;
-    const text = cue!.lines[0]!.text.trim().replace(/^\[\s*|\s*:?\s*\]?$/g, "");
-    cue!.lines = cue!.lines.slice(1);
-    if (cue!.lines.length === 0) cue = null;
-    // A plain name ("Chorus", "Refrain") is shown in the reader's language; a numbered one as written.
-    return { ...found, label: found.number ? text : null };
-  };
-  const pass = (item: SectionInstance): SectionInstance => {
-    const note = cue ? cue.lines.map((line) => line.text).join(" / ").slice(0, 500) : null;
-    const change = keyChange;
-    cue = null;
-    keyChange = null;
-    return { ...item, ...(note && { note }), ...(change && { keyChange: change }) };
-  };
-  // The pass just added, sung again as many more times.
-  const again = (more: number) => {
-    const before = flow.at(-1);
-    for (let time = 0; before && time < more; time++) flow.push({ ...before, id: generateId(ID_PREFIXES.flowItem) });
-  };
-  const addSection = (section: SectionV2) => {
-    sections.push(section);
-    flow.push({ id: flowItemId(section.id), sectionId: section.id });
-  };
+  private afterKey = false;
 
-  // Bar lines written among the chords (issue #460): made each section's rhythm once it's tidied.
-  const bars = importedBars();
-  const queue = parsedSectionsToV2(parseSongText(marked, format), bars);
-  for (let index = 0; index < queue.length; index++) {
-    const section = queue[index]!;
+  constructor(
+    private readonly bars: ImportedBars,
+    /** A file read in (issue #438): tidied, and a section written out again sung as that section again. */
+    private readonly mergeRepeats: boolean,
+  ) {}
+
+  readAll(queue: SectionV2[]) {
+    for (let index = 0; index < queue.length; index++) {
+      const parts = this.read(queue[index]!);
+      if (parts) {
+        // Sections run together: read as their parts (a cue and key change stay with the first).
+        queue.splice(index, 1, ...parts);
+        index--;
+      }
+    }
+  }
+
+  /** One parsed section; the sections it's made of instead, when it's several run together. */
+  private read(section: SectionV2): SectionV2[] | null {
     const only = section.lines.length === 1 ? section.lines[0]!.text : "";
-    if (only.startsWith(KEY_MARK)) {
-      const key = unmark(only.slice(KEY_MARK.length)).trim();
-      afterKey = currentKey !== null;
-      if (currentKey === null) {
-        songKey = currentKey = key;
-      } else {
-        const steps = keySteps(currentKey, key);
-        if (steps) {
-          keyChange = { steps, key };
-          shift += steps;
-          currentKey = key;
-        }
+    if (only.startsWith(KEY_MARK)) return this.readKey(unmark(only.slice(KEY_MARK.length)).trim());
+    if (only.startsWith(REPEAT_MARK)) return this.readRepeat(unmark(only.slice(REPEAT_MARK.length)));
+    if (this.readHeadingAlone(section)) return null;
+    section.lines = section.lines.map((line) => (line.text.startsWith(NOTE_MARK) ? { ...line, kind: "note", text: unmark(line.text.slice(NOTE_MARK.length)), chords: [] } : line));
+    if (section.type === "other" && !section.label && section.lines.length > 0 && section.lines.every((line) => line.kind === "note")) return this.readCue(section);
+    this.afterKey = false;
+    this.name(section);
+    this.inSongKey(section);
+    // A file read in, tidied (issue #438): "(x2)", sections run together, a wrong heading, chords alone.
+    let times = 1;
+    if (this.mergeRepeats) {
+      times = takeRepeatCount(section);
+      const parts = splitRunTogether(section, this.sections);
+      if (parts) return parts;
+      retypeByWords(section, this.sections);
+      if (section.type === "other" && !section.label && chordsOnly(section)) section.type = this.sections.length === 0 ? "intro" : "instrumental";
+    }
+    this.place(section, times);
+    return null;
+  }
+
+  /** "{key: A}": the song's key the first time, a key change on the next pass after. */
+  private readKey(key: string): null {
+    this.afterKey = this.currentKey !== null;
+    if (this.currentKey === null) {
+      this.songKey = this.currentKey = key;
+      return null;
+    }
+    const steps = keySteps(this.currentKey, key);
+    if (steps) {
+      this.keyChange = { steps, key };
+      this.shift += steps;
+      this.currentKey = key;
+    }
+    return null;
+  }
+
+  /** "Repeat chorus", "{chorus}": that section sung again, as many times; nothing of that kind sung yet, kept as the note it was. */
+  private readRepeat(fields: string): null {
+    const [type, number, times, written, said] = fields.split(FIELD);
+    const label = written?.trim() || this.takeHeading()?.label;
+    const target = calledSection(this.sections, type as SectionType, number || null);
+    if (target) {
+      for (let time = 0; time < Number(times); time++) this.flow.push(this.pass({ id: generateId(ID_PREFIXES.flowItem), sectionId: target.id, ...(label && { label }) }));
+    } else if (said?.trim()) {
+      const note: SectionV2 = { id: generateId(ID_PREFIXES.section), type: "other", label: null, showLabel: true, lines: [{ id: generateId(ID_PREFIXES.line), kind: "note", text: said.trim(), chords: [] }] };
+      if (this.cue) this.cue.lines.push(...note.lines);
+      else this.cue = note;
+    }
+    return null;
+  }
+
+  /** A heading with nothing under it ("[Chorus]" alone): that section sung again, when there is one. */
+  private readHeadingAlone(section: SectionV2): boolean {
+    if (section.lines.length > 0 || !section.label) return false;
+    const heading = sectionHeading(section.label);
+    const target = heading ? calledSection(this.sections, heading.type, heading.number) : null;
+    if (!target) return false;
+    this.flow.push(this.pass({ id: generateId(ID_PREFIXES.flowItem), sectionId: target.id }));
+    return true;
+  }
+
+  /**
+   * Notes alone, standing between sections: the cue of the pass that
+   * follows. Before the first section, a copyright is the song's and its
+   * address on a site is left out; a note that the key changes, after a
+   * "{key}", too.
+   */
+  private readCue(section: SectionV2): null {
+    section.lines = section.lines.filter((line) => {
+      const text = line.text.trim();
+      if (!text || (this.afterKey && KEY_CHANGE_NOTE.test(line.text))) return false;
+      if (this.sections.length > 0) return true;
+      if (COPYRIGHT_NOTE.test(text)) {
+        this.copyright ??= text;
+        return false;
       }
-      continue;
-    }
-    if (only.startsWith(REPEAT_MARK)) {
-      const [type, number, times, written, said] = unmark(only.slice(REPEAT_MARK.length)).split(FIELD);
-      const label = written?.trim() || takeHeading()?.label;
-      const target = calledSection(sections, type as SectionType, number || null);
-      if (target) {
-        for (let time = 0; time < Number(times); time++) flow.push(pass({ id: generateId(ID_PREFIXES.flowItem), sectionId: target.id, ...(label && { label }) }));
-      } else if (said?.trim()) {
-        // Nothing of that kind sung yet: kept as the note it was.
-        const note: SectionV2 = { id: generateId(ID_PREFIXES.section), type: "other", label: null, showLabel: true, lines: [{ id: generateId(ID_PREFIXES.line), kind: "note", text: said.trim(), chords: [] }] };
-        if (cue) cue.lines.push(...note.lines);
-        else cue = note;
-      }
-      continue;
-    }
-    // A heading with nothing under it ("[Chorus]" alone): that section sung again, when there is one.
-    if (section.lines.length === 0 && section.label) {
-      const heading = sectionHeading(section.label);
-      const target = heading ? calledSection(sections, heading.type, heading.number) : null;
-      if (target) {
-        flow.push(pass({ id: generateId(ID_PREFIXES.flowItem), sectionId: target.id }));
-        continue;
-      }
-    }
-    section.lines = section.lines.map((line) =>
-      line.text.startsWith(NOTE_MARK) ? { ...line, kind: "note", text: unmark(line.text.slice(NOTE_MARK.length)), chords: [] } : line,
-    );
-    if (section.type === "other" && !section.label && section.lines.length > 0 && section.lines.every((line) => line.kind === "note")) {
-      section.lines = section.lines.filter((line) => {
-        if (!line.text.trim() || (afterKey && KEY_CHANGE_NOTE.test(line.text))) return false;
-        if (sections.length > 0) return true;
-        if (COPYRIGHT_NOTE.test(line.text.trim())) {
-          copyright ??= line.text.trim();
-          return false;
-        }
-        return !ADDRESS_NOTE.test(line.text.trim());
-      });
-      if (section.lines.length === 0) continue;
-      // Two cues in a row: the first was a section of notes after all.
-      if (cue) addSection(cue);
-      cue = section;
-      continue;
-    }
-    afterKey = false;
-    const heading = takeHeading();
+      return !ADDRESS_NOTE.test(text);
+    });
+    if (section.lines.length === 0) return null;
+    // Two cues in a row: the first was a section of notes after all.
+    if (this.cue) this.addSection(this.cue);
+    this.cue = section;
+    return null;
+  }
+
+  /** Its type and label from a cue naming it, or its own heading; a verse's "2. " numbering dropped (a hymn's verses numbered with no headings are verses). */
+  private name(section: SectionV2) {
+    const heading = this.takeHeading();
     if (heading) {
       section.type = heading.type;
       section.label ??= heading.label;
     }
     const named = heading ?? (section.label ? sectionHeading(section.label) : null);
-    if (named) withoutVerseNumber(section, named.number, bars);
+    if (named) withoutVerseNumber(section, named.number, this.bars);
     else if (section.type === "other" && !section.label && NUMBERED_VERSE.test(section.lines.find((line) => line.kind !== "note")?.text ?? "")) {
-      // A hymn's verses numbered "1. ", "2. " with no headings.
       section.type = "verse";
-      withoutVerseNumber(section, null, bars);
+      withoutVerseNumber(section, null, this.bars);
     }
-    if (shift % 12 !== 0) {
-      // Written in the key it's sung in: stored in the song's key.
-      for (const line of section.lines) {
-        line.chords = line.chords.map((chord) => ({ ...chord, raw: transposeChord(chord.raw, -shift, songKey) }));
-      }
+  }
+
+  /** Written in the key it's sung in (after a key change): stored in the song's key. */
+  private inSongKey(section: SectionV2) {
+    if (this.shift % 12 === 0) return;
+    for (const line of section.lines) {
+      line.chords = line.chords.map((chord) => ({ ...chord, raw: transposeChord(chord.raw, -this.shift, this.songKey) }));
     }
-    // A file read in, tidied (issue #438): "(x2)", sections run together, a wrong heading, chords alone.
-    let times = 1;
-    if (options.mergeRepeats) {
-      times = takeRepeatCount(section);
-      const parts = splitRunTogether(section, sections);
-      if (parts) {
-        queue.splice(index, 1, ...parts);
-        index--;
-        // Its cue and key change stay with the first part.
-        continue;
-      }
-      retypeByWords(section, sections);
-      if (section.type === "other" && !section.label && chordsOnly(section)) section.type = sections.length === 0 ? "intro" : "instrumental";
-    }
-    // Sung again (issue #231): as written, moved up or down, with a few chords of its own, or the end of it -
-    // a pass of the earlier section; after a key change, only as written.
-    const earlier = options.mergeRepeats
-      ? bestRepeat(sections, section, songKey, { loose: true })
-      : shift % 12 !== 0
-        ? (() => {
-            const same = sections.find((other) => sameContent(other, section));
-            return same ? { of: same, match: { kind: "same" } as RepeatMatch } : null;
-          })()
-        : null;
+  }
+
+  /**
+   * A section in the flow, `times` over: kept, or (issue #231) a pass of an
+   * earlier one it sings again - as written, moved up or down, with a few
+   * chords of its own, or the end of it; after a key change, only as written.
+   */
+  private place(section: SectionV2, times: number) {
+    const earlier = this.mergeRepeats ? bestRepeat(this.sections, section, this.songKey, { loose: true }) : this.shift % 12 !== 0 ? this.sameAsEarlier(section) : null;
     if (earlier) {
-      flow.push(
-        pass({
+      this.flow.push(
+        this.pass({
           id: generateId(ID_PREFIXES.flowItem),
           sectionId: earlier.of.id,
           ...(section.label && section.label !== earlier.of.label && { label: section.label }),
           ...repeatPass(earlier.match),
         }),
       );
-      again(times - 1);
-      continue;
+    } else {
+      this.sections.push(section);
+      this.flow.push(this.pass({ id: flowItemId(section.id), sectionId: section.id }));
     }
-    sections.push(section);
-    flow.push(pass({ id: flowItemId(section.id), sectionId: section.id }));
-    again(times - 1);
+    this.again(times - 1);
   }
-  // Chords alone at the very end: the outro.
-  const last = sections.at(-1);
-  if (options.mergeRepeats && last && last.type === "instrumental" && !last.label && chordsOnly(last) && flow.at(-1)?.sectionId === last.id && sections.length > 1) last.type = "outro";
-  // Notes at the very end: nothing follows, so they stay a section.
-  if (cue) addSection(cue);
-  // A bar's beats: the text's time signature, else the song's, else 4.
-  const beatsPerBar = Number(/^(\d{1,2})\//.exec(details.timeSignature ?? "")?.[1] ?? options.beatsPerBar ?? 4) || 4;
-  for (const section of sections) section.rhythm ??= importedRhythm(section, bars, beatsPerBar);
-  // Imported (issue #344): a "Verse 2" that only says what the name would is left out, so it's named by the rule, in the reader's language.
-  const found = { key: songKey ?? details.key ?? null, copyright: copyright ?? details.copyright ?? null, details };
-  if (options.mergeRepeats) return { ...withoutPlainLabels({ sections, flow }), ...found };
-  return { sections, flow, ...found };
+
+  private sameAsEarlier(section: SectionV2): { of: SectionV2; match: RepeatMatch } | null {
+    const same = this.sections.find((other) => sameContent(other, section));
+    return same ? { of: same, match: { kind: "same" } as RepeatMatch } : null;
+  }
+
+  /** A comment naming the section that follows ("{comment: Verse 2}") is its heading, not part of its note. */
+  private takeHeading() {
+    const cue = this.cue;
+    const found = cue ? sectionHeading(cue.lines[0]!.text) : null;
+    if (!cue || !found) return null;
+    const text = cue.lines[0]!.text.trim().replace(/^\[\s*|\s*:?\s*\]?$/g, "");
+    cue.lines = cue.lines.slice(1);
+    if (cue.lines.length === 0) this.cue = null;
+    // A plain name ("Chorus", "Refrain") is shown in the reader's language; a numbered one as written.
+    return { ...found, label: found.number ? text : null };
+  }
+
+  /** A pass, with the cue and key change carried to it. */
+  private pass(item: SectionInstance): SectionInstance {
+    const note = this.cue ? this.cue.lines.map((line) => line.text).join(" / ").slice(0, 500) : null;
+    const change = this.keyChange;
+    this.cue = null;
+    this.keyChange = null;
+    return { ...item, ...(note && { note }), ...(change && { keyChange: change }) };
+  }
+
+  /** The pass just added, sung again as many more times. */
+  private again(more: number) {
+    const before = this.flow.at(-1);
+    for (let time = 0; before && time < more; time++) this.flow.push({ ...before, id: generateId(ID_PREFIXES.flowItem) });
+  }
+
+  private addSection(section: SectionV2) {
+    this.sections.push(section);
+    this.flow.push({ id: flowItemId(section.id), sectionId: section.id });
+  }
+
+  /** The chart: an imported song's chords alone at the very end its outro, notes at the end a section, each section's rhythm from its bar lines. */
+  finish(details: SongFileDetails, songBeatsPerBar: number | undefined): SongChart {
+    const { sections, flow } = this;
+    const last = sections.at(-1);
+    if (this.mergeRepeats && last && last.type === "instrumental" && !last.label && chordsOnly(last) && flow.at(-1)?.sectionId === last.id && sections.length > 1) last.type = "outro";
+    // Notes at the very end: nothing follows, so they stay a section.
+    if (this.cue) this.addSection(this.cue);
+    // A bar's beats: the text's time signature, else the song's, else 4.
+    const beatsPerBar = Number(/^(\d{1,2})\//.exec(details.timeSignature ?? "")?.[1] ?? songBeatsPerBar ?? 4) || 4;
+    for (const section of sections) section.rhythm ??= importedRhythm(section, this.bars, beatsPerBar);
+    // Imported (issue #344): a "Verse 2" that only says what the name would is left out, so it's named by the rule, in the reader's language.
+    const found = { key: this.songKey ?? details.key ?? null, copyright: this.copyright ?? details.copyright ?? null, details };
+    if (this.mergeRepeats) return { ...withoutPlainLabels({ sections, flow }), ...found };
+    return { sections, flow, ...found };
+  }
 }
 
 /** Pasted or typed text as v2 sections, with fresh IDs (see songFromText). */
