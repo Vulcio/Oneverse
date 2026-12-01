@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index d5fd6a2ed2f52041b092e75fe3380156919ca3d1..aa2168630d01951a4afb4f4126c15c4d58a982bf 100644
+index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..52d659c2b7c84c1fef5d82399ab1c42852e4f170 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -623,7 +623,7 @@ const isMisresolvedAfterStructuralChange = (oldDoc, newDoc, oldAbs, resolvedAbs)
+@@ -596,7 +596,7 @@ const isMisresolvedAfterStructuralChange = (oldDoc, newDoc, oldAbs, resolvedAbs)
  //#region src/lib/utils/positions/restoreRelativeSelection.ts
  const recoverSelectionEndpoint = (newDoc, oldDoc, oldAbs, resolved) => {
  	if (oldAbs == null || oldAbs < 0 || oldAbs > oldDoc.content.size) return resolved;
@@ -12,10 +12,10 @@ index d5fd6a2ed2f52041b092e75fe3380156919ca3d1..aa2168630d01951a4afb4f4126c15c4d
  	return recovered !== null ? recovered : resolved;
  };
 diff --git a/dist/index.js b/dist/index.js
-index 50bcfe723ad3dd8b8c24c11d710f5607319fb8a8..034a59d2f0789da419904e0116c5796e83008d6e 100644
+index 186b363b7d87eb2e935882ca3b72919378df1041..2bd752c4782f13f05c2ba60ce36671c5f5bb0e3e 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -590,7 +590,7 @@ const isMisresolvedAfterStructuralChange = (oldDoc, newDoc, oldAbs, resolvedAbs)
+@@ -563,7 +563,7 @@ const isMisresolvedAfterStructuralChange = (oldDoc, newDoc, oldAbs, resolvedAbs)
  //#region src/lib/utils/positions/restoreRelativeSelection.ts
  const recoverSelectionEndpoint = (newDoc, oldDoc, oldAbs, resolved) => {
  	if (oldAbs == null || oldAbs < 0 || oldAbs > oldDoc.content.size) return resolved;
