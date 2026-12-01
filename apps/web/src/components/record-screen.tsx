@@ -1,15 +1,13 @@
 import {
   alignTake,
   encodeWav,
-  formatDuration,
   hasSound,
   mergeTake,
   newMultitrackId,
   partKind,
-  punchInAt,
-  RECORDING_TIME_SIGNATURES,
   recordingPlan,
   sortedCues,
+  takeRange,
   TIME_SIGNATURE_PATTERN,
   patternFor,
   type Attachment,
@@ -17,27 +15,44 @@ import {
   type CueSection,
   type Multitrack,
   type RecordingDetails,
+  type TakeExtent,
 } from "@oneverse/core";
 import { useBlocker, useRouteContext } from "@tanstack/react-router";
-import { Check, ChevronDown, Circle, CloudOff, Hand, Headphones, ListPlus, Metronome, Mic, Play, RotateCcw, ScrollText, Square, Trash2, TriangleAlert, X } from "lucide-react";
+import { LevelLine } from "#/components/input-level";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@oneverse/ui/components/button";
-import { Drawer, DrawerContent, DrawerTitle } from "@oneverse/ui/components/drawer";
-import { Input } from "@oneverse/ui/components/input";
-import { Label } from "@oneverse/ui/components/label";
-import { NativeSelect } from "@oneverse/ui/components/native-select";
-import { Tabs, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
+import { Drawer, DrawerContent } from "@oneverse/ui/components/drawer";
 import { cn } from "@oneverse/ui/lib/utils";
-import { InputLevel, LevelLine } from "#/components/input-level";
-import { PartPicker, usePartLabel, type PartChoice } from "#/components/part-picker";
+import { usePartLabel, type PartChoice } from "#/components/part-picker";
+import {
+  ClickToggle,
+  FollowToggle,
+  HeardParts,
+  NEW_TARGET,
+  NewMultitrackFields,
+  ProcessingOptions,
+  ReadyActions,
+  ReadyBox,
+  RecorderHeader,
+  RecorderNotices,
+  RecordingBar,
+  SectionsKept,
+  TakeList,
+  TargetAndPart,
+  WhatToRecord,
+  type Phase,
+  type RecordedTake,
+  type TakeSpan,
+  type Use,
+} from "#/components/record-screen-parts";
 import { useCueNames } from "#/components/stem-cues";
 import { TakeStrip } from "#/components/take-strip";
+import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { getMetronomeState, ownMetronomeSettings, stopMetronome } from "#/lib/metronome-engine";
 import { useMultitrackName } from "#/lib/multitrack-name";
 import { openOwnEngine, openPlayerEngine, type RecordEngine } from "#/lib/record-engine";
-import type { Beat, Take } from "#/lib/recorder";
+import type { Beat } from "#/lib/recorder";
 import { getStemState, pauseStems } from "#/lib/stem-engine";
 import { setFollowMusic, useFollowMusic } from "#/lib/follow-music";
 import { useRecordingClick } from "#/lib/recording-click";
@@ -45,9 +60,6 @@ import { refusedWhileRecording, setRecordingTake } from "#/lib/recording-lock";
 import { pauseYouTube } from "#/lib/youtube-player";
 import type { StemSong } from "#/lib/stem-files";
 import { keepTake, TakeLog, type TakeTarget } from "#/lib/take-store";
-import { Spinner } from "@oneverse/ui/components/spinner";
-import { FieldError } from "@oneverse/ui/components/field";
-import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
 
 /** A take can be this long at most: its WAV file stays under the upload limit for audio (50 MB). */
 const MAX_BYTES = 50 * 1024 * 1024 - 1024;
@@ -55,31 +67,8 @@ const MAX_BYTES = 50 * 1024 * 1024 - 1024;
 const TAIL = 0.4;
 
 /** The target that starts a new multitrack; an existing one is its id ("" for the original stems). */
-export const NEW_TARGET = "new";
+export { NEW_TARGET };
 
-type Phase = "opening" | "ready" | "recording" | "saving" | "waiting";
-
-/** What the take does once kept (issue #127): plays instead of another take (kept as another take), plays with the rest, or is kept aside. */
-type Use = { kind: "instead"; id: string } | { kind: "with" } | { kind: "aside" };
-const useValue = (use: Use) => (use.kind === "instead" ? `instead:${use.id}` : use.kind);
-const useOf = (value: string): Use => (value.startsWith("instead:") ? { kind: "instead", id: value.slice(8) } : value === "aside" ? { kind: "aside" } : { kind: "with" });
-
-/** What's recorded: the whole song, one of its sections (from the cue points), or from a bar on. */
-type What = "song" | "section" | "bar";
-
-/** A take recorded in this screen, kept to compare with the others until one is kept. */
-interface RecordedTake {
-  number: number;
-  take: Take;
-  /** The time it covers in the multitrack: from, and up to (null: to where it stopped). */
-  from: number;
-  to: number | null;
-  /** Its own name for the range ("Chorus", "From bar 5"); null for the whole song. */
-  range: string | null;
-  log: TakeLog | null;
-  silent: boolean;
-  nudge: number;
-}
 
 /**
  * The recording screen (issue #365): one screen to record a part, the same
@@ -205,7 +194,7 @@ export function RecordScreen({
 
   // What's recorded: the whole song, a section, or from a bar.
   const cues = sortedCues(multitrack?.files.find((file) => file.cuePoints?.length)?.cuePoints, cueSections);
-  const [what, setWhat] = useState<What>("song");
+  const [what, setWhat] = useState<TakeExtent>("song");
   const [cueIndex, setCueIndex] = useState(0);
   const [fromBar, setFromBar] = useState("1");
   const bar = Math.max(1, Math.floor(Number(fromBar)) || 1);
@@ -221,32 +210,23 @@ export function RecordScreen({
     }
   }, []);
   const cueSection = cue ? cueSections.find((section) => section.id === cue.sectionId) : undefined;
-  const range: {
-    from: number;
-    to: number | null;
-    lead: number;
-    label: string | null;
-  } = !multitrack
-    ? { from: 0, to: null, lead: plan?.lead ?? 0, label: null }
-    : what === "section" && cue
-      ? {
-          from: cue.at,
-          to: cues[cueIndex + 1]?.at ?? null,
-          lead: cue.at > 0 ? barLength : 0,
-          label: cueSection ? cueNames.long(cueSection) : null,
-        }
-      : what === "bar" && beat
-        ? {
-            ...punchInAt({ ...beat, fromBar: bar }),
-            to: null,
-            label: bar > 1 ? t("recorder.screen.fromBarLabel", { bar }) : null,
-          }
-        : {
-            from: 0,
-            to: null,
-            lead: beat ? punchInAt({ ...beat, fromBar: 1 }).lead : 0,
-            label: null,
-          };
+  const span = takeRange({
+    intoMultitrack: !!multitrack,
+    extent: what,
+    cue,
+    nextCueAt: cues[cueIndex + 1]?.at ?? null,
+    beat,
+    fromBar: bar,
+    planLead: plan?.lead ?? 0,
+    barLength,
+  });
+  const range: TakeSpan = {
+    from: span.from,
+    to: span.to,
+    lead: span.lead,
+    label: span.named === "section" ? (cueSection ? cueNames.long(cueSection) : null) : span.named === "bar" ? t("recorder.screen.fromBarLabel", { bar }) : null,
+  };
+
 
   const [ownClick, setOwnClick] = useState(true);
   // Over the player, its own click with the recording (issue #501: one toggle, before and during the take).
@@ -619,7 +599,6 @@ export function RecordScreen({
   const busy = phase === "opening" || phase === "recording" || phase === "saving" || calibrating !== null;
   // Choices that shape the take: fixed once there are takes or sections, as they're compared (and merged) with one another.
   const settled = busy || takes.length > 0 || sectionCount > 0;
-  const fileName = (file: Attachment) => file.partName || file.filename.replace(/\.[a-z0-9]+$/i, "");
   const counting = phase === "recording" && position < range.from;
   const beatsLeft = counting && beat ? Math.max(1, Math.ceil((range.from - position) / (60 / beat.tempo) - 1e-6)) : null;
 
@@ -639,37 +618,12 @@ export function RecordScreen({
 
   const intoName = multitrack ? nameOf(multitrack, multitracks.indexOf(multitrack)) : t("stems.newMultitrack");
   const summary = [partLabel(choice), intoName, multitrack ? (range.label ?? (what === "song" ? t("recorder.screen.wholeSong") : null)) : null].filter(Boolean).join(" · ");
-  const clickToggle = beat ? (
-    <Button
-      type="button"
-      variant={click ? "secondary" : "outline"}
-      size="sm"
-      className={cn("h-9 rounded-full", click && "bg-primary/15 text-primary hover:bg-primary/20", phase === "recording" && "size-9 rounded-md p-0")}
-      aria-pressed={click}
-      onClick={toggleClick}
-      title={t("recorder.screen.clickToggle")}
-      aria-label={phase === "recording" ? t("recorder.screen.clickToggle") : undefined}
-      data-testid="recorder-click"
-    >
-      <Metronome />
-      {phase === "recording" ? null : click ? t("recorder.screen.clickOn") : t("recorder.screen.clickOff")}
-    </Button>
-  ) : null;
-  const followToggle = (
-    <Button
-      type="button"
-      variant={follow ? "secondary" : "outline"}
-      size="sm"
-      className={cn("h-9 rounded-full", follow && "bg-primary/15 text-primary hover:bg-primary/20", phase === "recording" && "size-9 rounded-md p-0")}
-      aria-pressed={follow}
-      onClick={() => setFollowMusic(!follow)}
-      title={t("recorder.screen.followToggle")}
-      aria-label={phase === "recording" ? t("recorder.screen.followToggle") : undefined}
-      data-testid="recorder-follow"
-    >
-      <ScrollText />
-      {phase === "recording" ? null : t("recorder.screen.follow")}
-    </Button>
+  const recordingNow = phase === "recording";
+  const toggles = (
+    <>
+      {beat ? <ClickToggle click={click} recording={recordingNow} onClick={toggleClick} /> : null}
+      <FollowToggle follow={follow} recording={recordingNow} onClick={() => setFollowMusic(!follow)} />
+    </>
   );
 
   return (
@@ -682,497 +636,147 @@ export function RecordScreen({
       data-engine={opened?.kind}
       data-more={more ? "true" : "false"}
     >
-        {/* The part, where it goes and what's recorded, on one line; Change unfolds the choices (issue #501). While a take records, a phone gives this line to the chart. */}
-        <div className={cn("flex items-center gap-2 px-4 pb-2", phase === "recording" && "max-sm:hidden")}>
-          <Mic className={cn("size-4 shrink-0", phase === "recording" ? "text-destructive" : "text-primary")} aria-hidden />
-          <Title inline={inline}>
-            <span data-testid="recorder-summary">{summary}</span>
-            <span className="font-normal text-muted-foreground max-sm:hidden"> · {songTitle}</span>
-          </Title>
-          <Button
-            type="button"
-            variant="ghost"
-            size={more ? "icon" : "sm"}
-            className={cn(more ? "size-8" : "h-8 px-2 font-semibold text-primary")}
-            onClick={() => setMore(!more)}
-            disabled={phase === "recording"}
-            aria-expanded={more}
-            aria-label={more ? t("recorder.screen.less") : t("recorder.screen.more")}
-            data-testid="recorder-more"
-          >
-            {more ? <ChevronDown /> : t("recorder.screen.change")}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={close}
-            disabled={phase === "saving" || phase === "recording"}
-            aria-label={t("recorder.close")}
-            data-testid="recorder-dismiss"
-          >
-            <X />
-          </Button>
-        </div>
-        <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4", inline && "max-h-[45dvh] px-3", phase === "recording" && "max-sm:pt-2 max-sm:pb-1")}>
-          {/* The take as it's recorded: the microphone left of the playhead, the parts to come right of it. */}
-          <TakeStrip recorder={opened?.recorder ?? null} ahead={aheadParts} position={stripPosition} marks={stripMarks} recording={phase === "recording" && !counting} className={cn(phase === "recording" && "max-sm:h-9")} />
-          {/* The level in a line once the choices (and their meter) are folded away; while recording, a dot in the bar below. */}
-          {!more && phase === "ready" ? <LevelLine recorder={opened?.recorder ?? null} className="-mt-2" /> : null}
-          {/* The click and following the music, in reach before the take (issue #501). */}
-          {phase === "ready" || phase === "opening" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {clickToggle}
-              {followToggle}
-            </div>
-          ) : null}
-          {more ? (
-            <div className="flex flex-col gap-4">
-              {/* Into what, and which part. */}
-              <div className="grid gap-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center">
-                <Label htmlFor="recorder-target">{t("recorder.into")}</Label>
-                <NativeSelect id="recorder-target" value={target} disabled={settled && phase !== "opening"} onChange={(event) => changeTarget(event.target.value)} data-testid="recorder-target">
-                  {multitracks.map((candidate, index) => (
-                    <option key={candidate.id ?? ""} value={candidate.id ?? ""}>
-                      {nameOf(candidate, index)}
-                    </option>
-                  ))}
-                  <option value={NEW_TARGET}>{t("stems.newMultitrack")}</option>
-                </NativeSelect>
-                <span className="self-start sm:mt-2">{t("recorder.part")}</span>
-                {/* A voice, an instrument or the cues, then which (issue #131). */}
-                <PartPicker
-                  value={choice}
+      <RecorderHeader inline={inline} phase={phase} summary={summary} songTitle={songTitle} more={more} onMore={() => setMore(!more)} onClose={close} />
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4", inline && "max-h-[45dvh] px-3", recordingNow && "max-sm:pt-2 max-sm:pb-1")}>
+        {/* The take as it's recorded: the microphone left of the playhead, the parts to come right of it. */}
+        <TakeStrip recorder={opened?.recorder ?? null} ahead={aheadParts} position={stripPosition} marks={stripMarks} recording={recordingNow && !counting} className={cn(recordingNow && "max-sm:h-9")} />
+        {/* The level in a line once the choices (and their meter) are folded away; while recording, a dot in the bar below. */}
+        {!more && phase === "ready" ? <LevelLine recorder={opened?.recorder ?? null} className="-mt-2" /> : null}
+        {/* The click and following the music, in reach before the take (issue #501). */}
+        {phase === "ready" || phase === "opening" ? <div className="flex flex-wrap items-center gap-2">{toggles}</div> : null}
+        {more ? (
+          <div className="flex flex-col gap-4">
+            <TargetAndPart
+              multitracks={multitracks}
+              target={target}
+              targetLocked={settled && phase !== "opening"}
+              settled={settled}
+              choice={choice}
+              multitrack={multitrack}
+              samePart={samePart}
+              use={use}
+              onTarget={changeTarget}
+              onChoice={setChoice}
+              onUse={setUse}
+              newMultitrack={
+                <NewMultitrackFields
+                  name={name}
+                  tempo={tempo}
+                  signature={newSignature}
+                  setlist={setlist}
+                  forSet={forSet}
                   disabled={settled}
-                  label={t("recorder.part")}
-                  onChange={(next) =>
-                    setChoice({
-                      stemPart: next.stemPart ?? "VOCALS",
-                      partName: next.partName,
-                    })
-                  }
+                  onName={setName}
+                  onTempo={setTempo}
+                  onSignature={setNewSignature}
+                  onForSet={setForSet}
                 />
-                {multitrack ? (
-                  <>
-                    <Label htmlFor="recorder-use">{t("recorder.use")}</Label>
-                    <NativeSelect id="recorder-use" value={useValue(use)} disabled={settled} onChange={(event) => setUse(useOf(event.target.value))} data-testid="recorder-use">
-                      {samePart.map((file) => (
-                        <option key={file.id} value={`instead:${file.id}`}>
-                          {t("recorder.useInstead", { name: fileName(file) })}
-                        </option>
-                      ))}
-                      <option value="with">{t("recorder.useWith")}</option>
-                      <option value="aside">{t("recorder.useAside")}</option>
-                    </NativeSelect>
-                  </>
-                ) : (
-                  <>
-                    <Label htmlFor="recorder-name">{t("recorder.name")}</Label>
-                    <Input
-                      id="recorder-name"
-                      value={name}
-                      maxLength={60}
-                      disabled={settled}
-                      placeholder={t("recorder.namePlaceholder")}
-                      onChange={(event) => setName(event.target.value)}
-                      data-testid="recorder-name"
-                    />
-                    <Label htmlFor="recorder-tempo">{t("recorder.tempo")}</Label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        id="recorder-tempo"
-                        type="number"
-                        inputMode="decimal"
-                        min={20}
-                        max={400}
-                        step="any"
-                        value={tempo}
-                        disabled={settled}
-                        className="w-24"
-                        onChange={(event) => setTempo(event.target.value)}
-                        data-testid="recorder-tempo"
-                      />
-                      <NativeSelect
-                        value={newSignature}
-                        disabled={settled}
-                        aria-label={t("recorder.timeSignature")}
-                        onChange={(event) => setNewSignature(event.target.value)}
-                        data-testid="recorder-signature"
-                      >
-                        {RECORDING_TIME_SIGNATURES.map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </div>
-                    {setlist ? (
-                      <label className="flex items-center gap-2 sm:col-start-2">
-                        <input type="checkbox" checked={forSet} disabled={settled} onChange={(event) => setForSet(event.target.checked)} data-testid="recorder-for-set" />
-                        {t("recorder.forSet", { name: setlist.name })}
-                      </label>
-                    ) : null}
-                  </>
-                )}
-              </div>
-              {multitrack ? (
-                <p className="text-xs text-muted-foreground" data-testid="recorder-beat">
-                  {[first?.recordingKey ?? (songKey || null), beat ? `${beat.tempo} BPM` : t("recorder.noTempo"), signature].filter(Boolean).join(" · ")}
-                  {onPlayer ? ` · ${t("recorder.screen.overPlayer")}` : ""}
-                </p>
-              ) : null}
-
-              {/* What to record: the whole song, a section, from a bar. */}
-              {multitrack ? (
-                <div className="flex flex-col gap-2" data-testid="recorder-what">
-                  <Tabs value={what} onValueChange={(value) => setWhat(value as What)}>
-                    <TabsList className="w-full" aria-label={t("recorder.screen.what")}>
-                      <TabsTrigger value="song" disabled={busy || takes.length > 0} data-testid="recorder-what-song">
-                        {t("recorder.screen.wholeSong")}
-                      </TabsTrigger>
-                      <TabsTrigger value="section" disabled={busy || takes.length > 0} data-testid="recorder-what-section">
-                        {t("recorder.screen.section")}
-                      </TabsTrigger>
-                      <TabsTrigger value="bar" disabled={busy || takes.length > 0 || !beat} data-testid="recorder-what-bar">
-                        {t("recorder.fromBar")}
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                  {what === "section" ? (
-                    cues.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5" data-testid="recorder-sections">
-                        {cues.map((item, index) => {
-                          const section = cueSections.find((candidate) => candidate.id === item.sectionId);
-                          return (
-                            <Button
-                              key={`${item.sectionId}-${item.at}`}
-                              type="button"
-                              size="sm"
-                              variant={index === cueIndex ? "default" : "outline"}
-                              className="h-8 rounded-full"
-                              disabled={busy || takes.length > 0}
-                              aria-pressed={index === cueIndex}
-                              onClick={() => setCueIndex(index)}
-                              data-testid="recorder-section"
-                            >
-                              {section
-                                ? cueNames.long(section)
-                                : t("recorder.screen.sectionN", {
-                                    n: index + 1,
-                                  })}
-                              <span className="text-xs opacity-70 tabular-nums">{formatDuration(item.at)}</span>
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">{t("recorder.screen.noSections")}</p>
-                    )
-                  ) : what === "bar" ? (
-                    <label className="flex items-center gap-2 text-sm">
-                      <span className="shrink-0">{t("recorder.fromBar")}</span>
-                      <Input type="number" min={1} step={1} value={fromBar} disabled={busy || takes.length > 0} className="w-20" onChange={(event) => setFromBar(event.target.value)} data-testid="recorder-from-bar" />
-                      <span className="text-xs text-muted-foreground">
-                        {bar > 1
-                          ? t("recorder.fromBarAt", {
-                              time: formatDuration(range.from),
-                            })
-                          : t("recorder.fromStart")}
-                      </span>
-                    </label>
-                  ) : null}
-                  <p className="text-xs text-muted-foreground" data-testid="recorder-range">
-                    {range.from > 0 || range.to !== null
-                      ? t(range.to !== null ? "recorder.screen.rangeTo" : "recorder.screen.rangeFrom", {
-                          from: formatDuration(range.from),
-                          to: formatDuration(range.to ?? 0),
-                        })
-                      : t("recorder.screen.rangeSong")}
-                    {sectionCount > 0 ? ` · ${t("recorder.sectionsCount", { count: sectionCount })}` : ""}
-                  </p>
-                </div>
-              ) : null}
-
-              {/* What's heard while recording. */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                {opened && opened.kind === "own" && opened.parts.length > 0 ? (
-                  <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <legend className="mb-1 text-xs text-muted-foreground">{t("recorder.hear")}</legend>
-                    {opened.parts.map((file) => (
-                      <label key={file.id} className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={heard.has(file.id)}
-                          disabled={busy}
-                          onChange={(event) => {
-                            const next = new Set(heard);
-                            if (event.target.checked) next.add(file.id);
-                            else next.delete(file.id);
-                            setHeard(next);
-                          }}
-                        />
-                        {file.stemPart ? partLabel(file) : file.filename}
-                      </label>
-                    ))}
-                  </fieldset>
-                ) : null}
-              </div>
-
-              {/* Ready to record: the microphone's level, the delay taken off, the headphones. */}
-              <div className="flex flex-col gap-2 rounded-md border p-3" data-testid="recorder-ready">
-                {phase === "ready" || phase === "recording" ? <InputLevel recorder={opened?.recorder ?? null} /> : null}
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <Headphones className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  {t("recorder.headphones")}
-                </p>
-                {bluetooth ? (
-                  <p className="flex items-start gap-2 text-xs text-warning" data-testid="recorder-bluetooth">
-                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                    {t("recorder.bluetooth")}
-                  </p>
-                ) : null}
-                {roundTrip ? (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="recorder-latency">
-                    <span className="w-full">{t(roundTrip.measured ? "recorder.delayMeasured" : "recorder.delayEstimated", { ms: Math.round(roundTrip.seconds * 1000) })}</span>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0 text-xs"
-                      disabled={busy || takes.length > 0}
-                      onClick={() => void calibrate("claps")}
-                      data-testid="recorder-clap"
-                    >
-                      <Hand />
-                      {t("recorder.clapAlong")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0 text-xs"
-                      disabled={busy || takes.length > 0}
-                      onClick={() => void calibrate("loopback")}
-                      data-testid="recorder-calibrate"
-                    >
-                      {calibrating === "loopback" ? t("recorder.measuring") : t("recorder.measure")}
-                    </Button>
-                    {calibrating === "claps" ? (
-                      <span className="w-full font-medium text-foreground" role="status">
-                        {clapBeat < 2 ? t("recorder.clapGetReady") : t("recorder.clapNow", { count: clapBeat - 1 })}
-                      </span>
-                    ) : null}
-                    {calibrationFailed ? <span className="w-full text-destructive">{t(calibrationFailed === "claps" ? "recorder.clapFailed" : "recorder.measureFailed")}</span> : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {/* The takes so far: listen to each, pick the best, line it up. */}
-          {takes.length > 0 ? (
-            <div className="flex flex-col gap-2" data-testid="recorder-takes">
-              <p className="text-sm font-medium">{t("recorder.screen.takes")}</p>
-              <ul className="flex flex-col divide-y rounded-md border" role="radiogroup" aria-label={t("recorder.screen.takes")}>
-                {takes.map((item) => {
-                  const seconds = Math.max(0, item.take.captured.length / item.take.sampleRate - range.lead - 0.2);
-                  const isPicked = item.number === picked && !item.silent;
-                  return (
-                    <li key={item.number} className={cn("flex flex-col gap-2 p-2", isPicked && "bg-muted/50")} data-testid="recorder-take" data-picked={isPicked ? "true" : "false"}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => void listen(item)} disabled={busy || item.silent} data-testid="recorder-preview">
-                          {listening === item.number ? <Square /> : <Play />}
-                          {listening === item.number ? t("recorder.stopPreview") : t("recorder.preview")}
-                        </Button>
-                        <span className="text-sm font-medium">{t("recorder.screen.takeN", { n: item.number })}</span>
-                        <span className="text-xs text-muted-foreground">{[item.range, formatDuration(seconds), item.silent ? t("recorder.screen.silentTake") : null].filter(Boolean).join(" · ")}</span>
-                        <span className="flex-1" />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isPicked ? "default" : "ghost"}
-                          role="radio"
-                          aria-checked={isPicked}
-                          disabled={busy || item.silent}
-                          onClick={() => setPicked(item.number)}
-                          data-testid="recorder-pick"
-                        >
-                          <Check />
-                          {isPicked ? t("recorder.screen.picked") : t("recorder.screen.pick")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="size-8"
-                          disabled={busy}
-                          onClick={() => void remove(item.number)}
-                          aria-label={t("recorder.screen.deleteTake", {
-                            n: item.number,
-                          })}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </div>
-                      {isPicked && more ? (
-                        <label className="flex items-center gap-2 text-xs">
-                          <span className="shrink-0">{t("recorder.nudge")}</span>
-                          <input
-                            type="range"
-                            min={-150}
-                            max={150}
-                            step={1}
-                            value={item.nudge}
-                            className="min-w-0 flex-1 accent-primary"
-                            disabled={busy}
-                            onChange={(event) => nudge(item.number, Number(event.target.value))}
-                            aria-label={t("recorder.nudge")}
-                            data-testid="recorder-nudge"
-                          />
-                          <span className="w-16 shrink-0 text-right tabular-nums">
-                            {t("recorder.nudgeMs", {
-                              ms: item.nudge > 0 ? `+${item.nudge}` : item.nudge,
-                            })}
-                          </span>
-                        </label>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-              {more ? <p className="text-xs text-muted-foreground">{t("recorder.screen.takesHint")}</p> : null}
-            </div>
-          ) : null}
-          {sectionCount > 0 && takes.length === 0 ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="recorder-sections-kept">
-              <Button type="button" variant="outline" size="sm" onClick={() => void listen(null)} disabled={busy}>
-                {listening === "rest" ? <Square /> : <Play />}
-                {listening === "rest" ? t("recorder.stopPreview") : t("recorder.preview")}
-              </Button>
-              <span>{t("recorder.sectionsCount", { count: sectionCount })}</span>
-              <span className="text-xs text-muted-foreground">{t("recorder.screen.sectionsKeptHint")}</span>
-            </div>
-          ) : null}
-
-          {more ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={level} disabled={phase === "saving"} onChange={(event) => setLevel(event.target.checked)} data-testid="recorder-level" />
-                {t("recorder.level")}
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={noise} disabled={phase === "saving"} onChange={(event) => setNoise(event.target.checked)} data-testid="recorder-noise" />
-                {t("recorder.noise")}
-              </label>
-              {isVoice ? (
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={voiceCleanUp} disabled={phase === "saving"} onChange={(event) => setVoiceCleanUp(event.target.checked)} data-testid="recorder-voice" />
-                  {t("recorder.voiceCleanUp")}
-                </label>
-              ) : null}
-            </div>
-          ) : null}
-          {routeChanged && roundTrip ? (
-          <p className="flex items-start gap-2 text-sm text-warning" role="status" data-testid="recorder-route-changed">
-            <Headphones className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {t(roundTrip.measured ? "recorder.screen.routeMeasured" : "recorder.screen.routeNotMeasured", { name: routeChanged, ms: Math.round(roundTrip.seconds * 1000) })}
-          </p>
+              }
+            />
+            {multitrack ? (
+              <p className="text-xs text-muted-foreground" data-testid="recorder-beat">
+                {[first?.recordingKey ?? (songKey || null), beat ? `${beat.tempo} BPM` : t("recorder.noTempo"), signature].filter(Boolean).join(" · ")}
+                {onPlayer ? ` · ${t("recorder.screen.overPlayer")}` : ""}
+              </p>
+            ) : null}
+            {multitrack ? (
+              <WhatToRecord
+                extent={what}
+                cues={cues}
+                cueSections={cueSections}
+                cueIndex={cueIndex}
+                fromBar={fromBar}
+                bar={bar}
+                range={range}
+                sectionCount={sectionCount}
+                locked={busy || takes.length > 0}
+                hasBeat={!!beat}
+                onExtent={setWhat}
+                onCue={setCueIndex}
+                onFromBar={setFromBar}
+              />
+            ) : null}
+            <HeardParts opened={opened} heard={heard} disabled={busy} onHeard={setHeard} />
+            <ReadyBox
+              phase={phase}
+              opened={opened}
+              bluetooth={bluetooth}
+              roundTrip={roundTrip}
+              calibrating={calibrating}
+              clapBeat={clapBeat}
+              calibrationFailed={calibrationFailed}
+              calibrationLocked={busy || takes.length > 0}
+              onCalibrate={(method) => void calibrate(method)}
+            />
+          </div>
         ) : null}
-        {interrupted && phase !== "recording" ? (
-            <p className="flex items-start gap-2 text-sm text-warning" role="alert" data-testid="recorder-interrupted">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {t(interrupted === "device" ? "recorder.interruptedDevice" : "recorder.interruptedSuspended")}
-            </p>
-          ) : null}
-          {phase === "waiting" ? (
-            <Alert variant="warning" data-testid="recorder-waiting">
-              <CloudOff aria-hidden />
-              <AlertTitle className="font-normal">{t("recorder.keptOnDevice")}</AlertTitle>
-            </Alert>
-          ) : null}
-          {error ? (
-            <FieldError>
-              {error}
-            </FieldError>
-          ) : null}
-          {micRefused ? (
-            <Button type="button" variant="outline" className="self-start" onClick={() => open()} data-testid="recorder-allow">
-              <Mic />
-              {t("recorder.allowMicrophone")}
-            </Button>
-          ) : null}
-          {confirmClose ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm" role="alert" data-testid="recorder-confirm-close">
-              <span className="flex-1">{t("recorder.screen.closeDiscards")}</span>
-              <Button type="button" size="sm" variant="destructive" onClick={onClose} data-testid="recorder-discard-close">
-                {t("recorder.screen.discardAndClose")}
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setConfirmClose(false)}>
-                {t("recorder.screen.keepRecording")}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        <div className={cn("flex flex-row flex-wrap items-center justify-end gap-2 border-t bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]", inline && "rounded-b-lg bg-background px-3 pb-3", phase === "recording" && "flex-nowrap max-sm:pt-2")}>
-          {phase === "waiting" ? (
-            <Button type="button" onClick={onClose} data-testid="recorder-close">
-              {t("recorder.close")}
-            </Button>
-          ) : phase === "recording" ? (
-            // The slim bar (issue #501): where the take is, the part, the level, the click, following, and Stop.
-            <>
-              <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-destructive tabular-nums" role="status" data-testid="recorder-status">
-                <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
-                {counting
-                  ? beatsLeft
-                    ? t("recorder.screen.countInBeats", { count: beatsLeft })
-                    : t("recorder.countIn")
-                  : t("recorder.recordingAt", {
-                      time: formatDuration(Math.max(0, position)),
-                    })}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:hidden">{summary}</span>
-              <span className="hidden flex-1 sm:block" />
-              <LevelLine recorder={opened?.recorder ?? null} compact />
-              {clickToggle}
-              {followToggle}
-              <Button type="button" variant="destructive" onClick={() => void stop()} data-testid="recorder-stop">
-                <Square />
-                {t("recorder.stop")}
-              </Button>
-            </>
-          ) : (
-            <>
-              {chosen && multitrack && (what === "section" || what === "bar" || sectionCount > 0) ? (
-                <Button type="button" variant="outline" onClick={keepSection} disabled={busy} data-testid="recorder-add-section">
-                  <ListPlus />
-                  {t("recorder.screen.keepSectionNext")}
-                </Button>
-              ) : null}
-              {chosen || sectionCount > 0 ? (
-                <Button type="button" variant="outline" onClick={() => void keep()} disabled={busy} data-testid="recorder-keep">
-                  {phase === "saving" ? <Spinner /> : null}
-                  {phase === "saving" ? t("recorder.saving") : chosen ? t("recorder.screen.keepTake", { n: chosen.number }) : t("recorder.keep")}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="destructive"
-                size="lg"
-                onClick={() => void start()}
-                disabled={phase !== "ready" || !valid || calibrating !== null}
-                data-testid={takes.length > 0 ? "recorder-again" : "recorder-start"}
-              >
-                {phase === "opening" && !error ? <Spinner /> : takes.length > 0 ? <RotateCcw /> : <Circle className="fill-current" />}
-                {takes.length > 0 ? t("recorder.again") : t("recorder.record")}
-              </Button>
-            </>
-          )}
-        </div>
+        {takes.length > 0 ? (
+          <TakeList
+            takes={takes}
+            picked={picked}
+            listening={listening}
+            lead={range.lead}
+            busy={busy}
+            more={more}
+            onListen={(item) => void listen(item)}
+            onPick={setPicked}
+            onRemove={(number) => void remove(number)}
+            onNudge={nudge}
+          />
+        ) : null}
+        {sectionCount > 0 && takes.length === 0 ? <SectionsKept count={sectionCount} listening={listening === "rest"} busy={busy} onListen={() => void listen(null)} /> : null}
+        {more ? (
+          <ProcessingOptions
+            level={level}
+            noise={noise}
+            voiceCleanUp={voiceCleanUp}
+            isVoice={isVoice}
+            disabled={phase === "saving"}
+            onLevel={setLevel}
+            onNoise={setNoise}
+            onVoiceCleanUp={setVoiceCleanUp}
+          />
+        ) : null}
+        <RecorderNotices
+          phase={phase}
+          routeChanged={routeChanged}
+          roundTrip={roundTrip}
+          interrupted={interrupted}
+          error={error}
+          micRefused={micRefused}
+          confirmClose={confirmClose}
+          onAllowMicrophone={() => open()}
+          onDiscard={onClose}
+          onKeepRecording={() => setConfirmClose(false)}
+        />
+      </div>
+      <div className={cn("flex flex-row flex-wrap items-center justify-end gap-2 border-t bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]", inline && "rounded-b-lg bg-background px-3 pb-3", recordingNow && "flex-nowrap max-sm:pt-2")}>
+        {phase === "waiting" ? (
+          <Button type="button" onClick={onClose} data-testid="recorder-close">
+            {t("recorder.close")}
+          </Button>
+        ) : recordingNow ? (
+          <RecordingBar counting={counting} beatsLeft={beatsLeft} position={position} summary={summary} opened={opened} toggles={toggles} onStop={() => void stop()} />
+        ) : (
+          <ReadyActions
+            phase={phase}
+            error={error}
+            chosen={chosen}
+            canKeepSection={!!chosen && !!multitrack && (what === "section" || what === "bar" || sectionCount > 0)}
+            sectionCount={sectionCount}
+            takeCount={takes.length}
+            canRecord={phase === "ready" && valid && calibrating === null}
+            busy={busy}
+            onKeepSection={keepSection}
+            onKeep={() => void keep()}
+            onRecord={() => void start()}
+          />
+        )}
+      </div>
     </Shell>
   );
 }
+
 
 /** A drawer from the bottom, not modal; or, in the player, a part of it. */
 function Shell({ inline, onDismiss, label, children, ...data }: { inline: boolean; onDismiss: () => void; label: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
@@ -1189,8 +793,4 @@ function Shell({ inline, onDismiss, label, children, ...data }: { inline: boolea
       </DrawerContent>
     </Drawer>
   );
-}
-
-function Title({ inline, children }: { inline: boolean; children: ReactNode }) {
-  return inline ? <p className="min-w-0 flex-1 truncate text-sm font-semibold">{children}</p> : <DrawerTitle className="min-w-0 flex-1 truncate">{children}</DrawerTitle>;
 }

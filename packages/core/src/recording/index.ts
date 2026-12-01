@@ -225,3 +225,33 @@ export function clapDelayFrom(captured: Float32Array, options: { sampleRate: num
   delays.sort((a, b) => a - b);
   return round(Math.max(0, delays[Math.floor(delays.length / 2)]!));
 }
+
+/** What a take records (issue #365): the whole song, one of its sections (from the cue points), or from a bar on. */
+export type TakeExtent = "song" | "section" | "bar";
+
+/**
+ * The time a take covers (s, from the multitrack's 0:00): from, up to
+ * (null: to where it's stopped), and the lead heard before it - into a new
+ * multitrack, the whole of it after the plan's count-in; a section, from its
+ * cue to the next one's, a bar of the music before it; from a bar, punched
+ * in there (punchInAt); else the song from its first beat. `named` says
+ * which range has a name of its own: a section's, or a bar past the first.
+ */
+export function takeRange(options: {
+  intoMultitrack: boolean;
+  extent: TakeExtent;
+  /** The section's cue, and where the next one starts (null: the last). */
+  cue: { at: number } | undefined;
+  nextCueAt: number | null;
+  beat: { tempo: number; beatsPerBar: number; firstBeat: number } | null;
+  fromBar: number;
+  /** A new multitrack's count-in (recordingPlan's lead). */
+  planLead: number;
+  barLength: number;
+}): { from: number; to: number | null; lead: number; named: "section" | "bar" | null } {
+  const { cue, beat } = options;
+  if (!options.intoMultitrack) return { from: 0, to: null, lead: options.planLead, named: null };
+  if (options.extent === "section" && cue) return { from: cue.at, to: options.nextCueAt, lead: cue.at > 0 ? options.barLength : 0, named: "section" };
+  if (options.extent === "bar" && beat) return { ...punchInAt({ ...beat, fromBar: options.fromBar }), to: null, named: options.fromBar > 1 ? "bar" : null };
+  return { from: 0, to: null, lead: beat ? punchInAt({ ...beat, fromBar: 1 }).lead : 0, named: null };
+}
