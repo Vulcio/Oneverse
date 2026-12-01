@@ -139,7 +139,12 @@ Something a team or an organisation holds on a date: a service, a rehearsal, a m
 _Avoid_: service (as a term), occurrence
 
 **Event date**:
-One occurrence of an event, with its answers, its line-up and maybe its set - one set for all the teams the event needs.
+One occurrence of an event, with its answers, its line-up and maybe its set - one set for all the teams the event needs. In the app, where an event repeats, an occurrence is "this event" and the whole is "all events" ("Edit this event", "Edit all events"), as in common calendars (issue #611); the code keeps `TeamEvent` and `TeamEventDate`.
+_Avoid_: series (for a repeating event: a series is a theme, below)
+
+**Series**:
+A theme some events share - a sermon series, Advent, a summer camp - with its own page listing them; an organisation's or a team's. An event is in one series or none (issue #612).
+_Avoid_: theme (light/dark, screens), category, series (for a repeating event)
 
 **Editing team**:
 A team of an event whose admins and people on a date's line-up edit that date's set; the event's other teams view it. One date can make a viewing team an editing team.

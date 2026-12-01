@@ -55,7 +55,7 @@ try {
     await page.getByTestId("calendar-toggle-date").click();
     await calendar().locator("[data-event-date][data-cancelled]").getByText("Cancelled").waitFor();
     await calendar().locator("[data-event-date][data-cancelled]").getByRole("button", { name: /actions$/ }).click();
-    await page.getByRole("menuitem", { name: "Restore this date" }).click();
+    await page.getByRole("menuitem", { name: "Restore this event" }).click();
     await calendar().locator("[data-cancelled]").waitFor({ state: "detached" });
   });
 

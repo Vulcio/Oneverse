@@ -88,7 +88,7 @@ try {
 
   await step("the admin opens the series' editor from the date's page (issue #599)", async () => {
     // Songverse sends its events to Plan's Calendar, the editor open there.
-    await page.getByTestId("event-date-edit-event").filter({ hasText: "Edit the series" }).click();
+    await page.getByTestId("event-date-edit-event").filter({ hasText: "Edit all events" }).click();
     await page.waitForURL((url) => url.href.startsWith(`${PLANIVERSE}/calendar`) && url.searchParams.get("edit") === sunday.id);
     await page.getByTestId("event-dialog").waitFor();
     check("the series' editor", (await page.getByTestId("event-dialog").locator("#event-title").inputValue()) === `Sunday ${stamp}`);
