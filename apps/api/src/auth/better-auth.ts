@@ -10,7 +10,7 @@ import { authPrisma } from "./oauth-prisma.js";
 import { getEffectiveAuthSettings, type EffectiveAuthSettings } from "./auth-settings.js";
 import { oneverseUrl, planiverseUrl, songverseUrl, webOrigins } from "../common/utils/web-apps.js";
 import { passkeyRpId, sharedCookieDomain, signInOrigins } from "./auth-domains.js";
-import { OAUTH_SCOPES, apiResource } from "./oauth-clients.js";
+import { OAUTH_SCOPES, apiResource, isAppRedirectUri } from "./oauth-clients.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
 import { CLIENT_ADDRESS_HEADER, authRateLimitStorage } from "./auth-rate-limit.js";
 import { markInvitationAccepted, passFromCookies, signupAllowed } from "../invitations/signup-gate.js";
@@ -276,6 +276,8 @@ function buildAuth(settings: EffectiveAuthSettings) {
         // An app's server refreshes for every page its people open: two at
         // once mustn't sign them out.
         refreshTokenReuseInterval: 30,
+        // The apps' own callbacks may be http: (development, a server at home).
+        allowInsecureRedirectUri: isAppRedirectUri,
       }),
     ],
   });

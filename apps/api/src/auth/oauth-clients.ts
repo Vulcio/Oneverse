@@ -40,6 +40,20 @@ export function oauthAppClients(): OAuthAppClient[] {
 }
 
 /**
+ * Whether an http: redirect address is one of the apps' own callbacks
+ * (issue #615). BetterAuth refuses http: for a web client unless told
+ * otherwise, localhost included; the apps' addresses come from the
+ * instance's own settings (WEB_URL, PLANIVERSE_URL, SCREEN_URL), which are
+ * http: in development, in the e2e suites and on a server at home. Nothing
+ * else is let through: an address with a user or password, another path, or
+ * another host is still refused.
+ */
+export function isAppRedirectUri(url: URL): boolean {
+  if (url.username || url.password) return false;
+  return oauthAppClients().some((client) => client.redirectUri === url.href);
+}
+
+/**
  * Writes the apps' clients from WEB_URL, PLANIVERSE_URL and SCREEN_URL, when the API
  * starts: an address that changed is the clients' new one at the next start.
  * A client whose app is no longer deployed is turned off, not deleted (its
