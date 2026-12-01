@@ -1,0 +1,78 @@
+import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
+import type { z } from "zod";
+import type { AddQuickSelectionSchema, AddSetlistItemSchema, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
+import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistOfflineCopy, SetlistSharing, SetlistSongRef, SetlistSongView, SetlistSummary } from "../index.js";
+import type { EndpointContext } from "./context.js";
+
+export function setsEndpoints({ request }: EndpointContext) {
+  return {
+    listSetlists: () => request<SetlistSummary[]>("/setlists"),
+    getQuickSelection: () => request<QuickSelection>("/quick-selection"),
+    addToQuickSelection: (songVersionId: string) => request<QuickSelection>(`/quick-selection/songs/${songVersionId}`, { method: "PUT" }),
+    removeFromQuickSelection: (songVersionId: string) => request<QuickSelection>(`/quick-selection/songs/${songVersionId}`, { method: "DELETE" }),
+    clearQuickSelection: () => request<QuickSelection>("/quick-selection", { method: "DELETE" }),
+    /** Its songs at the end of a set (issue #334); those added leave it unless `keep`. */
+    addQuickSelectionTo: (setlistId: string, data: z.input<typeof AddQuickSelectionSchema> = {}) =>
+      request<QuickSelectionAdded>(`/quick-selection/add-to/${setlistId}`, { method: "POST", body: JSON.stringify(data) }),
+    /** The sets the user can change, not over, that a song could go in (issue #330). */
+    setsForSong: (songVersionId: string) => request<SetForSong[]>(`/setlists/for-song/${songVersionId}`),
+    createSetlist: (data: { name?: string; eventDate?: string; teamId?: string }) =>
+      request<SetlistSummary>("/setlists", { method: "POST", body: JSON.stringify(data) }),
+    getSetlist: (setlistId: string) => request<SetlistDetail>(`/setlists/${setlistId}`),
+    /** Ask to edit a date's set one only views (issue #578): its editors are told. */
+    askToEditSetlist: (setlistId: string) => request<{ id: string; status: SetEditRequestStatus }>(`/setlists/${setlistId}/edit-requests`, { method: "POST" }),
+    /** The asks to edit it, for those who edit it. */
+    listSetlistEditRequests: (setlistId: string) => request<SetEditRequest[]>(`/setlists/${setlistId}/edit-requests`),
+    decideSetlistEditRequest: (setlistId: string, requestId: string, grant: boolean) =>
+      request<SetEditRequest>(`/setlists/${setlistId}/edit-requests/${requestId}`, { method: "PUT", body: JSON.stringify({ grant }) }),
+    /** Who can play on the date the set was made for (issue #520); 404 for a set not made for a calendar date. */
+    getSetAvailability: (setlistId: string) => request<SetAvailability>(`/setlists/${setlistId}/availability`),
+    /** `teamId` moves the set to that team, or (null) makes it the current user's personal set. */
+    updateSetlist: (setlistId: string, data: { name?: string | null; eventDate?: string | null; teamId?: string | null }) =>
+      request<SetlistDetail>(`/setlists/${setlistId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteSetlist: (setlistId: string) => request<void>(`/setlists/${setlistId}`, { method: "DELETE" }),
+    searchSetlistSongs: (setlistId: string, query: string) =>
+      request<SetlistSongRef[]>(`/setlists/${setlistId}/song-candidates?q=${encodeURIComponent(query)}`),
+    addSetlistItem: (setlistId: string, data: z.input<typeof AddSetlistItemSchema>) =>
+      request<SetlistDetail>(`/setlists/${setlistId}/items`, { method: "POST", body: JSON.stringify(data) }),
+    updateSetlistItem: (
+      setlistId: string,
+      itemId: string,
+      data: UpdateSetlistItemRequest,
+    ) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    /** The current user's own preferences for this song as the set plays it (guests too). */
+    setSetlistChartPreferences: (setlistId: string, itemId: string, preferences: Partial<ChartPreferences>) =>
+      request<ChartPreferences>(`/setlists/${setlistId}/items/${itemId}/chart-preferences`, {
+        method: "PUT",
+        body: JSON.stringify({ preferences }),
+      }),
+    /** Gives a song of the set its own arrangement for this set (a copy of the one it played, or the song's order) and plays it. */
+    createSetArrangement: (setlistId: string, itemId: string, name: string) =>
+      request<{ arrangementId: string }>(`/setlists/${setlistId}/items/${itemId}/set-arrangement`, {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      }),
+    removeSetlistItem: (setlistId: string, itemId: string) =>
+      request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}`, { method: "DELETE" }),
+    getSetlistSong: (setlistId: string, itemId: string) => request<SetlistSongView>(`/setlists/${setlistId}/items/${itemId}/song`),
+    /** A set to keep on the device; `forScreens`, as the screens may show it (the operator's console, issue #301). */
+    /** The operator's named timers and quick messages for a set (issue #358): its owner's. */
+    getOperatorPresets: (setlistId: string) => request<OperatorPresets>(`/setlists/${setlistId}/operator-presets`),
+    saveOperatorPresets: (setlistId: string, data: OperatorPresetsRequest) => request<OperatorPresets>(`/setlists/${setlistId}/operator-presets`, { method: "PUT", body: JSON.stringify(data) }),
+    getSetlistOffline: (setlistId: string, { forScreens = false } = {}) => request<SetlistOfflineCopy>(`/setlists/${setlistId}/offline${forScreens ? "?for=screens" : ""}`),
+    requestSongOwnership: (setlistId: string, itemId: string) =>
+      request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/ownership-request`, { method: "POST" }),
+    getSetlistSharing: (setlistId: string) => request<SetlistSharing>(`/setlists/${setlistId}/sharing`),
+    /** Turns the share link on, or replaces it (the old one stops working). */
+    resetSetlistShareLink: (setlistId: string) => request<SetlistSharing>(`/setlists/${setlistId}/share-link`, { method: "POST" }),
+    removeSetlistShareLink: (setlistId: string) => request<SetlistSharing>(`/setlists/${setlistId}/share-link`, { method: "DELETE" }),
+    removeSetlistGuest: (setlistId: string, userId: string) =>
+      request<SetlistSharing>(`/setlists/${setlistId}/guests/${userId}`, { method: "DELETE" }),
+    leaveSetlist: (setlistId: string) => request<void>(`/setlists/${setlistId}/leave`, { method: "POST" }),
+    getSetInvite: (token: string) => request<SetInvitePreview>(`/set-invites/${encodeURIComponent(token)}`),
+    joinSetInvite: (token: string) =>
+      request<{ setlistId: string }>(`/set-invites/${encodeURIComponent(token)}/join`, { method: "POST" }),
+    reorderSetlistItems: (setlistId: string, itemIds: string[]) =>
+      request<SetlistDetail>(`/setlists/${setlistId}/items/order`, { method: "PUT", body: JSON.stringify({ itemIds }) }),
+  };
+}

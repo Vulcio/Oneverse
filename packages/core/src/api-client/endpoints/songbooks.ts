@@ -1,0 +1,122 @@
+import type { BulkUploadFileMatch } from "../../bulk-upload-matching/index.js";
+import type { SongInfoField } from "../../metadata/proposals.js";
+import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
+import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookShare, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../index.js";
+import type { EndpointContext } from "./context.js";
+
+export function songbooksEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
+  return {
+    listSongbooks: () => request<SongbookSummary[]>("/songbooks"),
+    createSongbook: (data: CreateSongbookInput) =>
+      request<SongbookSummary>("/songbooks", { method: "POST", body: JSON.stringify(data) }),
+    getSongbook: (songbookId: string) => request<SongbookDetail>(`/songbooks/${songbookId}`),
+    /** Its songs as the Library lists them, with key, tempo, time signature, length and the viewer's star (issue #440). */
+    getSongbookSongs: (songbookId: string) => request<{ songs: SongbookSong[] }>(`/songbooks/${songbookId}/songs`),
+    /** Its songs with their details, to edit in place (issue #353). */
+    getSongbookSongInfo: (songbookId: string) => request<SongbookSongInfo[]>(`/songbooks/${songbookId}/song-info`),
+    /** Its songs looked up again at the providers, by the Worker (issue #353): the running one if there is. */
+    startSongInfoRefresh: (songbookId: string, data: StartSongInfoRefreshRequest = {}) =>
+      request<SongInfoRefreshView>(`/songbooks/${songbookId}/song-info/refreshes`, { method: "POST", body: JSON.stringify(data) }),
+    /** The latest refresh, or null. */
+    latestSongInfoRefresh: (songbookId: string) => request<{ refresh: SongInfoRefreshView | null }>(`/songbooks/${songbookId}/song-info/refreshes/latest`),
+    getSongInfoRefresh: (songbookId: string, refreshId: string) => request<SongInfoRefreshView>(`/songbooks/${songbookId}/song-info/refreshes/${refreshId}`),
+    applySongInfoRefresh: (songbookId: string, refreshId: string, data: ApplySongInfoRefreshRequest) =>
+      request<{ applied: { songVersionId: string; fields: SongInfoField[] }[]; refused: string[] }>(`/songbooks/${songbookId}/song-info/refreshes/${refreshId}/apply`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    updateSongbook: (songbookId: string, data: UpdateSongbookInput) =>
+      request<SongbookSummary>(`/songbooks/${songbookId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    deleteSongbook: (songbookId: string) => request<void>(`/songbooks/${songbookId}`, { method: "DELETE" }),
+    importSongbookFromCatalog: (data: ImportSongbookFromCatalogInput) =>
+      request<SongbookSummary>("/songbooks/import-from-catalog", { method: "POST", body: JSON.stringify(data) }),
+    getSongbookCatalogLibrary: (catalogId: string) => request<SongbookCatalogLibrary>(`/songbooks/from-catalog/${catalogId}`),
+    materializeSongbookCatalogEntry: (songbookId: string, catalogEntryId: string) =>
+      request<SongbookEntry>(`/songbooks/${songbookId}/catalog-entries/${catalogEntryId}/materialize`, {
+        method: "POST",
+      }),
+    /** `teamAccess`: one's own personal song into a team's songbook, shared with the team or moved to it (issue #340). */
+    addSongbookEntry: (songbookId: string, songVersionId: string, entryCode?: string, teamAccess?: "share" | "move") =>
+      request<SongbookEntry>(`/songbooks/${songbookId}/entries`, {
+        method: "POST",
+        body: JSON.stringify({ songVersionId, entryCode, ...(teamAccess && { teamAccess }) }),
+      }),
+    previewBulkUpload: (songbookId: string, filenames: string[], type?: BulkUploadContentType) =>
+      request<BulkUploadFileMatch[]>(`/songbooks/${songbookId}/bulk-upload/preview`, {
+        method: "POST",
+        body: JSON.stringify({ filenames, ...(type && { type }) }),
+      }),
+    commitBulkUpload: (songbookId: string, type: BulkUploadContentType, files: File[]) => {
+      const form = new FormData();
+      form.append("type", type);
+      for (const file of files) form.append("files", file);
+      return request<BulkUploadCommitResult>(`/songbooks/${songbookId}/bulk-upload`, {
+        method: "POST",
+        body: form,
+      });
+    },
+    removeSongbookEntry: (songbookId: string, entryId: string) =>
+      request<void>(`/songbooks/${songbookId}/entries/${entryId}`, { method: "DELETE" }),
+    listSongbookCatalogs: () => request<SongbookCatalogSummary[]>("/songbook-catalogs"),
+    getSongbookCatalog: (catalogId: string) => request<SongbookCatalogDetail>(`/songbook-catalogs/${catalogId}`),
+    createSongbookCatalog: (data: CreateSongbookCatalogInput) =>
+      request<SongbookCatalogSummary>("/songbook-catalogs", { method: "POST", body: JSON.stringify(data) }),
+    updateSongbookCatalog: (catalogId: string, data: UpdateSongbookCatalogInput) =>
+      request<SongbookCatalogSummary>(`/songbook-catalogs/${catalogId}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    deleteSongbookCatalog: (catalogId: string) =>
+      request<void>(`/songbook-catalogs/${catalogId}`, { method: "DELETE" }),
+    addSongbookCatalogEntry: (catalogId: string, data: SongbookCatalogEntryInput & { entryCode: string; title: string }) =>
+      request<SongbookCatalogEntry>(`/songbook-catalogs/${catalogId}/entries`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    /** Changes only the fields given. */
+    updateSongbookCatalogEntry: (catalogId: string, entryId: string, data: SongbookCatalogEntryInput) =>
+      request<SongbookCatalogEntry>(`/songbook-catalogs/${catalogId}/entries/${entryId}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      }),
+    removeSongbookCatalogEntry: (catalogId: string, entryId: string) =>
+      request<void>(`/songbook-catalogs/${catalogId}/entries/${entryId}`, { method: "DELETE" }),
+    /** A CSV or JSON catalogue file (see docs/songbook-catalog-format.md); `dryRun` previews. */
+    importSongbookCatalogEntries: (
+      catalogId: string,
+      file: { content: string; filename?: string; mode?: "merge" | "replace"; dryRun?: boolean },
+    ) =>
+      request<SongbookCatalogImportResult>(`/songbook-catalogs/${catalogId}/entries/import`, {
+        method: "POST",
+        body: JSON.stringify(file),
+      }),
+    /** A new catalogue, details and entries, from a JSON export. */
+    createSongbookCatalogFromFile: (file: { content: string; filename?: string }) =>
+      request<{ catalog: SongbookCatalogSummary; import: SongbookCatalogImportResult }>("/songbook-catalogs/import", {
+        method: "POST",
+        body: JSON.stringify(file),
+      }),
+    exportSongbookCatalog: async (catalogId: string, format: "csv" | "json"): Promise<Blob> => {
+      const token = await getToken();
+      const headers = new Headers();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(`${baseUrl}/songbook-catalogs/${catalogId}/export?format=${format}`, { headers });
+      if (!response.ok) throw await failed(response);
+      return response.blob();
+    },
+    /** Entries by number (issue #213): exactly it, then starting with it, then containing it; `more` for Show more. */
+    /** Songbook entries by reference ("HY 42", "42"); `addableTo` a set's id, for the songs that can go in it (issue #328). */
+    searchSongbookEntries: (q: string, more = false, addableTo?: string) =>
+      request<SongbookEntryHit[]>(`/songbook-entries?q=${encodeURIComponent(q)}${more ? "&more=true" : ""}${addableTo ? `&addableTo=${encodeURIComponent(addableTo)}` : ""}`),
+    getSongbookShares: (songbookId: string) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares`),
+    shareSongbook: (songbookId: string, to: { userId: string } | { teamId: string }, canEdit: boolean) =>
+      request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${"userId" in to ? `users/${to.userId}` : `teams/${to.teamId}`}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
+    unshareSongbook: (songbookId: string, to: { userId: string } | { teamId: string }) =>
+      request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${"userId" in to ? `users/${to.userId}` : `teams/${to.teamId}`}`, { method: "DELETE" }),
+    /** Makes a personal songbook a team's (issue #211), for one of its admins: the giver's own songs in it moved to the team, or shared with it. */
+    giveSongbookToTeam: (songbookId: string, teamId: string, songs: "move" | "share") =>
+      request<SongbookGiveResult>(`/songbooks/${songbookId}/give-to-team`, { method: "POST", body: JSON.stringify({ teamId, songs }) }),
+    /** Takes a songbook shared with you out of your songbooks. */
+    leaveSharedSongbook: (songbookId: string) => request<void>(`/songbooks/${songbookId}/shares/users/me`, { method: "DELETE" }),
+  };
+}
