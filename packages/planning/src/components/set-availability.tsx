@@ -1,10 +1,11 @@
 import { ApiError, partKey, type AvailabilityAnswer, type CustomInstrument, type EventPart, type MemberEventAnswer, type SetAvailability } from "@oneverse/core";
-import { CalendarDays, Music, Pencil, Plane } from "lucide-react";
+import { CalendarDays, Music, Pencil, Plane, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { FieldError } from "@oneverse/ui/components/field";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
@@ -84,18 +85,22 @@ export function SetAvailabilityCard({ setlistId, refreshKey }: { setlistId: stri
       <CardContent className="flex flex-col gap-4">
         {leading.length > 0 ? (
           <div className="flex flex-col gap-1.5 text-sm">
-            {leading.map(({ key, on, volunteers, asked }) => (
-              <div key={key} className="flex flex-col gap-0.5" data-leading={key}>
-                {on.length > 0 ? (
-                  <span>{t("teamCalendar.leadingPart", { part: labelOf(key), names: on.join(", ") })}</span>
-                ) : asked ? (
-                  <span className="text-warning">{t("teamCalendar.leadingPartNone", { part: labelOf(key) })}</span>
-                ) : (
-                  <span>{labelOf(key)}</span>
-                )}
-                {on.length === 0 && volunteers.length > 0 ? <span className="text-xs text-muted-foreground">{t("teamCalendar.leadingPartWished", { names: volunteers.join(", ") })}</span> : null}
-              </div>
-            ))}
+            {leading.map(({ key, on, volunteers, asked }) =>
+              data.canPlace ? (
+                <ChooseLeader key={key} data={data} partKey={key} label={labelOf(key)} onChanged={() => setReload((n) => n + 1)} />
+              ) : (
+                <div key={key} className="flex flex-col gap-0.5" data-leading={key}>
+                  {on.length > 0 ? (
+                    <span>{t("teamCalendar.leadingPart", { part: labelOf(key), names: on.join(", ") })}</span>
+                  ) : asked ? (
+                    <span className="text-warning">{t("teamCalendar.leadingPartNone", { part: labelOf(key) })}</span>
+                  ) : (
+                    <span>{labelOf(key)}</span>
+                  )}
+                  {on.length === 0 && volunteers.length > 0 ? <span className="text-xs text-muted-foreground">{t("teamCalendar.leadingPartWished", { names: volunteers.join(", ") })}</span> : null}
+                </div>
+              ),
+            )}
           </div>
         ) : null}
         {/* The instruments the date asks for (issue #549): its music lead asks, the music team signs up. */}
@@ -146,6 +151,91 @@ export function SetAvailabilityCard({ setlistId, refreshKey }: { setlistId: stri
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+const ANSWER_ORDER: Group[] = ["AVAILABLE", "IF_NEEDED", "NONE", "UNAVAILABLE"];
+
+/**
+ * A leading place of the set's date, for the team's admins (issue #627): who's
+ * on it, to take off, and someone to put there - those who'd like to lead
+ * first, then the members by their answer. They're asked, as from the
+ * calendar's line-up.
+ */
+function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvailability; partKey: string; label: string; onChanged: () => void }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const places = data.lineup.filter((place) => place.partKey === key && place.status !== "DECLINED");
+  const count = data.parts.find((part) => partKey(part) === key)?.count ?? 0;
+  // Not those who declined it either: they're on it already.
+  const on = new Set(data.lineup.filter((place) => place.partKey === key).map((place) => place.userId));
+  const order = (member: MemberEventAnswer) => ANSWER_ORDER.indexOf(groupOf(member));
+  const candidates = data.members.filter((member) => !on.has(member.userId)).sort((a, b) => order(a) - order(b) || a.displayName.localeCompare(b.displayName));
+  const wished = candidates.filter((member) => groupOf(member) !== "UNAVAILABLE" && member.wishes?.includes(key));
+  const others = candidates.filter((member) => !wished.includes(member));
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const option = (member: MemberEventAnswer) => (
+    <option key={member.userId} value={member.userId}>
+      {member.displayName} · {member.away ? t("teamCalendar.away") : answerLabel(member.answer, t)}
+    </option>
+  );
+
+  return (
+    <div className="flex flex-col gap-1" data-leading={key}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={cn("font-medium", places.length === 0 && count > 0 && "text-warning")}>{label}</span>
+        {places.length === 0 ? <span className="text-xs text-muted-foreground">{t("teamCalendar.lineupNobody")}</span> : null}
+        {places.map((place) => (
+          <span key={place.id ?? place.userId} className="flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-xs" data-leader={place.userId}>
+            {place.displayName}
+            {place.status === "PENDING" ? <span className="text-muted-foreground">· {t("teamCalendar.lineupPending")}</span> : null}
+            {place.id ? (
+              <button
+                type="button"
+                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                disabled={busy}
+                aria-label={t("teamCalendar.lineupRemove", { name: place.displayName, part: label })}
+                onClick={() => void run(() => api.unassignTeamEventPart(data.teamId, data.eventId, data.date, place.id!))}
+                data-testid="set-leader-remove"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            ) : null}
+          </span>
+        ))}
+        {places.length < count && candidates.length > 0 ? (
+          <NativeSelect
+            value=""
+            disabled={busy}
+            aria-label={`${label} - ${t("teamCalendar.chooseLeader")}`}
+            className="h-7 max-w-xs text-xs"
+            onChange={(event) => {
+              const userId = event.target.value;
+              if (userId) void run(() => api.assignTeamEventPart(data.teamId, data.eventId, data.date, { userId, part: key }));
+            }}
+            data-testid="set-leader-choose"
+          >
+            <option value="">{t("teamCalendar.chooseLeader")}</option>
+            {wished.length > 0 ? <optgroup label={t("teamCalendar.wouldLikeToLead")}>{wished.map(option)}</optgroup> : null}
+            {wished.length > 0 && others.length > 0 ? <optgroup label={t("teamCalendar.candidatesOthers")}>{others.map(option)}</optgroup> : others.map(option)}
+          </NativeSelect>
+        ) : null}
+      </div>
+      {error ? <FieldError>{error}</FieldError> : null}
+    </div>
   );
 }
 

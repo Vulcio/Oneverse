@@ -2,9 +2,10 @@
 // Available picks the parts they'd like to play; the admin opening the
 // date's set sees the answers grouped (Available, If needed, Not
 // available, No reply) with each person's wishes, and who leads the team
-// that date (issue #605), who edits the set there too.
+// that date (issue #605), who edits the set there too. The admin chooses
+// that leader right there (issue #627), and can take them off.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { WEB, api, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -60,17 +61,30 @@ try {
     await card.locator(`[data-group="IF_NEEDED"] [data-member="${admin.id}"]`).waitFor();
     await card.locator(`[data-group="UNAVAILABLE"] [data-member="${away.id}"]`).getByText("Away that weekend").waitFor();
     await card.locator('[data-group="NONE"]').getByText("Zoe Keys").waitFor();
-    await card.locator('[data-leading="LEAD"]').getByText(`Who plays ${stamp}: nobody on the line-up yet`).waitFor();
+    await card.locator('[data-leading="LEAD"]').getByText(`Who plays ${stamp} · leads`).waitFor();
+    await card.locator('[data-leading="LEAD"]').getByText("No one yet").waitFor();
     if (shots) await card.screenshot({ path: `${shots}/set-who-can-play.png` });
   });
 
+  await step("the admin chooses the date's leader on the set's page, takes them off, and chooses again", async () => {
+    const lead = page.getByTestId("set-availability").locator('[data-leading="LEAD"]');
+    await lead.getByTestId("set-leader-choose").selectOption(leader.id);
+    await lead.locator(`[data-leader="${leader.id}"]`).getByText("Asked").waitFor();
+    await lead.getByTestId("set-leader-choose").waitFor({ state: "detached" });
+    await lead.locator(`[data-leader="${leader.id}"]`).getByTestId("set-leader-remove").click();
+    await lead.locator(`[data-leader="${leader.id}"]`).waitFor({ state: "detached" });
+    await lead.getByTestId("set-leader-choose").selectOption(leader.id);
+    await lead.locator(`[data-leader="${leader.id}"]`).waitFor();
+    const seen = await api(admin, "GET", `/setlists/${setlistId}/availability`);
+    check("Ana is asked to lead, once", seen.lineup.filter((one) => one.partKey === "LEAD" && one.status !== "DECLINED").map((one) => one.userId).join() === leader.id, JSON.stringify(seen.lineup));
+  });
+
   await step("the date's leader edits the set, without deleting it", async () => {
-    await api(leader, "POST", "/users/me/open-places", { teamId: team.id, eventId: event.id, date, part: "LEAD" });
     await page.context().clearCookies();
     await signIn(page, leader);
     await page.goto(`${WEB}/sets/${setlistId}`);
     const card = page.getByTestId("set-availability");
-    await card.locator('[data-leading="LEAD"]').getByText(`Who plays ${stamp}: Ana Leader`).waitFor();
+    await card.locator('[data-leading="LEAD"]').getByText(`Who plays ${stamp} · leads: Ana Leader`).waitFor();
     await page.getByText("Add songs").first().waitFor();
     if (await page.getByRole("button", { name: "Delete set" }).count()) throw new Error("the date's leader can delete the set");
     if (shots) await page.screenshot({ path: `${shots}/leader-set-page.png` });

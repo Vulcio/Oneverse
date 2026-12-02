@@ -19,7 +19,11 @@ export function usePartLabel(customInstruments: readonly CustomInstrument[], gro
   const name = (part: EventPart) => {
     if (!part.part) return part.name ?? "";
     // A team's leading place (issue #605): named after the team where it's known.
-    if (part.part === LEAD) return [...(teams ?? []), ...(groups ?? [])].find((group) => group.id === part.openTo?.[0])?.name ?? t("eventTeams.leading");
+    // "Worship · leads" (issue #627), so it reads as the leader's place.
+    if (part.part === LEAD) {
+      const team = [...(teams ?? []), ...(groups ?? [])].find((group) => group.id === part.openTo?.[0])?.name;
+      return team ? t("eventTeams.leadsPlace", { team }) : t("eventTeams.leading");
+    }
     // Host and Speaker (issues #520, #523) are named with the roles; an event's role by its high-level name (issue #549: Music).
     if (isEventOnlyPart(part.part) || (TECH_ROLES as readonly string[]).includes(part.part)) return i18n.exists(`roles.eventRole.${part.part}`) ? t(`roles.eventRole.${part.part}`) : t(`roles.techRole.${part.part}`);
     return instrumentLabel(part.part);
