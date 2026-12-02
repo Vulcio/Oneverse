@@ -21,7 +21,7 @@ const team = await api(musician, "POST", "/teams", { name: `Switch band ${stamp}
 const set = await api(musician, "POST", "/setlists", { name: `Switch set ${stamp}` });
 // An organisation's group that only plans: the planner's and the desk's.
 const org = await api(admin, "POST", "/organizations", { name: `Switch church ${stamp}` });
-const kids = await api(admin, "POST", `/organizations/${org.id}/groups`, { name: `Switch kids ${stamp}` });
+const kids = await api(admin, "POST", `/organizations/${org.id}/groups`, { adminUserId: admin.id, name: `Switch kids ${stamp}` });
 for (const [n, who] of [planner, desk].entries()) {
   sql(`insert into "OrganizationMembership" (id, "organizationId", "userId", role, "joinedAt", "updatedAt") values ('oms${n}${stamp}', '${org.id}', '${who.id}', 'MEMBER', now(), now()) on conflict do nothing`);
   sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tms${n}${stamp}', '${kids.id}', '${who.id}', 'MEMBER', now(), now())`);

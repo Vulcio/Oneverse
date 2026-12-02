@@ -6,6 +6,7 @@ import { orderInstruments, orderTechRoles, slugify, type TeamRoleValue } from "@
 import { Prisma } from "@oneverse/db";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { joinTeamOrganization } from "../organizations/organizations.service.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { destroySong } from "../song-versions/song-bin.service.js";
@@ -24,6 +25,7 @@ export class TeamsService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly access: AccessPolicyService,
   ) {}
 
   /** One's Songverse teams; with `all`, an organisation's groups that only plan too (issue #241). */
@@ -50,27 +52,52 @@ export class TeamsService {
     }));
   }
 
+  /**
+   * A team, to a member or to an admin of its organisation who runs it
+   * without being in it (issue #619: `currentUserRole` null). `canManage`:
+   * they run it; `adminCount`: its own admins - none, and its organisation's
+   * admins run it.
+   */
   async findOne(userId: string, teamId: string) {
-    const membership = await this.prisma.client.teamMembership.findUnique({
-      where: { teamId_userId: { teamId, userId } },
-      include: { team: { include: withOrganization } },
-    });
-    if (!membership) throw new NotFoundException("Team not found");
+    const [membership, team] = await Promise.all([
+      this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } }, select: { role: true } }),
+      this.prisma.client.team.findUnique({ where: { id: teamId }, include: { ...withOrganization, _count: { select: { memberships: { where: { role: "ADMIN" } } } } } }),
+    ]);
+    if (!team) throw new NotFoundException("Team not found");
+    const runsFromOrganization = (await this.access.organizationAdminTeams(userId, [teamId])).has(teamId);
+    if (!membership && !runsFromOrganization) throw new NotFoundException("Team not found");
     return {
-      id: membership.team.id,
-      name: membership.team.name,
-      slug: membership.team.slug,
-      description: membership.team.description,
-      currentUserRole: membership.role,
-      color: membership.team.color,
-      avatarUrl: membership.team.avatarUrl,
-      organization: membership.team.organization,
-      usesSongverse: membership.team.usesSongverse,
-      parentId: membership.team.parentId,
-      bible: membership.team.bible,
-      repeatWeeks: membership.team.repeatWeeks,
-      repeatLimit: membership.team.repeatLimit,
+      id: team.id,
+      name: team.name,
+      slug: team.slug,
+      description: team.description,
+      currentUserRole: membership?.role ?? null,
+      canManage: membership?.role === "ADMIN" || runsFromOrganization,
+      adminCount: team._count.memberships,
+      color: team.color,
+      avatarUrl: team.avatarUrl,
+      organization: team.organization,
+      usesSongverse: team.usesSongverse,
+      parentId: team.parentId,
+      bible: team.bible,
+      repeatWeeks: team.repeatWeeks,
+      repeatLimit: team.repeatLimit,
     };
+  }
+
+  /**
+   * Someone who runs a group from its organisation joins it (issue #619), as
+   * a member or as one of its admins; already in it, their role changes.
+   * They're in the organisation already.
+   */
+  async join(userId: string, teamId: string, role: TeamRoleValue) {
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+    if (!team?.organizationId) throw new BadRequestException(["Only an organisation's group is joined this way: a team is joined by its invite link"]);
+    await this.prisma.client.$transaction(async (tx) => {
+      await tx.teamMembership.upsert({ where: { teamId_userId: { teamId, userId } }, create: { teamId, userId, role }, update: { role } });
+      await joinTeamOrganization(tx, teamId, [userId]);
+    });
+    return this.findOne(userId, teamId);
   }
 
   async create(userId: string, dto: CreateTeamDto) {
@@ -275,7 +302,10 @@ export class TeamsService {
     await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...themeFiles.map((file) => file.storageKey)]);
   }
 
+  /** A team keeps an admin; an organisation's group needn't: its organisation's admins run it (issue #619). */
   private async assertNotLastAdmin(teamId: string, excludingUserId: string): Promise<void> {
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+    if (team?.organizationId) return;
     const otherAdmins = await this.prisma.client.teamMembership.count({
       where: { teamId, role: "ADMIN", userId: { not: excludingUserId } },
     });
@@ -352,7 +382,7 @@ export class TeamsService {
     }
     // Its admins told who joined (issue #149).
     const [admins, joiner] = await Promise.all([
-      this.prisma.client.teamMembership.findMany({ where: { teamId: link.teamId, role: "ADMIN" }, select: { userId: true } }),
+      this.access.teamAdminIds(link.teamId).then((ids) => ids.map((id) => ({ userId: id }))),
       this.prisma.client.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
     ]);
     await this.notifications.notify(

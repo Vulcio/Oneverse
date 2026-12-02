@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { TeamAdminGuard } from "../common/guards/team-admin.guard.js";
-import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
+import { TeamReaderGuard } from "../common/guards/team-reader.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { CreateGroupDto } from "./dto/create-group.dto.js";
 import { SetMemberPositionsDto } from "./dto/set-member-positions.dto.js";
@@ -29,7 +29,7 @@ export class GroupsController {
   }
 
   @Get("teams/:teamId/positions")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   positions(@Param("teamId") teamId: string) {
     return this.groups.positions(teamId);
   }
@@ -54,7 +54,7 @@ export class GroupsController {
   }
 
   @Put("teams/:teamId/members/:userId/positions")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   setMemberPositions(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("userId") userId: string, @Body() dto: SetMemberPositionsDto) {
     return this.groups.setMemberPositions(user, teamId, userId, dto.positionIds);
   }

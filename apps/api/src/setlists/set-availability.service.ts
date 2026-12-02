@@ -44,7 +44,7 @@ export class SetAvailabilityService {
         orderBy: { createdAt: "asc" },
       }),
     ]);
-    const isAdmin = user.isGlobalAdmin || (await this.policy.teamRole(user.id, teamId)) === "ADMIN";
+    const isAdmin = await this.policy.runsTeam(user, teamId);
     const asks = partList(row.asks);
     const places = lineup.map((place) => ({ userId: place.userId, displayName: place.user?.displayName ?? place.guestName ?? "", partKey: place.partKey, status: place.status }));
     return {

@@ -199,7 +199,7 @@ export function MemberPositions({
 }
 
 /** For a group's admins (issue #241): whether it uses Songverse, and the group it's under. */
-export function GroupCard({ team, organization, onChanged, onError }: { team: TeamSummary; organization: OrganizationDetail; onChanged: () => Promise<void>; onError: (message: string) => void }) {
+export function GroupCard({ team, organization, onChanged, onError }: { team: Pick<TeamSummary, "id" | "usesSongverse" | "parentId">; organization: OrganizationDetail; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [usesSongverse, setUsesSongverse] = useState(team.usesSongverse !== false);

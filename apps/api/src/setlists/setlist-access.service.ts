@@ -86,7 +86,10 @@ export class SetlistAccessService {
       this.prisma.client.setEditRequest.findMany({ where: { userId: user.id, status: "GRANTED", setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
       this.prisma.client.setlistGuest.findMany({ where: { userId: user.id, setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
     ]);
-    const teamRoles = Object.fromEntries(memberships.map((m) => [m.teamId, m.role as "ADMIN" | "MEMBER"]));
+    // An organisation's admins plan its groups' sets as their admins (issue #619), without being in them.
+    const runs = await this.policy.organizationAdminTeams(user.id, teamIds);
+    const teamRoles: Record<string, "ADMIN" | "MEMBER"> = Object.fromEntries([...runs].map((teamId) => [teamId, "ADMIN" as const]));
+    for (const m of memberships) if (!runs.has(m.teamId) || m.role === "ADMIN") teamRoles[m.teamId] = m.role as "ADMIN" | "MEMBER";
     const grants = new Set(granted.map((row) => row.setlistId));
     const guests = new Set(guestOf.map((row) => row.setlistId));
     for (const set of left) {
@@ -179,7 +182,7 @@ export class SetlistAccessService {
       if (!team) throw new NotFoundException("Team not found");
       return;
     }
-    if ((await this.policy.teamRole(user.id, teamId)) !== "ADMIN") throw new ForbiddenException("Team admin role required");
+    if (!(await this.policy.runsTeam(user, teamId))) throw new ForbiddenException("Team admin role required");
   }
 
   /** The organisation a team is part of, if any (issue #241). */

@@ -18,8 +18,8 @@ const date = plus(3);
 
 await call(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 const org = await api(planner, "POST", "/organizations", { name: `Rework church ${stamp}` });
-const sunday = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Sunday ${stamp}`, usesSongverse: true });
-const worship = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Worship ${stamp}`, usesSongverse: true });
+const sunday = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Sunday ${stamp}`, usesSongverse: true });
+const worship = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Worship ${stamp}`, usesSongverse: true });
 sql(`insert into "OrganizationMembership" (id, "organizationId", "userId", role, "joinedAt", "updatedAt") values ('omwrw${stamp}', '${org.id}', '${lead.id}', 'MEMBER', now(), now())`);
 sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmwrw${stamp}', '${worship.id}', '${lead.id}', 'MEMBER', now(), now()), ('tmwrs${stamp}', '${sunday.id}', '${lead.id}', 'MEMBER', now(), now())`);
 const event = await api(planner, "POST", `/teams/${sunday.id}/events`, { title: "Sunday service", date, startTime: "10:00", timeZone: "UTC", repeat: { everyWeeks: 1 } });

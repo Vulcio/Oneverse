@@ -4,8 +4,9 @@ import type { AuthenticatedRequest } from "../types/authenticated-request.js";
 import { stringParam } from "../utils/route-param.js";
 
 /**
- * Requires the authenticated user to be an ADMIN member of the team named by the route's
- * `:teamId` param. Global admins always pass.
+ * Requires the authenticated user to run the team named by the route's `:teamId`
+ * param: one of its admins, or an admin of its organisation (issue #619).
+ * Global admins always pass.
  */
 @Injectable()
 export class TeamAdminGuard implements CanActivate {
@@ -20,8 +21,7 @@ export class TeamAdminGuard implements CanActivate {
     if (!teamId) {
       throw new ForbiddenException("Route is missing a teamId param");
     }
-    const role = await this.access.teamRole(request.user.id, teamId);
-    if (role !== "ADMIN") {
+    if (!(await this.access.runsTeam(request.user, teamId))) {
       throw new ForbiddenException("Team admin role required");
     }
     return true;

@@ -70,7 +70,7 @@ Sur la page d'une équipe, ses administrateurs choisissent l'organisation sous *
 
 ## Équipes
 
-Les équipes d'une organisation sont tout ce qu'on y fait ensemble : l'équipe de louange, mais aussi une équipe d'accueil ou un planning de ménage. Ses administrateurs en créent une avec **Nouvelle équipe** : un **Nom**, l'équipe sous laquelle elle se place (**Sous**, ou aucune, au premier niveau), et si elle **Utilise Songverse**, puis **Créer l'équipe** - vous en êtes l'administrateur, et sa page s'ouvre.
+Les équipes d'une organisation sont tout ce qu'on y fait ensemble : l'équipe de louange, mais aussi une équipe d'accueil ou un planning de ménage. Ses administrateurs en créent une avec **Nouvelle équipe** : un **Nom**, l'équipe sous laquelle elle se place (**Sous**, ou aucune, au premier niveau), si elle **Utilise Songverse**, et son **Admin de l'équipe**, puis **Créer l'équipe** - sa page s'ouvre.
 
 - Une équipe qui **Utilise Songverse** a ses chants, ses recueils, ses versions et ses listes.
 - Une équipe qui ne l'utilise pas (par défaut pour une nouvelle équipe) ne fait que planifier : elle a son calendrier, ses membres et ses postes, et ni chants ni recueils à elle. Ses dates peuvent tout de même avoir une liste - pour les passages bibliques, diapositives et chants du catalogue qu'elles projettent - quand son événement en demande une (**Créer une liste pour chaque date**, désactivé par défaut pour une telle équipe). Ses listes s'ouvrent dans Songverse. Elle n'apparaît pas parmi vos équipes dans Songverse ; vous la trouvez sur la page de l'organisation.
@@ -80,6 +80,14 @@ Sur la page d'une équipe, ses administrateurs changent les deux sous **Équipe*
 Les administrateurs d'une équipe créent aussi des équipes en dessous : **Nouvelle sous-équipe** sur sa page, avec un **Nom** et si elle **Utilise Songverse**, puis **Créer l'équipe** - vous en êtes l'administrateur.
 
 Faire partie d'une équipe ne vous met pas dans l'équipe au-dessus : chaque équipe a ses propres membres.
+
+### Gérer une équipe sans en faire partie
+
+Les administrateurs de l'organisation ne sont pas ajoutés à une équipe qu'ils créent : ils gèrent toutes les équipes de l'organisation de l'extérieur. Son **Admin de l'équipe** est une personne déjà dans l'organisation (ajoutée et prévenue), **Inviter par e-mail…** (admin une fois l'invitation acceptée), ou **Personne pour l'instant**. Une équipe sans admin à elle l'indique sur sa page, et les administrateurs de l'organisation la gèrent jusqu'à ce que quelqu'un soit nommé.
+
+Depuis la page d'une équipe, les administrateurs de l'organisation font ce que font ses admins : son nom et son image, ses membres et leurs rôles, les invitations, les postes, les événements, les équipes du jour et les listes de ses dates. Ils ne reçoivent pas ce que reçoivent ses membres, et ne répondent pas pour ses dates. Une équipe qui utilise Songverse garde ses chants, recueils et versions pour ses membres.
+
+**Rejoindre** et **Rejoindre comme admin** les mettent dans l'équipe, pour y jouer ou la mener. Si vous êtes dans une équipe seulement parce que vous l'avez créée, sa page propose **Quitter, continuer à gérer** : vous la quittez et la gérez toujours. Une équipe de l'organisation peut se passer d'admin à elle ; une équipe à part entière, non.
 
 **Les propositions attendent un administrateur**, sur la page d'une équipe, fait vérifier les propositions de ses membres : quand l'un d'eux prend un poste ouvert grâce à elle, il est dans l'équipe du jour **En attente d'un administrateur** jusqu'à ce qu'un administrateur de l'équipe de l'événement ou de l'organisation choisisse **Confirmer** dans l'équipe du jour (ou l'en retire). Les administrateurs sont prévenus, et la personne aussi une fois confirmée.
 

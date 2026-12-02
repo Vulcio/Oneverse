@@ -7,6 +7,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { AnnouncementsCard, type AnnouncementsActions } from "../components/announcements-card";
 import { InviteLinksCard } from "../components/invite-links-card";
+import { GroupAdminField, groupAdminField, groupAdminReady, inviteGroupAdmin, NO_GROUP_ADMIN, type GroupAdminChoice } from "../components/group-admin-field";
 import { LocationsCard } from "../components/locations";
 import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
@@ -341,6 +342,8 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
   const [usesSongverse, setUsesSongverse] = useState(false);
   const [parentId, setParentId] = useState(under?.id ?? "");
   const [creating, setCreating] = useState(false);
+  // Its first admin (issue #619): someone in the organisation, an invitation by email, or none - the organisation's admins run it.
+  const [admin, setAdmin] = useState<GroupAdminChoice>(NO_GROUP_ADMIN);
 
   if (!open) {
     return (
@@ -353,7 +356,8 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
   async function create() {
     setCreating(true);
     try {
-      const group = await api.createOrganizationGroup(organizationId, { name, usesSongverse, ...(parentId ? { parentId } : {}) });
+      const group = await api.createOrganizationGroup(organizationId, { name, usesSongverse, ...(parentId ? { parentId } : {}), ...groupAdminField(admin) });
+      await inviteGroupAdmin(api, group.id, admin);
       await navigate({ to: links.team(group.id) });
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
@@ -382,6 +386,7 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
         </NativeSelect>
       </div>
       )}
+      <GroupAdminField organizationId={organizationId} value={admin} onChange={setAdmin} />
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 size-4" checked={usesSongverse} onChange={(e) => setUsesSongverse(e.target.checked)} data-testid="group-uses-songverse" />
         <span className="flex flex-col gap-0.5">
@@ -390,7 +395,7 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
         </span>
       </label>
       <div className="flex gap-2">
-        <Button size="sm" disabled={creating || name.trim().length < 2} onClick={() => void create()} data-testid="group-create">
+        <Button size="sm" disabled={creating || name.trim().length < 2 || !groupAdminReady(admin)} onClick={() => void create()} data-testid="group-create">
           {creating ? t("organizations.creating") : t("organizations.createGroup")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>

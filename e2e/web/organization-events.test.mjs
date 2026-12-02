@@ -16,7 +16,7 @@ await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyone
 const org = await api(alice, "POST", "/organizations", { name: `Events web ${stamp}` });
 const music = await api(alice, "POST", "/teams", { name: `Music ${stamp}` });
 await api(alice, "PUT", `/teams/${music.id}/organization`, { organizationId: org.id });
-const welcome = await api(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` });
+const welcome = await api(alice, "POST", `/organizations/${org.id}/groups`, { adminUserId: alice.id, name: `Welcome ${stamp}` });
 await api(alice, "POST", `/teams/${welcome.id}/positions`, { name: "Greeter" });
 await api(host, "POST", `/organizations/join/${(await api(alice, "POST", `/organizations/${org.id}/invite-links`, {})).token}`);
 const typeName = `Sunday ${stamp}`;

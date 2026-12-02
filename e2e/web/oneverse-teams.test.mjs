@@ -17,7 +17,7 @@ const carl = await user("Teams carl");
 await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 
 const org = await api(owner, "POST", "/organizations", { name: `Teams church ${stamp}` });
-const worship = await api(owner, "POST", `/organizations/${org.id}/groups`, { name: `Worship ${stamp}`, usesSongverse: true });
+const worship = await api(owner, "POST", `/organizations/${org.id}/groups`, { name: `Worship ${stamp}`, adminUserId: owner.id, usesSongverse: true });
 const main = await api(owner, "POST", "/teams", { name: `Main ${stamp}`, color: "teal" });
 const solo = await api(owner, "POST", "/teams", { name: `Solo ${stamp}` });
 
@@ -100,8 +100,9 @@ try {
     await page.getByTestId("new-team-create").click();
     await page.waitForURL(new RegExp(`${ONEVERSE}/teams/[^/]+$`));
     const id = page.url().split("/").pop();
-    const made = (await api(owner, "GET", "/teams?all=true")).find((one) => one.id === id);
-    check("in the organisation", made?.organization?.id === org.id, JSON.stringify(made));
+    // Its admin isn't put in it (issue #619): they run it from the organisation.
+    const made = await api(owner, "GET", `/teams/${id}`);
+    check("in the organisation", made?.organization?.id === org.id && made.currentUserRole === null && made.canManage === true, JSON.stringify(made));
   });
 
   await step("its page: the description, set here", async () => {

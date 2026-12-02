@@ -199,7 +199,7 @@ export class LineupService {
     } else if (row.status !== "DECLINED") {
       const [me, admins] = await Promise.all([
         this.prisma.client.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
-        this.prisma.client.teamMembership.findMany({ where: { teamId, role: "ADMIN" }, select: { userId: true } }),
+        this.access.teamAdminIds(teamId).then((ids) => ids.map((userId) => ({ userId }))),
       ]);
       const data = { event: this.titleOn(event, date), date, team: event.team.name, by: me?.displayName ?? "", ...(await this.partData(event, row.partKey)) };
       await this.notifications.notify(
@@ -330,7 +330,7 @@ export class LineupService {
       create: { eventId, date: day(date), userId, answer: "AVAILABLE" },
       update: { answer: "AVAILABLE", answeredByUserId: null },
     });
-    const admins = await this.prisma.client.teamMembership.findMany({ where: { teamId, role: "ADMIN" }, select: { userId: true } });
+    const admins = (await this.access.teamAdminIds(teamId)).map((userId) => ({ userId }));
     const data = { event: this.titleOn(event, date), date, team: event.team.name, by: member.user.displayName, ...(await this.partData(event, row.partKey)) };
     const told = [...new Set([row.userId!, ...admins.map((admin) => admin.userId)])];
     await this.notifications.notify(
@@ -477,14 +477,11 @@ export class LineupService {
 
   /** Whether someone confirms offers on a team's events (issue #559): its admins, its organisation's, a server admin. */
   private async confirms(user: AuthenticatedUser, teamId: string): Promise<boolean> {
-    if (user.isGlobalAdmin || (await this.access.teamRole(user.id, teamId)) === "ADMIN") return true;
-    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
-    if (!team?.organizationId) return false;
-    return !!(await this.prisma.client.organizationMembership.findFirst({ where: { organizationId: team.organizationId, userId: user.id, role: "ADMIN" }, select: { id: true } }));
+    return this.access.runsTeam(user, teamId);
   }
 
   private async tellAdmins(teamId: string, event: EventRow & { team: { name: string } }, date: string, key: string, kind: "VOLUNTEERED" | "OFFER_TO_CONFIRM" | "VOLUNTEER_WITHDREW", by: string, except: string) {
-    const admins = await this.prisma.client.teamMembership.findMany({ where: { teamId, role: "ADMIN" }, select: { userId: true } });
+    const admins = (await this.access.teamAdminIds(teamId)).map((userId) => ({ userId }));
     const data = { event: this.titleOn(event, date), date, team: event.team.name, by, ...(await this.partData(event, key)) };
     await this.notifications.notify(admins.map(({ userId: admin }) => ({ userId: admin, kind, data, url: eventDatePath(event.id, date), teamId })), except);
   }

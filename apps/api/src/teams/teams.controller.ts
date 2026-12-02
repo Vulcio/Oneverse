@@ -18,6 +18,7 @@ import { letInByInvitation } from "../organizations/organization-signup.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { TeamAdminGuard } from "../common/guards/team-admin.guard.js";
 import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
+import { TeamReaderGuard } from "../common/guards/team-reader.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { CreateInviteLinkDto } from "./dto/create-invite-link.dto.js";
 import { CreateTeamDto } from "./dto/create-team.dto.js";
@@ -67,7 +68,7 @@ export class TeamsController {
   }
 
   @Get(":teamId")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   @ApiOkResponse({ type: TeamResponseDto })
   findOne(
     @SignedIn() user: AuthenticatedUser,
@@ -89,7 +90,7 @@ export class TeamsController {
   }
 
   @Get(":teamId/members")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   @ApiOkResponse({ type: TeamMemberResponseDto, isArray: true })
   listMembers(@Param("teamId") teamId: string): ReturnType<TeamsService["listMembers"]> {
     return this.teamsService.listMembers(teamId);
@@ -119,6 +120,14 @@ export class TeamsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param("teamId") teamId: string): Promise<void> {
     return this.teamsService.remove(teamId);
+  }
+
+  /** An admin of its organisation joins a group they run (issue #619), as a member or an admin. */
+  @Post(":teamId/join")
+  @UseGuards(TeamAdminGuard)
+  @ApiOkResponse({ type: TeamResponseDto })
+  join(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Body() dto: UpdateMemberRoleDto): ReturnType<TeamsService["join"]> {
+    return this.teamsService.join(user.id, teamId, dto.role);
   }
 
   @Post(":teamId/leave")

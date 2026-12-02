@@ -23,10 +23,11 @@ await call(bob, "PUT", `/teams/${bobsTeam.id}/organization`, { organizationId: o
 // --- making groups
 let r = await call(bob, "POST", `/organizations/${org.id}/groups`, { name: "Not mine" });
 check("only the organisation's admins make groups", r.status === 403, String(r.status));
-r = await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` });
+// Naming herself its admin (issue #619): an organisation admin isn't put in a group she makes otherwise.
+r = await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}`, adminUserId: alice.id });
 const welcome = r.body;
-check("a group that only plans, by default: run by who made it, in the organisation", r.status === 201 && welcome.usesSongverse === false && welcome.currentUserRole === "ADMIN" && welcome.organization?.id === org.id, JSON.stringify(r.body));
-r = await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Choir ${stamp}`, usesSongverse: true, parentId: music.id });
+check("a group that only plans, by default: run by the admin named, in the organisation", r.status === 201 && welcome.usesSongverse === false && welcome.currentUserRole === "ADMIN" && welcome.organization?.id === org.id, JSON.stringify(r.body));
+r = await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Choir ${stamp}`, usesSongverse: true, parentId: music.id, adminUserId: alice.id });
 const choir = r.body;
 check("a Songverse group under another", r.status === 201 && choir.usesSongverse === true && choir.parentId === music.id, JSON.stringify(r.body));
 r = await call(alice, "POST", `/organizations/${org.id}/groups`, { name: "Astray", parentId: bobsTeam.id });

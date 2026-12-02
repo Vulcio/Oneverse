@@ -9,6 +9,7 @@ import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { usePlanning } from "../host";
+import { GroupAdminField, groupAdminField, groupAdminReady, inviteGroupAdmin, NO_GROUP_ADMIN, type GroupAdminChoice } from "./group-admin-field";
 
 /**
  * Invitations by email (issue #550), for a team's admins: an address and a
@@ -132,6 +133,8 @@ export function NewTeamForm({
   const [color, setColor] = useState<EntityColor | "">("");
   // "organization:<id>", "team:<id>" or "" (on its own).
   const [inside, setInside] = useState(under ? `team:${under.id}` : "");
+  // In an organisation, its admin isn't put in the group (issue #619): who leads it.
+  const [admin, setAdmin] = useState<GroupAdminChoice>(NO_GROUP_ADMIN);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,9 +146,10 @@ export function NewTeamForm({
       const text = description.trim() || undefined;
       const team =
         kind === "organization" && id
-          ? await api.createOrganizationGroup(id, { name: name.trim(), description: text, usesSongverse: true })
+          ? await api.createOrganizationGroup(id, { name: name.trim(), description: text, usesSongverse: true, ...groupAdminField(admin) })
           : await api.createTeam({ name: name.trim(), description: text, ...(color ? { color } : {}), ...(kind === "team" && id ? { parentId: id } : {}) });
       if (kind === "organization" && color) await api.updateTeam(team.id, { color });
+      if (kind === "organization") await inviteGroupAdmin(api, team.id, admin);
       await navigate({ to: links.team(team.id) });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -209,9 +213,10 @@ export function NewTeamForm({
           </NativeSelect>
         </div>
       ) : null}
+      {inside.startsWith("organization:") ? <GroupAdminField organizationId={inside.slice("organization:".length)} value={admin} onChange={setAdmin} /> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={busy || name.trim().length < 2} data-testid="new-team-create">
+        <Button type="submit" size="sm" disabled={busy || name.trim().length < 2 || !groupAdminReady(admin)} data-testid="new-team-create">
           {t("teams.createTeam")}
         </Button>
         {onCancel ? (

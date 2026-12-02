@@ -88,6 +88,51 @@ export class AccessPolicyService {
     });
   }
 
+  /**
+   * Whether `viewer` runs the team (issue #619): its admin, an admin of the
+   * organisation it's part of (without being in it), or a global admin.
+   * Running a team is managing it - members, invites, settings, events,
+   * line-ups, its dates' sets - never its own songs, songbooks or
+   * arrangements, which stay its members'.
+   */
+  async runsTeam(viewer: Viewer, teamId: string): Promise<boolean> {
+    if (viewer.isGlobalAdmin) return true;
+    if ((await this.teamRole(viewer.id, teamId)) === "ADMIN") return true;
+    return (await this.organizationAdminTeams(viewer.id, [teamId])).has(teamId);
+  }
+
+  /** Whether `viewer` sees the team's page: a member, or someone who runs it (issue #619). */
+  async seesTeam(viewer: Viewer, teamId: string): Promise<boolean> {
+    if ((await this.teamRole(viewer.id, teamId)) !== null) return true;
+    return this.runsTeam(viewer, teamId);
+  }
+
+  /** Of `teamIds`, the groups of organisations `userId` is an admin of (issue #619). */
+  async organizationAdminTeams(userId: string, teamIds: readonly string[]): Promise<Set<string>> {
+    if (teamIds.length === 0) return new Set();
+    const key = `organizationAdminTeams:${userId}:${[...teamIds].sort().join(",")}`;
+    return requestMemo(key, async () => {
+      const teams = await this.prisma.client.team.findMany({
+        where: { id: { in: [...teamIds] }, organization: { memberships: { some: { userId, role: "ADMIN" } } } },
+        select: { id: true },
+      });
+      return new Set(teams.map((team) => team.id));
+    });
+  }
+
+  /**
+   * Who's told what a team's admins are told (issue #619): its admins, or,
+   * for a group with none, the admins of its organisation, who run it.
+   */
+  async teamAdminIds(teamId: string): Promise<string[]> {
+    const admins = await this.prisma.client.teamMembership.findMany({ where: { teamId, role: "ADMIN" }, select: { userId: true } });
+    if (admins.length > 0) return admins.map((admin) => admin.userId);
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+    if (!team?.organizationId) return [];
+    const organizationAdmins = await this.prisma.client.organizationMembership.findMany({ where: { organizationId: team.organizationId, role: "ADMIN" }, select: { userId: true } });
+    return organizationAdmins.map((admin) => admin.userId);
+  }
+
   /** Songs `viewer` can see, given the teams they're in. */
   songsVisibleWhere(viewer: Viewer, teamIds: string[]): Prisma.SongVersionWhereInput {
     return {

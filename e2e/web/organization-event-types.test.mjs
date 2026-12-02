@@ -14,7 +14,7 @@ const globalAdmin = await user("Orla Global");
 sql(`update "User" set "isGlobalAdmin"=true where id='${globalAdmin.id}'`);
 await api(globalAdmin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 const org = await api(admin, "POST", "/organizations", { name: `Org types web ${stamp}` });
-const music = await api(admin, "POST", `/organizations/${org.id}/groups`, { name: `Music ${stamp}`, usesSongverse: true });
+const music = await api(admin, "POST", `/organizations/${org.id}/groups`, { adminUserId: admin.id, name: `Music ${stamp}`, usesSongverse: true });
 
 const browser = await chromium.launch();
 try {

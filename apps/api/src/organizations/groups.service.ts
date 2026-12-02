@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { slugify } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { partsOf } from "../team-events/team-events.service.js";
 import { TeamsService } from "../teams/teams.service.js";
@@ -22,6 +24,8 @@ export class GroupsService {
     private readonly prisma: PrismaService,
     private readonly organizations: OrganizationsService,
     private readonly teams: TeamsService,
+    private readonly notifications: NotificationsService,
+    private readonly access: AccessPolicyService,
   ) {}
 
   /** A free team slug from its name. */
@@ -45,8 +49,11 @@ export class GroupsService {
   }
 
   /**
-   * A group of the organisation, run by whoever makes it: by its admins,
-   * anywhere; by a group's admins, under their group (issue #245).
+   * A group of the organisation, made by its admins, anywhere, or by a
+   * group's admins, under their group (issue #245). An organisation admin
+   * isn't put in it (issue #619): they run it from outside, beside the admin
+   * they name, if any (someone in the organisation, told). A group's admin
+   * making one under theirs is its admin, as before.
    */
   async create(viewer: Viewer, organizationId: string, dto: CreateGroupDto) {
     await this.organizations.mode();
@@ -57,6 +64,11 @@ export class GroupsService {
       (await this.prisma.client.teamMembership.count({ where: { teamId: dto.parentId, userId: viewer.id, role: "ADMIN", team: { organizationId } } })) > 0;
     if (role !== "ADMIN" && !runsParent) throw new ForbiddenException("Only the organisation's admins, or a group's admins under their group, create its groups");
     if (dto.parentId) await this.checkParent(organizationId, dto.parentId, null);
+    if (dto.adminUserId) {
+      const inOrganization = await this.prisma.client.organizationMembership.count({ where: { organizationId, userId: dto.adminUserId } });
+      if (!inOrganization) throw new BadRequestException(["adminUserId must be someone in the organisation"]);
+    }
+    const admins = [...new Set([...(role === "ADMIN" ? [] : [viewer.id]), ...(dto.adminUserId ? [dto.adminUserId] : [])])];
     const team = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.team.create({
         data: {
@@ -66,12 +78,17 @@ export class GroupsService {
           organizationId,
           usesSongverse: dto.usesSongverse ?? false,
           parentId: dto.parentId ?? null,
-          memberships: { create: { userId: viewer.id, role: "ADMIN" } },
+          memberships: { create: admins.map((userId) => ({ userId, role: "ADMIN" as const })) },
         },
       });
-      await joinTeamOrganization(tx, created.id, [viewer.id]);
+      await joinTeamOrganization(tx, created.id, admins);
       return created;
     });
+    const told = admins.filter((userId) => userId !== viewer.id);
+    if (told.length > 0) {
+      const by = await this.prisma.client.user.findUnique({ where: { id: viewer.id }, select: { displayName: true } });
+      await this.notifications.notify(told.map((userId) => ({ userId, kind: "TEAM_ROLE_CHANGED" as const, data: { team: team.name, role: "ADMIN", by: by?.displayName ?? "" }, url: `/teams/${team.id}`, teamId: team.id })), viewer.id);
+    }
     return this.teams.findOne(viewer.id, team.id);
   }
 
@@ -150,10 +167,8 @@ export class GroupsService {
 
   /** The group's positions someone covers: set by themselves, or by its admins. */
   async setMemberPositions(viewer: Viewer, teamId: string, userId: string, positionIds: string[]) {
-    if (userId !== viewer.id && !viewer.isGlobalAdmin) {
-      const own = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: viewer.id } }, select: { role: true } });
-      if (own?.role !== "ADMIN") throw new ForbiddenException("Only the team's admins set someone else's positions");
-    }
+    // Their own, as a member; anyone's, by whoever runs the team (issue #619).
+    if (userId !== viewer.id && !(await this.access.runsTeam(viewer, teamId))) throw new ForbiddenException("Only the team's admins set someone else's positions");
     const membership = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } }, select: { id: true } });
     if (!membership) throw new NotFoundException("Membership not found");
     const ids = [...new Set(positionIds)];

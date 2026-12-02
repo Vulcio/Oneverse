@@ -310,7 +310,10 @@ export class AvailabilityService {
    * of as a guest; with the event's rehearsals for it.
    */
   async myDate(userId: string, eventId: string, date: string) {
-    const [found] = (await this.myDates(userId, date, date)).filter((one) => one.eventId === eventId && one.date === date);
+    // A group's date, for an admin of its organisation who runs it without being in it (issue #619).
+    const owner = await this.prisma.client.teamEvent.findUnique({ where: { id: eventId }, select: { teamId: true, team: { select: { organization: { select: { memberships: { where: { userId, role: "ADMIN" }, select: { id: true } } } } } } } });
+    const runs = owner?.team.organization?.memberships.length ? [owner.teamId] : [];
+    const [found] = (await this.myDates(userId, date, date, runs)).filter((one) => one.eventId === eventId && one.date === date);
     if (!found) throw new NotFoundException("No such date on your calendar");
     const parent = found.rehearsalFor ? null : await this.prisma.client.teamEvent.findUnique({ where: { id: eventId }, include: withDates });
     const rehearsals = parent ? await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: eventId }, include: withDates }) : [];
@@ -349,11 +352,20 @@ export class AvailabilityService {
     };
   }
 
-  /** The dates of every team someone is in, from `from` to `to`, with their answer and each date's set. */
-  async myDates(userId: string, from: string, to: string) {
+  /**
+   * The dates of every team someone is in, from `from` to `to`, with their
+   * answer and each date's set; `runs`: teams they run from their
+   * organisation without being in them (issue #619), as their admin.
+   */
+  async myDates(userId: string, from: string, to: string, runs: string[] = []) {
     if (to < from) throw new BadRequestException(["to must not be before from"]);
     if (daysBetween(from, to) > MAX_RANGE_DAYS) throw new BadRequestException([`to must be at most ${MAX_RANGE_DAYS} days after from`]);
     const memberships = await this.prisma.client.teamMembership.findMany({ where: { userId }, select: { teamId: true, role: true, positionIds: true, team: { select: { name: true, color: true, avatarUrl: true } } } });
+    const outside = runs.filter((teamId) => !memberships.some((m) => m.teamId === teamId));
+    if (outside.length > 0) {
+      const teams = await this.prisma.client.team.findMany({ where: { id: { in: outside } }, select: { id: true, name: true, color: true, avatarUrl: true } });
+      memberships.push(...teams.map(({ id, ...team }) => ({ teamId: id, role: "ADMIN" as const, positionIds: [] as string[], team })));
+    }
     // The positions they cover, team by team (issue #241).
     const positionsIn = new Map(memberships.map((m) => [m.teamId, m.positionIds]));
     const me = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { instruments: true, techRoles: true } });

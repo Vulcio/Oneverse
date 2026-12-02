@@ -15,8 +15,8 @@ const drummer = await user("Set editing web drummer");
 const techie = await user("Set editing web techie");
 await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 const org = await api(planner, "POST", "/organizations", { name: `Set editing web ${stamp}` });
-const music = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Music ${stamp}`, usesSongverse: true });
-const media = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Media ${stamp}`, usesSongverse: true });
+const music = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Music ${stamp}`, usesSongverse: true });
+const media = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Media ${stamp}`, usesSongverse: true });
 [
   [drummer, music],
   [techie, media],

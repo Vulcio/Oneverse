@@ -22,7 +22,7 @@ const elsewhere = (await call(outsider, "POST", "/organizations", { name: `Elsew
 const music = (await call(alice, "POST", "/teams", { name: `Music ${stamp}` })).body;
 await call(alice, "PUT", `/teams/${music.id}/organization`, { organizationId: org.id });
 await call(drummer, "POST", `/teams/join/${(await call(alice, "POST", `/teams/${music.id}/invite-links`, {})).body.token}`);
-const welcome = (await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` })).body;
+const welcome = (await call(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}`, adminUserId: alice.id })).body;
 await call(greeter, "POST", `/teams/join/${(await call(alice, "POST", `/teams/${welcome.id}/invite-links`, {})).body.token}`);
 const greeterPosition = (await call(alice, "POST", `/teams/${welcome.id}/positions`, { name: "Greeter" })).body;
 await call(greeter, "PUT", `/teams/${welcome.id}/members/${greeter.id}/positions`, { positionIds: [greeterPosition.id] });

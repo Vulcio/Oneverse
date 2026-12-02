@@ -1650,6 +1650,18 @@ export interface TeamSummary {
   memberCount?: number;
 }
 
+/**
+ * One team (`getTeam`), seen by a member or by an admin of its organisation
+ * who runs it without being in it (issue #619): then `currentUserRole` is null.
+ */
+export interface TeamDetail extends Omit<TeamSummary, "currentUserRole"> {
+  currentUserRole: TeamRole | null;
+  /** They run it: one of its admins, or of its organisation's. */
+  canManage: boolean;
+  /** Its own admins; none: its organisation's admins run it. */
+  adminCount: number;
+}
+
 /** A group's own position (issue #241): "Greeter", "Coffee". */
 export interface TeamPosition {
   id: string;

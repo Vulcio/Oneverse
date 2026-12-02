@@ -52,9 +52,12 @@ export class SeriesService {
     return membership?.role ?? (viewer.isGlobalAdmin ? "ADMIN" : null);
   }
 
+  /** The viewer's role in a team: an admin of its organisation runs it without being in it (issue #619). */
   private async teamRole(viewer: Viewer, teamId: string) {
     const membership = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: viewer.id } }, select: { role: true } });
-    return membership?.role ?? (viewer.isGlobalAdmin ? "ADMIN" : null);
+    if (membership?.role === "ADMIN" || viewer.isGlobalAdmin) return "ADMIN";
+    const runs = await this.prisma.client.team.count({ where: { id: teamId, organization: { memberships: { some: { userId: viewer.id, role: "ADMIN" } } } } });
+    return runs > 0 ? "ADMIN" : (membership?.role ?? null);
   }
 
   /** The viewer's role over an owner's series; not in it: not found. */

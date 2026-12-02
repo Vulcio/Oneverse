@@ -3,7 +3,9 @@
 // and ticks the one they cover, has an event ask for one, puts it under the
 // music team; the organisation's page shows it under it, and Songverse's
 // sidebar doesn't list it among the teams. Its admin renames it (issue #244) and makes a sub-group
-// under it (issue #245).
+// under it (issue #245). She isn't put in a group she makes (issue #619): she
+// runs it from outside and joins it; naming herself a sub-group's admin, she
+// leaves it and keeps running it.
 import { chromium } from "playwright";
 import { PLANIVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -33,6 +35,14 @@ try {
     await page.waitForURL(/\/teams\/[^/]+$/);
     await page.getByRole("heading", { name: welcome }).waitFor();
     groupUrl = page.url();
+    // Not in it (issue #619): she runs it from the organisation, and nobody is its admin yet.
+    await page.locator('[data-testid="team-your-role"][data-role="ORGANIZATION"]').waitFor();
+    await page.getByTestId("team-run-by-organization").waitFor();
+  });
+
+  await step("…joins it, to cover a position herself", async () => {
+    await page.getByTestId("team-join").click();
+    await page.locator('[data-testid="team-your-role"][data-role="MEMBER"]').waitFor();
   });
 
   await step("…gives it positions, and ticks the one they cover", async () => {
@@ -96,8 +106,14 @@ try {
     const form = page.getByTestId("organization-group-form");
     await form.getByText(`Under Welcome team ${stamp}`).waitFor();
     await form.getByLabel("Name").fill(`Parking ${stamp}`);
+    // Its admin: herself, this time (issue #619).
+    await form.getByTestId("group-admin").selectOption({ label: "Groups web alice" });
     await form.getByTestId("group-create").click();
     await page.getByRole("heading", { name: `Parking ${stamp}` }).waitFor();
+    await page.locator('[data-testid="team-your-role"][data-role="ADMIN"]').waitFor();
+    // In it only because she made it: she leaves, and keeps running it.
+    await page.getByTestId("team-leave-keep-managing").click();
+    await page.locator('[data-testid="team-your-role"][data-role="ORGANIZATION"]').waitFor();
     await page.goto(`${WEB}/organizations/${org.id}`);
     await page.locator('[data-depth="2"]', { hasText: `Parking ${stamp}` }).waitFor();
   });

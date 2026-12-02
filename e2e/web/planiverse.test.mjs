@@ -18,7 +18,7 @@ await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyone
 const org = await api(alice, "POST", "/organizations", { name: `Planiverse org ${stamp}` });
 const music = await api(alice, "POST", "/teams", { name: `Music ${stamp}` });
 await api(alice, "PUT", `/teams/${music.id}/organization`, { organizationId: org.id });
-const welcome = await api(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` });
+const welcome = await api(alice, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}`, adminUserId: alice.id });
 const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const service = await api(alice, "POST", `/teams/${music.id}/events`, { title: "Sunday service", date: tomorrow, startTime: "10:00", timeZone: "UTC" });
 const { setlistId } = await api(alice, "POST", `/teams/${music.id}/events/${service.id}/dates/${tomorrow}/set`);
@@ -30,7 +30,7 @@ const { token } = await api(alice, "POST", `/organizations/${org.id}/invite-link
 // Bob, in a group (and so its organisation's member later, by its link): his Teams page lists it.
 sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmpv${stamp}', '${welcome.id}', '${bob.id}', 'MEMBER', now(), now())`);
 // …and in a group under it: listed under it (issue #246).
-const parking = await api(alice, "POST", `/organizations/${org.id}/groups`, { name: `Parking ${stamp}`, parentId: welcome.id });
+const parking = await api(alice, "POST", `/organizations/${org.id}/groups`, { name: `Parking ${stamp}`, adminUserId: alice.id, parentId: welcome.id });
 sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmpvp${stamp}', '${parking.id}', '${bob.id}', 'MEMBER', now(), now())`);
 
 async function signInHere(who) {

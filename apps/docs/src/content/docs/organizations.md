@@ -70,7 +70,7 @@ On a team's page, its admins choose the organisation under **Organisation** - on
 
 ## Teams
 
-An organisation's teams are whatever people do together there: the music team, but also a welcome team or a cleaning rota. Its admins make one with **New team**: a **Name**, the team it goes **Under** (or none, at the top), and whether it **Uses Songverse**, then **Create team** - you're its admin, and its page opens.
+An organisation's teams are whatever people do together there: the music team, but also a welcome team or a cleaning rota. Its admins make one with **New team**: a **Name**, the team it goes **Under** (or none, at the top), whether it **Uses Songverse**, and its **Team admin**, then **Create team** - its page opens.
 
 - A team that **Uses Songverse** has its songs, songbooks, versions and sets.
 - One that doesn't (the default for a new team) only plans: it has its calendar, its members and its positions, and no songs or songbooks of its own. Its dates can still have a set - for the Bible passages, slides and the catalogue's songs they show - when its event asks for one (**Make a set for each date**, off by default for such a team). Its sets open in Songverse. It isn't listed among your teams in Songverse; you find it on the organisation's page.
@@ -80,6 +80,14 @@ On a team's page, its admins change both under **Team**, then **Save**. A team w
 A team's admins make teams under it too: **New sub-team** on its page, with a **Name** and whether it **Uses Songverse**, then **Create team** - you're its admin.
 
 Being in a team doesn't put you in the team above it: each team has its own members.
+
+### Running a team without being in it
+
+The organisation's admins aren't put in a team they make: they run every team of the organisation from outside. Its **Team admin** is someone already in the organisation (added and told), **Invite by email…** (its admin once they accept), or **None for now**. A team with no admin of its own says so on its page, and the organisation's admins run it until someone is named.
+
+From a team's page, the organisation's admins do what its admins do: its name and picture, members and their roles, invitations, positions, events, line-ups and its dates' sets. They aren't told what its members are told, and don't answer for its dates. A team that uses Songverse keeps its songs, songbooks and versions to its members.
+
+**Join** and **Join as admin** put them in the team, to play or lead there. If you're in a team only because you created it, its page offers **Leave, keep managing**: you leave it and still run it. A team of the organisation needn't keep an admin of its own; a team on its own does.
 
 **Offers wait for an admin**, on a team's page, has its members' offers checked: when one of them takes an open place through it, they're on the line-up as **Waiting for an admin** until an admin of the event's team or of the organisation chooses **Confirm** in the line-up (or takes them off it). The admins are told, and so is the one who offered once it's confirmed.
 

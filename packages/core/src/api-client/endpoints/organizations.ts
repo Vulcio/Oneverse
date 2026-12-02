@@ -5,7 +5,7 @@ import type { CreateGroupRequest, CreateOrganizationRequest, RequestOrganization
 import type { OrganizationDateEditorsRequest } from "../../requests/events.js";
 import type { AssignRolesRequest, CreateOwnRoleRequest, UpdateOwnRoleRequest } from "../../requests/roles.js";
 import type { CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
-import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSummary, OwnRole, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamRole, TeamSummary } from "../index.js";
+import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSummary, OwnRole, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
 import { ownerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -24,7 +24,7 @@ export function organizationsEndpoints({ request }: EndpointContext) {
         method: "POST",
         body: JSON.stringify(data),
       }),
-    getTeam: (teamId: string) => request<TeamSummary>(`/teams/${teamId}`),
+    getTeam: (teamId: string) => request<TeamDetail>(`/teams/${teamId}`),
     deleteTeam: (teamId: string) => request<void>(`/teams/${teamId}`, { method: "DELETE" }),
     updateTeam: (teamId: string, data: UpdateTeamRequest) => request<TeamSummary>(`/teams/${teamId}`, { method: "PATCH", body: JSON.stringify(data) }),
     /** A team's, a songbook's or a series' (issue #612) picture (issue #161), normalised by the API. */
@@ -44,6 +44,8 @@ export function organizationsEndpoints({ request }: EndpointContext) {
     removeTeamMember: (teamId: string, memberUserId: string) =>
       request<void>(`/teams/${teamId}/members/${memberUserId}`, { method: "DELETE" }),
     leaveTeam: (teamId: string) => request<void>(`/teams/${teamId}/leave`, { method: "POST" }),
+    /** An admin of its organisation joins a group they run (issue #619). */
+    joinTeam: (teamId: string, role: TeamRole) => request<TeamDetail>(`/teams/${teamId}/join`, { method: "POST", body: JSON.stringify({ role }) }),
     listTeamInviteLinks: (teamId: string) => request<TeamInviteLink[]>(`/teams/${teamId}/invite-links`),
     createTeamInviteLink: (teamId: string, data: CreateInviteLinkInput) =>
       request<TeamInviteLink>(`/teams/${teamId}/invite-links`, { method: "POST", body: JSON.stringify(data) }),

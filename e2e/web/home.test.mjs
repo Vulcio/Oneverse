@@ -17,15 +17,15 @@ await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyone
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
 const org = await api(planner, "POST", "/organizations", { name: `Home church ${stamp}` });
-const music = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Music ${stamp}`, usesSongverse: true });
-const kids = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Kids ${stamp}` });
+const music = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Music ${stamp}`, usesSongverse: true });
+const kids = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Kids ${stamp}` });
 const join = (who, teamId, n) => {
   sql(`insert into "OrganizationMembership" (id, "organizationId", "userId", role, "joinedAt", "updatedAt") values ('omh${n}${stamp}', '${org.id}', '${who.id}', 'MEMBER', now(), now()) on conflict do nothing`);
   sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmh${n}${stamp}', '${teamId}', '${who.id}', 'MEMBER', now(), now())`);
 };
 join(anne, kids.id, 1);
 // Anne's second group, and the organisation's event both her groups are needed for: shown once.
-const welcome = await api(planner, "POST", `/organizations/${org.id}/groups`, { name: `Welcome ${stamp}` });
+const welcome = await api(planner, "POST", `/organizations/${org.id}/groups`, { adminUserId: planner.id, name: `Welcome ${stamp}` });
 join(anne, welcome.id, 2);
 const service = await api(planner, "POST", `/organizations/${org.id}/events`, { title: `Service ${stamp}`, date: plus(4), startTime: "10:00", timeZone: "UTC", hostUserId: planner.id, needs: [{ teamId: kids.id }, { teamId: welcome.id }] });
 // Anne's group's date, to answer; the music team's, with a place open to her group.

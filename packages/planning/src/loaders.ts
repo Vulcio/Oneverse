@@ -11,7 +11,7 @@ export async function loadTeamPage(api: ApiClient, teamId: string) {
   if (!team) return null;
   const [members, inviteLinks, customInstruments, organizations, positions, organization] = await Promise.all([
     api.listTeamMembers(teamId),
-    team.currentUserRole === "ADMIN" ? api.listTeamInviteLinks(teamId) : [],
+    team.canManage ? api.listTeamInviteLinks(teamId) : [],
     api.listCustomInstruments(),
     api.listMyOrganizations().catch(() => null),
     api.listTeamPositions(teamId),

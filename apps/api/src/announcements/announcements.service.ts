@@ -229,10 +229,11 @@ export class AnnouncementsService implements OnModuleInit {
 
   // A team's admins, to its members.
 
-  /** Its admins, or a global admin. */
+  /** Its admins, its organisation's admins (issue #619), or a global admin. */
   async assertTeamAdmin(viewer: Viewer, teamId: string): Promise<void> {
     const membership = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: viewer.id } }, select: { role: true } });
     if (membership?.role === "ADMIN") return;
+    if ((await this.prisma.client.team.count({ where: { id: teamId, organization: { memberships: { some: { userId: viewer.id, role: "ADMIN" } } } } })) > 0) return;
     if (viewer.isGlobalAdmin && (await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { id: true } }))) return;
     if (!membership) throw new NotFoundException("Team not found");
     throw new ForbiddenException("Team admin role required");

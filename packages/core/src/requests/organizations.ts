@@ -185,6 +185,7 @@ export const CreateGroupSchema = z.strictObject({
   description: optional(z.string().trim().max(500)),
   usesSongverse: z.boolean().optional().describe("A Songverse team (its own songs, songbooks, arrangements), or one that only plans (the default); both have sets"),
   parentId: optional(z.string().min(1)).describe("The group it's under, in the same organisation"),
+  adminUserId: optional(z.string().min(1)).describe("Its first admin, someone already in the organisation (issue #619); left out, the organisation's admins run it"),
 });
 export type CreateGroupRequest = z.input<typeof CreateGroupSchema>;
 

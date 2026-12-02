@@ -31,6 +31,7 @@ import { GroupCard, MemberPositions, PositionsCard, TeamOrganizationCard } from 
 import { TeamCalendar } from "../components/team-calendar";
 import { NewGroupForm } from "./organization";
 import { FieldError } from "@oneverse/ui/components/field";
+import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 
 
 /**
@@ -43,15 +44,21 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
   const { t } = useTranslation();
   const router = useRouter();
   const { team, members, inviteLinks, customInstruments, organizations, positions, organization } = data;
-  const isAdmin = team.currentUserRole === "ADMIN";
+  // Running it (issue #619): its admin, or an admin of its organisation who needn't be in it.
+  const isAdmin = team.canManage;
+  const isMember = team.currentUserRole !== null;
+  const runsFromOrganization = organization?.currentUserRole === "ADMIN";
 
   const isSoleMember = members.length === 1;
-  const isSoleAdmin = isAdmin && members.filter((m) => m.role === "ADMIN").length === 1;
+  // An organisation's group needn't keep an admin: its organisation's admins run it.
+  const isSoleAdmin = team.currentUserRole === "ADMIN" && !team.organization && members.filter((m) => m.role === "ADMIN").length === 1;
   const otherMembers = members.filter((m) => m.userId !== userId);
 
   const [error, setError] = useState<string | null>(null);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const keepOfferHidden = keepManagingHidden.use().includes(team.id);
   const [promotingBeforeLeave, setPromotingBeforeLeave] = useState(false);
   const [promoteTargetUserId, setPromoteTargetUserId] = useState("");
 
@@ -128,6 +135,33 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
     }
   }
 
+  // An organisation's admin joins a group they run from outside (issue #619), or leaves it and keeps running it.
+  async function join(role: TeamRole) {
+    setJoining(true);
+    setError(null);
+    try {
+      await api.joinTeam(team.id, role);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  async function leaveKeepManaging() {
+    setLeaving(true);
+    setError(null);
+    try {
+      await api.leaveTeam(team.id);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   async function promoteAndLeave() {
     if (!promoteTargetUserId) return;
     setLeaving(true);
@@ -176,9 +210,16 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
             )}
             {team.description ? <p className="text-sm text-muted-foreground">{team.description}</p> : null}
             {/* What their role here lets them do (issue #350): how people learn it. */}
-            <p className="text-xs text-muted-foreground" data-testid="team-your-role" data-role={team.currentUserRole}>
-              {t(isAdmin ? (team.usesSongverse === false ? "teams.youAreAdminGroup" : "teams.youAreAdmin") : team.usesSongverse === false ? "teams.youAreMemberGroup" : "teams.youAreMember")}
+            <p className="text-xs text-muted-foreground" data-testid="team-your-role" data-role={team.currentUserRole ?? "ORGANIZATION"}>
+              {!isMember
+                ? t("teams.youRunItFromOrganization", { name: team.organization?.name ?? "" })
+                : t(team.currentUserRole === "ADMIN" ? (team.usesSongverse === false ? "teams.youAreAdminGroup" : "teams.youAreAdmin") : team.usesSongverse === false ? "teams.youAreMemberGroup" : "teams.youAreMember")}
             </p>
+            {team.organization && team.adminCount === 0 ? (
+              <p className="text-xs text-muted-foreground" data-testid="team-run-by-organization">
+                {t("teams.runByOrganization")}
+              </p>
+            ) : null}
             {team.organization && organizations && organizations.mode !== "NONE" ? (
               <HostLink href={links.organization(team.organization.id)} className="text-xs text-muted-foreground hover:text-primary" data-testid="team-organization">
                 {t("organizations.partOf", { name: team.organization.name })}
@@ -203,7 +244,16 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
               onConfirm={deleteTeam}
             />
           ) : null}
-          {isSoleMember ? null : isSoleAdmin ? (
+          {!isMember ? (
+            <>
+              <Button variant="outline" size="sm" disabled={joining} onClick={() => void join("MEMBER")} data-testid="team-join">
+                {t("teams.join")}
+              </Button>
+              <Button variant="outline" size="sm" disabled={joining} onClick={() => void join("ADMIN")} data-testid="team-join-admin">
+                {t("teams.joinAsAdmin")}
+              </Button>
+            </>
+          ) : isSoleMember && !team.organization ? null : isSoleAdmin ? (
             promotingBeforeLeave ? (
               <div className="flex items-center gap-2">
                 <NativeSelect
@@ -253,6 +303,21 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
       ) : null}
 
       {error ? <FieldError>{error}</FieldError> : null}
+
+      {/* In it only because they made it (issue #619): an organisation's admin runs it without being in it. */}
+      {runsFromOrganization && team.currentUserRole === "ADMIN" && !keepOfferHidden ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3" data-testid="team-keep-managing">
+          <p className="text-sm text-muted-foreground">{t("teams.keepManagingOffer")}</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={leaving} onClick={() => void leaveKeepManaging()} data-testid="team-leave-keep-managing">
+              {t("teams.leaveKeepManaging")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => keepManagingHidden.set([...keepManagingHidden.get(), team.id])}>
+              {t("teams.stayInIt")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Its services and rehearsals, each date with its set (issue #235). */}
       <TeamCalendar teamId={team.id} isAdmin={isAdmin} customInstruments={customInstruments} setsByDefault={team.usesSongverse !== false} positions={positions} organization={team.organization && organizations && organizations.mode !== "NONE" ? team.organization : null} />
@@ -344,8 +409,8 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
         />
       ) : null}
 
-      {/* The app's own, for its admins (Songverse's: its brands, archives, Sonic server). */}
-      {isAdmin ? adminCards : null}
+      {/* The app's own, for its own admins (Songverse's: its brands, archives, Sonic server) - not its organisation's from outside (issue #619). */}
+      {team.currentUserRole === "ADMIN" ? adminCards : null}
 
       {/* Its calendar link (issue #240): all its dates, for a shared calendar or a website. */}
       <CalendarFeedCard owner={{ teamId: team.id }} canManage={isAdmin} />
@@ -391,6 +456,13 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
     </div>
   );
 }
+
+/** Groups whose "Leave, keep managing" offer was put away on this device (issue #619). */
+const keepManagingHidden = createDeviceStore<string[]>("oneverse.keepManagingHidden", {
+  fallback: [],
+  parse: (raw) => (raw ? (JSON.parse(raw) as string[]) : []),
+  format: (ids) => (ids.length ? JSON.stringify(ids) : null),
+});
 
 /** A team's announcements to its members (issue #536), written in its admin's language. */
 function TeamAnnouncements({ teamId }: { teamId: string }) {

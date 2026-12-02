@@ -6,6 +6,7 @@ import { CurrentUser } from "../common/decorators/current-user.decorator.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { TeamAdminGuard } from "../common/guards/team-admin.guard.js";
 import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
+import { TeamReaderGuard } from "../common/guards/team-reader.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -42,7 +43,7 @@ export class TeamEventsController {
 
   /** The team's event types (issue #523): every member sees them; its admins keep them. */
   @Get("event-types")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   listTypes(@Param("teamId") teamId: string) {
     return this.types.list(teamId);
   }
@@ -69,7 +70,7 @@ export class TeamEventsController {
 
   /** The team's calendar link (issue #240): all its dates, no answers. Its members see it (issue #551); its admins make, reset or turn it off. */
   @Get("calendar-feed")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   feed(@Param("teamId") teamId: string) {
     return this.feeds.team(teamId);
   }
@@ -88,7 +89,7 @@ export class TeamEventsController {
   }
 
   @Get("events")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   list(@Param("teamId") teamId: string) {
     return this.events.list(teamId);
   }
@@ -99,9 +100,9 @@ export class TeamEventsController {
    * counts of the members' answers too.
    */
   @Get("event-dates")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   async dates(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Query() query: TeamEventDatesQueryDto) {
-    const isAdmin = user.isGlobalAdmin || (await this.access.teamRole(user.id, teamId)) === "ADMIN";
+    const isAdmin = await this.access.runsTeam(user, teamId);
     return this.availability.withAnswers(teamId, user.id, isAdmin, await this.events.dates(teamId, query.from, query.to));
   }
 
@@ -154,7 +155,7 @@ export class TeamEventsController {
   }
 
   @Get("events/:eventId")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   get(@Param("teamId") teamId: string, @Param("eventId") eventId: string) {
     return this.events.get(teamId, eventId);
   }
@@ -200,7 +201,7 @@ export class TeamEventsController {
    */
   @Put("events/:eventId/dates/:date/asks")
   async setAsks(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Body() dto: SetTeamEventDateAsksDto) {
-    const isAdmin = user.isGlobalAdmin || (await this.access.teamRole(user.id, teamId)) === "ADMIN";
+    const isAdmin = await this.access.runsTeam(user, teamId);
     return this.events.setAsks(teamId, eventId, dateParam(date), dto, user.id, isAdmin);
   }
 
@@ -289,7 +290,7 @@ export class TeamEventsController {
 
   /** The team's open requests for answers: for everyone, so members see what's asked by when. */
   @Get("answer-requests")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   answerRequests(@Param("teamId") teamId: string) {
     return this.reminders.listRequests(teamId);
   }
@@ -315,7 +316,7 @@ export class TeamEventsController {
   }
 
   @Get("calendar-settings")
-  @UseGuards(TeamMemberGuard)
+  @UseGuards(TeamReaderGuard)
   settings(@Param("teamId") teamId: string) {
     return this.events.calendarSettings(teamId);
   }
