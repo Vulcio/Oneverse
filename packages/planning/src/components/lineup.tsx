@@ -259,6 +259,8 @@ export function LineupDialog({
   // The part someone without an account is being added to, their name, and (a speaker, issue #523) their email.
   const [naming, setNaming] = useState<{ part: string; name: string; email: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Asking is the default; an admin may put someone on at once (issue #627).
+  const [withoutAsking, setWithoutAsking] = useState(false);
   useEffect(() => {
     void api.listTeamEventDateAnswers(teamId, eventId, date).then(setMembers);
     void api.getPeople().then((overview) => setPeople(overview.people), () => {});
@@ -294,6 +296,10 @@ export function LineupDialog({
           <p className="text-sm text-muted-foreground">{title}</p>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">{t("teamCalendar.lineupDescription")}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4" checked={withoutAsking} onChange={(event) => setWithoutAsking(event.target.checked)} data-testid="lineup-without-asking" />
+          {t("teamCalendar.placeWithoutAsking")}
+        </label>
         <ul className="flex max-h-[60vh] flex-col divide-y overflow-y-auto">
           {parts.map((part) => {
             const key = partKey(part);
@@ -406,7 +412,7 @@ export function LineupDialog({
                   onChange={(event) => {
                     const userId = event.target.value;
                     if (userId === "__outside") setNaming({ part: key, name: "", email: "" });
-                    else if (userId) void run(() => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key }));
+                    else if (userId) void run(() => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key, ...(withoutAsking && { accepted: true }) }));
                   }}
                   data-testid="lineup-add"
                 >

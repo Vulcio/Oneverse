@@ -277,6 +277,7 @@ export const AssignPartSchema = z
     guestName: optional(z.string().trim().min(1).max(80)),
     guestEmail: optional(z.string().trim().toLowerCase().max(320).pipe(z.email())),
     part: z.string().trim().min(1).max(80).describe("The part's key: its instrument or role, position: and a position's ID, or name: and its name"),
+    accepted: optional(z.boolean()).describe("Put them on without asking (issue #627): accepted at once, they can still decline; left out, they're asked"),
   })
   .refine((place) => !!place.userId !== !!place.guestName, "Each place needs either userId or guestName, not both")
   .refine((place) => !place.guestEmail || !!place.guestName, "guestEmail is only for someone without an account (guestName)")

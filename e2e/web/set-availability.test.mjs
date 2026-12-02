@@ -66,17 +66,19 @@ try {
     if (shots) await card.screenshot({ path: `${shots}/set-who-can-play.png` });
   });
 
-  await step("the admin chooses the date's leader on the set's page, takes them off, and chooses again", async () => {
+  await step("the admin chooses the date's leader on the set's page, takes them off, and puts them on without asking", async () => {
     const lead = page.getByTestId("set-availability").locator('[data-leading="LEAD"]');
     await lead.getByTestId("set-leader-choose").selectOption(leader.id);
     await lead.locator(`[data-leader="${leader.id}"]`).getByText("Asked").waitFor();
     await lead.getByTestId("set-leader-choose").waitFor({ state: "detached" });
     await lead.locator(`[data-leader="${leader.id}"]`).getByTestId("set-leader-remove").click();
     await lead.locator(`[data-leader="${leader.id}"]`).waitFor({ state: "detached" });
+    await lead.getByTestId("set-leader-without-asking").check();
     await lead.getByTestId("set-leader-choose").selectOption(leader.id);
     await lead.locator(`[data-leader="${leader.id}"]`).waitFor();
     const seen = await api(admin, "GET", `/setlists/${setlistId}/availability`);
-    check("Ana is asked to lead, once", seen.lineup.filter((one) => one.partKey === "LEAD" && one.status !== "DECLINED").map((one) => one.userId).join() === leader.id, JSON.stringify(seen.lineup));
+    check("Ana leads, once, accepted without being asked", seen.lineup.filter((one) => one.partKey === "LEAD" && one.status !== "DECLINED").map((one) => `${one.userId}:${one.status}`).join() === `${leader.id}:ACCEPTED`, JSON.stringify(seen.lineup));
+    if (await lead.locator(`[data-leader="${leader.id}"]`).getByText("Asked").count()) throw new Error("still shown as asked");
   });
 
   await step("the date's leader edits the set, without deleting it", async () => {

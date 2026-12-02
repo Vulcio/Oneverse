@@ -2950,6 +2950,7 @@ const en = {
     leadingPart: "{{part}}: {{names}}",
     leadingPartNone: "{{part}}: nobody on the line-up yet",
     leadingPartWished: "Would like to: {{names}}",
+    placeWithoutAsking: "Without asking them",
     chooseLeader: "Choose the leader",
     wouldLikeToLead: "Would like to lead",
     onLineup: "Line-up: {{parts}}",

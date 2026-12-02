@@ -2953,6 +2953,7 @@ const fr: typeof en = {
     leadingPart: "{{part}} : {{names}}",
     leadingPartNone: "{{part}} : personne dans l'équipe du jour",
     leadingPartWished: "Volontaires : {{names}}",
+    placeWithoutAsking: "Sans le lui demander",
     chooseLeader: "Choisir le responsable",
     wouldLikeToLead: "Volontaires pour mener",
     onLineup: "Équipe du jour : {{parts}}",

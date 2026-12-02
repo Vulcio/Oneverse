@@ -167,6 +167,8 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Asking is the default; an admin may put them on at once (issue #627).
+  const [withoutAsking, setWithoutAsking] = useState(false);
   const places = data.lineup.filter((place) => place.partKey === key && place.status !== "DECLINED");
   const count = data.parts.find((part) => partKey(part) === key)?.count ?? 0;
   // Not those who declined it either: they're on it already.
@@ -224,7 +226,7 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
             className="h-7 max-w-xs text-xs"
             onChange={(event) => {
               const userId = event.target.value;
-              if (userId) void run(() => api.assignTeamEventPart(data.teamId, data.eventId, data.date, { userId, part: key }));
+              if (userId) void run(() => api.assignTeamEventPart(data.teamId, data.eventId, data.date, { userId, part: key, ...(withoutAsking && { accepted: true }) }));
             }}
             data-testid="set-leader-choose"
           >
@@ -232,6 +234,12 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
             {wished.length > 0 ? <optgroup label={t("teamCalendar.wouldLikeToLead")}>{wished.map(option)}</optgroup> : null}
             {wished.length > 0 && others.length > 0 ? <optgroup label={t("teamCalendar.candidatesOthers")}>{others.map(option)}</optgroup> : others.map(option)}
           </NativeSelect>
+        ) : null}
+        {places.length < count && candidates.length > 0 ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" className="size-3.5" checked={withoutAsking} onChange={(event) => setWithoutAsking(event.target.checked)} data-testid="set-leader-without-asking" />
+            {t("teamCalendar.placeWithoutAsking")}
+          </label>
         ) : null}
       </div>
       {error ? <FieldError>{error}</FieldError> : null}
