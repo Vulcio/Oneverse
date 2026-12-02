@@ -32,6 +32,9 @@ const DETAIL_INCLUDE = {
     where: { songVersion: { deletedAt: null } },
     include: { songVersion: { select: { title: true } } },
   },
+  // An organisation's songbook (issue #620): whose it is, and the teams that edit it.
+  ownerOrganization: { select: { id: true, name: true } },
+  editorTeams: { select: { team: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.SongbookInclude;
 
 type SongbookWithEntries = Prisma.SongbookGetPayload<{ include: typeof DETAIL_INCLUDE }>;
@@ -43,10 +46,12 @@ function byEntryCode(a: { entryCode: string | null; createdAt: Date }, b: { entr
 }
 
 function toDetail(songbook: SongbookWithEntries) {
-  const { entries, ...rest } = songbook;
+  const { entries, ownerOrganization, editorTeams, ...rest } = songbook;
   const sections = (songbook.sections as SongbookSection[] | null) ?? null;
   return {
     ...rest,
+    organization: ownerOrganization,
+    editorTeams: editorTeams.map((editor) => editor.team),
     sections,
     // In reading order (2 before 10), which the database's text order isn't; unnumbered ones as added.
     entries: [...entries].sort(byEntryCode).map((entry) => ({
@@ -139,7 +144,7 @@ export class SongbooksService {
       this.prisma.client.songbook.findMany({
         where: { AND: [await this.access.songbooksVisibleTo(user), { sourceCatalogId: catalogId }] },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, ownerScope: true, ownerUserId: true, ownerTeamId: true },
+        select: { id: true, name: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
       }),
       this.accessChecker(user),
     ]);
@@ -176,19 +181,23 @@ export class SongbooksService {
    * share and delete it - its owner, its team's admins), "edit" it (shared
    * to edit: its entries and details), or only "view" it.
    */
-  private async accessChecker(user: AuthenticatedUser): Promise<(songbook: { id: string; ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null }) => "own" | "edit" | "view"> {
+  private async accessChecker(user: AuthenticatedUser): Promise<(songbook: { id: string; ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null }) => "own" | "edit" | "view"> {
     const [owns, teamIds] = await Promise.all([this.access.editChecker(user), this.access.teamIds(user.id)]);
-    const shares = await this.prisma.client.songbookShare.findMany({
-      where: { OR: [{ userId: user.id }, ...(teamIds.length ? [{ teamId: { in: teamIds } }] : [])] },
-      select: { songbookId: true, canEdit: true },
-    });
-    const editable = new Set(shares.filter((share) => share.canEdit).map((share) => share.songbookId));
+    const [shares, editors] = await Promise.all([
+      this.prisma.client.songbookShare.findMany({
+        where: { canEdit: true, OR: [{ userId: user.id }, ...(teamIds.length ? [{ teamId: { in: teamIds } }] : [])] },
+        select: { songbookId: true },
+      }),
+      // An organisation's songbook a team they're an admin of edits (issue #620).
+      this.prisma.client.songbookEditorTeam.findMany({ where: { team: { memberships: { some: { userId: user.id, role: "ADMIN" } } } }, select: { songbookId: true } }),
+    ]);
+    const editable = new Set([...shares, ...editors].map((row) => row.songbookId));
     return (songbook) => (owns(songbook) ? "own" : editable.has(songbook.id) ? "edit" : "view");
   }
 
   /** Throws unless the user owns the songbook (its owner, its team's admins): deleting and sharing it. */
   async assertOwns(user: AuthenticatedUser, songbookId: string) {
-    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.access.assertCanEdit(user, songbook, "songbook");
   }
@@ -244,7 +253,7 @@ export class SongbooksService {
   async songs(user: AuthenticatedUser, songbookId: string) {
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, entries: { where: { songVersion: { deletedAt: null } }, select: { songVersionId: true } } },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.assertVisible(user, songbook);
@@ -262,13 +271,13 @@ export class SongbooksService {
 
   private async assertVisible(
     user: AuthenticatedUser,
-    songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null },
+    songbook: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId?: string | null },
   ): Promise<void> {
     if (!(await this.access.canSeeSongbook(user, songbook))) throw new ForbiddenException("Not visible to you");
   }
 
   async create(user: AuthenticatedUser, dto: CreateSongbookDto): Promise<Prisma.SongbookGetPayload<object>> {
-    const owner = await this.resolveOwnership(user, { teamId: dto.teamId, global: dto.global });
+    const owner = await this.resolveOwnership(user, { teamId: dto.teamId, global: dto.global, organizationId: dto.organizationId });
     return this.prisma.client.songbook.create({
       data: {
         name: dto.name,
@@ -289,8 +298,15 @@ export class SongbooksService {
    */
   private async resolveOwnership(
     user: AuthenticatedUser,
-    opts: { teamId?: string; global?: boolean },
+    opts: { teamId?: string; global?: boolean; organizationId?: string },
   ): Promise<SongVersionOwner> {
+    if ([opts.teamId, opts.global, opts.organizationId].filter(Boolean).length > 1) throw new BadRequestException("Give one owner: teamId, global or organizationId");
+    if (opts.organizationId) {
+      // An organisation's songbook (issue #620): made by its admins.
+      const role = (await this.access.organizationRoles(user.id)).get(opts.organizationId);
+      if (role !== "ADMIN") throw new ForbiddenException("Only the organisation's admins make its songbooks");
+      return { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: opts.organizationId };
+    }
     if (opts.global) {
       if (!user.isGlobalAdmin) throw new ForbiddenException("Only global admins can create a global songbook");
       return { ownerScope: "GLOBAL", ownerUserId: null, ownerTeamId: null };
@@ -316,7 +332,7 @@ export class SongbooksService {
   ): Promise<Prisma.SongbookGetPayload<object>> {
     const catalog = await this.prisma.client.songbookCatalog.findUnique({ where: { id: dto.catalogId } });
     if (!catalog) throw new NotFoundException("Songbook catalog not found");
-    const owner = await this.resolveOwnership(user, { teamId: dto.teamId, global: dto.global });
+    const owner = await this.resolveOwnership(user, { teamId: dto.teamId, global: dto.global, organizationId: dto.organizationId });
 
     return this.prisma.client.songbook.create({
       data: {
@@ -358,7 +374,7 @@ export class SongbooksService {
     });
     if (existing) throw new ConflictException("This catalog entry has already been imported");
 
-    const owner = { ownerScope: songbook.ownerScope, ownerUserId: songbook.ownerUserId, ownerTeamId: songbook.ownerTeamId };
+    const owner = { ownerScope: songbook.ownerScope, ownerUserId: songbook.ownerUserId, ownerTeamId: songbook.ownerTeamId, ownerOrganizationId: songbook.ownerOrganizationId };
     const version = await this.songVersionsService.createFromCatalogEntry(
       owner,
       catalogEntry,
@@ -432,7 +448,7 @@ export class SongbooksService {
     });
     if (!catalogEntry) return null;
 
-    const owner = { ownerScope: songbook.ownerScope, ownerUserId: songbook.ownerUserId, ownerTeamId: songbook.ownerTeamId };
+    const owner = { ownerScope: songbook.ownerScope, ownerUserId: songbook.ownerUserId, ownerTeamId: songbook.ownerTeamId, ownerOrganizationId: songbook.ownerOrganizationId };
     const version = await this.songVersionsService.createFromCatalogEntry(
       owner,
       catalogEntry,
@@ -467,7 +483,7 @@ export class SongbooksService {
     const found = await this.prisma.client.songbookEntry.findFirst({
       where: {
         entryCode: reference.entryCode,
-        songbook: { sourceCatalogId: catalog.id, ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId },
+        songbook: { sourceCatalogId: catalog.id, ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, ownerOrganizationId: owner.ownerOrganizationId ?? null },
       },
       select: { songVersion: { select: { id: true, workId: true } } },
       orderBy: { createdAt: "asc" },
@@ -501,11 +517,13 @@ export class SongbooksService {
     await this.access.assertCanSeeSong(user, dto.songVersionId);
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { kind: true, sections: true, ownerTeamId: true },
+      select: { kind: true, sections: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     if (songbook.ownerTeamId) await this.forTeam(user, songbook.ownerTeamId, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's songbook");
+    if (songbook.ownerOrganizationId) await this.forOrganization(user, songbook.ownerOrganizationId, dto.songVersionId, dto.organizationAccess);
+    else if (dto.organizationAccess) throw new BadRequestException("organizationAccess is only for an organisation's songbook");
     if (songbook.kind === "NUMBERED" && !dto.entryCode) {
       throw new BadRequestException("entryCode is required for a NUMBERED songbook");
     }
@@ -557,6 +575,46 @@ export class SongbooksService {
     if (!teamAccess) throw new ConflictException({ code: "SONG_NOT_SHARED", message: `Share this song with ${teamName} to add it to the team's songbook`, team });
     if (teamAccess === "share") await this.ownership.shareWithTeam(user, songVersionId, teamId, false);
     else await this.ownership.move(user, songVersionId, teamId);
+  }
+
+  /**
+   * An organisation's songbook (issue #620) opens its songs to everyone in
+   * the organisation, so it takes, as they are, only songs they can all open
+   * already: the organisation's own, approved catalogue songs, and those
+   * shared with it. A song the user can change is listed there
+   * (`organizationAccess: "list"`, it stays theirs or their team's) or given
+   * to the organisation ("give"); without it, refused with
+   * SONG_NOT_IN_ORGANIZATION so the app can ask. Anyone else's song is refused.
+   */
+  private async forOrganization(user: AuthenticatedUser, organizationId: string, songVersionId: string, organizationAccess: "list" | "give" | undefined): Promise<void> {
+    const song = await this.prisma.client.songVersion.findUnique({
+      where: { id: songVersionId },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, accessGrants: { where: { grantedToOrganizationId: organizationId }, select: { id: true } } },
+    });
+    if (!song) throw new NotFoundException("Song version not found");
+    const organization = await this.prisma.client.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true } });
+    const name = organization?.name ?? "the organisation";
+    const open = (song.ownerScope === "GLOBAL" && song.publicationState === "APPROVED") || song.ownerOrganizationId === organizationId || song.accessGrants.length > 0;
+    if (open && !(organizationAccess === "give" && song.ownerScope !== "GLOBAL" && song.ownerOrganizationId !== organizationId)) return;
+    if (song.ownerScope === "GLOBAL" || song.ownerScope === "ORGANIZATION" || !(await this.access.canEdit(user, song))) throw new BadRequestException(`Only songs everyone in ${name} can open, or songs you can change, go in its songbook`);
+    if (!organizationAccess) throw new ConflictException({ code: "SONG_NOT_IN_ORGANIZATION", message: `List this song in ${name}'s songbook, or give it to ${name}`, organization });
+    if (organizationAccess === "give") await this.prisma.client.$transaction((tx) => this.ownership.handOverToOrganization(tx, [songVersionId], organizationId));
+  }
+
+  /** The teams that edit an organisation's songbook (issue #620), for its admins: Songverse teams of the organisation. */
+  async setEditorTeams(user: AuthenticatedUser, songbookId: string, teamIds: string[]) {
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    if (!songbook) throw new NotFoundException("Songbook not found");
+    if (!songbook.ownerOrganizationId) throw new BadRequestException("Only an organisation's songbook has editing teams: share it to edit instead");
+    await this.access.assertCanEdit(user, songbook, "songbook");
+    const ids = [...new Set(teamIds)];
+    const teams = await this.prisma.client.team.findMany({ where: { id: { in: ids }, organizationId: songbook.ownerOrganizationId, usesSongverse: true }, select: { id: true } });
+    if (teams.length !== ids.length) throw new BadRequestException(["teamIds must be teams of the songbook's organisation that use Songverse"]);
+    await this.prisma.client.$transaction([
+      this.prisma.client.songbookEditorTeam.deleteMany({ where: { songbookId, teamId: { notIn: ids } } }),
+      this.prisma.client.songbookEditorTeam.createMany({ data: ids.map((teamId) => ({ songbookId, teamId })), skipDuplicates: true }),
+    ]);
+    return this.findOne(user, songbookId);
   }
 
   async removeEntry(songbookId: string, entryId: string): Promise<void> {

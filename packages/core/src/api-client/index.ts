@@ -231,7 +231,7 @@ export interface SetlistSongRef {
   workId: string;
   /** The song's own key as written on it, if any. */
   key: string | null;
-  ownerScope: "GLOBAL" | "TEAM" | "USER";
+  ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
   teamName: string | null;
   /** Its artists' names (issue #68); missing from copies kept offline before then. */
   artists?: string[];
@@ -2482,7 +2482,7 @@ export interface TeamInviteLink {
 
 export type CreateInviteLinkInput = z.input<typeof CreateInviteLinkSchema>;
 
-export type OwnershipScope = "GLOBAL" | "TEAM" | "USER";
+export type OwnershipScope = "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
 
 export type SongbookKind = "SIMPLE" | "NUMBERED";
 
@@ -2820,7 +2820,7 @@ export interface SongVersionSummary {
   /** Tells this version apart from the song's others, e.g. "Acoustic". */
   versionName: string | null;
   language: string;
-  ownerScope: "GLOBAL" | "TEAM" | "USER";
+  ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
   ownerUserId: string | null;
   ownerTeamId: string | null;
   publicationState: string;
@@ -3392,7 +3392,7 @@ export interface SongMatch {
     title: string;
     versionName: string | null;
     language: string;
-    ownerScope: "GLOBAL" | "TEAM" | "USER";
+    ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
     teamName: string | null;
     key: string | null;
     artists: string[];
@@ -3469,7 +3469,7 @@ export interface Submission {
     title: string;
     versionName: string | null;
     language: string;
-    ownerScope: "GLOBAL" | "TEAM" | "USER";
+    ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
     ownerUserId: string | null;
     ownerTeamId: string | null;
     teamName: string | null;

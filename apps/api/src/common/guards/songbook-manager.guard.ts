@@ -22,7 +22,7 @@ export class SongbookManagerGuard implements CanActivate {
     if (!request.user) throw new UnauthorizedException();
     const songbookId = stringParam(request.params.songbookId);
     if (!songbookId) throw new ForbiddenException("Route is missing a songbookId param");
-    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.access.assertCanEdit(request.user, songbook, "songbook");
     return true;

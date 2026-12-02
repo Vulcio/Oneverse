@@ -25,7 +25,7 @@ export class SongbookOwnerGuard implements CanActivate {
 
     const songbook = await this.prisma.client.songbook.findUnique({
       where: { id: songbookId },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!songbook) throw new NotFoundException("Songbook not found");
     if (await this.access.canEditSongbook(request.user, songbook)) return true;

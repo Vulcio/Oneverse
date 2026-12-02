@@ -34,6 +34,7 @@ const RELATED_SELECT = {
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
+  ownerOrganizationId: true,
   publicationState: true,
   deletedAt: true,
 } satisfies Prisma.SongVersionSelect;
@@ -67,7 +68,7 @@ export class WorksService {
   private async assertCanEditWork(workId: string, user: AuthenticatedUser): Promise<void> {
     const versions = await this.prisma.client.songVersion.findMany({
       where: { workId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (versions.length === 0) throw new NotFoundException("Work not found");
     for (const version of versions) if (await this.access.canEdit(user, version)) return;

@@ -24,7 +24,7 @@ export class SongVersionEditorGuard implements CanActivate {
     if (!songVersionId) throw new ForbiddenException("Route is missing a songVersionId param");
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!song) throw new NotFoundException("Song version not found");
     if (await this.access.canEditContent(request.user, song)) return true;

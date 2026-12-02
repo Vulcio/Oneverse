@@ -193,9 +193,13 @@ export class StorageService {
   async locationForSong(songVersionId: string): Promise<StorageLocation> {
     const song = await this.prisma.client.songVersion.findFirst({
       where: { id: songVersionId, deletedAt: undefined },
-      select: { ownerTeam: { select: { organization: { select: { ownStorage: { select: { organizationId: true, state: true, reachable: true } } } } } } },
+      select: {
+        ownerTeam: { select: { organization: { select: { ownStorage: { select: { organizationId: true, state: true, reachable: true } } } } } },
+        // An organisation's own song (issue #620) too.
+        ownerOrganization: { select: { ownStorage: { select: { organizationId: true, state: true, reachable: true } } } },
+      },
     });
-    const own = song?.ownerTeam?.organization?.ownStorage;
+    const own = song?.ownerTeam?.organization?.ownStorage ?? song?.ownerOrganization?.ownStorage;
     return own && own.state === "ACTIVE" && own.reachable ? own.organizationId : null;
   }
 

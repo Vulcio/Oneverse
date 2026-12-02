@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { SongbookOwnerGuard } from "../common/guards/songbook-owner.guard.js";
@@ -9,6 +9,10 @@ import { CreateSongbookDto } from "./dto/create-songbook.dto.js";
 import { ImportSongbookFromCatalogDto } from "./dto/import-songbook-from-catalog.dto.js";
 import { SongbookResponseDto } from "./dto/songbook-response.dto.js";
 import { UpdateSongbookDto } from "./dto/update-songbook.dto.js";
+import { SetSongbookEditorTeamsSchema } from "@oneverse/core";
+import { zodDto } from "../common/zod-validation.js";
+
+class SetSongbookEditorTeamsDto extends zodDto(SetSongbookEditorTeamsSchema) {}
 import { SongbooksService } from "./songbooks.service.js";
 
 @ApiTags("songbooks")
@@ -82,6 +86,12 @@ export class SongbooksController {
   async remove(@SignedIn() user: AuthenticatedUser, @Param("songbookId") songbookId: string): Promise<void> {
     await this.songbooksService.assertOwns(user, songbookId);
     return this.songbooksService.remove(songbookId);
+  }
+
+  /** The teams that edit an organisation's songbook (issue #620), for the organisation's admins. */
+  @Put(":songbookId/editor-teams")
+  setEditorTeams(@SignedIn() user: AuthenticatedUser, @Param("songbookId") songbookId: string, @Body() dto: SetSongbookEditorTeamsDto): ReturnType<SongbooksService["setEditorTeams"]> {
+    return this.songbooksService.setEditorTeams(user, songbookId, dto.teamIds);
   }
 
   @Post(":songbookId/entries")

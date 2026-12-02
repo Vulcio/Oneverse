@@ -18,6 +18,7 @@ export const LIST_SELECT = {
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
+  ownerOrganizationId: true,
   publicationState: true,
   ccli: true,
   createdAt: true,
@@ -48,9 +49,10 @@ const STREAMING_IDENTIFIER_TYPES = ["SPOTIFY", "APPLE_MUSIC", "DEEZER", "YOUTUBE
 export const STREAMING_TYPE_OF: Partial<Record<MetadataSource["provider"], (typeof STREAMING_IDENTIFIER_TYPES)[number]>> = { apple_music: "APPLE_MUSIC", deezer: "DEEZER", spotify: "SPOTIFY" };
 
 export interface SongVersionOwner {
-  ownerScope: "GLOBAL" | "TEAM" | "USER";
+  ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
   ownerUserId: string | null;
   ownerTeamId: string | null;
+  ownerOrganizationId?: string | null;
 }
 
 export const DETAIL_SELECT = {

@@ -58,7 +58,7 @@ export class SongBinService {
 
   /** Where the song is used beyond the user's own sets and songbooks, before they delete it. */
   async usage(user: AuthenticatedUser, songVersionId: string): Promise<SongUsage> {
-    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!song) throw new NotFoundException("Song version not found");
     await this.access.assertCanEdit(user, song, "song version");
     const teamIds = await this.access.teamIds(user.id);
@@ -94,10 +94,12 @@ export class SongBinService {
   /** The songs the user could restore: those they deleted, and their own or their admin teams' others deleted. */
   async list(user: AuthenticatedUser): Promise<BinnedSong[]> {
     const adminTeams = await this.prisma.client.teamMembership.findMany({ where: { userId: user.id, role: "ADMIN" }, select: { teamId: true } });
+    // Their organisations' songs, for its admins (issue #620).
+    const adminOrganizations = [...(await this.access.organizationRoles(user.id))].filter(([, role]) => role === "ADMIN").map(([id]) => id);
     const rows = await this.prisma.client.songVersion.findMany({
       where: {
         deletedAt: { not: null },
-        OR: [{ deletedByUserId: user.id }, { ownerScope: "USER", ownerUserId: user.id }, { ownerScope: "TEAM", ownerTeamId: { in: adminTeams.map((team) => team.teamId) } }, ...(user.isGlobalAdmin ? [{ ownerScope: "GLOBAL" as const }] : [])],
+        OR: [{ deletedByUserId: user.id }, { ownerScope: "USER", ownerUserId: user.id }, { ownerScope: "TEAM", ownerTeamId: { in: adminTeams.map((team) => team.teamId) } }, { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: adminOrganizations } }, ...(user.isGlobalAdmin ? [{ ownerScope: "GLOBAL" as const }] : [])],
       },
       select: {
         id: true,
@@ -124,7 +126,7 @@ export class SongBinService {
   private async findBinned(user: AuthenticatedUser, songVersionId: string) {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId, deletedAt: { not: null } },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, deletedByUserId: true },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, deletedByUserId: true },
     });
     if (!song) throw new NotFoundException("Song not in the bin");
     if (song.deletedByUserId !== user.id) await this.access.assertCanEdit(user, song, "song version");

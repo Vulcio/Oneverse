@@ -28,6 +28,7 @@
 "api/file-visibility": 2,
 "api/fold": 2,
 "api/group-admins": 3,
+"api/organization-songbooks": 3,
 "api/groups": 2,
 "api/history": 2,
 "api/images": 2,

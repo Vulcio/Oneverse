@@ -24,7 +24,7 @@ const AUTHOR = { select: { id: true, displayName: true, avatarUrl: true } } as c
 const NOTE_INCLUDE = {
   author: AUTHOR,
   team: { select: { name: true } },
-  songbook: { select: { name: true, ownerScope: true, ownerUserId: true, ownerTeamId: true } },
+  songbook: { select: { name: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } },
   setlist: { select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true } },
   replies: { orderBy: { createdAt: "asc" }, include: { author: AUTHOR } },
 } satisfies Prisma.NoteInclude;
@@ -218,7 +218,7 @@ export class NotesService {
   private async reach(user: AuthenticatedUser, songVersionId: string, setlistId: string | undefined, throughSet = true): Promise<{ song: SongForNotes; set: SetContext | null }> {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, publicationState: true, documentJson: true },
+      select: { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, documentJson: true },
     });
     if (!song) throw new NotFoundException("Song version not found");
     let set: SetContext | null = null;

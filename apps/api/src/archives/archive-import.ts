@@ -217,7 +217,7 @@ async function songResolver(deps: ImportDeps, content: ArchiveContent, importerI
     if (outside.has(songId)) return outside.get(songId)!;
     const song = await db.songVersion.findUnique({
       where: { id: songId },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, publicationState: true, deletedAt: true },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, deletedAt: true },
     });
     const seen = song && (await deps.policy.canSeeSong(viewer, song)) ? song.id : null;
     outside.set(songId, seen);

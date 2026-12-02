@@ -23,7 +23,7 @@ export class SongVersionOwnerGuard implements CanActivate {
 
     const songVersion = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!songVersion) throw new NotFoundException("Song version not found");
     await this.access.assertCanEdit(request.user, songVersion, "song version");

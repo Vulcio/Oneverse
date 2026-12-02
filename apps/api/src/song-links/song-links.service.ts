@@ -91,7 +91,7 @@ export class SongLinksService {
   }
 
   private async songRights(viewer: Viewer, songVersionId: string) {
-    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!song) throw new NotFoundException("Song version not found");
     return { canEditSong: await this.access.canEdit(viewer, song), isGlobal: song.ownerScope === "GLOBAL" };
   }

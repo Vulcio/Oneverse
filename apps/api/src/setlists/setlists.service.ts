@@ -44,7 +44,7 @@ export interface SongRef {
   workId: string;
   /** The song's own key as written on it, if any. */
   key: string | null;
-  ownerScope: "GLOBAL" | "TEAM" | "USER";
+  ownerScope: "GLOBAL" | "TEAM" | "USER" | "ORGANIZATION";
   teamName: string | null;
   /** Its artists' names, in order. */
   artists: string[];

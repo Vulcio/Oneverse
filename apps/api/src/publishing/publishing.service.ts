@@ -29,6 +29,7 @@ const SONG_SUMMARY = {
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
+  ownerOrganizationId: true,
   ownerTeam: { select: { name: true } },
   contributors: { where: { roles: { has: "PERFORMER" } }, select: { source: true }, orderBy: { displayOrder: "asc" } },
 } satisfies Prisma.SongVersionSelect;
@@ -415,7 +416,7 @@ export class PublishingService {
   private async editableSong(user: AuthenticatedUser, songVersionId: string) {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!song) throw new NotFoundException("Song version not found");
     await this.access.assertCanEdit(user, song, "song");
@@ -493,7 +494,7 @@ function audit(
 async function promoteToGlobal(tx: Tx, songVersionId: string, trustLabel: string | null, submitterId: string): Promise<void> {
   const song = await tx.songVersion.findUniqueOrThrow({
     where: { id: songVersionId },
-    select: { ownerScope: true, ownerUserId: true, ownerTeamId: true },
+    select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
   });
   if (song.ownerScope === "TEAM" && song.ownerTeamId) {
     await tx.attachment.updateMany({ where: { songVersionId, visibility: { in: ["SONG", "SHARED"] } }, data: { visibility: "TEAM", visibleToTeamId: song.ownerTeamId } });
@@ -517,6 +518,7 @@ async function promoteToGlobal(tx: Tx, songVersionId: string, trustLabel: string
       ownerScope: "GLOBAL",
       ownerUserId: null,
       ownerTeamId: null,
+      ownerOrganizationId: null,
       publicationState: "APPROVED",
       trustLabel,
       contributedByUserId: song.ownerScope === "USER" ? song.ownerUserId : submitterId,

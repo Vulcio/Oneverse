@@ -49,7 +49,7 @@ export class StemSeparationService {
 
   /** The server this song's recordings would be split on, and whether `viewer` may. */
   private async check(viewer: Viewer, songVersionId: string): Promise<{ server: SeparationServer | null; refusal: SeparationRefusal | null }> {
-    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!song) throw new NotFoundException("Song version not found");
     const server = await serverForSong(songVersionId);
     if (!server) return { server, refusal: "not-configured" };

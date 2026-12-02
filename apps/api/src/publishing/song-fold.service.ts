@@ -64,6 +64,7 @@ export class SongFoldService {
         ownerScope: true,
         ownerUserId: true,
         ownerTeamId: true,
+        ownerOrganizationId: true,
         ownerUser: { select: { displayName: true, locale: true } },
         ownerTeam: { select: { name: true } },
       },
@@ -96,7 +97,8 @@ export class SongFoldService {
     const played = arrangementFromChart(songDoc, targetDoc, map, targetId, { capo: song.capo, toCapo: target.capo });
     const notes = song.notes?.trim() || null;
     // (A song with no chart has nothing to play.)
-    if ((played || notes) && song.ownerScope !== "GLOBAL" && songDoc.sections.length > 0) {
+    // (Arrangements are people's and teams', not an organisation's, issue #620.)
+    if ((played || notes) && (song.ownerScope === "USER" || song.ownerScope === "TEAM") && songDoc.sections.length > 0) {
       const document = played ?? newArrangementDocument(targetDoc, targetId, () => generateId(ID_PREFIXES.arrangementItem));
       const french = song.ownerUser?.locale?.startsWith("fr");
       const name = song.versionName ?? song.ownerTeam?.name ?? (french ? `Version de ${song.ownerUser?.displayName ?? ""}` : `${song.ownerUser?.displayName ?? ""}'s`);

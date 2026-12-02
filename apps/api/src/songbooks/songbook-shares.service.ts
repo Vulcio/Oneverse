@@ -1,8 +1,10 @@
+import type { Prisma } from "@oneverse/db";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { SongOwnershipService } from "../setlists/song-ownership.service.js";
 
 /**
  * Sharing a songbook (issue #211) with one of the owner's people (a
@@ -17,25 +19,82 @@ export class SongbookSharesService {
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
     private readonly notifications: NotificationsService,
+    private readonly ownership: SongOwnershipService,
   ) {}
 
   /** Throws unless `user` may share the songbook: who can change it as its owner. */
   async assertManages(user: AuthenticatedUser, songbookId: string) {
-    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const songbook = await this.prisma.client.songbook.findUnique({ where: { id: songbookId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!songbook) throw new NotFoundException("Songbook not found");
     await this.access.assertCanEdit(user, songbook, "songbook");
     if (songbook.ownerScope === "GLOBAL") throw new BadRequestException("Everyone sees a catalogue songbook already");
     return songbook;
   }
 
-  /** Who it's shared with, people then teams. */
+  /** Who it's shared with: people, teams and organisations (issue #620, to view). */
   async list(songbookId: string) {
     const shares = await this.prisma.client.songbookShare.findMany({
       where: { songbookId },
-      select: { canEdit: true, user: { select: { id: true, displayName: true, avatarUrl: true } }, team: { select: { id: true, name: true } } },
+      select: { canEdit: true, user: { select: { id: true, displayName: true, avatarUrl: true } }, team: { select: { id: true, name: true } }, organization: { select: { id: true, name: true } } },
       orderBy: { createdAt: "asc" },
     });
-    return shares.map((share) => ({ canEdit: share.canEdit, user: share.user, team: share.team }));
+    return shares.map((share) => ({ canEdit: share.canEdit, user: share.user, team: share.team, organization: share.organization }));
+  }
+
+  /**
+   * Shares it with everyone in an organisation the user is in (issue #620),
+   * to view: they see it and the songs in it. Editing stays with who edits it.
+   */
+  async shareWithOrganization(user: AuthenticatedUser, songbookId: string, organizationId: string, canEdit: boolean) {
+    const songbook = await this.assertManages(user, songbookId);
+    if (canEdit) throw new BadRequestException("A songbook is shared with an organisation to view: give it to the organisation for its teams to edit");
+    if (songbook.ownerOrganizationId === organizationId) throw new BadRequestException("It's already the organisation's");
+    if (!(await this.prisma.client.organization.count({ where: { id: organizationId } }))) throw new NotFoundException("Organisation not found");
+    if (!(await this.access.organizationRoles(user.id)).has(organizationId)) throw new ForbiddenException("Share with an organisation you're in");
+    await this.prisma.client.songbookShare.upsert({
+      where: { songbookId_organizationId: { songbookId, organizationId } },
+      create: { songbookId, organizationId, canEdit: false, sharedById: user.id },
+      update: {},
+    });
+    return this.list(songbookId);
+  }
+
+  async unshareOrganization(user: AuthenticatedUser, songbookId: string, organizationId: string) {
+    await this.assertManages(user, songbookId);
+    await this.prisma.client.songbookShare.deleteMany({ where: { songbookId, organizationId } });
+    return this.list(songbookId);
+  }
+
+  /**
+   * Gives a personal or team songbook to an organisation (issue #620), for
+   * one of its admins who owns the songbook (or is an admin of its team): in
+   * one transaction it becomes the organisation's, and its owner's songs in
+   * it are moved to the organisation ("move") or stay theirs, listed there
+   * ("keep"). A team's songbook keeps the team as its editor. Other people's
+   * songs in it stay theirs.
+   */
+  async giveToOrganization(user: AuthenticatedUser, songbookId: string, organizationId: string, songs: "move" | "keep"): Promise<{ moved: number }> {
+    const songbook = await this.assertManages(user, songbookId);
+    if (songbook.ownerScope !== "USER" && songbook.ownerScope !== "TEAM") throw new BadRequestException("Only a personal or team songbook can be given to an organisation");
+    if ((await this.access.organizationRoles(user.id)).get(organizationId) !== "ADMIN") throw new ForbiddenException("Only the organisation's admins take a songbook in: share it with the organisation instead");
+    const teamId = songbook.ownerTeamId;
+    if (teamId && !(await this.prisma.client.team.count({ where: { id: teamId, organizationId } }))) throw new BadRequestException("Only a team of the organisation gives it its songbook");
+    const owned: Prisma.SongVersionWhereInput = teamId ? { ownerScope: "TEAM", ownerTeamId: teamId } : { ownerScope: "USER", ownerUserId: songbook.ownerUserId };
+    const entries = songs === "move" ? await this.prisma.client.songbookEntry.findMany({ where: { songbookId, songVersion: { ...owned, deletedAt: null } }, select: { songVersionId: true } }) : [];
+    const ids = [...new Set(entries.map((entry) => entry.songVersionId))];
+    await this.prisma.client.$transaction(
+      async (tx) => {
+        await tx.songbook.update({ where: { id: songbookId }, data: { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, ownerUserId: null, ownerTeamId: null } });
+        await tx.songbookShare.deleteMany({ where: { songbookId, organizationId } });
+        if (teamId) {
+          await tx.songbookEditorTeam.createMany({ data: [{ songbookId, teamId }], skipDuplicates: true });
+          await tx.songbookShare.deleteMany({ where: { songbookId, teamId } });
+        }
+        await this.ownership.handOverToOrganization(tx, ids, organizationId);
+      },
+      { timeout: 60_000 },
+    );
+    return { moved: ids.length };
   }
 
   async shareWithUser(user: AuthenticatedUser, songbookId: string, otherId: string, canEdit: boolean) {

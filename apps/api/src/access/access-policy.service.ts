@@ -10,11 +10,13 @@ export interface Viewer {
   isReviewer?: boolean;
 }
 
-/** Anything owned by a user, a team, or everyone (GLOBAL). */
+/** Anything owned by a user, a team, an organisation (songs and songbooks, issue #620), or everyone (GLOBAL). */
 export interface OwnedRecord {
   ownerScope: string;
   ownerUserId: string | null;
   ownerTeamId: string | null;
+  /** Select it with the rest: an organisation's record read without it is nobody's to change. */
+  ownerOrganizationId?: string | null;
 }
 
 type OwnedSong = OwnedRecord & { publicationState: string };
@@ -35,6 +37,11 @@ export const OPEN_SUBMISSION_STATES = ["SUBMITTED", "UNDER_REVIEW", "NEEDS_CHANG
  *   open a song while it's submitted to the global catalogue.
  * - Songbooks: anyone sees global songbooks, plus their own, their teams',
  *   and those shared with them or their teams (SongbookShare, issue #211).
+ * - An organisation's (issue #620): its members see its songbooks, the songs
+ *   in them (its own, and others' listed there) and the songbooks shared with
+ *   it, to view. Its admins change its songs and songbooks; the admins of a
+ *   team it names to edit one of its songbooks change that songbook's entries
+ *   and details, and the chart, details and credits of its songs in it.
  * - Tags: approved global tags, the user's own, and their teams'.
  * - Arrangements: the user's own and their teams' (of songs they can see;
  *   through a set, anyone who can open the set sees the one it plays).
@@ -142,9 +149,10 @@ export class AccessPolicyService {
         viewer.isGlobalAdmin ? { ownerScope: "GLOBAL" } : { ownerScope: "GLOBAL", publicationState: "APPROVED" },
         { ownerScope: "USER", ownerUserId: viewer.id },
         { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
+        { ownerScope: "ORGANIZATION", ownerOrganization: this.memberOf(viewer.id) },
         { ownerScope: { not: "GLOBAL" }, accessGrants: { some: this.grantTo(viewer.id, teamIds) } },
-        // In a songbook shared with them or their teams (issue #211).
-        { ownerScope: { not: "GLOBAL" }, songbookEntries: { some: { songbook: { shares: { some: this.shareTo(viewer.id, teamIds) } } } } },
+        // In a songbook shared with them, their teams or organisations (issue #211), or one of their organisations' (#620).
+        { ownerScope: { not: "GLOBAL" }, songbookEntries: { some: { songbook: this.songbookOpenTo(viewer.id, teamIds) } } },
       ],
     };
   }
@@ -165,33 +173,97 @@ export class AccessPolicyService {
    * one to a team they're an admin of, to edit (issue #331).
    */
   private async editGrantTo(userId: string): Promise<Prisma.AccessGrantWhereInput> {
-    const adminTeams = await this.prisma.client.teamMembership.findMany({ where: { userId, role: "ADMIN" }, select: { teamId: true } });
     // A share with an organisation is to view only (issue #350).
-    return { canEdit: true, grantedToOrganizationId: null, ...this.grantTo(userId, adminTeams.map((membership) => membership.teamId)) };
+    return { canEdit: true, grantedToOrganizationId: null, ...this.grantTo(userId, await this.adminTeamIds(userId)) };
   }
 
-  /** A SongbookShare to the user or one of their teams. */
+  /** A SongbookShare to the user, one of their teams, or one of their organisations (issue #620, to view). */
   private shareTo(userId: string, teamIds: string[]): Prisma.SongbookShareWhereInput {
-    return { OR: [{ userId }, ...(teamIds.length > 0 ? [{ teamId: { in: teamIds } }] : [])] };
+    return { OR: [{ userId }, ...(teamIds.length > 0 ? [{ teamId: { in: teamIds } }] : []), { organization: this.memberOf(userId) }] };
+  }
+
+  /** An organisation the user is in. */
+  private memberOf(userId: string): Prisma.OrganizationWhereInput {
+    return { memberships: { some: { userId } } };
+  }
+
+  /** A songbook whose songs the user reads without owning them: shared with them (#211), or one of their organisations' (#620). */
+  private songbookOpenTo(userId: string, teamIds: string[]): Prisma.SongbookWhereInput {
+    return { OR: [{ shares: { some: this.shareTo(userId, teamIds) } }, { ownerScope: "ORGANIZATION", ownerOrganization: this.memberOf(userId) }] };
+  }
+
+  /** The organisations the user is in, with their role in each (issue #620). */
+  async organizationRoles(userId: string): Promise<Map<string, "ADMIN" | "MEMBER">> {
+    return requestMemo(`organizationRoles:${userId}`, async () => {
+      const memberships = await this.prisma.client.organizationMembership.findMany({ where: { userId }, select: { organizationId: true, role: true } });
+      return new Map(memberships.map((membership) => [membership.organizationId, membership.role]));
+    });
+  }
+
+  /** Whether the user makes and gives songs to the organisation (issue #620): one of its admins, or an admin of a team that edits one of its songbooks. */
+  async editsOrganizationSongs(viewer: Viewer, organizationId: string): Promise<boolean> {
+    if ((await this.organizationRoles(viewer.id)).get(organizationId) === "ADMIN") return true;
+    const edits = await this.editsAsTeam(viewer.id);
+    return !!edits && (await this.prisma.client.songbook.count({ where: { ...edits, ownerOrganizationId: organizationId } })) > 0;
+  }
+
+  /** Of `ids`, the organisations' songs the user edits as the admin of a team that edits one of their songbooks they're in (issue #620). */
+  async organizationSongsEditedAsTeam(userId: string, ids: string[]): Promise<Set<string>> {
+    const edits = await this.editsAsTeam(userId);
+    if (!edits || ids.length === 0) return new Set();
+    const entries = await this.prisma.client.songbookEntry.findMany({
+      where: { songVersionId: { in: ids }, songVersion: { ownerScope: "ORGANIZATION" }, songbook: edits },
+      select: { songVersionId: true, songVersion: { select: { ownerOrganizationId: true } }, songbook: { select: { ownerOrganizationId: true } } },
+    });
+    return new Set(entries.filter((entry) => entry.songVersion.ownerOrganizationId === entry.songbook.ownerOrganizationId).map((entry) => entry.songVersionId));
+  }
+
+  /** The teams the user is an admin of. */
+  private async adminTeamIds(userId: string): Promise<string[]> {
+    return requestMemo(`adminTeamIds:${userId}`, async () => {
+      const memberships = await this.prisma.client.teamMembership.findMany({ where: { userId, role: "ADMIN" }, select: { teamId: true } });
+      return memberships.map((membership) => membership.teamId);
+    });
+  }
+
+  /**
+   * An organisation's songbook the user edits without being its admin
+   * (issue #620): one naming a team they're an admin of to edit it.
+   */
+  private async editsAsTeam(userId: string): Promise<Prisma.SongbookWhereInput | null> {
+    const adminTeams = await this.adminTeamIds(userId);
+    return adminTeams.length === 0 ? null : { ownerScope: "ORGANIZATION", editorTeams: { some: { teamId: { in: adminTeams } } } };
   }
 
   /**
    * The songs shared with the user (issue #77) or their teams (#331): which,
    * and whether to edit (a team's, its admins) - with those of the songbooks
-   * shared with them or their teams (#211), to view.
+   * shared with them or their teams (#211), to view - and their
+   * organisations' songs and those listed in their songbooks (#620), to
+   * edit for who edits them.
    */
   async sharedWith(userId: string): Promise<Map<string, { canEdit: boolean }>> {
     const memberships = await this.prisma.client.teamMembership.findMany({ where: { userId }, select: { teamId: true, role: true } });
     const teamIds = memberships.map((membership) => membership.teamId);
     const adminOf = new Set(memberships.filter((membership) => membership.role === "ADMIN").map((membership) => membership.teamId));
-    const [grants, entries] = await Promise.all([
+    const organizations = await this.organizationRoles(userId);
+    const adminOrganizations = [...organizations].filter(([, role]) => role === "ADMIN").map(([id]) => id);
+    const [grants, entries, owned] = await Promise.all([
       this.prisma.client.accessGrant.findMany({ where: this.grantTo(userId, teamIds), select: { songVersionId: true, canEdit: true, grantedToTeamId: true, grantedToOrganizationId: true } }),
       this.prisma.client.songbookEntry.findMany({
-        where: { songbook: { shares: { some: this.shareTo(userId, teamIds) } }, songVersion: { ownerScope: { not: "GLOBAL" } } },
-        select: { songVersionId: true },
+        where: { songbook: this.songbookOpenTo(userId, teamIds), songVersion: { ownerScope: { not: "GLOBAL" } } },
+        select: { songVersionId: true, songVersion: { select: { ownerOrganizationId: true } }, songbook: { select: { ownerOrganizationId: true, editorTeams: { select: { teamId: true } } } } },
       }),
+      organizations.size === 0
+        ? Promise.resolve([])
+        : this.prisma.client.songVersion.findMany({ where: { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: [...organizations.keys()] }, deletedAt: null }, select: { id: true, ownerOrganizationId: true } }),
     ]);
-    const shared = new Map<string, { canEdit: boolean }>(entries.map((entry) => [entry.songVersionId, { canEdit: false }]));
+    const shared = new Map<string, { canEdit: boolean }>(owned.map((song) => [song.id, { canEdit: adminOrganizations.includes(song.ownerOrganizationId!) }]));
+    for (const entry of entries) {
+      // An organisation's song in its songbook a team of theirs edits (#620).
+      const edits = !!entry.songVersion.ownerOrganizationId && entry.songVersion.ownerOrganizationId === entry.songbook.ownerOrganizationId && entry.songbook.editorTeams.some((team) => adminOf.has(team.teamId));
+      shared.set(entry.songVersionId, { canEdit: edits || (shared.get(entry.songVersionId)?.canEdit ?? false) });
+    }
     for (const grant of grants) {
       const canEdit = grant.canEdit && !grant.grantedToOrganizationId && (!grant.grantedToTeamId || adminOf.has(grant.grantedToTeamId));
       shared.set(grant.songVersionId, { canEdit: canEdit || (shared.get(grant.songVersionId)?.canEdit ?? false) });
@@ -211,18 +283,24 @@ export class AccessPolicyService {
     if (!song.id) return false;
     const teamIds = await this.teamIds(viewer.id);
     if ((await this.prisma.client.accessGrant.count({ where: { songVersionId: song.id, ...this.grantTo(viewer.id, teamIds) } })) > 0) return true;
-    if ((await this.prisma.client.songbookEntry.count({ where: { songVersionId: song.id, songbook: { shares: { some: this.shareTo(viewer.id, teamIds) } } } })) > 0) return true;
+    if ((await this.prisma.client.songbookEntry.count({ where: { songVersionId: song.id, songbook: this.songbookOpenTo(viewer.id, teamIds) } })) > 0) return true;
     return (!!viewer.isReviewer || viewer.isGlobalAdmin) && (await this.isAwaitingReview(song.id));
   }
 
   /**
    * Whether `viewer` may change the song's chart, details and credits: who
    * can edit it (canEdit), or someone it's shared with to edit (#77), or
-   * an admin of a team it's shared with to edit (#331).
+   * an admin of a team it's shared with to edit (#331), or, for an
+   * organisation's song, an admin of a team that edits one of its songbooks
+   * the song is in (#620).
    */
   async canEditContent(viewer: Viewer, song: OwnedRecord & { id: string }): Promise<boolean> {
     if (await this.canEdit(viewer, song)) return true;
     if (song.ownerScope === "GLOBAL") return false;
+    if (song.ownerScope === "ORGANIZATION" && song.ownerOrganizationId) {
+      const edits = await this.editsAsTeam(viewer.id);
+      if (edits && (await this.prisma.client.songbookEntry.count({ where: { songVersionId: song.id, songbook: { ...edits, ownerOrganizationId: song.ownerOrganizationId } } })) > 0) return true;
+    }
     return (await this.prisma.client.accessGrant.count({ where: { songVersionId: song.id, ...(await this.editGrantTo(viewer.id)) } })) > 0;
   }
 
@@ -240,14 +318,15 @@ export class AccessPolicyService {
     if (song.ownerScope === "GLOBAL") return viewer.isGlobalAdmin || song.publicationState === "APPROVED";
     if (song.id && shared.has(song.id)) return true;
     if (song.ownerScope === "USER") return song.ownerUserId === viewer.id;
-    return !!song.ownerTeamId && teamIds.has(song.ownerTeamId);
+    // An organisation's song is among `shared` (#620).
+    return song.ownerScope === "TEAM" && !!song.ownerTeamId && teamIds.has(song.ownerTeamId);
   }
 
   /** Throws unless the song exists and `viewer` can see it. */
   async assertCanSeeSong(viewer: Viewer, songVersionId: string): Promise<void> {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, publicationState: true, deletedAt: true },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, deletedAt: true },
     });
     if (!song) throw new NotFoundException("Song version not found");
     if (!(await this.canSeeSong(viewer, song))) throw new ForbiddenException("Not visible to you");
@@ -261,8 +340,8 @@ export class AccessPolicyService {
         { ownerScope: "GLOBAL" },
         { ownerScope: "USER", ownerUserId: viewer.id },
         { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
-        // Shared with them or their teams (issue #211).
-        { shares: { some: this.shareTo(viewer.id, teamIds) } },
+        // Shared with them, their teams (issue #211) or organisations, or one of their organisations' (#620).
+        this.songbookOpenTo(viewer.id, teamIds),
       ],
     };
   }
@@ -272,8 +351,14 @@ export class AccessPolicyService {
     return !!songbook.id && (await this.songbookShareOf(viewer, songbook.id)) !== null;
   }
 
-  /** How a songbook is shared with the user, or one of their teams (to edit, when either share says so); null when it isn't. */
+  /**
+   * How a songbook is shared with the user, one of their teams (to edit, when
+   * either share says so) or organisations (to view), or edited by a team
+   * they're an admin of (#620); null when it isn't.
+   */
   async songbookShareOf(viewer: Viewer, songbookId: string): Promise<{ canEdit: boolean } | null> {
+    const edits = await this.editsAsTeam(viewer.id);
+    if (edits && (await this.prisma.client.songbook.count({ where: { id: songbookId, ...edits } })) > 0) return { canEdit: true };
     const shares = await this.prisma.client.songbookShare.findMany({ where: { songbookId, ...this.shareTo(viewer.id, await this.teamIds(viewer.id)) }, select: { canEdit: true } });
     return shares.length === 0 ? null : { canEdit: shares.some((share) => share.canEdit) };
   }
@@ -318,6 +403,7 @@ export class AccessPolicyService {
     if (record.ownerScope === "GLOBAL") return viewer.isGlobalAdmin;
     if (record.ownerScope === "USER") return record.ownerUserId === viewer.id;
     if (record.ownerScope === "TEAM" && record.ownerTeamId) return (await this.teamRole(viewer.id, record.ownerTeamId)) === "ADMIN";
+    if (record.ownerScope === "ORGANIZATION" && record.ownerOrganizationId) return (await this.organizationRoles(viewer.id)).get(record.ownerOrganizationId) === "ADMIN";
     return false;
   }
 
@@ -326,10 +412,13 @@ export class AccessPolicyService {
    * are looked up once, then each record is decided without a query.
    */
   async editChecker(viewer: Viewer): Promise<(record: OwnedRecord) => boolean> {
-    const admin = await this.prisma.client.teamMembership.findMany({ where: { userId: viewer.id, role: "ADMIN" }, select: { teamId: true } });
-    const adminTeams = new Set(admin.map((membership) => membership.teamId));
-    return (record) =>
-      record.ownerScope === "GLOBAL" ? viewer.isGlobalAdmin : record.ownerScope === "USER" ? record.ownerUserId === viewer.id : record.ownerScope === "TEAM" && !!record.ownerTeamId && adminTeams.has(record.ownerTeamId);
+    const [adminTeams, organizations] = await Promise.all([this.adminTeamIds(viewer.id).then((ids) => new Set(ids)), this.organizationRoles(viewer.id)]);
+    return (record) => {
+      if (record.ownerScope === "GLOBAL") return viewer.isGlobalAdmin;
+      if (record.ownerScope === "USER") return record.ownerUserId === viewer.id;
+      if (record.ownerScope === "ORGANIZATION") return !!record.ownerOrganizationId && organizations.get(record.ownerOrganizationId) === "ADMIN";
+      return record.ownerScope === "TEAM" && !!record.ownerTeamId && adminTeams.has(record.ownerTeamId);
+    };
   }
 
   /** Throws the reason `viewer` can't change `record` (a "song version", a "songbook"), if they can't. */
@@ -337,6 +426,7 @@ export class AccessPolicyService {
     if (await this.canEdit(viewer, record)) return;
     if (record.ownerScope === "GLOBAL") throw new ForbiddenException(`Only global admins can edit a global ${noun}`);
     if (record.ownerScope === "USER") throw new ForbiddenException(`Not the owner of this ${noun}`);
+    if (record.ownerScope === "ORGANIZATION") throw new ForbiddenException(`Organisation admin role required to edit this ${noun}`);
     throw new ForbiddenException(`Team admin role required to edit this ${noun}`);
   }
 
@@ -345,6 +435,7 @@ export class AccessPolicyService {
     if (record.ownerScope === "GLOBAL") return viewer.isGlobalAdmin;
     if (record.ownerScope === "USER") return record.ownerUserId === viewer.id;
     if (record.ownerScope === "TEAM" && record.ownerTeamId) return (await this.teamRole(viewer.id, record.ownerTeamId)) !== null;
+    if (record.ownerScope === "ORGANIZATION" && record.ownerOrganizationId) return (await this.organizationRoles(viewer.id)).has(record.ownerOrganizationId);
     return false;
   }
 }

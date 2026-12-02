@@ -18,6 +18,7 @@ export const CreateSongbookSchema = z.strictObject({
   year: optional(z.number().int()),
   teamId: optional(z.string()).describe("Team to own this songbook under (must be a member). Omit for USER scope, or set global instead."),
   global: optional(z.boolean()).describe("Create as a GLOBAL, admin-curated songbook visible to everyone. Global admins only."),
+  organizationId: optional(z.string().max(40)).describe("Organisation to own this songbook (issue #620): its admins only. Its members read it; the teams named with PUT /songbooks/{id}/editor-teams edit it."),
 });
 export type CreateSongbookRequest = z.input<typeof CreateSongbookSchema>;
 
@@ -40,13 +41,30 @@ export const AddSongbookEntrySchema = z.strictObject({
   teamAccess: optional(z.enum(["share", "move"])).describe(
     "One of your own personal songs in a team's songbook (issue #340): share it with the songbook's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED",
   ),
+  organizationAccess: optional(z.enum(["list", "give"])).describe(
+    "A song you can change, in an organisation's songbook (issue #620): list it there (its members read it, it stays yours or your team's) or give it to the organisation. Without it, such a song is refused with code SONG_NOT_IN_ORGANIZATION",
+  ),
 });
 
 export const ImportSongbookFromCatalogSchema = z.strictObject({
   catalogId: z.string().describe("The SongbookCatalog to import from"),
   teamId: optional(z.string()).describe("Team to own the new songbook under (must be a member). Omit for USER scope, or set global instead."),
   global: optional(z.boolean()).describe("Create as a GLOBAL, admin-curated songbook visible to everyone. Global admins only."),
+  organizationId: optional(z.string().max(40)).describe("Organisation to own the new songbook (issue #620): its admins only."),
 });
+
+/** The teams that edit an organisation's songbook (issue #620): its entries and details, and its songs' charts. */
+export const SetSongbookEditorTeamsSchema = z.strictObject({
+  teamIds: z.array(z.string().min(1).max(40)).max(50).describe("Teams of the songbook's organisation that use Songverse; their admins edit it. Replaces the list"),
+});
+export type SetSongbookEditorTeamsRequest = z.input<typeof SetSongbookEditorTeamsSchema>;
+
+/** Giving a songbook to an organisation (issue #620), for one of its admins who owns the songbook. */
+export const GiveSongbookToOrganizationSchema = z.strictObject({
+  organizationId: z.string().min(1).max(40),
+  songs: z.enum(["move", "keep"]).describe("The songbook's owner's songs in it: moved to the organisation, or kept and listed there (its members read them)"),
+});
+export type GiveSongbookToOrganizationRequest = z.input<typeof GiveSongbookToOrganizationSchema>;
 
 const catalogFields = {
   abbreviation: optional(z.string().max(30)),

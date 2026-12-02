@@ -194,7 +194,7 @@ export class OwnStorageService {
       FROM "Attachment" a
       JOIN "SongVersion" sv ON sv.id = a."songVersionId"
       LEFT JOIN "Team" t ON t.id = sv."ownerTeamId"
-      LEFT JOIN "OrganizationStorage" os ON os."organizationId" = t."organizationId" AND os.state = 'ACTIVE' AND os.reachable
+      LEFT JOIN "OrganizationStorage" os ON os."organizationId" = COALESCE(t."organizationId", sv."ownerOrganizationId") AND os.state = 'ACTIVE' AND os.reachable
       WHERE a.processing IS NULL
         AND a."storedInOrganizationId" IS DISTINCT FROM os."organizationId"
         AND (a."storedInOrganizationId" IS NULL OR EXISTS (SELECT 1 FROM "OrganizationStorage" src WHERE src."organizationId" = a."storedInOrganizationId" AND src.reachable))
@@ -209,7 +209,7 @@ export class OwnStorageService {
       FROM "Attachment" a
       JOIN "SongVersion" sv ON sv.id = a."songVersionId"
       LEFT JOIN "Team" t ON t.id = sv."ownerTeamId"
-      LEFT JOIN "OrganizationStorage" os ON os."organizationId" = t."organizationId" AND os.state = 'ACTIVE' AND os.reachable
+      LEFT JOIN "OrganizationStorage" os ON os."organizationId" = COALESCE(t."organizationId", sv."ownerOrganizationId") AND os.state = 'ACTIVE' AND os.reachable
       WHERE a."storedInOrganizationId" IS DISTINCT FROM os."organizationId"
         AND (a."storedInOrganizationId" = ${organizationId} OR os."organizationId" = ${organizationId})`;
     return Number(row?.count ?? 0);

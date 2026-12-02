@@ -97,6 +97,8 @@ enum OwnershipScope {
   GLOBAL
   TEAM
   USER
+  // An organisation's songbooks and the songs in them (issue #620); nothing else.
+  ORGANIZATION
 }
 
 enum SongbookKind {
@@ -241,27 +243,27 @@ enum AuditAction {
 // ============================================================
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  displayName   String
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  displayName           String
   // The name in two parts (issue #540), shown joined as displayName; null until
   // they set it, displayName split at its first space meanwhile.
-  firstName     String?
-  lastName      String?
-  avatarUrl     String?
+  firstName             String?
+  lastName              String?
+  avatarUrl             String?
   // What the operator's console keeps at hand for their own sets (issue #358), as Team.operatorPresets.
-  operatorPresets Json?
+  operatorPresets       Json?
   // Required by the BetterAuth Prisma adapter. Mapped from BetterAuth's
   // "emailVerified" field; displayName/avatarUrl are mapped from BetterAuth's
   // "name"/"image" via the adapter's field-mapping config (see apps/web auth.ts)
   // rather than renaming these columns.
-  emailVerified Boolean  @default(false)
-  isGlobalAdmin Boolean  @default(false)
+  emailVerified         Boolean   @default(false)
+  isGlobalAdmin         Boolean   @default(false)
   // Signed up with a request for an organisation (issue #533): until a
   // global admin approves it, they only see where it stands.
   awaitingApprovalSince DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   // Moderation (Admin > Users). A banned user can't sign in; their content
   // is untouched.
@@ -351,8 +353,8 @@ model User {
   addedSongLinks            SongLink[]               @relation("SongLinkAddedBy")
   ownedSetlists             Setlist[]                @relation("SetlistOwnerUser")
   guestSetlists             SetlistGuest[]
-  setEditRequests           SetEditRequest[] @relation("SetEditRequester")
-  setEditDecisions          SetEditRequest[] @relation("SetEditDecider")
+  setEditRequests           SetEditRequest[]         @relation("SetEditRequester")
+  setEditDecisions          SetEditRequest[]         @relation("SetEditDecider")
   sharedSetlistItems        SetlistItem[]            @relation("SetlistItemSharedBy")
   ownershipRequests         SongOwnershipRequest[]
   contentTransfer           ContentTransfer?
@@ -408,10 +410,10 @@ model User {
   // Bookings asked for, and those decided as a room's or resource's manager (issue #565).
   bookingsRequested            BookingApproval[]     @relation("BookingRequestedBy")
   bookingsDecided              BookingApproval[]     @relation("BookingDecidedBy")
+  // Their registrations for events (issue #593).
+  registrations                Registration[]        @relation("Registrations")
 
   @@index([email])
-  // Their registrations for events (issue #593).
-  registrations Registration[] @relation("Registrations")
 }
 
 // ============================================================
@@ -698,6 +700,8 @@ model Team {
   ownedTags            Tag[]
   ownedSongbooks       Songbook[]             @relation("SongbookOwnerTeam")
   songbookShares       SongbookShare[]        @relation("SongbookShareTeam")
+  // Organisations' songbooks it edits (issue #620).
+  editedSongbooks      SongbookEditorTeam[]   @relation("SongbookEditorTeams")
   ownedSetlists        Setlist[]              @relation("SetlistOwnerTeam")
   ownershipRequests    SongOwnershipRequest[]
   visibleAttachments   Attachment[]           @relation("AttachmentVisibleToTeam")
@@ -747,8 +751,8 @@ model Team {
   // What its events book besides rooms (issue #564): the van, the PA.
   resources            Resource[]
   // Rooms and resources whose bookings its admins approve (issue #565): a Facilities team.
-  managedRooms         Room[]               @relation("RoomManagers")
-  managedResources     Resource[]           @relation("ResourceManagers")
+  managedRooms         Room[]                 @relation("RoomManagers")
+  managedResources     Resource[]             @relation("ResourceManagers")
   // Its own Songverse Sonic server for its songs' stems (issue #300).
   sonicServer          SonicServer?
   // A Bible in its members' sidebar (issue #310), turned on by its admins.
@@ -837,16 +841,20 @@ model Organization {
   // Its own Songverse Sonic server for its teams' songs' stems (issue #300).
   sonicServer     SonicServer?
   // A Bible in its teams' members' sidebar (issue #310), turned on by its admins.
-  bible           Boolean                   @default(false)
-  scopedRoles     RoleAssignment[]          @relation("RoleScopeOrganization")
-  ownRoles        Role[]                    @relation("OrganizationOwnRoles")
+  bible           Boolean                  @default(false)
+  scopedRoles     RoleAssignment[]         @relation("RoleScopeOrganization")
+  ownRoles        Role[]                   @relation("OrganizationOwnRoles")
   // Songs shared with everyone in it (issue #350), to view; it never owns them.
   songGrants      AccessGrant[]
+  // Its songbooks and their songs (issue #620), and songbooks shared with it.
+  ownedSongbooks  Songbook[]               @relation("SongbookOwnerOrganization")
+  ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
+  songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
   // Archives of its teams' songs, songbooks and sets (issue #351).
-  contentArchives ContentArchive[]          @relation("ContentArchiveOrganization")
+  contentArchives ContentArchive[]         @relation("ContentArchiveOrganization")
   // The request it was made from (issue #364).
   request         OrganizationRequest?
-  archiveSchedule ArchiveSchedule?          @relation("ArchiveScheduleOrganization")
+  archiveSchedule ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
   // Its own bucket for its teams' songs' files (issue #206).
   ownStorage      OrganizationStorage?
 }
@@ -884,22 +892,22 @@ model OrganizationInviteLink {
 // Whether the instance has organisations (issue #241), set in Admin >
 // Organisations: each field null takes its env var, then the default.
 model OrganizationSettings {
-  id             String   @id @default("singleton")
+  id                  String   @id @default("singleton")
   // NONE (Songverse alone), SINGLE (one, everyone in it) or MULTI (ORGANIZATION_MODE).
-  mode           String?
+  mode                String?
   // With several: anyone may create one, not only global admins (ORGANIZATIONS_OPEN).
-  anyoneCreates  Boolean?
+  anyoneCreates       Boolean?
   // Organisations may keep their teams' files in their own bucket (issue #206; ORGANIZATIONS_OWN_STORAGE).
-  ownStorage     Boolean?
+  ownStorage          Boolean?
   // With anyone creating: each is a request a global admin reviews (issue #364; ORGANIZATIONS_REVIEWED, default on).
-  reviewRequests Boolean?
+  reviewRequests      Boolean?
   // Addresses suggested as typed and looked up when a request is sent (issue #533; ADDRESS_LOOKUP, default off).
   addressLookup       Boolean?
   // The Photon server for addresses outside France (PHOTON_URL).
   photonUrl           String?
   // French addresses from the Base Adresse Nationale (ADDRESS_LOOKUP_FRANCE, default on).
   addressLookupFrance Boolean?
-  updatedAt      DateTime @updatedAt
+  updatedAt           DateTime @updatedAt
 }
 
 enum OrganizationRequestStatus {
@@ -911,42 +919,42 @@ enum OrganizationRequestStatus {
 // Someone asks for an organisation (issue #364); a global admin approves it
 // (it's made, they're its admin) or declines it, with why.
 model OrganizationRequest {
-  id             String                    @id @default(cuid())
-  requestedById  String
-  name           String
-  description    String?
-  kind           String
-  city           String
+  id                   String                    @id @default(cuid())
+  requestedById        String
+  name                 String
+  description          String?
+  kind                 String
+  city                 String
   // Its address (issue #533); older requests have none.
-  street         String?
-  postalCode     String?
-  country        String?
-  contactName    String
-  contactEmail   String
+  street               String?
+  postalCode           String?
+  country              String?
+  contactName          String
+  contactEmail         String
   responsibleFirstName String?
   responsibleLastName  String?
-  phone          String?
+  phone                String?
   // Whether the address lookup found the address when it was sent, and as what (null: not looked up).
-  addressFound   Boolean?
-  addressFoundAs String?
+  addressFound         Boolean?
+  addressFoundAs       String?
   // Sent with the account, at sign-up (issue #533): its approval lets them in.
-  atSignup       Boolean                   @default(false)
+  atSignup             Boolean                   @default(false)
   // When global admins were told: a request made at sign-up waits for the
   // email to be verified (they're told on the first page signed in).
-  announcedAt    DateTime?
-  website        String?
-  peopleCount    String?
+  announcedAt          DateTime?
+  website              String?
+  peopleCount          String?
   // Why it isn't a duplicate of one that looks the same, when it was asked anyway.
-  duplicateNote  String?
+  duplicateNote        String?
   // The organisations and requests it looked like when it was sent.
-  looksLike      Json                      @default("[]")
-  status         OrganizationRequestStatus @default(PENDING)
-  declineReason  String?
-  reviewedById   String?
-  reviewedAt     DateTime?
-  organizationId String?                   @unique
-  createdAt      DateTime                  @default(now())
-  updatedAt      DateTime                  @updatedAt
+  looksLike            Json                      @default("[]")
+  status               OrganizationRequestStatus @default(PENDING)
+  declineReason        String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  organizationId       String?                   @unique
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
 
   requestedBy  User          @relation("OrganizationRequestsMade", fields: [requestedById], references: [id], onDelete: Cascade)
   reviewedBy   User?         @relation("OrganizationRequestsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -1133,9 +1141,12 @@ model SongVersion {
   updatedAt DateTime @updatedAt
 
   // Ownership
-  ownerScope  OwnershipScope @default(USER)
-  ownerUserId String?
-  ownerTeamId String?
+  ownerScope          OwnershipScope @default(USER)
+  ownerUserId         String?
+  ownerTeamId         String?
+  // An organisation's song (issue #620): only through its songbooks, edited
+  // by its admins and its songbooks' editing teams.
+  ownerOrganizationId String?
 
   // Publication
   publicationState    PublicationState @default(DRAFT)
@@ -1214,6 +1225,7 @@ model SongVersion {
   work              Work          @relation("WorkVersions", fields: [workId], references: [id])
   ownerUser         User?         @relation("VersionOwnerUser", fields: [ownerUserId], references: [id])
   ownerTeam         Team?         @relation("VersionOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization? @relation("VersionOwnerOrganization", fields: [ownerOrganizationId], references: [id])
   contributedBy     User?         @relation("VersionContributedBy", fields: [contributedByUserId], references: [id], onDelete: SetNull)
   contributedByTeam Team?         @relation("VersionContributedByTeam", fields: [contributedByTeamId], references: [id], onDelete: SetNull)
   parentVersion     SongVersion?  @relation("VersionChildren", fields: [parentVersionId], references: [id], onDelete: SetNull)
@@ -1253,6 +1265,7 @@ model SongVersion {
 
   @@index([workId])
   @@index([ownerUserId])
+  @@index([ownerOrganizationId])
   @@index([ownerTeamId])
   @@index([ownerScope, publicationState])
   @@index([language])
@@ -1348,8 +1361,8 @@ model Arrangement {
   ownerUserId String?
   ownerTeamId String?
 
-  name        String
-  description String?
+  name            String
+  description     String?
   // What the glossary calls its arrangement (issue #557): free text on its
   // instrumentation, "String quartet", "Acoustic". Optional.
   instrumentation String?
@@ -1549,81 +1562,81 @@ model Setlist {
 // its time zone (the same across daylight saving); its dates are worked out
 // by eventDates() in @oneverse/core. Managed by the team's admins.
 model TeamEvent {
-  id                  String    @id @default(cuid())
-  teamId              String
-  title               String
+  id                        String    @id @default(cuid())
+  teamId                    String
+  title                     String
   // Its first date, and its start ("HH:MM") in timeZone.
-  date                DateTime  @db.Date
-  startTime           String
-  durationMinutes     Int       @default(90)
+  date                      DateTime  @db.Date
+  startTime                 String
+  durationMinutes           Int       @default(90)
   // Its call time (issue #240): minutes before the start to be there.
-  callMinutes         Int?
-  timeZone            String
-  place               String?
+  callMinutes               Int?
+  timeZone                  String
+  place                     String?
   // Where it takes place (issue #320): the team's or its organisation's; `place` stays free text.
-  locationId          String?
-  note                String?
+  locationId                String?
+  note                      String?
   // Null: a one-off.
-  repeatEveryWeeks    Int?
-  repeatUntil         DateTime? @db.Date
+  repeatEveryWeeks          Int?
+  repeatUntil               DateTime? @db.Date
   // The parts it needs (issue #235, phase 7): [{ part, name, count }] - an
   // instrument or role key (or custom instrument ID), or a name of its own.
-  parts               Json?
+  parts                     Json?
   // A rehearsal tied to another of the team's events (issue #235, phase 7):
   // its dates are that event's, daysBefore days earlier, at its own time;
   // it has no set of its own (it uses the date's), and goes with the event.
-  rehearsalForId      String?
-  daysBefore          Int?
+  rehearsalForId            String?
+  daysBefore                Int?
   // A group's part of an organisation's event (issue #241): its timing is
   // that event's, set there; the group's admins only choose its parts.
-  organizationEventId String?
+  organizationEventId       String?
   // Its type (issue #523): what it was made from - a copy, changed freely; null: none, or the type was deleted.
-  typeId              String?
+  typeId                    String?
   // Whether its dates get a set (issue #523): false for a meeting, a prayer evening; a group that only plans has none anyway.
-  withSet             Boolean   @default(true)
+  withSet                   Boolean   @default(true)
   // Whether the team edits its dates' sets (issue #578): its admins and its people on a date's line-up.
   // A team's own event: always; a group's part of an organisation's event: as the organisation chose. Every group views them.
-  editsSet            Boolean   @default(true)
+  editsSet                  Boolean   @default(true)
   // What it asks of the team besides positions (issue #605): how many lead it each date (their
   // line-up key is LEAD; 0, nobody leads), whether one of its admins confirms or names them, the
   // people it needs at least and at most (leaders and positions included), whether a date misses
   // it until it has them, and whether a guest may lead (a speaker from outside).
-  leaders             Int       @default(0)
-  leadSupervised      Boolean   @default(false)
-  peopleMin           Int?
-  peopleMax           Int?
-  required            Boolean   @default(false)
-  takesGuests         Boolean   @default(false)
+  leaders                   Int       @default(0)
+  leadSupervised            Boolean   @default(false)
+  peopleMin                 Int?
+  peopleMax                 Int?
+  required                  Boolean   @default(false)
+  takesGuests               Boolean   @default(false)
   // Asked to become its organisation's event (issue #549), by one of the team's admins: an
   // organisation admin accepts (it becomes the team's part of a new organisation event) or declines.
   transferRequestedAt       DateTime?
   transferRequestedByUserId String?
-  createdByUserId     String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  createdByUserId           String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  team              Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  type              TeamEventType?        @relation(fields: [typeId], references: [id], onDelete: SetNull)
-  createdBy         User?                 @relation("TeamEventCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  transferRequestedBy User?               @relation("TeamEventTransferBy", fields: [transferRequestedByUserId], references: [id], onDelete: SetNull)
-  dates             TeamEventDate[]
-  answers           TeamEventAnswer[]
-  reminders         TeamEventReminder[]
-  lineup            TeamEventAssignment[]
-  rehearsalFor      TeamEvent?            @relation("Rehearsals", fields: [rehearsalForId], references: [id], onDelete: Cascade)
-  rehearsals        TeamEvent[]           @relation("Rehearsals")
-  organizationEvent OrganizationEvent?    @relation(fields: [organizationEventId], references: [id], onDelete: Cascade)
-  location          Location?             @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team                Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  type                TeamEventType?        @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  createdBy           User?                 @relation("TeamEventCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  transferRequestedBy User?                 @relation("TeamEventTransferBy", fields: [transferRequestedByUserId], references: [id], onDelete: SetNull)
+  dates               TeamEventDate[]
+  answers             TeamEventAnswer[]
+  reminders           TeamEventReminder[]
+  lineup              TeamEventAssignment[]
+  rehearsalFor        TeamEvent?            @relation("Rehearsals", fields: [rehearsalForId], references: [id], onDelete: Cascade)
+  rehearsals          TeamEvent[]           @relation("Rehearsals")
+  organizationEvent   OrganizationEvent?    @relation(fields: [organizationEventId], references: [id], onDelete: Cascade)
+  location            Location?             @relation(fields: [locationId], references: [id], onDelete: SetNull)
   // The venue's rooms it takes (issue #563).
-  rooms             Room[]                @relation("TeamEventRooms")
+  rooms               Room[]                @relation("TeamEventRooms")
   // Its bookings waiting for, or given, a manager's approval (issue #565).
-  bookingApprovals  BookingApproval[]
+  bookingApprovals    BookingApproval[]
   // The resources it takes, and how many (issue #564).
-  resources         EventResource[]
+  resources           EventResource[]
   // People register for its dates (issue #593).
-  registrationForm  RegistrationForm?
+  registrationForm    RegistrationForm?
   // New series asked for one of its dates (issue #612).
-  seriesRequests    EventSeriesRequest[]
+  seriesRequests      EventSeriesRequest[]
 
   @@unique([organizationEventId, teamId])
   @@index([teamId])
@@ -1656,16 +1669,16 @@ model OrganizationEvent {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  host         User?        @relation("OrganizationEventHost", fields: [hostUserId], references: [id], onDelete: SetNull)
-  createdBy    User?        @relation("OrganizationEventCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  teamEvents   TeamEvent[]
-  location     Location?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  host             User?             @relation("OrganizationEventHost", fields: [hostUserId], references: [id], onDelete: SetNull)
+  createdBy        User?             @relation("OrganizationEventCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  teamEvents       TeamEvent[]
+  location         Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
   // The venue's rooms it takes (issue #563).
-  rooms        Room[]       @relation("OrganizationEventRooms")
+  rooms            Room[]            @relation("OrganizationEventRooms")
   bookingApprovals BookingApproval[]
   // The resources it takes, and how many (issue #564).
-  resources    EventResource[]
+  resources        EventResource[]
   // People register for its dates (issue #593).
   registrationForm RegistrationForm?
 
@@ -1681,27 +1694,27 @@ model OrganizationEvent {
 // `currency`, shown only (no online payment). questions: [{ id, label,
 // type, options, required }].
 model RegistrationForm {
-  id                  String             @id @default(cuid())
-  teamEventId         String?            @unique
-  organizationEventId String?            @unique
+  id                  String   @id @default(cuid())
+  teamEventId         String?  @unique
+  organizationEventId String?  @unique
   // The public page's address: /register/<publicId>.
-  publicId            String             @unique
+  publicId            String   @unique
   // Turned off by its managers: nobody registers, those registered stay.
-  open                Boolean            @default(true)
+  open                Boolean  @default(true)
   // Opens this many days before a date; null: as soon as it's made.
   opensDaysBefore     Int?
   // Closes this many hours before a date starts.
-  closesHoursBefore   Int                @default(0)
+  closesHoursBefore   Int      @default(0)
   // Places a date takes in all; null: no limit but the place kinds'.
   limit               Int?
   placeKinds          Json
   currency            String?
-  questions           Json               @default("[]")
+  questions           Json     @default("[]")
   // Past the limits, registrations wait, taken in order when places free up; off: refused.
-  waitingList         Boolean            @default(true)
+  waitingList         Boolean  @default(true)
   intro               String?
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   teamEvent         TeamEvent?         @relation(fields: [teamEventId], references: [id], onDelete: Cascade)
   organizationEvent OrganizationEvent? @relation(fields: [organizationEventId], references: [id], onDelete: Cascade)
@@ -1714,27 +1727,27 @@ model RegistrationForm {
 // to their account; anyone's is changed from the link in its emails (its
 // token, like an invite link's, sent again with each email about it).
 model Registration {
-  id              String           @id @default(cuid())
-  formId          String
-  date            DateTime         @db.Date
-  name            String
-  email           String
-  userId          String?
-  places          Json
+  id          String    @id @default(cuid())
+  formId      String
+  date        DateTime  @db.Date
+  name        String
+  email       String
+  userId      String?
+  places      Json
   // The places it takes, all kinds together.
-  count           Int
-  answers         Json             @default("{}")
-  status          String           @default("CONFIRMED")
+  count       Int
+  answers     Json      @default("{}")
+  status      String    @default("CONFIRMED")
   // Marked paid by a manager (cash, transfer).
-  paidAt          DateTime?
-  manageToken     String           @unique
-  cancelledAt     DateTime?
+  paidAt      DateTime?
+  manageToken String    @unique
+  cancelledAt DateTime?
   // When its date's reminder was emailed.
-  remindedAt      DateTime?
+  remindedAt  DateTime?
   // The language its emails are in: the page's when they registered.
-  locale          String           @default("en")
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  locale      String    @default("en")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   form RegistrationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
   user User?            @relation("Registrations", fields: [userId], references: [id], onDelete: SetNull)
@@ -1768,11 +1781,11 @@ model TeamEventType {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  location     Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team         Team?           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
   // Its usual rooms (issue #563).
-  rooms        Room[]        @relation("TeamEventTypeRooms")
+  rooms        Room[]          @relation("TeamEventTypeRooms")
   // Its usual resources (issue #564).
   resources    EventResource[]
   events       TeamEvent[]
@@ -1816,15 +1829,15 @@ model TeamEventAnswer {
 // Resetting it makes a new token (the old address stops); turning it off
 // deletes the row.
 model CalendarFeed {
-  id        String   @id @default(cuid())
+  id             String   @id @default(cuid())
   // Someone's own link, a team's (issue #240) or an organisation's (issue #551): all its dates, no answers.
   userId         String?  @unique
   teamId         String?  @unique
   organizationId String?  @unique
-  token     String   @unique
+  token          String   @unique
   // A team's link: the language of the admin who made it.
-  locale    String?
-  createdAt DateTime @default(now())
+  locale         String?
+  createdAt      DateTime @default(now())
 
   user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -1836,23 +1849,23 @@ model CalendarFeed {
 // @oneverse/core), never stored as text; where it leads (url, in the web
 // app); read or not. Sent by push and email too, as the person chooses.
 model Notification {
-  id        String    @id @default(cuid())
-  userId    String
-  kind      String
-  data      Json
-  url       String?
+  id             String    @id @default(cuid())
+  userId         String
+  kind           String
+  data           Json
+  url            String?
   // Which web app it's about (issue #241): "planiverse" for a group that only
   // plans, or an organisation's event; null for Songverse. Its email links
   // there, and its push goes to that app's devices first.
-  app       String?
-  readAt    DateTime?
+  app            String?
+  readAt         DateTime?
   // When it went by email (issue #236): sent, or looked at and not sent (the person's choice, email off).
-  emailedAt DateTime?
+  emailedAt      DateTime?
   // When it went to their devices, or was looked at and not sent (no device, the person's choice, push not set up).
-  pushedAt  DateTime?
+  pushedAt       DateTime?
   // The announcement it brings (issue #536): its words are the announcement's, changed with it, gone with it.
   announcementId String?
-  createdAt DateTime  @default(now())
+  createdAt      DateTime  @default(now())
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   announcement Announcement? @relation(fields: [announcementId], references: [id], onDelete: Cascade)
@@ -2101,12 +2114,12 @@ model SetlistShareLink {
  * it - for this set, so this date - or decline.
  */
 model SetEditRequest {
-  id              String              @id @default(cuid())
+  id              String               @id @default(cuid())
   setlistId       String
   userId          String
   status          SetEditRequestStatus @default(PENDING)
   decidedByUserId String?
-  createdAt       DateTime            @default(now())
+  createdAt       DateTime             @default(now())
   decidedAt       DateTime?
 
   setlist   Setlist @relation(fields: [setlistId], references: [id], onDelete: Cascade)
@@ -2250,12 +2263,17 @@ model Songbook {
   // Ownership - GLOBAL songbooks are an admin-curated catalog (published
   // hymnals) visible to everyone; TEAM/USER songbooks are private to their
   // owner, same pattern as SongVersion/Arrangement.
-  ownerScope  OwnershipScope @default(GLOBAL)
-  ownerUserId String?
-  ownerTeamId String?
+  ownerScope          OwnershipScope @default(GLOBAL)
+  ownerUserId         String?
+  ownerTeamId         String?
+  // An organisation's songbook (issue #620): made by its admins, edited by
+  // the teams they name (editorTeams); its members read it.
+  ownerOrganizationId String?
 
-  ownerUser User? @relation("SongbookOwnerUser", fields: [ownerUserId], references: [id])
-  ownerTeam Team? @relation("SongbookOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerUser         User?                @relation("SongbookOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?                @relation("SongbookOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?        @relation("SongbookOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  editorTeams       SongbookEditorTeam[]
 
   // Set when this songbook was created via "import from catalog" - entries
   // are materialized lazily (see docs/songbooks-and-catalog.md §6), so a
@@ -2274,6 +2292,7 @@ model Songbook {
   songInfoRefreshes SongInfoRefresh[]
 
   @@index([ownerUserId])
+  @@index([ownerOrganizationId])
   @@index([ownerTeamId])
   @@index([ownerScope])
 }
@@ -2283,22 +2302,42 @@ model Songbook {
 /// `canEdit`, they change its entries and details too - not delete it or
 /// share it on. A team's share is its members', present and future.
 model SongbookShare {
-  id         String   @id @default(cuid())
-  songbookId String
-  userId     String?
-  teamId     String?
-  canEdit    Boolean  @default(false)
-  sharedById String?
-  createdAt  DateTime @default(now())
+  id             String   @id @default(cuid())
+  songbookId     String
+  userId         String?
+  teamId         String?
+  // Shared with a whole organisation (issue #620): its members read it and
+  // its songs; never to edit.
+  organizationId String?
+  canEdit        Boolean  @default(false)
+  sharedById     String?
+  createdAt      DateTime @default(now())
 
-  songbook Songbook @relation(fields: [songbookId], references: [id], onDelete: Cascade)
-  user     User?    @relation("SongbookShareUser", fields: [userId], references: [id], onDelete: Cascade)
-  team     Team?    @relation("SongbookShareTeam", fields: [teamId], references: [id], onDelete: Cascade)
-  sharedBy User?    @relation("SongbookShareBy", fields: [sharedById], references: [id], onDelete: SetNull)
+  songbook     Songbook      @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  user         User?         @relation("SongbookShareUser", fields: [userId], references: [id], onDelete: Cascade)
+  team         Team?         @relation("SongbookShareTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization? @relation("SongbookShareOrganization", fields: [organizationId], references: [id], onDelete: Cascade)
+  sharedBy     User?         @relation("SongbookShareBy", fields: [sharedById], references: [id], onDelete: SetNull)
 
   @@unique([songbookId, userId])
   @@unique([songbookId, teamId])
+  @@unique([songbookId, organizationId])
   @@index([userId])
+  @@index([teamId])
+  @@index([organizationId])
+}
+
+// A team that edits an organisation's songbook (issue #620): its members add,
+// change, number and remove its songs, as its organisation's admins do.
+model SongbookEditorTeam {
+  songbookId String
+  teamId     String
+  createdAt  DateTime @default(now())
+
+  songbook Songbook @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  team     Team     @relation("SongbookEditorTeams", fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([songbookId, teamId])
   @@index([teamId])
 }
 
@@ -3643,65 +3682,65 @@ model CustomInstrument {
 // which reads the set it's given and nothing else. Deleting it disconnects
 // the screen.
 model Screen {
-  id                  String        @id @default(cuid())
-  name                String
-  mode                ScreenMode    @default(LYRICS)
+  id                     String        @id @default(cuid())
+  name                   String
+  mode                   ScreenMode    @default(LYRICS)
   // A screen, or a Oneverse Pulse (issue #320): paired the same way, shown
   // as a Pulse node, and allowed to mirror and hand back its set's session.
-  kind                ScreenKind    @default(SCREEN)
-  tokenHash           String        @unique
+  kind                   ScreenKind    @default(SCREEN)
+  tokenHash              String        @unique
   // Whose it is (issue #222): a person's, a team's or an organisation's -
   // exactly one. Its managers rename it, change its look or disconnect it.
-  ownerUserId         String?
-  ownerTeamId         String?
-  ownerOrganizationId String?
-  setlistId           String?
+  ownerUserId            String?
+  ownerTeamId            String?
+  ownerOrganizationId    String?
+  setlistId              String?
   // A set put on it (FIXED), or its owner's set of the day (DAY, issue
   // #274): then setlistId is the one it shows now, worked out each time it
   // loads; picked on the screen itself, it stays for that day (setlistPickedOn).
-  setMode             ScreenSetMode @default(FIXED)
-  setlistPickedOn     String?
+  setMode                ScreenSetMode @default(FIXED)
+  setlistPickedOn        String?
   // LOCATION (issue #320): the set of the event at this location that's on
   // now, or next today - worked out in the location's time zone.
-  locationId          String?
+  locationId             String?
   // In LOCATION mode, the room of that venue it's in (issue #566): it follows
   // the events taking that room, and those taking no room (the whole venue).
   // None: every event at the venue.
-  roomId              String?
+  roomId                 String?
   // A screen on wheels (issue #566): this resource. Booked for an event date,
   // it follows that event while it's held (from an hour before), then goes
   // back to its room.
-  resourceId          String?       @unique
+  resourceId             String?       @unique
   // Who put its set on it: it reads the set as they would.
-  setByUserId         String?
+  setByUserId            String?
   // Its look (issue #194): a saved theme, or a built-in one by its id ("concert"); neither, the default.
-  themeId             String?
-  themeTemplate       String?
+  themeId                String?
+  themeTemplate          String?
   // Its look for a Bible passage (issue #402) without a template of its own:
   // a saved template, or a built-in one by its id; neither, its look above.
   scriptureThemeId       String?
   scriptureThemeTemplate String?
   // The layers it never shows (issue #287), whatever the operator does: a
   // stage monitor without the background, a lobby TV without the words.
-  hiddenLayers        String[]      @default([])
+  hiddenLayers           String[]      @default([])
   // Effects (issue #281) shown, or off on a screen that can't keep up.
-  effects             Boolean       @default(true)
+  effects                Boolean       @default(true)
   // Its own remote's, keyboard's or clicker's keys move the set's slides for
   // everyone (issue #195), as Next slide in Live; off, they only do offline.
-  remoteKeys          Boolean       @default(false)
+  remoteKeys             Boolean       @default(false)
   // A temporary pairing (issue #284): its token stops working then, and the
   // screen shows a new code. Null: until it's disconnected.
-  expiresAt           DateTime?
+  expiresAt              DateTime?
   // Borrowed for a set (issue #480): an operator put their set on it for a
   // while. Until then it shows that set (setlistId, read as setByUserId);
   // afterwards - or given back sooner - it shows what it showed before,
   // kept in borrowedFrom ({ setlistId, setMode, setByUserId, locationId,
   // setlistPickedOn }).
-  borrowedUntil       DateTime?
-  borrowedFrom        Json?
-  lastSeenAt          DateTime?
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  borrowedUntil          DateTime?
+  borrowedFrom           Json?
+  lastSeenAt             DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
   owner             User?         @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   ownerTeam         Team?         @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
@@ -3997,8 +4036,8 @@ model Location {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  team               Team?                     @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
-  organization       Organization?             @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  team               Team?               @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  organization       Organization?       @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
   teamEvents         TeamEvent[]
   organizationEvents OrganizationEvent[]
   eventTypes         TeamEventType[]
@@ -4037,7 +4076,7 @@ model Room {
   eventTypes         TeamEventType[]     @relation("TeamEventTypeRooms")
 
   // Screens that are in it (issue #566).
-  screens            Screen[]
+  screens Screen[]
 
   @@index([locationId])
 }
@@ -4059,10 +4098,10 @@ model Resource {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  location     Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  team         Team?           @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
-  organization Organization?   @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
-  managerTeam  Team?           @relation("ResourceManagers", fields: [managerTeamId], references: [id], onDelete: SetNull)
+  location     Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team         Team?             @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  organization Organization?     @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  managerTeam  Team?             @relation("ResourceManagers", fields: [managerTeamId], references: [id], onDelete: SetNull)
   uses         EventResource[]
   approvals    BookingApproval[]
   // The screen it is, a screen on wheels (issue #566).

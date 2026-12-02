@@ -14,6 +14,7 @@ export const SONG_SELECT = {
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
+  ownerOrganizationId: true,
   publicationState: true,
   // In the bin (issue #340): its set items show as placeholders until it's put back.
   deletedAt: true,
@@ -211,7 +212,14 @@ export class SetlistAccessService {
           { ownerScope: "TEAM", ownerTeamId: set.ownerTeamId },
           { ownerScope: { not: "GLOBAL" }, accessGrants: { some: { grantedToTeamId: set.ownerTeamId } } },
           // Shared with the team's organisation (issue #350): its members are all in it.
-          ...(organizationId ? [{ ownerScope: { not: "GLOBAL" as const }, accessGrants: { some: { grantedToOrganizationId: organizationId } } }] : []),
+          ...(organizationId
+            ? [
+                { ownerScope: { not: "GLOBAL" as const }, accessGrants: { some: { grantedToOrganizationId: organizationId } } },
+                // The organisation's songs, and those in its songbooks or the songbooks shared with it (issue #620).
+                { ownerScope: "ORGANIZATION" as const, ownerOrganizationId: organizationId },
+                { ownerScope: { not: "GLOBAL" as const }, songbookEntries: { some: { songbook: { OR: [{ ownerOrganizationId: organizationId }, { shares: { some: { organizationId } } }] } } } },
+              ]
+            : []),
           // In a songbook shared with the team (issue #211).
           { ownerScope: { not: "GLOBAL" }, songbookEntries: { some: { songbook: { shares: { some: { teamId: set.ownerTeamId } } } } } },
         ],
@@ -250,7 +258,14 @@ export class SetlistAccessService {
                   select: { songVersionId: true },
                 })
               ).map((grant) => grant.songVersionId),
-              ...(await this.prisma.client.songbookEntry.findMany({ where: { songbook: { shares: { some: { teamId } } } }, select: { songVersionId: true } })).map((entry) => entry.songVersionId),
+              ...(
+                await this.prisma.client.songbookEntry.findMany({
+                  // Its organisation's songbooks, and those shared with it (issue #620).
+                  where: { songbook: { OR: [{ shares: { some: { teamId } } }, { ownerOrganization: { teams: { some: { id: teamId } } } }, { shares: { some: { organization: { teams: { some: { id: teamId } } } } } }] } },
+                  select: { songVersionId: true },
+                })
+              ).map((entry) => entry.songVersionId),
+              ...(await this.prisma.client.songVersion.findMany({ where: { ownerScope: "ORGANIZATION", ownerOrganization: { teams: { some: { id: teamId } } } }, select: { id: true } })).map((song) => song.id),
             ]),
         )
       : new Set<string>();

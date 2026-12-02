@@ -108,6 +108,7 @@ export const CreateSongVersionSchema = z.strictObject({
     "A song you can see that this is a translation or adaptation of (issue #78): they become related songs, in one Work.",
   ),
   teamId: optional(z.string()).describe("Team to own this version under (must be a member). Omit to own it personally."),
+  organizationId: optional(z.string().max(40)).describe("Organisation to own it (issue #620): its admins, or the admins of a team that edits one of its songbooks. Not with teamId."),
   title: requiredText(300),
   artists: artists.describe("Who performs it: at least one artist (band or person)"),
   language: z.enum(ISO_639_1_CODES).describe("ISO 639-1 language code"),

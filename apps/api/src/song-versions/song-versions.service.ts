@@ -407,12 +407,13 @@ export class SongVersionsService {
    */
   async findDetails(user: AuthenticatedUser, ids: string[]): Promise<Map<string, DetailItem & { isFavorite: boolean }>> {
     if (ids.length === 0) return new Map();
-    const [visible, canEdit, seesTag, shared, favorites] = await Promise.all([
+    const [visible, canEdit, seesTag, shared, favorites, teamEdits] = await Promise.all([
       this.access.songsVisibleTo(user),
       this.access.editChecker(user),
       this.seesTag(user),
       this.sharedByOf(user, ids),
       this.prisma.client.favoriteSong.findMany({ where: { userId: user.id, songVersionId: { in: ids } }, select: { songVersionId: true } }),
+      this.access.organizationSongsEditedAsTeam(user.id, ids),
     ]);
     const versions = await this.prisma.client.songVersion.findMany({ where: { AND: [visible, { id: { in: ids } }] }, select: DETAIL_SELECT });
     const favorite = new Set(favorites.map((row) => row.songVersionId));
@@ -422,7 +423,7 @@ export class SongVersionsService {
       versions.map((version) => {
         const canManage = canEdit(version);
         const sharedBy = canManage ? null : (shared.get(version.id) ?? null);
-        const rights: Rights = { canManage, canEdit: canManage || !!sharedBy?.canEdit, sharedBy };
+        const rights: Rights = { canManage, canEdit: canManage || !!sharedBy?.canEdit || teamEdits.has(version.id), sharedBy };
         return [version.id, { ...toDetailItem(version, rights, seesTag), private: privateIds.has(version.id), isFavorite: favorite.has(version.id), ...otherNames(version) }];
       }),
     );
@@ -479,7 +480,9 @@ export class SongVersionsService {
   private async rightsOn(user: AuthenticatedUser, song: SongVersionOwner & { id: string }): Promise<Rights> {
     const canManage = await this.access.canEdit(user, song);
     const sharedBy = canManage ? null : ((await this.sharedByOf(user, [song.id])).get(song.id) ?? null);
-    return { canManage, canEdit: canManage || !!sharedBy?.canEdit, sharedBy };
+    // An organisation's song, for the admins of a team that edits one of its songbooks it's in (issue #620).
+    const teamEdits = !canManage && song.ownerScope === "ORGANIZATION" && (await this.access.organizationSongsEditedAsTeam(user.id, [song.id])).has(song.id);
+    return { canManage, canEdit: canManage || !!sharedBy?.canEdit || teamEdits, sharedBy };
   }
 
   /**
@@ -682,19 +685,23 @@ export class SongVersionsService {
    */
   async create(user: AuthenticatedUser, dto: CreateSongVersionDto): Promise<ListItem> {
     let ownerTeamId: string | null = null;
+    if (dto.teamId && dto.organizationId) throw new BadRequestException("Give one owner: teamId or organizationId");
     if (dto.teamId) {
       if (!(await this.access.teamRole(user.id, dto.teamId))) throw new ForbiddenException("Not a member of this team");
       await this.access.assertSongverseTeam(dto.teamId);
       ownerTeamId = dto.teamId;
     }
-    const ownerScope = ownerTeamId ? "TEAM" : "USER";
-    const owner: SongVersionOwner = { ownerScope, ownerUserId: ownerTeamId ? null : user.id, ownerTeamId };
+    // An organisation's song (issue #620): made by who edits its songbooks.
+    if (dto.organizationId && !(await this.access.editsOrganizationSongs(user, dto.organizationId))) throw new ForbiddenException("Only the organisation's admins, and the admins of teams that edit its songbooks, make its songs");
+    const owner: SongVersionOwner = dto.organizationId
+      ? { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: dto.organizationId }
+      : { ownerScope: ownerTeamId ? "TEAM" : "USER", ownerUserId: ownerTeamId ? null : user.id, ownerTeamId };
 
     let parent: CreateExtras["parent"];
     if (dto.basedOnVersionId) {
       const base = await this.prisma.client.songVersion.findUnique({
         where: { id: dto.basedOnVersionId },
-        select: { id: true, workId: true, language: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, publicationState: true },
+        select: { id: true, workId: true, language: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true },
       });
       if (!base) throw new NotFoundException("Song version not found");
       if (!(await this.access.canSeeSong(user, base))) throw new ForbiddenException("Not visible to you");

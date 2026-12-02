@@ -30,6 +30,7 @@ const SONG_SELECT = {
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
+  ownerOrganizationId: true,
   publicationState: true,
   contributors: { select: { source: true, roles: true }, orderBy: { displayOrder: "asc" as const } },
   identifiers: { where: { type: "METADATA_MATCH" as const }, select: { id: true } },

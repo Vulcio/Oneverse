@@ -245,7 +245,7 @@ export class PeopleService {
 
   /** Whether the user manages the song (owner, or admin of its team): who shares it. */
   async assertManages(user: AuthenticatedUser, songVersionId: string) {
-    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!song) throw new NotFoundException("Song version not found");
     await this.access.assertCanEdit(user, song, "song version");
   }

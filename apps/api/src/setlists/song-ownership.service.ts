@@ -37,7 +37,7 @@ export class SongOwnershipService {
   async assertManages(user: AuthenticatedUser, songVersionId: string) {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true },
+      select: { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
     });
     if (!song) throw new NotFoundException("Song version not found");
     await this.policy.assertCanEdit(user, song, "song version");
@@ -218,6 +218,19 @@ export class SongOwnershipService {
   }
 
   /** Makes the song the team's. */
+  /**
+   * Makes songs an organisation's (issue #620), from its songbooks: its
+   * admins change them now, its members read them. Asks and offers to teams
+   * are over, and a share with the organisation isn't needed any more.
+   * Arrangements, files and history stay as they are.
+   */
+  async handOverToOrganization(tx: Tx, songVersionIds: string[], organizationId: string): Promise<void> {
+    if (songVersionIds.length === 0) return;
+    await tx.songVersion.updateMany({ where: { id: { in: songVersionIds } }, data: { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, ownerUserId: null, ownerTeamId: null } });
+    await tx.songOwnershipRequest.updateMany({ where: { songVersionId: { in: songVersionIds }, status: "PENDING" }, data: { status: "DECLINED", decidedAt: new Date() } });
+    await tx.accessGrant.deleteMany({ where: { songVersionId: { in: songVersionIds }, grantedToOrganizationId: organizationId } });
+  }
+
   private async handOver(tx: Tx, songVersionId: string, teamId: string): Promise<void> {
     await tx.songVersion.update({
       where: { id: songVersionId },

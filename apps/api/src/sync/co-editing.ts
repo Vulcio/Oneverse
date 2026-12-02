@@ -26,7 +26,7 @@ export class CoEditing {
   /** The song, if co-editing is on and the connection may change it; else why not. */
   private async mayType(connection: Connection, songVersionId: string): Promise<"off" | "forbidden" | null> {
     if (!(await liveCoEditingEnabled())) return "off";
-    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true } });
+    const song = await this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     const user = await this.prisma.client.user.findUnique({ where: { id: connection.user!.id }, select: { bannedAt: true, deletedAt: true } });
     if (!song || !user || user.bannedAt || user.deletedAt || !(await this.policy.canEditContent(connection.user!, song))) return "forbidden";
     return null;

@@ -631,6 +631,12 @@ export class OrganizationsService {
     if (await this.prisma.client.organizationStorage.count({ where: { organizationId } })) {
       throw new ConflictException("This organisation keeps its teams' files in its own storage: stop using it first, so they're moved back, then delete it");
     }
+    // Its songs and songbooks (issue #620) would be left with no owner.
+    const [songs, songbooks] = await Promise.all([
+      this.prisma.client.songVersion.count({ where: { ownerOrganizationId: organizationId } }),
+      this.prisma.client.songbook.count({ where: { ownerOrganizationId: organizationId } }),
+    ]);
+    if (songs + songbooks > 0) throw new ConflictException("This organisation has songbooks and songs of its own: delete them first, then delete it");
     await this.prisma.client.$transaction(async (tx) => {
       const teams = await tx.team.findMany({ where: { organizationId }, select: { id: true } });
       await leaveOrganization(tx, teams.map((team) => team.id));

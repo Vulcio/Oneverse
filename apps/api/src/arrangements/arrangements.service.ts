@@ -40,7 +40,7 @@ const SELECT = {
 } satisfies Prisma.ArrangementSelect;
 type Row = Prisma.ArrangementGetPayload<{ select: typeof SELECT }>;
 
-const SONG_SELECT = { id: true, documentJson: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, publicationState: true } as const;
+const SONG_SELECT = { id: true, documentJson: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true } as const;
 
 export interface ArrangementSummary {
   id: string;
