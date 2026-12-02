@@ -22,6 +22,8 @@ async function signUpVerified(tag) {
     link = readFileSync(LOG, "utf8").slice(offset).match(/https?:\/\/[^\s]+?\/api\/auth\/verify-email\?token=[^\s&]+/)?.[0];
   }
   await fetch(link, { redirect: "manual" });
+  // Their own Songverse (issue #622): another suite may have turned organisations on meanwhile.
+  sql(`update "User" set "personalSongverse" = true where email='${email}'`);
   return { email, id: sql(`select id from "User" where email='${email}'`) };
 }
 

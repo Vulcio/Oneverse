@@ -22,7 +22,8 @@ for (let i = 0; i < 30 && !link; i++) {
 }
 await fetch(link, { redirect: "manual" });
 // A returning user's: "What do you play or do?" (issue #109) would cover the account page.
-sql(`update "User" set "profilePromptSkippedAt" = now() where email = '${email}'`);
+// …and their own Songverse (issue #622), in case another suite turned organisations on.
+sql(`update "User" set "profilePromptSkippedAt" = now(), "personalSongverse" = true where email = '${email}'`);
 const signIn = await fetch(`${API}/api/auth/sign-in/email`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Origin: WEB },

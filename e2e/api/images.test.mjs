@@ -2,7 +2,7 @@
 import sharp from "sharp";
 import { readFileSync, renameSync } from "node:fs";
 import path from "node:path";
-import { API, ORIGIN, LOG, STORAGE_DIR, stamp, tag, check, finish } from "../lib/harness.mjs";
+import { API, ORIGIN, LOG, STORAGE_DIR, sql, stamp, tag, check, finish } from "../lib/harness.mjs";
 
 
 async function signUpAndToken(tag) {
@@ -19,6 +19,8 @@ async function signUpAndToken(tag) {
     link = readFileSync(LOG, "utf8").slice(offset).match(/https?:\/\/[^\s]+?\/api\/auth\/verify-email\?token=[^\s&]+/)?.[0];
   }
   await fetch(link, { redirect: "manual" });
+  // Their own Songverse (issue #622): another suite may have turned organisations on meanwhile.
+  sql(`update "User" set "personalSongverse" = true where email='${email}'`);
   const res = await fetch(`${API}/api/auth/sign-in/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: ORIGIN },
