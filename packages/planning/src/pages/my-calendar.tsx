@@ -24,7 +24,7 @@ const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "U
  * every date in them that isn't answered.
  */
 export function MyCalendarPage({ section = false }: { section?: boolean } = {}) {
-  const { api, songverseTeamsOnly } = usePlanning();
+  const { api, songverseTeamsOnly, planTeamsOnly } = usePlanning();
   const { t } = useTranslation();
   const router = useRouter();
   const [weeks, setWeeks] = useState(SHOWN_WEEKS);
@@ -49,7 +49,7 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
       api.listMyAway(),
       api.listOpenPlaces(today, addDays(today, weeks * 7)).catch(() => []),
       // Songverse's teams only (issue #551): a group that only plans isn't in them, its dates are in Plan.
-      songverseTeamsOnly ? api.listTeams() : null,
+      songverseTeamsOnly ? api.listTeams() : planTeamsOnly ? api.listTeams(true).then((teams) => teams.filter((team) => team.usesPlan !== false)) : null,
     ]);
     const shown = teams ? new Set(teams.map((team) => team.id)) : null;
     const kept = (teamId: string) => !shown || shown.has(teamId);

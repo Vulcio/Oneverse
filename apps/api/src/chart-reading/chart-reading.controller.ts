@@ -1,4 +1,5 @@
-import { BadRequestException, Controller, Get, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Param, Post, UploadedFile, UseInterceptors, UseGuards } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import type { ChartReading } from "@oneverse/core";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
@@ -20,6 +21,7 @@ export class ChartReadingController {
 
   @RateLimit("heavy")
   @Post()
+  @UseGuards(SongverseGuard)
   @UseInterceptors(SongFileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
   start(@UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): Promise<{ id: string }> {

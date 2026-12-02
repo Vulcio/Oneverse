@@ -18,6 +18,10 @@ _Avoid_: hub, account app, Oneverse (alone, for this app)
 The musicians' app: songs, songbooks, sets, practice and Live.
 _Avoid_: Oneverse (for this app), the web app
 
+**Your own Songverse**:
+Songverse turned on for one person (`User.personalSongverse`, issue #622): their own songs plus their organisations' songbooks to read. With organisations, Songverse is someone's through a team that uses it, as a server admin, or this; without organisations, everyone's.
+_Avoid_: personal account, Songverse licence
+
 **Oneverse Plan**:
 The planning app: calendars, events, line-ups and organisations' groups, on its own at plan.oneverse.top.
 _Avoid_: Planiverse (its name until 2026-11-20)

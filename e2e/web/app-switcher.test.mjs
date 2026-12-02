@@ -13,8 +13,9 @@ const step = stepper(() => page);
 const admin = await user("Switch admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const musician = await user("Switch musician");
-const planner = await user("Switch planner");
-const desk = await user("Switch desk");
+// Songverse is theirs only through a team that uses it (issue #622).
+const planner = await user("Switch planner", { songverse: false });
+const desk = await user("Switch desk", { songverse: false });
 await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 
 const team = await api(musician, "POST", "/teams", { name: `Switch band ${stamp}` });
@@ -30,7 +31,8 @@ for (const [n, who] of [planner, desk].entries()) {
 const role = await api(admin, "POST", "/admin/roles", { name: `Switch screens ${stamp}`, canOperateScreens: true });
 await api(admin, "PUT", `/admin/users/${desk.id}/roles`, { roleIds: [role.id, "role_audio_uploads"] });
 
-const appsOf = async (who) => (await api(who, "GET", "/users/me/apps")).map((link) => link.app).join(",");
+// The apps they open; Songverse offered to turn on (issue #622) is left out, as the switcher leaves it.
+const appsOf = async (who) => (await api(who, "GET", "/users/me/apps")).filter((link) => !link.turnOn).map((link) => link.app).join(",");
 // The button is in the server's page: a press before the page has come alive does nothing, so press again.
 async function openSwitcher() {
   for (let tries = 0; ; tries++) {
@@ -51,6 +53,7 @@ try {
   await step("the apps each one can open: deployed, and as their roles allow", async () => {
     check("a Songverse team's member: all four", (await appsOf(musician)) === "oneverse,plan,songverse,screen", await appsOf(musician));
     check("a group that only plans: Oneverse and Plan", (await appsOf(planner)) === "oneverse,plan", await appsOf(planner));
+    check("…Songverse offered to turn on", (await api(planner, "GET", "/users/me/apps")).some((link) => link.app === "songverse" && link.turnOn === true));
     check("with a role that runs screens: the console too", (await appsOf(desk)) === "oneverse,plan,screen", await appsOf(desk));
     const [first] = await api(musician, "GET", "/users/me/apps");
     check("with their addresses", first.url === ONEVERSE, first.url);

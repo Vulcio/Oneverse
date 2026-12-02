@@ -70,14 +70,15 @@ On a team's page, its admins choose the organisation under **Organisation** - on
 
 ## Teams
 
-An organisation's teams are whatever people do together there: the music team, but also a welcome team or a cleaning rota. Its admins make one with **New team**: a **Name**, the team it goes **Under** (or none, at the top), whether it **Uses Songverse**, and its **Team admin**, then **Create team** - its page opens.
+An organisation's teams are whatever people do together there: the music team, but also a welcome team or a cleaning rota. Its admins make one with **New team**: a **Name**, the team it goes **Under** (or none, at the top), which apps it uses under **This team uses** (**Songverse**, **Plan**), and its **Team admin**, then **Create team** - its page opens.
 
-- A team that **Uses Songverse** has its songs, songbooks, versions and sets.
+- A team that uses **Songverse** has its songs, songbooks, versions and sets, and its members have Songverse (see [Your own Songverse](/getting-started/#your-own-songverse)).
 - One that doesn't (the default for a new team) only plans: it has its calendar, its members and its positions, and no songs or songbooks of its own. Its dates can still have a set - for the Bible passages, slides and the catalogue's songs they show - when its event asks for one (**Make a set for each date**, off by default for such a team). Its sets open in Songverse. It isn't listed among your teams in Songverse; you find it on the organisation's page.
+- A team that uses **Plan** (the default) shows there: its calendar, its dates, its page. Without it, Plan doesn't list it - a team that only plays music, say; Songverse and the Oneverse app still do.
 
-On a team's page, its admins change both under **Team**, then **Save**. A team with songs, songbooks or arrangements keeps using Songverse until they're moved or deleted; its sets stay either way. A team taken out of the organisation becomes a team of its own again, using Songverse.
+On a team's page, its admins change all of them under **Team**, then **Save**. A team with songs, songbooks or arrangements keeps using Songverse until they're moved or deleted; its sets stay either way. A team taken out of the organisation becomes a team of its own again, using Songverse.
 
-A team's admins make teams under it too: **New sub-team** on its page, with a **Name** and whether it **Uses Songverse**, then **Create team** - you're its admin.
+A team's admins make teams under it too: **New sub-team** on its page, with a **Name** and the apps it uses, then **Create team** - you're its admin.
 
 Being in a team doesn't put you in the team above it: each team has its own members.
 

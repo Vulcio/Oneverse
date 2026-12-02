@@ -185,6 +185,7 @@ export const CreateGroupSchema = z.strictObject({
   name: z.string().trim().min(2).max(100),
   description: optional(z.string().trim().max(500)),
   usesSongverse: z.boolean().optional().describe("A Songverse team (its own songs, songbooks, arrangements), or one that only plans (the default); both have sets"),
+  usesPlan: z.boolean().optional().describe("Shown in Plan (issue #622): its calendar, its dates, its page; on by default"),
   parentId: optional(z.string().min(1)).describe("The group it's under, in the same organisation"),
   adminUserId: optional(z.string().min(1)).describe("Its first admin, someone already in the organisation (issue #619); left out, the organisation's admins run it"),
 });
@@ -193,6 +194,7 @@ export type CreateGroupRequest = z.input<typeof CreateGroupSchema>;
 /** PATCH /teams/:id/group (the team's admins): a field left out keeps its value; parentId null puts it at the top. */
 export const UpdateGroupSchema = z.strictObject({
   usesSongverse: z.boolean().optional(),
+  usesPlan: z.boolean().optional().describe("Shown in Plan (issue #622)"),
   parentId: z.string().min(1).nullable().optional(),
   confirmOffers: z.boolean().optional().describe("Its members' offers to fill a position wait for an admin to confirm them (issue #559); leading has its own choice, event by event (issue #605)"),
 });

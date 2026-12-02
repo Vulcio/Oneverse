@@ -70,14 +70,15 @@ Sur la page d'une équipe, ses administrateurs choisissent l'organisation sous *
 
 ## Équipes
 
-Les équipes d'une organisation sont tout ce qu'on y fait ensemble : l'équipe de louange, mais aussi une équipe d'accueil ou un planning de ménage. Ses administrateurs en créent une avec **Nouvelle équipe** : un **Nom**, l'équipe sous laquelle elle se place (**Sous**, ou aucune, au premier niveau), si elle **Utilise Songverse**, et son **Admin de l'équipe**, puis **Créer l'équipe** - sa page s'ouvre.
+Les équipes d'une organisation sont tout ce qu'on y fait ensemble : l'équipe de louange, mais aussi une équipe d'accueil ou un planning de ménage. Ses administrateurs en créent une avec **Nouvelle équipe** : un **Nom**, l'équipe sous laquelle elle se place (**Sous**, ou aucune, au premier niveau), les applications qu'elle utilise sous **Cette équipe utilise** (**Songverse**, **Plan**), et son **Admin de l'équipe**, puis **Créer l'équipe** - sa page s'ouvre.
 
-- Une équipe qui **Utilise Songverse** a ses chants, ses recueils, ses versions et ses listes.
+- Une équipe qui utilise **Songverse** a ses chants, ses recueils, ses versions et ses listes, et ses membres ont Songverse (voir [Votre propre Songverse](/fr/getting-started/#votre-propre-songverse)).
 - Une équipe qui ne l'utilise pas (par défaut pour une nouvelle équipe) ne fait que planifier : elle a son calendrier, ses membres et ses postes, et ni chants ni recueils à elle. Ses dates peuvent tout de même avoir une liste - pour les passages bibliques, diapositives et chants du catalogue qu'elles projettent - quand son événement en demande une (**Créer une liste pour chaque date**, désactivé par défaut pour une telle équipe). Ses listes s'ouvrent dans Songverse. Elle n'apparaît pas parmi vos équipes dans Songverse ; vous la trouvez sur la page de l'organisation.
+- Une équipe qui utilise **Plan** (par défaut) y apparaît : son calendrier, ses dates, sa page. Sans cela, Plan ne la liste pas - une équipe qui ne fait que jouer, par exemple ; Songverse et l'app Oneverse, si.
 
-Sur la page d'une équipe, ses administrateurs changent les deux sous **Équipe**, puis **Enregistrer**. Une équipe qui a des chants, des recueils ou des arrangements continue d'utiliser Songverse tant qu'ils ne sont pas déplacés ou supprimés ; ses listes restent dans tous les cas. Une équipe retirée de l'organisation redevient une équipe à part entière, qui utilise Songverse.
+Sur la page d'une équipe, ses administrateurs changent tout cela sous **Équipe**, puis **Enregistrer**. Une équipe qui a des chants, des recueils ou des arrangements continue d'utiliser Songverse tant qu'ils ne sont pas déplacés ou supprimés ; ses listes restent dans tous les cas. Une équipe retirée de l'organisation redevient une équipe à part entière, qui utilise Songverse.
 
-Les administrateurs d'une équipe créent aussi des équipes en dessous : **Nouvelle sous-équipe** sur sa page, avec un **Nom** et si elle **Utilise Songverse**, puis **Créer l'équipe** - vous en êtes l'administrateur.
+Les administrateurs d'une équipe créent aussi des équipes en dessous : **Nouvelle sous-équipe** sur sa page, avec un **Nom** et les applications qu'elle utilise, puis **Créer l'équipe** - vous en êtes l'administrateur.
 
 Faire partie d'une équipe ne vous met pas dans l'équipe au-dessus : chaque équipe a ses propres membres.
 

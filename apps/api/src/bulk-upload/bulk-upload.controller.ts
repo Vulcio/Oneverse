@@ -1,4 +1,5 @@
 import { Body, Controller, Param, PayloadTooLargeException, Post, UseGuards, UseInterceptors, UploadedFiles } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { BULK_UPLOAD_MAX_FILES_PER_REQUEST } from "@oneverse/core";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
@@ -17,7 +18,7 @@ import { SongFileInterceptor } from "../uploads/song-file.interceptor.js";
 @ApiBearerAuth()
 @Controller("songbooks/:songbookId/bulk-upload")
 // Its owner's: a bulk upload writes into the owner's songs, not for someone it's shared with to edit (issue #211).
-@UseGuards(SongbookManagerGuard)
+@UseGuards(SongbookManagerGuard, SongverseGuard)
 export class BulkUploadController {
   constructor(private readonly bulkUploadService: BulkUploadService) {}
 

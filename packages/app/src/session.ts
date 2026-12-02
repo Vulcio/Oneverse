@@ -22,6 +22,8 @@ export interface AppSession {
   theme: "light" | "dark" | "auto" | null;
   /** Signed up asking for an organisation, not approved yet (issue #533): Oneverse shows where it stands, the apps send them there. */
   awaitingApproval?: boolean;
+  /** Songverse isn't theirs (issue #622): it offers to turn it on. Left out: it is. */
+  noSongverse?: boolean;
 }
 
 interface BetterAuthUser {
@@ -101,6 +103,7 @@ interface Me {
   weekStartsOn: number | null;
   theme?: string | null;
   awaitingApproval?: boolean;
+  songverse?: { has: boolean };
 }
 
 /**
@@ -127,6 +130,7 @@ async function loadClientSession(): Promise<AppSession | null> {
     weekStartsOn: me.weekStartsOn === 0 || me.weekStartsOn === 1 || me.weekStartsOn === 6 ? me.weekStartsOn : null,
     theme: asTheme(me.theme),
     ...(me.awaitingApproval ? { awaitingApproval: true } : {}),
+    ...(me.songverse && !me.songverse.has ? { noSongverse: true } : {}),
   };
 }
 

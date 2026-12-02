@@ -34,6 +34,8 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
       pianoHands?: string;
       pianoNoteNames?: string;
       liveView?: LiveViewValue;
+      /** A Songverse of their own (issue #622): their songs, their organisation's songbooks to read. */
+      personalSongverse?: boolean;
       /** A mode's display settings (issue #209), merged into what's kept; null back to the account's. */
       displaySettings?: Partial<Record<AppModeValue, { [K in keyof DisplaySettings]?: DisplaySettings[K] | null }>>;
     }) =>

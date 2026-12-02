@@ -5,6 +5,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import type { ThemeChoice } from "../theme";
 import { LanguageCard, ProfileCard } from "./account-cards";
+import { MySongverseCard } from "./my-songverse";
 import { SettingsShell, useSettingsSections, type SettingsSectionKey } from "./settings-shell";
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionKey[] = ["account", "notifications", "songverse", "plan"];
@@ -60,6 +61,8 @@ export function SettingsPage({
             </div>
             <div className="flex flex-col gap-6">
               {signIn}
+              {/* A Songverse of one's own (issue #622). */}
+              <MySongverseCard api={api} profile={profile} />
               {summaries}
             </div>
           </div>

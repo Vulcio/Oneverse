@@ -7,6 +7,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { AnnouncementsCard, type AnnouncementsActions } from "../components/announcements-card";
 import { InviteLinksCard } from "../components/invite-links-card";
+import { TeamApps } from "../components/team-cards";
 import { GroupAdminField, groupAdminField, groupAdminReady, inviteGroupAdmin, NO_GROUP_ADMIN, type GroupAdminChoice } from "../components/group-admin-field";
 import { LocationsCard } from "../components/locations";
 import { SeriesCard } from "../components/series";
@@ -405,6 +406,7 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [usesSongverse, setUsesSongverse] = useState(false);
+  const [usesPlan, setUsesPlan] = useState(true);
   const [parentId, setParentId] = useState(under?.id ?? "");
   const [creating, setCreating] = useState(false);
   // Its first admin (issue #619): someone in the organisation, an invitation by email, or none - the organisation's admins run it.
@@ -421,7 +423,7 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
   async function create() {
     setCreating(true);
     try {
-      const group = await api.createOrganizationGroup(organizationId, { name, usesSongverse, ...(parentId ? { parentId } : {}), ...groupAdminField(admin) });
+      const group = await api.createOrganizationGroup(organizationId, { name, usesSongverse, usesPlan, ...(parentId ? { parentId } : {}), ...groupAdminField(admin) });
       await inviteGroupAdmin(api, group.id, admin);
       await navigate({ to: links.team(group.id) });
     } catch (err) {
@@ -452,13 +454,7 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
       </div>
       )}
       <GroupAdminField organizationId={organizationId} value={admin} onChange={setAdmin} />
-      <label className="flex items-start gap-3">
-        <input type="checkbox" className="mt-1 size-4" checked={usesSongverse} onChange={(e) => setUsesSongverse(e.target.checked)} data-testid="group-uses-songverse" />
-        <span className="flex flex-col gap-0.5">
-          <span className="text-sm font-medium">{t("organizations.usesSongverse")}</span>
-          <span className="text-xs text-muted-foreground">{t("organizations.usesSongverseHint")}</span>
-        </span>
-      </label>
+      <TeamApps songverse={usesSongverse} plan={usesPlan} onSongverse={setUsesSongverse} onPlan={setUsesPlan} testId="group" />
       <div className="flex gap-2">
         <Button size="sm" disabled={creating || name.trim().length < 2 || !groupAdminReady(admin)} onClick={() => void create()} data-testid="group-create">
           {creating ? t("organizations.creating") : t("organizations.createGroup")}

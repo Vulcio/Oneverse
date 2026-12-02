@@ -49,6 +49,8 @@ export interface PlanningHost {
    * (issue #551): Songverse's, where a group that only plans is Plan's.
    */
   songverseTeamsOnly?: boolean;
+  /** Plan (issue #622): a team that doesn't use Plan isn't shown - its dates, its calendar, its page. */
+  planTeamsOnly?: boolean;
   /**
    * A date's set: where it opens, and whether one can be made here. Null in
    * an app without sets. `songverse`, where the running order (issue #521)

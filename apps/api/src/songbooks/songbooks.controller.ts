@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { SongbookOwnerGuard } from "../common/guards/songbook-owner.guard.js";
@@ -29,6 +30,7 @@ export class SongbooksController {
 
   @Post()
   @ApiCreatedResponse({ type: SongbookResponseDto })
+  @UseGuards(SongverseGuard)
   create(
     @SignedIn() user: AuthenticatedUser,
     @Body() dto: CreateSongbookDto,
@@ -37,6 +39,7 @@ export class SongbooksController {
   }
 
   @Post("import-from-catalog")
+  @UseGuards(SongverseGuard)
   @ApiCreatedResponse({ type: SongbookResponseDto })
   importFromCatalog(
     @SignedIn() user: AuthenticatedUser,

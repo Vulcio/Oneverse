@@ -88,13 +88,14 @@ function AppTiles({ apps }: { apps: AppLink[] }) {
       {apps.map((link) => {
         const { icon: Icon, tint } = APP_LOOKS[link.app];
         return (
-          <a key={link.app} href={appHref(link, "/")} className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid={`home-app-${link.app}`}>
+          <a key={link.app} href={appHref(link, "/")} className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid={`home-app-${link.app}`} data-turn-on={link.turnOn || undefined}>
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5", tint)}>
               <Icon />
             </span>
             <span className="min-w-0">
               <span className="block font-semibold">{name(link.app)}</span>
-              <span className="hidden truncate text-sm text-muted-foreground @xl:block">{text[link.app]}</span>
+              {/* Songverse not theirs yet (issue #622): its page offers to turn it on. */}
+              {link.turnOn ? <span className="block truncate text-sm text-primary">{t("mySongverse.turnOn")}</span> : <span className="hidden truncate text-sm text-muted-foreground @xl:block">{text[link.app]}</span>}
             </span>
           </a>
         );

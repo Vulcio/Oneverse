@@ -77,6 +77,7 @@ export class GroupsService {
           description: dto.description ?? null,
           organizationId,
           usesSongverse: dto.usesSongverse ?? false,
+          usesPlan: dto.usesPlan ?? true,
           parentId: dto.parentId ?? null,
           memberships: { create: admins.map((userId) => ({ userId, role: "ADMIN" as const })) },
         },
@@ -113,7 +114,7 @@ export class GroupsService {
     }
     await this.prisma.client.team.update({
       where: { id: teamId },
-      data: { ...(dto.usesSongverse !== undefined && { usesSongverse: dto.usesSongverse }), ...(dto.parentId !== undefined && { parentId: dto.parentId }), ...(dto.confirmOffers !== undefined && { confirmOffers: dto.confirmOffers }) },
+      data: { ...(dto.usesSongverse !== undefined && { usesSongverse: dto.usesSongverse }), ...(dto.usesPlan !== undefined && { usesPlan: dto.usesPlan }), ...(dto.parentId !== undefined && { parentId: dto.parentId }), ...(dto.confirmOffers !== undefined && { confirmOffers: dto.confirmOffers }) },
     });
     return this.teams.findOne(viewer.id, teamId);
   }

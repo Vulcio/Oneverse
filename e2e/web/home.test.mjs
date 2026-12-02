@@ -12,7 +12,8 @@ const step = stepper(() => page);
 const admin = await user("Home admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const planner = await user("Home planner");
-const anne = await user("Home anne");
+// Songverse is hers only through a team that uses it (issue #622).
+const anne = await user("Home anne", { songverse: false });
 await api(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
@@ -57,7 +58,7 @@ try {
   await step("the apps: Plan only for someone whose groups only plan (issue #552)", async () => {
     const plan = await page.getByTestId("home-app-plan").getAttribute("href");
     check("Plan opens its calendar", plan === `${PLANIVERSE}/calendar`, plan);
-    check("no Songverse tile", (await page.getByTestId("home-app-songverse").count()) === 0);
+    check("Songverse's tile offers to turn it on (issue #622)", (await page.getByTestId("home-app-songverse").getAttribute("data-turn-on")) === "true" && (await page.getByTestId("home-app-songverse").innerText()).includes("Turn on my Songverse"));
     check("no Screen tile", (await page.getByTestId("home-app-screen").count()) === 0);
   });
 

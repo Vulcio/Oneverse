@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -18,6 +19,7 @@ export class ArrangementsController {
   }
 
   @Post("song-versions/:songVersionId/arrangements")
+  @UseGuards(SongverseGuard)
   create(@SignedIn() user: AuthenticatedUser, @Param("songVersionId") songVersionId: string, @Body() dto: CreateArrangementDto) {
     return this.arrangements.create(user, songVersionId, dto);
   }

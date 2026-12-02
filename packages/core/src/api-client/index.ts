@@ -807,6 +807,8 @@ export interface AppLink {
   app: AppKey;
   /** Its address, without a trailing slash. */
   url: string;
+  /** Songverse not theirs yet (issue #622): its page offers to turn it on. Left out of the switcher. */
+  turnOn?: boolean;
 }
 
 export interface UserProfile {
@@ -836,6 +838,12 @@ export interface UserProfile {
   askProfile?: boolean;
   /** Signed up asking for an organisation, not approved yet (issue #533): only where it stands is open to them. */
   awaitingApproval?: boolean;
+  /**
+   * Songverse (issue #622): whether they have it and how - everyone on a
+   * server without organisations, a global admin, a team that uses it, or
+   * their own turned on (`personal`). Left out by an older API: they have it.
+   */
+  songverse?: { has: boolean; from: "everyone" | "admin" | "team" | "personal" | null; personal: boolean };
   /** With a capo: chords as they sound, or the shapes a guitarist plays. */
   capoDisplayMode: CapoDisplayModeValue;
   /** Chord names in letters or solfège. */
@@ -1657,6 +1665,8 @@ export interface TeamSummary {
   repeatLimit?: number | null;
   /** A Songverse team (songs, songbooks, sets), or a group that only plans (issue #241). */
   usesSongverse?: boolean;
+  /** Shown in Plan (issue #622): its calendar, dates and page; left out by an older API, it is. */
+  usesPlan?: boolean;
   /** The group it's under, in its organisation. */
   parentId?: string | null;
   /** How many people are in it: in the list of one's teams (`listTeams`) only. */
@@ -1799,6 +1809,8 @@ export interface OrganizationTeam {
   /** Whether one is in it. */
   mine: boolean;
   usesSongverse: boolean;
+  /** Shown in Plan (issue #622). */
+  usesPlan?: boolean;
   /** The group it's under, if any. */
   parentId: string | null;
   /** Its members' offers wait for an admin to confirm them (issue #559). */

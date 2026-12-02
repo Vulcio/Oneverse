@@ -26,6 +26,8 @@ export function planningHost(): PlanningHost {
   const songverse = songverseUrl();
   return {
     api: apiClient,
+    // A team that doesn't use Plan isn't shown here (issue #622).
+    planTeamsOnly: true,
     links: {
       home: "/calendar",
       teams: "/teams",

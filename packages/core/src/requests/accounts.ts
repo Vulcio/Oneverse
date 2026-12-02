@@ -150,6 +150,8 @@ export const UpdateUserSchema = z.strictObject({
   pianoHands: optional(z.enum(PIANO_HANDS)),
   pianoNoteNames: optional(z.enum(PIANO_NOTE_NAMES)),
   liveView: optional(z.enum(LIVE_VIEWS)),
+  // A Songverse of their own (issue #622): their songs, their organisation's songbooks to read.
+  personalSongverse: optional(z.boolean()),
 });
 export type UpdateUserRequest = z.input<typeof UpdateUserSchema>;
 

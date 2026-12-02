@@ -88,8 +88,13 @@ const VERIFY_LINK = new RegExp(`${API.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/ap
 /** A verification link in the API log, for a suite signing someone up itself. */
 export const VERIFY_LINK_PATTERN = VERIFY_LINK;
 
-/** Signs up a verified user (password "hunter2pass") and returns their email, API token and id. */
-export async function user(name) {
+/**
+ * Signs up a verified user (password "hunter2pass") and returns their email,
+ * API token and id. They have a Songverse of their own (issue #622), unless
+ * `songverse: false`: then Songverse is theirs only through a team that uses
+ * it (or on a server without organisations).
+ */
+export async function user(name, { songverse = true } = {}) {
   const email = `e2e-${suite}-${String(name).toLowerCase().replace(/\s+/g, "-")}-${stamp}@example.com`;
   const offset = logOffset();
   await fetch(`${API}/api/auth/sign-up/email`, {
@@ -111,7 +116,7 @@ export async function user(name) {
   giveRole(id, "AUDIO_UPLOADS");
   // "What do you play or do?" (issue #109) would cover the page they're tested on: skipped, as a returning user would have.
   // A suite about it asks again with askProfileAgain().
-  sql(`update "User" set "profilePromptSkippedAt" = now() where id = '${id}'`);
+  sql(`update "User" set "profilePromptSkippedAt" = now()${songverse ? `, "personalSongverse" = true` : ""} where id = '${id}'`);
   return { email, bearer, cookie, id };
 }
 

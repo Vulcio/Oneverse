@@ -5,8 +5,8 @@ import { TeamGroups } from "@oneverse/planning/components/team-list";
 import { apiClient } from "#/lib/api-client";
 
 export const Route = createFileRoute("/_protected/teams/")({
-  // Every one of theirs, groups that only plan too (issue #242).
-  loader: () => apiClient.listTeams(true),
+  // Every one of theirs, groups that only plan too (issue #242), but those that don't use Plan (issue #622).
+  loader: async () => (await apiClient.listTeams(true)).filter((team) => team.usesPlan !== false),
   component: TeamsPage,
 });
 

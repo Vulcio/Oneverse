@@ -52,9 +52,11 @@ export async function loadOrganizationEventsPage(api: ApiClient, organizationId:
  * (positions, instruments, whether it's in an organisation) or an
  * organisation's events and types. `of`: "me", "team:<id>" or
  * "organization:<id>"; one that isn't theirs falls back to My calendar.
+ * In Plan (`planOnly`, issue #622), a team that doesn't use Plan isn't one.
  */
-export async function loadCalendarSection(api: ApiClient, of: string | undefined) {
-  const [teams, organizations] = await Promise.all([api.listTeams(true), api.listMyOrganizations().catch(() => null)]);
+export async function loadCalendarSection(api: ApiClient, of: string | undefined, planOnly = false) {
+  const [all, organizations] = await Promise.all([api.listTeams(true), api.listMyOrganizations().catch(() => null)]);
+  const teams = planOnly ? all.filter((team) => team.usesPlan !== false) : all;
   const [kind, id] = (of ?? "me").split(":") as [string, string | undefined];
   if (kind === "team" && id && teams.some((one) => one.id === id)) {
     const [team, positions, customInstruments] = await Promise.all([api.getTeam(id), api.listTeamPositions(id), api.listCustomInstruments()]);

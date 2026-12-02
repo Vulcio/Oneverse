@@ -199,10 +199,11 @@ export function MemberPositions({
 }
 
 /** For a group's admins (issue #241): whether it uses Songverse, and the group it's under. */
-export function GroupCard({ team, organization, onChanged, onError }: { team: Pick<TeamSummary, "id" | "usesSongverse" | "parentId">; organization: OrganizationDetail; onChanged: () => Promise<void>; onError: (message: string) => void }) {
+export function GroupCard({ team, organization, onChanged, onError }: { team: Pick<TeamSummary, "id" | "usesSongverse" | "usesPlan" | "parentId">; organization: OrganizationDetail; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [usesSongverse, setUsesSongverse] = useState(team.usesSongverse !== false);
+  const [usesPlan, setUsesPlan] = useState(team.usesPlan !== false);
   const [parentId, setParentId] = useState(team.parentId ?? "");
   // Its members' offers wait for an admin to confirm them (issue #559).
   const confirming = organization.teams.find((one) => one.id === team.id)?.confirmOffers ?? false;
@@ -210,12 +211,12 @@ export function GroupCard({ team, organization, onChanged, onError }: { team: Pi
   const [saving, setSaving] = useState(false);
   // Not under itself or a group under it.
   const excluded = withSubgroups(organization.teams, team.id);
-  const changed = usesSongverse !== (team.usesSongverse !== false) || parentId !== (team.parentId ?? "") || confirmOffers !== confirming;
+  const changed = usesSongverse !== (team.usesSongverse !== false) || usesPlan !== (team.usesPlan !== false) || parentId !== (team.parentId ?? "") || confirmOffers !== confirming;
 
   async function save() {
     setSaving(true);
     try {
-      await api.updateTeamGroup(team.id, { usesSongverse, parentId: parentId || null, confirmOffers });
+      await api.updateTeamGroup(team.id, { usesSongverse, usesPlan, parentId: parentId || null, confirmOffers });
       await onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
@@ -244,13 +245,7 @@ export function GroupCard({ team, organization, onChanged, onError }: { team: Pi
               ))}
           </NativeSelect>
         </div>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" className="mt-1 size-4" checked={usesSongverse} onChange={(e) => setUsesSongverse(e.target.checked)} data-testid="team-uses-songverse" />
-          <span className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">{t("organizations.usesSongverse")}</span>
-            <span className="text-xs text-muted-foreground">{t("organizations.usesSongverseHint")}</span>
-          </span>
-        </label>
+        <TeamApps songverse={usesSongverse} plan={usesPlan} onSongverse={setUsesSongverse} onPlan={setUsesPlan} testId="team" />
         <label className="flex items-start gap-3">
           <input type="checkbox" className="mt-1 size-4" checked={confirmOffers} onChange={(e) => setConfirmOffers(e.target.checked)} data-testid="team-confirm-offers" />
           <span className="flex flex-col gap-0.5">
@@ -263,5 +258,32 @@ export function GroupCard({ team, organization, onChanged, onError }: { team: Pi
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * "This team uses" (issue #622): Songverse - its own songs, songbooks and
+ * versions - and Plan, where its calendar, dates and page show.
+ */
+export function TeamApps({ songverse, plan, onSongverse, onPlan, testId }: { songverse: boolean; plan: boolean; onSongverse: (on: boolean) => void; onPlan: (on: boolean) => void; testId: string }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="flex flex-col gap-2" data-testid={`${testId}-apps`}>
+      <legend className="mb-1 text-sm font-medium">{t("organizations.teamUses")}</legend>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 size-4" checked={songverse} onChange={(e) => onSongverse(e.target.checked)} data-testid={`${testId}-uses-songverse`} />
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">Songverse</span>
+          <span className="text-xs text-muted-foreground">{t("organizations.usesSongverseHint")}</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 size-4" checked={plan} onChange={(e) => onPlan(e.target.checked)} data-testid={`${testId}-uses-plan`} />
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">Plan</span>
+          <span className="text-xs text-muted-foreground">{t("organizations.usesPlanHint")}</span>
+        </span>
+      </label>
+    </fieldset>
   );
 }

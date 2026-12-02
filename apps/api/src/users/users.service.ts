@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { songverseAccess } from "../access/songverse-access.js";
 import { ConfigService } from "@nestjs/config";
 import { ACCOUNT_THEMES, INSTRUMENTS, joinedName, nameParts, type AccountThemeValue, type AppLink, mergeDisplaySettings, orderInstruments, orderTechRoles, type SavedDisplaySettings } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
@@ -86,25 +87,26 @@ export class UsersService {
   /**
    * The apps they can open (issue #552), for the hub's tiles and every app's
    * switcher: those deployed (their address set here), Oneverse and Plan for
-   * everyone; Songverse unless every team they're in only plans; the
+   * everyone; Songverse with songverseAccess (issue #622), else offered to turn on; the
    * screens' console with Songverse (a set's editors present it) or a role
    * that runs screens, on any team. A global admin, all of them.
    */
   async listApps(user: { id: string; isGlobalAdmin: boolean }): Promise<AppLink[]> {
     const db = this.prisma.client;
-    const [teams, operates] = await Promise.all([
-      db.team.findMany({ where: { memberships: { some: { userId: user.id } } }, select: { usesSongverse: true } }),
+    const [access, operates] = await Promise.all([
+      songverseAccess(db, user),
       db.roleAssignment.count({ where: { role: { canOperateScreens: true }, OR: [{ userId: user.id }, { team: { memberships: { some: { userId: user.id } } } }] } }),
     ]);
-    const songverse = user.isGlobalAdmin || teams.length === 0 || teams.some((team) => team.usesSongverse);
+    const songverse = access.has;
     const screen = songverse || operates > 0;
-    const addresses: [AppLink["app"], string | null, boolean][] = [
-      ["oneverse", oneverseUrl(), true],
-      ["plan", planiverseUrl(), true],
-      ["songverse", songverseUrl(), songverse],
-      ["screen", screenUrl(), screen],
+    // Songverse not theirs yet (issue #622): its tile offers to turn it on, the switcher leaves it out.
+    const addresses: [AppLink["app"], string | null, boolean, boolean][] = [
+      ["oneverse", oneverseUrl(), true, false],
+      ["plan", planiverseUrl(), true, false],
+      ["songverse", songverseUrl(), true, !songverse],
+      ["screen", screenUrl(), screen, false],
     ];
-    return addresses.flatMap(([app, url, shown]) => (url && shown ? [{ app, url }] : []));
+    return addresses.flatMap(([app, url, shown, turnOn]) => (url && shown ? [{ app, url, ...(turnOn && { turnOn: true }) }] : []));
   }
 
   /** "What do you play or do?" skipped (issue #109): asked again in a while. */
@@ -124,6 +126,7 @@ export class UsersService {
       canUploadAudio: capabilities.canUploadAudio || ("isGlobalAdmin" in user && user.isGlobalAdmin === true),
       roles: roles.map((role) => role.name),
       permissions: capabilities.permissions,
+      songverse: await songverseAccess(this.prisma.client, { id: user.id, isGlobalAdmin: "isGlobalAdmin" in user && user.isGlobalAdmin === true }),
     };
   }
 
@@ -172,6 +175,7 @@ export class UsersService {
         pianoNoteNames: dto.pianoNoteNames,
         instruments: dto.instruments && orderInstruments(dto.instruments, custom),
         techRoles: dto.techRoles && orderTechRoles(dto.techRoles),
+        personalSongverse: dto.personalSongverse,
       },
       select: SELECT,
     });

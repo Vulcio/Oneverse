@@ -34,11 +34,17 @@ You sign in at Oneverse, then come back to the app you opened. Once you're signe
 - With a **passkey**, once you've added one (your device's fingerprint, face or screen lock - see [Your account](/account/#passkeys)).
 - With **Google**, if it's offered.
 
+## Your own Songverse
+
+On a server without organisations, Songverse is everyone's. With organisations, it's yours when you're in a team that uses it, when you're the server's admin, or when you turn on your own: your songs and charts, and your organisation's songbooks to read. Without it, Songverse shows **Songverse isn't yours yet** with **Turn on my Songverse**; the Oneverse app and Plan are yours either way, and so is a set's running order - searching the songs you can read and asking for those you can't find (see [Requesting a song](/sets/#requesting-a-song)).
+
+**My Songverse**, on **Settings** > **Account** in every app, says how you have it and turns your own on or off. Turned off, your songs stay: you open them again by turning it back on, or through a team that uses Songverse. Everyone who already had songs of their own, or was in no team, has it on.
+
 ## Oneverse's home
 
 Signing in at Oneverse yourself (not from an app) lands you on its home, at the same address you sign in at. It shows what's for you, and each part opens the app where it's done:
 
-- **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse, unless every team you're in only plans; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
+- **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
 - **Your next dates**: the coming dates of your teams, answered right there - Sign up, If needed, Can't make it - as in [My calendar](/teams/#calendar); a date's title opens [its page](/teams/#a-dates-page). **Open the calendar** shows them all.
 - **Open places**: parts another group of your organisation opened to yours (see [Organisations](/organizations/)), taken from here.
 - **News**: the announcements you were sent - your organisation's, your teams', your server's. **All notifications** opens the rest. The bell at the top lists everything, from every app.

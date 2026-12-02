@@ -13,6 +13,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { StreamingIdentifierType } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -125,6 +126,7 @@ export class SongVersionsController {
 
   @Post()
   @ApiCreatedResponse({ type: SongVersionResponseDto })
+  @UseGuards(SongverseGuard)
   async create(
     @SignedIn() user: AuthenticatedUser,
     @Body() dto: CreateSongVersionDto,

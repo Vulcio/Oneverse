@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_protected/calendar")({
     tab: typeof search.tab === "string" && search.tab !== "dates" ? search.tab : undefined,
   }),
   loaderDeps: ({ search }) => ({ of: search.of }),
-  loader: ({ deps }) => loadCalendarSection(apiClient, deps.of),
+  loader: ({ deps }) => loadCalendarSection(apiClient, deps.of, true),
   component: function Page() {
     const data = Route.useLoaderData();
     const { tab } = Route.useSearch();

@@ -1,5 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { oneverseUrl } from "@oneverse/app/public-env";
+import { oneverseUrl, publicEnvValue } from "@oneverse/app/public-env";
+import { TurnOnSongverse } from "@oneverse/app/components/my-songverse";
+import { apiClient } from "#/lib/api-client";
 import { useEffect, useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
 import { AppShell } from "#/components/app-shell";
@@ -53,6 +55,15 @@ function RouteComponent() {
   const i18n = useMemo(() => createI18n(session.locale), [session.locale]);
   // Edit and Practice light or dark as the account says (issue #540); Live stays dark.
   useAccountTheme(session.theme, setThemeChoice);
+
+  // Songverse isn't theirs (issue #622): its page offers their own, and the apps that are.
+  if (session.noSongverse) {
+    return (
+      <I18nextProvider i18n={i18n}>
+        <TurnOnSongverse api={apiClient} oneverse={oneverseUrl()} plan={publicEnvValue("PLANIVERSE_URL") ?? null} onTurnedOn={() => window.location.reload()} />
+      </I18nextProvider>
+    );
+  }
 
   return (
     <I18nextProvider i18n={i18n}>

@@ -18,8 +18,8 @@ import {
   StreamableFile,
   UnsupportedMediaTypeException,
   UploadedFile,
-  UseInterceptors,
-} from "@nestjs/common";
+  UseInterceptors, UseGuards } from "@nestjs/common";
+import { SongverseGuard } from "../common/guards/songverse.guard.js";
 import { ApiBearerAuth, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -86,6 +86,7 @@ export class AttachmentsController {
   /** Anyone who can see the song adds their own files; who else sees each is up to them (issue #72). */
   @RateLimit("heavy")
   @Post()
+  @UseGuards(SongverseGuard)
   @UseInterceptors(SongFileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
   @ApiCreatedResponse({ type: AttachmentResponseDto })

@@ -29,7 +29,8 @@ export function useApps(api: { listMyApps(): Promise<AppLink[]> }): AppLink[] | 
   useEffect(() => {
     let live = true;
     loadApps(api)
-      .then((found) => live && setApps(found))
+      // Songverse not theirs yet (issue #622): the hub's tile offers it, the switcher leaves it out.
+      .then((found) => live && setApps(found.filter((link) => !link.turnOn)))
       .catch(() => live && setApps([]));
     return () => {
       live = false;

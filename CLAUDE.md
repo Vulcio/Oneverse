@@ -122,6 +122,13 @@ An organisation's groups are teams too: one that only plans
 and isn't in `GET /teams` unless asked (`?all=true`). Groups sit under one
 another (`Team.parentId`, same organisation) without sharing members, and
 have positions of their own (`TeamPosition`, `TeamMembership.positionIds`).
+A team says which apps it uses (`usesSongverse`, `usesPlan`; issue #622).
+With organisations, Songverse is someone's only through such a team, as a
+global admin, or their own turned on (`User.personalSongverse`):
+`songverseAccess()` (`apps/api/src/access/`) decides, and `SongverseGuard`
+refuses a route that makes songs, songbooks, arrangements or files without
+it (`SONGVERSE_OFF`). A new route that creates Songverse content takes the
+guard; the e2e harness's `user()` turns their own on unless told not to.
 An organisation's event (`OrganizationEvent`, its host and the groups it
 needs) is one `TeamEvent` per group (`organizationEventId`), made, changed
 and removed only through `OrganizationEventsService`, which passes

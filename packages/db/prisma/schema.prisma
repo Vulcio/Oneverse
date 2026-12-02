@@ -262,6 +262,11 @@ model User {
   // Signed up with a request for an organisation (issue #533): until a
   // global admin approves it, they only see where it stands.
   awaitingApprovalSince DateTime?
+  // Songverse of their own, turned on (issue #622): their songs, and their
+  // organisation's songbooks to read. Without it, Songverse is theirs only
+  // through a team that uses it (or as a global admin, or on a server
+  // without organisations).
+  personalSongverse     Boolean   @default(false)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -735,6 +740,9 @@ model Team {
   // the group it's under, in the same organisation; the positions of its own
   // its members cover ("Greeter", "Coffee"), besides instruments and roles.
   usesSongverse        Boolean                @default(true)
+  // The apps it uses besides (issue #622: "This team uses: Songverse, Plan"):
+  // off, Plan doesn't show it - its calendar, its dates, its page.
+  usesPlan             Boolean                @default(true)
   // Its members' offers to fill a position wait for an admin of the event's team
   // or organisation to confirm them (issue #559); otherwise they're on at once.
   // Leading has its own choice, event by event (TeamEvent.leadSupervised, issue #605).
