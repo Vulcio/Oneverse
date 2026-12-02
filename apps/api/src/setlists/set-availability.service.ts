@@ -40,13 +40,13 @@ export class SetAvailabilityService {
       this.availability.answersFor(teamId, row.eventId, date),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: row.eventId, date: row.date },
-        select: { userId: true, guestName: true, partKey: true, status: true, user: { select: { displayName: true } } },
+        select: { id: true, userId: true, guestName: true, partKey: true, status: true, user: { select: { displayName: true } } },
         orderBy: { createdAt: "asc" },
       }),
     ]);
     const isAdmin = await this.policy.runsTeam(user, teamId);
     const asks = partList(row.asks);
-    const places = lineup.map((place) => ({ userId: place.userId, displayName: place.user?.displayName ?? place.guestName ?? "", partKey: place.partKey, status: place.status }));
+    const places = lineup.map((place) => ({ id: place.id, userId: place.userId, displayName: place.user?.displayName ?? place.guestName ?? "", partKey: place.partKey, status: place.status }));
     return {
       teamId,
       teamName: row.event.team.name,
@@ -58,6 +58,8 @@ export class SetAvailabilityService {
       asks,
       // The team's admins and the date's leaders (issue #605) ask for its positions.
       canAsk: isAdmin || places.some((place) => place.userId === user.id && place.partKey === LEAD && place.status !== "DECLINED"),
+      // They choose its leaders on the set's page (issue #627).
+      canPlace: isAdmin,
       // Their notes are for the team's admins.
       members: isAdmin ? members : members.map((member) => ({ ...member, note: null })),
       lineup: places,

@@ -19,7 +19,11 @@ export function usePartLabel(customInstruments: readonly CustomInstrument[], gro
   const name = (part: EventPart) => {
     if (!part.part) return part.name ?? "";
     // A team's leading place (issue #605): named after the team where it's known.
-    if (part.part === LEAD) return [...(teams ?? []), ...(groups ?? [])].find((group) => group.id === part.openTo?.[0])?.name ?? t("eventTeams.leading");
+    // "Worship · leads" (issue #627), so it reads as the leader's place.
+    if (part.part === LEAD) {
+      const team = [...(teams ?? []), ...(groups ?? [])].find((group) => group.id === part.openTo?.[0])?.name;
+      return team ? t("eventTeams.leadsPlace", { team }) : t("eventTeams.leading");
+    }
     // Host and Speaker (issues #520, #523) are named with the roles; an event's role by its high-level name (issue #549: Music).
     if (isEventOnlyPart(part.part) || (TECH_ROLES as readonly string[]).includes(part.part)) return i18n.exists(`roles.eventRole.${part.part}`) ? t(`roles.eventRole.${part.part}`) : t(`roles.techRole.${part.part}`);
     return instrumentLabel(part.part);
@@ -255,6 +259,8 @@ export function LineupDialog({
   // The part someone without an account is being added to, their name, and (a speaker, issue #523) their email.
   const [naming, setNaming] = useState<{ part: string; name: string; email: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Asking is the default; an admin may put someone on at once (issue #627).
+  const [withoutAsking, setWithoutAsking] = useState(false);
   useEffect(() => {
     void api.listTeamEventDateAnswers(teamId, eventId, date).then(setMembers);
     void api.getPeople().then((overview) => setPeople(overview.people), () => {});
@@ -290,6 +296,10 @@ export function LineupDialog({
           <p className="text-sm text-muted-foreground">{title}</p>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">{t("teamCalendar.lineupDescription")}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4" checked={withoutAsking} onChange={(event) => setWithoutAsking(event.target.checked)} data-testid="lineup-without-asking" />
+          {t("teamCalendar.placeWithoutAsking")}
+        </label>
         <ul className="flex max-h-[60vh] flex-col divide-y overflow-y-auto">
           {parts.map((part) => {
             const key = partKey(part);
@@ -402,7 +412,7 @@ export function LineupDialog({
                   onChange={(event) => {
                     const userId = event.target.value;
                     if (userId === "__outside") setNaming({ part: key, name: "", email: "" });
-                    else if (userId) void run(() => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key }));
+                    else if (userId) void run(() => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key, ...(withoutAsking && { accepted: true }) }));
                   }}
                   data-testid="lineup-add"
                 >

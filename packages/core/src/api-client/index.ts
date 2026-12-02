@@ -2270,7 +2270,10 @@ export interface SetAvailability {
   /** The viewer may change the asks: a team admin, or one of the date's leaders (issue #605). */
   canAsk?: boolean;
   members: MemberEventAnswer[];
-  lineup: { userId: string | null; displayName: string; partKey: string; status: AssignmentStatus }[];
+  /** `id` (issue #627) to take a place off; left out by older servers. */
+  lineup: { id?: string; userId: string | null; displayName: string; partKey: string; status: AssignmentStatus }[];
+  /** The viewer runs the team (issue #627): they put someone on the line-up, its leading place too. */
+  canPlace?: boolean;
   /** Whoever's on the line-up on a part that leads the set (setLeaders()): they edit the set too. */
   leaders: { userId: string; partKey: string }[];
   /** The parts that lead the set (issue #559, setLeadingKeys()), in order. */

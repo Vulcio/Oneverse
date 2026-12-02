@@ -70,7 +70,7 @@ Members see the card with the link, to share it.
 
 An event's dialog has **Teams**: what the team gives that event. Each team on an event leads its own part of it, and has its own line:
 
-- **Leaders**: how many lead the team that date (none for a meeting). Their place is named after the team ("Worship") and any member can take it with **Lead**, or the team's admins put someone on it. **Supervised**: a member asking to lead waits for an admin to confirm. The date's leaders ask for the positions it needs on its set (see [Who can play](/sets/#who-can-play)) and, with **Leaders edit the set**, change its set.
+- **Leaders**: how many lead the team that date (none for a meeting). Their place is named after the team ("Worship · leads") and any member can take it with **Lead**, or the team's admins put someone on it (in the date's **Line-up**, or on its set's [Who can play](/sets/#who-can-play)). **Supervised**: a member asking to lead waits for an admin to confirm. The date's leaders ask for the positions it needs on its set (see [Who can play](/sets/#who-can-play)) and, with **Leaders edit the set**, change its set.
 - **People**: how many the team needs, at least to at most, leaders included (**People at least**, **People at most**). No max: as many as come. With a max, the team is **Full** once that many are on its line-up or joined.
 - **Positions**: what it asks for, and how many. **Ask for…** lists the instruments in a team that uses Songverse, and the team's own positions (see [Positions](/organizations/#positions)); **New position…** adds one to the team ("Coffee", "Greeter"). The **+** and **−** change how many. One person can fill several of them.
 - **Required**: the team must be there: until it has its leaders and people, the date shows what's missing to everyone on the team and on [My calendar](/teams/#availability).
@@ -86,7 +86,7 @@ A position is open to the members who cover it - who play that instrument, or ti
 
 ### Line-up
 
-Once a date's positions are set, its admins choose who plays what: **Line-up** beside the date lists each position with the people on it, and **Add someone** puts a member on it - those who play it first, with their answer, then the others. Each person is told and answers on the team's calendar or **My calendar**: **You're on Drums**, **Accept** or **Decline** (an admin putting themselves on a position is accepted at once). Accepting also answers **Sign up** for that date; declining tells the team's admins. An admin can take someone off a position; they're told.
+Once a date's positions are set, its admins choose who plays what: **Line-up** beside the date lists each position with the people on it, and **Add someone** puts a member on it - those who play it first, with their answer, then the others. Each person is told and answers on the team's calendar or **My calendar**: **You're on Drums**, **Accept** or **Decline** (an admin putting themselves on a position is accepted at once, and so is anyone put on with **Without asking them** ticked: they're told, and can still decline). Accepting also answers **Sign up** for that date; declining tells the team's admins. An admin can take someone off a position; they're told.
 
 The line-up flags what clashes: someone **Away**, who **Said they can't make it**, or **Playing elsewhere then** - on another event at the same time, of any of their teams. Each position shows how many it has of how many it needs, and **Short** counts those on the line-up once a date has one.
 

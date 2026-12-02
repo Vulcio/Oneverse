@@ -133,7 +133,8 @@ export class LineupService {
       }
       if (guest && !fromItsTeam && !membersOnly && !(await this.connected(by, dto.userId))) throw new BadRequestException(["userId isn't a member of the team or one of your People"]);
     }
-    const accepted = !dto.userId || dto.userId === by;
+    // A team admin may put someone on without asking (issue #627); asking is the default.
+    const accepted = !dto.userId || dto.userId === by || dto.accepted === true;
     let row;
     try {
       row = await this.prisma.client.teamEventAssignment.create({
@@ -154,7 +155,8 @@ export class LineupService {
       throw error;
     }
     if (dto.userId && guest && event.withSet) await this.letSeeSet(teamId, eventId, date, dto.userId);
-    if (dto.userId && !accepted) {
+    // Told either way: asked, or put on without asking (issue #627).
+    if (dto.userId && dto.userId !== by) {
       await this.notifications.notify([{ userId: dto.userId, kind: "SCHEDULED", data: { event: this.titleOn(event, date), date, team: event.team.name, ...(await this.partData(event, dto.part)) }, url: eventDatePath(eventId, date), teamId }]);
     }
     return { id: row.id, userId: row.userId, displayName: row.user?.displayName ?? row.guestName ?? "", partKey: row.partKey, status: row.status, guest: row.userId ? (guest ? "account" : null) : "external", guestEmail: row.guestEmail };
