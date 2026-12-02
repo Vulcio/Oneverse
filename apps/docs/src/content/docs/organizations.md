@@ -91,6 +91,10 @@ From a team's page, the organisation's admins do what its admins do: its name an
 
 **Offers wait for an admin**, on a team's page, has its members' offers checked: when one of them takes an open place through it, they're on the line-up as **Waiting for an admin** until an admin of the event's team or of the organisation chooses **Confirm** in the line-up (or takes them off it). The admins are told, and so is the one who offered once it's confirmed.
 
+## Songbooks
+
+An organisation can have songbooks and songs of its own, which everyone in it reads, whatever their team: its admins make them in Songverse and name the teams that edit them. People and teams can also share their songbooks with it, to view, or give them to it. See [An organisation's songbooks](/songbooks/#an-organisations-songbooks).
+
 ## Positions
 
 ![A team that only plans, with its positions](../../assets/screenshots/en/group.jpg)

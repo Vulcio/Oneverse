@@ -2506,6 +2506,8 @@ export interface SongbookSummary {
   ownerScope: OwnershipScope;
   ownerUserId: string | null;
   ownerTeamId: string | null;
+  /** An organisation's songbook (issue #620). Left out by an older API. */
+  ownerOrganizationId?: string | null;
   sourceCatalogId?: string | null;
   /** Its colour and picture (issue #161). */
   color: string | null;
@@ -2529,6 +2531,8 @@ export interface SongbookShare {
   canEdit: boolean;
   user: Person | null;
   team: { id: string; name: string } | null;
+  /** Shared with a whole organisation, to view (issue #620). Left out by an older API. */
+  organization?: { id: string; name: string } | null;
 }
 
 export interface PendingSongbookEntry {
@@ -2606,6 +2610,9 @@ export interface SongbookDetail extends SongbookSummary {
   catalogSections?: SongbookSection[] | null;
   /** Shared with the viewer themselves, not only through a team (issue #211): theirs to leave. Left out by an older API. */
   sharedWithMe?: boolean;
+  /** An organisation's songbook (issue #620): whose, and the teams whose admins edit it. Left out by an older API. */
+  organization?: { id: string; name: string } | null;
+  editorTeams?: { id: string; name: string }[];
 }
 
 export type CreateSongbookInput = CreateSongbookRequest;

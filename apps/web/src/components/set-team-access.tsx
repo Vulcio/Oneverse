@@ -118,3 +118,54 @@ export function TeamAccessDialog({
     </Dialog>
   );
 }
+
+/**
+ * One's own song into an organisation's songbook (issue #620): listed there
+ * (everyone in the organisation reads it, it stays one's own or one's team's)
+ * or given to the organisation.
+ */
+export function OrganizationAccessDialog({
+  song,
+  organization,
+  busy,
+  error,
+  onChoose,
+  onCancel,
+}: {
+  song: string | null;
+  organization: string;
+  busy: boolean;
+  error: string | null;
+  onChoose: (access: "list" | "give") => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open={song !== null} onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent data-testid="songbook-organization-access">
+        <DialogHeader>
+          <DialogTitle>{t("songbooks.organizationAccess.title", { song: song ?? "", organization })}</DialogTitle>
+          <DialogDescription>{t("songbooks.organizationAccess.description", { organization })}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <Button type="button" disabled={busy} onClick={() => onChoose("list")} data-testid="songbook-organization-access-list">
+              {t("songbooks.organizationAccess.list")}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t("songbooks.organizationAccess.listHint", { organization })}</p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => onChoose("give")} data-testid="songbook-organization-access-give">
+              {t("songbooks.organizationAccess.give", { organization })}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t("songbooks.organizationAccess.giveHint", { organization })}</p>
+          </div>
+          {error ? <FieldError>{error}</FieldError> : null}
+          <Button type="button" variant="ghost" className="self-end" onClick={onCancel}>
+            {t("sets.teamAccess.cancel")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

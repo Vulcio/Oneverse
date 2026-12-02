@@ -12,7 +12,7 @@ Choisissez **Créer un recueil** et son **Type** :
 - **Simple** - une collection sans ordre ; les chants n'ont pas de numéro.
 - **Numéroté** - les chants sont numérotés comme dans une édition imprimée, et chaque numéro est unique.
 
-Donnez-lui un nom, et si vous voulez une abréviation, une langue, un éditeur et une année. Choisissez à qui il appartient : vous, une équipe, ou tout le monde (administrateurs globaux seulement).
+Donnez-lui un nom, et si vous voulez une abréviation, une langue, un éditeur et une année. Choisissez à qui il appartient : vous, une équipe, une organisation dont vous êtes administrateur (voir [Les recueils d'une organisation](/fr/songbooks/#les-recueils-dune-organisation)), ou tout le monde (administrateurs globaux seulement).
 
 ![Un recueil](../../../assets/screenshots/fr/songbook.jpg)
 
@@ -27,6 +27,8 @@ Qui gère un recueil lui donne une **Couleur** et une image sous **Détails**, d
 Sous **Chansons**, **Ajouter une chanson** en la cherchant et, dans un recueil numéroté, en indiquant son numéro. La recherche trouve les chants comme le champ de recherche en haut de la page : par titre, artiste, numéro CCLI, ou leur numéro dans un autre recueil (« HY 42 »). Les flèches du clavier parcourent les chants trouvés et **Entrée** en choisit un ; les chants déjà dans le recueil ne sont pas proposés.
 
 Le recueil d'une équipe contient des chants que tous ses membres peuvent ouvrir : ceux de l'équipe, ceux du catalogue global, et ceux partagés avec l'équipe. Ajoutez l'un de vos chants et la question vous est posée d'abord : **Partager avec** l'équipe (il reste à vous, ses membres le voient) ou **Déplacer vers** l'équipe (il devient celui de l'équipe). Le chant de quelqu'un d'autre que l'équipe ne peut pas ouvrir ne peut pas y entrer.
+
+Le recueil d'une organisation est lu par tout le monde dans l'organisation : il prend tels quels les chants que tous peuvent ouvrir, ceux de l'organisation, du catalogue global et ceux partagés avec elle. Ajoutez l'un de vos chants (ou de votre équipe, si vous en êtes administrateur) et la question vous est posée d'abord : **L'y lister** (il reste à vous, et tout le monde dans l'organisation le lit tant qu'il est dans le recueil) ou **Le donner à** l'organisation (il devient un chant de l'organisation).
 
 Les chants sont listés dans l'ordre des numéros (1, 2, 10, 100), et un numéro simple est gardé sans zéros devant : « 0245 » est 245.
 
@@ -48,6 +50,22 @@ Les chants restent à vous. Retirer un chant du recueil, ou arrêter le partage,
 ### Le donner à une équipe
 
 Quand un recueil que vous avez commencé doit être celui de votre équipe, ouvrez **Partager** et, sous **Donner à une équipe**, choisissez une des équipes dont vous êtes administrateur et ce que deviennent vos chants qu'il contient : **Déplacer mes chants vers l'équipe** (ils deviennent aussi ceux de l'équipe) ou **Garder mes chants, partagés avec l'équipe** (ils restent à vous, et ses membres les lisent). **Donner** demande de confirmer : il devient le recueil de l'équipe, ses administrateurs le modifient désormais, et vous ne pourrez pas annuler vous-même. Les chants des autres qu'il contient restent les leurs. Pas administrateur de l'équipe ? Partagez-le plutôt avec l'équipe.
+
+## Les recueils d'une organisation
+
+Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs listes. Il porte le nom de l'organisation dans vos recueils.
+
+- **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**.
+- **Équipes qui le modifient** - ses administrateurs ouvrent **Partager** et cochent les équipes sous **Équipes qui le modifient**. Les administrateurs de ces équipes ajoutent, retirent et renumérotent ses chants, changent ses détails et modifient les grilles des chants de l'organisation qu'il contient ; ils ne le suppriment pas et ne le partagent pas. Les autres membres de l'organisation le lisent.
+- **Ses chants** - les chants donnés à l'organisation sont à elle : ses administrateurs les modifient, les suppriment et les partagent, et les administrateurs d'une équipe qui modifie un recueil où ils sont modifient leurs grilles. Ils apparaissent comme **Organisation** dans la Bibliothèque.
+
+### Partager ou donner un recueil à une organisation
+
+Un recueil à vous ou à votre équipe peut être **partagé** avec une organisation dont vous faites partie : choisissez-la sous **Organisations** dans **Partager**. Une organisation ne fait que lire (**Peut lire**) : tout le monde dedans ouvre le recueil et ses chants, qui restent à vous.
+
+Un administrateur de l'organisation peut aussi lui **donner** un recueil qui est à lui, ou celui de son équipe s'il en est administrateur : sous **Donner à une organisation**, choisissez ce que deviennent ses chants - **Donner ses chants à l'organisation** ou **Garder ses chants, listés dedans** - puis le nom de l'organisation, et confirmez. Il devient le recueil de l'organisation ; le recueil d'une équipe garde l'équipe parmi celles qui le modifient.
+
+Une organisation qui possède des chants ou des recueils ne peut pas être supprimée avant qu'ils le soient.
 
 ## À partir du catalogue d'un recueil publié
 

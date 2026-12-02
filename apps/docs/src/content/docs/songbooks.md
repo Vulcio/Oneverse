@@ -12,7 +12,7 @@ Choose **Create songbook** and pick its **Type**:
 - **Simple** - an unordered collection; songs have no number.
 - **Numbered** - songs are numbered to match a printed edition, and numbers must be unique.
 
-Give it a name, and optionally an abbreviation, language, publisher and year. Choose who owns it: you, a team, or everyone (global admins only).
+Give it a name, and optionally an abbreviation, language, publisher and year. Choose who owns it: you, a team, an organisation you're an admin of (see [An organisation's songbooks](/songbooks/#an-organisations-songbooks)), or everyone (global admins only).
 
 ![A songbook](../../assets/screenshots/en/songbook.jpg)
 
@@ -27,6 +27,8 @@ Whoever manages a songbook gives it a **Colour** and a picture under **Details**
 Under **Entries**, **Add a song** by searching for it and, in a numbered songbook, giving its number. The search finds songs as the search box at the top does: by title, artist, CCLI number, or their number in another songbook ("HY 42"). The arrow keys move through the songs found and **Enter** picks one; songs already in the songbook aren't listed.
 
 A team's songbook holds songs everyone in the team can open: the team's, the global catalogue's, and those shared with the team. Add one of your own songs and you're asked first: **Share with** the team (it stays yours, its members view it) or **Move to** the team (it becomes the team's). Someone else's song the team can't open can't go in.
+
+An organisation's songbook is read by everyone in the organisation, so it takes the songs they can all open as they are: the organisation's own, the global catalogue's, and those shared with it. Add a song of your own (or your team's, as its admin) and you're asked first: **List it here** (it stays yours, and everyone in the organisation reads it while it's in the songbook) or **Give it to** the organisation (it becomes the organisation's song).
 
 Songs are listed in number order (1, 2, 10, 100), and a plain number is kept without leading zeros: "0245" is 245.
 
@@ -48,6 +50,22 @@ The songs stay yours. Taking a song out of the songbook, or stopping the share, 
 ### Giving it to a team
 
 When a songbook you started should be your team's, open **Share** and, under **Give to a team**, choose one of the teams you're an admin of and what becomes of your songs in it: **Move my songs to the team** (they become the team's songs too) or **Keep my songs, shared with the team** (they stay yours, and its members read them). **Give** asks you to confirm: it becomes the team's songbook, its admins change it from then on, and you can't undo it yourself. Other people's songs in it stay theirs. Not an admin of the team? Share it with the team instead.
+
+## An organisation's songbooks
+
+In an [organisation](/organizations/), a songbook can belong to the organisation itself: everyone in it, whatever their team, opens it and reads its songs, charts and words included, and its teams put them in their sets. It is marked with the organisation's name in your songbooks.
+
+- **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**.
+- **Teams that edit it** - its admins open **Share** and tick the teams under **Teams that edit it**. Those teams' admins add, remove and renumber its songs, change its details and edit the charts of the organisation's songs in it; they don't delete it or share it. Everyone else in the organisation reads it.
+- **Its songs** - songs given to the organisation are its own: its admins change, delete and share them, and the admins of a team that edits a songbook they're in edit their charts. They show as **Organisation** in the Library.
+
+### Sharing or giving a songbook to an organisation
+
+A songbook of yours or your team's can be **shared** with an organisation you're in: choose it under **Organisations** in **Share**. An organisation always reads only (**Can view**): everyone in it opens the songbook and its songs, which stay yours.
+
+An admin of the organisation can also **give** it a songbook they own, or one of their team's when they're the team's admin: under **Give to an organisation**, choose what becomes of its songs - **Move its songs to the organisation** or **Keep its songs, listed there** - then the organisation's name, and confirm. It becomes the organisation's songbook; a team's songbook keeps the team among the teams that edit it.
+
+An organisation that owns songs or songbooks can't be deleted until they're deleted.
 
 ## From a published songbook's catalog
 

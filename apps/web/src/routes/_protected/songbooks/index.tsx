@@ -54,7 +54,9 @@ function SongbooksIndex() {
                         ? t("songbooks.global")
                         : songbook.ownerScope === "TEAM"
                           ? t("songbooks.teamOwned")
-                          : t("songbooks.personal")}
+                          : songbook.ownerScope === "ORGANIZATION"
+                            ? t("songbookSharing.organization")
+                            : t("songbooks.personal")}
                     </span>
                   </Link>
                 </li>

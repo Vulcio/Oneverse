@@ -4,6 +4,11 @@ import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from ".
 import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookShare, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
+/** Who a songbook is shared with: a person, a team, or an organisation (issue #620). */
+type SongbookShareTarget = { userId: string } | { teamId: string } | { organizationId: string };
+
+const shareTargetPath = (to: SongbookShareTarget) => ("userId" in to ? `users/${to.userId}` : "teamId" in to ? `teams/${to.teamId}` : `organizations/${to.organizationId}`);
+
 export function songbooksEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
   return {
     listSongbooks: () => request<SongbookSummary[]>("/songbooks"),
@@ -35,12 +40,17 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
       request<SongbookEntry>(`/songbooks/${songbookId}/catalog-entries/${catalogEntryId}/materialize`, {
         method: "POST",
       }),
-    /** `teamAccess`: one's own personal song into a team's songbook, shared with the team or moved to it (issue #340). */
-    addSongbookEntry: (songbookId: string, songVersionId: string, entryCode?: string, teamAccess?: "share" | "move") =>
+    /**
+     * `teamAccess`: one's own personal song into a team's songbook, shared with the team or moved to it (issue #340);
+     * `organizationAccess`: a song one can change into an organisation's songbook, listed or given to it (#620).
+     */
+    addSongbookEntry: (songbookId: string, songVersionId: string, entryCode?: string, teamAccess?: "share" | "move", organizationAccess?: "list" | "give") =>
       request<SongbookEntry>(`/songbooks/${songbookId}/entries`, {
         method: "POST",
-        body: JSON.stringify({ songVersionId, entryCode, ...(teamAccess && { teamAccess }) }),
+        body: JSON.stringify({ songVersionId, entryCode, ...(teamAccess && { teamAccess }), ...(organizationAccess && { organizationAccess }) }),
       }),
+    /** The teams whose admins edit an organisation's songbook (issue #620), for its admins. */
+    setSongbookEditorTeams: (songbookId: string, teamIds: string[]) => request<SongbookDetail>(`/songbooks/${songbookId}/editor-teams`, { method: "PUT", body: JSON.stringify({ teamIds }) }),
     previewBulkUpload: (songbookId: string, filenames: string[], type?: BulkUploadContentType) =>
       request<BulkUploadFileMatch[]>(`/songbooks/${songbookId}/bulk-upload/preview`, {
         method: "POST",
@@ -109,10 +119,12 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
     searchSongbookEntries: (q: string, more = false, addableTo?: string) =>
       request<SongbookEntryHit[]>(`/songbook-entries?q=${encodeURIComponent(q)}${more ? "&more=true" : ""}${addableTo ? `&addableTo=${encodeURIComponent(addableTo)}` : ""}`),
     getSongbookShares: (songbookId: string) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares`),
-    shareSongbook: (songbookId: string, to: { userId: string } | { teamId: string }, canEdit: boolean) =>
-      request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${"userId" in to ? `users/${to.userId}` : `teams/${to.teamId}`}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
-    unshareSongbook: (songbookId: string, to: { userId: string } | { teamId: string }) =>
-      request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${"userId" in to ? `users/${to.userId}` : `teams/${to.teamId}`}`, { method: "DELETE" }),
+    /** With a person or team, to view or edit; with an organisation (issue #620), to view only. */
+    shareSongbook: (songbookId: string, to: SongbookShareTarget, canEdit: boolean) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
+    unshareSongbook: (songbookId: string, to: SongbookShareTarget) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "DELETE" }),
+    /** Makes a personal or team songbook an organisation's (issue #620), for one of its admins: its owner's songs in it moved there or kept. */
+    giveSongbookToOrganization: (songbookId: string, organizationId: string, songs: "move" | "keep") =>
+      request<{ moved: number }>(`/songbooks/${songbookId}/give-to-organization`, { method: "POST", body: JSON.stringify({ organizationId, songs }) }),
     /** Makes a personal songbook a team's (issue #211), for one of its admins: the giver's own songs in it moved to the team, or shared with it. */
     giveSongbookToTeam: (songbookId: string, teamId: string, songs: "move" | "share") =>
       request<SongbookGiveResult>(`/songbooks/${songbookId}/give-to-team`, { method: "POST", body: JSON.stringify({ teamId, songs }) }),

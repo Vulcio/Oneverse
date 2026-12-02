@@ -91,6 +91,10 @@ Depuis la page d'une équipe, les administrateurs de l'organisation font ce que 
 
 **Les propositions attendent un administrateur**, sur la page d'une équipe, fait vérifier les propositions de ses membres : quand l'un d'eux prend un poste ouvert grâce à elle, il est dans l'équipe du jour **En attente d'un administrateur** jusqu'à ce qu'un administrateur de l'équipe de l'événement ou de l'organisation choisisse **Confirmer** dans l'équipe du jour (ou l'en retire). Les administrateurs sont prévenus, et la personne aussi une fois confirmée.
 
+## Recueils
+
+Une organisation peut avoir ses propres recueils et chants, que tout le monde dedans lit, quelle que soit son équipe : ses administrateurs les créent dans Songverse et choisissent les équipes qui les modifient. Les personnes et les équipes peuvent aussi partager leurs recueils avec elle, en lecture, ou les lui donner. Voir [Les recueils d'une organisation](/fr/songbooks/#les-recueils-dune-organisation).
+
 ## Postes
 
 ![Une équipe qui ne fait que planifier, avec ses postes](../../../assets/screenshots/fr/group.jpg)

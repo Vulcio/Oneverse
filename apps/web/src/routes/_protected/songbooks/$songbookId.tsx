@@ -18,7 +18,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Badge } from "@oneverse/ui/components/badge";
 import { SongbookShareDialog } from "#/components/songbook-share-dialog";
-import { TeamAccessDialog } from "#/components/set-team-access";
+import { OrganizationAccessDialog, TeamAccessDialog } from "#/components/set-team-access";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { SectionsEditor } from "#/components/sections-editor";
 import { SongbookSongInfoCard } from "#/components/songbook-song-info";
@@ -100,6 +100,8 @@ function SongbookDetail() {
   const [entryError, setEntryError] = useState<string | null>(null);
   // One's own song into a team's songbook: shared with the team or moved to it first (issue #340).
   const [askingTeam, setAskingTeam] = useState<{ title: string; team: string } | null>(null);
+  // One's own song into an organisation's songbook (issue #620): listed there, or given to it.
+  const [askingOrganization, setAskingOrganization] = useState<string | null>(null);
   const [sectionFilter, setSectionFilter] = useState("");
 
   const [sections, setSections] = useState<SongbookSection[]>(songbook.sections ?? []);
@@ -157,13 +159,14 @@ function SongbookDetail() {
     }
   }
 
-  async function addEntry(teamAccess?: "share" | "move") {
+  async function addEntry(teamAccess?: "share" | "move", organizationAccess?: "list" | "give") {
     if (!selectedSongVersionId || (isNumbered && !entryCode.trim())) return;
     setAddingEntry(true);
     setEntryError(null);
     try {
-      await apiClient.addSongbookEntry(songbook.id, selectedSongVersionId, isNumbered ? entryCode.trim() : undefined, teamAccess);
+      await apiClient.addSongbookEntry(songbook.id, selectedSongVersionId, isNumbered ? entryCode.trim() : undefined, teamAccess, organizationAccess);
       setAskingTeam(null);
+      setAskingOrganization(null);
       setSelectedSongVersionId("");
       setEntryCode("");
       setEntryFilter("");
@@ -172,6 +175,10 @@ function SongbookDetail() {
       if (err instanceof ApiError && err.code === "SONG_NOT_SHARED") {
         // Picking a song writes its title in the search box.
         setAskingTeam({ title: entryFilter, team: teams.find((team) => team.id === songbook.ownerTeamId)?.name ?? "" });
+        return;
+      }
+      if (err instanceof ApiError && err.code === "SONG_NOT_IN_ORGANIZATION") {
+        setAskingOrganization(entryFilter);
         return;
       }
       setEntryError(err instanceof Error ? err.message : String(err));
@@ -275,6 +282,9 @@ function SongbookDetail() {
           songbookId={songbook.id}
           songbookName={songbook.name}
           personal={songbook.ownerScope === "USER"}
+          ownerTeamId={songbook.ownerScope === "TEAM" ? songbook.ownerTeamId : null}
+          organization={songbook.organization ?? null}
+          editorTeams={songbook.editorTeams ?? []}
           open={sharing}
           onOpenChange={setSharing}
           onGiven={() => void router.invalidate()}
@@ -290,6 +300,14 @@ function SongbookDetail() {
         onChoose={(access) => void addEntry(access)}
         onCancel={() => setAskingTeam(null)}
       />
+      <OrganizationAccessDialog
+        song={askingOrganization}
+        organization={songbook.organization?.name ?? ""}
+        busy={addingEntry}
+        error={askingOrganization !== null ? entryError : null}
+        onChoose={(access) => void addEntry(undefined, access)}
+        onCancel={() => setAskingOrganization(null)}
+      />
       <div>
         <div className="flex min-w-0 items-center gap-3">
           <EntityAvatar name={songbook.name} color={songbook.color} avatarUrl={songbook.avatarUrl} size={40} />
@@ -301,7 +319,11 @@ function SongbookDetail() {
               ? t("songbooks.global")
               : songbook.ownerScope === "TEAM"
                 ? t("songbooks.teamOwned")
-                : t("songbooks.personal"),
+                : songbook.ownerScope === "ORGANIZATION"
+                  ? t("songbooks.organizationOwner", { name: songbook.organization?.name ?? "" })
+                  : t("songbooks.personal"),
+            // The teams that edit an organisation's songbook (issue #620).
+            songbook.editorTeams?.length ? t("songbooks.editedBy", { teams: songbook.editorTeams.map((team) => team.name).join(", ") }) : null,
             isNumbered ? t("songbooks.kindNumbered") : t("songbooks.kindSimple"),
             t("songbooks.entriesCount", { count: songbook.entries.length }),
             songbook.publisher,

@@ -131,7 +131,13 @@ function statusLabel(version: Pick<SongVersionSummary, "publicationState" | "own
   if (version.sharedBy) return t("library.statusSharedBy", { name: version.sharedBy.displayName });
   switch (version.publicationState) {
     case "DRAFT":
-      return version.ownerScope === "USER" ? t("library.statusPersonal") : version.ownerScope === "TEAM" ? t("library.statusTeam") : t("library.statusDraft");
+      return version.ownerScope === "USER"
+        ? t("library.statusPersonal")
+        : version.ownerScope === "TEAM"
+          ? t("library.statusTeam")
+          : version.ownerScope === "ORGANIZATION"
+            ? t("songbookSharing.organization")
+            : t("library.statusDraft");
     case "ARCHIVED":
       return t("library.statusArchived");
     case "SUBMITTED":

@@ -1,6 +1,6 @@
-import type { LanguageCode, SongbookKind } from "@oneverse/core";
+import type { LanguageCode, OrganizationSummary, SongbookKind } from "@oneverse/core";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
 import { Button } from "@oneverse/ui/components/button";
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_protected/songbooks/new")({
   component: NewSongbook,
 });
 
-type Ownership = "personal" | "global" | `team:${string}`;
+type Ownership = "personal" | "global" | `team:${string}` | `organization:${string}`;
 
 function NewSongbook() {
   const { t } = useTranslation();
@@ -31,6 +31,18 @@ function NewSongbook() {
   const [ownership, setOwnership] = useState<Ownership>("personal");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The organisations they're an admin of make songbooks of their own (issue #620).
+  const [organizations, setOrganizations] = useState<OrganizationSummary[]>([]);
+  useEffect(() => {
+    let live = true;
+    apiClient
+      .listMyOrganizations()
+      .then((mine) => live && setOrganizations(mine.organizations.filter((organization) => organization.currentUserRole === "ADMIN")))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function submit() {
     setSubmitting(true);
@@ -45,6 +57,7 @@ function NewSongbook() {
         year: year.trim() ? Number(year) : undefined,
         teamId: ownership.startsWith("team:") ? ownership.slice(5) : undefined,
         global: ownership === "global",
+        organizationId: ownership.startsWith("organization:") ? ownership.slice(13) : undefined,
       });
       await navigate({ to: "/songbooks/$songbookId", params: { songbookId: songbook.id } });
     } catch (err) {
@@ -128,8 +141,14 @@ function NewSongbook() {
                 {team.name}
               </option>
             ))}
+            {organizations.map((organization) => (
+              <option key={organization.id} value={`organization:${organization.id}`}>
+                {t("songbooks.organizationOwner", { name: organization.name })}
+              </option>
+            ))}
             {session.isGlobalAdmin ? <option value="global">{t("songbooks.global")}</option> : null}
           </NativeSelect>
+          {ownership.startsWith("organization:") ? <p className="mt-2 text-xs text-muted-foreground">{t("songbooks.organizationOwnerHint")}</p> : null}
         </CardContent>
       </Card>
 

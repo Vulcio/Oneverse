@@ -166,6 +166,7 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
 function scopeLabel(song: SetlistSongRef, t: (key: string) => string): string {
   if (song.ownerScope === "GLOBAL") return t("sets.scopeGlobal");
   if (song.ownerScope === "TEAM") return song.teamName ?? "";
+  if (song.ownerScope === "ORGANIZATION") return t("songbookSharing.organization");
   return t("sets.scopePersonal");
 }
 
