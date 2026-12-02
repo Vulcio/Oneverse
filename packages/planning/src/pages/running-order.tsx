@@ -1,5 +1,6 @@
-import { ApiError, type ImportedBible, type SetlistDetail, type SetlistItem, type SetlistItemPassageRef, type SongVersionSummary, type YouVersionBible } from "@oneverse/core";
-import { ArrowDown, ArrowUp, BookOpen, ExternalLink, Music, Plus, Search, Text, Trash2 } from "lucide-react";
+import { useSongSearch } from "@oneverse/app/song-search";
+import { ApiError, type ImportedBible, type SetlistDetail, type SetlistItem, type SetlistItemPassageRef, type YouVersionBible } from "@oneverse/core";
+import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, Music, Plus, Search, Text, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -9,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
+import { Textarea } from "@oneverse/ui/components/textarea";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
@@ -125,6 +127,11 @@ export function RunningOrderPage({ setlistId }: { setlistId: string }) {
                     </span>
                     {itemDetail(item) ? <span className="truncate text-xs text-muted-foreground">{itemDetail(item)}</span> : null}
                   </div>
+                  {item.request ? (
+                    <Badge variant="muted" data-testid="running-order-requested">
+                      {t("songRequests.requested")}
+                    </Badge>
+                  ) : null}
                   {set.canEdit ? (
                     <div className="flex shrink-0 items-center">
                       <Button variant="ghost" size="icon" className="size-8" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={t("runningOrder.moveUp")} data-testid="running-order-up">
@@ -188,6 +195,7 @@ function setTitle(set: SetlistDetail, untitled: string, locale: string): string 
 }
 
 function itemTitle(item: SetlistItem, untitledText: string, hidden: string): string {
+  if (item.request) return item.request.title;
   if (item.text) return item.text.title || untitledText;
   if (item.passage) return item.passage.bible?.abbreviation ? `${item.passage.reference} (${item.passage.bible.abbreviation})` : item.passage.reference;
   return item.song?.title ?? hidden;
@@ -195,6 +203,7 @@ function itemTitle(item: SetlistItem, untitledText: string, hidden: string): str
 
 /** A song's artists and key, a text's first line, a passage's Bible. */
 function itemDetail(item: SetlistItem): string | null {
+  if (item.request) return [item.request.artist, item.request.requestedBy?.displayName].filter(Boolean).join(" · ");
   if (item.text) return item.text.title ? (item.text.body.split("\n").find((line) => line.trim()) ?? null) : null;
   if (item.passage) return item.passage.bible?.name ?? null;
   if (!item.song) return null;
@@ -202,40 +211,46 @@ function itemDetail(item: SetlistItem): string | null {
 }
 
 function ItemIcon({ item }: { item: SetlistItem }) {
-  const Icon = item.text ? Text : item.passage ? BookOpen : Music;
+  const Icon = item.request ? HandHelping : item.text ? Text : item.passage ? BookOpen : Music;
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
 }
 
 /**
- * A song for the set: one the viewer can read that can go in it - their
- * library, their teams', the catalogue (the library's search with
- * `addableTo`). One's own personal song going into a team's set is shared
- * with the team, or moved to it (issue #331), as they choose.
+ * A song for the set (issue #621): found by Songverse's search - titles,
+ * songbook numbers, words - among what the viewer can read that can go in
+ * it: their library, their teams', their organisation's songbooks, songbooks
+ * shared with them, the catalogue. One's own personal song going into a
+ * team's set is shared with the team, or moved to it (issue #331), as they
+ * choose. A song not found is asked for: the set's music leaders put it in
+ * its place or decline it.
  */
 function AddSongDialog({ set, onClose, onAdded }: { set: SetlistDetail; onClose: () => void; onAdded: (set: SetlistDetail) => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<SongVersionSummary[] | null>(null);
-  const [asking, setAsking] = useState<SongVersionSummary | null>(null);
+  const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
+  const [requesting, setRequesting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { q, songs, entries, lyrics, searching } = useSongSearch({ api }, query, { inLyrics: true, addableTo: set.id, limit: 10 });
 
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => {
-      void api.listSongVersions({ q: query.trim() || undefined, addableTo: set.id, pageSize: 10, sort: "title" }).then(
-        (page) => live && setFound(page.items),
-        (err: unknown) => live && setError(err instanceof Error ? err.message : String(err)),
-      );
-    }, 200);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [query, set.id]);
+  // Numbers first ("HY 42"), then titles, then words; each song once.
+  const found: { id: string; title: string; detail: string | null }[] = [];
+  const seen = new Set<string>();
+  const push = (id: string, title: string, detail: string | null) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    found.push({ id, title, detail });
+  };
+  for (const entry of entries) push(entry.songVersionId, entry.title, [entry.abbreviation ?? entry.songbookName, entry.entryCode].join(" "));
+  for (const song of songs) push(song.id, song.title, [song.artists, song.versionName, song.references[0]].filter(Boolean).join(" · ") || null);
+  for (const song of lyrics) push(song.id, song.title, song.match.text);
 
-  const add = async (song: SongVersionSummary, teamAccess?: "share" | "move") => {
+  const limits = set.songRequests;
+  const requestsLeft = limits?.limit == null ? null : Math.max(0, limits.limit - limits.count);
+  const canRequest = !!limits && requestsLeft !== 0;
+
+  const add = async (song: { id: string; title: string }, teamAccess?: "share" | "move") => {
     setBusy(true);
     setError(null);
     try {
@@ -249,6 +264,7 @@ function AddSongDialog({ set, onClose, onAdded }: { set: SetlistDetail; onClose:
   };
 
   const team = set.teamName ?? "";
+  if (requesting) return <RequestSongDialog set={set} title={query.trim()} left={requestsLeft} onBack={() => setRequesting(false)} onClose={onClose} onAdded={onAdded} />;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="running-order-song-dialog">
@@ -289,8 +305,9 @@ function AddSongDialog({ set, onClose, onAdded }: { set: SetlistDetail; onClose:
               />
             </div>
             <ul className="flex max-h-80 flex-col overflow-y-auto">
-              {found?.length === 0 ? <li className="p-2 text-sm text-muted-foreground">{t("runningOrder.noSongs")}</li> : null}
-              {found?.map((song) => (
+              {!q ? <li className="p-2 text-sm text-muted-foreground">{t("runningOrder.searchHint")}</li> : null}
+              {q && !searching && found.length === 0 ? <li className="p-2 text-sm text-muted-foreground">{t("runningOrder.noSongs")}</li> : null}
+              {found.map((song) => (
                 <li key={song.id}>
                   <button
                     type="button"
@@ -302,16 +319,100 @@ function AddSongDialog({ set, onClose, onAdded }: { set: SetlistDetail; onClose:
                     <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-medium">{song.title}</span>
-                      {song.versionName ? <span className="truncate text-xs text-muted-foreground">{song.versionName}</span> : null}
+                      {song.detail ? <span className="truncate text-xs text-muted-foreground">{song.detail}</span> : null}
                     </span>
-                    {song.ownerScope === "GLOBAL" ? <Badge variant="muted">{t("sets.scopeGlobal")}</Badge> : null}
                   </button>
                 </li>
               ))}
             </ul>
+            {limits ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <p className="text-xs text-muted-foreground" data-testid="running-order-requests-left">
+                  {requestsLeft === null ? t("songRequests.notFound") : requestsLeft === 0 ? t("songRequests.noneLeft") : t("songRequests.left", { count: requestsLeft })}
+                </p>
+                <Button variant="outline" size="sm" disabled={!canRequest} onClick={() => setRequesting(true)} data-testid="running-order-request">
+                  <HandHelping />
+                  {t("songRequests.request")}
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
         {error ? <FieldError>{error}</FieldError> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Request a song (issue #621): its title and artist, and a link and a note
+ * if they help. It goes in the set as a Requested line; the set's music
+ * leaders are told.
+ */
+function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }: { set: SetlistDetail; title: string; left: number | null; onBack: () => void; onClose: () => void; onAdded: (set: SetlistDetail) => void }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [title, setTitle] = useState(typed);
+  const [artist, setArtist] = useState("");
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onAdded(await api.addSetlistItem(set.id, { request: { title: title.trim(), artist: artist.trim(), ...(link.trim() && { link: link.trim() }), ...(note.trim() && { note: note.trim() }) } }));
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "SONG_REQUEST_LIMIT") setError(t("songRequests.noneLeft"));
+      else setError(err instanceof Error ? err.message : String(err));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg" data-testid="running-order-request-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("songRequests.request")}</DialogTitle>
+          <DialogDescription>{t("songRequests.requestHint")}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="song-request-title">{t("songRequests.title")}</Label>
+            <Input id="song-request-title" required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} data-testid="song-request-title" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="song-request-artist">{t("songRequests.artist")}</Label>
+            <Input id="song-request-artist" required maxLength={200} value={artist} onChange={(event) => setArtist(event.target.value)} data-testid="song-request-artist" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="song-request-link">{t("songRequests.link")}</Label>
+            <Input id="song-request-link" type="url" maxLength={500} placeholder="https://" value={link} onChange={(event) => setLink(event.target.value)} data-testid="song-request-link" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="song-request-note">{t("songRequests.note")}</Label>
+            <Textarea id="song-request-note" maxLength={1000} rows={3} value={note} onChange={(event) => setNote(event.target.value)} data-testid="song-request-note" />
+          </div>
+          {left !== null ? <p className="text-xs text-muted-foreground">{t("songRequests.left", { count: left })}</p> : null}
+          {error ? <FieldError>{error}</FieldError> : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onBack}>
+              {t("songRequests.back")}
+            </Button>
+            <Button type="submit" disabled={busy || !title.trim() || !artist.trim()} data-testid="song-request-send">
+              {t("songRequests.send")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

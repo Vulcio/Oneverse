@@ -82,11 +82,39 @@ export function readItemScreenTemplate(value: unknown): SetlistItemScreenTemplat
   return template.success ? template.data : null;
 }
 
+/**
+ * A song asked for (issue #621), by someone planning the set who can't find
+ * it: enough for the music leaders to find it or add it.
+ */
+export const SetlistItemRequestSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  artist: z.string().trim().min(1).max(200),
+  link: optional(z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))).describe("Where to hear it: a video, a streaming page"),
+  note: optional(z.string().trim().max(1000)),
+});
+export type SetlistItemRequest = z.output<typeof SetlistItemRequestSchema>;
+
+/** A stored request item's song as it's read: null when it can't be. */
+export function readItemRequest(value: unknown): SetlistItemRequest | null {
+  const request = SetlistItemRequestSchema.safeParse(value);
+  return request.success ? request.data : null;
+}
+
+/** A music leader's answer to a song asked for (issue #621): the song in its place, or no. */
+export const AnswerSongRequestSchema = z
+  .strictObject({
+    songVersionId: optional(z.string().min(1).max(40)).describe("The song that takes its place; leave out to decline it"),
+    teamAccess: optional(z.enum(["share", "move"])).describe("As in POST /setlists/{id}/items, for one of your own songs in a team's set"),
+    note: optional(z.string().trim().max(500)).describe("Told to who asked, mostly why it's declined"),
+  });
+export type AnswerSongRequestRequest = z.input<typeof AnswerSongRequestSchema>;
+
 export const AddSetlistItemSchema = z
   .strictObject({
     songVersionId: optional(z.string()).describe("A song (an item of kind SONG); give this, text or passage"),
     text: optional(SetlistItemTextSchema).describe("Slides of text (an item of kind TEXT, issue #305); give this, songVersionId or passage"),
     passage: optional(SetlistItemPassageSchema).describe("A Bible passage (an item of kind PASSAGE, issue #301); give this, songVersionId or text"),
+    request: optional(SetlistItemRequestSchema).describe("A song asked for (an item of kind REQUEST, issue #621), its music leaders told; the set's organisation may limit them"),
     transposeSteps: optional(transposeSteps).describe("Semitones relative to the song's own key"),
     afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199); at the end when left out"),
     screenTemplate: optional(SetlistItemScreenTemplateSchema).describe("A passage's screen template (issue #310); the screen's own when left out"),
@@ -94,7 +122,7 @@ export const AddSetlistItemSchema = z
       "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED",
     ),
   })
-  .refine((item) => [item.songVersionId, item.text, item.passage].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text or passage");
+  .refine((item) => [item.songVersionId, item.text, item.passage, item.request].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage or request");
 
 /** A set item's own timer (issue #269): started on the screens' stage when Live comes to it. */
 export const SetlistItemTimerSchema = z.strictObject({

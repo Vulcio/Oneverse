@@ -15,6 +15,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@oneverse/app": "workspace:*",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
     "lucide-react": "^1.85.0",

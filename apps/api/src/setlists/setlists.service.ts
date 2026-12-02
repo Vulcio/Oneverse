@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, readItemPassage, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -9,6 +9,7 @@ import { signedUpFor, signupKey } from "../team-events/signups.js";
 import { songbookReferencesOf } from "../songbooks/songbook-references.js";
 import type {
   AddSetlistItemDto,
+  AnswerSongRequestDto,
   CreateSetlistDto,
   UpdateSetlistDto,
   UpdateSetlistItemDto,
@@ -24,6 +25,7 @@ import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js"
 import { YouVersionService } from "../scriptures/youversion.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
+import { SongRequests } from "./song-requests.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,6 +59,7 @@ export interface SongRef {
 const ITEM_INCLUDE = {
   songVersion: { select: SONG_SELECT },
   sharedBy: { select: { id: true, displayName: true } },
+  requestedBy: { select: { id: true, displayName: true } },
   arrangement: { select: { id: true, name: true, documentJson: true, setlistItemId: true } },
   setArrangement: { select: { id: true, name: true } },
 } as const;
@@ -85,6 +88,7 @@ export class SetlistsService {
     private readonly bibles: BiblesService,
     private readonly youversion: YouVersionService,
     private readonly ownership: SongOwnershipService,
+    private readonly songRequests: SongRequests,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -284,8 +288,10 @@ export class SetlistsService {
       isGuest: access.isGuest,
       canAskToEdit,
       myEditRequest,
+      // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
+      songRequests: access.canEdit ? { limit: await this.songRequests.limitOf(set), count: set.songRequestCount } : null,
       items: set.items.map((item) => {
-        if (!hasSong(item)) return otherItem(item, passages.get(item.id) ?? null);
+        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item) };
         const song = item.songVersion;
         const shown = readable.has(item.id) || inViewersLibrary(song);
         const sharedPersonalSong = !!set.ownerTeamId && song.ownerScope === "USER" && !!song.ownerUserId;
@@ -426,6 +432,7 @@ export class SetlistsService {
     if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
     const passage = dto.passage ? await this.passageRef(dto.passage) : null;
+    const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
       if (!passage) throw new BadRequestException("Only a passage item has a screen template");
       await this.assertTemplate(user, dto.screenTemplate);
@@ -449,6 +456,12 @@ export class SetlistsService {
         await tx.setlistItem.create({ data: { setlistId, kind: "TEXT", text: dto.text, position } });
         return;
       }
+      // A song asked for (issue #621): counted against its organisation's limit first.
+      if (dto.request) {
+        await this.songRequests.count(tx, set, requestLimit);
+        await tx.setlistItem.create({ data: { setlistId, kind: "REQUEST", request: dto.request, requestedByUserId: user.id, position } });
+        return;
+      }
       const songVersionId = dto.songVersionId!;
       // A team set plays the team's usual arrangement of the song, if it has one.
       const arrangementId = set.ownerTeamId ? await this.arrangements.teamDefaultId(set.ownerTeamId, songVersionId) : null;
@@ -456,7 +469,25 @@ export class SetlistsService {
         data: { setlistId, songVersionId, transposeSteps: dto.transposeSteps ?? 0, position, arrangementId },
       });
     });
+    if (dto.request) await this.songRequests.told(user, set, dto.request);
     await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /**
+   * A music leader's answer to a song asked for (issue #621): the song put in
+   * its place - added as any song is, right after it, then the request taken
+   * out - or declined, the request taken out. Who asked is told either way.
+   */
+  async answerRequest(user: AuthenticatedUser, setlistId: string, itemId: string, dto: AnswerSongRequestDto) {
+    const set = await this.sets.findEditable(user, setlistId);
+    const item = await this.prisma.client.setlistItem.findFirst({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { request: true, requestedByUserId: true } });
+    if (!item) throw new NotFoundException("That song request isn't in this set any more.");
+    const request = readItemRequest(item.request);
+    if (dto.songVersionId) await this.addItem(user, setlistId, { songVersionId: dto.songVersionId, afterItemId: itemId, ...(dto.teamAccess && { teamAccess: dto.teamAccess }) });
+    else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for a song put in the request's place");
+    await this.removeItem(user, setlistId, itemId);
+    if (request) await this.songRequests.answered(user, set, item.requestedByUserId, request, !!dto.songVersionId, dto.note);
     return this.findOne(user, setlistId);
   }
 
@@ -864,7 +895,7 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,
@@ -888,6 +919,12 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE"; text: 
     arrangement: null,
     arrangements: [],
   };
+}
+
+/** A song asked for (issue #621): what, and who asked; null for any other item. */
+function itemRequest(item: { kind: string; request: unknown; requestedBy: { id: string; displayName: string } | null }) {
+  const request = item.kind === "REQUEST" ? readItemRequest(item.request) : null;
+  return request ? { ...request, link: request.link ?? null, note: request.note ?? null, requestedBy: item.requestedBy } : null;
 }
 
 /** A set item's arrangement: its name, and the key it moves the song to (the item's own key goes on top). */

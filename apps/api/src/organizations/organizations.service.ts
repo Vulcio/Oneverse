@@ -388,6 +388,8 @@ export class OrganizationsService {
       contactName: organization.contactName,
       contactEmail: organization.contactEmail,
       website: organization.website,
+      // Songs its sets may ask for (issue #621): null no limit, 0 none.
+      songRequestsPerSet: organization.songRequestsPerSet,
       // Its admins' setup checklist (issue #364): what's done, until they put it away.
       setup: role === "ADMIN" ? await this.setup(organizationId, organization.onboardingDismissedAt) : null,
       teams: organization.teams.map((team) => ({
@@ -449,6 +451,7 @@ export class OrganizationsService {
         ...(dto.contactName !== undefined && { contactName: dto.contactName }),
         ...(dto.contactEmail !== undefined && { contactEmail: dto.contactEmail || null }),
         ...(dto.website !== undefined && { website: dto.website || null }),
+        ...(dto.songRequestsPerSet !== undefined && { songRequestsPerSet: dto.songRequestsPerSet }),
         ...(dto.onboardingDone !== undefined && { onboardingDismissedAt: dto.onboardingDone ? new Date() : null }),
       },
     });

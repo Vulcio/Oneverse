@@ -19,7 +19,8 @@ export function setlistTitle(set: Pick<SetlistSummary, "name" | "eventDate" | "f
  * passage's reference with its Bible's abbreviation (issue #301), or the
  * placeholder for a song the viewer can't read.
  */
-export function setItemTitle(item: { text?: { title: string } | null; passage?: Pick<SetItemPassage, "reference" | "bible"> | null; song: { title: string } | null }, t: TFunction): string {
+export function setItemTitle(item: { text?: { title: string } | null; passage?: Pick<SetItemPassage, "reference" | "bible"> | null; request?: { title: string } | null; song: { title: string } | null }, t: TFunction): string {
+  if (item.request) return item.request.title;
   if (item.text) return item.text.title || t("sets.text.untitled");
   if (item.passage) return passageTitle(item.passage);
   return item.song?.title ?? t("sets.hiddenSong");

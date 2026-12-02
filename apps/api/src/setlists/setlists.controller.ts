@@ -17,7 +17,7 @@ import { SetlistsService } from "./setlists.service.js";
 import { SongOwnershipService } from "./song-ownership.service.js";
 import { SetAvailabilityService } from "./set-availability.service.js";
 import { SetEditRequestsService } from "./set-edit-requests.service.js";
-import { DecideSetEditRequestDto } from "./dto/setlist.dto.js";
+import { AnswerSongRequestDto, DecideSetEditRequestDto } from "./dto/setlist.dto.js";
 
 /** Item-changing endpoints return the whole updated set, so the client never has to re-fetch. */
 @ApiTags("setlists")
@@ -111,6 +111,13 @@ export class SetlistsController {
     @Body() dto: AddSetlistItemDto,
   ) {
     return this.setlists.addItem(user, setlistId, dto);
+  }
+
+  /** A music leader puts the song asked for in its place (`songVersionId`), or declines it (issue #621). */
+  @Post(":setlistId/items/:itemId/answer")
+  @HttpCode(HttpStatus.OK)
+  answerRequest(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() dto: AnswerSongRequestDto) {
+    return this.setlists.answerRequest(user, setlistId, itemId, dto);
   }
 
   @Put(":setlistId/items/order")

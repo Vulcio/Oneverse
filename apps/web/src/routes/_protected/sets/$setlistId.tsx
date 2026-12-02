@@ -206,6 +206,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               onReorder={reorder}
               onChangeItem={(itemId, change) => void apply(apiClient.updateSetlistItem(set.id, itemId, change))}
               onRemoveItem={(itemId) => void apply(apiClient.removeSetlistItem(set.id, itemId))}
+              onAnswered={setSet}
+              teamName={set.teamName ?? null}
             />
           )}
           {error ? <FieldError>{error}</FieldError> : null}

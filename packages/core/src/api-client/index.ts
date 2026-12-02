@@ -305,6 +305,15 @@ export interface SetForSong extends SetlistSummary {
   recentPlays?: RecentPlays | null;
 }
 
+/** A song asked for in a set (issue #621), as a set's music leaders see it. */
+export interface SetlistItemRequestView {
+  title: string;
+  artist: string;
+  link: string | null;
+  note: string | null;
+  requestedBy: { id: string; displayName: string } | null;
+}
+
 export interface SetlistItem {
   id: string;
   /** What it is (issue #305): left out by an older API, a song. A kind this client doesn't know is shown as a placeholder. */
@@ -313,6 +322,8 @@ export interface SetlistItem {
   text?: SetlistItemText | null;
   /** A passage item's Bible, reference and verses (issue #301); null or left out for any other kind. */
   passage?: SetItemPassage | null;
+  /** A song asked for (issue #621): what, and who asked; null or left out for any other kind. */
+  request?: SetlistItemRequestView | null;
   position: number;
   /** Semitones relative to the song's own key. */
   transposeSteps: number;
@@ -358,6 +369,8 @@ export interface SetlistDetail extends SetlistSummary {
   canAskToEdit?: boolean;
   /** The viewer's ask to edit it (issue #578); null: none. */
   myEditRequest?: { id: string; status: SetEditRequestStatus } | null;
+  /** For its editors (issue #621): songs it may ask for - its organisation's limit, null none - and how many it asked; null for others. */
+  songRequests?: { limit: number | null; count: number } | null;
 }
 
 export type SetEditRequestStatus = "PENDING" | "GRANTED" | "DECLINED";
@@ -1801,6 +1814,8 @@ export interface OrganizationDetail extends OrganizationSummary {
   contactName?: string | null;
   contactEmail?: string | null;
   website?: string | null;
+  /** Songs a set of its teams may ask for (issue #621): null no limit, 0 none. */
+  songRequestsPerSet?: number | null;
   /** Its admins' checklist; null for its members. */
   setup?: OrganizationSetup | null;
 }

@@ -10,7 +10,7 @@ import {
 import { RecentPlaysLine } from "#/components/recent-plays";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { degreeChords, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistItem, type SetlistSongRef, type UpdateSetlistItemRequest } from "@oneverse/core";
+import { degreeChords, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type UpdateSetlistItemRequest } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, Pencil, Text as TextIcon, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
@@ -23,6 +23,7 @@ import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
+import { SongRequestLine } from "#/components/set-song-request";
 import { templateName } from "#/components/passage-template-select";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Input } from "@oneverse/ui/components/input";
@@ -57,6 +58,10 @@ interface SetSongListProps {
   onReorder: (items: SetlistItem[]) => void;
   onChangeItem: (itemId: string, change: UpdateSetlistItemRequest) => void;
   onRemoveItem: (itemId: string) => void;
+  /** A song asked for, answered (issue #621): the set as it now is. */
+  onAnswered: (set: SetlistDetail) => void;
+  /** The set's team, for a personal song put in a request's place. */
+  teamName: string | null;
 }
 
 /** From this width the list is a table, its columns named; narrower (a phone), one line per song, its settings in a sheet. */
@@ -76,7 +81,7 @@ function useWide(min: number) {
   return { ref, wide };
 }
 
-export function SetSongList({ setlistId, items, progress, canEdit, ownership, onReorder, onChangeItem, onRemoveItem }: SetSongListProps) {
+export function SetSongList({ setlistId, items, progress, canEdit, ownership, onReorder, onChangeItem, onRemoveItem, onAnswered, teamName }: SetSongListProps) {
   const { t } = useTranslation();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -107,6 +112,8 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
       wide={wide}
       onChange={(change) => onChangeItem(item.id, change)}
       onRemove={() => onRemoveItem(item.id)}
+      onAnswered={onAnswered}
+      teamName={teamName}
     />
   ));
 
@@ -212,6 +219,8 @@ function SongRow({
   wide,
   onChange,
   onRemove,
+  onAnswered,
+  teamName,
 }: {
   setlistId: string;
   item: SetlistItem;
@@ -226,6 +235,8 @@ function SongRow({
   wide: boolean;
   onChange: (change: UpdateSetlistItemRequest) => void;
   onRemove: () => void;
+  onAnswered: (set: SetlistDetail) => void;
+  teamName: string | null;
 }) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -320,6 +331,8 @@ function SongRow({
             </Button>
           ) : null}
         </span>
+      ) : item.request ? (
+        <SongRequestLine setlistId={setlistId} item={item} teamName={teamName} canEdit={canEdit} onAnswered={onAnswered} />
       ) : passage ? (
         <span className="flex items-center gap-1.5" data-testid="set-passage-row">
           <BookOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden />

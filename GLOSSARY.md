@@ -132,8 +132,16 @@ An ordered list of items prepared for one occasion, owned by a person or a team.
 _Avoid_: setlist, playlist, service order
 
 **Set item**:
-One entry of a set: a song (in one of its versions), slides of text, or a Bible passage.
+One entry of a set: a song (in one of its versions), slides of text, a Bible passage, or a song request.
 _Avoid_: entry, element
+
+**Song request**:
+A song asked for in a set by someone who plans it and can't find it - its title and artist, maybe a link and a note - shown as a "Requested" line until a music leader puts a song in its place or declines it (issue #621; `SetlistItemKind.REQUEST`). An organisation may limit how many one set takes ("Song requests per set").
+_Avoid_: suggestion (that's a change proposed to a song), wish
+
+**Music leader**:
+Who edits a set in a team that uses Songverse: they answer its song requests. Not a role or a field, a description.
+_Avoid_: worship leader (as a term)
 
 **Event**:
 Something a team or an organisation holds on a date: a service, a rehearsal, a meeting; it may repeat.

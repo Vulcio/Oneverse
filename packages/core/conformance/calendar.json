@@ -1244,6 +1244,18 @@
               "email": true,
               "push": true
             },
+            "SONG_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_ADDED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "SET_EDIT_GRANTED": {
               "email": true,
               "push": true
@@ -1470,6 +1482,18 @@
               "push": true
             },
             "SET_EDIT_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_ADDED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_DECLINED": {
               "email": true,
               "push": true
             },
@@ -1707,6 +1731,18 @@
                 "push": true
               },
               "SET_EDIT_REQUESTED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUESTED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_ADDED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_DECLINED": {
                 "email": true,
                 "push": true
               },

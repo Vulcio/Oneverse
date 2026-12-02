@@ -249,6 +249,7 @@ export function OrganizationPage({
             <LocationsCard owner={{ organizationId: organization.id }} />
             <ResourcesCard owner={{ organizationId: organization.id }} />
             <BookingRequestsCard owner={{ organizationId: organization.id }} />
+            <SongRequestsCard organizationId={organization.id} perSet={organization.songRequestsPerSet ?? null} />
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">{t("organizations.details")}</CardTitle>
@@ -302,6 +303,70 @@ export function OrganizationPage({
 }
 
 /** An organisation's announcements (issue #536), written in its admin's language: to all its members, or to some of its groups'. */
+/**
+ * Song requests per set (issue #621): how many songs one of its teams' sets
+ * may ask for from its running order - every request on the set counted,
+ * answered or not. Empty: no limit; 0: none.
+ */
+function SongRequestsCard({ organizationId, perSet }: { organizationId: string; perSet: number | null }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [value, setValue] = useState(perSet === null ? "" : String(perSet));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const parsed = value.trim() === "" ? null : Number(value);
+  const valid = parsed === null || (Number.isInteger(parsed) && parsed >= 0 && parsed <= 100);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await api.updateOrganization(organizationId, { songRequestsPerSet: parsed });
+      setSaved(true);
+      await router.invalidate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Card data-testid="organization-song-requests">
+      <CardHeader>
+        <CardTitle className="text-sm">{t("songRequests.settingTitle")}</CardTitle>
+        <CardDescription>{t("songRequests.settingHint")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="organization-song-requests">{t("songRequests.perSet")}</Label>
+          <Input
+            id="organization-song-requests"
+            type="number"
+            min={0}
+            max={100}
+            className="w-32"
+            value={value}
+            placeholder={t("songRequests.noLimit")}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setSaved(false);
+            }}
+            data-testid="organization-song-requests-input"
+          />
+          <p className="text-xs text-muted-foreground">{parsed === null ? t("songRequests.noLimitHint") : parsed === 0 ? t("songRequests.offHint") : t("songRequests.limitHint", { count: parsed })}</p>
+        </div>
+        {error ? <FieldError>{error}</FieldError> : null}
+        <Button className="self-start" disabled={busy || !valid} onClick={() => void save()} data-testid="organization-song-requests-save">
+          {saved ? t("songRequests.saved") : busy ? t("organizations.saving") : t("organizations.save")}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function OrganizationAnnouncements({ organizationId, groups }: { organizationId: string; groups: OrganizationTeam[] }) {
   const { api } = usePlanning();
   const { t, i18n } = useTranslation();

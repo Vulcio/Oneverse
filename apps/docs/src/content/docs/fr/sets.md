@@ -162,7 +162,15 @@ Si un appareil n'est pas en rythme avec les autres, ajoutez `?debug=sync` à l'a
 
 Pour ceux qui préparent un culte sans y jouer - un animateur, un pasteur - une liste s'ouvre aussi dans l'app Oneverse (là où l'on se connecte) sous forme de déroulé : ses chants, textes et passages dans l'ordre, sans rien à travailler ni à jouer. [Oneverse Plan](/fr/plan/), l'accueil de l'app Oneverse et la page d'une date y ouvrent la liste d'une date, même sur un serveur sans Songverse.
 
-Si vous modifiez la liste, **Ajouter un chant** en trouve un dans votre bibliothèque, les chants de vos équipes et le catalogue ; **Ajouter un texte ou une annonce** et **Ajouter un passage** ajoutent le reste, comme dans Songverse. **Monter**, **Descendre** et **Retirer** changent l'ordre. Si vous ne faites que voir la liste d'une date, **Demander à modifier** le demande à ceux qui la modifient (voir [Organisations](/fr/organizations/)).
+Si vous modifiez la liste, **Ajouter un chant** cherche comme Songverse - par titre, artiste, numéro de recueil (« HY 42 ») ou quelques mots des paroles - parmi les chants que vous pouvez lire et qui peuvent aller dans la liste : les vôtres, ceux de vos équipes, les recueils de votre organisation, les recueils partagés avec vous et le catalogue. Pas besoin d'être dans une équipe qui utilise Songverse pour cela. **Ajouter un texte ou une annonce** et **Ajouter un passage** ajoutent le reste, comme dans Songverse. **Monter**, **Descendre** et **Retirer** changent l'ordre. Si vous ne faites que voir la liste d'une date, **Demander à modifier** le demande à ceux qui la modifient (voir [Organisations](/fr/organizations/)).
+
+### Demander un chant
+
+Un chant introuvable, vous le demandez : dans **Ajouter un chant**, **Demander un chant** prend son **Titre** et son **Artiste**, et un **Lien** et une **Note** s'ils aident (un enregistrement, « pour l'offrande »). **Envoyer la demande** met une ligne **Demandé** dans la liste, et les responsables musique de la liste - ceux qui la modifient dans une équipe qui utilise Songverse - sont prévenus. Vous êtes prévenu quand ils répondent.
+
+Dans Songverse, la liste montre la demande avec qui l'a faite, le lien et la note. Un responsable musique peut **Choisir le chant** (un chant qui peut aller dans la liste, trouvé par la même recherche ; **Ajouter un nouveau chant** d'abord s'il n'est pas encore dans la bibliothèque), qui prend la place de la demande, ou **Refuser**, avec une note pour qui l'a faite.
+
+Votre organisation peut limiter le nombre de chants qu'une liste demande : sur la page de l'organisation, ses administrateurs règlent **Demandes de chants par liste** - vide pour sans limite, 0 pour désactiver les demandes. Toutes les demandes d'une liste comptent, avec ou sans réponse ; **Ajouter un chant** dit combien il en reste.
 
 Le déroulé et la liste dans Songverse sont la même liste : un changement dans l'un apparaît dans l'autre tant que les deux sont ouverts, sans recharger. **Ouvrir dans Songverse**, en haut, l'y ouvre pour la travailler, changer la tonalité ou l'arrangement d'un chant, ou la jouer en live.
 

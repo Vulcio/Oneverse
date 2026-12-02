@@ -356,6 +356,7 @@ model User {
   setEditRequests           SetEditRequest[]         @relation("SetEditRequester")
   setEditDecisions          SetEditRequest[]         @relation("SetEditDecider")
   sharedSetlistItems        SetlistItem[]            @relation("SetlistItemSharedBy")
+  requestedSetlistItems     SetlistItem[]            @relation("SetlistItemRequestedBy")
   ownershipRequests         SongOwnershipRequest[]
   contentTransfer           ContentTransfer?
   offlinePins               OfflinePin[]
@@ -815,6 +816,9 @@ model Organization {
   onboardingDismissedAt DateTime?
   // A key of ENTITY_COLORS in @oneverse/core (null: one derived from the name).
   color                 String?
+  // Songs its teams' sets may ask for (issue #621), all requests on one set
+  // counted: null no limit, 0 none.
+  songRequestsPerSet    Int?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -1536,6 +1540,8 @@ model Setlist {
 
   ownerUser         User?                  @relation("SetlistOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
   ownerTeam         Team?                  @relation("SetlistOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  // Every song asked for on it (issue #621), answered or not: what its organisation's limit counts.
+  songRequestCount  Int                    @default(0)
   items             SetlistItem[]
   notes             Note[]
   shareLink         SetlistShareLink?
@@ -2181,20 +2187,24 @@ model SongOwnershipRequest {
 }
 
 model SetlistItem {
-  id            String          @id @default(cuid())
-  setlistId     String
+  id                String          @id @default(cuid())
+  setlistId         String
   /// What it is (issue #305): a song, slides of text, or a Bible passage (issue #301). Each kind has its own fields: a song's songVersionId, a text's text, a passage's passage.
-  kind          SetlistItemKind @default(SONG)
+  kind              SetlistItemKind @default(SONG)
   /// A song's; null for any other kind.
-  songVersionId String?
+  songVersionId     String?
   /// A text's (issue #305): {title, body}, the body's paragraphs its slides. Null for any other kind.
-  text          Json?
+  text              Json?
   /// A passage's (issue #301): {bibleId, reference} - an imported Bible and the verses - or {youversionId, reference}, a YouVersion version's (issue #310); never their text. Null for any other kind.
-  passage       Json?
-  arrangementId String?
-  position      Int // Sort order (0-based)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  passage           Json?
+  /// A song asked for (issue #621): {title, artist, link?, note?}, until a music leader puts the song in its place or declines it. Null for any other kind.
+  request           Json?
+  /// Who asked for it (issue #621), told when it's answered.
+  requestedByUserId String?
+  arrangementId     String?
+  position          Int // Sort order (0-based)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   // Per-item overrides. Transposition is in semitones relative to the song
   // version's own key (same convention as Arrangement.transposeSteps), so it
@@ -2224,6 +2234,7 @@ model SetlistItem {
   // Its own arrangement for this set, if one was made (see Arrangement.setlistItemId).
   setArrangement Arrangement? @relation("SetOnlyArrangement")
   sharedBy       User?        @relation("SetlistItemSharedBy", fields: [sharedByUserId], references: [id], onDelete: SetNull)
+  requestedBy    User?        @relation("SetlistItemRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
 
   @@index([setlistId, position])
 }
@@ -3909,6 +3920,8 @@ enum SetlistItemKind {
   SONG
   TEXT
   PASSAGE
+  // A song asked for by someone planning the set (issue #621).
+  REQUEST
 }
 
 enum SetTransition {

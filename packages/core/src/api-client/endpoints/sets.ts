@@ -1,6 +1,6 @@
 import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { z } from "zod";
-import type { AddQuickSelectionSchema, AddSetlistItemSchema, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
+import type { AddQuickSelectionSchema, AddSetlistItemSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
 import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistOfflineCopy, SetlistSharing, SetlistSongRef, SetlistSongView, SetlistSummary } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
@@ -35,6 +35,9 @@ export function setsEndpoints({ request }: EndpointContext) {
       request<SetlistSongRef[]>(`/setlists/${setlistId}/song-candidates?q=${encodeURIComponent(query)}`),
     addSetlistItem: (setlistId: string, data: z.input<typeof AddSetlistItemSchema>) =>
       request<SetlistDetail>(`/setlists/${setlistId}/items`, { method: "POST", body: JSON.stringify(data) }),
+    /** A music leader's answer to a song asked for (issue #621): `songVersionId` puts that song in its place, none declines it (with a `note`). */
+    answerSongRequest: (setlistId: string, itemId: string, data: AnswerSongRequestRequest) =>
+      request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/answer`, { method: "POST", body: JSON.stringify(data) }),
     updateSetlistItem: (
       setlistId: string,
       itemId: string,

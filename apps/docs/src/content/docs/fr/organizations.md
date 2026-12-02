@@ -95,6 +95,8 @@ Depuis la page d'une équipe, les administrateurs de l'organisation font ce que 
 
 Une organisation peut avoir ses propres recueils et chants, que tout le monde dedans lit, quelle que soit son équipe : ses administrateurs les créent dans Songverse et choisissent les équipes qui les modifient. Les personnes et les équipes peuvent aussi partager leurs recueils avec elle, en lecture, ou les lui donner. Voir [Les recueils d'une organisation](/fr/songbooks/#les-recueils-dune-organisation).
 
+Ceux qui préparent une liste sans y jouer peuvent demander un chant introuvable depuis son déroulé ([Demander un chant](/fr/sets/#demander-un-chant)). **Demandes de chants par liste**, sous **Demandes de chants** sur la page de l'organisation, limite combien une liste en demande : vide pour sans limite, 0 pour les désactiver.
+
 ## Postes
 
 ![Une équipe qui ne fait que planifier, avec ses postes](../../../assets/screenshots/fr/group.jpg)

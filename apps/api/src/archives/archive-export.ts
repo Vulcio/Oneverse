@@ -149,7 +149,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     name: set.name,
     description: set.description,
     eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null,
-    items: set.items.map((item) => ({
+    // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived.
+    items: set.items.flatMap((item) => (item.kind === "REQUEST" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
       id: item.id,
       kind: item.kind,
       songId: item.songVersionId,
