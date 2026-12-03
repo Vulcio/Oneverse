@@ -20,6 +20,8 @@ async function signUp(who, name) {
   const offset = logOffset();
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByText("Check your email").waitFor();
+  // Another suite may have organisations on (issue #622), where a new account has no Songverse of its own.
+  sql(`update "User" set "personalSongverse" = true where email = '${email(who)}'`);
   const [link] = await waitForLog(offset, VERIFY);
   await page.goto(link);
   await page.waitForURL(`${WEB}/**`);
