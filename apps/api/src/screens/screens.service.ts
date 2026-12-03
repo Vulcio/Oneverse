@@ -17,6 +17,7 @@ import { SCREEN_CHANNEL, screenOnlineKey, screenReportKey } from "./screen-chann
 import { giveBackScreen, NOT_BORROWED, type BorrowedFrom } from "./borrowed-screens.js";
 import { templateLayout, templateLook, TEMPLATE_PARTS_SELECT, type TemplateParts } from "./screen-templates.js";
 import { ScreenThemesService } from "./screen-themes.service.js";
+import { grantedScreens, teamAllowed, type ScreenTeams } from "./screen-use.js";
 
 export { SCREEN_CHANNEL };
 const codeKey = (code: string) => `songverse:screen:code:${code}`;
@@ -75,6 +76,10 @@ const SCREEN_SELECT = {
   createdAt: true,
   borrowedUntil: true,
   setBy: { select: { displayName: true } },
+  // An organisation's screen (issue #623): who uses it, who answers requests.
+  approvingTeamId: true,
+  approvingTeam: { select: { id: true, name: true } },
+  allowedTeams: { select: { id: true, name: true }, orderBy: { name: "asc" } },
   setlist: { select: { id: true, name: true, eventDate: true, eventDates: { select: { id: true }, take: 1 } } },
 } as const;
 
@@ -544,7 +549,30 @@ export class ScreensService {
       select: SCREEN_SELECT,
       orderBy: { createdAt: "asc" },
     });
-    return withOnline(screens.map((screen) => present(screen, manages(user, scope, screen))));
+    // An organisation's screen the user's teams aren't allowed on (issue #623): the teams they'd ask as, and what they asked.
+    const askable = screens.filter((screen) => screen.ownerOrganizationId && !manages(user, scope, screen) && !usesAlways(scope, screen));
+    const theirTeams = askable.length
+      ? await this.prisma.client.team.findMany({ where: { id: { in: [...scope.teams] }, organizationId: { in: askable.map((screen) => screen.ownerOrganizationId!) } }, select: { id: true, name: true, organizationId: true }, orderBy: { name: "asc" } })
+      : [];
+    const asked = askable.length
+      ? await this.prisma.client.screenRequest.findMany({
+          where: { screenId: { in: askable.map((screen) => screen.id) }, teamId: { in: [...scope.teams] }, date: { gte: new Date(Date.now() - 2 * 86_400_000) } },
+          select: { id: true, screenId: true, teamId: true, eventId: true, date: true, status: true, note: true, team: { select: { name: true } }, event: { select: { title: true } } },
+          orderBy: { date: "asc" },
+        })
+      : [];
+    return withOnline(
+      screens.map((screen) => {
+        const canManage = manages(user, scope, screen);
+        const shown = present(screen, canManage, canManage || uses(user, scope, screen));
+        if (!askable.includes(screen)) return shown;
+        return {
+          ...shown,
+          askAs: theirTeams.filter((team) => team.organizationId === screen.ownerOrganizationId).map(({ id, name }) => ({ id, name })),
+          requests: asked.filter((one) => one.screenId === screen.id).map((one) => ({ id: one.id, teamId: one.teamId, teamName: one.team.name, eventId: one.eventId, event: one.event.title, date: one.date.toISOString().slice(0, 10), status: one.status, note: one.note })),
+        };
+      }),
+    );
   }
 
   /**
@@ -552,7 +580,7 @@ export class ScreensService {
    * leads the set it shows, gives it another set (one they can edit) - it
    * then reads that set as them.
    */
-  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; lasts?: ScreenPairingLength }) {
+  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; lasts?: ScreenPairingLength; allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
     const { screen, canManage } = await this.changeable(user, screenId);
     const onlySet = Object.entries(change).every(([key, value]) => value === undefined || key === "setlistId" || key === "setMode" || key === "locationId" || key === "roomId");
     if (!canManage && !onlySet) throw new ForbiddenException("Only whoever manages this screen changes more than its set");
@@ -576,6 +604,7 @@ export class ScreensService {
             : undefined;
     // A screen on wheels (issue #566): one of its owner's resources, and no other screen's.
     const resourceId = change.resourceId ? await this.assertResource(owner ?? screen, change.resourceId, screen.id) : change.resourceId;
+    const teams = await this.teamsChange(screen, owner, change);
     let updated = await this.prisma.client.screen.update({
       where: { id: screen.id },
       data: {
@@ -597,12 +626,37 @@ export class ScreensService {
         ...((change.setlistId !== undefined || change.setMode !== undefined || change.locationId !== undefined || change.roomId !== undefined) && NOT_BORROWED),
         ...lookChange(change),
         ...scriptureLookChange(change),
+        ...teams,
       },
       select: SCREEN_SELECT,
     });
     if (updated.setMode === "LOCATION") updated = await this.followLocation(updated);
     await redis().publish(SCREEN_CHANNEL, screen.id);
-    return present(updated, canManage);
+    return present(updated, canManage, true);
+  }
+
+  /**
+   * Who uses an organisation's screen (issue #623), as changed: its allowed
+   * teams and approving team, the organisation's own. Given to an
+   * organisation by a team, that team stays allowed; given to anyone else,
+   * it has none.
+   */
+  private async teamsChange(screen: Owned & { id: string }, owner: Owned | null, change: { allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
+    const organizationId = (owner ?? screen).ownerOrganizationId;
+    if (!organizationId) {
+      if (change.allowedTeamIds?.length || change.approvingTeamId) throw new BadRequestException(["Only an organisation's screen has allowed teams and an approving team"]);
+      return owner && screen.ownerOrganizationId ? { allowedTeams: { set: [] }, approvingTeamId: null } : {};
+    }
+    const asked = [...new Set([...(change.allowedTeamIds ?? []), ...(change.approvingTeamId ? [change.approvingTeamId] : [])])];
+    if (asked.length) {
+      const found = await this.prisma.client.team.count({ where: { id: { in: asked }, organizationId } });
+      if (found !== asked.length) throw new BadRequestException(["allowedTeamIds and approvingTeamId must be the organisation's teams"]);
+    }
+    const allowed = change.allowedTeamIds ?? (owner && screen.ownerTeamId ? [screen.ownerTeamId] : undefined);
+    return {
+      ...(allowed !== undefined && { allowedTeams: { set: [...new Set(allowed)].map((id) => ({ id })) } }),
+      ...(change.approvingTeamId !== undefined && { approvingTeamId: change.approvingTeamId }),
+    };
   }
 
   /**
@@ -625,7 +679,9 @@ export class ScreensService {
       select: SCREEN_SELECT,
       orderBy: { name: "asc" },
     });
-    return withOnline(screens.map((screen) => present(screen, manages(user, scope, screen))));
+    // An organisation's: only those its teams are allowed on, or asked for now (issue #623).
+    const usable = screens.filter((screen) => manages(user, scope, screen) || uses(user, scope, screen));
+    return withOnline(usable.map((screen) => present(screen, manages(user, scope, screen), true)));
   }
 
   /**
@@ -648,7 +704,7 @@ export class ScreensService {
       select: SCREEN_SELECT,
     });
     await redis().publish(SCREEN_CHANNEL, screen.id);
-    return present(updated, manages(user, scope, screen));
+    return present(updated, manages(user, scope, screen), true);
   }
 
   /** A borrowed screen given back now (issue #480): by whoever may use it, or present the set it was borrowed for. */
@@ -688,6 +744,8 @@ export class ScreensService {
     const managed = await screenManagerScope(this.prisma.client, user.id, memberOf);
     return {
       ...memberOf,
+      // An organisation's screens their teams asked for, approved for now (issue #623).
+      granted: await grantedScreens(this.prisma.client, [...memberOf.teams]),
       adminTeams: new Set(teams.filter((one) => one.role === "ADMIN").map((one) => one.teamId)),
       adminOrganizations: new Set(organizations.filter((one) => one.role === "ADMIN").map((one) => one.organizationId)),
       managedTeams: managed.teams,
@@ -799,6 +857,8 @@ interface Scope {
   /** Those whose screens they manage by a role (issue #322): as their admins do, but never giving one to another owner. */
   managedTeams: Set<string>;
   managedOrganizations: Set<string>;
+  /** An organisation's screens they use now by a request approved for one of their teams' dates (issue #623). */
+  granted: Set<string>;
 }
 type Owned = { ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null };
 
@@ -811,9 +871,16 @@ const manages = (user: AuthenticatedUser, scope: Scope, screen: Owned) =>
   (!!screen.ownerTeamId && scope.managedTeams.has(screen.ownerTeamId)) ||
   (!!screen.ownerOrganizationId && scope.managedOrganizations.has(screen.ownerOrganizationId));
 
-/** Its team's or organisation's members put their sets on it. */
-const uses = (user: AuthenticatedUser, scope: Scope, screen: Owned) =>
-  (!!screen.ownerTeamId && scope.teams.has(screen.ownerTeamId)) || (!!screen.ownerOrganizationId && scope.organizations.has(screen.ownerOrganizationId));
+/**
+ * Who puts their sets on it: its team's members; an organisation's screen
+ * (issue #623), the members of its allowed teams and of its approving team,
+ * and those of a team whose request is approved for a date on now.
+ */
+const uses = (_user: AuthenticatedUser, scope: Scope, screen: Owned & ScreenTeams & { id: string }) =>
+  (!!screen.ownerTeamId && scope.teams.has(screen.ownerTeamId)) || (!!screen.ownerOrganizationId && (usesAlways(scope, screen) || scope.granted.has(screen.id)));
+
+/** An organisation's screen one of their teams is allowed on, without asking (issue #623). */
+const usesAlways = (scope: Scope, screen: ScreenTeams) => [...scope.teams].some((teamId) => teamAllowed(screen, teamId));
 
 /**
  * Which of the screens are connected now (issue #267), and, for who manages
@@ -866,8 +933,11 @@ function present(
     ownerTeam: { name: string } | null;
     ownerOrganization: { name: string } | null;
     setlist: { id: string; name: string | null; eventDate: Date | null; eventDates?: { id: string }[] } | null;
+    approvingTeam?: { id: string; name: string } | null;
+    allowedTeams?: { id: string; name: string }[];
   },
   canManage = false,
+  canUse = canManage,
 ) {
   const owner = screen.ownerTeamId
     ? { kind: "team" as const, id: screen.ownerTeamId, name: screen.ownerTeam?.name ?? "" }
@@ -899,5 +969,9 @@ function present(
     expiresAt: screen.expiresAt?.toISOString() ?? null,
     // Borrowed for its set (issue #480): until when, and by whom.
     borrowed: screen.borrowedUntil ? { until: screen.borrowedUntil.toISOString(), by: screen.setBy?.displayName ?? "" } : null,
+    // An organisation's (issue #623): whether the viewer may put a set on it now, its allowed teams and approving team.
+    canUse,
+    allowedTeams: screen.ownerOrganizationId ? (screen.allowedTeams ?? []) : [],
+    approvingTeam: screen.ownerOrganizationId ? (screen.approvingTeam ?? null) : null,
   };
 }

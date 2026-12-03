@@ -10,6 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { TemplatesTab } from "#/components/screen-templates-tab";
 import { Choices } from "#/components/screen-editor-fields";
 import { ScreenThemePreview } from "#/components/screen-theme-preview";
+import { ScreenAsk, ScreenTeamsFields } from "#/components/screen-teams";
 import { WidgetGallery } from "#/components/screen-widget-gallery";
 import { BrandsList, type BrandOwnerChoice } from "#/components/brands-list";
 import { Button } from "@oneverse/ui/components/button";
@@ -666,6 +667,8 @@ function ScreenTile({ screen, sets, themes, owners, onChanged }: { screen: Scree
           <OwnerIcon className="size-3.5 shrink-0" aria-hidden />
           {screen.owner.kind === "user" ? t("screens.forMe") : screen.owner.name}
         </p>
+        {/* An organisation's screen the viewer's teams don't use (issue #623): ask for one of their dates. */}
+        {screen.owner.kind === "organization" && screen.canUse === false && screen.kind !== "PULSE" ? <ScreenAsk screen={screen} onChanged={onChanged} /> : null}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} data-testid="screen-settings">
@@ -916,6 +919,8 @@ function ScreenSettingsDialog({ screen, sets, themes, owners, onChanged, onClose
                 <OwnerSelect id={`screen-owner-${screen.id}`} owners={owners} current={screen.owner} value={ownerValue(screen.owner)} onChange={(value) => void change({ owner: ownerFrom(value) })} />
               </div>
             ) : null}
+            {/* An organisation's (issue #623): the teams that use it, and who approves the others. */}
+            {screen.canManage && screen.owner.kind === "organization" && screen.kind !== "PULSE" ? <ScreenTeamsFields screen={screen} onChange={(data) => void change(data)} /> : null}
             {/* Another profile on the same screen (issue #284): someone else pairs it too, and this one is kept. */}
             {screen.canManage && screen.kind !== "PULSE" ? (
               <div className="flex flex-col items-start gap-1.5">

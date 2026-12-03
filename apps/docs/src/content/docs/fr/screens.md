@@ -59,8 +59,25 @@ Un écran est à vous, à une équipe ou à une organisation. En l'associant, **
 
 - L'écran d'une équipe est géré par ses administrateurs, celui d'une organisation par les siens : ils le renomment, changent ce qu'il affiche et son modèle, le donnent à quelqu'un d'autre avec **Appartient à**, ou le déconnectent.
 - Qui a un rôle qui permet d'**Administrer les écrans** (voir [Rôles](/fr/admin/#rôles)) - la personne qui s'occupe de la technique à l'église, par exemple - fait de même pour les équipes et organisations pour lesquelles on le lui a donné, sans en être administrateur : elle y associe des écrans et des Pulse, les renomme, les modifie et les déconnecte. Elle ne donne pas un écran à quelqu'un d'autre, et n'y met que des listes qu'elle peut modifier.
-- Les membres de l'équipe ou de l'organisation le voient et y mettent une de leurs listes - une liste qu'ils peuvent modifier. L'écran l'affiche comme eux la voient.
+- Les membres d'une équipe voient son écran et y mettent une de leurs listes - une liste qu'ils peuvent modifier. L'écran l'affiche comme eux la voient.
+- Les membres d'une organisation voient ses écrans, mais seules les équipes qu'elle autorise y mettent une liste ou les empruntent : voir plus bas.
 - Vos écrans partent avec votre compte ; ceux d'une équipe ou d'une organisation, quand elle est supprimée.
+
+### Les écrans d'une organisation
+
+Être dans l'organisation ne suffit pas pour utiliser ses écrans : chacun dit quelles équipes l'utilisent. Dans ses **Réglages**, les administrateurs de l'organisation (et qui peut **Administrer les écrans** pour elle) choisissent :
+
+- **Équipes qui l'utilisent** : leurs membres y mettent leurs listes et l'empruntent - l'Accueil pour la télé du hall, la Louange et la Technique pour le projecteur et l'écran de retour. L'écran d'une équipe donné à l'organisation garde son équipe.
+- **Accordé par** : une équipe dont les membres l'utilisent toujours et répondent aux demandes des autres équipes - la Technique, par exemple. Laissé sur **Les admins de l'organisation**, ce sont eux qui répondent. Les administrateurs de l'organisation l'utilisent toujours aussi.
+
+Une autre équipe le demande pour une de ses dates, à deux endroits :
+
+- Dans **Écrans**, la vignette de l'écran dit que vos équipes ne l'utilisent pas ; **Demander** liste les dates de vos équipes des huit prochaines semaines, chacune avec **Demander pour le** jour.
+- Sur la page de la date, **Écrans** liste les écrans de l'organisation : **Demander la télé du hall pour le dim. 14 déc.**
+
+L'équipe qui accorde est prévenue (ou les administrateurs de l'organisation, sans elle), et répond dans **Demandes d'écrans**, sur sa page d'équipe ou celle de l'organisation dans Plan : **Accorder**, ou **Refuser** en disant pourquoi. La personne qui a demandé est prévenue dans les deux cas, et la page de la date et la vignette de l'écran le disent. Accordé, les membres de l'équipe utilisent l'écran ce jour-là seulement - d'une heure avant le début jusqu'à la fin - pas le lendemain. Refusé, ils peuvent **Demander à nouveau**. Les équipes d'un événement d'organisation demandent aussi : en faire partie n'ouvre pas ses écrans.
+
+Présenter une liste déjà sur un écran ne change pas : qui la mène la présente.
 
 ### Pour un temps, ou pour plusieurs
 

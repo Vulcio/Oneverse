@@ -13,6 +13,7 @@ import { TeamAnswerLines } from "../components/team-answer";
 import { EventAnswer } from "../components/event-answer";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
+import { DateScreensCard } from "../components/screen-requests";
 import { DateSeries } from "../components/series";
 import { SetAvailabilityCard } from "../components/set-availability";
 import { editEventHref } from "../edit-link";
@@ -222,6 +223,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
         ) : null}
         {/* Registration (issue #593): its managers set it up and see who registered; members get the link. */}
         {open && !date.rehearsalFor ? <RegistrationCard teamEventId={date.eventId} date={date.date} title={date.title} /> : null}
+        {/* The organisation's screens (issue #623): ask to use one on this date. */}
+        {open && !date.rehearsalFor && !date.guest ? <DateScreensCard eventId={date.eventId} date={date.date} teamName={date.teamName} /> : null}
         {date.rehearsals.length > 0 ? (
           <Card data-testid="event-date-rehearsals">
             <CardHeader>

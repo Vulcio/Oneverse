@@ -416,6 +416,8 @@ model User {
   // Bookings asked for, and those decided as a room's or resource's manager (issue #565).
   bookingsRequested            BookingApproval[]     @relation("BookingRequestedBy")
   bookingsDecided              BookingApproval[]     @relation("BookingDecidedBy")
+  screenRequestsMade           ScreenRequest[]       @relation("ScreenRequestedBy")
+  screenRequestsDecided        ScreenRequest[]       @relation("ScreenRequestDecidedBy")
   // Their registrations for events (issue #593).
   registrations                Registration[]        @relation("Registrations")
 
@@ -761,6 +763,10 @@ model Team {
   resources            Resource[]
   // Rooms and resources whose bookings its admins approve (issue #565): a Facilities team.
   managedRooms         Room[]                 @relation("RoomManagers")
+  // An organisation's screens it may use, and approves others' requests for (issue #623).
+  allowedScreens       Screen[]               @relation("ScreenAllowedTeams")
+  approvedScreens      Screen[]               @relation("ScreenApprovers")
+  screenRequests       ScreenRequest[]
   managedResources     Resource[]             @relation("ResourceManagers")
   // Its own Songverse Sonic server for its songs' stems (issue #300).
   sonicServer          SonicServer?
@@ -1651,6 +1657,7 @@ model TeamEvent {
   registrationForm    RegistrationForm?
   // New series asked for one of its dates (issue #612).
   seriesRequests      EventSeriesRequest[]
+  screenRequests      ScreenRequest[]
 
   @@unique([organizationEventId, teamId])
   @@index([teamId])
@@ -3757,20 +3764,28 @@ model Screen {
   // setlistPickedOn }).
   borrowedUntil          DateTime?
   borrowedFrom           Json?
+  // An organisation's screen (issue #623): the teams whose members put a set
+  // on it and borrow it (allowedTeams), and the team whose members - with the
+  // organisation's admins and whoever manages its screens - always use it and
+  // answer the other teams' requests for a date (ScreenRequest).
+  approvingTeamId        String?
   lastSeenAt             DateTime?
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
-  owner             User?         @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
-  ownerTeam         Team?         @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
-  ownerOrganization Organization? @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
-  setBy             User?         @relation("ScreenSetBy", fields: [setByUserId], references: [id], onDelete: SetNull)
-  setlist           Setlist?      @relation(fields: [setlistId], references: [id], onDelete: SetNull)
-  theme             ScreenTheme?  @relation("ScreenLook", fields: [themeId], references: [id], onDelete: SetNull)
-  scriptureTheme    ScreenTheme?  @relation("ScreenScriptureLook", fields: [scriptureThemeId], references: [id], onDelete: SetNull)
-  location          Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  room              Room?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  resource          Resource?     @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  owner             User?           @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerTeam         Team?           @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  ownerOrganization Organization?   @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  setBy             User?           @relation("ScreenSetBy", fields: [setByUserId], references: [id], onDelete: SetNull)
+  approvingTeam     Team?           @relation("ScreenApprovers", fields: [approvingTeamId], references: [id], onDelete: SetNull)
+  allowedTeams      Team[]          @relation("ScreenAllowedTeams")
+  requests          ScreenRequest[]
+  setlist           Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
+  theme             ScreenTheme?    @relation("ScreenLook", fields: [themeId], references: [id], onDelete: SetNull)
+  scriptureTheme    ScreenTheme?    @relation("ScreenScriptureLook", fields: [scriptureThemeId], references: [id], onDelete: SetNull)
+  location          Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  room              Room?           @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  resource          Resource?       @relation(fields: [resourceId], references: [id], onDelete: SetNull)
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -4182,6 +4197,40 @@ model BookingApproval {
   @@unique([organizationEventId, resourceId])
   @@index([roomId])
   @@index([resourceId])
+}
+
+// A team not allowed on an organisation's screen asks to use it for one
+// event date (issue #623): its approving team answers. Approved, the team's
+// members use it from an hour before that date starts until it ends.
+model ScreenRequest {
+  id                String              @id @default(cuid())
+  screenId          String
+  teamId            String
+  eventId           String
+  date              DateTime            @db.Date
+  status            ScreenRequestStatus @default(REQUESTED)
+  // Why it was declined.
+  note              String?
+  requestedByUserId String?
+  decidedByUserId   String?
+  decidedAt         DateTime?
+  createdAt         DateTime            @default(now())
+
+  screen      Screen    @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  event       TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  requestedBy User?     @relation("ScreenRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  decidedBy   User?     @relation("ScreenRequestDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([screenId, eventId, date])
+  @@index([teamId])
+  @@index([eventId])
+}
+
+enum ScreenRequestStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
 }
 
 enum BookingApprovalStatus {

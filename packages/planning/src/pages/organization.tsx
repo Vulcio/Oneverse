@@ -13,6 +13,7 @@ import { LocationsCard } from "../components/locations";
 import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
+import { ScreenRequestsCard } from "../components/screen-requests";
 import { OrganizationSetupCard } from "../components/organization-setup";
 import { OrganizationComingUp } from "../components/organization-coming-up";
 import { OrganizationEventTypesButton } from "../components/organization-event-types";
@@ -250,6 +251,7 @@ export function OrganizationPage({
             <LocationsCard owner={{ organizationId: organization.id }} />
             <ResourcesCard owner={{ organizationId: organization.id }} />
             <BookingRequestsCard owner={{ organizationId: organization.id }} />
+            <ScreenRequestsCard only={{ organizationId: organization.id }} />
             <SongRequestsCard organizationId={organization.id} perSet={organization.songRequestsPerSet ?? null} />
             <Card>
               <CardHeader>

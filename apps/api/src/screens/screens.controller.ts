@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Res, UnauthorizedException, BadRequestException } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { BorrowableScreensQuerySchema, BorrowScreenSchema, ClaimScreenPairingSchema, ConfirmScreenPairingSchema, PickScreenSetSchema, PickScreenThemeSchema, ScreenCurrentQuerySchema, StartScreenPairingSchema, UpdateScreenSchema } from "@oneverse/core";
+import { AskScreenSchema, BorrowableScreensQuerySchema, BorrowScreenSchema, DateScreensQuerySchema, DeclineScreenRequestSchema, ScreenRequestsQuerySchema, ClaimScreenPairingSchema, ConfirmScreenPairingSchema, PickScreenSetSchema, PickScreenThemeSchema, ScreenCurrentQuerySchema, StartScreenPairingSchema, UpdateScreenSchema } from "@oneverse/core";
 import type { Response } from "express";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { zodDto } from "../common/zod-validation.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
+import { ScreenRequestsService } from "./screen-requests.service.js";
 import { ScreensService } from "./screens.service.js";
 
 class ConfirmScreenPairingDto extends zodDto(ConfirmScreenPairingSchema) {}
@@ -18,6 +19,10 @@ class PickScreenSetDto extends zodDto(PickScreenSetSchema) {}
 class PickScreenThemeDto extends zodDto(PickScreenThemeSchema) {}
 class BorrowScreenDto extends zodDto(BorrowScreenSchema) {}
 class BorrowableScreensQueryDto extends zodDto(BorrowableScreensQuerySchema) {}
+class AskScreenDto extends zodDto(AskScreenSchema) {}
+class DeclineScreenRequestDto extends zodDto(DeclineScreenRequestSchema) {}
+class ScreenRequestsQueryDto extends zodDto(ScreenRequestsQuerySchema) {}
+class DateScreensQueryDto extends zodDto(DateScreensQuerySchema) {}
 
 /** A screen's token, sent as `Authorization: Screen <token>`. */
 function screenToken(header: string | undefined): string {
@@ -31,7 +36,10 @@ function screenToken(header: string | undefined): string {
 @ApiBearerAuth()
 @Controller("screens")
 export class ScreensController {
-  constructor(private readonly screens: ScreensService) {}
+  constructor(
+    private readonly screens: ScreensService,
+    private readonly requestsService: ScreenRequestsService,
+  ) {}
 
   /** A screen asks for a code to show (no sign-in). */
   @Public()
@@ -118,6 +126,36 @@ export class ScreensController {
   @Get("borrowable")
   borrowable(@Query() query: BorrowableScreensQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreensService["borrowable"]> {
     return this.screens.borrowable(user, query.setlistId);
+  }
+
+  /** The requests for an organisation's screens waiting for the user's answer (issue #623). */
+  @Get("requests")
+  requests(@Query() query: ScreenRequestsQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreenRequestsService["pending"]> {
+    return this.requestsService.pending(user, query);
+  }
+
+  /** An event date's organisation's screens, and whether its team uses each or asked (issue #623). */
+  @Get("for-date")
+  forDate(@Query() query: DateScreensQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreenRequestsService["forDate"]> {
+    return this.requestsService.forDate(user, query.eventId, query.date);
+  }
+
+  @Post("requests/:requestId/approve")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  approveRequest(@Param("requestId") requestId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.requestsService.approve(user, requestId);
+  }
+
+  @Post("requests/:requestId/decline")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  declineRequest(@Param("requestId") requestId: string, @Body() dto: DeclineScreenRequestDto, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.requestsService.decline(user, requestId, dto.note);
+  }
+
+  /** A team asks to use an organisation's screen for one of its dates (issue #623). */
+  @Post(":screenId/requests")
+  ask(@Param("screenId") screenId: string, @Body() dto: AskScreenDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreenRequestsService["ask"]> {
+    return this.requestsService.ask(user, screenId, dto);
   }
 
   @Get("owners")

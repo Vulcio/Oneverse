@@ -1035,6 +1035,49 @@ export interface ScreenSummary {
   expiresAt?: string | null;
   /** Borrowed for the set it shows (issue #480): until when, and by whom; then it shows what it showed before. Null: not borrowed. Left out by an older API. */
   borrowed?: { until: string; by: string } | null;
+  /** The viewer may put a set on it and borrow it now (issue #623): an organisation's screen only for its allowed and approving teams, and for a team's date it was approved for. Left out by an older API. */
+  canUse?: boolean;
+  /** An organisation's screen (issue #623): the teams that use it without asking, and the team that answers the others' requests (null: the organisation's admins). */
+  allowedTeams?: { id: string; name: string }[];
+  approvingTeam?: { id: string; name: string } | null;
+  /** An organisation's screen the viewer's teams aren't allowed on (issue #623): the teams they may ask as, and their teams' requests for it. */
+  askAs?: { id: string; name: string }[];
+  requests?: ScreenRequestOfMine[];
+}
+
+/** What a team asked for an organisation's screen (issue #623), as its members see it. */
+export interface ScreenRequestOfMine {
+  id: string;
+  teamId: string;
+  teamName: string;
+  eventId: string;
+  event: string;
+  date: string;
+  status: "REQUESTED" | "APPROVED" | "DECLINED";
+  /** Why it was declined. */
+  note: string | null;
+}
+
+/** A request for an organisation's screen waiting for the viewer's answer (issue #623). */
+export interface ScreenRequestToAnswer {
+  id: string;
+  screenId: string;
+  screen: string;
+  teamId: string;
+  team: string;
+  eventId: string;
+  event: string;
+  date: string;
+  requestedBy: string | null;
+  requestedAt: string;
+}
+
+/** An event date's organisation's screen (issue #623): whether its team uses it without asking, and what it asked. */
+export interface DateScreen {
+  id: string;
+  name: string;
+  allowed: boolean;
+  request: { id: string; status: "REQUESTED" | "APPROVED" | "DECLINED"; note: string | null } | null;
 }
 
 /** A screen theme's own file (issue #194): a background picture or video ("media"), or a font, at a signed address. */

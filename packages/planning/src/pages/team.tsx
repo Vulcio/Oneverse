@@ -27,6 +27,7 @@ import { LocationsCard } from "../components/locations";
 import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
+import { ScreenRequestsCard } from "../components/screen-requests";
 import { GroupCard, MemberPositions, PositionsCard, TeamOrganizationCard } from "../components/team-cards";
 import { TeamCalendar } from "../components/team-calendar";
 import { NewGroupForm } from "./organization";
@@ -422,6 +423,8 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
       {isAdmin ? <LocationsCard owner={{ teamId: team.id }} /> : null}
       {isAdmin ? <ResourcesCard owner={{ teamId: team.id }} /> : null}
       {isAdmin ? <BookingRequestsCard owner={{ teamId: team.id }} /> : null}
+      {/* Requests for the organisation's screens it approves (issue #623). */}
+      {team.organization ? <ScreenRequestsCard only={{ teamId: team.id }} /> : null}
 
       {isAdmin || positions.length > 0 ? <PositionsCard teamId={team.id} positions={positions} isAdmin={isAdmin} onChanged={refresh} onError={setError} /> : null}
 

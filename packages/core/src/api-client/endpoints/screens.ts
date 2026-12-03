@@ -2,10 +2,10 @@ import type { BrandAssetKind } from "../../brands/index.js";
 import type { CreateBrandRequest, UpdateBrandRequest } from "../../requests/brands.js";
 import type { z } from "zod";
 import type { YouVersionSearchQuerySchema } from "../../requests/scriptures.js";
-import type { BorrowScreenRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
+import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
 import type { ScreenWidgetKind } from "../../screens/theme.js";
 import type { ScreenPartKind } from "../../screens/parts.js";
-import type { BiblePassage, BibleVersionBook, Brand, BrandAsset, ImportedBible, ScreenPartSummary, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../index.js";
+import type { BiblePassage, BibleVersionBook, Brand, BrandAsset, DateScreen, ImportedBible, ScreenRequestToAnswer, ScreenPartSummary, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
 export function screensEndpoints({ request }: EndpointContext) {
@@ -42,6 +42,12 @@ export function screensEndpoints({ request }: EndpointContext) {
     updateScreen: (screenId: string, data: UpdateScreenRequest) => request<ScreenSummary>(`/screens/${screenId}`, { method: "PATCH", body: JSON.stringify(data) }),
     deleteScreen: (screenId: string) => request<void>(`/screens/${screenId}`, { method: "DELETE" }),
     pairScreenAgain: (screenId: string) => request<void>(`/screens/${screenId}/pair-again`, { method: "POST" }),
+    /** An organisation's screens (issue #623): a team asks for one for a date; its approvers answer. */
+    askForScreen: (screenId: string, data: AskScreenRequest) => request<{ id: string; status: "REQUESTED" | "APPROVED"; note: string | null }>(`/screens/${screenId}/requests`, { method: "POST", body: JSON.stringify(data) }),
+    listDateScreens: (eventId: string, date: string) => request<DateScreen[]>(`/screens/for-date?${new URLSearchParams({ eventId, date })}`),
+    listScreenRequests: (only?: { teamId: string } | { organizationId: string }) => request<ScreenRequestToAnswer[]>(`/screens/requests${only ? `?${new URLSearchParams(only)}` : ""}`),
+    approveScreenRequest: (requestId: string) => request<void>(`/screens/requests/${requestId}/approve`, { method: "POST" }),
+    declineScreenRequest: (requestId: string, data: DeclineScreenRequestRequest = {}) => request<void>(`/screens/requests/${requestId}/decline`, { method: "POST", body: JSON.stringify(data) }),
     /** Screen themes (issue #194): the user's own and their teams'. */
     listScreenThemes: () => request<ScreenThemeSummary[]>("/screen-themes"),
     createScreenTheme: (data: CreateScreenThemeRequest) => request<ScreenThemeSummary>("/screen-themes", { method: "POST", body: JSON.stringify(data) }),

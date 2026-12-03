@@ -129,6 +129,10 @@ global admin, or their own turned on (`User.personalSongverse`):
 refuses a route that makes songs, songbooks, arrangements or files without
 it (`SONGVERSE_OFF`). A new route that creates Songverse content takes the
 guard; the e2e harness's `user()` turns their own on unless told not to.
+An organisation's screen is used (a set put on it, borrowed) only by its
+allowed teams' and approving team's members, its managers, and a team whose
+`ScreenRequest` for a date is approved while that date is on (issue #623,
+`screens/screen-use.ts`); membership in the organisation isn't enough.
 An organisation's event (`OrganizationEvent`, its host and the groups it
 needs) is one `TeamEvent` per group (`organizationEventId`), made, changed
 and removed only through `OrganizationEventsService`, which passes

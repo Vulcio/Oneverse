@@ -59,8 +59,25 @@ A screen is yours, a team's or an organisation's. When you pair it, **For** choo
 
 - A team's screen is managed by the team's admins, an organisation's by its admins: they rename it, change what it shows and its template, give it to someone else with **Belongs to**, or disconnect it.
 - Someone whose role lets them **Manage screens** (see [Roles](/admin/#roles)) - the church's tech person, say - does the same for the teams and organisations it was given for, without being their admin: they pair screens and Pulses for them, rename, change and disconnect them. They don't give a screen to someone else, and put only sets they can edit on it.
-- The team's or organisation's members see it and put one of their sets on it - a set they can edit. The screen shows it as they see it.
+- A team's members see its screen and put one of their sets on it - a set they can edit. The screen shows it as they see it.
+- An organisation's members see its screens, but only the teams it allows put a set on one or borrow it: see below.
 - Your own screens go with your account; a team's or an organisation's go when it's deleted.
+
+### An organisation's screens
+
+Being in the organisation isn't enough to use its screens: each one says which teams use it. In its **Settings**, the organisation's admins (and whoever may **Manage screens** for it) choose:
+
+- **Teams that use it**: their members put their sets on it and borrow it - Welcome for the lobby TV, Music and Media for the projector and the stage monitor. A team's screen given to the organisation keeps its team.
+- **Approved by**: a team whose members always use it and answer the other teams' requests - Media, say. Left as **The organisation's admins**, they answer. The organisation's admins always use it too.
+
+Another team asks for it for one of its dates, in two places:
+
+- In **Screens**, the screen's tile says your teams don't use it; **Ask to use** lists your teams' dates in the next eight weeks, each with **Ask for** its day.
+- On the date's page, **Screens** lists the organisation's screens: **Ask to use the lobby TV on Sun 14 Dec**.
+
+The approving team is told (or the organisation's admins, without one), and answers under **Screen requests**, on its team page or the organisation's page in Plan: **Approve**, or **Decline** saying why. Whoever asked is told either way, and the date's page and the screen's tile say so. Approved, the team's members use the screen on that date only - from an hour before it starts until it ends - not the day after. Declined, they may **Ask again**. Teams in an organisation's event ask too: being part of it doesn't open its screens.
+
+Presenting a set that's already on a screen doesn't change: whoever leads it presents it.
 
 ### For a while, or for several
 

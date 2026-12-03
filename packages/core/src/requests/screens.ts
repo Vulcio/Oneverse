@@ -1,6 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { SCREEN_BORROW_HOURS, SCREEN_MODES, SCREEN_PAIRING_LENGTHS, SCREEN_PART_KINDS, SCREEN_SWITCHABLE_LAYERS, SCREEN_TEMPLATES, ScreenBackgroundThemeRequestSchema, ScreenContentThemeRequestSchema, ScreenEffectsRequestSchema, ScreenTemplateRequestSchema, ScreenThemeRequestSchema, ScreenWidgetLookRequestSchema } from "../screens/index.js";
+import { isCalendarDate } from "../calendar/index.js";
 import { optional } from "./fields.js";
 
 /** Screens (issue #186): a screen paired by its code, and changed later by whoever paired it. */
@@ -90,6 +91,8 @@ export const UpdateScreenSchema = z.strictObject({
   effects: optional(screenFields.effects),
   remoteKeys: optional(screenFields.remoteKeys),
   lasts: optional(screenFields.lasts).describe("Extended (issue #284): paired for this long from now, or unlimited"),
+  allowedTeamIds: optional(z.array(z.string().min(1).max(40)).max(100)).describe("An organisation's screen (issue #623): the organisation's teams whose members put a set on it and borrow it"),
+  approvingTeamId: z.string().min(1).max(40).nullable().optional().describe("An organisation's screen (issue #623): the team that always uses it and answers the others' requests; null: the organisation's admins"),
 });
 export type UpdateScreenRequest = z.input<typeof UpdateScreenSchema>;
 
@@ -199,3 +202,30 @@ export const PickScreenThemeSchema = z
   })
   .refine((pick) => !(pick.themeId && pick.themeTemplate), "Pick a saved theme or a built-in one, not both");
 export type PickScreenThemeRequest = z.input<typeof PickScreenThemeSchema>;
+
+const requestDate = z.string().refine(isCalendarDate, "date must be a date, YYYY-MM-DD");
+
+/** POST /screens/:id/requests (issue #623): a team not allowed on an organisation's screen asks to use it for one of its event dates. */
+export const AskScreenSchema = z.strictObject({
+  eventId: z.string().min(1).max(40),
+  date: requestDate,
+});
+export type AskScreenRequest = z.input<typeof AskScreenSchema>;
+
+/** POST /screens/requests/:id/decline (issue #623): why, for whoever asked. */
+export const DeclineScreenRequestSchema = z.strictObject({
+  note: optional(z.string().trim().max(500)),
+});
+export type DeclineScreenRequestRequest = z.input<typeof DeclineScreenRequestSchema>;
+
+/** GET /screens/requests (issue #623): the requests waiting for the user's answer, maybe only an organisation's or a team's screens'. */
+export const ScreenRequestsQuerySchema = z.strictObject({
+  organizationId: optional(z.string().min(1).max(40)),
+  teamId: optional(z.string().min(1).max(40)),
+});
+
+/** GET /screens/for-date (issue #623): an event date's organisation's screens, and whether its team uses each or asked. */
+export const DateScreensQuerySchema = z.strictObject({
+  eventId: z.string().min(1).max(40),
+  date: requestDate,
+});
