@@ -46,13 +46,20 @@ Quand vous vous connectez vous-même sur Oneverse (pas depuis une application), 
 
 - **Vos applications** : [Oneverse Plan](/fr/plan/) quand votre serveur l'a ; Songverse quand il est à vous (ci-dessous), ou **Activer mon Songverse** quand il ne l'est pas encore ; et **Screen** (la console qui pilote les écrans, voir [Écrans](/fr/screens/)) quand votre serveur l'a et que vous utilisez Songverse ou que votre rôle pilote les écrans.
 - **Vos prochaines dates** : les dates à venir de vos équipes, auxquelles vous répondez sur place - Je m'inscris, Si besoin, Pas disponible - comme dans [Mon calendrier](/fr/teams/#calendrier) ; le titre d'une date ouvre [sa page](/fr/teams/#la-page-dune-date). **Ouvrir le calendrier** les montre toutes.
+- **Calendrier**, en haut : les dates de vos équipes, un mois à la fois (voir [Le mois](#le-mois)).
 - **Postes ouverts** : les parties qu'un autre groupe de votre organisation a ouvertes au vôtre (voir [Organisations](/fr/organizations/)), à prendre d'ici.
 - **Nouvelles** : les annonces qui vous ont été envoyées - de votre organisation, de vos équipes, de votre serveur. **Toutes les notifications** ouvre le reste. La cloche en haut liste tout, de toutes les applications.
-- **Vos équipes** : chacune ouvre sa page ici, où ses administrateurs la gèrent ; **Toutes vos équipes** (ou **Équipes** en haut) les liste toutes et en crée une nouvelle (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)).
+- **Vos équipes** : chacune ouvre sa page ici, pour voir qui en fait partie, la rejoindre ou la quitter ; **Toutes vos équipes** (ou **Équipes** en haut) les liste toutes. Les équipes se créent et se gèrent dans [Oneverse Plan](/fr/plan/) quand votre serveur l'a : **Nouvelle équipe dans Plan** et, pour les administrateurs d'une équipe, **La gérer dans Plan** (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)).
 - **Suivre** : le site web, les réseaux sociaux et les groupes WhatsApp de votre organisation, tirés de sa marque (voir [Marques](/fr/brands/)). Seuls ses membres les voient.
 - **Réglages** : votre profil, votre photo, votre langue et vos clés d'accès (**Paramètres**, aussi en haut), et la façon dont les notifications vous parviennent (voir [Votre compte](/fr/account/)).
 
 Dans plusieurs organisations, la liste en haut choisit celle que montre l'accueil : ses équipes, ses nouvelles et ses liens. Cet appareil s'en souvient.
+
+Oneverse, c'est ce qui est à vous - vos dates, vos réponses, vos équipes et votre compte ; [Oneverse Plan](/fr/plan/), c'est là où l'on organise - événements, équipes du jour, postes, lieux, organisations et gestion des équipes.
+
+### Le mois
+
+**Calendrier**, en haut d'Oneverse, montre un mois en grille : chaque date est une pastille sur son jour, à la couleur de son équipe, marquée de votre réponse - **Vous y êtes**, **Inscrit**, **Si besoin**, **Pas disponible** ou **Attend votre réponse**. Les flèches changent de mois et **Aujourd'hui** revient à celui-ci ; l'adresse le garde. Choisissez un jour et ses dates s'affichent à côté du mois, avec vos réponses comme sur l'accueil ; le titre d'une date ouvre sa page. Quand des dates attendent votre réponse, une barre au-dessus du mois dit combien, et **Répondre** choisit la première. Avec plusieurs équipes, **Équipes affichées** masque ou montre les dates de chacune sur cet appareil. Sur un téléphone, le mois est petit, un point pour chaque date, et les dates du jour sont en dessous.
 
 ## Changer d'application
 

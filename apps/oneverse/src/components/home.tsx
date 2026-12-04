@@ -18,7 +18,6 @@ import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { cn } from "@oneverse/ui/lib/utils";
 import { appHref } from "@oneverse/app/apps";
 import { APP_LOOKS, useAppName } from "@oneverse/app/components/app-switcher";
-import { appAddresses } from "#/lib/apps";
 
 /** How far ahead the home looks for one's dates and open places, and how many of each it shows. */
 const DAYS_AHEAD = 28;
@@ -113,7 +112,6 @@ function Planning() {
   const [places, setPlaces] = useState<OpenPlace[]>([]);
   const [taking, setTaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { plan, songverse } = appAddresses();
 
   const load = useCallback(async () => {
     const today = localDate(new Date(), browserZone());
@@ -141,9 +139,10 @@ function Planning() {
       <Card data-testid="home-dates">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{t("hub.nextDates")}</CardTitle>
-          <a href={`${plan ?? songverse}/calendar`} className="text-sm font-medium text-primary hover:underline">
+          {/* One's month, here (issue #632). */}
+          <Link to="/calendar" className="text-sm font-medium text-primary hover:underline" data-testid="home-open-calendar">
             {t("hub.openCalendar")}
-          </a>
+          </Link>
         </CardHeader>
         <CardContent>
           {error ? <FieldError>{error}</FieldError> : null}

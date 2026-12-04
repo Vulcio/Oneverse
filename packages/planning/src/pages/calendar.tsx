@@ -11,7 +11,9 @@ import { AwayDaysCard } from "../components/away-days-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { EventTypesDialog } from "../components/event-types";
 import { usePartLabel } from "../components/lineup";
+import { MyMonthCalendar, OrganizationMonthCalendar, TeamMonthCalendar, monthOrNow } from "../components/month-calendar";
 import { TeamCalendar } from "../components/team-calendar";
+import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { usePlanning } from "../host";
 import type { loadCalendarSection } from "../loaders";
 import { MyCalendarPage } from "./my-calendar";
@@ -51,6 +53,10 @@ export function CalendarSection({ data, tab: asked, onChange }: { data: Calendar
   const label = (one: CalendarTab) => t(`calendarSection.tab.${one}`);
   const go = (next: CalendarTab) => onChange({ of, tab: next });
   const listedOrganizations = organizations && organizations.mode !== "NONE" ? organizations.organizations : [];
+  // The dates as a month or a list (issue #632), kept on the device; the month the page is on.
+  const view = datesView.use();
+  const [month, setMonth] = useState(() => monthOrNow(undefined));
+  const asMonth = tab === "dates" && view === "month";
 
   return (
     <div className="flex flex-col gap-6" data-testid="calendar-section" data-calendar={of} data-tab={tab}>
@@ -133,7 +139,32 @@ export function CalendarSection({ data, tab: asked, onChange }: { data: Calendar
         </nav>
 
         <div className="flex min-w-0 flex-col gap-6" key={`${of}/${tab}`}>
-          {tab === "subscribe" ? (
+          {tab === "dates" ? (
+            <div className="inline-flex self-start rounded-md border p-0.5" role="radiogroup" aria-label={t("calendarSection.tab.dates")}>
+              {(["list", "month"] as const).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === one}
+                  onClick={() => datesView.set(one)}
+                  className={cn("rounded-sm px-3 py-1 text-sm font-medium text-muted-foreground", view === one && "bg-accent text-accent-foreground")}
+                  data-testid={`calendar-view-${one}`}
+                >
+                  {t(`monthCalendar.view.${one}`)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {asMonth ? (
+            chosen.kind === "me" ? (
+              <MyMonthCalendar month={month} onMonth={setMonth} />
+            ) : chosen.kind === "team" ? (
+              <TeamMonthCalendar team={{ id: chosen.team.id, name: chosen.team.name, color: chosen.team.color ?? null }} month={month} onMonth={setMonth} />
+            ) : (
+              <OrganizationMonthCalendar organization={chosen.data.organization} month={month} onMonth={setMonth} />
+            )
+          ) : tab === "subscribe" ? (
             <CalendarFeedCard owner={chosen.kind === "me" ? null : chosen.kind === "team" ? { teamId: chosen.team.id } : { organizationId: chosen.data.organization.id }} canManage={chosen.kind === "me" || isAdmin} />
           ) : tab === "availability" ? (
             <Availability />
@@ -247,5 +278,16 @@ function OrganizationTypes({ data }: { data: Extract<CalendarSectionData["chosen
     />
   );
 }
+
+/**
+ * Dates as a list or a month (issue #632), on this device. The list by
+ * default: in Plan it carries the planners' tools (asking for answers,
+ * line-ups, sets); the month is a view of it.
+ */
+const datesView = createDeviceStore<"month" | "list">("plan.calendarDatesView", {
+  fallback: "list",
+  parse: (raw) => (raw === "month" ? "month" : "list"),
+  format: (value) => (value === "month" ? "month" : null),
+});
 
 type CalendarTeam = Extract<CalendarSectionData["chosen"], { kind: "team" }>;

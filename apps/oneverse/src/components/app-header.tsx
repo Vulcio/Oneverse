@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { LogOut, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, LogOut, UserRound, UsersRound } from "lucide-react";
 import { NotificationBell } from "@oneverse/planning/components/notification-bell";
 import { authClient } from "@oneverse/app/auth-client";
 import { AppSwitcher } from "@oneverse/app/components/app-switcher";
@@ -14,17 +14,23 @@ export function AppHeader({ awaitingApproval = false }: { awaitingApproval?: boo
   const { t } = useTranslation();
   return (
     <header className="border-b">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-3 py-3 sm:px-4">
         {/* The other apps right beside its name, as in every app (issue #552). */}
         <div className="flex items-center gap-1">
-          <Link to="/" className="flex items-center gap-2 font-semibold" data-testid="home-link">
-            <OneverseBrand />
+          <Link to="/" className="flex items-center gap-2 font-semibold" data-testid="home-link" aria-label="Oneverse">
+            <OneverseBrand compact />
           </Link>
           {awaitingApproval ? null : <AppSwitcher current="oneverse" api={apiClient} />}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2">
         {/* Waiting for their organisation's approval (issue #533): nothing to be told of here yet. */}
         {awaitingApproval ? null : <NotificationBell />}
+        {awaitingApproval ? null : (
+          <Button variant="ghost" size="sm" aria-label={t("monthCalendar.title")} render={<Link to="/calendar" data-testid="calendar-link" />}>
+            <CalendarDays />
+            <span className="hidden sm:inline">{t("monthCalendar.title")}</span>
+          </Button>
+        )}
         {awaitingApproval ? null : (
           <Button variant="ghost" size="sm" aria-label={t("nav.teams")} render={<Link to="/teams" data-testid="teams-link" />}>
             <UsersRound />

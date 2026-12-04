@@ -46,13 +46,20 @@ Signing in at Oneverse yourself (not from an app) lands you on its home, at the 
 
 - **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
 - **Your next dates**: the coming dates of your teams, answered right there - Sign up, If needed, Can't make it - as in [My calendar](/teams/#calendar); a date's title opens [its page](/teams/#a-dates-page). **Open the calendar** shows them all.
+- **Calendar**, at the top: your teams' dates a month at a time (see [The month](#the-month)).
 - **Open places**: parts another group of your organisation opened to yours (see [Organisations](/organizations/)), taken from here.
 - **News**: the announcements you were sent - your organisation's, your teams', your server's. **All notifications** opens the rest. The bell at the top lists everything, from every app.
-- **Your teams**: each opens its page here, where its admins manage it; **All your teams** (or **Teams** at the top) lists them all and makes a new one (see [Teams](/teams/#creating-a-team-and-inviting-people)).
+- **Your teams**: each opens its page here, to see who's in it, join or leave; **All your teams** (or **Teams** at the top) lists them all. Teams are made and run in [Oneverse Plan](/plan/) when your server has it: **New team in Plan** and, for a team's admins, **Run it in Plan** (see [Teams](/teams/#creating-a-team-and-inviting-people)).
 - **Follow**: your organisation's website, social networks and WhatsApp groups, from its brand (see [Brands](/brands/)). Only its members see them.
 - **Settings**: your profile, picture, language and passkeys (**Settings**, also at the top), and how notifications reach you (see [Your account](/account/)).
 
 In several organisations, the list at the top picks the one the home shows: its teams, news and links. This device remembers it.
+
+Oneverse is what's yours - your dates, answers, teams and account; [Oneverse Plan](/plan/) is where things are organised - events, line-ups, positions, venues, organisations and running teams.
+
+### The month
+
+**Calendar**, at the top of Oneverse, shows a month as a grid: each date is a chip on its day, in its team's colour, marked with your answer - **You're on**, **Signed up**, **If needed**, **Can't make it**, or **Waiting for your answer**. The arrows change the month and **Today** comes back to this one; the address keeps it. Pick a day and its dates show beside the month, answered there as on the home; a date's title opens its page. When dates wait for your answer, a bar above the month says how many, and **Answer** picks the first. With several teams, **Teams shown** hides or shows each one's dates on this device. On a phone the month is small, a dot for each date, and the day's dates are under it.
 
 ## Switching apps
 

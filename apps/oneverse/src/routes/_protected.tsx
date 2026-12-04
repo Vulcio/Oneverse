@@ -8,6 +8,7 @@ import { AppToaster } from "@oneverse/app/components/app-toaster";
 import { useAccountTheme } from "@oneverse/app/components/account-cards";
 import { PlanningProvider } from "@oneverse/planning/host";
 import { planningHost } from "#/lib/apps";
+import { WeekStartContext } from "@oneverse/ui/lib/dates";
 
 /** Every signed-in page: signed out, signing in first. */
 export const Route = createFileRoute("/_protected")({
@@ -31,12 +32,15 @@ function ProtectedLayout() {
   return (
     <I18nextProvider i18n={i18n}>
       {/* The planning screens' parts the home shows, and the bell (issue #538). */}
-      <PlanningProvider host={planningHost()}>
-        <AppHeader awaitingApproval={!!session.awaitingApproval} />
-        <main className="@container mx-auto max-w-6xl px-4 py-6">
-          <Outlet />
-        </main>
-      </PlanningProvider>
+      {/* The person's first day of the week (issue #235), for the month (issue #632) too. */}
+      <WeekStartContext.Provider value={session.weekStartsOn}>
+        <PlanningProvider host={planningHost()}>
+          <AppHeader awaitingApproval={!!session.awaitingApproval} />
+          <main className="@container mx-auto max-w-6xl px-4 py-6">
+            <Outlet />
+          </main>
+        </PlanningProvider>
+      </WeekStartContext.Provider>
       <AppToaster />
     </I18nextProvider>
   );
