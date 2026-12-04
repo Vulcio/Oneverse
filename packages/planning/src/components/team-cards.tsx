@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@onev
 import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Input } from "@oneverse/ui/components/input";
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { cn } from "@oneverse/ui/lib/utils";
 import { groupTree, withSubgroups } from "../organizations";
 
@@ -285,5 +285,28 @@ export function TeamApps({ songverse, plan, onSongverse, onPlan, testId }: { son
         </span>
       </label>
     </fieldset>
+  );
+}
+
+/**
+ * What only Songverse has for a team (brands, archives, Sonic server, songs
+ * played often, the Bible): on its page there, a link away from where the
+ * team is run (issues #550, #633).
+ */
+export function SongverseTeamCard({ href }: { href: string }) {
+  const { t } = useTranslation();
+  return (
+    <Card data-testid="team-songverse-settings">
+      <CardHeader>
+        <CardTitle className="text-sm">{t("teams.songverseSettingsTitle")}</CardTitle>
+        <CardDescription>{t("teams.songverseSettingsDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" size="sm" render={<a href={href} />} data-testid="team-songverse-link">
+          <ExternalLink />
+          {t("teams.openInSongverse")}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

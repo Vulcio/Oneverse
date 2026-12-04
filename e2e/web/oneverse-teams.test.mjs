@@ -1,11 +1,13 @@
 // Teams in the Oneverse app (issue #550): one's teams grouped by organisation,
-// then main teams with their sub-teams, then the teams on their own; a new
-// team made there (on its own, in an organisation one runs, or under a main
-// team one runs); its page managed there - its look and description, and
-// invitations by email, sent once and used once - and the invited person
-// joining from the link, signing in first.
+// then main teams with their sub-teams, then the teams on their own. Oneverse
+// is "me", Plan is "organising" (issue #633): with Plan deployed, New team and
+// running a team lead there - a new team made in Plan (on its own, in an
+// organisation one runs, or under a main team one runs), its page run there,
+// its look and description, and invitations by email, sent once and used
+// once - and the invited person joining from the link in Oneverse, signing
+// in first.
 import { chromium } from "playwright";
-import { ONEVERSE, api, call, check, finish, logOffset, sql, stamp, stepper, user, waitForLog } from "../lib/harness.mjs";
+import { ONEVERSE, PLANIVERSE, api, call, check, finish, logOffset, sql, stamp, stepper, user, waitForLog } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -79,34 +81,54 @@ try {
     check("a single team isn't with the main teams", (await families.getByText(`Solo ${stamp}`).count()) === 0);
   });
 
-  await step("New team: under a main team", async () => {
+  await step("New team and running a team lead to Plan", async () => {
+    check("New team is Plan's", (await page.getByTestId("teams-new").getAttribute("href")) === `${PLANIVERSE}/teams?new=1`, await page.getByTestId("teams-new").getAttribute("href"));
+    await page.goto(`${ONEVERSE}/teams/${main.id}`);
     await page.waitForLoadState("networkidle");
-    await page.getByTestId("teams-new").click();
+    const manage = page.getByTestId("team-manage-in-plan");
+    check("its admin runs it in Plan", (await manage.getAttribute("href")) === `${PLANIVERSE}/teams/${main.id}`, await manage.getAttribute("href"));
+    check("nothing to rename or delete here", (await page.getByTestId("team-rename").count()) === 0 && (await page.getByTestId("appearance-description").count()) === 0);
+    check("its members are here", (await page.getByText("Teams owner").count()) > 0);
+  });
+
+  await step("New team in Plan: under a main team", async () => {
+    // Signed in at Oneverse, Plan signs in on its own; its sign-in form otherwise.
+    await page.goto(`${PLANIVERSE}/teams?new=1`);
+    await page.waitForURL((url) => url.href.startsWith(`${PLANIVERSE}/`) || url.href.startsWith(`${ONEVERSE}/sign-in`));
+    if (page.url().startsWith(`${ONEVERSE}/sign-in`)) {
+      await page.waitForLoadState("networkidle");
+      await page.fill("#signin-email", owner.email);
+      await page.fill("#signin-password", "hunter2pass");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.waitForURL(`${PLANIVERSE}/**`);
+      await page.goto(`${PLANIVERSE}/teams?new=1`);
+    }
+    await page.waitForLoadState("networkidle");
     await page.getByTestId("new-team-name").fill(`Kids ${stamp}`);
     await page.getByTestId("new-team-inside").selectOption(`team:${main.id}`);
     await page.getByTestId("new-team-create").click();
-    await page.waitForURL(new RegExp(`${ONEVERSE}/teams/[^/]+$`));
+    await page.waitForURL(new RegExp(`${PLANIVERSE}/teams/[^/?]+$`));
     const id = page.url().split("/").pop();
     const made = (await api(owner, "GET", "/teams?all=true")).find((one) => one.id === id);
     check("made under the main team", made?.parentId === main.id, JSON.stringify(made));
   });
 
-  await step("New team: in the organisation one runs, as one of its groups", async () => {
-    await page.goto(`${ONEVERSE}/teams`);
+  await step("New team in Plan: in the organisation one runs, as one of its groups", async () => {
+    await page.goto(`${PLANIVERSE}/teams`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("teams-new").click();
     await page.getByTestId("new-team-name").fill(`Choir ${stamp}`);
     await page.getByTestId("new-team-inside").selectOption(`organization:${org.id}`);
     await page.getByTestId("new-team-create").click();
-    await page.waitForURL(new RegExp(`${ONEVERSE}/teams/[^/]+$`));
+    await page.waitForURL(new RegExp(`${PLANIVERSE}/teams/[^/?]+$`));
     const id = page.url().split("/").pop();
     // Its admin isn't put in it (issue #619): they run it from the organisation.
     const made = await api(owner, "GET", `/teams/${id}`);
     check("in the organisation", made?.organization?.id === org.id && made.currentUserRole === null && made.canManage === true, JSON.stringify(made));
   });
 
-  await step("its page: the description, set here", async () => {
-    await page.goto(`${ONEVERSE}/teams/${main.id}`);
+  await step("its page in Plan: the description, set there", async () => {
+    await page.goto(`${PLANIVERSE}/teams/${main.id}`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("appearance-description").fill(`We lead on Sundays ${stamp}`);
     await page.getByTestId("appearance-description-save").click();
@@ -115,7 +137,7 @@ try {
   });
 
   let token;
-  await step("its page: invite by email, waiting until she joins", async () => {
+  await step("its page in Plan: invite by email, waiting until she joins", async () => {
     const offset = logOffset();
     await page.getByTestId("invite-email").fill(bea.email);
     await page.getByTestId("invite-send").click();

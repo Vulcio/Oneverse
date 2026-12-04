@@ -43,6 +43,14 @@ export interface PlanningHost {
      * line-ups and sets stay here either way.
      */
     manageEvents?: (of: string) => string | null;
+    /**
+     * Where a team is run, when not here (issue #633): Plan's team page, from
+     * Oneverse when Plan is deployed. Null or left out: here. Seeing it,
+     * its members and its dates, joining and leaving stay here either way.
+     */
+    manageTeam?: (teamId: string) => string | null;
+    /** Where a new team is made, when not here (issue #633): Plan's Teams. */
+    newTeam?: string | null;
   };
   /**
    * My calendar shows only the dates of the teams that use Songverse

@@ -4,7 +4,7 @@ import type { PlanningHost } from "@oneverse/planning/host";
 import { apiClient } from "#/lib/api-client";
 
 /** Songverse's address (SONGVERSE_URL), where a set plays; null on a server without it. */
-function songverseUrl(): string | null {
+export function songverseUrl(): string | null {
   const value = publicEnvValue("SONGVERSE_URL")?.trim().replace(/\/+$/, "");
   if (!value) return null;
   // Given without its scheme ("app.songverse.one"): https.

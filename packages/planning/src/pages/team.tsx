@@ -17,7 +17,7 @@ import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Input } from "@oneverse/ui/components/input";
-import { CalendarDays, Pencil } from "lucide-react";
+import { CalendarDays, Pencil, Settings2 } from "lucide-react";
 import { AnnouncementsCard, type AnnouncementsActions } from "../components/announcements-card";
 import { AppearanceCard } from "../components/appearance-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
@@ -45,8 +45,9 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
   const { t } = useTranslation();
   const router = useRouter();
   const { team, members, inviteLinks, customInstruments, organizations, positions, organization } = data;
-  // Running it (issue #619): its admin, or an admin of its organisation who needn't be in it.
-  const isAdmin = team.canManage;
+  // Running it (issue #619): its admin, or an admin of its organisation who needn't be in it - here, unless it's run in Plan (issue #633).
+  const runIn = team.canManage ? (links.manageTeam?.(team.id) ?? null) : null;
+  const isAdmin = team.canManage && !runIn;
   const isMember = team.currentUserRole !== null;
   const runsFromOrganization = organization?.currentUserRole === "ADMIN";
 
@@ -235,6 +236,12 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
               {t("calendarSection.title")}
             </Button>
           ) : null}
+          {runIn ? (
+            <Button variant="outline" size="sm" render={<HostLink href={runIn} />} data-testid="team-manage-in-plan">
+              <Settings2 />
+              {t("teams.manageInPlan")}
+            </Button>
+          ) : null}
           {isAdmin ? (
             <ConfirmButton
               label={t("teams.deleteTeam")}
@@ -411,7 +418,7 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
       ) : null}
 
       {/* The app's own, for its own admins (Songverse's: its brands, archives, Sonic server) - not its organisation's from outside (issue #619). */}
-      {team.currentUserRole === "ADMIN" ? adminCards : null}
+      {team.currentUserRole === "ADMIN" && !runIn ? adminCards : null}
 
       {/* Its calendar link (issue #240): all its dates, for a shared calendar or a website. */}
       <CalendarFeedCard owner={{ teamId: team.id }} canManage={isAdmin} />

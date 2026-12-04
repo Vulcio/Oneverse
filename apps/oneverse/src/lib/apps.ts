@@ -42,7 +42,7 @@ export function planningHost(): PlanningHost {
     api: apiClient,
     links: {
       home: "/",
-      // Teams are managed here (issue #550).
+      // One's teams are seen here (issue #550), and run here where Plan isn't deployed (issue #633).
       teams: "/teams",
       organizations: `${planning}/organizations`,
       team: (teamId) => `/teams/${teamId}`,
@@ -50,6 +50,9 @@ export function planningHost(): PlanningHost {
       ...(plan ? { calendar: (of: string) => (of === "me" ? `${plan}/calendar` : `${plan}/calendar?of=${encodeURIComponent(of)}`) } : {}),
       // A team's events and event types are made in Plan where it's deployed (issue #551), here otherwise.
       manageEvents: (of) => (plan ? `${plan}/calendar?of=${encodeURIComponent(of)}&tab=events` : null),
+      // Teams are run in Plan where it's deployed (issue #633): Oneverse is "me", Plan is "organising".
+      manageTeam: (teamId) => (plan ? `${plan}/teams/${teamId}` : null),
+      newTeam: plan ? `${plan}/teams?new=1` : null,
       organization: (organizationId) => `${planning}/organizations/${organizationId}`,
       organizationEvents: (organizationId) => `${planning}/organizations/${organizationId}/events`,
       // A date's page is the home's own (issue #575), as in Plan and Songverse.

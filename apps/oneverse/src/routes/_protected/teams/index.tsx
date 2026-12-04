@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TeamsPage } from "#/components/teams";
+import { TeamsPage } from "@oneverse/planning/pages/teams";
 import { apiClient } from "#/lib/api-client";
 
 /** One's teams (issue #550): by organisation, then main teams with their sub-teams, then the others; and a new one. */
