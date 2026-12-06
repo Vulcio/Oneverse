@@ -33,7 +33,7 @@ export function InviteLinksCard({
   onChanged: () => Promise<unknown>;
   onError: (message: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [role, setRole] = useState<TeamRole>("MEMBER");
   const [expiresInDays, setExpiresInDays] = useState("");
   const [maxUses, setMaxUses] = useState("");
@@ -111,7 +111,7 @@ export function InviteLinksCard({
                   <p className="text-xs text-muted-foreground">
                     {link.role === "ADMIN" ? t("teams.roleAdmin") : t("teams.roleMember")} · {link.usedCount}
                     {link.maxUses !== null ? `/${link.maxUses}` : ""} {t("teams.uses")}
-                    {link.expiresAt ? ` · ${t("teams.expires")} ${new Date(link.expiresAt).toLocaleDateString()}` : ""}
+                    {link.expiresAt ? ` · ${t("teams.expires")} ${new Date(link.expiresAt).toLocaleDateString(i18n.language)}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

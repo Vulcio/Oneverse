@@ -171,7 +171,7 @@ function AdminOrganizationsPage() {
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           onClick={() =>
             void run("save", () =>
@@ -322,7 +322,7 @@ function PendingRequest({ request, busy, run }: { request: AdminOrganizationRequ
         </p>
         <span className="text-xs text-muted-foreground">
           {request.atSignup ? `${t("organizations.requests.atSignup")} · ` : ""}
-          {new Date(request.createdAt).toLocaleDateString()}
+          {new Date(request.createdAt).toLocaleDateString(i18n.language)}
         </span>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">

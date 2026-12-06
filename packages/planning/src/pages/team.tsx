@@ -229,7 +229,7 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
             ) : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {links.calendar ? (
             <Button variant="outline" size="sm" render={<HostLink href={links.calendar(`team:${team.id}`)} />} data-testid="team-open-calendar">
               <CalendarDays />

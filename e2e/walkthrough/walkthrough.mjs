@@ -202,6 +202,14 @@ try {
     const base = { ...options, locale: "fr-FR", colorScheme: "light" };
     const context = await browser.newContext(base);
     const outside = await browser.newContext(base);
+    // Songverse remembers Live on the device: each page opens in Edit unless it's a Live page (which switches itself).
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem("songverse.mode", "edit");
+      } catch {
+        // Storage blocked: the default is Edit anyway.
+      }
+    });
     const page = await context.newPage();
     await signIn(page);
     for (const entry of PAGES) {

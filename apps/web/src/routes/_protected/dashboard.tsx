@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_protected/dashboard")({
 
 function Dashboard() {
   useMovedToSettings(MOVED);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { teams, recentVersions, stats, profile, ownershipRequests, customInstruments } = Route.useLoaderData();
   return (
     <div className="flex flex-col gap-6">
@@ -145,7 +145,7 @@ function Dashboard() {
                         ) : null}
                       </div>
                       <span className="text-xs whitespace-nowrap text-muted-foreground">
-                        {new Date(version.updatedAt).toLocaleDateString()}
+                        {new Date(version.updatedAt).toLocaleDateString(i18n.language)}
                       </span>
                     </Link>
                   </li>

@@ -95,7 +95,7 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
         meta: { secondary: true },
         header: sortableHeader(t("library.columnUpdated")),
         cell: ({ row }) => (
-          <span className="text-muted-foreground">{new Date(row.original.updatedAt).toLocaleDateString()}</span>
+          <span className="text-muted-foreground">{new Date(row.original.updatedAt).toLocaleDateString(i18n.language)}</span>
         ),
       },
       // Offered in Columns, hidden to start with (issue #150).
@@ -103,7 +103,7 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
         accessorKey: "createdAt",
         meta: { secondary: true },
         header: sortableHeader(t("library.columnAdded")),
-        cell: ({ row }) => <span className="text-muted-foreground">{new Date(row.original.createdAt).toLocaleDateString()}</span>,
+        cell: ({ row }) => <span className="text-muted-foreground">{new Date(row.original.createdAt).toLocaleDateString(i18n.language)}</span>,
       },
       {
         accessorKey: "ccli",

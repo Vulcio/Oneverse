@@ -99,7 +99,7 @@ export function OrganizationPage({
             {organization.description ? <p className="text-sm text-muted-foreground">{organization.description}</p> : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Its events (issue #241): who hosts each, which groups it needs - in the Calendar section where the app has one (issue #551). */}
           <Button variant="outline" size="sm" render={<HostLink href={links.calendar ? links.calendar(`organization:${organization.id}`) : links.organizationEvents(organization.id)} />} data-testid="organization-events">
             <CalendarDays />

@@ -275,7 +275,7 @@ export function EmailCard({ email }: { email: string }) {
 }
 
 export function PasskeysCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: passkeys, isPending } = authClient.useListPasskeys();
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
@@ -325,7 +325,7 @@ export function PasskeysCard() {
                   <div>
                     <p className="font-medium">{passkey.name || t("account.unnamedPasskey")}</p>
                     <p className="text-xs text-muted-foreground">
-                      {t("account.addedOn", { date: new Date(passkey.createdAt).toLocaleDateString() })}
+                      {t("account.addedOn", { date: new Date(passkey.createdAt).toLocaleDateString(i18n.language) })}
                     </p>
                   </div>
                 </div>

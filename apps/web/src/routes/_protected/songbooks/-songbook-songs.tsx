@@ -224,7 +224,7 @@ export function SongbookSongs({
         header: sortableHeader(t("library.columnUpdated")),
         cell: ({ getValue }) => {
           const at = getValue<string | undefined>();
-          return muted(at ? new Date(at).toLocaleDateString() : null);
+          return muted(at ? new Date(at).toLocaleDateString(i18n.language) : null);
         },
       },
       {
@@ -235,7 +235,7 @@ export function SongbookSongs({
         header: sortableHeader(t("library.columnAdded")),
         cell: ({ getValue }) => {
           const at = getValue<string | undefined>();
-          return muted(at ? new Date(at).toLocaleDateString() : null);
+          return muted(at ? new Date(at).toLocaleDateString(i18n.language) : null);
         },
       },
       {

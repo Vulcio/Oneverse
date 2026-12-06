@@ -119,6 +119,20 @@ try {
     await page.getByTestId("calendar-view-list").click();
     await page.getByTestId("month-calendar").waitFor({ state: "detached" });
   });
+
+  await step("on a phone, Plan's header and a team's page fit the screen", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const address of [`${PLANIVERSE}/calendar`, `${ONEVERSE}/teams/${music.id}`]) {
+      await page.goto(address);
+      await page.waitForLoadState("networkidle");
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(`no sideways scroll on ${new URL(address).pathname}`, width <= 390, String(width));
+    }
+    // Plan's pages by their icons, named for screen readers.
+    await page.goto(`${PLANIVERSE}/calendar`);
+    await page.getByRole("link", { name: "Teams", exact: true }).click();
+    await page.waitForURL(`${PLANIVERSE}/teams`);
+  });
 } finally {
   await browser.close();
 }

@@ -20,7 +20,7 @@ function ago(at: string, now: number): string {
  * results among them. Refreshed every few seconds while it's shown.
  */
 export function BackgroundJobsCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<JobsStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -148,7 +148,7 @@ export function BackgroundJobsCard() {
                         {job.subject ? ` · ${job.subject}` : ""}
                       </span>
                       <span className="break-all text-destructive">{outcome(job)}</span>
-                      {job.finishedAt ? <span className="text-xs text-muted-foreground">{new Date(job.finishedAt).toLocaleString()}</span> : null}
+                      {job.finishedAt ? <span className="text-xs text-muted-foreground">{new Date(job.finishedAt).toLocaleString(i18n.language)}</span> : null}
                     </li>
                   ))}
                 </ul>
@@ -263,7 +263,7 @@ export function BackgroundJobsCard() {
                         {job.subject ? ` · ${job.subject}` : ""}
                       </span>
                       <span className={job.state === "failed" ? "text-destructive" : "text-muted-foreground"}>{outcome(job)}</span>
-                      {job.finishedAt ? <span className="text-xs text-muted-foreground">{new Date(job.finishedAt).toLocaleString()}</span> : null}
+                      {job.finishedAt ? <span className="text-xs text-muted-foreground">{new Date(job.finishedAt).toLocaleString(i18n.language)}</span> : null}
                     </li>
                   ))}
                 </ul>

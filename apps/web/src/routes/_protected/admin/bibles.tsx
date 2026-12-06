@@ -132,7 +132,7 @@ function keptFor(seconds: number | null, t: TFunction): string {
  * keep it.
  */
 function YouVersionAnswersCard({ initial }: { initial: YouVersionAnswer[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [answers, setAnswers] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
@@ -161,7 +161,7 @@ function YouVersionAnswersCard({ initial }: { initial: YouVersionAnswer[] }) {
               <TableBody>
                 {shown.map((answer, index) => (
                   <TableRow key={`${answer.at}-${index}`} data-testid="youversion-answer">
-                    <TableCell className="whitespace-nowrap text-xs">{new Date(answer.at).toLocaleString()}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{new Date(answer.at).toLocaleString(i18n.language)}</TableCell>
                     <TableCell className="max-w-64 truncate font-mono text-xs" title={answer.asked}>
                       {answer.status === 200 ? null : <span className="mr-1 text-destructive">{answer.status}</span>}
                       {answer.asked.replace(/\?.*$/, "")}

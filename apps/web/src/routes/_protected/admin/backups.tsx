@@ -27,7 +27,7 @@ const LIMITS: Record<NumberKey, [number, number]> = { hourUtc: [0, 23], keepDail
  * how the last runs went. Saved settings win over the BACKUP_* env vars.
  */
 function AdminBackupsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const loaded = Route.useLoaderData();
   const [summary, setSummary] = useState<BackupSummary>(loaded);
@@ -162,7 +162,7 @@ function AdminBackupsPage() {
             <p>{t("backups.nightly", { hour: String(settings.hourUtc.value).padStart(2, "0") })}</p>
           )}
           <p className="text-muted-foreground">
-            {lastOk ? t("backups.lastOk", { when: new Date(lastOk.finishedAt ?? lastOk.startedAt).toLocaleString() }) : t("backups.neverOk")}
+            {lastOk ? t("backups.lastOk", { when: new Date(lastOk.finishedAt ?? lastOk.startedAt).toLocaleString(i18n.language) }) : t("backups.neverOk")}
           </p>
           <p className="text-xs text-muted-foreground">{t("backups.keysWarning")}</p>
           <div>
@@ -262,13 +262,13 @@ function AdminBackupsPage() {
 }
 
 function RunRow({ run }: { run: BackupRun }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <li className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0" data-testid="backup-run" data-status={run.status}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className={run.status === "failed" ? "font-medium text-destructive" : "font-medium"}>{t(`backups.status_${run.status}`)}</span>
         <span className="text-xs text-muted-foreground">
-          {new Date(run.startedAt).toLocaleString()} · {t(`backups.trigger_${run.trigger}`)}
+          {new Date(run.startedAt).toLocaleString(i18n.language)} · {t(`backups.trigger_${run.trigger}`)}
         </span>
       </div>
       {run.status === "failed" && run.error ? <span className="text-xs text-destructive">{run.error}</span> : null}
