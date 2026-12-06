@@ -1617,6 +1617,9 @@ model TeamEvent {
   // and `startTime`; daysBefore is then null. Without it, a rehearsal is the team's usual one
   // for every date of its event.
   rehearsalForDate          DateTime? @db.Date
+  // A private address (issue #635): a rehearsal at someone's home, shown to the people who see
+  // its date, never in a calendar link anyone may have.
+  address                   String?
   // A group's part of an organisation's event (issue #241): its timing is
   // that event's, set there; the group's admins only choose its parts.
   organizationEventId       String?

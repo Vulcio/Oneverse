@@ -1,8 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { addDays, eventDatePath, eventDates, LEAD, localDate, REHEARSAL_DAYS_BEFORE_MAX, type DateRehearsals, type NotificationKind, type RehearsalOnDate } from "@oneverse/core";
+import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { eventLocation } from "../locations/locations.service.js";
+import { awaitingApproval, syncApprovals } from "../locations/booking-approvals.js";
+import { eventClashes, refuseClashes } from "../locations/bookings.js";
+import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { PlanRehearsalDto, UpdateRehearsalDto } from "./dto/team-events.dto.js";
@@ -97,6 +100,9 @@ export class RehearsalsService {
           endsAt: one.endsAt,
           place: rehearsal.place,
           locationId: rehearsal.locationId,
+          rooms: rehearsal.rooms,
+          awaitingApproval: awaitingApproval(rehearsal.bookingApprovals),
+          address: rehearsal.address,
           note: rehearsal.note,
           cancelled: one.cancelled,
           myReply: theirs.find((reply) => reply.userId === userId)?.coming ?? null,
@@ -142,7 +148,9 @@ export class RehearsalsService {
     const { parent } = found;
     this.checkDay(parent, date, dto.date);
     const location = dto.locationId ? await eventLocation(this.prisma, { teamId }, dto.locationId) : null;
-    const made = await this.prisma.client.teamEvent.create({
+    const rooms = roomsOnCreate(await eventRooms(this.prisma, location?.id ?? null, dto.roomIds));
+    const made = await this.prisma.client.$transaction(async (tx) => {
+      const row = await tx.teamEvent.create({
       data: {
         teamId,
         title: parent.title,
@@ -152,6 +160,8 @@ export class RehearsalsService {
         timeZone: parent.timeZone,
         place: dto.place || location?.name || null,
         locationId: location?.id ?? null,
+        rooms,
+        address: dto.address || null,
         note: dto.note || null,
         rehearsalForId: parent.id,
         rehearsalForDate: day(date),
@@ -159,6 +169,9 @@ export class RehearsalsService {
         withSet: false,
         createdByUserId: user.id,
       },
+      });
+      await this.book(tx, row.id, user.id);
+      return row;
     });
     await this.tell(user.id, found, date, "REHEARSAL_PLANNED", made);
     return this.block(user.id, found, date, true, await this.invited(eventId, date));
@@ -175,27 +188,36 @@ export class RehearsalsService {
     this.checkDay(parent, date, on);
     const location = dto.locationId ? await eventLocation(this.prisma, { teamId }, dto.locationId) : null;
     const place = dto.place === undefined ? (location && location.id !== rehearsal.locationId ? location.name : rehearsal.place) : dto.place;
+    const locationId = dto.locationId === undefined ? rehearsal.locationId : (location?.id ?? null);
+    // Its rooms: those sent, none on another venue, else the ones it had (the usual one's, for a date's own).
+    const roomIds = (await eventRooms(this.prisma, locationId, dto.roomIds, locationId !== rehearsal.locationId)) ?? rehearsal.rooms.map((room) => room.id);
     const data = {
       date: day(on),
       startTime: dto.startTime ?? was.startTime,
       durationMinutes: dto.durationMinutes ?? rehearsal.durationMinutes,
       place: place || null,
-      locationId: dto.locationId === undefined ? rehearsal.locationId : (location?.id ?? null),
+      locationId,
+      address: dto.address === undefined ? rehearsal.address : dto.address || null,
       note: dto.note === undefined ? rehearsal.note : dto.note || null,
     };
+    const roomsChanged = roomIds.join() !== rehearsal.rooms.map((room) => room.id).join();
     const moved = on !== was.date || data.startTime !== was.startTime;
-    const changed = moved || data.place !== rehearsal.place || data.durationMinutes !== rehearsal.durationMinutes;
+    const changed = moved || roomsChanged || data.place !== rehearsal.place || data.address !== rehearsal.address || data.durationMinutes !== rehearsal.durationMinutes;
     const saved = await this.prisma.client.$transaction(async (tx) => {
       if (rehearsal.rehearsalForDate) {
         if (moved) await tx.rehearsalReply.deleteMany({ where: { eventId: rehearsal.id } });
-        return tx.teamEvent.update({ where: { id: rehearsal.id }, data });
+        const row = await tx.teamEvent.update({ where: { id: rehearsal.id }, data: { ...data, rooms: roomsOnUpdate(roomIds) } });
+        await this.book(tx, row.id, user.id);
+        return row;
       }
       const own = await tx.teamEvent.create({
-        data: { ...data, teamId, title: rehearsal.title, timeZone: rehearsal.timeZone, callMinutes: rehearsal.callMinutes, rehearsalForId: parent.id, rehearsalForDate: day(date), leaders: 0, withSet: false, createdByUserId: user.id },
+        data: { ...data, rooms: roomsOnCreate(roomIds), teamId, title: rehearsal.title, timeZone: rehearsal.timeZone, callMinutes: rehearsal.callMinutes, rehearsalForId: parent.id, rehearsalForDate: day(date), leaders: 0, withSet: false, createdByUserId: user.id },
       });
       await tx.teamEventDate.upsert({ where: { eventId_date: { eventId: rehearsal.id, date: day(date) } }, create: { eventId: rehearsal.id, date: day(date), replaced: true }, update: { replaced: true, cancelled: false } });
       if (!moved) await tx.rehearsalReply.updateMany({ where: { eventId: rehearsal.id, forDate: day(date) }, data: { eventId: own.id } });
       else await tx.rehearsalReply.deleteMany({ where: { eventId: rehearsal.id, forDate: day(date) } });
+      // Booked after the usual one is replaced there: its own rooms on that day aren't a clash.
+      await this.book(tx, own.id, user.id);
       return own;
     });
     if (changed) await this.tell(user.id, found, date, "REHEARSAL_CHANGED", saved);
@@ -230,6 +252,12 @@ export class RehearsalsService {
       update: { coming },
     });
     return this.block(user.id, found, date, await this.plans(user, found.parent, date), invited);
+  }
+
+  /** Its rooms and resources booked (issue #565): a room taken then refuses the change; one that needs approval is asked for. */
+  private async book(tx: Prisma.TransactionClient, eventId: string, userId: string) {
+    refuseClashes(await eventClashes(tx, { teamEventId: eventId }));
+    await syncApprovals(tx, { teamEventId: eventId }, userId);
   }
 
   /** One of the date's rehearsals: the usual one, or this date's own. */

@@ -486,9 +486,12 @@ export class TeamEventsService {
     // Coming dates the event no longer falls on: their sets leave it (deleted while empty), their changes go.
     const today = localDate(new Date(), after.timeZone);
     const timing = timingOf(after);
+    // A usual rehearsal's rows are kept by the date they're for (issue #635): its event's.
+    const parent = after.rehearsalForId ? await this.prisma.client.teamEvent.findUnique({ where: { id: after.rehearsalForId }, include: withDates }) : null;
+    const rowsOn = parent ? timingOf(parent) : timing;
     for (const row of after.dates) {
       const rowDate = dateText(row.date);
-      if (rowDate < today || eventFallsOn(timing, rowDate)) continue;
+      if (rowDate < today || eventFallsOn(rowsOn, rowDate)) continue;
       await this.dropDate(row.id, row.setlist);
     }
     // Dates cancelled for their clashes (issue #565): their coming empty sets go.

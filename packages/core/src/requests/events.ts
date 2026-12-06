@@ -239,6 +239,8 @@ export const PlanRehearsalSchema = z.strictObject({
   durationMinutes: optional(z.number().int().min(15).max(12 * 60)).describe("90 when left out"),
   place: optional(z.string().trim().max(200)),
   locationId: optional(z.string().trim().min(1).max(64)).describe("One of the team's or its organisation's locations; `place` is filled from it when left out"),
+  roomIds: optional(z.array(z.string().trim().min(1).max(64)).max(20)).describe("Rooms of its location it books: refused (409) when one is taken then"),
+  address: optional(z.string().trim().max(300)).describe("A private address (someone's home): shown to the people who see the date, never in a shared calendar link"),
   note: optional(z.string().trim().max(1000)),
 });
 export type PlanRehearsalRequest = z.input<typeof PlanRehearsalSchema>;
@@ -249,7 +251,9 @@ export const UpdateRehearsalSchema = z.strictObject({
   startTime: time("startTime").optional(),
   durationMinutes: z.number().int().min(15).max(12 * 60).optional(),
   place: clearableText(200),
-  locationId: z.string().trim().min(1).max(64).nullable().optional().describe("null: no location"),
+  locationId: z.string().trim().min(1).max(64).nullable().optional().describe("null: no location (and no rooms)"),
+  roomIds: z.array(z.string().trim().min(1).max(64)).max(20).optional().describe("Rooms of its location it books, replacing the ones it had"),
+  address: clearableText(300),
   note: clearableText(1000),
 });
 export type UpdateRehearsalRequest = z.input<typeof UpdateRehearsalSchema>;

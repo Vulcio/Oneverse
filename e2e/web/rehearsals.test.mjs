@@ -77,9 +77,10 @@ try {
     await dialog.getByLabel("Day").fill(plus(4));
     await dialog.getByLabel("Starts at").fill("18:00");
     await dialog.getByLabel("Place").fill("Hall B");
+    await dialog.getByLabel("Private address").fill("12 Rose Street");
     await dialog.getByTestId("rehearsal-save").click();
     await dialog.waitFor({ state: "hidden" });
-    await card.getByTestId("rehearsal").filter({ hasText: "Hall B" }).waitFor();
+    await card.getByTestId("rehearsal").filter({ hasText: "Hall B" }).getByTestId("rehearsal-address").getByText("12 Rose Street").waitFor();
     if ((await card.getByTestId("rehearsal").count()) !== 2) throw new Error("the usual rehearsal and the new one");
   });
 } finally {

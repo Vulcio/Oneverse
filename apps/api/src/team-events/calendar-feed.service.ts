@@ -30,8 +30,9 @@ function callLine(startsAt: string, minutes: number | null, timeZone: string, lo
 const withVenue = { location: { select: { address: true, home: true } } } as const;
 
 /** Where a date is, for a calendar app (issue #563): its rooms, its place, and its venue's address - not a home's, in a link anyone may have. */
-function feedLocation(event: { place: string | null; rooms: { name: string }[]; location: { address: string | null; home: boolean } | null }, personal: boolean): string | null {
-  const address = event.location?.address && (personal || !event.location.home) ? event.location.address : null;
+function feedLocation(event: { place: string | null; rooms: { name: string }[]; location: { address: string | null; home: boolean } | null; address?: string | null }, personal: boolean): string | null {
+  // A rehearsal's private address (issue #635) is a home's too: in one's own link only.
+  const address = personal && event.address ? event.address : event.location?.address && (personal || !event.location.home) ? event.location.address : null;
   const where = [...event.rooms.map((room) => room.name), event.place].filter(Boolean).join(", ");
   return [where, address && address !== event.place ? address : null].filter(Boolean).join(" - ") || null;
 }

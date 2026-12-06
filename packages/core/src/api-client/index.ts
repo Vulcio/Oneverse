@@ -2557,6 +2557,12 @@ export interface RehearsalOnDate {
   endsAt: string;
   place: string | null;
   locationId: string | null;
+  /** The rooms of its location it books, by name. */
+  rooms: { id: string; name: string }[];
+  /** Its rooms and resources whose booking waits for a manager's approval (issue #565), by name. */
+  awaitingApproval: string[];
+  /** A private address (someone's home): only for the people who see the date. */
+  address: string | null;
   note: string | null;
   cancelled: boolean;
   /** One's reply: true coming, false can't come, null none yet. */

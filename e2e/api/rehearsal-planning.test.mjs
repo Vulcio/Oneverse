@@ -133,6 +133,32 @@ check("its own rehearsal moved a day earlier too", r.status === 200 && r.body.re
 r = await call(drummer, "GET", `/setlists/${setlistId}/rehearsals`);
 check("the set shows its date's rehearsals", r.status === 200 && r.body.length === 1 && r.body[0].rehearsals[0]?.id === own.id, JSON.stringify(r.body));
 
+// --- a room of the venue booked, and a private address
+const later = plus(24);
+const laterDates = `${base}/${event.id}/dates/${later}`;
+const room = (await api(admin, "POST", `/locations/${hall.id}/rooms`, { name: "Main hall" })).rooms.find((one) => one.name === "Main hall");
+const youth = await call(admin, "POST", base, { title: "Youth night", date: plus(22), startTime: "19:00", durationMinutes: 120, timeZone: "UTC", locationId: hall.id, roomIds: [room.id] });
+check("another event takes the main hall two days before", youth.status === 201, JSON.stringify(youth.body));
+r = await call(admin, "POST", `${laterDates}/rehearsals`, { date: plus(22), startTime: "19:30", locationId: hall.id, roomIds: [room.id] });
+check("a rehearsal in the main hall then is refused, naming what holds it", r.status === 409 && r.body.code === "BOOKING_CLASH" && JSON.stringify(r.body.message).includes("Youth night"), JSON.stringify(r.body));
+r = await call(admin, "POST", `${laterDates}/rehearsals`, { date: plus(23), startTime: "19:30", locationId: hall.id, roomIds: [room.id], address: "12 Rose Street" });
+const booked = r.body?.rehearsals?.find((one) => !one.usual);
+check("the day after, the hall is free: booked", r.status === 201 && booked?.rooms.map((one) => one.name).join() === "Main hall" && booked.address === "12 Rose Street", JSON.stringify(r.body));
+r = await call(admin, "POST", base, { title: "Choir", date: plus(23), startTime: "20:00", timeZone: "UTC", locationId: hall.id, roomIds: [room.id] });
+check("…and now holds it against another event", r.status === 409, JSON.stringify(r.body));
+r = await call(admin, "PATCH", `${laterDates}/rehearsals/${booked.id}`, { locationId: null });
+check("off the venue: its rooms go with it", r.status === 200 && r.body.rehearsals.find((one) => one.id === booked.id).rooms.length === 0, JSON.stringify(r.body));
+r = await call(admin, "POST", base, { title: "Choir", date: plus(23), startTime: "20:00", timeZone: "UTC", locationId: hall.id, roomIds: [room.id] });
+check("…and the hall is free again", r.status === 201, JSON.stringify(r.body));
+await call(admin, "PATCH", `${base}/${usual.id}`, { locationId: hall.id, roomIds: [room.id] });
+r = await call(leader, "GET", `/users/me/event-dates/${event.id}/${plus(9)}/rehearsals`);
+check("the usual one changed in the team calendar keeps where it was replaced or cancelled", r.body.rehearsals.length === 1 && r.body.rehearsals[0].id === own.id, JSON.stringify(r.body));
+r = await call(admin, "PATCH", `${laterDates}/rehearsals/${usual.id}`, { note: "Upstairs" });
+const ownLater = r.body?.rehearsals?.find((one) => !one.usual && one.id !== booked.id);
+check("the usual one, in the hall, changed for a date: its own keeps the hall, no clash with the usual one it replaces", r.status === 200 && ownLater?.rooms.map((one) => one.name).join() === "Main hall", JSON.stringify(r.body));
+r = await call(member, "GET", `/users/me/event-dates/${event.id}/${later}/rehearsals`);
+check("a member of the team sees the private address", r.status === 200 && r.body.rehearsals.some((one) => one.address === "12 Rose Street"), JSON.stringify(r.body));
+
 // --- off: kept, not shown
 r = await call(admin, "PUT", `/teams/${team.id}/calendar-settings`, { rehearsals: false });
 check("an admin turns rehearsals off", r.status === 200 && r.body.rehearsals === false, JSON.stringify(r.body));

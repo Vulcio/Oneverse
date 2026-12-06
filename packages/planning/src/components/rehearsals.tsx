@@ -1,5 +1,5 @@
 import { addDays, ApiError, type DateRehearsals, type RehearsalOnDate } from "@oneverse/core";
-import { Check, Clock, MapPin, Pencil, Plus, X } from "lucide-react";
+import { Check, Clock, DoorOpen, House, MapPin, Pencil, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -132,7 +132,20 @@ function RehearsalsBlock({ data, showTeam, onChanged }: { data: DateRehearsals; 
                           {rehearsal.place}
                         </span>
                       ) : null}
+                      {rehearsal.rooms.length ? (
+                        <span className="flex items-center gap-1" data-testid="rehearsal-rooms">
+                          <DoorOpen className="size-3.5" aria-hidden />
+                          {rehearsal.rooms.map((room) => room.name).join(", ")}
+                        </span>
+                      ) : null}
+                      {rehearsal.address ? (
+                        <span className="flex items-center gap-1" data-testid="rehearsal-address">
+                          <House className="size-3.5" aria-label={t("rehearsals.address")} />
+                          {rehearsal.address}
+                        </span>
+                      ) : null}
                     </div>
+                    {rehearsal.awaitingApproval.length ? <p className="text-xs text-muted-foreground">{t("bookings.awaiting", { names: rehearsal.awaitingApproval.join(", ") })}</p> : null}
                   </div>
                   {data.canPlan && !rehearsal.cancelled ? (
                     <div className="flex items-center gap-1">
@@ -227,6 +240,10 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
   const [place, setPlace] = useState(rehearsal?.place ?? "");
   const [note, setNote] = useState(rehearsal?.note ?? "");
   const [locationId, setLocationId] = useState(rehearsal?.locationId ?? "");
+  // The rooms it books (issue #565): a room taken then is refused, naming who has it.
+  const [roomIds, setRoomIds] = useState<string[]>(rehearsal?.rooms.map((room) => room.id) ?? []);
+  // Someone's home: only the people who see the date see it.
+  const [address, setAddress] = useState(rehearsal?.address ?? "");
   // The team's venues and its organisation's (issue #320).
   const locations = useLocations({ teamId: data.teamId });
   const [busy, setBusy] = useState(false);
@@ -238,8 +255,13 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
       const body = { date: day, startTime: start, durationMinutes: Number(minutes), note: note.trim() };
       onSaved(
         rehearsal
-          ? await api.updateRehearsal(data.teamId, data.eventId, data.date, rehearsal.id, { ...body, place: place.trim(), locationId: locationId || null })
-          : await api.planRehearsal(data.teamId, data.eventId, data.date, { ...body, ...(place.trim() && { place: place.trim() }), ...(locationId && { locationId }) }),
+          ? await api.updateRehearsal(data.teamId, data.eventId, data.date, rehearsal.id, { ...body, place: place.trim(), locationId: locationId || null, roomIds: locationId ? roomIds : [], address: address.trim() })
+          : await api.planRehearsal(data.teamId, data.eventId, data.date, {
+              ...body,
+              ...(place.trim() && { place: place.trim() }),
+              ...(locationId && { locationId, roomIds }),
+              ...(address.trim() && { address: address.trim() }),
+            }),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -284,6 +306,8 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
             locations={locations}
             value={locationId}
             place={place}
+            rooms={roomIds}
+            onRooms={setRoomIds}
             onChange={(change) => {
               setLocationId(change.locationId);
               if (change.place !== undefined) setPlace(change.place);
@@ -292,6 +316,11 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="rehearsal-place">{t("rehearsals.place")}</Label>
             <Input id="rehearsal-place" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} data-testid="rehearsal-place-input" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="rehearsal-address">{t("rehearsals.address")}</Label>
+            <Input id="rehearsal-address" value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} placeholder={t("rehearsals.addressPlaceholder")} data-testid="rehearsal-address-input" />
+            <p className="text-xs text-muted-foreground">{t("rehearsals.addressHint")}</p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="rehearsal-note">{t("rehearsals.note")}</Label>

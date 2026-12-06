@@ -20,14 +20,17 @@ export const BOOKING_HORIZON_DAYS = 730;
 const ROOM = { select: { id: true, name: true, setupMinutes: true, teardownMinutes: true } } as const;
 const USES = { select: { resourceId: true, quantity: true, resource: { select: { name: true, quantity: true } } } } as const;
 const DATES = { select: { date: true, movedFrom: true, cancelled: true, startTime: true, title: true } } as const;
+// A rehearsal's own rows (issue #635): the usual one cancelled or replaced on a date.
+const OWN_DATES = { select: { ...DATES.select, replaced: true } } as const;
 const TIMING = { date: true, startTime: true, durationMinutes: true, timeZone: true, repeatEveryWeeks: true, repeatUntil: true } as const;
 const TEAM_HOLDER = {
   id: true,
   title: true,
   organizationEventId: true,
   daysBefore: true,
+  rehearsalForDate: true,
   ...TIMING,
-  dates: DATES,
+  dates: OWN_DATES,
   rooms: ROOM,
   resources: USES,
   team: { select: { name: true } },
@@ -119,10 +122,27 @@ const resources = (rows: { resourceId: string; quantity: number; resource: { nam
   rows.map((row) => ({ resourceId: row.resourceId, name: row.resource.name, quantity: row.quantity, available: row.resource.quantity }));
 const shown = (dates: EventDate[]) => dates.filter((one) => !one.cancelled).map(({ date, startsAt, endsAt, title }) => ({ date, startsAt, endsAt, title }));
 
+/**
+ * A rehearsal's dates (issue #635): one date's own on its day, gone with that
+ * date; the usual one before each date of its event, but not where it was
+ * cancelled or replaced by that date's own.
+ */
+function rehearsalHolderDates(row: TeamHolderRow & { rehearsalFor: NonNullable<TeamHolderRow["rehearsalFor"]> }, from: string, to: string): EventDate[] {
+  const parent = timingOf(row.rehearsalFor, row.rehearsalFor.dates);
+  const parentChanges = changesOf(row.rehearsalFor.dates);
+  if (row.rehearsalForDate) {
+    const forDate = dateText(row.rehearsalForDate);
+    const [of] = eventDates(parent, forDate, forDate, parentChanges);
+    if (!of || of.cancelled) return [];
+    return eventDates(timingOf({ ...row, repeatEveryWeeks: null, repeatUntil: null }, []), from, to);
+  }
+  const own = new Map(row.dates.map((one) => [dateText(one.date), one]));
+  return rehearsalDates(parent, { daysBefore: row.daysBefore ?? 0, startTime: row.startTime, durationMinutes: row.durationMinutes }, from, to, parentChanges)
+    .filter((one) => !own.get(one.forDate)?.replaced && !own.get(one.forDate)?.cancelled);
+}
+
 function teamHolder(row: TeamHolderRow, from: string, to: string): Holder {
-  const dates = row.rehearsalFor
-    ? rehearsalDates(timingOf(row.rehearsalFor, row.rehearsalFor.dates), { daysBefore: row.daysBefore ?? 0, startTime: row.startTime, durationMinutes: row.durationMinutes }, from, to, changesOf(row.rehearsalFor.dates))
-    : eventDates(timingOf(row, row.dates), from, to, changesOf(row.dates));
+  const dates = row.rehearsalFor ? rehearsalHolderDates({ ...row, rehearsalFor: row.rehearsalFor }, from, to) : eventDates(timingOf(row, row.dates), from, to, changesOf(row.dates));
   return { key: `team:${row.id}`, kind: "team", eventId: row.id, title: row.title, owner: row.team.name, rooms: rooms(row.rooms), resources: resources(row.resources), dates: shown(dates) };
 }
 
