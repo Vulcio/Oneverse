@@ -6,6 +6,7 @@
 //
 //   node e2e/docs/screenshots.mjs              # build, then capture
 //   node e2e/docs/screenshots.mjs --no-build   # reuse the last build
+//   node e2e/docs/screenshots.mjs --walkthrough  # French demo content, then every page on a laptop and a phone (e2e/walkthrough)
 //
 // Needs Postgres and Redis running, like the e2e suites (see e2e/README.md).
 // The database it creates, songverse_docs, is dropped and made again each run.
@@ -65,7 +66,7 @@ try {
     if (i > 60) throw new Error(`The API or a web app didn't start: see ${API_LOG}, /tmp/docs-web.log, /tmp/docs-planiverse.log, /tmp/docs-oneverse.log and /tmp/docs-screen.log`);
     await new Promise((r) => setTimeout(r, 1000));
   }
-  run("node e2e/docs/capture.mjs", {
+  const e2e = {
     E2E_API_URL: `http://localhost:${API_PORT}`,
     E2E_WEB_URL: `http://localhost:${WEB_PORT}`,
     E2E_PLANIVERSE_URL: `http://localhost:${PLANIVERSE_PORT}`,
@@ -73,7 +74,16 @@ try {
     E2E_SCREEN_URL: `http://localhost:${SCREEN_PORT}`,
     E2E_API_LOG: API_LOG,
     E2E_DATABASE_URL: `${PG}/songverse_docs`,
-  });
+  };
+  if (process.argv.includes("--walkthrough")) {
+    // The French demo content, its pictures kept only where they work, then every page.
+    try {
+      run("node e2e/docs/capture.mjs", { ...e2e, DOCS_LOCALES: "fr", DOCS_KEEP_GOING: "1" });
+    } catch {
+      console.log("capture.mjs stopped early: the walkthrough makes the planning content it didn't.");
+    }
+    run("node e2e/walkthrough/walkthrough.mjs", e2e);
+  } else run("node e2e/docs/capture.mjs", e2e);
 } finally {
   stop();
 }

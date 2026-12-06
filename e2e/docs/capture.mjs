@@ -101,7 +101,8 @@ function singing() {
 }
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${singing()}`] });
 try {
-  for (const [locale, text] of Object.entries(LOCALES)) {
+  // DOCS_LOCALES=fr: one language only (the walkthrough's).
+  for (const [locale, text] of Object.entries(LOCALES).filter(([locale]) => !process.env.DOCS_LOCALES || process.env.DOCS_LOCALES.split(",").includes(locale))) {
     console.log(`\n${locale}`);
     const dir = path.join(OUT, locale);
     mkdirSync(dir, { recursive: true });
@@ -214,15 +215,22 @@ try {
     let page = await context.newPage();
     await signIn(page, me);
     const shoot = async (name, url, ready, options = {}) => {
-      if (url) {
-        await page.goto(`${WEB}${url}`);
-        await page.waitForLoadState("networkidle");
+      try {
+        if (url) {
+          await page.goto(`${WEB}${url}`);
+          await page.waitForLoadState("networkidle");
+        }
+        if (ready) await ready();
+        await page.waitForTimeout(300);
+        const target = options.element ?? page;
+        await target.screenshot({ path: path.join(dir, `${name}.jpg`), type: "jpeg", quality: 85, fullPage: options.fullPage ?? false });
+        console.log(`  ${name}`);
+      } catch (error) {
+        // The walkthrough needs the demo content, not every picture: it carries on past one that fails.
+        if (!process.env.DOCS_KEEP_GOING) throw error;
+        console.log(`  ${name} skipped: ${String(error.message).split("\n")[0]}`);
+        await page.keyboard.press("Escape").catch(() => {});
       }
-      if (ready) await ready();
-      await page.waitForTimeout(300);
-      const target = options.element ?? page;
-      await target.screenshot({ path: path.join(dir, `${name}.jpg`), type: "jpeg", quality: 85, fullPage: options.fullPage ?? false });
-      console.log(`  ${name}`);
     };
 
     await shoot("dashboard", "/dashboard");

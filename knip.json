@@ -53,7 +53,7 @@
       "entry": [
         "affected.mjs",
         "purge-users.mjs",
-        "{api,web,docs,perf}/**/*.mjs"
+        "{api,web,docs,perf,walkthrough}/**/*.mjs"
       ]
     }
   },
