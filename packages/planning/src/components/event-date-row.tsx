@@ -98,7 +98,7 @@ export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates:
       </div>
       <div className="col-span-2 flex min-w-0 flex-col gap-1 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <HostLink href={links.eventDate(date.eventId, date.date)} className={cn("text-sm font-medium hover:underline", date.cancelled && "line-through")} data-testid="event-date-link">
+          <HostLink href={links.eventDate(date.eventId, date.date)} className={cn("text-base font-semibold hover:underline", date.cancelled && "line-through")} data-testid="event-date-link">
             {date.title}
           </HostLink>
           {date.repeats ? <Repeat className="size-3.5 text-muted-foreground" aria-label={t("teamCalendar.repeats")} /> : null}

@@ -93,6 +93,98 @@ export function LineupLine({
       .finally(() => setBusy(false));
   };
   const answer = (place: LineupPlace, status: "ACCEPTED" | "DECLINED") => run(() => api.respondTeamEventPart(teamId, eventId, date, place.id, { status }));
+  // One's place: what it is (unless the team's line says it), and what one can do with it.
+  const actionClass = cn("text-xs text-muted-foreground underline-offset-2 hover:underline", inTeam && "underline hover:text-foreground");
+  const placeRow = (place: LineupPlace) => (
+      <div key={place.id} className={cn("flex flex-wrap items-center gap-2", inTeam && saidAbove(place) ? "text-xs" : "text-sm")} data-my-place={place.status}>
+        {/* Asked by an admin, it needs saying; else the team's line says it already. */}
+        {!saidAbove(place) ? <span className="font-medium">{place.partKey === LEAD ? t("eventTeams.youLead") : t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span> : null}
+        {place.volunteered && place.status === "PENDING" ? (
+          // An offer that waits for an admin (issue #559): taken back, it's open again.
+          <>
+            <Badge variant="outline" data-testid="lineup-offer-waiting">{t("teamCalendar.offerWaiting")}</Badge>
+            <button type="button" className={actionClass} disabled={busy} onClick={() => run(() => api.giveUpOpenPlace(place.id))} data-testid="lineup-give-up">
+              {t("teamCalendar.giveUp")}
+            </button>
+          </>
+        ) : place.status === "PENDING" ? (
+          <>
+            <Button size="sm" className="h-7" disabled={busy} onClick={() => answer(place, "ACCEPTED")} data-testid="lineup-accept">
+              <Check />
+              {t("teamCalendar.accept")}
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => answer(place, "DECLINED")} data-testid="lineup-decline">
+              <X />
+              {t("teamCalendar.decline")}
+            </Button>
+          </>
+        ) : place.volunteered && place.status === "ACCEPTED" ? (
+          // A place one took oneself (issue #528): given up, it's open again.
+          <button type="button" className={actionClass} disabled={busy} onClick={() => run(() => api.giveUpOpenPlace(place.id))} data-testid="lineup-give-up">
+            {t("teamCalendar.giveUp")}
+          </button>
+        ) : (
+          <>
+            <Badge variant={place.status === "ACCEPTED" ? "muted" : "outline"}>{place.status === "ACCEPTED" ? t("teamCalendar.accepted") : t("teamCalendar.declined")}</Badge>
+            <button
+              type="button"
+              className={actionClass}
+              disabled={busy}
+              onClick={() => answer(place, place.status === "ACCEPTED" ? "DECLINED" : "ACCEPTED")}
+              data-testid="lineup-change"
+            >
+              {place.status === "ACCEPTED" ? t("teamCalendar.decline") : t("teamCalendar.accept")}
+            </button>
+          </>
+        )}
+        {/* A swap (issue #235, phase 7): asking those who play the part to take one's place. */}
+        {place.status !== "DECLINED" ? (
+          place.swap ? (
+            <>
+              <Badge variant="warning" data-testid="lineup-swap-asked">
+                <ArrowLeftRight />
+                {t("teamCalendar.swapAsked")}
+              </Badge>
+              <button type="button" className={actionClass} disabled={busy} onClick={() => run(() => api.cancelTeamEventSwap(teamId, eventId, date, place.id))} data-testid="lineup-swap-cancel">
+                {t("teamCalendar.swapCancel")}
+              </button>
+            </>
+          ) : asking?.id === place.id ? (
+            <span className="flex basis-full flex-wrap items-center gap-2">
+              <Input
+                autoFocus
+                className="h-7 max-w-xs text-xs"
+                value={asking.note}
+                maxLength={300}
+                placeholder={t("teamCalendar.swapNote")}
+                onChange={(event) => setAsking({ id: place.id, note: event.target.value })}
+                data-testid="lineup-swap-note"
+              />
+              <Button
+                size="sm"
+                className="h-7"
+                disabled={busy}
+                onClick={() => {
+                  const note = asking.note.trim();
+                  setAsking(null);
+                  run(() => api.requestTeamEventSwap(teamId, eventId, date, place.id, note ? { note } : {}));
+                }}
+                data-testid="lineup-swap-send"
+              >
+                {t("teamCalendar.swapSend")}
+              </Button>
+              <button type="button" className={actionClass} onClick={() => setAsking(null)}>
+                {t("teamCalendar.swapCancel")}
+              </button>
+            </span>
+          ) : (
+            <button type="button" className={actionClass} disabled={busy} onClick={() => setAsking({ id: place.id, note: "" })} data-testid="lineup-swap-ask">
+              {t("teamCalendar.swapAsk")}
+            </button>
+          )
+        ) : null}
+      </div>
+  );
   return (
     <div className="flex flex-col gap-1.5" data-testid="lineup-line">
       {missing.length > 0 ? (
@@ -114,96 +206,7 @@ export function LineupLine({
           ))}
         </div>
       ) : null}
-      {mine.map((place) => (
-        <div key={place.id} className="flex flex-wrap items-center gap-2 text-sm" data-my-place={place.status}>
-          {/* Asked by an admin, it needs saying; else the team's line says it already. */}
-          {!saidAbove(place) ? <span className="font-medium">{place.partKey === LEAD ? t("eventTeams.youLead") : t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span> : null}
-          {place.volunteered && place.status === "PENDING" ? (
-            // An offer that waits for an admin (issue #559): taken back, it's open again.
-            <>
-              <Badge variant="outline" data-testid="lineup-offer-waiting">{t("teamCalendar.offerWaiting")}</Badge>
-              <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => run(() => api.giveUpOpenPlace(place.id))} data-testid="lineup-give-up">
-                {t("teamCalendar.giveUp")}
-              </button>
-            </>
-          ) : place.status === "PENDING" ? (
-            <>
-              <Button size="sm" className="h-7" disabled={busy} onClick={() => answer(place, "ACCEPTED")} data-testid="lineup-accept">
-                <Check />
-                {t("teamCalendar.accept")}
-              </Button>
-              <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => answer(place, "DECLINED")} data-testid="lineup-decline">
-                <X />
-                {t("teamCalendar.decline")}
-              </Button>
-            </>
-          ) : place.volunteered && place.status === "ACCEPTED" ? (
-            // A place one took oneself (issue #528): given up, it's open again.
-            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => run(() => api.giveUpOpenPlace(place.id))} data-testid="lineup-give-up">
-              {t("teamCalendar.giveUp")}
-            </button>
-          ) : (
-            <>
-              <Badge variant={place.status === "ACCEPTED" ? "muted" : "outline"}>{place.status === "ACCEPTED" ? t("teamCalendar.accepted") : t("teamCalendar.declined")}</Badge>
-              <button
-                type="button"
-                className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-                disabled={busy}
-                onClick={() => answer(place, place.status === "ACCEPTED" ? "DECLINED" : "ACCEPTED")}
-                data-testid="lineup-change"
-              >
-                {place.status === "ACCEPTED" ? t("teamCalendar.decline") : t("teamCalendar.accept")}
-              </button>
-            </>
-          )}
-          {/* A swap (issue #235, phase 7): asking those who play the part to take one's place. */}
-          {place.status !== "DECLINED" ? (
-            place.swap ? (
-              <>
-                <Badge variant="warning" data-testid="lineup-swap-asked">
-                  <ArrowLeftRight />
-                  {t("teamCalendar.swapAsked")}
-                </Badge>
-                <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => run(() => api.cancelTeamEventSwap(teamId, eventId, date, place.id))} data-testid="lineup-swap-cancel">
-                  {t("teamCalendar.swapCancel")}
-                </button>
-              </>
-            ) : asking?.id === place.id ? (
-              <span className="flex basis-full flex-wrap items-center gap-2">
-                <Input
-                  autoFocus
-                  className="h-7 max-w-xs text-xs"
-                  value={asking.note}
-                  maxLength={300}
-                  placeholder={t("teamCalendar.swapNote")}
-                  onChange={(event) => setAsking({ id: place.id, note: event.target.value })}
-                  data-testid="lineup-swap-note"
-                />
-                <Button
-                  size="sm"
-                  className="h-7"
-                  disabled={busy}
-                  onClick={() => {
-                    const note = asking.note.trim();
-                    setAsking(null);
-                    run(() => api.requestTeamEventSwap(teamId, eventId, date, place.id, note ? { note } : {}));
-                  }}
-                  data-testid="lineup-swap-send"
-                >
-                  {t("teamCalendar.swapSend")}
-                </Button>
-                <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setAsking(null)}>
-                  {t("teamCalendar.swapCancel")}
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => setAsking({ id: place.id, note: "" })} data-testid="lineup-swap-ask">
-                {t("teamCalendar.swapAsk")}
-              </button>
-            )
-          ) : null}
-        </div>
-      ))}
+      {mine.filter((place) => !(inTeam && saidAbove(place))).map(placeRow)}
       {takeable.map((place) => (
         <div key={place.id} className="flex flex-wrap items-center gap-2 text-sm" data-swap-offered={place.id}>
           <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => run(() => api.takeTeamEventSwap(teamId, eventId, date, place.id))} data-testid="lineup-swap-take">
@@ -213,8 +216,10 @@ export function LineupLine({
           {place.swap?.note ? <span className="text-xs text-muted-foreground italic">"{place.swap.note}"</span> : null}
         </div>
       ))}
-      {shown.length > 0 ? (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground" aria-label={t("teamCalendar.lineup")}>
+      {shown.length > 0 || (inTeam && mine.some(saidAbove)) ? (
+        // Under the team's line: who's on it, then what one can do with one's own place, at the row's end.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground" aria-label={t("teamCalendar.lineup")}>
+          {shown.length === 0 ? <span>{t("eventTeams.nobodyElse")}</span> : null}
           {parts
             .map((part) => ({ part, people: shown.filter((place) => place.partKey === partKey(part)) }))
             .filter(({ people }) => people.length > 0)
@@ -224,6 +229,12 @@ export function LineupLine({
                 <span className="font-medium text-foreground">{part.part === LEAD ? t("eventTeams.leader") : partLabel(part)}</span> {people.map((place) => (inTeam && place.mine ? t("eventTeams.you") : place.displayName)).join(", ")}
               </span>
             ))}
+          {inTeam && mine.some(saidAbove) ? (
+            <>
+              <span className="flex-1" aria-hidden />
+              {mine.filter(saidAbove).map(placeRow)}
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>

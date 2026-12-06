@@ -151,8 +151,9 @@ function Planning() {
           ) : (
             <ul className="flex flex-col divide-y">
               {/* My calendar's row (issue #575): its page, its line-up and its set, as everywhere. */}
-              {dates.map((group) => (
-                <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
+              {/* A day said once: the dates after the first on it show their time only. */}
+              {dates.map((group, index) => (
+                <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={index === 0 || dates[index - 1]![0]!.date !== group[0]!.date} />
               ))}
             </ul>
           )}

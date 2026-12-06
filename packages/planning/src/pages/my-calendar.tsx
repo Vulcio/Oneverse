@@ -93,8 +93,9 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
               <p className="text-sm text-muted-foreground">{t("teamCalendar.noDates")}</p>
             ) : (
               <ul className="flex flex-col divide-y" aria-label={t("teamCalendar.myCalendar")}>
-                {dates.map((group) => (
-                  <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
+                {/* A day said once: the dates after the first on it show their time only. */}
+                {dates.map((group, index) => (
+                  <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={index === 0 || dates[index - 1]![0]!.date !== group[0]!.date} />
                 ))}
               </ul>
             )}

@@ -15,6 +15,14 @@ export type TeamAnswerDate = Pick<MyEventDate, "teamId" | "teamName" | "teamColo
 /** Where someone stands with a team on a date (issue #605): leading (or asked to), joined, if needed, can't, or not yet. */
 type Standing = "LEAD" | "LEAD_ASKED" | "JOINED" | "IF_NEEDED" | "UNAVAILABLE" | null;
 
+const SUMMARY_COLOR: Record<NonNullable<Standing>, string> = {
+  LEAD: "text-violet-600 dark:text-violet-300",
+  LEAD_ASKED: "text-violet-600 dark:text-violet-300",
+  JOINED: "text-emerald-600 dark:text-emerald-300",
+  IF_NEEDED: "text-amber-600 dark:text-amber-400",
+  UNAVAILABLE: "text-muted-foreground",
+};
+
 function standingOf(date: TeamAnswerDate): Standing {
   const lead = date.lineup.find((place) => place.mine && place.partKey === LEAD && place.status !== "DECLINED");
   if (lead) return lead.status === "PENDING" && lead.volunteered ? "LEAD_ASKED" : "LEAD";
@@ -32,14 +40,15 @@ function standingOf(date: TeamAnswerDate): Standing {
  */
 export function TeamAnswerLines<D extends TeamAnswerDate>({ dates, partLabel, act, below }: { dates: readonly D[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; below?: (date: D) => ReactNode }) {
   return (
-    <div className="flex flex-col gap-2" data-testid="team-answers">
+    // A block per team, ruled off from the date's title and from each other.
+    <div className="flex flex-col divide-y border-t" data-testid="team-answers">
       {dates.map((date) => {
         const named = dates.length > 1 || !!date.team?.leaders;
         return (
           // The team's line-up under its own line, so who leads what reads with the team it's for.
-          <div key={date.teamId} className="flex flex-col gap-1">
+          <div key={date.teamId} className="flex flex-col gap-1 py-2.5 last:pb-0">
             <TeamAnswerLine date={date} partLabel={partLabel} act={act} named={named} />
-            {below ? <div className={cn(named && "pl-[22px]")}>{below(date)}</div> : null}
+            {below ? <div className={cn(named && "pl-[26px]")}>{below(date)}</div> : null}
           </div>
         );
       })}
@@ -100,17 +109,16 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
   const needsLeader = !!team?.leaders && !date.lineup.some((place) => place.partKey === LEAD && place.status !== "DECLINED");
   const count = !team ? null : needsLeader ? t("eventTeams.needsLeader") : short > 0 ? t("eventTeams.peopleShort", { count: short }) : team.peopleMax ? t("eventTeams.peopleOnOf", { on: team.on, count: team.peopleMax }) : team.on > 0 ? t("eventTeams.peopleCount", { count: team.on }) : null;
   const folded = standing !== null && !changing && !joining;
-  const summary = standing === "LEAD" ? t("eventTeams.youLead") : standing === "LEAD_ASKED" ? t("eventTeams.leadAsked") : standing === "JOINED" ? [...myPositions.map((place) => partLabel(partOf(date.parts, place.partKey))), ...wished.map(partLabel)].join(", ") || t("eventTeams.joined") : standing === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : standing === "UNAVAILABLE" ? t("eventTeams.cant") : "";
-  const SummaryIcon = standing === "LEAD" || standing === "LEAD_ASKED" ? Star : standing === "JOINED" ? Plus : standing === "IF_NEEDED" ? CircleHelp : X;
+  const summary = standing === "LEAD" ? t("eventTeams.youLead") : standing === "LEAD_ASKED" ? t("eventTeams.leadAsked") : standing === "JOINED" ? ((positions) => (positions ? t("eventTeams.youreInAs", { positions }) : t("eventTeams.youreIn")))([...myPositions.map((place) => partLabel(partOf(date.parts, place.partKey))), ...wished.map(partLabel)].join(", ")) : standing === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : standing === "UNAVAILABLE" ? t("eventTeams.cant") : "";
 
   return (
     <div className="flex flex-col gap-1.5" data-testid="team-answer" data-team={date.teamName} data-standing={standing ?? "NONE"} data-away={date.myAnswer.away ? "" : undefined}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {named ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+          <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
             {/* The team, to its page: the date's header doesn't list the teams again. */}
             <HostLink href={links.team(date.teamId)} className="flex min-w-0 items-center gap-1.5 hover:underline" data-testid="event-date-team">
-              <EntityAvatar name={date.teamName} color={date.teamColor} avatarUrl={date.teamAvatarUrl} size={16} />
+              <EntityAvatar name={date.teamName} color={date.teamColor} avatarUrl={date.teamAvatarUrl} size={18} />
               <span className="truncate">{date.teamName}</span>
             </HostLink>
             {count ? (
@@ -124,8 +132,8 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
         {folded && named ? <span className="flex-1" aria-hidden /> : null}
         {folded ? (
           <span className="flex flex-wrap items-center gap-2">
-            <span className={cn("flex items-center gap-1 text-sm [&_svg]:size-3.5", standing === "UNAVAILABLE" && "text-muted-foreground")} data-testid="team-answer-summary">
-              <SummaryIcon aria-hidden />
+            {/* The answer in its colour, as on its button: lead violet, in green, if needed amber. */}
+            <span className={cn("text-sm font-medium", SUMMARY_COLOR[standing ?? "UNAVAILABLE"])} data-testid="team-answer-summary">
               {summary}
             </span>
             {date.myAnswer.answer ? <AnswerNote value={date.myAnswer} onSave={(note) => act(() => api.answerTeamEventDate(date.teamId, date.eventId, date.date, { answer: date.myAnswer.answer!, note }))} /> : null}
