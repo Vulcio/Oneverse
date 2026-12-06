@@ -53,6 +53,35 @@ try {
     await row.getByTestId("calendar-rehearsal").waitFor();
     await row.getByRole("link", { name: /Open set/ }).waitFor();
   });
+
+  // Planned date by date (issue #635): the date's page and its set's show its rehearsals.
+  await step("the singer says they're coming, on the date's page", async () => {
+    await page.goto(`${WEB}/events/${event.id}/${sunday}`);
+    const card = page.getByTestId("rehearsals");
+    await card.getByTestId("rehearsal").waitFor();
+    if (await card.getByTestId("rehearsal-plan").count()) throw new Error("a member who doesn't lead the date doesn't plan its rehearsals");
+    await card.getByTestId("rehearsal-coming").click();
+    await card.getByTestId("rehearsal-coming").and(page.locator("[aria-pressed=true]")).waitFor();
+    await card.getByTestId("rehearsal-coming-names").getByText("Rehearsal web singer").waitFor();
+  });
+
+  await step("the admin plans another rehearsal for the date, from its set's page", async () => {
+    await page.context().clearCookies();
+    await signIn(page, admin);
+    const setlistId = sql(`select "setlistId" from "TeamEventDate" where "eventId"='${event.id}' and date='${sunday}'`);
+    await page.goto(`${WEB}/sets/${setlistId}`);
+    const card = page.getByTestId("rehearsals");
+    await card.getByTestId("rehearsal").waitFor();
+    await card.getByTestId("rehearsal-plan").click();
+    const dialog = page.getByTestId("rehearsal-dialog");
+    await dialog.getByLabel("Day").fill(plus(4));
+    await dialog.getByLabel("Starts at").fill("18:00");
+    await dialog.getByLabel("Place").fill("Hall B");
+    await dialog.getByTestId("rehearsal-save").click();
+    await dialog.waitFor({ state: "hidden" });
+    await card.getByTestId("rehearsal").filter({ hasText: "Hall B" }).waitFor();
+    if ((await card.getByTestId("rehearsal").count()) !== 2) throw new Error("the usual rehearsal and the new one");
+  });
 } finally {
   await browser.close();
 }

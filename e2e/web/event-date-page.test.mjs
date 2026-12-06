@@ -36,7 +36,9 @@ try {
     await opensFromNotification(WEB);
     const shown = await page.getByTestId("event-date-page").innerText();
     check("when, where and the team", shown.includes("Main hall") && shown.includes(team.name), shown.slice(0, 300));
-    check("its rehearsal", (await page.getByTestId("event-date-rehearsals").innerText()).includes(`Practice ${stamp}`));
+    // Its rehearsals card (issue #635): the usual one, with Coming / Can't come for the line-up.
+    await page.getByTestId("rehearsals").getByTestId("rehearsal").waitFor();
+    check("its rehearsal, with a reply for the line-up", (await page.getByTestId("rehearsals").getByTestId("rehearsal").count()) === 1 && (await page.getByTestId("rehearsal-coming").count()) === 1);
     check("its set", (await page.getByTestId("event-date-open-set").count()) === 1);
     check("how it repeats (issue #599)", (await page.getByTestId("event-date-series").innerText()).includes("Every week"));
     check("but no way to change it for a member", (await page.getByTestId("event-date-edit-event").count()) === 0);

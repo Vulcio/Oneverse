@@ -13,6 +13,7 @@ import { TeamAnswerLines } from "../components/team-answer";
 import { EventAnswer } from "../components/event-answer";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
+import { RehearsalsCard } from "../components/rehearsals";
 import { DateScreensCard } from "../components/screen-requests";
 import { DateSeries } from "../components/series";
 import { SetAvailabilityCard } from "../components/set-availability";
@@ -225,23 +226,11 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
         {open && !date.rehearsalFor ? <RegistrationCard teamEventId={date.eventId} date={date.date} title={date.title} /> : null}
         {/* The organisation's screens (issue #623): ask to use one on this date. */}
         {open && !date.rehearsalFor && !date.guest ? <DateScreensCard eventId={date.eventId} date={date.date} teamName={date.teamName} /> : null}
-        {date.rehearsals.length > 0 ? (
-          <Card data-testid="event-date-rehearsals">
-            <CardHeader>
-              <CardTitle>{t("teamCalendar.datePageRehearsals")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="flex flex-col gap-1.5 text-sm">
-                {date.rehearsals.map((rehearsal) => (
-                  <li key={`${rehearsal.eventId}-${rehearsal.date}`}>
-                    <HostLink href={links.eventDate(rehearsal.eventId, rehearsal.date)} className="hover:underline">
-                      <span className="font-medium">{rehearsal.title}</span> · {shortDay.format(noon(rehearsal.date))}, {time.format(new Date(rehearsal.startsAt))}
-                    </HostLink>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+        {/* Its rehearsals (issue #635): planned by its leaders; on a rehearsal's page, those of the date it's for. */}
+        {date.rehearsalFor ? (
+          <RehearsalsCard eventId={date.rehearsalFor.eventId} date={date.rehearsalFor.date} refreshKey={revision} />
+        ) : !date.cancelled ? (
+          <RehearsalsCard eventId={date.eventId} date={date.date} refreshKey={revision} />
         ) : null}
         {/* Who can play, for those who edit the set (it shows nothing to others). */}
         {open && date.setlistId ? <SetAvailabilityCard setlistId={date.setlistId} refreshKey={revision} /> : null}

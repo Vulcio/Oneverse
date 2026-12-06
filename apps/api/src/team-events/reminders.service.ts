@@ -4,7 +4,7 @@ import { Prisma } from "@oneverse/db";
 import { NotificationsService, type NotificationInput } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, rehearsalDatesOf, TeamEventsService, timingOf, withDates } from "./team-events.service.js";
+import { changesOf, dateText, day, rehearsalDatesOf, SHOWN_REHEARSALS, TeamEventsService, timingOf, withDates } from "./team-events.service.js";
 
 type RequestRow = Prisma.TeamAnswerRequestGetPayload<{ include: { createdBy: { select: { displayName: true } } } }>;
 
@@ -123,7 +123,7 @@ export class RemindersService {
   async runReminders(now = new Date()): Promise<{ dayBefore: number; deadlines: number }> {
     let dayBefore = 0;
     const utcToday = now.toISOString().slice(0, 10);
-    const events = await this.prisma.client.teamEvent.findMany({ include: { ...withDates, team: { select: { name: true } } } });
+    const events = await this.prisma.client.teamEvent.findMany({ where: SHOWN_REHEARSALS, include: { ...withDates, team: { select: { name: true } } } });
     for (const event of events) {
       // A rehearsal (issue #235, phase 7): its event's dates, days before; those signed up for that date, its set.
       const parent = event.rehearsalForId ? events.find((one) => one.id === event.rehearsalForId) : null;
@@ -142,7 +142,9 @@ export class RemindersService {
           throw error;
         }
         const of = { eventId: parent?.id ?? event.id, date: date.forDate };
-        const people = ((await signedUpFor(this.prisma.client, [of])).get(signupKey(of.eventId, of.date)) ?? []).map((userId) => ({ userId }));
+        // A rehearsal (issue #635): not to those who said they can't come.
+        const away = parent ? new Set((await this.prisma.client.rehearsalReply.findMany({ where: { eventId: event.id, forDate: day(date.forDate), coming: false }, select: { userId: true } })).map((row) => row.userId)) : new Set<string>();
+        const people = ((await signedUpFor(this.prisma.client, [of])).get(signupKey(of.eventId, of.date)) ?? []).filter((userId) => !away.has(userId)).map((userId) => ({ userId }));
         const call = callAt(date.startsAt, event.callMinutes);
         dayBefore += await this.notifications.notify(
           people.map(({ userId }) => ({

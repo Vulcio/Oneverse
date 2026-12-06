@@ -102,7 +102,13 @@ Those who joined without a position are under **Joined, no position yet**, for t
 
 ### Rehearsals
 
-A rehearsal ahead of each date: in **New event**, **Rehearsal for** picks the event it prepares, and **Days before** how many days ahead (up to 14), with its own start time and length. It follows that event: a date moved or cancelled moves or cancels its rehearsal. It shows on the calendar marked **Rehearsal**, "for Sunday service, Sun 18 Oct", and **Open set** opens that date's set, so everyone rehearses the songs that will be played. A rehearsal takes no answers or line-up of its own: the people signed up for its date (see [Line-up](/teams/#line-up)) see it on **My calendar** and in their calendar link, and are reminded the day before. Deleting the event deletes its rehearsals.
+Rehearsals are a team's choice, off at first: a team's admins turn on **Rehearsals** at the bottom of its calendar (a team that already had a rehearsal has it on). Turned off, its rehearsals are kept but no longer shown or planned.
+
+Each date then has a **Rehearsals** card, on its page and on its set's page. The date's leaders (whoever takes the team's leading place that date) and the team's admins plan them: **Plan a rehearsal** asks for its day (the date's day or up to 14 days before), when it starts, how many minutes, a place, the **Songs to work on** from the date's set, and a note. **Change** and **Cancel** are beside each one. Everyone signed up for the date (see [Line-up](/teams/#line-up)) is told when a rehearsal is planned, changed to another day, time or place, or cancelled.
+
+Those people answer **Coming** or **Can't come** on the card. It's only for the planners to know: it doesn't change the line-up. The card says how many are coming, can't come or haven't replied, with their names. Someone who can't come isn't reminded the day before.
+
+A usual rehearsal ahead of every date: in **New event**, **Rehearsal for** picks the event it prepares, and **Days before** how many days ahead (up to 14), with its own start time and length; it turns **Rehearsals** on. Each date starts with it, marked **Usual**: changing it on one date changes that date only, and cancelling it there leaves it **Cancelled** for that date. It follows its event: a date moved or cancelled moves or cancels its rehearsals. A rehearsal shows on the calendar marked **Rehearsal**, "for Sunday service, Sun 18 Oct", and **Open set** opens that date's set, so everyone rehearses the songs that will be played. A rehearsal takes no answers or line-up of its own: the people signed up for its date (see [Line-up](/teams/#line-up)) see it on **My calendar** and in their calendar link, and are reminded the day before. Deleting the event deletes its rehearsals.
 
 ### Series
 

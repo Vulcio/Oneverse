@@ -2539,6 +2539,57 @@ export interface NotificationServerSettingsSummary {
 
 export interface TeamCalendarSettings {
   setsAheadWeeks: number;
+  /** Whether the team rehearses (issue #635): its dates' leaders plan rehearsals. */
+  rehearsals: boolean;
+}
+
+/** One rehearsal of an event date (issue #635), as its date's Rehearsals card shows it. */
+export interface RehearsalOnDate {
+  /** The rehearsal's own ID (a team event): the usual one's, or this date's own. */
+  id: string;
+  /** The team's usual rehearsal, not changed for this date. */
+  usual: boolean;
+  /** Its day and time, in `timeZone`. */
+  date: string;
+  startTime: string;
+  durationMinutes: number;
+  startsAt: string;
+  endsAt: string;
+  place: string | null;
+  locationId: string | null;
+  note: string | null;
+  cancelled: boolean;
+  /** The set's songs to work on, in the set's order. */
+  songs: { itemId: string; title: string }[];
+  /** One's reply: true coming, false can't come, null none yet. */
+  myReply: boolean | null;
+  /** Who replied, by name. */
+  coming: string[];
+  notComing: string[];
+}
+
+/** An event date's rehearsals (issue #635): who plans them, who's invited, and the date's set to pick songs from. */
+export interface DateRehearsals {
+  teamId: string;
+  teamName: string;
+  /** The event's date they're for. */
+  eventId: string;
+  date: string;
+  title: string;
+  timeZone: string;
+  /** The date's leaders and the team's admins plan them. */
+  canPlan: boolean;
+  /** One is on the date's line-up (or signed up): one replies. */
+  invited: boolean;
+  /** How many are invited, and those who haven't replied, by name. */
+  invitedCount: number;
+  noReply: string[];
+  setlistId: string | null;
+  /** The date's set, to pick songs to work on (for planners). */
+  setSongs: { itemId: string; title: string }[];
+  /** The usual rehearsal's timing, to start a new one from. */
+  usual: { daysBefore: number; startTime: string; durationMinutes: number } | null;
+  rehearsals: RehearsalOnDate[];
 }
 
 export interface TeamInviteLink {

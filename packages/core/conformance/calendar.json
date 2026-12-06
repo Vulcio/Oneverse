@@ -776,6 +776,41 @@
           }
         },
         {
+          "name": "a rehearsal planned for a date (issue #635)",
+          "args": [
+            "REHEARSAL_PLANNED",
+            {
+              "event": "Morning service",
+              "date": "2026-10-22",
+              "team": "Worship team",
+              "startTime": "19:30",
+              "place": "Hall B"
+            },
+            "en"
+          ],
+          "expected": {
+            "title": "Rehearsal for Morning service: Thu, Oct 22 at 19:30",
+            "body": "Worship team · Hall B"
+          }
+        },
+        {
+          "name": "a rehearsal cancelled, in French",
+          "args": [
+            "REHEARSAL_CANCELLED",
+            {
+              "event": "Culte du matin",
+              "date": "2026-10-22",
+              "team": "Louange",
+              "startTime": "19:30"
+            },
+            "fr"
+          ],
+          "expected": {
+            "title": "Répétition pour Culte du matin du jeu. 22 oct. annulée",
+            "body": "Louange"
+          }
+        },
+        {
           "name": "tomorrow, with a place",
           "args": [
             "EVENT_TOMORROW",
@@ -1144,6 +1179,18 @@
               "email": true,
               "push": true
             },
+            "REHEARSAL_PLANNED": {
+              "email": true,
+              "push": true
+            },
+            "REHEARSAL_CHANGED": {
+              "email": true,
+              "push": true
+            },
+            "REHEARSAL_CANCELLED": {
+              "email": true,
+              "push": true
+            },
             "ANSWERED_FOR_YOU": {
               "email": true,
               "push": true
@@ -1394,6 +1441,18 @@
               "push": true
             },
             "EVENT_CANCELLED": {
+              "email": true,
+              "push": true
+            },
+            "REHEARSAL_PLANNED": {
+              "email": true,
+              "push": true
+            },
+            "REHEARSAL_CHANGED": {
+              "email": true,
+              "push": true
+            },
+            "REHEARSAL_CANCELLED": {
               "email": true,
               "push": true
             },
@@ -1655,6 +1714,18 @@
                 "push": true
               },
               "EVENT_CANCELLED": {
+                "email": true,
+                "push": true
+              },
+              "REHEARSAL_PLANNED": {
+                "email": true,
+                "push": true
+              },
+              "REHEARSAL_CHANGED": {
+                "email": true,
+                "push": true
+              },
+              "REHEARSAL_CANCELLED": {
                 "email": true,
                 "push": true
               },

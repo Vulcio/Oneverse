@@ -2867,6 +2867,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "answers due, in French", args: ["ANSWER_DEADLINE", { team: "Louange", deadline: "2026-10-20", count: 3 }, "fr"] },
           { name: "a date moved to another day (issue #576)", args: ["EVENT_DATE_MOVED", { event: "Morning service", date: "2026-10-25", to: "2026-10-24", team: "Worship team", startTime: "18:00" }, "en"] },
           { name: "a date moved, in French", args: ["EVENT_DATE_MOVED", { event: "Culte du matin", date: "2026-10-25", to: "2026-10-24", team: "Louange", startTime: "18:00" }, "fr"] },
+          { name: "a rehearsal planned for a date (issue #635)", args: ["REHEARSAL_PLANNED", { event: "Morning service", date: "2026-10-22", team: "Worship team", startTime: "19:30", place: "Hall B" }, "en"] },
+          { name: "a rehearsal cancelled, in French", args: ["REHEARSAL_CANCELLED", { event: "Culte du matin", date: "2026-10-22", team: "Louange", startTime: "19:30" }, "fr"] },
           { name: "tomorrow, with a place", args: ["EVENT_TOMORROW", { event: "Morning service", date: "2026-10-18", team: "Worship team", startTime: "10:00", place: "Main hall" }, "en"] },
           { name: "tomorrow, without one", args: ["EVENT_TOMORROW", { event: "Morning service", date: "2026-10-18", team: "Worship team", startTime: "10:00" }, "en"] },
           { name: "scheduled, in French: the part in their words", args: ["SCHEDULED", { event: "Culte", date: "2026-10-18", team: "Louange", part: "DRUMS" }, "fr"] },

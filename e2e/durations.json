@@ -93,6 +93,7 @@
 "api/recent-plays": 1,
 "api/recordings": 4,
 "api/rehearsals": 1,
+"api/rehearsal-planning": 6,
 "api/resources": 1,
 "api/bookings": 1,
 "api/booking-approvals": 1,

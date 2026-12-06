@@ -159,6 +159,10 @@ _Avoid_: series (for a repeating event: a series is a theme, below)
 A theme some events share - a sermon series, Advent, a summer camp - with its own page listing them; an organisation's or a team's. An event is in one series or none (issue #612).
 _Avoid_: theme (light/dark, screens), category, series (for a repeating event)
 
+**Rehearsal**:
+A time to practise for an event date, before it (up to two weeks), for the people signed up for that date; they say if they come, which never changes the line-up. A team's choice ("Rehearsals", off at first). The date's leaders and the team's admins plan it; a team's **usual rehearsal** is one for every date of an event, some days before, that a date may change or cancel for itself (issue #635; a `TeamEvent` with `rehearsalForId`, and `rehearsalForDate` for one date's own).
+_Avoid_: practice (as a term), soundcheck (part of an event, not a rehearsal)
+
 **Editing team**:
 A team of an event whose admins and people on a date's line-up edit that date's set; the event's other teams view it. One date can make a viewing team an editing team.
 _Avoid_: set team, owner team (the set still belongs to one team)

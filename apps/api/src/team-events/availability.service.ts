@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, seriesTag, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
@@ -316,7 +316,7 @@ export class AvailabilityService {
     const [found] = (await this.myDates(userId, date, date, runs)).filter((one) => one.eventId === eventId && one.date === date);
     if (!found) throw new NotFoundException("No such date on your calendar");
     const parent = found.rehearsalFor ? null : await this.prisma.client.teamEvent.findUnique({ where: { id: eventId }, include: withDates });
-    const rehearsals = parent ? await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: eventId }, include: withDates }) : [];
+    const rehearsals = parent ? await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: eventId, ...SHOWN_REHEARSALS }, include: withDates }) : [];
     return {
       ...found,
       locationId: parent?.locationId ?? null,
@@ -375,7 +375,7 @@ export class AvailabilityService {
     const guestOn = await this.prisma.client.teamEventAssignment.findMany({ where: { userId, date: { gte: day(from), lte: day(to) }, event: { teamId: { notIn: [...memberTeams] } } }, select: { eventId: true, date: true } });
     const guestDates = new Set(guestOn.map((row) => key(row.eventId, dateText(row.date))));
     const events = await this.prisma.client.teamEvent.findMany({
-      where: { OR: [{ teamId: { in: [...memberTeams] } }, { id: { in: guestOn.map((row) => row.eventId) } }, { rehearsalForId: { in: guestOn.map((row) => row.eventId) } }] },
+      where: { AND: [{ OR: [{ teamId: { in: [...memberTeams] } }, { id: { in: guestOn.map((row) => row.eventId) } }, { rehearsalForId: { in: guestOn.map((row) => row.eventId) } }] }, SHOWN_REHEARSALS] },
       include: { ...withDates, team: { select: { name: true, color: true, avatarUrl: true } } },
     });
     const [answers, joinedRows, positions, away, lineupRows] = await Promise.all([

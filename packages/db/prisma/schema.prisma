@@ -393,6 +393,8 @@ model User {
   seriesRequested              EventSeriesRequest[]
   eventAnswers                 TeamEventAnswer[]     @relation("TeamEventAnswerUser")
   eventAnswersGiven            TeamEventAnswer[]     @relation("TeamEventAnswerBy")
+  // Whether they come to rehearsals (issue #635).
+  rehearsalReplies             RehearsalReply[]
   awayRanges                   UserAway[]
   calendarFeed                 CalendarFeed?
   notifications                Notification[]
@@ -733,6 +735,9 @@ model Team {
   calendarFeed         CalendarFeed?
   answerRequests       TeamAnswerRequest[]
   setsAheadWeeks       Int                    @default(4)
+  // Whether it rehearses (issue #635): its dates' leaders plan rehearsals, shown on its calendars.
+  // Off, its rehearsals are kept but neither shown nor planned.
+  rehearsals           Boolean                @default(false)
   // The organisation it's part of (issue #241), or none: a team of its own,
   // as in Songverse alone. Its members are the organisation's members too.
   organizationId       String?
@@ -1607,6 +1612,13 @@ model TeamEvent {
   // it has no set of its own (it uses the date's), and goes with the event.
   rehearsalForId            String?
   daysBefore                Int?
+  // A rehearsal for one date only (issue #635), planned by that date's leaders or the team's
+  // admins: the event's date it's for (it follows that date when it moves), on its own `date`
+  // and `startTime`; daysBefore is then null. Without it, a rehearsal is the team's usual one
+  // for every date of its event.
+  rehearsalForDate          DateTime? @db.Date
+  // The songs of the date's set to work on (issue #635): its items' IDs, in the set's order.
+  rehearsalSongs            String[]  @default([])
   // A group's part of an organisation's event (issue #241): its timing is
   // that event's, set there; the group's admins only choose its parts.
   organizationEventId       String?
@@ -1658,6 +1670,8 @@ model TeamEvent {
   // New series asked for one of its dates (issue #612).
   seriesRequests      EventSeriesRequest[]
   screenRequests      ScreenRequest[]
+  // A rehearsal's replies (issue #635): who's coming.
+  rehearsalReplies    RehearsalReply[]
 
   @@unique([organizationEventId, teamId])
   @@index([teamId])
@@ -1974,6 +1988,9 @@ model TeamEventDate {
   // event: the same on every group's date that day.
   seriesId     String?
   seriesPart   String?
+  // A usual rehearsal's date (issue #635), keyed by the date it's for: replaced by one planned
+  // for that date only (hidden), or cancelled (shown cancelled).
+  replaced     Boolean   @default(false)
   // This date only (issue #605): its leaders and people, against its event's; null follows the event.
   leaders      Int?
   peopleMin    Int?
@@ -1986,6 +2003,24 @@ model TeamEventDate {
   @@unique([eventId, date])
   @@index([setlistId])
   @@index([seriesId])
+}
+
+// Whether someone comes to a rehearsal (issue #635), for the date it's for: information for
+// its planners, never a change to the line-up.
+model RehearsalReply {
+  id        String   @id @default(cuid())
+  // The rehearsal (a TeamEvent with rehearsalForId) and the event's date it's for.
+  eventId   String
+  forDate   DateTime @db.Date
+  userId    String
+  coming    Boolean
+  updatedAt DateTime @updatedAt
+
+  event TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, forDate, userId])
+  @@index([userId])
 }
 
 // A theme some events share (issue #612): a sermon series, Advent, a summer

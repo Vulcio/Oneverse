@@ -1,9 +1,9 @@
 import type { ManageRegistrationRequest, RegisterRequest, RegistrationFormRequest, UpdateRegistrationRequest } from "../../requests/registrations.js";
 import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, CreateRoomRequest, UpdateLocationRequest, UpdateResourceRequest, UpdateRoomRequest } from "../../requests/locations.js";
-import type { AnswerEventDateRequest, AssignPartRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest } from "../../requests/events.js";
+import type { AnswerEventDateRequest, AssignPartRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
-import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary, Booking, BookingRequest, EventLocation, EventRegistration, LineupPlace, MemberEventAnswer, MyEventAnswer, MyRegistration, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList, Resource, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType, TeamPosition } from "../index.js";
+import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary, Booking, BookingRequest, EventLocation, EventRegistration, LineupPlace, MemberEventAnswer, MyEventAnswer, MyRegistration, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList, Resource, TeamAnswerRequest, TeamCalendarSettings, DateRehearsals, TeamEvent, TeamEventDateSummary, TeamEventType, TeamPosition } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
 export function planningEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
@@ -139,8 +139,19 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     removeTeamAnswerRequest: (teamId: string, requestId: string) => request<void>(`/teams/${teamId}/answer-requests/${requestId}`, { method: "DELETE" }),
     setTeamEventDateReady: (teamId: string, eventId: string, date: string) =>
       request<{ setReadyAt: string; notified: number }>(`/teams/${teamId}/events/${eventId}/dates/${date}/set-ready`, { method: "POST" }),
+    // Rehearsals (issue #635): an event date's, planned by its leaders and the team's admins.
+    getDateRehearsals: (eventId: string, date: string) => request<DateRehearsals>(`/users/me/event-dates/${eventId}/${date}/rehearsals`),
+    getSetRehearsals: (setlistId: string) => request<DateRehearsals[]>(`/setlists/${setlistId}/rehearsals`),
+    planRehearsal: (teamId: string, eventId: string, date: string, data: PlanRehearsalRequest) =>
+      request<DateRehearsals>(`/teams/${teamId}/events/${eventId}/dates/${date}/rehearsals`, { method: "POST", body: JSON.stringify(data) }),
+    updateRehearsal: (teamId: string, eventId: string, date: string, rehearsalId: string, data: UpdateRehearsalRequest) =>
+      request<DateRehearsals>(`/teams/${teamId}/events/${eventId}/dates/${date}/rehearsals/${rehearsalId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    cancelRehearsal: (teamId: string, eventId: string, date: string, rehearsalId: string) =>
+      request<DateRehearsals>(`/teams/${teamId}/events/${eventId}/dates/${date}/rehearsals/${rehearsalId}`, { method: "DELETE" }),
+    replyToRehearsal: (teamId: string, eventId: string, date: string, rehearsalId: string, coming: boolean) =>
+      request<DateRehearsals>(`/teams/${teamId}/events/${eventId}/dates/${date}/rehearsals/${rehearsalId}/reply`, { method: "PUT", body: JSON.stringify({ coming }) }),
     getTeamCalendarSettings: (teamId: string) => request<TeamCalendarSettings>(`/teams/${teamId}/calendar-settings`),
-    updateTeamCalendarSettings: (teamId: string, data: TeamCalendarSettings) =>
+    updateTeamCalendarSettings: (teamId: string, data: UpdateTeamCalendarRequest) =>
       request<TeamCalendarSettings>(`/teams/${teamId}/calendar-settings`, { method: "PUT", body: JSON.stringify(data) }),
     /** What a date asks for besides its event's parts (issues #549, #605): the positions its leaders want. */
     setTeamEventDateAsks: (teamId: string, eventId: string, date: string, data: SetTeamEventDateAsksRequest) =>

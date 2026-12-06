@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
+import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, REHEARSAL_SONGS_LIMIT, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
 import { EVENT_DURATION_DAYS_MAX } from "../calendar/registration.js";
 import { clearableText, optional, requiredText } from "./fields.js";
 import { EventResourcesSchema } from "./locations.js";
@@ -217,14 +217,53 @@ export type TeamEventDatesQuery = z.input<typeof TeamEventDatesQuerySchema>;
 export const BookingsQuerySchema = TeamEventDatesQuerySchema;
 
 export const UpdateTeamCalendarSchema = z.strictObject({
-  setsAheadWeeks: z
-    .number()
-    .int()
-    .min(SETS_AHEAD_WEEKS.min)
-    .max(SETS_AHEAD_WEEKS.max)
-    .describe("How many weeks ahead each date's set is made, 1 to 52"),
+  setsAheadWeeks: optional(
+    z
+      .number()
+      .int()
+      .min(SETS_AHEAD_WEEKS.min)
+      .max(SETS_AHEAD_WEEKS.max),
+  ).describe("How many weeks ahead each date's set is made, 1 to 52"),
+  rehearsals: optional(z.boolean()).describe("Whether the team rehearses (issue #635): its dates' leaders plan rehearsals. Off, its rehearsals are kept but not shown"),
 });
 export type UpdateTeamCalendarRequest = z.input<typeof UpdateTeamCalendarSchema>;
+
+/** The songs of a date's set to work on at a rehearsal (issue #635), by the set's item IDs. */
+const rehearsalSongs = z.array(z.string().trim().min(1).max(64)).max(REHEARSAL_SONGS_LIMIT).describe("The set's items to work on, by ID (issue #635)");
+
+/**
+ * A rehearsal for one event date (issue #635), planned by the date's leaders
+ * or the team's admins: its day (before the date, up to two weeks), time,
+ * place and what to work on.
+ */
+export const PlanRehearsalSchema = z.strictObject({
+  date: date("date").describe("Its day, YYYY-MM-DD: the event's date or up to 14 days before"),
+  startTime: time("startTime").describe("HH:MM, in the event's time zone"),
+  durationMinutes: optional(z.number().int().min(15).max(12 * 60)).describe("90 when left out"),
+  place: optional(z.string().trim().max(200)),
+  locationId: optional(z.string().trim().min(1).max(64)).describe("One of the team's or its organisation's locations; `place` is filled from it when left out"),
+  note: optional(z.string().trim().max(1000)),
+  songs: optional(rehearsalSongs),
+});
+export type PlanRehearsalRequest = z.input<typeof PlanRehearsalSchema>;
+
+/** A rehearsal changed for its date (issue #635): what's left out stays; null (or "") clears. The usual rehearsal changed becomes this date's own. */
+export const UpdateRehearsalSchema = z.strictObject({
+  date: date("date").optional(),
+  startTime: time("startTime").optional(),
+  durationMinutes: z.number().int().min(15).max(12 * 60).optional(),
+  place: clearableText(200),
+  locationId: z.string().trim().min(1).max(64).nullable().optional().describe("null: no location"),
+  note: clearableText(1000),
+  songs: rehearsalSongs.optional(),
+});
+export type UpdateRehearsalRequest = z.input<typeof UpdateRehearsalSchema>;
+
+/** Whether one comes to a rehearsal (issue #635). */
+export const RehearsalReplySchema = z.strictObject({
+  coming: z.boolean().describe("true: coming; false: can't come"),
+});
+export type RehearsalReplyRequest = z.input<typeof RehearsalReplySchema>;
 
 /** Someone's answer for a date (issue #235); the note is seen by them and the team's admins only. */
 export const AnswerEventDateSchema = z.strictObject({

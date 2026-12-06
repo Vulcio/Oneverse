@@ -5,7 +5,7 @@ import fr from "@oneverse/core/i18n/locales/fr";
 import { createHash, randomBytes } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, rehearsalDatesOf, timingOf, withDates } from "./team-events.service.js";
+import { changesOf, dateText, rehearsalDatesOf, SHOWN_REHEARSALS, timingOf, withDates } from "./team-events.service.js";
 
 /** How far back and ahead a feed lists the dates signed up for. */
 const BACK_DAYS = 90;
@@ -121,7 +121,7 @@ export class CalendarFeedService {
    * answers or line-up.
    */
   private async teamEntries(teamId: string, from: string, to: string, locale: string): Promise<CalendarFeedEntry[]> {
-    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId }, include: { ...withDates, ...withVenue, team: { select: { name: true } } } });
+    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId, ...SHOWN_REHEARSALS }, include: { ...withDates, ...withVenue, team: { select: { name: true } } } });
     const entries: CalendarFeedEntry[] = [];
     for (const event of events) {
       const parent = event.rehearsalForId ? events.find((one) => one.id === event.rehearsalForId) : null;
@@ -211,7 +211,7 @@ export class CalendarFeedService {
       });
     }
     // The rehearsals of the dates they signed up for (issue #235, phase 7).
-    const rehearsals = await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: { in: events.map((event) => event.id) } }, include: { ...withDates, ...withVenue, team: { select: { name: true } } } });
+    const rehearsals = await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: { in: events.map((event) => event.id) }, team: { rehearsals: true } }, include: { ...withDates, ...withVenue, team: { select: { name: true } } } });
     for (const rehearsal of rehearsals) {
       const parent = events.find((one) => one.id === rehearsal.rehearsalForId)!;
       const theirs = new Set(answers.filter((answer) => answer.eventId === parent.id).map((answer) => dateText(answer.date)));

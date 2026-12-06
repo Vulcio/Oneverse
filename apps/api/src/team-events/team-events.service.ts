@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, addDays, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ROLES, EVENT_TEAM_DEFAULTS, eventTeamProblem, INSTRUMENTS, LEAD, leadPart, OWN_TEAM, localDate, peopleOn, rehearsalDates, teamFull, teamOnDate, type EventDate, type EventPart, type EventTeam, type EventTiming, canMoveDate } from "@oneverse/core";
+import { eventDatePath, addDays, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ROLES, EVENT_TEAM_DEFAULTS, eventTeamProblem, INSTRUMENTS, LEAD, leadPart, OWN_TEAM, localDate, peopleOn, rehearsalDates, teamFull, teamOnDate, zonedInstant, type EventDate, type RehearsalDate, type EventPart, type EventTeam, type EventTiming, canMoveDate } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { NotificationsService, type NotificationInput } from "../notifications/notifications.service.js";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
@@ -124,10 +124,30 @@ export type Planned = { organizationEventId: string; organizationId: string; org
 /** What a rehearsal date is for: its event, the date, and its title. */
 export type RehearsalOf = { eventId: string; date: string; title: string };
 
-/** A rehearsal's dates (issue #235, phase 7), from its event's: `parent` is the event it's for. */
-export function rehearsalDatesOf(rehearsal: EventRow, parent: EventRow, from: string, to: string) {
-  return rehearsalDates(timingOf(parent), { daysBefore: rehearsal.daysBefore ?? 0, startTime: rehearsal.startTime, durationMinutes: rehearsal.durationMinutes }, from, to, changesOf(parent));
+/**
+ * A rehearsal's dates (issue #235, phase 7), from its event's: `parent` is
+ * the event it's for. One for a single date (issue #635) is on its own day,
+ * cancelled with its date; the usual one leaves out the dates that have their
+ * own instead, and shows those it's cancelled on as cancelled.
+ */
+export function rehearsalDatesOf(rehearsal: EventRow, parent: EventRow, from: string, to: string): RehearsalDate[] {
+  if (rehearsal.rehearsalForDate) {
+    const forDate = dateText(rehearsal.rehearsalForDate);
+    const [of] = eventDates(timingOf(parent), forDate, forDate, changesOf(parent));
+    const date = dateText(rehearsal.date);
+    if (!of || date < from || date > to) return [];
+    const startsAt = zonedInstant(date, rehearsal.startTime, rehearsal.timeZone);
+    const endsAt = new Date(new Date(startsAt).getTime() + rehearsal.durationMinutes * 60_000).toISOString();
+    return [{ date, startTime: rehearsal.startTime, startsAt, endsAt, title: null, cancelled: of.cancelled, changed: false, movedFrom: null, forDate }];
+  }
+  const own = new Map(rehearsal.dates.map((row) => [dateText(row.date), row]));
+  return rehearsalDates(timingOf(parent), { daysBefore: rehearsal.daysBefore ?? 0, startTime: rehearsal.startTime, durationMinutes: rehearsal.durationMinutes }, from, to, changesOf(parent))
+    .filter((date) => !own.get(date.forDate)?.replaced)
+    .map((date) => (own.get(date.forDate)?.cancelled ? { ...date, cancelled: true } : date));
 }
+
+/** Rehearsals shown only for teams that rehearse (issue #635): a query's filter on team events. */
+export const SHOWN_REHEARSALS = { OR: [{ rehearsalForId: null }, { team: { rehearsals: true } }] } satisfies Prisma.TeamEventWhereInput;
 
 /** A date's series (issue #612), as the calendars show it. */
 const SERIES_TAG = { select: { id: true, name: true, color: true, avatarUrl: true } } as const;
@@ -315,7 +335,8 @@ export class TeamEventsService {
   }
 
   async list(teamId: string) {
-    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId }, include: withDates, orderBy: { date: "asc" } });
+    // A rehearsal for one date only (issue #635) is that date's, not one of the team's events.
+    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId, rehearsalForDate: null }, include: withDates, orderBy: { date: "asc" } });
     const planned = await this.plannedBy(events);
     return events.map((event) => ({ ...this.summary(event), planned: planned.get(event.organizationEventId ?? "") ?? null }));
   }
@@ -409,6 +430,8 @@ export class TeamEventsService {
       return { ...made, requested };
     });
     await this.bookings.tellManagers(event.requested, userId);
+    // A usual rehearsal (issue #635): the team rehearses.
+    if (parent) await this.prisma.client.team.update({ where: { id: teamId }, data: { rehearsals: true } });
     await this.makeSets(event.id);
     return this.summary(await this.find(teamId, event.id));
   }
@@ -458,6 +481,7 @@ export class TeamEventsService {
       return before.organizationEventId ? [] : await this.book(tx, eventId, dto.skipClashes, !!changed.repeatEveryWeeks, by);
     });
     await this.bookings.tellManagers(requested, by);
+    if (dto.rehearsalFor) await this.prisma.client.team.update({ where: { id: teamId }, data: { rehearsals: true } });
     const after = await this.find(teamId, eventId);
     // Coming dates the event no longer falls on: their sets leave it (deleted while empty), their changes go.
     const today = localDate(new Date(), after.timeZone);
@@ -567,7 +591,7 @@ export class TeamEventsService {
   async dates(teamId: string, from: string, to: string) {
     if (to < from) throw new BadRequestException(["to must not be before from"]);
     if (daysBetween(from, to) > MAX_RANGE_DAYS) throw new BadRequestException([`to must be at most ${MAX_RANGE_DAYS} days after from`]);
-    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId }, include: withDates });
+    const events = await this.prisma.client.teamEvent.findMany({ where: { teamId, ...SHOWN_REHEARSALS }, include: withDates });
     return events
       .flatMap((event) => {
         const parent = event.rehearsalForId ? events.find((one) => one.id === event.rehearsalForId) : null;
@@ -689,7 +713,7 @@ export class TeamEventsService {
     const original = existing?.movedFrom ? dateText(existing.movedFrom) : date;
     // Everyone who answered or is on its line-up is told, not only those signed up: their answer was for another day.
     const signedUp = date >= localDate(new Date(), event.timeZone) ? await this.answeredOrScheduled(eventId, date) : [];
-    const rehearsals = await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: eventId }, select: { id: true, daysBefore: true } });
+    const rehearsals = await this.prisma.client.teamEvent.findMany({ where: { rehearsalForId: eventId, rehearsalForDate: null }, select: { id: true, daysBefore: true } });
     await this.prisma.client.$transaction(async (tx) => {
       const movedFrom = to === original ? null : day(original);
       if (existing) await tx.teamEventDate.update({ where: { id: existing.id }, data: { date: day(to), movedFrom } });
@@ -704,6 +728,15 @@ export class TeamEventsService {
         await tx.teamEventAssignment.updateMany({ where: at, data: now });
         await tx.teamEventReminder.deleteMany({ where: { eventId: id, date: { in: [at.date, now.date] } } });
       }
+      // Its rehearsals (issue #635): its own ones move as many days; the usual one's change for it and the replies follow it.
+      const usual = rehearsals.map((one) => one.id);
+      for (const own of await tx.teamEvent.findMany({ where: { rehearsalForId: eventId, rehearsalForDate: day(date) }, select: { id: true, date: true } })) {
+        await tx.teamEvent.update({ where: { id: own.id }, data: { rehearsalForDate: day(to), date: day(addDays(dateText(own.date), daysBetween(date, to))) } });
+      }
+      await tx.teamEventDate.deleteMany({ where: { eventId: { in: usual }, date: day(to) } });
+      await tx.teamEventDate.updateMany({ where: { eventId: { in: usual }, date: day(date) }, data: { date: day(to) } });
+      await tx.rehearsalReply.deleteMany({ where: { event: { rehearsalForId: eventId }, forDate: day(to) } });
+      await tx.rehearsalReply.updateMany({ where: { event: { rehearsalForId: eventId }, forDate: day(date) }, data: { forDate: day(to) } });
       if (existing?.setlist) await tx.setlist.update({ where: { id: existing.setlist.id }, data: { eventDate: day(to) } });
       // Its rooms and resources booked on the new day (issue #565).
       refuseClashes((await eventClashes(tx, { teamEventId: eventId })).filter((clash) => clash.date === to));
@@ -861,13 +894,13 @@ export class TeamEventsService {
   }
 
   async calendarSettings(teamId: string) {
-    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { setsAheadWeeks: true } });
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { setsAheadWeeks: true, rehearsals: true } });
     if (!team) throw new NotFoundException("Team not found");
     return team;
   }
 
   async updateCalendarSettings(teamId: string, dto: UpdateTeamCalendarDto) {
-    const team = await this.prisma.client.team.update({ where: { id: teamId }, data: { setsAheadWeeks: dto.setsAheadWeeks }, select: { setsAheadWeeks: true } });
+    const team = await this.prisma.client.team.update({ where: { id: teamId }, data: { setsAheadWeeks: dto.setsAheadWeeks, rehearsals: dto.rehearsals }, select: { setsAheadWeeks: true, rehearsals: true } });
     // Further ahead: made now. Nearer: the sets already made stay.
     const events = await this.prisma.client.teamEvent.findMany({ where: { teamId }, select: { id: true } });
     for (const { id } of events) await this.makeSets(id);

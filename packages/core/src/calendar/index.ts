@@ -268,6 +268,9 @@ export interface RehearsalTiming {
 /** The most days a rehearsal comes before its event's date. */
 export const REHEARSAL_DAYS_BEFORE_MAX = 14;
 
+/** How many songs of a set a rehearsal works on at most (issue #635). */
+export const REHEARSAL_SONGS_LIMIT = 100;
+
 /** A rehearsal's date: when it is, and the event's date it's for. */
 export interface RehearsalDate extends EventDate {
   /** The event's date it rehearses for. */
