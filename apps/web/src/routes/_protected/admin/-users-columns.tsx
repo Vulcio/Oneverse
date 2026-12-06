@@ -52,6 +52,12 @@ function StatusBadges({ user, className }: { user: AdminUserSummary; className?:
       <Badge variant={user.emailVerified ? "muted" : "warning"}>
         {user.emailVerified ? t("admin.statusVerified") : t("admin.statusUnverified")}
       </Badge>
+      {/* How they sign in (issue #640): Google with this address signs in to this account. */}
+      {user.signInMethods.map((method) => (
+        <Badge key={method} variant="outline" data-sign-in={method}>
+          {t(`admin.signInMethod.${method}`)}
+        </Badge>
+      ))}
     </div>
   );
 }

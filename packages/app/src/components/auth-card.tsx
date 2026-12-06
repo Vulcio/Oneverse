@@ -55,6 +55,8 @@ const KNOWN_ERRORS = [
   "INVALID_TOKEN",
   "SIGNUP_INVITE_ONLY",
   "ACCOUNT_AWAITING_APPROVAL",
+  "ACCOUNT_EXISTS",
+  "account_not_linked",
 ] as const;
 
 export function useAuthErrorText() {
@@ -99,10 +101,13 @@ export function AuthCard({ redirectTo = "/", hasGoogleAuth, signupInviteOnly = f
   const [tab, setTab] = useState<"signin" | "signup">(invitedEmail ? "signup" : "signin");
   // The organisation's form is wider than signing in.
   const organizationStep = tab === "signup" && !canSignUp && signupOrganizationRequests;
-  // Back from Google without an account made: by invitation only, most likely.
+  // Back from Google without signing in: its reason when it's one we word (issue #640), else
+  // by invitation only, most likely.
   useEffect(() => {
     const failed = new URLSearchParams(window.location.search).get("error");
-    if (failed) setError(signupInviteOnly ? t("auth.errors.SIGNUP_INVITE_ONLY") : t("auth.somethingWentWrong"));
+    if (!failed) return;
+    const known = KNOWN_ERRORS.find((code) => code === failed);
+    setError(known ? t(`auth.errors.${known}`) : signupInviteOnly ? t("auth.errors.SIGNUP_INVITE_ONLY") : t("auth.somethingWentWrong"));
   }, []);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

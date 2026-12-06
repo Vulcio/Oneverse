@@ -23,6 +23,7 @@
 "api/event-parts": 2,
 "api/calendar-rework": 8,
 "api/event-types": 2,
+"api/existing-account": 2,
 "api/file-size-limits": 1,
 "api/file-streaming": 1,
 "api/file-visibility": 2,

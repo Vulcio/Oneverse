@@ -11,6 +11,15 @@ export interface UpdateUserInput {
 
 const BYTES_PER_MB = 1024 * 1024;
 
+/** How someone signs in (issue #640), from BetterAuth's accounts ("credential" is a password) and their passkeys. */
+function signInMethods(providers: string[], passkeys: number): ("password" | "google" | "passkey")[] {
+  return [
+    ...(providers.includes("credential") ? (["password"] as const) : []),
+    ...(providers.includes("google") ? (["google"] as const) : []),
+    ...(passkeys > 0 ? (["passkey"] as const) : []),
+  ];
+}
+
 export type DeleteContentAction = "delete" | "transfer";
 
 @Injectable()
@@ -38,7 +47,8 @@ export class AdminUsersService {
           banReason: true,
           deletedAt: true,
           contentTransfer: { select: { fromEmail: true, expiresAt: true } },
-          _count: { select: { teamMemberships: true, ownedVersions: true } },
+          _count: { select: { teamMemberships: true, ownedVersions: true, passkeys: true } },
+          accounts: { select: { providerId: true } },
         },
       }),
       this.quota.usedBytesByUser(),
@@ -90,6 +100,7 @@ export class AdminUsersService {
       limitBytes: user.isGlobalAdmin ? null : (tiers.length ? Math.max(...tiers) : defaultLimitMb) * BYTES_PER_MB,
       teamCount: user._count.teamMemberships,
       songCount: user._count.ownedVersions,
+      signInMethods: signInMethods(user.accounts.map(({ providerId }) => providerId), user._count.passkeys),
       };
     });
   }

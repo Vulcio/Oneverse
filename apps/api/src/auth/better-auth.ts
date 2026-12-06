@@ -15,6 +15,7 @@ import { capabilitiesOf } from "../roles/capabilities.js";
 import { CLIENT_ADDRESS_HEADER, authRateLimitStorage } from "./auth-rate-limit.js";
 import { markInvitationAccepted, passFromCookies, signupAllowed } from "../invitations/signup-gate.js";
 import { takeSignupDraft } from "../organizations/organization-signup.js";
+import { existingAccountSignUp } from "./existing-account.js";
 import {
   sendChangeEmailConfirmation,
   sendNewEmailVerification,
@@ -91,6 +92,12 @@ function buildAuth(settings: EffectiveAuthSettings) {
       requireEmailVerification: true,
       sendResetPassword: async ({ user, url }) => {
         await sendPasswordResetEmail(user.email, url);
+      },
+      // Sign-up with an address that has an account answers like a new one
+      // (so emails can't be probed); its owner is emailed to sign in instead
+      // (issue #640), rather than waiting for a verification that never comes.
+      onExistingUserSignUp: async ({ user }, request) => {
+        await existingAccountSignUp(user, request, webOriginList, signInPage);
       },
     },
     emailVerification: {
@@ -196,6 +203,16 @@ function buildAuth(settings: EffectiveAuthSettings) {
           // account (email, Google) creates the user here. The bootstrap
           // admins can always sign up, so a fresh server can't lock itself out.
           before: async (user, ctx) => {
+            // BetterAuth looks an address up in lower case, and Postgres
+            // compares case: an older account stored as "Name@Gmail.com" would
+            // get a second one, by Google or by email (issue #640).
+            const existing = await prisma.user.findFirst({ where: { email: { equals: user.email, mode: "insensitive" } }, select: { id: true } });
+            if (existing) {
+              throw APIError.from("UNPROCESSABLE_ENTITY", {
+                message: "This email already has an account. Sign in with it instead.",
+                code: "ACCOUNT_EXISTS",
+              });
+            }
             const pass = passFromCookies(cookiesOf(ctx));
             if (await signupAllowed(user.email, pass, (email) => bootstrapAdminEmails.has(email.toLowerCase()))) return;
             // Not FORBIDDEN: BetterAuth answers a 403 here with its generic

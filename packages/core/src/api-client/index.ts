@@ -136,6 +136,8 @@ export interface AdminUserSummary {
   limitBytes: number | null;
   teamCount: number;
   songCount: number;
+  /** How they sign in (issue #640): Google sign-in with an account's address joins that account. */
+  signInMethods: ("password" | "google" | "passkey")[];
 }
 
 export type UpdateUserByAdminInput = z.input<typeof UpdateUserByAdminSchema>;

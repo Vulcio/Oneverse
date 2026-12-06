@@ -35,7 +35,8 @@ const en = {
     resendVerification: "Resend verification email",
     verificationSent: "Verification email sent - check your inbox.",
     checkEmailTitle: "Check your email",
-    checkEmailDescription: "We've sent a verification link to your inbox. Click it to finish creating your account.",
+    checkEmailDescription:
+      "We've sent you an email. Click its link to finish creating your account. If this address already has an account, the email tells you how to sign in instead.",
     backToSignIn: "Back to sign in",
     resetTitle: "Reset your password",
     resetDescription: "Enter your email and we'll send you a link to reset your password.",
@@ -69,6 +70,9 @@ const en = {
       INVALID_TOKEN: "This link is invalid or has expired",
       SIGNUP_INVITE_ONLY: "Sign-up is by invitation only. Ask an admin of this server, or someone in your team, for an invitation.",
       ACCOUNT_AWAITING_APPROVAL: "Your account waits for your organisation to be approved.",
+      ACCOUNT_EXISTS: "This email already has an account. Sign in with it instead.",
+      // Back from Google (issue #640): the address has an account Google can't be joined to yet.
+      account_not_linked: "This email already has an account. Sign in with your password, or choose Forgot password?.",
     },
     inviteOnly: "Sign-up on this server is by invitation only. Ask an admin, or someone in your team, for an invitation link.",
     invitePrompt: "You're invited to Oneverse. Create your account with {{email}}.",
@@ -1998,6 +2002,7 @@ const en = {
     columnJoined: "Joined",
     statusVerified: "Verified",
     statusUnverified: "Unverified",
+    signInMethod: { password: "Password", google: "Google", passkey: "Passkey" },
     statusBanned: "Banned",
     statusPendingTransfer: "Deleted · transfer until {{date}}",
     storageUnlimited: "Unlimited",

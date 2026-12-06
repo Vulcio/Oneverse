@@ -11,6 +11,8 @@ description: Créez votre compte, connectez-vous et repérez-vous dans Songverse
 
 Si votre Songverse le propose, vous pouvez aussi utiliser **Continuer avec Google** au lieu d'un mot de passe.
 
+Vous avez déjà un compte avec cette adresse ? Aucun deuxième compte n'est créé : l'e-mail que vous recevez le dit, avec un lien pour vous connecter (vers l'invitation que vous avez ouverte, si vous venez d'une invitation). **Continuer avec Google** avec la même adresse vous connecte aussi à ce compte, avec son nom et ses chants.
+
 Certains serveurs n'acceptent que les personnes invitées : **S'inscrire** l'indique alors. Ouvrez le lien d'invitation reçu (il remplit votre adresse e-mail), ou le lien d'invitation d'une équipe ou le lien de partage d'une liste de chants qu'on vous a donné, et créez votre compte depuis là.
 
 Sur certains d'entre eux, vous pouvez aussi vous inscrire en demandant votre organisation : **S'inscrire** commence alors par elle - son nom, son adresse et la personne responsable (voir [S'inscrire avec son organisation](/fr/organizations/#sinscrire-avec-son-organisation)) - puis **Suivant : votre compte** mène au formulaire habituel.
