@@ -27,6 +27,8 @@ const screenFields = {
   effects: z.boolean(),
   /** Its own keys move the set's slides for everyone (issue #195); off, only while it's offline. */
   remoteKeys: z.boolean(),
+  /** Black covers it (issue #637): an audience's screen; off for a stage display or the band's chart. */
+  blackOut: z.boolean(),
   /** How long the pairing lasts (issue #284), from now: 12h, 1d, 1w or unlimited. */
   lasts: z.enum(SCREEN_PAIRING_LENGTHS),
 };
@@ -58,6 +60,7 @@ export const ConfirmScreenPairingSchema = z
   scriptureThemeId: screenFields.themeId.optional().describe("Its template for a Bible passage without one of its own (issue #402)"),
   scriptureThemeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id"),
   lasts: optional(screenFields.lasts).describe("How long it stays paired (issue #284); left out: unlimited"),
+  blackOut: optional(screenFields.blackOut).describe("Black covers it (issue #637); left out: yes. Off for a stage display or the band's chart"),
   })
   .refine((pairing) => pairing.setMode === "DAY" || pairing.setMode === "LOCATION" || !!pairing.setlistId, "setlistId must name the set, unless setMode is DAY or LOCATION")
   .refine((pairing) => pairing.setMode !== "LOCATION" || !!pairing.locationId, "locationId must name the location it follows when setMode is LOCATION");
@@ -90,6 +93,7 @@ export const UpdateScreenSchema = z.strictObject({
   hiddenLayers: optional(screenFields.hiddenLayers),
   effects: optional(screenFields.effects),
   remoteKeys: optional(screenFields.remoteKeys),
+  blackOut: optional(screenFields.blackOut),
   lasts: optional(screenFields.lasts).describe("Extended (issue #284): paired for this long from now, or unlimited"),
   allowedTeamIds: optional(z.array(z.string().min(1).max(40)).max(100)).describe("An organisation's screen (issue #623): the organisation's teams whose members put a set on it and borrow it"),
   approvingTeamId: z.string().min(1).max(40).nullable().optional().describe("An organisation's screen (issue #623): the team that always uses it and answers the others' requests; null: the organisation's admins"),

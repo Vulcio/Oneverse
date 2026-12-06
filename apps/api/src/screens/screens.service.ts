@@ -55,6 +55,7 @@ const SCREEN_SELECT = {
   hiddenLayers: true,
   effects: true,
   remoteKeys: true,
+  blackOut: true,
   expiresAt: true,
   ownerUserId: true,
   ownerTeamId: true,
@@ -159,7 +160,7 @@ export class ScreensService {
    * or (issue #222) a team's or an organisation's they run - its token
    * waiting for it to claim.
    */
-  async confirm(user: AuthenticatedUser, input: string, change: { owner?: ScreenOwnerRequest; name: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string; locationId?: string; roomId?: string; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; lasts?: ScreenPairingLength }) {
+  async confirm(user: AuthenticatedUser, input: string, change: { owner?: ScreenOwnerRequest; name: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string; locationId?: string; roomId?: string; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; lasts?: ScreenPairingLength; blackOut?: boolean }) {
     const { code, pairingId, pairing } = await this.waiting(input);
     if (change.setlistId) await this.assertCanPresent(user, change.setlistId);
     if (change.themeId) await this.themes.assertCanUse(user, change.themeId);
@@ -171,7 +172,7 @@ export class ScreensService {
     const roomId = locationId && change.roomId ? await this.assertRoom(locationId, change.roomId) : null;
     const token = `scr_${randomBytes(32).toString("base64url")}`;
     let screen = await this.prisma.client.screen.create({
-      data: { name: change.name, kind: pairing.kind ?? "SCREEN", mode: change.mode ?? "LYRICS", setMode: change.setMode ?? "FIXED", setlistId: locationId ? null : (change.setlistId ?? null), locationId, roomId, setByUserId: user.id, ...owner, tokenHash: hash(token), expiresAt: screenPairingEnds(change.lasts ?? "unlimited"), ...lookChange(change), ...scriptureLookChange(change) },
+      data: { name: change.name, kind: pairing.kind ?? "SCREEN", mode: change.mode ?? "LYRICS", setMode: change.setMode ?? "FIXED", setlistId: locationId ? null : (change.setlistId ?? null), locationId, roomId, setByUserId: user.id, ...owner, tokenHash: hash(token), expiresAt: screenPairingEnds(change.lasts ?? "unlimited"), blackOut: change.blackOut ?? true, ...lookChange(change), ...scriptureLookChange(change) },
       select: SCREEN_SELECT,
     });
     if (locationId) screen = await this.followLocation(screen);
@@ -258,7 +259,7 @@ export class ScreensService {
     await this.assertCanWatch(user, setlistId);
     const screens = await this.prisma.client.screen.findMany({
       where: { setlistId, kind: "SCREEN", ...notEnded() },
-      select: { id: true, mode: true, effects: true, hiddenLayers: true, themeTemplate: true, scriptureThemeTemplate: true, theme: { select: { ...TEMPLATE_PARTS_SELECT, name: true } }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT } },
+      select: { id: true, mode: true, effects: true, hiddenLayers: true, blackOut: true, themeTemplate: true, scriptureThemeTemplate: true, theme: { select: { ...TEMPLATE_PARTS_SELECT, name: true } }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT } },
       orderBy: { createdAt: "asc" },
     });
     // Only the items' templates and the songs' credits are needed: not the passages' verses (issue #485).
@@ -279,7 +280,7 @@ export class ScreensService {
       keep(look.assets);
       keep(scripture?.assets ?? []);
       keep(items.assets);
-      looks.push({ id: screen.id, theme: look.theme, template: { name: screen.theme?.name ?? null, builtIn: screen.theme ? null : (screen.themeTemplate ?? "classic") }, effects: screen.effects, itemThemes: items.themes, hiddenLayers: screen.hiddenLayers.filter((layer): layer is ScreenSwitchableLayer => (SCREEN_SWITCHABLE_LAYERS as readonly string[]).includes(layer)) });
+      looks.push({ id: screen.id, theme: look.theme, template: { name: screen.theme?.name ?? null, builtIn: screen.theme ? null : (screen.themeTemplate ?? "classic") }, effects: screen.effects, itemThemes: items.themes, hiddenLayers: screen.hiddenLayers.filter((layer): layer is ScreenSwitchableLayer => (SCREEN_SWITCHABLE_LAYERS as readonly string[]).includes(layer)), blackOut: screen.blackOut });
     }
     return { screens: looks, assets, credits: await this.credits(copy.songs.flatMap((song) => (song.song ? [song.song.id] : []))) };
   }
@@ -580,7 +581,7 @@ export class ScreensService {
    * leads the set it shows, gives it another set (one they can edit) - it
    * then reads that set as them.
    */
-  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; lasts?: ScreenPairingLength; allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
+  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; blackOut?: boolean; lasts?: ScreenPairingLength; allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
     const { screen, canManage } = await this.changeable(user, screenId);
     const onlySet = Object.entries(change).every(([key, value]) => value === undefined || key === "setlistId" || key === "setMode" || key === "locationId" || key === "roomId");
     if (!canManage && !onlySet) throw new ForbiddenException("Only whoever manages this screen changes more than its set");
@@ -614,6 +615,7 @@ export class ScreensService {
         ...(change.hiddenLayers !== undefined && { hiddenLayers: [...new Set(change.hiddenLayers)] }),
         ...(change.effects !== undefined && { effects: change.effects }),
         ...(change.remoteKeys !== undefined && { remoteKeys: change.remoteKeys }),
+        ...(change.blackOut !== undefined && { blackOut: change.blackOut }),
         // Extended (issue #284): for this long from now.
         ...(change.lasts !== undefined && { expiresAt: screenPairingEnds(change.lasts) }),
         ...(change.setlistId !== undefined && { setlistId: change.setlistId, setByUserId: change.setlistId ? user.id : null, setlistPickedOn: null }),
@@ -919,6 +921,7 @@ function present(
     hiddenLayers: string[];
     effects: boolean;
     remoteKeys?: boolean;
+    blackOut?: boolean;
     expiresAt: Date | null;
     lastSeenAt: Date | null;
     setMode: SetMode;
@@ -966,6 +969,7 @@ function present(
     hiddenLayers: SCREEN_SWITCHABLE_LAYERS.filter((layer) => screen.hiddenLayers.includes(layer)),
     effects: screen.effects,
     remoteKeys: !!screen.remoteKeys,
+    blackOut: screen.blackOut !== false,
     expiresAt: screen.expiresAt?.toISOString() ?? null,
     // Borrowed for its set (issue #480): until when, and by whom.
     borrowed: screen.borrowedUntil ? { until: screen.borrowedUntil.toISOString(), by: screen.setBy?.displayName ?? "" } : null,

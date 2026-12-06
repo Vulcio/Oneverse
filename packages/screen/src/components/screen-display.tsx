@@ -184,6 +184,8 @@ function Showing({
   // Picked: the set comes, the list goes.
   useEffect(() => setPicking(false), [current.screen.setlistId]);
   const press = useLongPress(() => setMenu(true));
+  // Black (issue #637) covers the audience's screens; a stage display or the band's chart keeps showing.
+  const black = !!presenting?.black && current.screen.blackOut !== false;
 
   const idle = !set ? (
     <Idle title={current.screen.name} subtitle={t("screens.displayNoSet")} />
@@ -196,7 +198,7 @@ function Showing({
       className="size-full"
       data-testid="screen-showing"
       data-mode={screenShowsChart(look) ? "CHART" : "LYRICS"}
-      data-black={String(!!presenting?.black)}
+      data-black={String(black)}
       data-item={presenting?.itemId ?? ""}
       data-slide={presenting?.slide ?? ""}
       data-theme={current.screen.themeId ?? current.screen.themeTemplate ?? ""}
@@ -214,7 +216,7 @@ function Showing({
         song={idle ? null : song}
         slide={presenting?.slide ?? 0}
         line={presenting?.line}
-        black={!!presenting?.black}
+        black={black}
         idle={idle}
         assets={current.assets}
         live={live}

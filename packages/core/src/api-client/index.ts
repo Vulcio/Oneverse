@@ -1029,6 +1029,8 @@ export interface ScreenSummary {
   effects?: boolean;
   /** Its own remote's, keyboard's or clicker's keys move the set's slides for everyone (issue #195); left out by an older API. */
   remoteKeys?: boolean;
+  /** Black covers it (issue #637); false for a stage display or the band's chart. Left out by an older API: yes. */
+  blackOut?: boolean;
   /** Its latest report about itself (issue #286), with what it can run; for who manages it, and null before its first. */
   report?: (ScreenReport & { at: string; tier: ScreenTier }) | null;
   /** When a temporary pairing ends (issue #284); null: until it's disconnected. Left out by an older API. */
@@ -1307,6 +1309,8 @@ export interface SetScreenLooks {
     effects: boolean;
     itemThemes: Record<string, ScreenTheme>;
     hiddenLayers: ScreenSwitchableLayer[];
+    /** Black covers it (issue #637); left out by an older API: yes. */
+    blackOut?: boolean;
   }[];
   assets: ScreenThemeAsset[];
   credits: Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;

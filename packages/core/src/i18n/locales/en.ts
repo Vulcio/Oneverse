@@ -422,6 +422,8 @@ const en = {
     effectsHint: "The background answering the words and the words' own movement. Turn them off on a screen that can't keep up.",
     remoteKeys: "Its keys move the slides",
     remoteKeysHint: "Its own remote, keyboard or presenter clicker moves the slides for everyone, as Next slide in Live. Off, they only move this screen while it's offline.",
+    blackOut: "Black covers it",
+    blackOutHint: "Off for a stage display or the band's chart: when the operator blacks out the room's screens, this one keeps showing.",
     device: {
       title: "Device",
       none: "No report yet: it reports what it is and how it's drawing once it's connected.",

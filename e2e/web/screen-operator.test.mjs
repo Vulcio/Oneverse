@@ -311,6 +311,22 @@ try {
     await desk.locator('[data-testid="operator-black"][aria-pressed="true"]').waitFor({ timeout: 5000 });
     await desk.keyboard.press("b");
     await tv.locator('[data-testid="screen-showing"][data-black="false"]').waitFor({ timeout: 5000 });
+    // Black covers the audience's screens (issue #637): this stage display, set not to be, keeps showing.
+    const [stageScreen] = (await api(leader, "GET", `/screens/looks?setlistId=${set.id}`)).screens;
+    await api(leader, "PATCH", `/screens/${stageScreen.id}`, { blackOut: false });
+    await tv.reload();
+    await tv.getByTestId("screen-showing").waitFor({ timeout: 15000 });
+    await desk.getByTestId("operator-slide").first().focus();
+    await desk.keyboard.press("b");
+    await desk.locator('[data-testid="operator-black"][aria-pressed="true"]').waitFor({ timeout: 5000 });
+    await tv.waitForTimeout(1000);
+    check("Black leaves the stage display showing", (await tv.getByTestId("screen-showing").getAttribute("data-black")) === "false");
+    await desk.keyboard.press("b");
+    await desk.locator('[data-testid="operator-black"][aria-pressed="false"]').waitFor({ timeout: 5000 });
+    await api(leader, "PATCH", `/screens/${stageScreen.id}`, { blackOut: true });
+    await tv.reload();
+    await tv.getByTestId("screen-showing").waitFor({ timeout: 15000 });
+    await desk.getByTestId("operator-slide").first().focus();
     await desk.keyboard.press("w");
     await tv.getByTestId("widget-current-slide").waitFor({ state: "detached", timeout: 5000 });
     await desk.keyboard.press("t");

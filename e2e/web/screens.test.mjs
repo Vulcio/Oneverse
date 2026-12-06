@@ -5,7 +5,7 @@
 // (buttons, keys) across songs, goes black, switches to the chart, and goes
 // back to a new code when it's disconnected.
 import { chromium } from "playwright";
-import { SCREEN, WEB, api, call, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { SCREEN, WEB, api, call, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -63,6 +63,8 @@ try {
     await tablet.getByLabel("Code on the screen").waitFor();
     if ((await tablet.getByLabel("Code on the screen").inputValue()) !== `${code.slice(0, 3)}-${code.slice(3)}`) throw new Error("code not filled in");
     await tablet.getByLabel("Name").first().fill("Front TV");
+    // For the stage (issue #637): Black won't cover it.
+    await tablet.locator('[data-testid="screen-role"] [data-value="stage"]').click();
     await tablet.getByTestId("screen-owner").selectOption({ label: `Team: Screen team ${stamp}` });
     await tablet.getByTestId("screen-pair-form").getByRole("button", { name: "Pair screen" }).click();
     await tablet.getByTestId("screen-paired").getByText(`Front TV is paired: it shows Sunday ${stamp}`).waitFor();
@@ -86,6 +88,8 @@ try {
     await tablet.getByText("Now on Front TV").waitFor();
     const [front] = await api(leader, "GET", `/screens?setlistId=${set.id}`);
     if (front.themeTemplate !== "classic") throw new Error(`template: ${front.themeTemplate}`);
+    // Paired as a stage display (issue #637): Black leaves it showing.
+    check("a stage display isn't covered by Black", front.blackOut === false, String(front.blackOut));
     await tablet.getByTestId("templates-view-widgets").click();
     await tablet.getByTestId("widgets-list").getByTestId("widget-countdown").getByText("Countdown").waitFor();
     await tablet.getByTestId("screens-tab-screens").click();
@@ -148,6 +152,10 @@ try {
   });
 
   await step("a section picked on the tablet, then Black: the screen shows nothing", async () => {
+    // Front TV now faces the room (Classic): Black covers it (issue #637).
+    const [front] = await api(leader, "GET", `/screens?setlistId=${set.id}`);
+    await api(leader, "PATCH", `/screens/${front.id}`, { blackOut: true });
+    await tv.reload();
     page = tablet;
     await tablet.getByTestId("present-section").first().click();
     page = tv;

@@ -3790,6 +3790,9 @@ model Screen {
   // Its own remote's, keyboard's or clicker's keys move the set's slides for
   // everyone (issue #195), as Next slide in Live; off, they only do offline.
   remoteKeys             Boolean       @default(false)
+  // Black (issue #637) covers it: the audience's screens; off for a stage
+  // display or the band's chart, which keep showing while the room goes dark.
+  blackOut               Boolean       @default(true)
   // A temporary pairing (issue #284): its token stops working then, and the
   // screen shows a new code. Null: until it's disconnected.
   expiresAt              DateTime?

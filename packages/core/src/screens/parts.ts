@@ -558,14 +558,15 @@ export function screenTemplateFor(template: { tags?: readonly string[]; madeFor?
 /**
  * What a screen is for (issue #402), picked when it's paired: the built-in
  * templates it starts with, for songs and for Bible passages (null: the
- * default look). Changed afterwards in its settings.
+ * default look), and whether Black covers it (issue #637: not the stage's
+ * or the band's). Changed afterwards in its settings.
  */
 export const SCREEN_ROLES = {
-  audience: { songs: null, scripture: "scripture" },
-  stage: { songs: "stage-display", scripture: "stage-scripture" },
-  stream: { songs: "stream", scripture: "stream-scripture" },
-  band: { songs: "band-chart", scripture: "stage-scripture" },
-} as const satisfies Record<string, { songs: string | null; scripture: string }>;
+  audience: { songs: null, scripture: "scripture", blackOut: true },
+  stage: { songs: "stage-display", scripture: "stage-scripture", blackOut: false },
+  stream: { songs: "stream", scripture: "stream-scripture", blackOut: true },
+  band: { songs: "band-chart", scripture: "stage-scripture", blackOut: false },
+} as const satisfies Record<string, { songs: string | null; scripture: string; blackOut: boolean }>;
 export type ScreenRole = keyof typeof SCREEN_ROLES;
 
 export function screenBuiltInPart(kind: "content", id: string | null | undefined): ScreenContentTheme | undefined;

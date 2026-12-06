@@ -489,7 +489,7 @@ function PairForm({
     setError(null);
     try {
       const shown = setChange(set);
-      await onPaired(await apiClient.confirmScreenPairing(normalized, { owner: ownerFrom(owner), name: name.trim() || t("screens.defaultName"), ...(lasts !== "unlimited" && { lasts }), ...(SCREEN_ROLES[role].songs && { themeTemplate: SCREEN_ROLES[role].songs }), scriptureThemeTemplate: SCREEN_ROLES[role].scripture, ...(shown.setMode === "FIXED" ? { setlistId: shown.setlistId ?? undefined } : shown) }));
+      await onPaired(await apiClient.confirmScreenPairing(normalized, { owner: ownerFrom(owner), name: name.trim() || t("screens.defaultName"), ...(lasts !== "unlimited" && { lasts }), ...(SCREEN_ROLES[role].songs && { themeTemplate: SCREEN_ROLES[role].songs }), scriptureThemeTemplate: SCREEN_ROLES[role].scripture, blackOut: SCREEN_ROLES[role].blackOut, ...(shown.setMode === "FIXED" ? { setlistId: shown.setlistId ?? undefined } : shown) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -889,6 +889,14 @@ function ScreenSettingsDialog({ screen, sets, themes, owners, onChanged, onClose
               <span>
                 {t("screens.remoteKeys")}
                 <span className="block text-xs text-muted-foreground">{t("screens.remoteKeysHint")}</span>
+              </span>
+            </label>
+            {/* Black covers the audience's screens (issue #637); a stage display or the band's chart keeps showing. */}
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1 size-4 accent-primary" checked={screen.blackOut !== false} onChange={(event) => void change({ blackOut: event.target.checked })} data-testid="screen-black-out" />
+              <span>
+                {t("screens.blackOut")}
+                <span className="block text-xs text-muted-foreground">{t("screens.blackOutHint")}</span>
               </span>
             </label>
             <fieldset className="flex flex-col gap-1.5" data-testid="screen-layers">
