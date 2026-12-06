@@ -52,7 +52,7 @@ function sharedAnswer(answering: readonly MyEventDate[]): MyEventAnswer {
  * organisation's event the parts of each of one's groups (groupEventDates()),
  * shown once with the groups side by side, answered once for all of them.
  */
-export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEventDate[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void> }) {
+export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates: readonly MyEventDate[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; /** Off under a heading that names the day (the month's day panel). */ withDay?: boolean }) {
   const { api, links, sets } = usePlanning();
   const { t, i18n } = useTranslation();
   const date = dates[0]!;
@@ -71,26 +71,32 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
         }),
       ),
     );
+  // Teams answered a line each (issue #605) show their line-up under it.
+  const underTeams = new Set(answering.some((one) => one.team) ? answering.map((one) => one.teamId) : []);
+  const lineupOf = (one: MyEventDate, inTeam: boolean) => (
+    <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.team && !one.guest ? [] : one.volunteerOptions} inTeam={inTeam} answered={one.myAnswer.answer === "AVAILABLE"} onChanged={() => act(async () => {})} />
+  );
   // An organisation's date has one set for all its groups (issue #578); the one with the most in it, should they differ.
   const set = date.cancelled ? null : dates.filter((one) => one.setlistId).sort((a, b) => b.songCount - a.songCount)[0];
   return (
     <li
-      // Narrow (a phone): the date and its set on one line, the rest under them, full width.
-      className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 @lg:flex @lg:flex-wrap @lg:gap-y-1", date.cancelled && "text-muted-foreground")}
+      // Narrow (a phone, the month's day panel): one column - the date and its set on one line, the rest under them.
+      // Wide: the date, its title and place, its set; the teams under the title, to the row's end.
+      className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 @lg:grid-cols-[7rem_minmax(0,1fr)_auto]", date.cancelled && "text-muted-foreground")}
       data-event-date={date.date}
       data-event-id={date.eventId}
       data-teams={dates.length}
     >
-      <div className="w-28 shrink-0 text-sm tabular-nums">
-        <div className="font-medium">{dayFormat.format(new Date(`${date.date}T12:00:00Z`))}</div>
-        <div className="text-xs text-muted-foreground">{timeFormat.format(new Date(date.startsAt))}</div>
+      <div className="text-sm tabular-nums">
+        {withDay ? <div className="font-medium">{dayFormat.format(new Date(`${date.date}T12:00:00Z`))}</div> : null}
+        <div className={cn(withDay ? "text-xs text-muted-foreground" : "font-medium")}>{timeFormat.format(new Date(date.startsAt))}</div>
         {date.callAt ? (
           <div className="text-xs text-muted-foreground" data-testid="calendar-call">
             {t("teamCalendar.callAt", { time: timeFormat.format(new Date(date.callAt)) })}
           </div>
         ) : null}
       </div>
-      <div className="col-span-2 flex min-w-0 flex-1 flex-col gap-1">
+      <div className="col-span-2 flex min-w-0 flex-col gap-1 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <HostLink href={links.eventDate(date.eventId, date.date)} className={cn("text-sm font-medium hover:underline", date.cancelled && "line-through")} data-testid="event-date-link">
             {date.title}
@@ -107,7 +113,8 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
           </span>
         ) : null}
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          {dates.map((one) => (
+          {/* A team whose line names it isn't listed here again. */}
+          {dates.filter((one) => !(underTeams.has(one.teamId) && (answering.length > 1 || !!one.team?.leaders))).map((one) => (
             <HostLink key={one.teamId} href={links.team(one.teamId)} className="flex items-center gap-1.5 hover:text-foreground" data-testid="event-date-team">
               <EntityAvatar name={one.teamName} color={one.teamColor} avatarUrl={one.teamAvatarUrl} size={16} />
               {one.teamName}
@@ -120,13 +127,15 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
             </span>
           ) : null}
         </div>
+      </div>
+      <div className="col-span-2 flex min-w-0 flex-col gap-1 empty:hidden @lg:col-start-2">
         {/* A line per team (issue #605): Lead, Join, If needed, Can't. */}
         {answering.some((one) => one.team) ? (
-          <div className="mt-1">
-            <TeamAnswerLines dates={answering} partLabel={partLabel} act={act} />
+          <div>
+            <TeamAnswerLines dates={answering} partLabel={partLabel} act={act} below={(one) => lineupOf(one, true)} />
           </div>
         ) : answering.length > 0 ? (
-          <div className="mt-1">
+          <div>
             <EventAnswer
               value={sharedAnswer(answering)}
               labels
@@ -138,15 +147,11 @@ export function EventDateRow({ dates, partLabel, act }: { dates: readonly MyEven
             />
           </div>
         ) : null}
-        {/* Each group's line-up, where it has one or places to take. */}
-        {!date.cancelled && !date.rehearsalFor
-          ? dates.map((one) => (
-              <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.team && !one.guest ? [] : one.volunteerOptions} onChanged={() => act(async () => {})} />
-            ))
-          : null}
+        {/* Each group's line-up, where it has one or places to take: under its team's line, or here. */}
+        {!date.cancelled && !date.rehearsalFor ? dates.filter((one) => !underTeams.has(one.teamId)).map((one) => lineupOf(one, false)) : null}
       </div>
       {set?.setlistId && sets ? (
-        <Button variant="outline" size="sm" className="col-start-2 row-start-1" render={<HostLink href={sets.href(set.setlistId)} />} data-testid="event-date-open-set">
+        <Button variant="outline" size="sm" className="col-start-2 row-start-1 @lg:col-start-3" render={<HostLink href={sets.href(set.setlistId)} />} data-testid="event-date-open-set">
           {t("teamCalendar.openSet")}
           <span className="text-muted-foreground">· {t("teamCalendar.setItems", { count: set.songCount })}</span>
         </Button>

@@ -1,11 +1,11 @@
 import { LEAD, partKey, type EventPart, type MyEventDate } from "@oneverse/core";
 import { Check, CircleHelp, Plane, Plus, Star, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { cn } from "@oneverse/ui/lib/utils";
-import { usePlanning } from "../host";
+import { HostLink, usePlanning } from "../host";
 import { AnswerNote } from "./event-answer";
 import { partOf } from "./lineup";
 
@@ -30,18 +30,25 @@ function standingOf(date: TeamAnswerDate): Standing {
  * Can't. A team with all its people offers If needed and Can't. Answered,
  * a team folds to one line with Change.
  */
-export function TeamAnswerLines({ dates, partLabel, act }: { dates: readonly TeamAnswerDate[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void> }) {
+export function TeamAnswerLines<D extends TeamAnswerDate>({ dates, partLabel, act, below }: { dates: readonly D[]; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; below?: (date: D) => ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5" data-testid="team-answers">
-      {dates.map((date) => (
-        <TeamAnswerLine key={date.teamId} date={date} partLabel={partLabel} act={act} named={dates.length > 1 || !!date.team?.leaders} />
-      ))}
+    <div className="flex flex-col gap-2" data-testid="team-answers">
+      {dates.map((date) => {
+        const named = dates.length > 1 || !!date.team?.leaders;
+        return (
+          // The team's line-up under its own line, so who leads what reads with the team it's for.
+          <div key={date.teamId} className="flex flex-col gap-1">
+            <TeamAnswerLine date={date} partLabel={partLabel} act={act} named={named} />
+            {below ? <div className={cn(named && "pl-[22px]")}>{below(date)}</div> : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate; partLabel: (part: EventPart) => string; act: (work: () => Promise<unknown>) => Promise<void>; named: boolean }) {
-  const { api } = usePlanning();
+  const { api, links } = usePlanning();
   const { t } = useTranslation();
   const [changing, setChanging] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -87,7 +94,11 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
     run(async () => (standing === "UNAVAILABLE" ? clear() : answer("UNAVAILABLE")).then(done));
   };
 
-  const count = team && (team.peopleMax ?? team.peopleMin) ? t("eventTeams.onOf", { on: team.on, of: team.peopleMax ?? team.peopleMin }) : null;
+  // How many are on it: "1 more needed" short of the least, else "3 of 5 people" against a most, else "3 people".
+  const short = team ? Math.max(0, (team.peopleMin ?? 0) - team.on) : 0;
+  // A team that leads with nobody leading yet says so first (Option A of the walkthrough's mockup).
+  const needsLeader = !!team?.leaders && !date.lineup.some((place) => place.partKey === LEAD && place.status !== "DECLINED");
+  const count = !team ? null : needsLeader ? t("eventTeams.needsLeader") : short > 0 ? t("eventTeams.peopleShort", { count: short }) : team.peopleMax ? t("eventTeams.peopleOnOf", { on: team.on, count: team.peopleMax }) : team.on > 0 ? t("eventTeams.peopleCount", { count: team.on }) : null;
   const folded = standing !== null && !changing && !joining;
   const summary = standing === "LEAD" ? t("eventTeams.youLead") : standing === "LEAD_ASKED" ? t("eventTeams.leadAsked") : standing === "JOINED" ? [...myPositions.map((place) => partLabel(partOf(date.parts, place.partKey))), ...wished.map(partLabel)].join(", ") || t("eventTeams.joined") : standing === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : standing === "UNAVAILABLE" ? t("eventTeams.cant") : "";
   const SummaryIcon = standing === "LEAD" || standing === "LEAD_ASKED" ? Star : standing === "JOINED" ? Plus : standing === "IF_NEEDED" ? CircleHelp : X;
@@ -97,15 +108,20 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {named ? (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-            <EntityAvatar name={date.teamName} color={date.teamColor} avatarUrl={date.teamAvatarUrl} size={16} />
-            <span className="truncate">{date.teamName}</span>
+            {/* The team, to its page: the date's header doesn't list the teams again. */}
+            <HostLink href={links.team(date.teamId)} className="flex min-w-0 items-center gap-1.5 hover:underline" data-testid="event-date-team">
+              <EntityAvatar name={date.teamName} color={date.teamColor} avatarUrl={date.teamAvatarUrl} size={16} />
+              <span className="truncate">{date.teamName}</span>
+            </HostLink>
             {count ? (
-              <span className={cn("text-xs font-normal text-muted-foreground", team?.full && "text-foreground")} data-testid="team-answer-count">
+              <span className={cn("text-xs font-normal text-muted-foreground", team?.full && "text-foreground", (needsLeader || short > 0) && "font-medium text-amber-600 dark:text-amber-500")} data-testid="team-answer-count">
                 {team?.full ? t("eventTeams.full") : count}
               </span>
             ) : null}
           </span>
         ) : null}
+        {/* Answered: the answer sits at the line's end, the team's name and count at its start. */}
+        {folded && named ? <span className="flex-1" aria-hidden /> : null}
         {folded ? (
           <span className="flex flex-wrap items-center gap-2">
             <span className={cn("flex items-center gap-1 text-sm [&_svg]:size-3.5", standing === "UNAVAILABLE" && "text-muted-foreground")} data-testid="team-answer-summary">

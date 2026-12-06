@@ -342,7 +342,7 @@ export function TeamCalendar({
                       </div>
                     ) : null}
                     {!date.cancelled && !rehearsal ? (
-                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team ? [] : date.volunteerOptions} onChanged={() => act(async () => {})} />
+                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team ? [] : date.volunteerOptions} inTeam={!!date.team} answered={date.myAnswer.answer === "AVAILABLE"} onChanged={() => act(async () => {})} />
                     ) : null}
                   </div>
                   {!date.cancelled && date.setlistId && setHref ? (

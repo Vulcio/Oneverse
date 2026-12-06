@@ -38,7 +38,7 @@ Under each date, each of your teams on it has its own line - **Your answer for W
 - **If needed**: free if asked, not first choice.
 - **Can't**: you can't come. If you're on its line-up, **Can't takes you off** your places once you press it again: those you took are freed, those the admins gave you are declined.
 
-Once you've answered, the line folds to your answer - **You lead**, **Joined**, your position - with how many the team has (**3 of 5**) and **Change** to answer again. Add a note for the team's admins ("Keys only", "arriving late"); only you and they see it. Not answering is never taken as available.
+Each team on a date has its own line: its name, how many it has (**3 people**, **3 of 5 people** when it takes no more than five, **1 more needed** while it's short) or **Needs a leader**, and your answer. Under it, the team's line-up: its **Leader** and who's on each position, you as **You**. Once you've answered, your answer moves to the line's end - **You lead**, **Joined**, your position - with **Change** to answer again. Add a note for the team's admins ("Keys only", "arriving late"); only you and they see it. Not answering is never taken as available.
 
 The positions you picked with **Join** are what you'd like to play that date - those the event asks for, or the instruments in your settings (see [What you play](/account/#what-you-play)). The team's admins see them in **Who can play**, and those who edit the date's set see them on the set (see [Who can play](/sets/#who-can-play)). Answering **Can't** clears them.
 

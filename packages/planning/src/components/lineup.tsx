@@ -56,6 +56,8 @@ export function LineupLine({
   onChanged,
   missing = [],
   volunteerOptions = [],
+  inTeam = false,
+  answered = false,
 }: {
   teamId: string;
   eventId: string;
@@ -68,13 +70,19 @@ export function LineupLine({
   missing?: readonly string[];
   /** The open places one may take (issue #528), by part key. */
   volunteerOptions?: readonly string[];
+  /** Shown under the team's own answer line (issue #605), which already says where one is: one's places keep only their actions, and the others are listed. */
+  inTeam?: boolean;
+  /** Joined on the team's line, which lists one's positions: they aren't said again here. */
+  answered?: boolean;
 }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   // The place one's asking a replacement for, with its note being written.
   const [asking, setAsking] = useState<{ id: string; note: string } | null>(null);
-  const shown = lineup.filter((place) => place.status !== "DECLINED");
+  // Under the team's line, what that line says already isn't said again: one's lead, and one's positions once joined (listed as "You").
+  const saidAbove = (place: LineupPlace) => inTeam && place.mine && (place.partKey === LEAD || answered) && !(place.status === "PENDING" && !place.volunteered);
+  const shown = lineup.filter((place) => place.status !== "DECLINED" && !(inTeam && place.mine && !(answered && place.partKey !== LEAD)));
   const mine = lineup.filter((place) => place.mine);
   const takeable = lineup.filter((place) => place.canTake);
   if (lineup.length === 0 && missing.length === 0 && volunteerOptions.length === 0) return null;
@@ -108,7 +116,8 @@ export function LineupLine({
       ) : null}
       {mine.map((place) => (
         <div key={place.id} className="flex flex-wrap items-center gap-2 text-sm" data-my-place={place.status}>
-          <span className="font-medium">{place.partKey === LEAD ? t("eventTeams.youLead") : t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span>
+          {/* Asked by an admin, it needs saying; else the team's line says it already. */}
+          {!saidAbove(place) ? <span className="font-medium">{place.partKey === LEAD ? t("eventTeams.youLead") : t("teamCalendar.youreOn", { part: partLabel(partOf(parts, place.partKey)) })}</span> : null}
           {place.volunteered && place.status === "PENDING" ? (
             // An offer that waits for an admin (issue #559): taken back, it's open again.
             <>
@@ -211,7 +220,8 @@ export function LineupLine({
             .filter(({ people }) => people.length > 0)
             .map(({ part, people }) => (
               <span key={partKey(part)} data-lineup-part={partKey(part)}>
-                <span className="font-medium text-foreground">{partLabel(part)}</span> {people.map((place) => place.displayName).join(", ")}
+                {/* The team's leader: "Leader Elodie", not the place's name. */}
+                <span className="font-medium text-foreground">{part.part === LEAD ? t("eventTeams.leader") : partLabel(part)}</span> {people.map((place) => (inTeam && place.mine ? t("eventTeams.you") : place.displayName)).join(", ")}
               </span>
             ))}
         </div>

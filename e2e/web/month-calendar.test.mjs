@@ -67,6 +67,14 @@ try {
     const dayPanel = page.getByTestId("month-day");
     await page.locator(`[data-testid="month-day"][data-day="${day}"]`).waitFor();
     const row = dayPanel.locator(`[data-event-date="${day}"]`).first();
+    // The row lays out for the panel's width: the answer buttons stay inside it, the title isn't squeezed.
+    const fits = await row.evaluate((li) => {
+      const panel = li.getBoundingClientRect();
+      const group = li.querySelector("[role=group]")?.getBoundingClientRect();
+      const title = li.querySelector("[data-testid=event-date-link]")?.getBoundingClientRect();
+      return { overflow: group ? group.right - panel.right : 0, title: title?.width ?? 0 };
+    });
+    if (fits.overflow > 1 || fits.title < 40) throw new Error(`the row doesn't fit the day panel: ${JSON.stringify(fits)}`);
     await row.getByTestId("team-answer-join").click();
     await row.getByTestId("team-join-confirm").click();
     await row.locator('[data-standing="JOINED"]').waitFor();

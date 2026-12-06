@@ -62,9 +62,13 @@ try {
     const line = lineOf();
     await line.getByTestId("team-answer-cant").waitFor();
     if ((await line.getByRole("button").count()) < 4) throw new Error("Lead, Join, If needed, Can't");
+    await line.getByTestId("team-answer-count").filter({ hasText: "Needs a leader" }).waitFor();
     await line.getByTestId("team-answer-lead").click();
     await line.and(page.locator("[data-standing=LEAD]")).waitFor();
     if (!(await line.getByTestId("team-answer-summary").innerText()).includes("You lead")) throw new Error("not folded to You lead");
+    // Short of the 2 people it needs; the leader isn't listed again under their own line.
+    await line.getByTestId("team-answer-count").filter({ hasText: "1 more needed" }).waitFor();
+    if (await page.locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` }).locator("[data-lineup-part=LEAD]").count()) throw new Error("one's own lead listed under the line");
     const seen = await dateOf(leader);
     check("on the line-up as the team's leader, answered there", seen.lineup.some((one) => one.mine && one.partKey === "LEAD" && one.status === "ACCEPTED") && seen.myAnswer.answer === "AVAILABLE", JSON.stringify(seen));
   });
@@ -85,6 +89,12 @@ try {
     await line.and(page.locator("[data-standing=JOINED]")).waitFor();
     const summary = await line.getByTestId("team-answer-summary").innerText();
     if (!summary.includes("Drums") || !summary.includes("Piano")) throw new Error(`folded to: ${summary}`);
+    // "2 of 3 people", and the team's "Leader", not "Leading"; one's own place reads "You".
+    await line.getByTestId("team-answer-count").filter({ hasText: "2 of 3 people" }).waitFor();
+    const led = await page.locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` }).locator("[data-lineup-part=LEAD]").innerText();
+    if (led !== "Leader Event teams leader") throw new Error(`the leader shown as: ${led}`);
+    const drums = await page.locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` }).locator("[data-lineup-part=DRUMS]").innerText();
+    if (drums !== "Drums You") throw new Error(`one's own place shown as: ${drums}`);
     const seen = await dateOf(drummer);
     check("on the drums, the piano kept as a wish", seen.lineup.some((one) => one.mine && one.partKey === "DRUMS") && seen.myAnswer.wishes.join() === "PIANO", JSON.stringify(seen));
   });

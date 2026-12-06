@@ -38,8 +38,10 @@ try {
     await page.goto(`${WEB}/teams/${team.id}`);
     await row().getByText('"Flu, sorry"').waitFor();
     await row().getByRole("button", { name: "Take Drums from Swap web alex" }).click();
-    await row().getByText("You're on Drums").waitFor();
-    await row().locator('[data-lineup-part="DRUMS"]').getByText("Swap web bea").waitFor();
+    // Taking it answers for the team: its line says Drums, and the line-up has them, Alex off it.
+    await row().getByTestId("team-answer-summary").filter({ hasText: "Drums" }).waitFor();
+    await row().locator('[data-lineup-part="DRUMS"]').filter({ hasText: "You" }).waitFor();
+    await row().getByText("Swap web alex").waitFor({ state: "detached" });
   });
 } finally {
   await browser.close();

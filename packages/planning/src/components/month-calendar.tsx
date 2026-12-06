@@ -382,9 +382,10 @@ export function MyMonthCalendar({ month, onMonth }: { month: string; onMonth: (m
         {groups === null ? null : onDay.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("monthCalendar.nothing")}</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-lg border px-3 py-3">
+          // Its own container: the rows lay out for the panel's width, not the page's.
+          <ul className="@container flex flex-col divide-y rounded-lg border px-3 py-3">
             {onDay.map((group) => (
-              <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} />
+              <EventDateRow key={eventDatesKey(group)} dates={group} partLabel={partLabel} act={act} withDay={false} />
             ))}
           </ul>
         )}
