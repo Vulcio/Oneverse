@@ -2559,8 +2559,6 @@ export interface RehearsalOnDate {
   locationId: string | null;
   note: string | null;
   cancelled: boolean;
-  /** The set's songs to work on, in the set's order. */
-  songs: { itemId: string; title: string }[];
   /** One's reply: true coming, false can't come, null none yet. */
   myReply: boolean | null;
   /** Who replied, by name. */
@@ -2568,7 +2566,7 @@ export interface RehearsalOnDate {
   notComing: string[];
 }
 
-/** An event date's rehearsals (issue #635): who plans them, who's invited, and the date's set to pick songs from. */
+/** An event date's rehearsals (issue #635): who plans them and who's invited. */
 export interface DateRehearsals {
   teamId: string;
   teamName: string;
@@ -2585,8 +2583,6 @@ export interface DateRehearsals {
   invitedCount: number;
   noReply: string[];
   setlistId: string | null;
-  /** The date's set, to pick songs to work on (for planners). */
-  setSongs: { itemId: string; title: string }[];
   /** The usual rehearsal's timing, to start a new one from. */
   usual: { daysBefore: number; startTime: string; durationMinutes: number } | null;
   rehearsals: RehearsalOnDate[];

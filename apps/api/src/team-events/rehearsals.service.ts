@@ -81,10 +81,6 @@ export class RehearsalsService {
     );
     const replies = await this.prisma.client.rehearsalReply.findMany({ where: { eventId: { in: rehearsals.map((one) => one.id) }, forDate: day(date) }, include: { user: { select: { displayName: true } } }, orderBy: { updatedAt: "asc" } });
     const setlistId = parent.dates.find((row) => dateText(row.date) === date)?.setlist?.id ?? null;
-    const items = setlistId
-      ? await this.prisma.client.setlistItem.findMany({ where: { setlistId, kind: "SONG", songVersionId: { not: null } }, orderBy: { position: "asc" }, select: { id: true, songVersion: { select: { title: true } } } })
-      : [];
-    const setSongs = items.map((item) => ({ itemId: item.id, title: item.songVersion?.title ?? "" }));
     const names = new Map((await this.prisma.client.user.findMany({ where: { id: { in: invited } }, select: { id: true, displayName: true } })).map((one) => [one.id, one.displayName]));
     const replied = new Set<string>();
     const shown: RehearsalOnDate[] = dates
@@ -103,7 +99,6 @@ export class RehearsalsService {
           locationId: rehearsal.locationId,
           note: rehearsal.note,
           cancelled: one.cancelled,
-          songs: setSongs.filter((song) => rehearsal.rehearsalSongs.includes(song.itemId)),
           myReply: theirs.find((reply) => reply.userId === userId)?.coming ?? null,
           coming: theirs.filter((reply) => reply.coming).map((reply) => reply.user.displayName),
           notComing: theirs.filter((reply) => !reply.coming).map((reply) => reply.user.displayName),
@@ -123,13 +118,12 @@ export class RehearsalsService {
       invitedCount: invited.length,
       noReply: invited.filter((id) => !replied.has(id)).map((id) => names.get(id) ?? "").filter(Boolean),
       setlistId,
-      setSongs: canPlan ? setSongs : [],
       usual: usual ? { daysBefore: usual.daysBefore ?? 0, startTime: usual.startTime, durationMinutes: usual.durationMinutes } : null,
       rehearsals: shown,
     };
   }
 
-  /** A planner's change, checked: the date not over, the day before it by up to two weeks, the songs the set's. */
+  /** A planner's change, checked: the date not over, the day before it by up to two weeks. */
   private async planning(user: AuthenticatedUser, teamId: string, eventId: string, date: string) {
     const found = await this.parentDate(eventId, date, teamId);
     if (found.cancelled) throw new BadRequestException(["That date is cancelled"]);
@@ -141,16 +135,6 @@ export class RehearsalsService {
   private checkDay(parent: Parent, date: string, on: string) {
     if (on > date || on < addDays(date, -REHEARSAL_DAYS_BEFORE_MAX)) throw new BadRequestException([`date must be the event's date or up to ${REHEARSAL_DAYS_BEFORE_MAX} days before`]);
     if (on < localDate(new Date(), parent.timeZone)) throw new BadRequestException(["date must not be over"]);
-  }
-
-  private async checkSongs(parent: Parent, date: string, songs: string[] | undefined): Promise<string[] | undefined> {
-    if (!songs) return undefined;
-    const setlistId = parent.dates.find((row) => dateText(row.date) === date)?.setlist?.id;
-    const items = setlistId ? await this.prisma.client.setlistItem.findMany({ where: { setlistId, id: { in: songs } }, select: { id: true } }) : [];
-    const known = new Set(items.map((item) => item.id));
-    const strangers = songs.filter((id) => !known.has(id));
-    if (strangers.length > 0) throw new BadRequestException(["songs must be items of the date's set"]);
-    return [...new Set(songs)];
   }
 
   async plan(user: AuthenticatedUser, teamId: string, eventId: string, date: string, dto: PlanRehearsalDto): Promise<DateRehearsals> {
@@ -171,7 +155,6 @@ export class RehearsalsService {
         note: dto.note || null,
         rehearsalForId: parent.id,
         rehearsalForDate: day(date),
-        rehearsalSongs: (await this.checkSongs(parent, date, dto.songs)) ?? [],
         leaders: 0,
         withSet: false,
         createdByUserId: user.id,
@@ -199,7 +182,6 @@ export class RehearsalsService {
       place: place || null,
       locationId: dto.locationId === undefined ? rehearsal.locationId : (location?.id ?? null),
       note: dto.note === undefined ? rehearsal.note : dto.note || null,
-      rehearsalSongs: (await this.checkSongs(parent, date, dto.songs)) ?? rehearsal.rehearsalSongs,
     };
     const moved = on !== was.date || data.startTime !== was.startTime;
     const changed = moved || data.place !== rehearsal.place || data.durationMinutes !== rehearsal.durationMinutes;

@@ -1,6 +1,6 @@
 // Rehearsals planned date by date (issue #635): a team's choice, off by
 // default. The date's leaders and the team's admins plan, change and cancel a
-// date's rehearsals, with songs of its set to work on; the people on its
+// date's rehearsals, where (a venue or a place) and a note; the people on its
 // line-up are told and say whether they come. The usual rehearsal (#235) is a
 // date's starting point: changed for one date, it becomes that date's own.
 // Off, a team's rehearsals are kept but not shown.
@@ -35,23 +35,18 @@ check("a member can't turn rehearsals on", r.status === 403, String(r.status));
 r = await call(admin, "PUT", `/teams/${team.id}/calendar-settings`, { rehearsals: true });
 check("an admin turns them on, the other settings kept", r.status === 200 && r.body.rehearsals === true && r.body.setsAheadWeeks === 4, JSON.stringify(r.body));
 
-// --- the date's people: a leader and a drummer on its line-up, with a set of two songs
+// --- the date's people: a leader and a drummer on its line-up; the team's hall
 r = await call(leader, "POST", "/users/me/open-places", { teamId: team.id, eventId: event.id, date, part: "LEAD" });
 check("a member leads the date", r.body?.partKey === "LEAD", JSON.stringify(r.body));
 r = await call(admin, "POST", `${dates}/lineup`, { userId: drummer.id, part: "DRUMS" });
 check("the admin puts the drummer on the drums", r.body?.partKey === "DRUMS", JSON.stringify(r.body));
 const setlistId = (await call(admin, "POST", `${dates}/set`)).body.setlistId;
-const songA = await api(admin, "POST", "/song-versions", { title: `Rehearsed A ${stamp}`, language: "en", artists: ["Band"], teamId: team.id });
-const songB = await api(admin, "POST", "/song-versions", { title: `Rehearsed B ${stamp}`, language: "en", artists: ["Band"], teamId: team.id });
-await call(admin, "POST", `/setlists/${setlistId}/items`, { songVersionId: songA.id });
-await call(admin, "POST", `/setlists/${setlistId}/items`, { songVersionId: songB.id });
-const items = (await call(admin, "GET", `/setlists/${setlistId}`)).body.items;
-const itemB = items.find((item) => item.songVersionId === songB.id)?.id ?? items[1]?.id;
+const hall = await api(admin, "POST", "/locations", { name: "Church hall", timeZone: "UTC", teamId: team.id });
 
 r = await call(leader, "GET", view);
-check("the date's leader plans its rehearsals, and picks from its set", r.status === 200 && r.body.canPlan === true && r.body.rehearsals.length === 0 && r.body.setSongs.length === 2, JSON.stringify(r.body));
+check("the date's leader plans its rehearsals", r.status === 200 && r.body.canPlan === true && r.body.rehearsals.length === 0, JSON.stringify(r.body));
 r = await call(member, "GET", view);
-check("a member not on the line-up sees them, doesn't plan or reply", r.status === 200 && r.body.canPlan === false && r.body.invited === false && r.body.setSongs.length === 0, JSON.stringify(r.body));
+check("a member not on the line-up sees them, doesn't plan or reply", r.status === 200 && r.body.canPlan === false && r.body.invited === false, JSON.stringify(r.body));
 r = await call(outsider, "GET", view);
 check("someone outside the team doesn't see them", r.status === 404, String(r.status));
 
@@ -60,13 +55,13 @@ r = await call(member, "POST", `${dates}/rehearsals`, { date: plus(8), startTime
 check("a member who doesn't lead the date can't plan one", r.status === 403, String(r.status));
 r = await call(leader, "POST", `${dates}/rehearsals`, { date: plus(11), startTime: "19:30" });
 check("a rehearsal after the date: refused", r.status === 400, JSON.stringify(r.body));
-r = await call(leader, "POST", `${dates}/rehearsals`, { date: plus(8), startTime: "19:30", songs: ["nope"] });
-check("songs not in the date's set: refused", r.status === 400, JSON.stringify(r.body));
-r = await call(leader, "POST", `${dates}/rehearsals`, { date: plus(8), startTime: "19:30", place: "Hall B", note: "New song first", songs: [itemB] });
+r = await call(leader, "POST", `${dates}/rehearsals`, { date: plus(8), startTime: "19:30", locationId: "nope" });
+check("a venue that isn't the team's: refused", r.status === 400 || r.status === 404, JSON.stringify(r.body));
+r = await call(leader, "POST", `${dates}/rehearsals`, { date: plus(8), startTime: "19:30", locationId: hall.id, note: "New song first" });
 const planned = r.body?.rehearsals?.[0];
 check(
-  "the leader plans one: day, time, place, note and the song to work on",
-  r.status === 201 && r.body.rehearsals.length === 1 && planned.date === plus(8) && planned.startTime === "19:30" && planned.place === "Hall B" && planned.note === "New song first" && planned.songs.map((song) => song.title).join() === `Rehearsed B ${stamp}` && planned.usual === false,
+  "the leader plans one: day, time, the team's hall and a note",
+  r.status === 201 && r.body.rehearsals.length === 1 && planned.date === plus(8) && planned.startTime === "19:30" && planned.locationId === hall.id && planned.place === "Church hall" && planned.note === "New song first" && planned.usual === false,
   JSON.stringify(r.body),
 );
 check("the drummer on the line-up is told", (await notes(drummer, "REHEARSAL_PLANNED")).length === 1);
@@ -98,8 +93,8 @@ r = await call(admin, "GET", `${dates}/answers`);
 check("replying doesn't change the line-up or the answers", r.status === 200 && JSON.stringify((await call(admin, "GET", `/teams/${team.id}/event-dates?from=${date}&to=${date}`)).body).includes(drummer.id));
 
 // --- changed: those who can't come aren't told
-r = await call(leader, "PATCH", `${dates}/rehearsals/${planned.id}`, { startTime: "20:00", place: "" });
-check("the leader moves it to 20:00, no place", r.status === 200 && r.body.rehearsals[0].startTime === "20:00" && r.body.rehearsals[0].place === null, JSON.stringify(r.body));
+r = await call(leader, "PATCH", `${dates}/rehearsals/${planned.id}`, { startTime: "20:00", locationId: null, place: "Chapel" });
+check("the leader moves it to 20:00, in the chapel", r.status === 200 && r.body.rehearsals[0].startTime === "20:00" && r.body.rehearsals[0].place === "Chapel" && r.body.rehearsals[0].locationId === null, JSON.stringify(r.body));
 check("…its replies start over, as its time changed", r.body.rehearsals[0].coming.length === 0 && r.body.rehearsals[0].notComing.length === 0, JSON.stringify(r.body.rehearsals[0]));
 check("the drummer is told it changed", (await notes(drummer, "REHEARSAL_CHANGED")).length === 1);
 r = await call(leader, "PATCH", `${dates}/rehearsals/${planned.id}`, { note: "Bring a capo" });
@@ -116,9 +111,9 @@ r = await call(leader, "GET", view);
 const fromUsual = r.body.rehearsals[0];
 check("the date has the usual rehearsal, three days before", r.body.rehearsals.length === 1 && fromUsual.usual === true && fromUsual.date === plus(7) && r.body.usual?.daysBefore === 3, JSON.stringify(r.body));
 await call(drummer, "PUT", `${dates}/rehearsals/${usual.id}/reply`, { coming: true });
-r = await call(leader, "PATCH", `${dates}/rehearsals/${usual.id}`, { songs: [itemB] });
+r = await call(leader, "PATCH", `${dates}/rehearsals/${usual.id}`, { note: "Bring a capo" });
 const own = r.body?.rehearsals?.[0];
-check("changed for this date: it becomes the date's own, same day and time", r.status === 200 && r.body.rehearsals.length === 1 && own.usual === false && own.date === plus(7) && own.startTime === "19:00" && own.songs.length === 1, JSON.stringify(r.body));
+check("changed for this date: it becomes the date's own, same day and time", r.status === 200 && r.body.rehearsals.length === 1 && own.usual === false && own.date === plus(7) && own.startTime === "19:00" && own.note === "Bring a capo", JSON.stringify(r.body));
 check("…the drummer's reply stays with it", own.coming.length === 1, JSON.stringify(own));
 const next = plus(17);
 r = await call(leader, "GET", `/users/me/event-dates/${event.id}/${next}/rehearsals`);

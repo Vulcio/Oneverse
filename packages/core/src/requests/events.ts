@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, REHEARSAL_SONGS_LIMIT, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
+import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
 import { EVENT_DURATION_DAYS_MAX } from "../calendar/registration.js";
 import { clearableText, optional, requiredText } from "./fields.js";
 import { EventResourcesSchema } from "./locations.js";
@@ -228,13 +228,10 @@ export const UpdateTeamCalendarSchema = z.strictObject({
 });
 export type UpdateTeamCalendarRequest = z.input<typeof UpdateTeamCalendarSchema>;
 
-/** The songs of a date's set to work on at a rehearsal (issue #635), by the set's item IDs. */
-const rehearsalSongs = z.array(z.string().trim().min(1).max(64)).max(REHEARSAL_SONGS_LIMIT).describe("The set's items to work on, by ID (issue #635)");
-
 /**
  * A rehearsal for one event date (issue #635), planned by the date's leaders
  * or the team's admins: its day (before the date, up to two weeks), time,
- * place and what to work on.
+ * where (a venue of the team's or its organisation's, or a place) and a note.
  */
 export const PlanRehearsalSchema = z.strictObject({
   date: date("date").describe("Its day, YYYY-MM-DD: the event's date or up to 14 days before"),
@@ -243,7 +240,6 @@ export const PlanRehearsalSchema = z.strictObject({
   place: optional(z.string().trim().max(200)),
   locationId: optional(z.string().trim().min(1).max(64)).describe("One of the team's or its organisation's locations; `place` is filled from it when left out"),
   note: optional(z.string().trim().max(1000)),
-  songs: optional(rehearsalSongs),
 });
 export type PlanRehearsalRequest = z.input<typeof PlanRehearsalSchema>;
 
@@ -255,7 +251,6 @@ export const UpdateRehearsalSchema = z.strictObject({
   place: clearableText(200),
   locationId: z.string().trim().min(1).max(64).nullable().optional().describe("null: no location"),
   note: clearableText(1000),
-  songs: rehearsalSongs.optional(),
 });
 export type UpdateRehearsalRequest = z.input<typeof UpdateRehearsalSchema>;
 

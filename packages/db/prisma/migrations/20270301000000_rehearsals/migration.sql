@@ -4,8 +4,7 @@
 ALTER TABLE "Team" ADD COLUMN     "rehearsals" BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE "TeamEvent" ADD COLUMN     "rehearsalForDate" DATE,
-ADD COLUMN     "rehearsalSongs" TEXT[] DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "TeamEvent" ADD COLUMN     "rehearsalForDate" DATE;
 
 -- AlterTable
 ALTER TABLE "TeamEventDate" ADD COLUMN     "replaced" BOOLEAN NOT NULL DEFAULT false;

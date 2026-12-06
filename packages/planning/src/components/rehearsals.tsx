@@ -1,5 +1,5 @@
 import { addDays, ApiError, type DateRehearsals, type RehearsalOnDate } from "@oneverse/core";
-import { Check, Clock, MapPin, Music, Pencil, Plus, X } from "lucide-react";
+import { Check, Clock, MapPin, Pencil, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -13,10 +13,11 @@ import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 import { usePlanning } from "../host";
+import { LocationField, useLocations } from "./locations";
 
 /**
  * An event date's rehearsals (issue #635), on its page and its set's: each
- * one's day, time, place and songs to work on; Coming / Can't come for those
+ * one's day, time, place and note; Coming / Can't come for those
  * on the line-up, and who replied; Plan, Change and Cancel for the date's
  * leaders and the team's admins. Nothing for a team that doesn't rehearse.
  */
@@ -150,19 +151,6 @@ function RehearsalsBlock({ data, showTeam, onChanged }: { data: DateRehearsals; 
                   ) : null}
                 </div>
                 {rehearsal.note ? <p className="text-sm whitespace-pre-line" data-testid="rehearsal-note">{rehearsal.note}</p> : null}
-                {rehearsal.songs.length > 0 ? (
-                  <div className="flex flex-col gap-1" data-testid="rehearsal-songs">
-                    <span className="text-xs font-medium text-muted-foreground">{t("rehearsals.songs")}</span>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {rehearsal.songs.map((song) => (
-                        <li key={song.itemId} className="flex items-center gap-1 rounded-md border px-2 py-0.5 text-sm">
-                          <Music className="size-3.5 text-muted-foreground" aria-hidden />
-                          {song.title}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
                 {!rehearsal.cancelled && data.invited ? (
                   <div className="flex flex-wrap items-center gap-2" data-testid="rehearsal-reply">
                     <span className="text-sm text-muted-foreground">{t("rehearsals.yourReply")}</span>
@@ -238,18 +226,20 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
   const [minutes, setMinutes] = useState(String(rehearsal?.durationMinutes ?? data.usual?.durationMinutes ?? 90));
   const [place, setPlace] = useState(rehearsal?.place ?? "");
   const [note, setNote] = useState(rehearsal?.note ?? "");
-  const [songs, setSongs] = useState<string[]>(rehearsal?.songs.map((song) => song.itemId) ?? []);
+  const [locationId, setLocationId] = useState(rehearsal?.locationId ?? "");
+  // The team's venues and its organisation's (issue #320).
+  const locations = useLocations({ teamId: data.teamId });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const body = { date: day, startTime: start, durationMinutes: Number(minutes), note: note.trim(), songs };
+      const body = { date: day, startTime: start, durationMinutes: Number(minutes), note: note.trim() };
       onSaved(
         rehearsal
-          ? await api.updateRehearsal(data.teamId, data.eventId, data.date, rehearsal.id, { ...body, place: place.trim() })
-          : await api.planRehearsal(data.teamId, data.eventId, data.date, { ...body, ...(place.trim() && { place: place.trim() }) }),
+          ? await api.updateRehearsal(data.teamId, data.eventId, data.date, rehearsal.id, { ...body, place: place.trim(), locationId: locationId || null })
+          : await api.planRehearsal(data.teamId, data.eventId, data.date, { ...body, ...(place.trim() && { place: place.trim() }), ...(locationId && { locationId }) }),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -289,32 +279,20 @@ function RehearsalDialog({ data, rehearsal, when, onClose, onSaved }: { data: Da
               <Input id="rehearsal-minutes" type="number" min={15} max={720} step={15} className="w-20" value={minutes} required onChange={(e) => setMinutes(e.target.value)} data-testid="rehearsal-minutes" />
             </div>
           </div>
+          <LocationField
+            id="rehearsal-location"
+            locations={locations}
+            value={locationId}
+            place={place}
+            onChange={(change) => {
+              setLocationId(change.locationId);
+              if (change.place !== undefined) setPlace(change.place);
+            }}
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="rehearsal-place">{t("rehearsals.place")}</Label>
             <Input id="rehearsal-place" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} data-testid="rehearsal-place-input" />
           </div>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">{t("rehearsals.pickSongs")}</legend>
-            {data.setSongs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("rehearsals.noSongs")}</p>
-            ) : (
-              <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto" data-testid="rehearsal-song-choices">
-                {data.setSongs.map((song) => (
-                  <li key={song.itemId}>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
-                        checked={songs.includes(song.itemId)}
-                        onChange={(e) => setSongs((all) => (e.target.checked ? data.setSongs.map((one) => one.itemId).filter((id) => id === song.itemId || all.includes(id)) : all.filter((id) => id !== song.itemId)))}
-                      />
-                      {song.title}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </fieldset>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="rehearsal-note">{t("rehearsals.note")}</Label>
             <Textarea id="rehearsal-note" value={note} maxLength={1000} rows={2} placeholder={t("rehearsals.notePlaceholder")} onChange={(e) => setNote(e.target.value)} data-testid="rehearsal-note-input" />

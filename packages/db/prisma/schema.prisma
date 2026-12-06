@@ -1617,8 +1617,6 @@ model TeamEvent {
   // and `startTime`; daysBefore is then null. Without it, a rehearsal is the team's usual one
   // for every date of its event.
   rehearsalForDate          DateTime? @db.Date
-  // The songs of the date's set to work on (issue #635): its items' IDs, in the set's order.
-  rehearsalSongs            String[]  @default([])
   // A group's part of an organisation's event (issue #241): its timing is
   // that event's, set there; the group's admins only choose its parts.
   organizationEventId       String?
