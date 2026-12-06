@@ -151,30 +151,6 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
-/**
- * Someone signed up with an address that already has an account (issue #640). The sign-up's answer
- * doesn't say so (it would tell anyone which emails have accounts), so this email does, to the owner.
- * `methods` are the ways they signed in before, worded for the email ("your password", "Google").
- */
-export async function sendExistingAccountEmail(to: string, url: string, methods: string[]): Promise<void> {
-  const before = methods.length ? `You signed in before with ${listed(methods)}.` : "";
-  await sendEmail({
-    to,
-    subject: "You already have a Oneverse account",
-    text: `Someone, probably you, tried to create a Oneverse account with this address. You already have one, so no new account was made. Sign in instead:\n\n${url}\n\n${before ? `${before} ` : ""}Forgot your password? Choose "Forgot password?" on the sign-in page.\n\nIf it wasn't you, you can ignore this email.`,
-    html: `
-      <p>Someone, probably you, tried to create a Oneverse account with this address. You already have one, so no new account was made.</p>
-      <p><a href="${url}">Sign in</a></p>
-      <p>${before ? `${escapeHtml(before)} ` : ""}Forgot your password? Choose "Forgot password?" on the sign-in page.</p>
-      <p style="color:#666;font-size:13px">If it wasn't you, you can ignore this email.</p>
-    `,
-  });
-}
-
-function listed(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
-}
-
 export async function sendPasswordResetEmail(to: string, url: string): Promise<void> {
   await sendEmail({
     to,

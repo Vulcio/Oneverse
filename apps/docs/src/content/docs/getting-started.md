@@ -11,7 +11,7 @@ description: Create your account, sign in, and find your way around Songverse.
 
 If your Songverse offers it, you can also use **Continue with Google** instead of a password.
 
-Already have an account with that email? No second one is made: the email you get says so, with a link to sign in (back to the invitation you opened, if you came from one). **Continue with Google** with the same address signs you in to that account too, with its name and songs.
+Already have an account with that email? **Sign up** says so: choose **Sign in instead** (your email is filled in), or **Forgot password?** if you don't remember it. **Continue with Google** with the same address signs you in to that account too, with its name and songs.
 
 Some servers only let invited people sign up: **Sign up** then says so. Open the invitation link you were sent (it fills in your email), or a team's invite link or a set's share link someone gave you, and create your account from there.
 

@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { jwt } from "better-auth/plugins/jwt";
 import { customSession } from "better-auth/plugins/custom-session";
@@ -15,7 +15,6 @@ import { capabilitiesOf } from "../roles/capabilities.js";
 import { CLIENT_ADDRESS_HEADER, authRateLimitStorage } from "./auth-rate-limit.js";
 import { markInvitationAccepted, passFromCookies, signupAllowed } from "../invitations/signup-gate.js";
 import { takeSignupDraft } from "../organizations/organization-signup.js";
-import { existingAccountSignUp } from "./existing-account.js";
 import {
   sendChangeEmailConfirmation,
   sendNewEmailVerification,
@@ -93,12 +92,6 @@ function buildAuth(settings: EffectiveAuthSettings) {
       sendResetPassword: async ({ user, url }) => {
         await sendPasswordResetEmail(user.email, url);
       },
-      // Sign-up with an address that has an account answers like a new one
-      // (so emails can't be probed); its owner is emailed to sign in instead
-      // (issue #640), rather than waiting for a verification that never comes.
-      onExistingUserSignUp: async ({ user }, request) => {
-        await existingAccountSignUp(user, request, webOriginList, signInPage);
-      },
     },
     emailVerification: {
       sendVerificationEmail: async ({ user, url }) => {
@@ -123,6 +116,21 @@ function buildAuth(settings: EffectiveAuthSettings) {
       settings.googleClientId && settings.googleClientSecret
         ? { google: { clientId: settings.googleClientId, clientSecret: settings.googleClientSecret } }
         : undefined,
+    // Sign-up with an address that has an account says so (issue #640): BetterAuth's own answer is a
+    // new account's, so nobody could probe which emails have one, and the person waited for a
+    // verification email that never came. Telling them is the admin's choice; sign-up's rate limit
+    // below (5 in 10 minutes) keeps probing slow. Any letter case: older rows may have capitals.
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-up/email") return;
+        const email = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (typeof email !== "string" || !email.trim()) return;
+        const existing = await prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } }, select: { id: true } });
+        if (existing) {
+          throw APIError.from("UNPROCESSABLE_ENTITY", { message: "This email already has an account. Sign in with it instead.", code: "ACCOUNT_EXISTS" });
+        }
+      }),
+    },
     // Keeps the low-volume Resend free tier from being exhausted by a script
     // hammering the endpoints that actually send email (or repeatedly
     // re-registering accounts).

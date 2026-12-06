@@ -112,11 +112,15 @@ export function AuthCard({ redirectTo = "/", hasGoogleAuth, signupInviteOnly = f
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  // Signing up with an email that has an account (issue #640): offered to sign in with it instead.
+  const [existingEmail, setExistingEmail] = useState<string | null>(null);
+  const [signInEmail, setSignInEmail] = useState<string | undefined>(undefined);
 
   function resetMessages() {
     setError(null);
     setInfo(null);
     setUnverifiedEmail(null);
+    setExistingEmail(null);
   }
 
   async function submit(mode: "signin" | "signup", formEl: HTMLFormElement) {
@@ -141,6 +145,7 @@ export function AuthCard({ redirectTo = "/", hasGoogleAuth, signupInviteOnly = f
         setError(t("auth.verifyFirst"));
         return;
       }
+      if (mode === "signup" && result.error.code === "ACCOUNT_EXISTS") setExistingEmail(email);
       setError(errorText(result.error, t("auth.somethingWentWrong")));
       return;
     }
@@ -292,7 +297,7 @@ export function AuthCard({ redirectTo = "/", hasGoogleAuth, signupInviteOnly = f
             >
               <div className="flex flex-col gap-2">
                 <Label htmlFor="signin-email">{t("auth.email")}</Label>
-                <Input id="signin-email" name="email" type="email" required autoComplete="email" />
+                <Input key={signInEmail} id="signin-email" name="email" type="email" required autoComplete="email" defaultValue={signInEmail} />
               </div>
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -369,6 +374,19 @@ export function AuthCard({ redirectTo = "/", hasGoogleAuth, signupInviteOnly = f
                 </p>
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {existingEmail && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSignInEmail(existingEmail);
+                    resetMessages();
+                    setTab("signin");
+                  }}
+                >
+                  {t("auth.signInInstead")}
+                </Button>
+              )}
               <Button type="submit" disabled={loading}>
                 {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
               </Button>

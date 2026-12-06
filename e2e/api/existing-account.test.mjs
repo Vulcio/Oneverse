@@ -1,11 +1,10 @@
-// Signing up with an email that already has an account (issue #640). The answer is the same as for a
-// new account, so nobody can find out which emails have one, but its owner is emailed to sign in
-// instead, back where they were (an invitation's page) - before, nothing came and they waited for a
-// verification email. An address stored in another letter case gets no second account, and Admin >
-// Users says how each person signs in (Google with their address joins their account).
-import { API, ORIGIN, WEB, call, check, finish, logOffset, sql, stamp, user, waitForLog } from "../lib/harness.mjs";
+// Signing up with an email that already has an account (issue #640). BetterAuth answered it like a
+// new account and sent nothing, so the person waited for a verification email that never came: now
+// sign-up says the email has an account (any letter case), and Admin > Users says how each person
+// signs in (Google with their address joins their account).
+import { readFileSync } from "node:fs";
+import { API, LOG, ORIGIN, WEB, call, check, finish, logOffset, sql, stamp, user } from "../lib/harness.mjs";
 
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 async function signUp(email, callbackURL) {
   const res = await fetch(`${API}/api/auth/sign-up/email`, {
     method: "POST",
@@ -20,28 +19,22 @@ const admin = await user("Admin");
 sql(`update "User" set "isGlobalAdmin" = true where id = '${admin.id}'`);
 const existing = await user("Existing");
 
-// Again with their address, from a team's invite link: answered like a new account, nothing made.
-const joinPage = `${WEB}/join/e2e-${stamp}`;
+// Again with their address, from a team's invite link: told it has an account, nothing made, nothing sent.
 let offset = logOffset();
-let r = await signUp(existing.email, joinPage);
-check("signing up again answers like a new account", r.status === 200 && r.body.token === null, JSON.stringify(r));
+let r = await signUp(existing.email, `${WEB}/join/e2e-${stamp}`);
+check("signing up again says the email has an account", r.status === 422 && r.body.code === "ACCOUNT_EXISTS", JSON.stringify(r));
 check("and makes no second account", accounts(existing.email) === "1", accounts(existing.email));
-const [mail] = await waitForLog(offset, new RegExp(`To: ${escape(existing.email)}\\nSubject: You already have a Oneverse account\\n\\n[^]*?If it wasn't you`));
-check("the owner is emailed to sign in instead", mail.includes(joinPage), mail);
-check("with how they signed in before", mail.includes("You signed in before with your password."), mail);
-
-// Without where they were: the sign-in page.
-offset = logOffset();
-await signUp(existing.email);
-const [plain] = await waitForLog(offset, new RegExp(`To: ${escape(existing.email)}\\nSubject: You already have a Oneverse account\\n\\n[^\\n]*\\n\\n\\S+`));
-check("or to the sign-in page", /\/sign-in$/.test(plain.split("\n").at(-1)), plain);
+await new Promise((resolve) => setTimeout(resolve, 1000));
+check("and sends no verification email", !readFileSync(LOG, "utf8").slice(offset).includes(`To: ${existing.email}`), "");
+r = await signUp(existing.email.toUpperCase());
+check("in any letter case", r.status === 422 && r.body.code === "ACCOUNT_EXISTS", JSON.stringify(r));
 
 // An older account stored in another letter case gets no second one (BetterAuth looks it up in lower case).
 const older = await user("Older");
 const mixed = older.email.replace(/^e2e/, "E2E").replace(/@example\.com$/, "@Example.com");
 sql(`update "User" set email = '${mixed}' where id = '${older.id}'`);
 r = await signUp(older.email);
-check("an address in another letter case is refused", r.status === 422 && r.body.code === "ACCOUNT_EXISTS", JSON.stringify(r));
+check("an address stored in another letter case is found", r.status === 422 && r.body.code === "ACCOUNT_EXISTS", JSON.stringify(r));
 check("and has one account still", accounts(older.email) === "1", accounts(older.email));
 
 // Admin > Users says how each person signs in.
