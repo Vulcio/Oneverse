@@ -20,7 +20,9 @@ async function signUpVerified(tag, name) {
   await fetch(link, { redirect: "manual" });
   const id = sql(`select id from "User" where email='${email}'`);
   // A returning user's: "What do you play or do?" (issue #109) would cover the pages tested.
-  sql(`update "User" set "profilePromptSkippedAt" = now() where id = '${id}'`);
+  // Their own Songverse on, as user() does: with an organisation on the server (an earlier
+  // suite's), someone signed up in no team has none (issue #622).
+  sql(`update "User" set "profilePromptSkippedAt" = now(), "personalSongverse" = true where id = '${id}'`);
   return { email, name, id };
 }
 
