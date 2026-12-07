@@ -26,8 +26,9 @@ _Avoid_: personal account, Songverse licence
 The planning app: calendars, events, line-ups and organisations' groups, on its own at plan.oneverse.top.
 _Avoid_: Planiverse (its name until 2026-11-20)
 
-**Slideverse**:
-The presentation app, planned: slide decks shown on the same screens and in the same live sessions as songs.
+**Oneverse Slides**:
+The presentation app, at slides.oneverse.top (issue #646): decks of slides made there or imported, shown on the same screens and in the same live sessions as songs.
+_Avoid_: Slideverse (its working name until 2026-12-07)
 
 **Oneverse Screen**:
 The native display app for TVs (Android TV first) that opens the screen page or shows an NDI source.
@@ -259,6 +260,14 @@ A team's or organisation's logos, colours, fonts and links, for templates and wi
 
 **Layer**:
 One level of what a screen shows (background, words, widgets, messages), that can be hidden or cleared on its own.
+
+**Deck**:
+An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`).
+_Avoid_: presentation (in English UI and code; "présentation" in French), slideshow
+
+**Slide** (of a deck):
+One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
+_Avoid_: page (except for a PDF's, before it becomes a slide)
 
 **Operator**:
 Whoever is in charge of a live session's screens, from the operator console or Live; there is always one, and they can take the screens over at any moment.

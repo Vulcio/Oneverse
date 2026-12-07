@@ -72,6 +72,7 @@ export default defineConfig({
             { slug: "own-storage" },
             { slug: "sonic" },
             { slug: "plan" },
+            { slug: "slides" },
             { slug: "people" },
             { slug: "offline" },
           ],
