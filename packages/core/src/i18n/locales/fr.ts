@@ -2634,7 +2634,7 @@ const fr: typeof en = {
       SERIES_REQUESTED: { title: "{{by}} demande une série : {{series}}", body: "Pour {{event}} le {{date}} - créez-la ou refusez-la dans Séries" },
       SERIES_ACCEPTED: { title: "{{series}} est créée", body: "{{event}} le {{date}} en fait partie" },
       SERIES_DECLINED: { title: "{{series}} n'est pas créée", body: "Refusée par {{by}}" },
-      CONNECTION_REQUESTED: { title: "{{by}} demande à se connecter avec vous", body: "Connectés, vous pourrez partager des chants" },
+      CONNECTION_REQUESTED: { title: "{{by}} demande à se connecter avec vous", body: "Acceptez pour partager des chants entre vous" },
       CONNECTION_ACCEPTED: { title: "{{by}} a accepté votre demande de connexion", body: "Vous pouvez maintenant partager des chants" },
       SONG_SHARED: { title: "{{by}} a partagé {{song}} avec vous", body: "{{access}}" },
       SONGBOOK_SHARED: { title: "{{by}} a partagé le recueil {{songbook}} avec vous", body: "{{access}}" },

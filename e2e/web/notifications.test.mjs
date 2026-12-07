@@ -78,9 +78,17 @@ try {
     const all = page.getByTestId("notifications-page");
     await all.getByRole("heading", { name: "Notifications" }).waitFor();
     await all.locator('[data-notification="EVENT_DATE_CHANGED"]').waitFor();
-    // Answered already: the page says so rather than answering again.
-    await all.locator('[data-notification="CONNECTION_REQUESTED"]').getByTestId("connection-decline").click();
-    await all.getByText("Already answered").waitFor();
+    // Answered already, in the bell: the page shows it answered, with nothing left to press (issue #657).
+    const answered = all.locator('[data-notification="CONNECTION_REQUESTED"]');
+    await answered.getByTestId("connection-answered").getByText("Accepted: you're connected").waitFor();
+    if (await answered.getByTestId("connection-decline").count()) throw new Error("an answered request still offers Decline");
+    // So does the bell, opened again on a reload (another device's, as far as it knows).
+    await page.reload();
+    await page.getByTestId("notification-bell").click();
+    const inBell = page.getByTestId("notification-list").locator('[data-notification="CONNECTION_REQUESTED"]');
+    await inBell.getByTestId("connection-answered").getByText("Accepted: you're connected").waitFor();
+    if (await inBell.getByTestId("connection-accept").count()) throw new Error("the bell still offers Accept");
+    await page.keyboard.press("Escape");
   });
 
   await step("Settings > Notifications: sections by email, off on this server until an admin turns it on (issue #540)", async () => {

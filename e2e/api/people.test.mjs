@@ -22,10 +22,15 @@ check("both are waiting", list.outgoing.map((o) => o.email).sort().join() === [b
 list = await api(bob, "GET", "/people");
 const fromAlice = list.incoming.find((i) => i.from.id === alice.id);
 check("Bob sees Alice's request", !!fromAlice && fromAlice.from.displayName === "Alice");
+const requestTo = async (who, id) => (await api(who, "GET", "/users/me/notifications")).items.find((n) => n.kind === "CONNECTION_REQUESTED" && n.data.connectionId === id);
+let told = await requestTo(bob, fromAlice.id);
+check("its notification waits for an answer", !!told && told.data.connectionAnswer === undefined, JSON.stringify(told));
 r = await call(carol, "POST", `/people/requests/${fromAlice.id}/accept`);
 check("nobody else can answer it", r.status === 404, String(r.status));
 r = await call(bob, "POST", `/people/requests/${fromAlice.id}/accept`);
 check("Bob accepts", r.status === 204, String(r.status));
+told = await requestTo(bob, fromAlice.id);
+check("its notification says it's accepted, wherever it's read (issue #657)", told?.data.connectionAnswer === "accepted", JSON.stringify(told));
 check("they're each other's people", (await api(alice, "GET", "/people")).people.some((p) => p.id === bob.id) && (await api(bob, "GET", "/people")).people.some((p) => p.id === alice.id));
 
 // --- declining looks like waiting
@@ -33,6 +38,7 @@ await call(carol, "POST", "/people/requests", { email: alice.email });
 const fromCarol = (await api(alice, "GET", "/people")).incoming.find((i) => i.from.id === carol.id);
 await call(alice, "POST", `/people/requests/${fromCarol.id}/decline`);
 check("declined: gone for Alice", !(await api(alice, "GET", "/people")).incoming.some((i) => i.from.id === carol.id));
+check("her notification says she declined it", (await requestTo(alice, fromCarol.id))?.data.connectionAnswer === "declined");
 check("still waiting for Carol", (await api(carol, "GET", "/people")).outgoing.some((o) => o.email === alice.email.toLowerCase()));
 await call(carol, "POST", "/people/requests", { email: alice.email });
 check("asking again doesn't bring it back", !(await api(alice, "GET", "/people")).incoming.some((i) => i.from.id === carol.id));
@@ -90,5 +96,6 @@ r = await call(alice, "DELETE", `/people/${bob.id}`);
 check("Alice removes Bob from her people", r.status === 204, String(r.status));
 check("what she'd shared with him isn't any more", (await call(bob, "GET", `/song-versions/${song.id}`)).status === 403);
 check("nor is he one of her people", !(await api(alice, "GET", "/people")).people.some((p) => p.id === bob.id));
+check("his old notification no longer offers to answer it", (await requestTo(bob, fromAlice.id))?.data.connectionAnswer === "gone");
 
 finish();
