@@ -65,6 +65,12 @@ export interface PlanningHost {
    * links to play it - left out on a server without Songverse.
    */
   sets: { href: (setlistId: string) => string; canMake: boolean; songverse?: (setlistId: string) => string } | null;
+  /**
+   * Library > Requests (issue #644): where a song is made for a request (the
+   * new-song form, filled in from it) and where a song opens. Left out in an
+   * app without songs of its own: Songverse's addresses, from Oneverse.
+   */
+  songRequests?: { newSong: (requestId: string) => string; song: (songVersionId: string) => string };
   /** False where the app can't get notifications on the device (no service worker: Oneverse's home); the bell then only links to the settings (issue #568). */
   devicePush?: boolean;
   /** Told when one's notifications change (issue #27): the bell reads its count again at once. Without it, the bell asks every minute. */

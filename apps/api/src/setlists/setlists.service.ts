@@ -26,6 +26,7 @@ import { YouVersionService } from "../scriptures/youversion.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
+import { SongRequestLibraryService } from "./song-request-library.service.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -89,6 +90,7 @@ export class SetlistsService {
     private readonly youversion: YouVersionService,
     private readonly ownership: SongOwnershipService,
     private readonly songRequests: SongRequests,
+    private readonly requestLibrary: SongRequestLibraryService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -439,6 +441,7 @@ export class SetlistsService {
       if (!passage) throw new BadRequestException("Only a passage item has a screen template");
       await this.assertTemplate(user, dto.screenTemplate);
     }
+    let asked: { id: string; joined: boolean } | null = null;
     await this.prisma.client.$transaction(async (tx) => {
       let position = await tx.setlistItem.count({ where: { setlistId } });
       // Right after a song of the set (issue #199, "Play next" in Live): the ones after it move down one.
@@ -461,7 +464,9 @@ export class SetlistsService {
       // A song asked for (issue #621): counted against its organisation's limit first.
       if (dto.request) {
         await this.songRequests.count(tx, set, requestLimit);
-        await tx.setlistItem.create({ data: { setlistId, kind: "REQUEST", request: dto.request, requestedByUserId: user.id, position } });
+        // In Library > Requests too (issue #644): the same song already asked for gets one's vote.
+        asked = await this.requestLibrary.fromSet(tx, user.id, setlistId, dto.request);
+        await tx.setlistItem.create({ data: { setlistId, kind: "REQUEST", request: dto.request, requestedByUserId: user.id, position, songRequestId: asked?.id ?? null } });
         return;
       }
       const songVersionId = dto.songVersionId!;
@@ -472,6 +477,8 @@ export class SetlistsService {
       });
     });
     if (dto.request) await this.songRequests.told(user, set, dto.request);
+    const made = asked as { id: string; joined: boolean } | null;
+    if (made && !made.joined) await this.requestLibrary.tellNew(user, made.id);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }
@@ -483,12 +490,13 @@ export class SetlistsService {
    */
   async answerRequest(user: AuthenticatedUser, setlistId: string, itemId: string, dto: AnswerSongRequestDto) {
     const set = await this.sets.findEditable(user, setlistId);
-    const item = await this.prisma.client.setlistItem.findFirst({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { request: true, requestedByUserId: true } });
+    const item = await this.prisma.client.setlistItem.findFirst({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { request: true, requestedByUserId: true, songRequestId: true } });
     if (!item) throw new NotFoundException("That song request isn't in this set any more.");
     const request = readItemRequest(item.request);
     if (dto.songVersionId) await this.addItem(user, setlistId, { songVersionId: dto.songVersionId, afterItemId: itemId, ...(dto.teamAccess && { teamAccess: dto.teamAccess }) });
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for a song put in the request's place");
     await this.removeItem(user, setlistId, itemId);
+    if (item.songRequestId) await this.requestLibrary.answeredOnSet(user, item.songRequestId, dto.songVersionId, dto.note);
     if (request) await this.songRequests.answered(user, set, item.requestedByUserId, request, !!dto.songVersionId, dto.note);
     return this.findOne(user, setlistId);
   }
@@ -924,9 +932,9 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQU
 }
 
 /** A song asked for (issue #621): what, and who asked; null for any other item. */
-function itemRequest(item: { kind: string; request: unknown; requestedBy: { id: string; displayName: string } | null }) {
+function itemRequest(item: { kind: string; request: unknown; requestedBy: { id: string; displayName: string } | null; songRequestId: string | null }) {
   const request = item.kind === "REQUEST" ? readItemRequest(item.request) : null;
-  return request ? { ...request, link: request.link ?? null, note: request.note ?? null, requestedBy: item.requestedBy } : null;
+  return request ? { ...request, link: request.link ?? null, note: request.note ?? null, requestedBy: item.requestedBy, songRequestId: item.songRequestId } : null;
 }
 
 /** A set item's arrangement: its name, and the key it moves the song to (the item's own key goes on top). */

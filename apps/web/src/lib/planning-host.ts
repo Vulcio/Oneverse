@@ -26,6 +26,8 @@ export const planningHost: PlanningHost = {
   },
   songverseTeamsOnly: true,
   sets: { href: (setlistId) => `/sets/${setlistId}`, canMake: true },
+  // Library > Requests (issue #644): a song made for a request starts from it.
+  songRequests: { newSong: (requestId) => `/library/new?request=${requestId}`, song: (songVersionId) => `/library/${songVersionId}` },
   // The bell, live (issue #27).
   watchNotifications,
 };

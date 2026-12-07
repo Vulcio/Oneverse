@@ -54,6 +54,7 @@ import {
   Server,
   Disc3,
   ChevronDown,
+  HandHelping,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminVersion } from "#/components/admin-version";
@@ -427,6 +428,7 @@ function MainNav({
   const setDrop = useSetDrop();
   const quick = useQuickSelection();
   const smartLists = useSmartLists();
+  const requestCount = useSongRequestCount(pathname);
   const listId = useRouterState({ select: (s) => (s.location.search as { list?: string }).list });
   const favorites = useRouterState({ select: (s) => !!(s.location.search as { favorites?: boolean }).favorites });
 
@@ -439,7 +441,7 @@ function MainNav({
             label={t("nav.library")}
             to="/library"
             // Library is its home (and a song); Songs, Favorites, a smart list and Artists are marked on their own.
-            isActive={pathname === "/library" || (/^\/library\/[^/]+/.test(pathname) && !/^\/library\/(songs|artists|new)\/?$/.test(pathname))}
+            isActive={pathname === "/library" || (/^\/library\/[^/]+/.test(pathname) && !/^\/library\/(songs|artists|new|requests)\/?$/.test(pathname))}
             testId="library-sections"
             section="library"
             items={[
@@ -462,6 +464,14 @@ function MainNav({
                 isActive: pathname === "/library/songs" && listId === list.id,
                 link: { to: "/library/songs" as const, search: smartListSearch(list) },
               })),
+              // Songs asked for one's teams and organisations (issue #644), with how many wait for one.
+              {
+                key: "requests",
+                label: requestCount ? `${t("requests.nav")} · ${requestCount}` : t("requests.nav"),
+                icon: <HandHelping />,
+                isActive: pathname === "/library/requests",
+                link: { to: "/library/requests" as const },
+              },
               // Deleted songs, for 30 days (issue #340).
               { key: "bin", label: t("bin.open"), icon: <Trash2 />, isActive: pathname === "/library/bin", link: { to: "/library/bin" as const } },
             ]}
@@ -702,4 +712,20 @@ function AdminNav({ pathname }: { pathname: string }) {
       <AdminVersion className="mt-auto group-data-[collapsible=icon]:hidden" />
     </SidebarContent>
   );
+}
+
+/** How many requests wait for the user (issue #644): open ones to find, found ones to review; read again on each page. */
+function useSongRequestCount(pathname: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    apiClient.countSongRequests().then(
+      (answer) => !cancelled && setCount(answer.open),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+  return count;
 }

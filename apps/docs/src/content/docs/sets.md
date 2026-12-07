@@ -168,7 +168,7 @@ If you edit the set, **Add a song** searches as Songverse does - by title, artis
 
 A song you can't find, you ask for: in **Add a song**, **Request a song** takes its **Title** and **Artist**, and a **Link** and a **Note** if they help (a recording, "for the offering"). **Send the request** puts a **Requested** line in the set, and the set's music leaders - those who edit it in a team that uses Songverse - are told. You're told when they answer.
 
-In Songverse, the set shows the request with who asked, the link and the note. A music leader can **Choose the song** (one that can go in the set, found by the same search; **Add a new song** first if it isn't in the library yet), which takes the request's place, or **Decline** it, with a note for who asked.
+In Songverse, the set shows the request with who asked, the link and the note. A music leader can **Choose the song** (one that can go in the set, found by the same search; **Add a new song** first if it isn't in the library yet), which takes the request's place, or **Decline** it, with a note for who asked. The request is also under [Requests](/library/#requests) in the library, where others can vote for it and any member can find the song; once it's confirmed there, the song takes its place in the set.
 
 Your organisation can limit how many songs a set asks for: on the organisation's page, its admins set **Song requests per set** - empty for no limit, 0 to turn requests off. Every request on a set counts, answered or not; **Add a song** says how many are left.
 

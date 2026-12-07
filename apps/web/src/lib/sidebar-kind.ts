@@ -7,6 +7,6 @@
  */
 export function nestedSidebarFor(pathname: string): boolean {
   // Artists' pages (issue #86) keep the full sidebar, like the list of artists.
-  if (/^\/library\/(?!(new|songs|artists)(\/|$))[^/]+/.test(pathname)) return true;
+  if (/^\/library\/(?!(new|songs|artists|requests)(\/|$))[^/]+/.test(pathname)) return true;
   return /^\/(sets|songbooks|teams)\/(?!new\/?$)[^/]+/.test(pathname);
 }

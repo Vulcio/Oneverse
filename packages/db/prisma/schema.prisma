@@ -362,6 +362,10 @@ model User {
   setEditDecisions          SetEditRequest[]         @relation("SetEditDecider")
   sharedSetlistItems        SetlistItem[]            @relation("SetlistItemSharedBy")
   requestedSetlistItems     SetlistItem[]            @relation("SetlistItemRequestedBy")
+  songRequestsMade          SongRequest[]            @relation("SongRequestsMade")
+  songRequestsFulfilled     SongRequest[]            @relation("SongRequestsFulfilled")
+  songRequestsReviewed      SongRequest[]            @relation("SongRequestsReviewed")
+  songRequestVotes          SongRequestVote[]
   ownershipRequests         SongOwnershipRequest[]
   contentTransfer           ContentTransfer?
   offlinePins               OfflinePin[]
@@ -766,6 +770,7 @@ model Team {
   locations            Location[]
   // What its events book besides rooms (issue #564): the van, the PA.
   resources            Resource[]
+  songRequests         SongRequest[]
   // Rooms and resources whose bookings its admins approve (issue #565): a Facilities team.
   managedRooms         Room[]                 @relation("RoomManagers")
   // An organisation's screens it may use, and approves others' requests for (issue #623).
@@ -875,6 +880,7 @@ model Organization {
   songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
   // Archives of its teams' songs, songbooks and sets (issue #351).
   contentArchives ContentArchive[]         @relation("ContentArchiveOrganization")
+  songRequests    SongRequest[]
   // The request it was made from (issue #364).
   request         OrganizationRequest?
   archiveSchedule ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
@@ -1278,6 +1284,7 @@ model SongVersion {
   proposals         ChangeProposal[]
   accessGrants      AccessGrant[]
   auditEvents       AuditEvent[]
+  songRequests      SongRequest[]
   setlistItems      SetlistItem[]
   ownershipRequests SongOwnershipRequest[]
   userNotes         Note[] // notes on it (issue #256); not the song's `notes` field
@@ -2252,6 +2259,8 @@ model SetlistItem {
   request           Json?
   /// Who asked for it (issue #621), told when it's answered.
   requestedByUserId String?
+  /// Its request in Library > Requests (issue #644), where it's fulfilled too.
+  songRequestId     String?
   arrangementId     String?
   position          Int // Sort order (0-based)
   createdAt         DateTime        @default(now())
@@ -2286,6 +2295,7 @@ model SetlistItem {
   setArrangement Arrangement? @relation("SetOnlyArrangement")
   sharedBy       User?        @relation("SetlistItemSharedBy", fields: [sharedByUserId], references: [id], onDelete: SetNull)
   requestedBy    User?        @relation("SetlistItemRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  songRequest    SongRequest? @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
 
   @@index([setlistId, position])
 }
@@ -4520,4 +4530,77 @@ model OrganizationSignupDraft {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+}
+
+// A song asked for (issue #644), for a team that uses Songverse or an
+// organisation: from a set (#621, its REQUEST item points here) or from
+// Library > Requests. Its members fulfil it - the song made, or one already
+// there - and its admins review that, or decline it with a reason. Others
+// who want the same song add their vote instead of asking again.
+model SongRequest {
+  id                String                    @id @default(cuid())
+  teamId            String?
+  organizationId    String?
+  title             String
+  artist            String
+  // The song picked at the metadata providers (MetadataMatch: sources, artwork, release date), to make sure it's the right one; null when asked by name.
+  match             Json?
+  link              String?
+  note              String?
+  status            SongRequestStatus         @default(OPEN)
+  requestedByUserId String?
+  // The song that fulfils it, who found it and when.
+  songVersionId     String?
+  fulfilledByUserId String?
+  fulfilledAt       DateTime?
+  // Who reviewed it (confirmed, sent back or declined), when, and why it was declined.
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  declineReason     SongRequestDeclineReason?
+  reviewNote        String?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  team         Team?             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization?     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestedBy  User?             @relation("SongRequestsMade", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  fulfilledBy  User?             @relation("SongRequestsFulfilled", fields: [fulfilledByUserId], references: [id], onDelete: SetNull)
+  reviewedBy   User?             @relation("SongRequestsReviewed", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  songVersion  SongVersion?      @relation(fields: [songVersionId], references: [id], onDelete: SetNull)
+  votes        SongRequestVote[]
+  setItems     SetlistItem[]
+
+  @@index([teamId, status])
+  @@index([organizationId, status])
+  @@index([requestedByUserId])
+}
+
+// Someone else wants the same song (issue #644): their +1, for triage.
+model SongRequestVote {
+  requestId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  request SongRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, userId])
+  @@index([userId])
+}
+
+enum SongRequestStatus {
+  // Asked, not found yet.
+  OPEN
+  // A member found the song; its admins review it.
+  FULFILLED
+  // The song is there.
+  DONE
+  DECLINED
+}
+
+enum SongRequestDeclineReason {
+  WRONG_SONG
+  NOT_SUITABLE
+  ALREADY_HAVE
+  OTHER
 }

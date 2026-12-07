@@ -14,6 +14,7 @@ import {
   type SongInfoProposal,
   type SongDocumentV2,
   type SongMatch,
+  type SongRequestView,
   type SongVersionDetail,
   type SongVersionSongbookMembership,
   type Tag,
@@ -99,6 +100,8 @@ type CreateProps = {
   linkTo?: { id: string; label: string };
   /** A file shared to Songverse or opened with it (issue #407): the new song's chart. */
   incoming?: File | null;
+  /** Made for a request (issue #644): its title, artist and owner filled in, its match offered; saving fulfils it. */
+  fromRequest?: SongRequestView | null;
 };
 
 type MatchVersion = SongMatch["versions"][number];
@@ -150,7 +153,11 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
   const versionKey = version
     ? JSON.stringify([version.updatedAt, version.contributors.map((c) => [c.id, c.roles]), version.tags.map((tag) => tag.id)])
     : "new";
-  const loaded = useMemo(() => (version ? formFromVersion(version) : emptyForm(defaultLanguage)), [versionKey]);
+  const fromRequest = props.mode === "create" ? (props.fromRequest ?? null) : null;
+  const loaded = useMemo(
+    () => (version ? formFromVersion(version) : fromRequest ? { ...emptyForm(defaultLanguage), title: fromRequest.title, artists: fromRequest.artist ? [fromRequest.artist] : [] } : emptyForm(defaultLanguage)),
+    [versionKey],
+  );
   const [initial, setInitial] = useState(loaded);
   const [form, setForm] = useState(loaded);
   // The form as last loaded or saved. The reloaded song replaces the form
@@ -359,6 +366,11 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     }
   }
 
+  // Made for a request picked at the providers (issue #644): what it found is offered at once, to tick.
+  useEffect(() => {
+    if (fromRequest?.match) void openReview(fromRequest.match);
+  }, []);
+
   useEffect(() => {
     if (!chartMatch) return;
     setChartMatch(null);
@@ -468,8 +480,11 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     setMessage(null);
     try {
       if (!edit) {
-        const created = await apiClient.createSongVersion({ ...toCreateInput(current), ...(base && { basedOnVersionId: base.id }) });
+        const owner = fromRequest ? (fromRequest.for.kind === "team" ? { teamId: fromRequest.for.id } : { organizationId: fromRequest.for.id }) : {};
+        const created = await apiClient.createSongVersion({ ...toCreateInput(current), ...owner, ...(base && { basedOnVersionId: base.id }) });
         const notices: SongNotice[] = [];
+        // Saving fulfils the request it was made for (issue #644).
+        if (fromRequest) await apiClient.fulfilSongRequest(fromRequest.id, created.id).catch(() => notices.push("requestFailed"));
         if (mbChoice) await apiClient.linkSongMetadata(created.id, mbChoice, { artwork: mbArtwork }).catch(() => notices.push("linkFailed"));
         await keepSourceFile(created.id).catch(() => notices.push("fileFailed"));
         leaving.current = true;
@@ -602,6 +617,11 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
             <Button type="button" variant="ghost" size="sm" onClick={() => setBasedOn(null)}>
               {t("songEditor.undo")}
             </Button>
+          </div>
+        ) : null}
+        {fromRequest ? (
+          <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status" data-testid="song-from-request">
+            {t("requests.fromRequest", { name: fromRequest.requestedBy?.displayName ?? fromRequest.for.name })}
           </div>
         ) : null}
         <BasicInfoCard form={form} setField={setField} errors={errors} />

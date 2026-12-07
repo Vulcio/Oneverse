@@ -8,9 +8,10 @@ import { planningEndpoints } from "../api-client/endpoints/planning.js";
 import { screensEndpoints } from "../api-client/endpoints/screens.js";
 import { setsEndpoints } from "../api-client/endpoints/sets.js";
 import { songbooksEndpoints } from "../api-client/endpoints/songbooks.js";
+import { songRequestsEndpoints } from "../api-client/endpoints/song-requests.js";
 import { songsEndpoints } from "../api-client/endpoints/songs.js";
 
-const GROUPS = { accountEndpoints, adminEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songsEndpoints };
+const GROUPS = { accountEndpoints, adminEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songRequestsEndpoints, songsEndpoints };
 
 function fetchAnswering(status: number, body: string, headers: Record<string, string> = {}) {
   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, { status, headers }));

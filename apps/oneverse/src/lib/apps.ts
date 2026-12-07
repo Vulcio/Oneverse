@@ -25,7 +25,7 @@ export function appAddresses() {
 
 /** The paths Plan has (as planiverse's planning-host.ts): a notification's path that isn't one opens in Songverse. */
 /** The home's own pages a notification opens here: a date's (issue #575), a set's running order (issue #521). */
-const HOME_PATHS = /^\/(events\/|series\/|teams(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
+const HOME_PATHS = /^\/(events\/|series\/|teams(\/|$|[?#])|requests(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
 
 const PLAN_PATHS = /^\/(calendar|teams|organizations|account|notifications)(\/|$|[?#])/;
 
@@ -66,6 +66,8 @@ export function planningHost(): PlanningHost {
     },
     // A set opens here, as its running order (issue #521), and plays in Songverse.
     sets: { href: (setlistId) => `/sets/${setlistId}`, canMake: false, songverse: (setlistId) => `${songverse}/sets/${setlistId}` },
+    // Requests (issue #644) are asked and followed here; a song is made, and opens, in Songverse.
+    songRequests: { newSong: (requestId) => `${songverse}/library/new?request=${requestId}`, song: (songVersionId) => `${songverse}/library/${songVersionId}` },
     watchSet,
     // No service worker here: a device gets them from Plan or Songverse.
     devicePush: false,

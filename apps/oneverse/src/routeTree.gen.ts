@@ -16,6 +16,7 @@ import { Route as SignOutRouteImport } from './routes/sign-out'
 import { Route as ProtectedIndexRouteImport } from './routes/_protected/index'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
 import { Route as ProtectedCalendarRouteImport } from './routes/_protected/calendar'
+import { Route as ProtectedRequestsRouteImport } from './routes/_protected/requests'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as RegisterPublicIdRouteImport } from './routes/register.$publicId'
 import { Route as RegistrationTokenRouteImport } from './routes/registration.$token'
@@ -59,6 +60,11 @@ const ProtectedAccountRoute = ProtectedAccountRouteImport.update({
 const ProtectedCalendarRoute = ProtectedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedRequestsRoute = ProtectedRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
   getParentRoute: () => ProtectedRoute,
 } as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/sign-out': typeof SignOutRoute
   '/account': typeof ProtectedAccountRoute
   '/calendar': typeof ProtectedCalendarRoute
+  '/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
@@ -138,6 +145,7 @@ export interface FileRoutesByTo {
   '/sign-out': typeof SignOutRoute
   '/account': typeof ProtectedAccountRoute
   '/calendar': typeof ProtectedCalendarRoute
+  '/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/sign-out': typeof SignOutRoute
   '/_protected/account': typeof ProtectedAccountRoute
   '/_protected/calendar': typeof ProtectedCalendarRoute
+  '/_protected/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/sign-out'
     | '/account'
     | '/calendar'
+    | '/requests'
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/sign-out'
     | '/account'
     | '/calendar'
+    | '/requests'
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/sign-out'
     | '/_protected/account'
     | '/_protected/calendar'
+    | '/_protected/requests'
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
@@ -287,6 +299,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/calendar'
       preLoaderRoute: typeof ProtectedCalendarRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/requests': {
+      id: '/_protected/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof ProtectedRequestsRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/join/$token': {
@@ -365,6 +384,7 @@ declare module '@tanstack/react-router' {
 interface ProtectedRouteChildren {
   ProtectedAccountRoute: typeof ProtectedAccountRoute
   ProtectedCalendarRoute: typeof ProtectedCalendarRoute
+  ProtectedRequestsRoute: typeof ProtectedRequestsRoute
   ProtectedIndexRoute: typeof ProtectedIndexRoute
   ProtectedSeriesSeriesIdRoute: typeof ProtectedSeriesSeriesIdRoute
   ProtectedSetsSetlistIdRoute: typeof ProtectedSetsSetlistIdRoute
@@ -378,6 +398,7 @@ interface ProtectedRouteChildren {
 const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedAccountRoute: ProtectedAccountRoute,
   ProtectedCalendarRoute: ProtectedCalendarRoute,
+  ProtectedRequestsRoute: ProtectedRequestsRoute,
   ProtectedIndexRoute: ProtectedIndexRoute,
   ProtectedSeriesSeriesIdRoute: ProtectedSeriesSeriesIdRoute,
   ProtectedSetsSetlistIdRoute: ProtectedSetsSetlistIdRoute,

@@ -6,4 +6,4 @@ export const SONG_TABS = ["info", "editor", "arrangements", "files", "audio", "l
 export type SongTab = (typeof SONG_TABS)[number];
 
 /** Problems left after creating a song, shown once it opens. */
-export type SongNotice = "linkFailed" | "fileFailed";
+export type SongNotice = "linkFailed" | "fileFailed" | "requestFailed";

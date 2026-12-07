@@ -13,6 +13,8 @@ const PAGES: [RegExp, string][] = [
   [/^\/library\/songs/, "library"],
   // The bin (issue #340).
   [/^\/library\/bin/, "library"],
+  // Songs asked for (issue #644).
+  [/^\/library\/requests/, "library"],
   [/^\/library\/[^/]+/, "song-editor"],
   [/^\/library/, "library"],
   [/^\/sets\/[^/]+\/operate/, "screens"],

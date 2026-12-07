@@ -28,3 +28,4 @@ export * from "./plugins.js";
 export * from "./error-reports.js";
 export * from "./registrations.js";
 export * from "./series.js";
+export * from "./song-requests.js";

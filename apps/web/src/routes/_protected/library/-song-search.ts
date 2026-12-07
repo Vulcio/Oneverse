@@ -14,6 +14,8 @@ export interface SongSearch {
   line?: string;
   /** A note's thread to open (issue #256): from a notification. */
   note?: string;
+  /** Adding a song: the request it's made for (issue #644). */
+  request?: string;
 }
 
 export function parseSongSearch(search: Record<string, unknown>): SongSearch {
@@ -25,10 +27,11 @@ export function parseSongSearch(search: Record<string, unknown>): SongSearch {
     ...(typeof search.from === "string" && search.from && { from: search.from }),
     ...(typeof search.line === "string" && search.line && { line: search.line }),
     ...(typeof search.note === "string" && search.note && { note: search.note }),
+    ...(typeof search.request === "string" && search.request && { request: search.request }),
   };
 }
 
-const NOTICES: SongNotice[] = ["linkFailed", "fileFailed"];
+const NOTICES: SongNotice[] = ["linkFailed", "fileFailed", "requestFailed"];
 
 export function parseNotices(notice: string | undefined): SongNotice[] {
   return (notice ?? "").split(",").filter((value): value is SongNotice => (NOTICES as string[]).includes(value));

@@ -1303,6 +1303,26 @@
               "email": true,
               "push": true
             },
+            "SONG_REQUEST_NEW": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_TO_REVIEW": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_FULFILLED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_REFUSED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_SENT_BACK": {
+              "email": true,
+              "push": true
+            },
             "SCREEN_REQUESTED": {
               "email": true,
               "push": true
@@ -1565,6 +1585,26 @@
               "push": true
             },
             "SONG_REQUEST_DECLINED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_NEW": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_TO_REVIEW": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_FULFILLED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_REFUSED": {
+              "email": true,
+              "push": true
+            },
+            "SONG_REQUEST_SENT_BACK": {
               "email": true,
               "push": true
             },
@@ -1838,6 +1878,26 @@
                 "push": true
               },
               "SONG_REQUEST_DECLINED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_NEW": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_TO_REVIEW": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_FULFILLED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_REFUSED": {
+                "email": true,
+                "push": true
+              },
+              "SONG_REQUEST_SENT_BACK": {
                 "email": true,
                 "push": true
               },

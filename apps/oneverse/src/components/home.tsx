@@ -1,5 +1,5 @@
 import { addDays, localDate, type AppLink, type AppNotification, type Brand, type MyEventDate, type OpenPlace, type OrganizationSummary, type TeamSummary } from "@oneverse/core";
-import { ChevronRight, Globe, MessageCircle, Settings } from "lucide-react";
+import { ChevronRight, Globe, HandHelping, MessageCircle, Settings } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
@@ -237,6 +237,11 @@ function Teams({ teams }: { teams: TeamSummary[] }) {
             ))}
           </ul>
         )}
+        {/* Songs asked for one's teams and organisations (issue #644): asked, voted for and followed here. */}
+        <Link to="/requests" className="mt-2 flex items-center gap-2 border-t pt-3 text-sm text-muted-foreground hover:text-primary" data-testid="home-requests">
+          <HandHelping className="size-4" aria-hidden />
+          {t("requests.title")}
+        </Link>
       </CardContent>
     </Card>
   );
