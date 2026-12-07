@@ -1,5 +1,5 @@
-import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckParagraph, type DeckSlide } from "@oneverse/core";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide } from "@oneverse/core";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -74,6 +74,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     transform: transformOf(element),
   };
   const color = (value: string | undefined) => deckColor(value, look.brandColors) ?? undefined;
+  const clipId = `deck-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (element.kind === "text") {
     return (
       <div
@@ -97,6 +98,27 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       </div>
     );
   }
+  if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
+    // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it.
+    const media = file(element.file);
+    if (!media) return null;
+    const { l = 0, t = 0, r = 0, b = 0 } = element.crop ?? {};
+    const across = 1 - l - r;
+    const down = 1 - t - b;
+    const [pw, ph] = element.pathBox ?? [1, 1];
+    return (
+      <div style={{ ...place, overflow: "hidden", borderRadius: element.round ? "50%" : element.radius, clipPath: element.path ? `url(#${clipId})` : undefined }}>
+        {element.path ? (
+          <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden>
+            <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+              <path d={element.path} transform={`scale(${1 / pw} ${1 / ph})`} />
+            </clipPath>
+          </svg>
+        ) : null}
+        <Media url={media.url} video={false} fit={element.fit} loop={false} muted style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%` }} />
+      </div>
+    );
+  }
   if (element.kind === "picture" || element.kind === "video") {
     const media = file(element.file);
     return media ? (
@@ -108,9 +130,12 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     const w = Math.max(element.w, 1);
     const h = Math.max(element.h, 1);
     const width = element.strokeWidth ?? 4;
+    const stroke = color(element.stroke) ?? "#ffffff";
     return (
       <svg style={{ ...place, width: w, height: h, overflow: "visible" }} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
-        <line x1={0} y1={0} x2={element.w} y2={element.h} stroke={color(element.stroke) ?? "#ffffff"} strokeWidth={width} strokeDasharray={dashOf(element.dash, width)} strokeLinecap={element.dash === "dot" ? "round" : undefined} vectorEffect="non-scaling-stroke" />
+        <line {...lineBetween(element.w, element.h, width, element.start, element.end)} stroke={stroke} strokeWidth={width} strokeDasharray={dashOf(element.dash, width)} strokeLinecap={element.dash === "dot" ? "round" : undefined} vectorEffect="non-scaling-stroke" />
+        {element.start ? <LineEndMark end={element.start} x={0} y={0} angle={Math.atan2(-element.h, -element.w)} width={width} color={stroke} /> : null}
+        {element.end ? <LineEndMark end={element.end} x={element.w} y={element.h} angle={Math.atan2(element.h, element.w)} width={width} color={stroke} /> : null}
       </svg>
     );
   }
@@ -141,6 +166,40 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       aria-hidden
     />
   );
+}
+
+/** How long or wide a line's end is, against the line's width (PowerPoint's sizes). */
+const END_SIZE = { small: 2, medium: 3, large: 5 } as const;
+/** Ends that cover the line's tip: the line stops short of them, so its square end doesn't show past them. */
+const COVERING: DeckLineEnd["kind"][] = ["triangle", "stealth"];
+
+/** A line from its top left to its bottom right, stopping short of a covering end. */
+function lineBetween(w: number, h: number, width: number, start: DeckLineEnd | undefined, end: DeckLineEnd | undefined) {
+  const length = Math.hypot(w, h) || 1;
+  const back = (mark: DeckLineEnd | undefined) => (mark && COVERING.includes(mark.kind) ? Math.min(length / 2, (END_SIZE[mark.length] * Math.max(width, 1)) / 2) : 0);
+  const from = back(start) / length;
+  const to = back(end) / length;
+  return { x1: w * from, y1: h * from, x2: w * (1 - to), y2: h * (1 - to) };
+}
+
+/** An arrowhead (or diamond, or dot) with its tip at a line's end, pointing away along `angle`. */
+function LineEndMark({ end, x, y, angle, width, color }: { end: DeckLineEnd; x: number; y: number; angle: number; width: number; color: string }) {
+  const line = Math.max(width, 1);
+  const long = END_SIZE[end.length] * line;
+  const wide = END_SIZE[end.width] * line;
+  const shape =
+    end.kind === "oval" ? (
+      <ellipse cx={0} cy={0} rx={long / 2} ry={wide / 2} fill={color} />
+    ) : end.kind === "diamond" ? (
+      <polygon points={`${long / 2},0 0,${wide / 2} ${-long / 2},0 0,${-wide / 2}`} fill={color} />
+    ) : end.kind === "arrow" ? (
+      <polyline points={`${-long},${wide / 2} 0,0 ${-long},${-wide / 2}`} fill="none" stroke={color} strokeWidth={line} strokeLinejoin="miter" />
+    ) : end.kind === "stealth" ? (
+      <polygon points={`0,0 ${-long},${wide / 2} ${-long * 0.6},0 ${-long},${-wide / 2}`} fill={color} />
+    ) : (
+      <polygon points={`0,0 ${-long},${wide / 2} ${-long},${-wide / 2}`} fill={color} />
+    );
+  return <g transform={`translate(${x} ${y}) rotate(${(angle * 180) / Math.PI})`}>{shape}</g>;
 }
 
 /** Turned, then mirrored, about its middle: PowerPoint's order. */

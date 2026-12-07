@@ -1,6 +1,6 @@
-import { ApiError, deckSlideName, newDeckSlide, type DeckDetail, type DeckDocument, type DeckSlide } from "@oneverse/core";
+import { ApiError, deckSlideName, newDeckSlide, type DeckDetail, type DeckDocument, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, FileUp, Plus } from "lucide-react";
+import { ArrowLeft, Check, FileUp, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
@@ -122,7 +122,7 @@ function DeckPage() {
   // A PDF being made into slides: read again until it's done, then shown (unless changed here meanwhile).
   const importState = deck?.importing?.state;
   useEffect(() => {
-    if (!importState || importState === "failed") return;
+    if (!importState || importState === "failed" || importState === "done") return;
     const poll = setInterval(() => {
       apiClient
         .getDeck(deckId)
@@ -259,7 +259,7 @@ function DeckPage() {
               }}
               data-testid="add-picture-slide-file"
             />
-            <Button size="sm" variant="outline" render={<label />} disabled={importing || !!deck.importing && deck.importing.state !== "failed"}>
+            <Button size="sm" variant="outline" render={<label />} disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")}>
               {importing ? <Spinner /> : <FileUp />}
               {t("slidesApp.importFile")}
               <input
@@ -287,7 +287,15 @@ function DeckPage() {
           </>
         ) : null}
       </div>
-      {deck.importing ? <ImportLine importing={deck.importing} /> : null}
+      {deck.importing ? (
+        <ImportLine
+          importing={deck.importing}
+          onClose={() => {
+            setDeck((current) => (current ? { ...current, importing: null } : current));
+            apiClient.closeDeckImport(deckId).catch(() => undefined);
+          }}
+        />
+      ) : null}
       <div className="grid min-h-0 flex-1 grid-cols-[9rem_1fr] md:grid-cols-[12rem_1fr] lg:grid-cols-[13rem_1fr_20rem]">
         <SlideList
           document={doc}
@@ -327,14 +335,37 @@ function DeckPage() {
   );
 }
 
-/** How far a PDF got on its way into slides, or why it didn't. */
-function ImportLine({ importing }: { importing: NonNullable<DeckDetail["importing"]> }) {
-  const { t } = useTranslation();
-  const { name, done, pages, state, error } = importing;
+/** How far a file got on its way into slides; then how many came in and what didn't, or why it failed. */
+function ImportLine({ importing, onClose }: { importing: NonNullable<DeckDetail["importing"]>; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const { name, done, pages, state, error, leftOut } = importing;
+  const finished = state === "done" || state === "failed";
+  const missing = leftOutList(leftOut, t);
   return (
-    <p className={state === "failed" ? "border-b bg-destructive/10 px-4 py-2 text-sm text-destructive" : "flex items-center gap-2 border-b bg-accent px-4 py-2 text-sm text-accent-foreground"} data-testid="deck-importing" data-state={state}>
-      {state === "failed" ? null : <Spinner />}
-      {state === "failed" ? t("slidesApp.importFailed", { name, error: error ?? "" }) : state === "waiting" ? t("slidesApp.importWaiting", { name }) : t("slidesApp.importWorking", { name, done, pages })}
-    </p>
+    <div className={state === "failed" ? "flex items-start gap-2 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive" : "flex items-start gap-2 border-b bg-accent px-4 py-2 text-sm text-accent-foreground"} data-testid="deck-importing" data-state={state}>
+      {finished ? null : <Spinner />}
+      <div className="min-w-0 flex-1">
+        <p>{state === "failed" ? t("slidesApp.importFailed", { name, error: error ?? "" }) : state === "done" ? t("slidesApp.importDone", { name, count: done }) : state === "waiting" ? t("slidesApp.importWaiting", { name }) : t("slidesApp.importWorking", { name, done, pages })}</p>
+        {state === "done" && missing.left.length ? <p data-testid="deck-import-left-out">{t("slidesApp.importLeftOut", { list: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(missing.left) })}</p> : null}
+        {state === "done" && missing.boxes ? <p>{t("slidesApp.importBoxes", { count: missing.boxes })}</p> : null}
+      </div>
+      {finished ? (
+        <Button size="icon" variant="ghost" className="-my-1.5 size-8" aria-label={t("slidesApp.closeImport")} onClick={onClose} data-testid="deck-import-close">
+          <X />
+        </Button>
+      ) : null}
+    </div>
   );
+}
+
+/** What an import left out, worded: each kind counted, and the shapes drawn as their box apart. */
+function leftOutList(leftOut: DeckLeftOut | undefined, t: (key: string, options: { count: number }) => string) {
+  const kinds = [
+    ["charts", "slidesApp.leftOutCharts"],
+    ["media", "slidesApp.leftOutMedia"],
+    ["pictures", "slidesApp.leftOutPictures"],
+    ["elements", "slidesApp.leftOutElements"],
+    ["text", "slidesApp.leftOutText"],
+  ] as const;
+  return { left: kinds.filter(([kind]) => leftOut?.[kind]).map(([kind, key]) => t(key, { count: leftOut![kind]! })), boxes: leftOut?.shapes ?? 0 };
 }

@@ -41,10 +41,16 @@ Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally
   single spacing), `valign`, `fill`, and `nowrap` for lines that run on past its edge. This is our own small model,
   close to PowerPoint's runs, so an import keeps its looks without carrying an editor's format.
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
-  a `credit` and rounded corners (`radius`, or `round` for an ellipse), a video `loop` and `muted`.
-- **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, `flip: h` for one that rises)
-  or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an arrow,
-  a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`.
+  a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
+  `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
+  `loop` and `muted`.
+- **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, mirrored by `flip` to run another
+  way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
+  arrow, a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
+  and `end` may carry a mark (`kind`: `arrow`, `triangle`, `stealth`, `diamond` or `oval`; `width` and `length`:
+  `small`, `medium` or `large`, against the line's width), its tip at the line's end.
+
+A slide holds up to 400 elements, a path up to 100,000 characters (`DECK_LIMITS`).
 
 A colour is `#rrggbb`, or a brand's colour by id (`brand:primary`), which follows the brand. A font is a family name,
 or a brand's font by role (`brand:heading`).
@@ -76,9 +82,17 @@ on the Worker by pptxtojson and comes in editable (`apps/api/src/decks/read-pptx
 runs (sizes in points scaled to the canvas, inner margins taken off the box, spacing kept), shapes as `shape` (any
 outline PowerPoint draws as a `path`; an elbow connector as its straight lines), pictures as the deck's files, groups
 placed, turned and mirrored as they are, a table's cells as text boxes on their colours with their lines, notes as
-`notes`, everything in the order it's stacked. Charts, video and sound are left out and counted.
+`notes`, everything in the order it's stacked. Pictures keep their crop and the outline they're cut to, lines their
+arrowheads; a see-through fill under a solid line becomes two shapes (an element's `opacity` is the whole of it); long
+paths are rounded to a two-thousandth of their box. Charts, video and sound are left out and counted.
+
+Once done, the deck's `importing` says so until it's closed (`DELETE /decks/:id/import`) or another file comes in:
+`state: "done"`, how many slides came in (`done`), and for a PowerPoint what didn't (`leftOut`: `charts`, `media`,
+`pictures` that couldn't be read, other `elements`, `text` cut for length, and `shapes` drawn as their box).
 
 First the package is made ready (`pptx-prepare.ts`), for what real decks showed pptxtojson misses: parts named with
 backslashes renamed, a placeholder's turn and mirroring taken from its layout, empty placeholders dropped (PowerPoint
-doesn't show them in a slide show), and words in capitals by their look (`cap="all"`) written in capitals. A part a
+doesn't show them in a slide show), words in capitals by their look (`cap="all"`) written in capitals, and a picture
+cut to an outline (its own, or its layout placeholder's: a rounded frame, a drawn shape) made a shape filled with it,
+its crop carried in its name (`oneverse:crop l t r b`). A part a
 slide can't hold is left out and counted, never the whole import.

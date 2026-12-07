@@ -10,7 +10,11 @@ import JSZip from "jszip";
  * - a placeholder left empty isn't shown, as in PowerPoint's slide show (only
  *   its "Click to add text" prompt and colour, in the editor);
  * - words written in capitals by their look (`cap="all"`, the run's own or its
- *   layout placeholder's) are written in capitals.
+ *   layout placeholder's) are written in capitals;
+ * - a picture cut to a shape (its own, or its layout placeholder's: a rounded
+ *   frame, a drawn outline) becomes a shape filled with it, which pptxtojson
+ *   draws the outline of; its crop goes in its name (`oneverse:crop l t r b`,
+ *   PowerPoint's own numbers), read back by `slideFromPptx`.
  * Everything else is left as it is.
  */
 export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
@@ -54,7 +58,18 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
       return capitals(next, from?.caps ?? false);
     });
     const capped = changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false)));
-    if (capped !== xml) zip.file(name, capped);
+    const shaped = capped.replace(PICTURE, (block) => {
+      const own = geometryOf(block);
+      const ph = placeholder(block);
+      const geometry = own ?? (ph ? inherited(ph, layout)?.geometry : null) ?? null;
+      if (!geometry) return block;
+      const preset = /<a:prstGeom\b[^>]*\bprst="(\w+)"/.exec(geometry)?.[1];
+      if (preset === "rect") return block;
+      // A rounded frame or an oval pptxtojson reads from the picture itself: given it where it's the layout's.
+      if (preset === "ellipse" || preset === "roundRect") return own ? block : withSpPr(block, geometry);
+      return pictureAsShape(block, geometry);
+    });
+    if (shaped !== xml) zip.file(name, shaped);
   }
   return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
 }
@@ -66,6 +81,8 @@ interface Placeholder {
   xfrm: string | null;
   /** Its first level's words are in capitals. */
   caps: boolean;
+  /** Its own outline (<a:prstGeom> or <a:custGeom>), when it has one. */
+  geometry: string | null;
 }
 interface Placeholders {
   shapes: Placeholder[];
@@ -81,7 +98,38 @@ function placeholder(block: string): Placeholder | null {
   const attrs = ph[1] ?? "";
   const xfrm = /<p:spPr\b[^>]*>[\s\S]*?(<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>))/.exec(block)?.[1] ?? null;
   const level = /<a:lvl1pPr\b[^>]*>[\s\S]*?<\/a:lvl1pPr>/.exec(/<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "")?.[0] ?? "";
-  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level) };
+  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level), geometry: geometryOf(block) };
+}
+
+const PICTURE = /<p:pic\b[^>]*>[\s\S]*?<\/p:pic>/g;
+const GEOMETRY = /<a:(prstGeom|custGeom)\b[^>]*?(?:\/>|>[\s\S]*?<\/a:\1>)/;
+const SP_PR = /<p:spPr\b[^>]*?(?:\/>|>([\s\S]*?)<\/p:spPr>)/;
+
+/** A shape's or picture's own outline. */
+const geometryOf = (block: string) => GEOMETRY.exec(SP_PR.exec(block)?.[1] ?? "")?.[0] ?? null;
+
+/** A picture given an outline after its place. */
+function withSpPr(block: string, geometry: string): string {
+  const spPr = SP_PR.exec(block);
+  if (!spPr) return block.replace(/<\/p:blipFill>/, `</p:blipFill><p:spPr>${geometry}</p:spPr>`);
+  const inner = spPr[1] ?? "";
+  const xfrm = /<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>)/.exec(inner)?.[0] ?? "";
+  return block.replace(spPr[0], `<p:spPr>${xfrm}${geometry}${inner.replace(xfrm, "")}</p:spPr>`);
+}
+
+/** A picture cut to an outline, as a shape filled with it: its place, outline, line and placeholder kept, its crop in its name. */
+function pictureAsShape(block: string, geometry: string): string {
+  const blip = /<a:blip\b[^>]*?(?:\/>|>[\s\S]*?<\/a:blip>)/.exec(block)?.[0];
+  if (!blip) return block;
+  const id = /<p:cNvPr\b[^>]*\bid="(\d+)"/.exec(block)?.[1] ?? "0";
+  const crop = /<a:srcRect\b([^>]*)\/?>/.exec(block)?.[1] ?? "";
+  const side = (name: string) => Number(new RegExp(`\\b${name}="(-?\\d+)"`).exec(crop)?.[1] ?? 0);
+  const name = `oneverse:crop ${side("l")} ${side("t")} ${side("r")} ${side("b")}`;
+  const nvPr = /<p:nvPr\b[^>]*?(?:\/>|>[\s\S]*?<\/p:nvPr>)/.exec(block)?.[0] ?? "<p:nvPr/>";
+  const inner = SP_PR.exec(block)?.[1] ?? "";
+  const xfrm = /<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>)/.exec(inner)?.[0] ?? "";
+  const rest = inner.replace(xfrm, "").replace(GEOMETRY, "");
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/>${nvPr}</p:nvSpPr><p:spPr>${xfrm}${geometry}<a:blipFill>${blip}<a:stretch><a:fillRect/></a:stretch></a:blipFill>${rest}</p:spPr></p:sp>`;
 }
 
 /** Its layout's placeholder (by number, else by kind), else the master's (by kind). */
@@ -90,7 +138,7 @@ function inherited(own: Placeholder, layout: Placeholders): Placeholder | null {
   const fromLayout = (own.idx ? layout.shapes.find((one) => one.idx === own.idx) : undefined) ?? layout.shapes.find((one) => kind(one.type) === kind(own.type));
   const fromMaster = layout.master?.shapes.find((one) => kind(one.type) === kind((fromLayout ?? own).type));
   if (!fromLayout) return fromMaster ?? null;
-  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null };
+  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null, geometry: fromLayout.geometry ?? fromMaster?.geometry ?? null };
 }
 
 /** No words, and no picture filling it. */

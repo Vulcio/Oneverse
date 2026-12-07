@@ -96,9 +96,16 @@ export class DecksController {
   @Post(":deckId/import")
   @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.pdf } }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Makes slides from a PDF", description: "Up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds, added at the end by the Worker. The deck's `importing` says how far it got." })
+  @ApiOperation({ summary: "Makes slides from a PDF or a PowerPoint", description: "A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx): its slides as editable ones. Added at the end by the Worker. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
   importFile(@Param("deckId") deckId: string, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.importFile(user, deckId, file);
+  }
+
+  @Delete(":deckId/import")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Closes an import's summary", description: "Once a file is made into slides (or failed), the deck's `importing` says so until it's closed here; one still being made is left as it is." })
+  closeImport(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.decks.closeImport(user, deckId);
   }
 }

@@ -115,12 +115,16 @@ let imported = null;
 for (let tries = 0; tries < 120 && !imported; tries++) {
   await new Promise((resolve) => setTimeout(resolve, 500));
   const deck = await api(lead, "GET", `/decks/${mine.id}`);
-  if (deck.importing?.state === "failed") imported = deck;
-  else if (!deck.importing && deck.document.slides.length > 0) imported = deck;
+  if (deck.importing?.state === "failed" || deck.importing?.state === "done") imported = deck;
 }
 const slides = imported?.document.slides ?? [];
 check("each page a slide showing it whole, with its words and where it came from", slides.length === 2 && slides[0].background.kind === "picture" && slides[0].background.fit === "contain" && slides[0].words.includes("Christmas offering") && slides[1].source?.page === 2 && slides[1].source?.name === "Notices.pdf", JSON.stringify(imported));
 check("…the empty deck took the pages' shape", imported?.document.size.height === 1080, JSON.stringify(imported?.document.size));
+check("…and the deck says it's done, and how many came in", imported?.importing?.state === "done" && imported.importing.done === 2 && !imported.importing.leftOut, JSON.stringify(imported?.importing));
+r = await call(stranger, "DELETE", `/decks/${mine.id}/import`);
+check("…which only its editors close", r.status === 403 || r.status === 404, String(r.status));
+r = await call(lead, "DELETE", `/decks/${mine.id}/import`);
+check("…closed, it's gone", r.status === 204 && (await api(lead, "GET", `/decks/${mine.id}`)).importing === null, String(r.status));
 const pagePicture = imported?.files.find((file) => file.id === slides[0]?.background.file);
 check("…counted in its owner's storage", (await api(lead, "GET", "/users/me/storage")).usedBytes > 0);
 check("…its pictures drawn as JPEGs, served", pagePicture?.mimeType === "image/jpeg" && pagePicture.width === 1920 && (await fetch(pagePicture.url)).headers.get("content-type") === "image/jpeg", JSON.stringify(pagePicture));
@@ -137,6 +141,8 @@ one = pptx.addSlide();
 one.addShape(pptx.ShapeType.rect, { x: 7, y: 1, w: 3, h: 2, fill: { color: "FF0000" } });
 one.addImage({ data: `image/png;base64,${Buffer.from(await png.arrayBuffer()).toString("base64")}`, x: 1, y: 4, w: 4, h: 2 });
 one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: "Service" }]], { x: 1, y: 6, w: 4 });
+one.addShape(pptx.ShapeType.line, { x: 7, y: 4, w: 3, h: 0, line: { color: "000000", width: 2, endArrowType: "triangle" } });
+one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 7, y: 5, w: 3, h: 2 });
 const pptxBytes = new Blob([await pptx.write({ outputType: "nodebuffer" })], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
 check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
@@ -147,7 +153,7 @@ let fromPptx = null;
 for (let tries = 0; tries < 120 && !fromPptx; tries++) {
   await new Promise((resolve) => setTimeout(resolve, 500));
   const deck = await api(lead, "GET", `/decks/${talk.id}`);
-  if (deck.importing?.state === "failed" || (!deck.importing && deck.document.slides.length > 0)) fromPptx = deck;
+  if (deck.importing?.state === "failed" || deck.importing?.state === "done") fromPptx = deck;
 }
 const [welcome, agenda] = fromPptx?.document.slides ?? [];
 const title = welcome?.elements.find((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Welcome home");
@@ -155,6 +161,8 @@ check("each slide editable: its text, its looks and its place, its background an
 check("…a list as a list", welcome?.elements.some((element) => element.kind === "text" && element.paragraphs.length === 2 && element.paragraphs.every((paragraph) => paragraph.list === "bullet") && element.color === "#ffcc00"), JSON.stringify(welcome?.elements));
 const pictureOnSlide = agenda?.elements.find((element) => element.kind === "picture");
 check("…its shapes, its pictures as the deck's own, a table's cells", agenda?.elements.some((element) => element.kind === "shape" && element.fill === "#ff0000") && fromPptx.files.some((file) => file.id === pictureOnSlide?.file && file.mimeType === "image/png") && agenda.elements.some((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Service"), JSON.stringify(agenda?.elements));
+check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
+check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set

@@ -1,7 +1,7 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
-import type { Prisma } from "@oneverse/db";
+import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
@@ -177,6 +177,14 @@ export class DecksService {
     await sendFile(this.storage, file, req, res, "inline");
   }
 
+  /** An import's summary (or failure) closed; one still being made goes on. */
+  async closeImport(user: AuthenticatedUser, deckId: string): Promise<void> {
+    const deck = await this.changeable(user, deckId);
+    const importing = deck.importing as DeckImporting | null;
+    if (!importing || (importing.state !== "done" && importing.state !== "failed")) return;
+    await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: Prisma.DbNull } });
+  }
+
   /**
    * A PDF made into slides (issue #646), one picture per page with the words
    * it holds, added at the end of the deck by the Worker. One at a time per
@@ -189,7 +197,7 @@ export class DecksService {
     if (!kind) throw new BadRequestException("Slides are made from a PDF or a PowerPoint (.pptx): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     const importing = deck.importing as DeckImporting | null;
-    if (importing && importing.state !== "failed") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
+    if (importing && importing.state !== "failed" && importing.state !== "done") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
     const stored = await this.storage.put(file.buffer, mimeType);

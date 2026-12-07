@@ -70,8 +70,7 @@ export class DecksProcessor extends WorkerHost {
         made.files.push({ id: file.id, storageKey: stored.hash });
         return file.id;
       };
-      if (pptx) await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress);
-      else await this.fromPdf(bytes, name, room, made, keep, progress);
+      const leftOut = pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), {});
       await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now.
         const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
@@ -79,7 +78,9 @@ export class DecksProcessor extends WorkerHost {
         const size = now.slides.length === 0 && made.page ? made.page : now.size;
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
         await saveDeckDocument(tx, deckId, { ...now, size, slides }, userId);
-        await tx.deck.update({ where: { id: deckId }, data: { importing: null as unknown as Prisma.InputJsonValue } });
+        // Done: how many slides came in, and what didn't, until someone closes it or imports again.
+        const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}) };
+        await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
       });
       return { slides: made.slides.length };
     } catch (error) {
@@ -130,6 +131,7 @@ export class DecksProcessor extends WorkerHost {
       await progress(index + 1, slides.length);
     }
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
+    return leftOut;
   }
 
   /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */

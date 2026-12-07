@@ -111,8 +111,11 @@ try {
   await step("a PDF imported: its pages come in as slides, while the page shows how far it got", async () => {
     await page.getByTestId("deck-import-file").setInputFiles(`${tmp}/notices.pdf`);
     await page.getByTestId("deck-importing").waitFor();
-    await page.getByTestId("deck-importing").waitFor({ state: "detached", timeout: 60000 });
+    // Done, it says how many came in until it's closed.
+    await page.locator('[data-testid="deck-importing"][data-state="done"]').getByText("2 slides made from notices.pdf").waitFor({ timeout: 60000 });
     await page.getByTestId("slide-list-item").nth(3).waitFor();
+    await page.getByTestId("deck-import-close").click();
+    await page.getByTestId("deck-importing").waitFor({ state: "detached" });
     const deck = await api(maker, "GET", `/decks/${deckId}`);
     if (deck.document.slides.length !== 4 || !deck.document.slides[2].words.includes("Harvest supper")) throw new Error(JSON.stringify(deck.document.slides.map((slide) => slide.words)));
   });

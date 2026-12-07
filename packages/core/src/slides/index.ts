@@ -21,7 +21,7 @@ export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
 export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
 
 /** Limits that keep a deck something a screen can hold and redraw at once. */
-export const DECK_LIMITS = { slides: 500, elements: 100, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 20000 } as const;
+export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000 } as const;
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
 const fileId = z.string().min(1).max(40);
@@ -30,6 +30,17 @@ export const DeckColorSchema = z.string().regex(/^(#[0-9a-fA-F]{6}|brand:[a-z0-9
 export type DeckColor = z.infer<typeof DeckColorSchema>;
 /** A font: a family by name, or a brand's font by its role (`brand:heading`). */
 const font = z.string().trim().min(1).max(80);
+
+const share = z.number().min(-1).max(0.99);
+const pathData = z.string().max(DECK_LIMITS.path).regex(/^[MLHVCSQTAZmlhvcsqtaz0-9.,eE+\-\s]*$/, "a path is SVG path data");
+const pathBox = z.tuple([z.number().positive().max(100000), z.number().positive().max(100000)]);
+/** An arrowhead or other mark at a line's end; how wide and long, against the line's width. */
+export const DeckLineEndSchema = z.strictObject({
+  kind: z.enum(["arrow", "triangle", "stealth", "diamond", "oval"]),
+  width: z.enum(["small", "medium", "large"]).default("medium"),
+  length: z.enum(["small", "medium", "large"]).default("medium"),
+});
+export type DeckLineEnd = z.infer<typeof DeckLineEndSchema>;
 
 /** A run of words with one look: what PowerPoint calls a run, TipTap a text node with marks. */
 export const DeckTextRunSchema = z.strictObject({
@@ -99,6 +110,11 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     /** Its corners rounded by this much, in canvas units; or cut to an ellipse. */
     radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
     round: z.boolean().optional(),
+    /** The part of it shown: how much is cut off each side, as a share of its width or height (negative leaves room). */
+    crop: z.strictObject({ l: share, t: share, r: share, b: share }).optional(),
+    /** Cut to a drawn shape (SVG path data), in a box `pathBox` wide and high stretched over the element's. */
+    path: pathData.optional(),
+    pathBox: pathBox.optional(),
     /** Who took it, shown on the slide (a free picture's credit, issue #648). */
     credit: z.string().max(200).optional(),
   }),
@@ -115,13 +131,16 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("shape"),
     shape: z.enum(["rect", "ellipse", "line", "path"]),
     /** A path's drawing (SVG path data), in a box `pathBox` wide and high stretched over the element's. */
-    path: z.string().max(DECK_LIMITS.path).regex(/^[MLHVCSQTAZmlhvcsqtaz0-9.,eE+\-\s]*$/, "a path is SVG path data").optional(),
-    pathBox: z.tuple([z.number().positive().max(100000), z.number().positive().max(100000)]).optional(),
+    path: pathData.optional(),
+    pathBox: pathBox.optional(),
     fill: DeckColorSchema.optional(),
     stroke: DeckColorSchema.optional(),
     strokeWidth: z.number().min(0).max(200).optional(),
     /** A broken line rather than a solid one. */
     dash: z.enum(["dash", "dot"]).optional(),
+    /** A line's ends: where it starts (its top left, before it's mirrored) and where it ends. */
+    start: DeckLineEndSchema.optional(),
+    end: DeckLineEndSchema.optional(),
     radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
   }),
 ]);
@@ -301,11 +320,16 @@ export interface DeckFileView {
 export interface DeckImporting {
   fileId: string;
   name: string;
-  state: "waiting" | "working" | "failed";
+  state: "waiting" | "working" | "failed" | "done";
   done: number;
   pages: number;
   error?: string;
+  /** Once done (a PowerPoint): what it held that the slides don't, counted by kind. */
+  leftOut?: DeckLeftOut;
 }
+
+/** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length. */
+export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text", number>>;
 
 interface DeckOwner {
   ownerScope: "USER" | "TEAM" | "ORGANIZATION";

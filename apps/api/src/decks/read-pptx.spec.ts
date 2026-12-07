@@ -1,8 +1,8 @@
-import { readDeckDocument, emptyDeckDocument } from "@oneverse/core";
+import { DeckSlideSchema, readDeckDocument, emptyDeckDocument } from "@oneverse/core";
 import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
-import { alphaOf, elbow, hex, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
+import { alphaOf, compactPath, cropOf, elbow, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
 import { preparePptx } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
@@ -110,7 +110,7 @@ describe("PowerPoint slides into a deck's (#647)", () => {
       leftOut,
     );
     const [arrow, line, turnedRect, seeThrough] = slide.elements;
-    expect(arrow).toMatchObject({ shape: "path", path: "M0 0 L100 25 L0 50 Z", pathBox: [100, 50], rotate: -10, flip: "h", fill: "#00ff00" });
+    expect(arrow).toMatchObject({ shape: "path", path: "M0 0L100 25L0 50Z", pathBox: [100, 50], rotate: -10, flip: "h", fill: "#00ff00" });
     expect(line).toMatchObject({ shape: "line", h: 0, w: 400, stroke: "#000000", dash: "dash" });
     // The group's corner part, a quarter turn clockwise about the group's middle (450, 150): its own middle from (425, 110) to (490, 125).
     expect(turnedRect).toMatchObject({ rotate: 90, x: Math.round((490 - 25) * 2), y: Math.round((125 - 10) * 2), w: 100, h: 40 });
@@ -124,11 +124,53 @@ describe("PowerPoint slides into a deck's (#647)", () => {
       { x: 50, y: 0, w: 0, h: 40 },
       { x: 50, y: 40, w: 50, h: 0 },
     ]);
-    // Mirrored upside down: it rises, the middle part going up.
-    expect(elbow({ x: 0, y: 0, w: 100, h: 40, flip: "v" }, 0.5)[1]).toEqual({ x: 50, y: 0, w: 0, h: 40 });
+    // Mirrored upside down: it rises, the middle part going up (drawn from its start, at the bottom).
+    expect(elbow({ x: 0, y: 0, w: 100, h: 40, flip: "v" }, 0.5)[1]).toEqual({ x: 50, y: 0, w: 0, h: 40, flip: "v" });
+    expect(elbow({ x: 0, y: 0, w: 100, h: 40, flip: "h" }, 0.5)[0]).toEqual({ x: 50, y: 0, w: 50, h: 0, flip: "h" });
     expect(turned(-370)).toBe(-10);
     expect(turned(350)).toBe(-10);
     expect(turned(540)).toBe(180);
+  });
+
+  it("crops pictures, cuts picture-filled shapes to their outline and keeps arrowheads", () => {
+    const leftOut: PptxLeftOut = {};
+    const picture = { type: "image", id: "3", left: 0, top: 0, width: 100, height: 100, base64: PNG, ref: "", blob: "", rotate: 0, isFlipH: false, isFlipV: false, geom: "rect", borderColor: "#000000", borderWidth: 0, borderType: "solid", borderStrokeDasharray: "0" };
+    const slide = slideFromPptx(
+      {
+        fill: { type: "color", value: "#FFFFFF" },
+        layoutElements: [],
+        elements: [
+          { ...picture, order: 1, rect: { l: 25, r: 25, t: -10 } },
+          shape({ order: 2, shapType: "custom", path: "M0 0 L10 0 L5 10 Z", pathViewBox: { width: 10, height: 10 }, fill: { type: "image", value: { base64: PNG, ref: "", blob: "", opacity: 1 } } }),
+          shape({ order: 3, width: 200, height: 0, shapType: "straightConnector1", borderWidth: 1, borderColor: "#000000", headEnd: { type: "oval" }, tailEnd: { type: "triangle", width: "lg", length: "sm" } }),
+          shape({ order: 4, width: 100, height: 40, shapType: "bentConnector3", borderWidth: 1, borderColor: "#000000", keypoints: { adj1: 1 }, tailEnd: { type: "arrow" } }),
+          shape({ order: 5, borderWidth: 1, borderColor: "#000000", fill: { type: "color", value: "#FF000080" } }),
+        ],
+        note: "",
+      } as unknown as PptxSlide,
+      place,
+      files,
+      { name: "Pictures.pptx", page: 1 },
+      leftOut,
+    );
+    const [cropped, cut, line, ...rest] = slide.elements;
+    const elbowParts = rest.slice(0, 3);
+    // A see-through fill under a solid line: two drawings.
+    expect(rest.slice(3)).toMatchObject([{ fill: "#ff0000", opacity: 0.5 }, { stroke: "#000000" }]);
+    expect(rest[4]).not.toHaveProperty("fill");
+    expect(cropped).toMatchObject({ kind: "picture", fit: "fill", crop: { l: 0.25, r: 0.25, t: -0.1, b: 0 } });
+    expect(cut).toMatchObject({ kind: "picture", file: "file_png", fit: "fill", path: "M0 0L10 0L5 10Z", pathBox: [10, 10] });
+    expect(line).toMatchObject({ shape: "line", start: { kind: "oval", width: "medium", length: "medium" }, end: { kind: "triangle", width: "large", length: "small" } });
+    expect(elbowParts).toHaveLength(3);
+    expect(elbowParts[0]).not.toHaveProperty("end");
+    expect(elbowParts[2]).toMatchObject({ end: { kind: "arrow" } });
+    expect(leftOut).toEqual({});
+    expect(cropOf({ l: 60, r: 50 })).toBeUndefined();
+    expect(cropOf(undefined)).toBeUndefined();
+    expect(lineEnd({ type: "none" })).toBeUndefined();
+    // A long drawn path, written shorter: rounded to its size.
+    expect(compactPath("M 624.4065260873253,360.3899 C 1e2 -0.00001 .5 5", 640)).toBe("M624.4,360.4C100 0 0.5 5");
+    expect(DeckSlideSchema.safeParse(slide).error?.issues).toBeUndefined();
   });
 
   it("keeps a paragraph's spacing, letter spacing and a cell's own colours", () => {
@@ -173,5 +215,24 @@ describe("A PowerPoint made ready to read (#647)", () => {
     expect(slide).toContain("<a:t>SEPTEMBER</a:t>");
     expect(slide).not.toContain('idx="17"');
     expect(slide).toContain("<a:t>LOUD &amp; CLEAR</a:t>");
+  });
+
+  it("makes a picture cut to its layout's outline a shape filled with it, its crop in its name", async () => {
+    const zip = new JSZip();
+    const pic = (ph: string, spPr: string) => `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Photo"/><p:cNvPicPr/><p:nvPr>${ph}</p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:srcRect l="10000" t="-35"/><a:stretch/></p:blipFill>${spPr}</p:pic>`;
+    const custom = '<a:custGeom><a:pathLst><a:path w="10" h="10"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo></a:path></a:pathLst></a:custGeom>';
+    zip.file("ppt/slides/slide1.xml", slideXml([
+      pic('<p:ph type="pic" idx="14"/>', '<p:spPr><a:xfrm><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm></p:spPr>'),
+      pic('<p:ph type="pic" idx="15"/>', '<p:spPr><a:xfrm><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm></p:spPr>'),
+      pic("", '<p:spPr><a:xfrm><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'),
+    ].join("")));
+    zip.file("ppt/slides/_rels/slide1.xml.rels", '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>');
+    zip.file("ppt/slideLayouts/slideLayout1.xml", slideXml(sp('<p:ph type="pic" idx="14"/>', `<p:spPr>${custom}</p:spPr>`, "<a:p/>") + sp('<p:ph type="pic" idx="15"/>', '<p:spPr><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr>', "<a:p/>")));
+    const ready = await JSZip.loadAsync(await preparePptx((await zip.generateAsync({ type: "uint8array" })).buffer as ArrayBuffer));
+    const slide = await ready.file("ppt/slides/slide1.xml")!.async("string");
+    expect(slide).toContain(`<p:sp><p:nvSpPr><p:cNvPr id="4" name="oneverse:crop 10000 -35 0 0"/><p:cNvSpPr/><p:nvPr><p:ph type="pic" idx="14"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm>${custom}<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:spPr></p:sp>`);
+    // An oval: pptxtojson reads it from the picture, given it here.
+    expect(slide).toContain('<a:ext cx="3" cy="4"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr></p:pic>');
+    expect(slide.match(/<p:pic>/g)).toHaveLength(2);
   });
 });
