@@ -1,0 +1,911 @@
+{
+  "$schema": "songverse-conformance/v1",
+  "area": "slides",
+  "about": "Decks of slides (Oneverse Slides, issue #646): a DeckDocument v1 read and checked, the slides every client cuts it into for the screens, a slide's words and name, colours as a screen draws them, and the files a deck keeps.",
+  "functions": {
+    "readDeckDocument": {
+      "about": "A stored deck, checked: defaults filled in; anything that isn't a DeckDocument v1, an unknown field or an id used twice is refused.",
+      "params": [
+        "json"
+      ],
+      "cases": [
+        {
+          "name": "a deck with its defaults filled in",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_agenda",
+                  "background": {
+                    "color": "brand:primary"
+                  },
+                  "elements": [
+                    {
+                      "id": "el_body",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 400,
+                      "w": 1700,
+                      "h": 400,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Youth night "
+                            },
+                            {
+                              "text": "Friday",
+                              "bold": true
+                            }
+                          ]
+                        },
+                        {
+                          "runs": [
+                            {
+                              "text": "Carols\nby candlelight"
+                            }
+                          ],
+                          "list": "bullet"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_title",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 80,
+                      "w": 1700,
+                      "h": 200,
+                      "size": 96,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Coming  up"
+                            }
+                          ],
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_logo",
+                      "kind": "picture",
+                      "x": 1700,
+                      "y": 900,
+                      "w": 160,
+                      "h": 120,
+                      "file": "f_logo"
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_hidden",
+                  "hidden": true,
+                  "background": {
+                    "color": "#000000",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "$schema": "deck-document/v1",
+            "revision": 4,
+            "size": {
+              "width": 1920,
+              "height": 1080
+            },
+            "slides": [
+              {
+                "id": "sld_welcome",
+                "name": "Welcome",
+                "hidden": false,
+                "background": {
+                  "color": "#13213c",
+                  "file": "f_photo",
+                  "kind": "picture",
+                  "fit": "cover"
+                },
+                "elements": [],
+                "notes": "Welcome newcomers",
+                "words": "",
+                "seconds": null,
+                "source": null
+              },
+              {
+                "id": "sld_agenda",
+                "name": null,
+                "hidden": false,
+                "background": {
+                  "color": "brand:primary",
+                  "fit": "cover"
+                },
+                "elements": [
+                  {
+                    "id": "el_body",
+                    "x": 100,
+                    "y": 400,
+                    "w": 1700,
+                    "h": 400,
+                    "kind": "text",
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "text": "Youth night "
+                          },
+                          {
+                            "text": "Friday",
+                            "bold": true
+                          }
+                        ]
+                      },
+                      {
+                        "runs": [
+                          {
+                            "text": "Carols\nby candlelight"
+                          }
+                        ],
+                        "list": "bullet"
+                      }
+                    ],
+                    "size": 48,
+                    "color": "#ffffff",
+                    "valign": "top"
+                  },
+                  {
+                    "id": "el_title",
+                    "x": 100,
+                    "y": 80,
+                    "w": 1700,
+                    "h": 200,
+                    "kind": "text",
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "text": "Coming  up"
+                          }
+                        ],
+                        "align": "center"
+                      }
+                    ],
+                    "size": 96,
+                    "color": "#ffffff",
+                    "valign": "top"
+                  },
+                  {
+                    "id": "el_logo",
+                    "x": 1700,
+                    "y": 900,
+                    "w": 160,
+                    "h": 120,
+                    "kind": "picture",
+                    "file": "f_logo",
+                    "fit": "cover"
+                  }
+                ],
+                "notes": "",
+                "words": "",
+                "seconds": null,
+                "source": null
+              },
+              {
+                "id": "sld_hidden",
+                "name": null,
+                "hidden": true,
+                "background": {
+                  "color": "#000000",
+                  "file": "f_photo",
+                  "kind": "picture",
+                  "fit": "cover"
+                },
+                "elements": [],
+                "notes": "",
+                "words": "",
+                "seconds": null,
+                "source": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "another $schema",
+          "args": [
+            {
+              "$schema": "deck-document/v2",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_agenda",
+                  "background": {
+                    "color": "brand:primary"
+                  },
+                  "elements": [
+                    {
+                      "id": "el_body",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 400,
+                      "w": 1700,
+                      "h": 400,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Youth night "
+                            },
+                            {
+                              "text": "Friday",
+                              "bold": true
+                            }
+                          ]
+                        },
+                        {
+                          "runs": [
+                            {
+                              "text": "Carols\nby candlelight"
+                            }
+                          ],
+                          "list": "bullet"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_title",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 80,
+                      "w": 1700,
+                      "h": 200,
+                      "size": 96,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Coming  up"
+                            }
+                          ],
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_logo",
+                      "kind": "picture",
+                      "x": 1700,
+                      "y": 900,
+                      "w": 160,
+                      "h": 120,
+                      "file": "f_logo"
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_hidden",
+                  "hidden": true,
+                  "background": {
+                    "color": "#000000",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "$throws": true
+          }
+        },
+        {
+          "name": "a field it doesn't know",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_agenda",
+                  "background": {
+                    "color": "brand:primary"
+                  },
+                  "elements": [
+                    {
+                      "id": "el_body",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 400,
+                      "w": 1700,
+                      "h": 400,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Youth night "
+                            },
+                            {
+                              "text": "Friday",
+                              "bold": true
+                            }
+                          ]
+                        },
+                        {
+                          "runs": [
+                            {
+                              "text": "Carols\nby candlelight"
+                            }
+                          ],
+                          "list": "bullet"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_title",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 80,
+                      "w": 1700,
+                      "h": 200,
+                      "size": 96,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Coming  up"
+                            }
+                          ],
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_logo",
+                      "kind": "picture",
+                      "x": 1700,
+                      "y": 900,
+                      "w": 160,
+                      "h": 120,
+                      "file": "f_logo"
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_hidden",
+                  "hidden": true,
+                  "background": {
+                    "color": "#000000",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  }
+                }
+              ],
+              "theme": "dark"
+            }
+          ],
+          "expected": {
+            "$throws": true
+          }
+        },
+        {
+          "name": "a slide's id twice",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "$throws": true
+          }
+        },
+        {
+          "name": "a colour that isn't one",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_a",
+                  "background": {
+                    "color": "red"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "$throws": true
+          }
+        }
+      ]
+    },
+    "deckSlides": {
+      "about": "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`.",
+      "params": [
+        "deck"
+      ],
+      "cases": [
+        {
+          "name": "a hidden slide skipped",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_agenda",
+                  "background": {
+                    "color": "brand:primary"
+                  },
+                  "elements": [
+                    {
+                      "id": "el_body",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 400,
+                      "w": 1700,
+                      "h": 400,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Youth night "
+                            },
+                            {
+                              "text": "Friday",
+                              "bold": true
+                            }
+                          ]
+                        },
+                        {
+                          "runs": [
+                            {
+                              "text": "Carols\nby candlelight"
+                            }
+                          ],
+                          "list": "bullet"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_title",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 80,
+                      "w": 1700,
+                      "h": 200,
+                      "size": 96,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Coming  up"
+                            }
+                          ],
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_logo",
+                      "kind": "picture",
+                      "x": 1700,
+                      "y": 900,
+                      "w": 160,
+                      "h": 120,
+                      "file": "f_logo"
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_hidden",
+                  "hidden": true,
+                  "background": {
+                    "color": "#000000",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected": [
+            {
+              "passIndex": 0,
+              "passId": "sld_welcome",
+              "label": "Welcome",
+              "lines": [],
+              "part": 0,
+              "deck": {
+                "slideId": "sld_welcome"
+              }
+            },
+            {
+              "passIndex": 1,
+              "passId": "sld_agenda",
+              "label": null,
+              "lines": [
+                "Coming up",
+                "Youth night Friday",
+                "Carols",
+                "by candlelight"
+              ],
+              "part": 0,
+              "deck": {
+                "slideId": "sld_agenda"
+              }
+            }
+          ]
+        },
+        {
+          "name": "no slides",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 0,
+              "slides": []
+            }
+          ],
+          "expected": []
+        }
+      ]
+    },
+    "deckSlideLines": {
+      "about": "A slide's words, line by line: its text boxes top to bottom (then left to right), each paragraph's runs joined and split at line breaks, then the words it holds as a picture; spaces evened out, empty lines dropped.",
+      "params": [
+        "slide"
+      ],
+      "cases": [
+        {
+          "name": "two boxes, the lower one written first",
+          "args": [
+            {
+              "id": "sld_agenda",
+              "background": {
+                "color": "brand:primary"
+              },
+              "elements": [
+                {
+                  "id": "el_body",
+                  "kind": "text",
+                  "x": 100,
+                  "y": 400,
+                  "w": 1700,
+                  "h": 400,
+                  "paragraphs": [
+                    {
+                      "runs": [
+                        {
+                          "text": "Youth night "
+                        },
+                        {
+                          "text": "Friday",
+                          "bold": true
+                        }
+                      ]
+                    },
+                    {
+                      "runs": [
+                        {
+                          "text": "Carols\nby candlelight"
+                        }
+                      ],
+                      "list": "bullet"
+                    }
+                  ]
+                },
+                {
+                  "id": "el_title",
+                  "kind": "text",
+                  "x": 100,
+                  "y": 80,
+                  "w": 1700,
+                  "h": 200,
+                  "size": 96,
+                  "paragraphs": [
+                    {
+                      "runs": [
+                        {
+                          "text": "Coming  up"
+                        }
+                      ],
+                      "align": "center"
+                    }
+                  ]
+                },
+                {
+                  "id": "el_logo",
+                  "kind": "picture",
+                  "x": 1700,
+                  "y": 900,
+                  "w": 160,
+                  "h": 120,
+                  "file": "f_logo"
+                }
+              ]
+            }
+          ],
+          "expected": [
+            "Coming up",
+            "Youth night Friday",
+            "Carols",
+            "by candlelight"
+          ]
+        },
+        {
+          "name": "a PDF page's words",
+          "args": [
+            {
+              "id": "sld_pdf",
+              "words": "Christmas offering\n\n  Food   bank "
+            }
+          ],
+          "expected": [
+            "Christmas offering",
+            "Food bank"
+          ]
+        }
+      ]
+    },
+    "deckSlideName": {
+      "about": "A slide's name in a list: its own, else its first line (80 characters at most), else the fallback.",
+      "params": [
+        "slide",
+        "fallback"
+      ],
+      "cases": [
+        {
+          "name": "its own name",
+          "args": [
+            {
+              "id": "sld_a",
+              "name": " Welcome ",
+              "words": "Hello"
+            },
+            "Slide 1"
+          ],
+          "expected": "Welcome"
+        },
+        {
+          "name": "its first words",
+          "args": [
+            {
+              "id": "sld_a",
+              "words": "Coffee after the service"
+            },
+            "Slide 1"
+          ],
+          "expected": "Coffee after the service"
+        },
+        {
+          "name": "nothing to read",
+          "args": [
+            {
+              "id": "sld_a"
+            },
+            "Slide 3"
+          ],
+          "expected": "Slide 3"
+        }
+      ]
+    },
+    "deckColor": {
+      "about": "A colour as a screen draws it: as written, a brand's by its id, null for a brand colour the brand doesn't have or none.",
+      "params": [
+        "color",
+        "brandColors"
+      ],
+      "cases": [
+        {
+          "name": "as written",
+          "args": [
+            "#13213c",
+            {}
+          ],
+          "expected": "#13213c"
+        },
+        {
+          "name": "the brand's",
+          "args": [
+            "brand:accent",
+            {
+              "accent": "#f2a541"
+            }
+          ],
+          "expected": "#f2a541"
+        },
+        {
+          "name": "a brand colour it doesn't have",
+          "args": [
+            "brand:accent",
+            {}
+          ],
+          "expected": null
+        },
+        {
+          "name": "none",
+          "args": [
+            null,
+            {}
+          ],
+          "expected": null
+        }
+      ]
+    },
+    "deckFileIds": {
+      "about": "The files a deck uses, each once, in order: backgrounds, pictures and videos.",
+      "params": [
+        "deck"
+      ],
+      "cases": [
+        {
+          "name": "a background used twice and a picture",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 4,
+              "slides": [
+                {
+                  "id": "sld_welcome",
+                  "name": "Welcome",
+                  "background": {
+                    "color": "#13213c",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  },
+                  "notes": "Welcome newcomers"
+                },
+                {
+                  "id": "sld_agenda",
+                  "background": {
+                    "color": "brand:primary"
+                  },
+                  "elements": [
+                    {
+                      "id": "el_body",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 400,
+                      "w": 1700,
+                      "h": 400,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Youth night "
+                            },
+                            {
+                              "text": "Friday",
+                              "bold": true
+                            }
+                          ]
+                        },
+                        {
+                          "runs": [
+                            {
+                              "text": "Carols\nby candlelight"
+                            }
+                          ],
+                          "list": "bullet"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_title",
+                      "kind": "text",
+                      "x": 100,
+                      "y": 80,
+                      "w": 1700,
+                      "h": 200,
+                      "size": 96,
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Coming  up"
+                            }
+                          ],
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "el_logo",
+                      "kind": "picture",
+                      "x": 1700,
+                      "y": 900,
+                      "w": 160,
+                      "h": 120,
+                      "file": "f_logo"
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_hidden",
+                  "hidden": true,
+                  "background": {
+                    "color": "#000000",
+                    "file": "f_photo",
+                    "kind": "picture"
+                  }
+                }
+              ]
+            }
+          ],
+          "expected": [
+            "f_photo",
+            "f_logo"
+          ]
+        }
+      ]
+    }
+  }
+}

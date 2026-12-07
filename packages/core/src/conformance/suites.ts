@@ -33,6 +33,7 @@ import { cuesFromChords, downbeatShift, recordingBars, recordingChordSymbol, rec
 import { clickGrid, shiftRecordingBeat } from "../recording/click-grid.js";
 import { applyLiveOp, cueItem, cueTarget, liveSessionAt, mayCue, mayPresent, mayRoute } from "../live/index.js";
 import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyricSlideLines, screenChordLabel, screenAutoTextSize, screenSectionKind, screenTextEffects, screenShowsChart, screenWidgetShows, screenSectionText, ScreenSectionStyleSchema, slideAtPosition, sungAtPosition, textSlides, passageSlides, slideKey, normalizeScreenCode, composeScreenTheme, filterScreenTemplates, placeScreenWidget, readScreenEffects, readScreenTemplate, readScreenTimer, resolveScreenTheme, screenBaseColor, splitScreenTheme, screenWidgetLayer, SCREEN_LAYOUT_PRESETS, SCREEN_THEME_TEMPLATES, ScreenWidgetSchema, screenQrPayload, screenSlideCount, screenThemeContrast, sectionEnergy, readIsf, readIsfValues, readScreenReport, screenTier, shaderControlValue, advanceShaderClock, reactionLevel } from "../screens/index.js";
+import { deckColor, deckFileIds, deckSlideLines, deckSlideName, deckSlides, readDeckDocument } from "../slides/index.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -100,6 +101,25 @@ const PLAYBACK_STEMS: PlaybackFileCase[] = [
   { type: "AUDIO", stemPart: "BASS", filename: "Bass.opus", createdAt: "2026-01-02T00:00:00Z", origin: "SEPARATED" },
 ];
 const PLAYBACK_TAKE: PlaybackFileCase = { type: "AUDIO", stemPart: "VOCALS", filename: "Ana - Vocals.webm", createdAt: "2026-01-03T00:00:00Z", origin: "RECORDED" };
+
+// --- A deck (Oneverse Slides, issue #646).
+const DECK = {
+  $schema: "deck-document/v1",
+  revision: 4,
+  slides: [
+    { id: "sld_welcome", name: "Welcome", background: { color: "#13213c", file: "f_photo", kind: "picture" }, notes: "Welcome newcomers" },
+    {
+      id: "sld_agenda",
+      background: { color: "brand:primary" },
+      elements: [
+        { id: "el_body", kind: "text", x: 100, y: 400, w: 1700, h: 400, paragraphs: [{ runs: [{ text: "Youth night " }, { text: "Friday", bold: true }] }, { runs: [{ text: "Carols\nby candlelight" }], list: "bullet" }] },
+        { id: "el_title", kind: "text", x: 100, y: 80, w: 1700, h: 200, size: 96, paragraphs: [{ runs: [{ text: "Coming  up" }], align: "center" }] },
+        { id: "el_logo", kind: "picture", x: 1700, y: 900, w: 160, h: 120, file: "f_logo" },
+      ],
+    },
+    { id: "sld_hidden", hidden: true, background: { color: "#000000", file: "f_photo", kind: "picture" } },
+  ],
+};
 
 // --- A song and an arrangement of it, the documents most cases use.
 
@@ -3870,6 +3890,70 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "takes keep it", args: [[...PLAYBACK_STEMS, PLAYBACK_TAKE], "TAKES"] },
           { name: "only takes", args: [[PLAYBACK_TAKE], "STEMS"] },
         ],
+      },
+    },
+  },
+  {
+    area: "slides",
+    about:
+      "Decks of slides (Oneverse Slides, issue #646): a DeckDocument v1 read and checked, the slides every client cuts it into for the screens, a slide's words and name, colours as a screen draws them, and the files a deck keeps.",
+    functions: {
+      readDeckDocument: {
+        about: "A stored deck, checked: defaults filled in; anything that isn't a DeckDocument v1, an unknown field or an id used twice is refused.",
+        params: ["json"],
+        run: readDeckDocument,
+        cases: [
+          { name: "a deck with its defaults filled in", args: [DECK] },
+          { name: "another $schema", args: [{ ...DECK, $schema: "deck-document/v2" }] },
+          { name: "a field it doesn't know", args: [{ ...DECK, theme: "dark" }] },
+          { name: "a slide's id twice", args: [{ ...DECK, slides: [DECK.slides[0], DECK.slides[0]] }] },
+          { name: "a colour that isn't one", args: [{ ...DECK, slides: [{ id: "sld_a", background: { color: "red" } }] }] },
+        ],
+      },
+      deckSlides: {
+        about: "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`.",
+        params: ["deck"],
+        run: (json: unknown) => deckSlides(readDeckDocument(json)),
+        cases: [
+          { name: "a hidden slide skipped", args: [DECK] },
+          { name: "no slides", args: [{ $schema: "deck-document/v1", revision: 0, slides: [] }] },
+        ],
+      },
+      deckSlideLines: {
+        about: "A slide's words, line by line: its text boxes top to bottom (then left to right), each paragraph's runs joined and split at line breaks, then the words it holds as a picture; spaces evened out, empty lines dropped.",
+        params: ["slide"],
+        run: (slide: unknown) => deckSlideLines(readDeckDocument({ ...DECK, slides: [slide] }).slides[0]!),
+        cases: [
+          { name: "two boxes, the lower one written first", args: [DECK.slides[1]] },
+          { name: "a PDF page's words", args: [{ id: "sld_pdf", words: "Christmas offering\n\n  Food   bank " }] },
+        ],
+      },
+      deckSlideName: {
+        about: "A slide's name in a list: its own, else its first line (80 characters at most), else the fallback.",
+        params: ["slide", "fallback"],
+        run: (slide: unknown, fallback: string) => deckSlideName(readDeckDocument({ ...DECK, slides: [slide] }).slides[0]!, fallback),
+        cases: [
+          { name: "its own name", args: [{ id: "sld_a", name: " Welcome ", words: "Hello" }, "Slide 1"] },
+          { name: "its first words", args: [{ id: "sld_a", words: "Coffee after the service" }, "Slide 1"] },
+          { name: "nothing to read", args: [{ id: "sld_a" }, "Slide 3"] },
+        ],
+      },
+      deckColor: {
+        about: "A colour as a screen draws it: as written, a brand's by its id, null for a brand colour the brand doesn't have or none.",
+        params: ["color", "brandColors"],
+        run: (color: string | null, brand: Record<string, string>) => deckColor(color ?? undefined, brand),
+        cases: [
+          { name: "as written", args: ["#13213c", {}] },
+          { name: "the brand's", args: ["brand:accent", { accent: "#f2a541" }] },
+          { name: "a brand colour it doesn't have", args: ["brand:accent", {}] },
+          { name: "none", args: [null, {}] },
+        ],
+      },
+      deckFileIds: {
+        about: "The files a deck uses, each once, in order: backgrounds, pictures and videos.",
+        params: ["deck"],
+        run: (json: unknown) => deckFileIds(readDeckDocument(json)),
+        cases: [{ name: "a background used twice and a picture", args: [DECK] }],
       },
     },
   },

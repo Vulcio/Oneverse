@@ -1,3 +1,4 @@
+import { deckSlides, type DeckDocument } from "../slides/index.js";
 import type { RenderedChart, RenderedChord } from "../song-document/render.js";
 import { barAt, lineAtPosition, type BeatPlace, type ChartBar } from "../song-document/bars.js";
 import type { PassageChapter } from "../scriptures/references.js";
@@ -42,6 +43,8 @@ export interface ScreenSlide {
   part: number;
   /** A passage's verse numbers in its lines (issue #485), by line and characters: a screen draws them in the template's look. */
   numbers?: { line: number; from: number; to: number }[];
+  /** A deck's slide (Oneverse Slides, #646): which of the deck's slides a screen draws, by its id. */
+  deck?: { slideId: string };
 }
 
 /**
@@ -466,16 +469,17 @@ export function passageSlides(passage: Pick<SetItemPassage, "bookName" | "chapte
  * A set item's slides, whatever it is (issue #305) - the one rule every
  * client cuts an item by, so only "this item, slide N" crosses the network:
  * a song's chart by lyricSlides, a text by textSlides, a passage by
- * passageSlides; anything else (a song the viewer can't read, a kind this
+ * passageSlides, a deck by deckSlides (#646); anything else (a song the viewer can't read, a kind this
  * client doesn't know) has none.
  */
 export function setItemSlides(
-  item: { chart?: Pick<RenderedChart, "passes"> | null; text?: { title: string; body: string } | null; passage?: Pick<SetItemPassage, "bookName" | "chapters" | "projection" | "template"> | null },
+  item: { chart?: Pick<RenderedChart, "passes"> | null; text?: { title: string; body: string } | null; passage?: Pick<SetItemPassage, "bookName" | "chapters" | "projection" | "template"> | null; deck?: Pick<DeckDocument, "slides"> | null },
   size: number = LYRIC_LINES_PER_SLIDE,
 ): ScreenSlide[] {
   if (item.chart) return lyricSlides(item.chart, size);
   if (item.text) return textSlides(item.text);
   if (item.passage) return passageSlides(item.passage);
+  if (item.deck) return deckSlides(item.deck);
   return [];
 }
 

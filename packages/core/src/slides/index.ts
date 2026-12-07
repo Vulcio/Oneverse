@@ -1,0 +1,241 @@
+import { z } from "zod";
+import { generateId, ID_PREFIXES } from "../ids/index.js";
+import type { ScreenSlide } from "../screens/index.js";
+
+/**
+ * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
+ * reusable document of slides, put in a set like a song and drawn by the
+ * screens' own renderer. `Deck.documentJson` is a DeckDocument v1: the slides
+ * and what's on them, never the deck's name or owner (columns).
+ *
+ * Places and sizes are in the deck's canvas units (`size`, 1920 × 1080 by
+ * default), so a slide is drawn the same at any screen size. A colour is
+ * `#rrggbb`, or a brand's colour by its id (`brand:primary`), which follows
+ * the brand when it changes. Files (pictures, videos, a PDF's pages) are the
+ * deck's own, by their id (`DeckFile`), never an address.
+ */
+export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
+
+/** The canvas a new deck gets: 16:9, full HD. Imports keep their own (4:3, portrait). */
+export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
+
+/** Limits that keep a deck something a screen can hold and redraw at once. */
+export const DECK_LIMITS = { slides: 500, elements: 100, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000 } as const;
+
+const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
+const fileId = z.string().min(1).max(40);
+/** A colour as written: `#rrggbb`, or a brand's colour by its id. */
+export const DeckColorSchema = z.string().regex(/^(#[0-9a-fA-F]{6}|brand:[a-z0-9-]{1,40})$/, "a colour is written #rrggbb or brand:<colour id>");
+export type DeckColor = z.infer<typeof DeckColorSchema>;
+/** A font: a family by name, or a brand's font by its role (`brand:heading`). */
+const font = z.string().trim().min(1).max(80);
+
+/** A run of words with one look: what PowerPoint calls a run, TipTap a text node with marks. */
+export const DeckTextRunSchema = z.strictObject({
+  text: z.string().max(DECK_LIMITS.text),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  color: DeckColorSchema.optional(),
+  /** In canvas units; left out, the paragraph's. */
+  size: z.number().min(1).max(1000).optional(),
+  font: font.optional(),
+  /** A link the words go to (shown as plain words on a screen). */
+  link: z.string().max(500).optional(),
+});
+export type DeckTextRun = z.infer<typeof DeckTextRunSchema>;
+
+export const DeckParagraphSchema = z.strictObject({
+  runs: z.array(DeckTextRunSchema).max(DECK_LIMITS.runs),
+  align: z.enum(["left", "center", "right", "justify"]).optional(),
+  /** A list's item, and how deep (0 the first level). */
+  list: z.enum(["bullet", "number"]).optional(),
+  level: z.number().int().min(0).max(8).optional(),
+});
+export type DeckParagraph = z.infer<typeof DeckParagraphSchema>;
+
+const placed = {
+  id: id(ID_PREFIXES.slideElement),
+  x: z.number().min(-DECK_LIMITS.canvas).max(DECK_LIMITS.canvas),
+  y: z.number().min(-DECK_LIMITS.canvas).max(DECK_LIMITS.canvas),
+  w: z.number().min(0).max(DECK_LIMITS.canvas),
+  h: z.number().min(0).max(DECK_LIMITS.canvas),
+  /** Degrees, clockwise. */
+  rotate: z.number().min(-360).max(360).optional(),
+  /** 0 (invisible) to 1. */
+  opacity: z.number().min(0).max(1).optional(),
+};
+
+export const DeckElementSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...placed,
+    kind: z.literal("text"),
+    paragraphs: z.array(DeckParagraphSchema).max(DECK_LIMITS.paragraphs),
+    /** The text's look where its runs don't say: font, size in canvas units, colour. */
+    font: font.optional(),
+    size: z.number().min(1).max(1000).default(48),
+    color: DeckColorSchema.default("#ffffff"),
+    lineHeight: z.number().min(0.5).max(4).optional(),
+    valign: z.enum(["top", "middle", "bottom"]).default("top"),
+    fill: DeckColorSchema.optional(),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("picture"),
+    file: fileId,
+    fit: z.enum(["cover", "contain", "fill"]).default("cover"),
+    /** Who took it, shown on the slide (a free picture's credit, issue #648). */
+    credit: z.string().max(200).optional(),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("video"),
+    file: fileId,
+    fit: z.enum(["cover", "contain", "fill"]).default("cover"),
+    loop: z.boolean().default(false),
+    muted: z.boolean().default(true),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("shape"),
+    shape: z.enum(["rect", "ellipse", "line"]),
+    fill: DeckColorSchema.optional(),
+    stroke: DeckColorSchema.optional(),
+    strokeWidth: z.number().min(0).max(200).optional(),
+    radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
+  }),
+]);
+export type DeckElement = z.infer<typeof DeckElementSchema>;
+
+/** A slide's background: a colour, or one of the deck's pictures or videos over it. */
+export const DeckBackgroundSchema = z.strictObject({
+  color: DeckColorSchema.default("#000000"),
+  file: fileId.optional(),
+  kind: z.enum(["picture", "video"]).optional(),
+  fit: z.enum(["cover", "contain"]).default("cover"),
+});
+export type DeckBackground = z.infer<typeof DeckBackgroundSchema>;
+
+export const DeckSlideSchema = z.strictObject({
+  id: id(ID_PREFIXES.slide),
+  /** Its own name in the slide list; null, its first words. */
+  name: z.string().trim().max(DECK_LIMITS.name).nullable().default(null),
+  /** Skipped when the deck is shown. */
+  hidden: z.boolean().default(false),
+  background: DeckBackgroundSchema.prefault({}),
+  elements: z.array(DeckElementSchema).max(DECK_LIMITS.elements).default([]),
+  /** The speaker's notes, for the stage screen and the presenter. */
+  notes: z.string().max(DECK_LIMITS.notes).default(""),
+  /** Words that are on the slide but not as text (a PDF page's, a picture's): searched and used for its name, never drawn. */
+  words: z.string().max(DECK_LIMITS.text).default(""),
+  /** How long it stays when the deck plays by itself (a lobby loop, #651); null: until the next click. */
+  seconds: z.number().min(1).max(3600).nullable().default(null),
+  /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
+  source: z
+    .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
+    .nullable()
+    .default(null),
+});
+export type DeckSlide = z.infer<typeof DeckSlideSchema>;
+
+export const DeckDocumentSchema = z.strictObject({
+  $schema: z.literal(DECK_DOCUMENT_SCHEMA),
+  /** Goes up with every save: a screen showing an older one reads the deck again. */
+  revision: z.number().int().min(0),
+  size: z
+    .strictObject({ width: z.number().int().min(16).max(DECK_LIMITS.canvas), height: z.number().int().min(16).max(DECK_LIMITS.canvas) })
+    .default({ ...DECK_DEFAULT_SIZE }),
+  slides: z.array(DeckSlideSchema).max(DECK_LIMITS.slides),
+});
+export type DeckDocument = z.infer<typeof DeckDocumentSchema>;
+/** A document as a client writes it: defaults left out. */
+export type DeckDocumentInput = z.input<typeof DeckDocumentSchema>;
+
+/**
+ * A stored or sent deck document, checked: throws on anything that isn't a
+ * DeckDocument v1 (another `$schema`, an unknown field, a slide's id twice).
+ */
+export function readDeckDocument(json: unknown): DeckDocument {
+  const schema = (json as { $schema?: unknown } | null)?.$schema;
+  if (schema !== DECK_DOCUMENT_SCHEMA) throw new Error(`Not a DeckDocument v1 (its $schema is ${JSON.stringify(schema ?? null)})`);
+  const document = DeckDocumentSchema.parse(json);
+  const problem = deckDocumentProblem(document);
+  if (problem) throw new Error(problem);
+  return document;
+}
+
+/** What's wrong with a deck that its schema can't say: an id used twice. Null when nothing. */
+export function deckDocumentProblem(document: Pick<DeckDocument, "slides">): string | null {
+  const ids = new Set<string>();
+  for (const slide of document.slides) {
+    for (const one of [slide.id, ...slide.elements.map((element) => element.id)]) {
+      if (ids.has(one)) return `The id ${one} is used twice in the deck`;
+      ids.add(one);
+    }
+  }
+  return null;
+}
+
+/** An empty deck: no slides yet, at revision 0. */
+export function emptyDeckDocument(size: { width: number; height: number } = DECK_DEFAULT_SIZE): DeckDocument {
+  return { $schema: DECK_DOCUMENT_SCHEMA, revision: 0, size: { width: size.width, height: size.height }, slides: [] };
+}
+
+/** A new slide, with a fresh id: a picture's, a video's or a PDF page's fills it, else a plain colour. */
+export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckSlide {
+  return DeckSlideSchema.parse({ id: generateId(ID_PREFIXES.slide), ...fields });
+}
+
+/** A paragraph's words, as read. */
+export function paragraphText(paragraph: Pick<DeckParagraph, "runs">): string {
+  return paragraph.runs.map((run) => run.text).join("");
+}
+
+/**
+ * A slide's words, line by line, as a stage screen or a search reads them:
+ * its text boxes' paragraphs in reading order (top to bottom, then left to
+ * right), then the words it holds as a picture. Spaces are evened out and
+ * empty lines dropped.
+ */
+export function deckSlideLines(slide: Pick<DeckSlide, "elements" | "words">): string[] {
+  const boxes = slide.elements
+    .filter((element): element is Extract<DeckElement, { kind: "text" }> => element.kind === "text")
+    .slice()
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+  const lines = boxes.flatMap((box) => box.paragraphs.flatMap((paragraph) => paragraphText(paragraph).split(/\r?\n/)));
+  lines.push(...slide.words.split(/\r?\n/));
+  return lines.map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+/** A slide's name in a list: its own, else its first line, else "Slide N" (`fallback`). */
+export function deckSlideName(slide: Pick<DeckSlide, "name" | "elements" | "words">, fallback: string): string {
+  return slide.name?.trim() || deckSlideLines(slide)[0]?.slice(0, 80) || fallback;
+}
+
+/**
+ * A deck as the screens cut it (Oneverse Slides, #646): one slide each,
+ * hidden ones skipped, in order. `lines` are the slide's words, so
+ * `slideKey` changes when they do; `passId` is the slide's id, which a screen
+ * draws with `DeckSlide`, and `deck` says which of the document's slides it is.
+ */
+export function deckSlides(document: Pick<DeckDocument, "slides">): ScreenSlide[] {
+  const shown = document.slides.filter((slide) => !slide.hidden);
+  return shown.map((slide, index) => ({ passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide), part: 0, deck: { slideId: slide.id } }));
+}
+
+/** A colour as a screen draws it: a brand's from `brandColors` (by id), else as written; an unknown brand colour is null. */
+export function deckColor(color: DeckColor | undefined, brandColors: Record<string, string> = {}): string | null {
+  if (!color) return null;
+  if (color.startsWith("brand:")) return brandColors[color.slice(6)] ?? null;
+  return color;
+}
+
+/** The files a deck uses, each once: what's kept with it offline and copied with it. */
+export function deckFileIds(document: Pick<DeckDocument, "slides">): string[] {
+  const ids = new Set<string>();
+  for (const slide of document.slides) {
+    if (slide.background.file) ids.add(slide.background.file);
+    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video") ids.add(element.file);
+  }
+  return [...ids];
+}

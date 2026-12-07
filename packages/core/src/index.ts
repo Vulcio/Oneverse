@@ -84,6 +84,7 @@ export * from "./live/engine.js";
 export * from "./live/pass.js";
 export * from "./live/pulse-door.js";
 export * from "./screens/index.js";
+export * from "./slides/index.js";
 export * from "./brands/index.js";
 export * from "./file-types/index.js";
 export * from "./calendar/index.js";
