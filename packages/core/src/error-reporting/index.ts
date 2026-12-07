@@ -114,7 +114,7 @@ export function stackFrames(stack: string | null | undefined): ErrorFrame[] {
 }
 
 /** Where a report comes from. */
-export const ERROR_REPORT_SOURCES = ["api", "worker", "web", "planiverse", "oneverse", "screen"] as const;
+export const ERROR_REPORT_SOURCES = ["api", "worker", "web", "planiverse", "oneverse", "screen", "slides"] as const;
 export type ErrorReportSource = (typeof ERROR_REPORT_SOURCES)[number];
 
 /** An error, as reported: its kind, its message and its stack, as text. */

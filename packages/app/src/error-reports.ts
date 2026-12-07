@@ -6,7 +6,7 @@
  * out of it. Ten a page at most, each once.
  */
 
-export type ReportingApp = "web" | "planiverse" | "oneverse" | "screen";
+export type ReportingApp = "web" | "planiverse" | "oneverse" | "screen" | "slides";
 
 declare global {
   interface Window {

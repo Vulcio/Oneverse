@@ -186,6 +186,31 @@ export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckS
   return DeckSlideSchema.parse({ id: generateId(ID_PREFIXES.slide), ...fields });
 }
 
+/** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
+export function copyDeckSlide(slide: DeckSlide): DeckSlide {
+  return { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement) })) };
+}
+
+/** A text box's words as plain text, a line per paragraph: what a plain editor shows. */
+export function textBoxText(paragraphs: Pick<DeckParagraph, "runs">[]): string {
+  return paragraphs.map(paragraphText).join("\n");
+}
+
+/**
+ * Plain text back into paragraphs, a line each. A line whose words didn't
+ * change keeps its paragraph as it was (its runs' looks, its list); a changed
+ * one keeps its paragraph's alignment and list and its first run's look, so
+ * typing in a box keeps how it looked.
+ */
+export function paragraphsFromText(text: string, previous: DeckParagraph[] = []): DeckParagraph[] {
+  return text.split(/\r?\n/).map((line, index) => {
+    const before = previous[index] ?? previous[previous.length - 1];
+    if (before && previous[index] && paragraphText(before) === line) return before;
+    // The paragraph's own fields and its first run's look, the words replaced.
+    return { ...before, runs: [{ ...before?.runs[0], text: line }] };
+  });
+}
+
 /** A paragraph's words, as read. */
 export function paragraphText(paragraph: Pick<DeckParagraph, "runs">): string {
   return paragraph.runs.map((run) => run.text).join("");

@@ -1,0 +1,35 @@
+@import "tailwindcss";
+/* The shared tokens, theme and base styles (packages/ui); dark follows the account or the device. */
+@import "@oneverse/ui/theme.css";
+/* The shared parts' classes: signing in and the switcher (packages/app), the slide as screens draw it (packages/screen). */
+@source "../../../../packages/app/src";
+@source "../../../../packages/screen/src/components/deck-slide.tsx";
+
+/* Oneverse Slides' own look: rose, light or dark (a deep grey). */
+:root {
+  --primary: oklch(0.52 0.19 15);
+  --primary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.95 0.025 15);
+  --accent-foreground: oklch(0.4 0.14 15);
+  --ring: oklch(0.62 0.17 15);
+}
+:root.dark {
+  --background: oklch(0.2 0.006 15);
+  --foreground: oklch(0.96 0.004 15);
+  --card: oklch(0.24 0.008 15);
+  --card-foreground: oklch(0.96 0.004 15);
+  --popover: oklch(0.26 0.008 15);
+  --popover-foreground: oklch(0.96 0.004 15);
+  --primary: oklch(0.74 0.15 15);
+  --primary-foreground: oklch(0.2 0.03 15);
+  --secondary: oklch(0.29 0.01 15);
+  --secondary-foreground: oklch(0.96 0.004 15);
+  --muted: oklch(0.29 0.01 15);
+  --muted-foreground: oklch(0.74 0.01 15);
+  --accent: oklch(0.31 0.03 15);
+  --accent-foreground: oklch(0.96 0.004 15);
+  --destructive: oklch(0.68 0.2 22);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.6 0.12 15);
+}

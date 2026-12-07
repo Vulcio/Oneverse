@@ -31,9 +31,14 @@ export function screenUrl(): string | null {
   return webAddress("SCREEN_URL");
 }
 
+/** Oneverse Slides' (SLIDES_URL, issue #646): where decks of slides are made, once it's deployed. */
+export function slidesUrl(): string | null {
+  return webAddress("SLIDES_URL");
+}
+
 /** Every web app's origin, Songverse's first. */
 export function webOrigins(): string[] {
-  return [songverseUrl(), planiverseUrl(), oneverseUrl(), screenUrl()].flatMap((address) => (address ? [new URL(address).origin] : []));
+  return [songverseUrl(), planiverseUrl(), oneverseUrl(), screenUrl(), slidesUrl()].flatMap((address) => (address ? [new URL(address).origin] : []));
 }
 
 /**

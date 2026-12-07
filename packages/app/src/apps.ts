@@ -27,6 +27,8 @@ export function appPath(to: AppKey, pathname: string): string {
       return set ? `/sets/${set}` : "/";
     case "screen":
       return set && SET.test(pathname) ? `/operate/${set}` : "/operate";
+    case "slides":
+      return "/decks";
   }
 }
 

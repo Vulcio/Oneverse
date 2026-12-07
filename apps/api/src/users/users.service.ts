@@ -9,7 +9,7 @@ import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { detectAvatarImageType } from "./avatar-image.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
-import { oneverseUrl, planiverseUrl, screenUrl, songverseUrl } from "../common/utils/web-apps.js";
+import { oneverseUrl, planiverseUrl, screenUrl, slidesUrl, songverseUrl } from "../common/utils/web-apps.js";
 import { customInstrumentIds } from "../instruments/instruments.service.js";
 import type { UpdateUserDto } from "./dto/update-user.dto.js";
 
@@ -105,6 +105,8 @@ export class UsersService {
       ["plan", planiverseUrl(), true, false],
       ["songverse", songverseUrl(), true, !songverse],
       ["screen", screenUrl(), screen, false],
+      // Oneverse Slides (issue #646): anyone makes decks of their own.
+      ["slides", slidesUrl(), true, false],
     ];
     return addresses.flatMap(([app, url, shown, turnOn]) => (url && shown ? [{ app, url, ...(turnOn && { turnOn: true }) }] : []));
   }

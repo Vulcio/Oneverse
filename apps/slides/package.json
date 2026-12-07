@@ -1,0 +1,43 @@
+{
+  "name": "@oneverse/slides",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "build": "vp build",
+    "dev": "vp dev --port 3005",
+    "start": "node server.mjs",
+    "lint": "vp lint src --deny-warnings",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@oneverse/app": "workspace:*",
+    "@oneverse/core": "workspace:*",
+    "@oneverse/screen": "workspace:*",
+    "@oneverse/ui": "workspace:*",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.170.0",
+    "i18next": "^26.4.2",
+    "lucide-react": "^1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^17.0.14"
+  },
+  "devDependencies": {
+    "@oneverse/tsconfig": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "1.8.0",
+    "zod": "^4.6.7"
+  }
+}

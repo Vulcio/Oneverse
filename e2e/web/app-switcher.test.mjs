@@ -51,10 +51,10 @@ try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: "UTC" });
 
   await step("the apps each one can open: deployed, and as their roles allow", async () => {
-    check("a Songverse team's member: all four", (await appsOf(musician)) === "oneverse,plan,songverse,screen", await appsOf(musician));
-    check("a group that only plans: Oneverse and Plan", (await appsOf(planner)) === "oneverse,plan", await appsOf(planner));
+    check("a Songverse team's member: all five", (await appsOf(musician)) === "oneverse,plan,songverse,screen,slides", await appsOf(musician));
+    check("a group that only plans: Oneverse, Plan and Slides (issue #646)", (await appsOf(planner)) === "oneverse,plan,slides", await appsOf(planner));
     check("…Songverse offered to turn on", (await api(planner, "GET", "/users/me/apps")).some((link) => link.app === "songverse" && link.turnOn === true));
-    check("with a role that runs screens: the console too", (await appsOf(desk)) === "oneverse,plan,screen", await appsOf(desk));
+    check("with a role that runs screens: the console too", (await appsOf(desk)) === "oneverse,plan,screen,slides", await appsOf(desk));
     const [first] = await api(musician, "GET", "/users/me/apps");
     check("with their addresses", first.url === ONEVERSE, first.url);
   });

@@ -8,7 +8,7 @@ import { z } from "zod";
  * content, the page's path without its query.
  */
 export const ErrorReportSchema = z.strictObject({
-  app: z.enum(["web", "planiverse", "oneverse", "screen"]).describe("The web app it happened in"),
+  app: z.enum(["web", "planiverse", "oneverse", "screen", "slides"]).describe("The web app it happened in"),
   type: z.string().trim().min(1).max(200).describe("The error's kind: TypeError, ChunkLoadError…"),
   message: z.string().max(2000).describe("The error's message"),
   stack: z.string().max(20_000).optional().describe("Its stack, as the browser wrote it"),

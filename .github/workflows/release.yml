@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, songverse, planiverse, oneverse, screen, docs, site]
+        image: [api, songverse, planiverse, oneverse, screen, slides, docs, site]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

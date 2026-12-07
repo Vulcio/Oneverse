@@ -23,6 +23,7 @@ export const AREAS = {
   "apps/screen/": ["screen", "split-control", "pulse"],
   "apps/pulse/": ["pulse", "live-handback"],
   "apps/planiverse/": ["planiverse", "organization", "groups", "team-calendar", "event"],
+  "apps/slides/": ["slides", "decks"],
   "packages/screen/": ["screen", "live"],
   "packages/operator/": ["screen-console", "screen-operator", "live", "split-control", "pulse"],
 };

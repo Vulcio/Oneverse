@@ -1,6 +1,6 @@
 import type { AppKey, AppLink } from "@oneverse/core";
 import { useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Check, House, LayoutGrid, Monitor, Music, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, House, LayoutGrid, Monitor, Music, Presentation, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -15,12 +15,13 @@ export const APP_LOOKS: Record<AppKey, { icon: LucideIcon; tint: string }> = {
   plan: { icon: CalendarDays, tint: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
   songverse: { icon: Music, tint: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
   screen: { icon: Monitor, tint: "bg-orange-500/10 text-orange-700 dark:text-orange-300" },
+  slides: { icon: Presentation, tint: "bg-rose-500/10 text-rose-700 dark:text-rose-300" },
 };
 
 /** An app's name, as its tile and the switcher show it. */
 export function useAppName(): (app: AppKey) => string {
   const { t } = useTranslation();
-  return useCallback((app: AppKey) => ({ oneverse: "Oneverse", plan: "Plan", songverse: "Songverse", screen: t("hub.screen") })[app], [t]);
+  return useCallback((app: AppKey) => ({ oneverse: "Oneverse", plan: "Plan", songverse: "Songverse", screen: t("hub.screen"), slides: "Slides" })[app], [t]);
 }
 
 /** The apps they can open (issue #552), null while asked. */

@@ -81,6 +81,8 @@ ONEVERSE_URL=https://app.oneverse.top
 PLANIVERSE_URL=https://plan.oneverse.top
 # Only with the screen app deployed (#305): trusted like WEB_URL - see below.
 SCREEN_URL=https://screen.oneverse.top
+# Only with Oneverse Slides deployed (#646): trusted like WEB_URL - see below.
+SLIDES_URL=https://slides.oneverse.top
 BETTER_AUTH_SECRET=<generate one — see below>
 BOOTSTRAP_ADMIN_EMAILS=<comma-separated emails to auto-promote on sign-up>
 
@@ -108,6 +110,8 @@ GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 **`ONEVERSE_URL`** (#303, `docs/sign-in-with-oneverse.md`) is the Oneverse app's address (see "Oneverse app" below): people sign in, sign up and manage their account (email, password, passkeys) there, and Songverse and Oneverse Plan are OAuth clients of this API that send them there and keep sessions of their own. The API registers them as clients when it starts, with `WEB_URL` and `PLANIVERSE_URL` as their addresses (`<address>/auth/callback`), so both must be the apps' exact public addresses. Only Oneverse and the API then share a cookie, so `ONEVERSE_URL` must share a parent domain with `AUTH_URL` (`oneverse.top` and `api.oneverse.top`), and the apps may be on any domain (`songverse.top`, `plan.oneverse.top`). Unset, people sign in on Songverse's own page, which no longer exists once the apps are this version: set it.
 
 **`SCREEN_URL`** (#305) is the screen app's address, when it's deployed (see "Screen app" below): big screens call the API from it, and its console (`/operate`) signs in through Oneverse as the OAuth client `screen`, registered when the API starts. Unset, there's no screen app: screens open Songverse's own `/screen`.
+
+**`SLIDES_URL`** (#646) is Oneverse Slides' address, when it's deployed (see "Oneverse Slides app" below): where decks of slides are made, signed in through Oneverse as the OAuth client `slides`, registered when the API starts. Songverse's sets link their decks there. Unset, decks can't be made, and the apps' switcher doesn't offer it.
 
 **`PLANIVERSE_URL`** (#241) is Oneverse Plan's address, when it's deployed (see "Oneverse Plan app" below): the API trusts it as it trusts `WEB_URL` - for its sign-ins and CORS - and sends notifications about planning-only groups and organisations' events there (their emails link to it; their pushes go to the devices turned on in Oneverse Plan). Unset, there's no Oneverse Plan and everything goes to Songverse. Admin > Organisations shows it.
 
@@ -260,6 +264,8 @@ WEB_URL=https://songverse.top
 ONEVERSE_URL=https://app.oneverse.top
 # Only with the screen app (#305): its /screen sends screens there, still paired.
 SCREEN_URL=https://screen.oneverse.top
+# Only with Oneverse Slides (#646): a set's decks are made and opened there.
+SLIDES_URL=https://slides.oneverse.top
 PORT=3000
 ```
 
@@ -324,6 +330,31 @@ PORT=3000
 ```
 
 Then set `SCREEN_URL=https://screen.oneverse.top` on the **API** and redeploy it (until then the API refuses the screen app's calls and its console's sign-ins), and on **Songverse**, whose `/screen` then sends screens already paired there to the screen app, keeping their pairing.
+
+### Oneverse Slides app
+
+Optional (#646): decks of slides for the screens, at `slides.oneverse.top` - made there, or a PDF turned into slides (by the Worker), then put in a set in Songverse like a song. Signed in through Oneverse.
+
+**Application**, configured as:
+- Source: this repo, branch `main`
+- Build type: **Dockerfile**
+- Dockerfile path: `Dockerfile.slides`
+- Build context: `.`
+- Port: `3000`
+- Domain: `slides.oneverse.top` (any domain)
+- Watch paths (if you use auto-deploy): `apps/slides/**`, `packages/core/**`, `packages/ui/**`, `packages/app/**`, `packages/screen/**`, `packages/tsconfig/**`, `Dockerfile.slides`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**`
+
+Environment variables:
+```
+API_URL=https://api.oneverse.top
+# Its own address (the API's SLIDES_URL), and where people sign in.
+SLIDES_URL=https://slides.oneverse.top
+ONEVERSE_URL=https://app.oneverse.top
+SONGVERSE_URL=https://songverse.top
+PORT=3000
+```
+
+Then set `SLIDES_URL=https://slides.oneverse.top` on the **API** and redeploy it (until then the API refuses Oneverse Slides' calls and sign-ins), and on **Songverse**, whose sets then offer to make decks there. The Worker needs nothing new: it turns PDFs into slides already.
 
 ### Site app
 

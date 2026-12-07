@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createApiClient } from "../api-client/index.js";
 import { accountEndpoints } from "../api-client/endpoints/account.js";
 import { adminEndpoints } from "../api-client/endpoints/admin.js";
+import { decksEndpoints } from "../api-client/endpoints/decks.js";
 import type { EndpointContext } from "../api-client/endpoints/context.js";
 import { organizationsEndpoints } from "../api-client/endpoints/organizations.js";
 import { planningEndpoints } from "../api-client/endpoints/planning.js";
@@ -11,7 +12,7 @@ import { songbooksEndpoints } from "../api-client/endpoints/songbooks.js";
 import { songRequestsEndpoints } from "../api-client/endpoints/song-requests.js";
 import { songsEndpoints } from "../api-client/endpoints/songs.js";
 
-const GROUPS = { accountEndpoints, adminEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songRequestsEndpoints, songsEndpoints };
+const GROUPS = { accountEndpoints, adminEndpoints, decksEndpoints, organizationsEndpoints, planningEndpoints, screensEndpoints, setsEndpoints, songbooksEndpoints, songRequestsEndpoints, songsEndpoints };
 
 function fetchAnswering(status: number, body: string, headers: Record<string, string> = {}) {
   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, { status, headers }));

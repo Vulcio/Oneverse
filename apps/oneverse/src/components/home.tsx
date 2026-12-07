@@ -81,7 +81,7 @@ export function HomePage({ name, organizations, teams, apps }: { name: string; o
 function AppTiles({ apps }: { apps: AppLink[] }) {
   const { t } = useTranslation();
   const name = useAppName();
-  const text: Record<string, string> = { plan: t("hub.planText"), songverse: t("hub.songverseText"), screen: t("hub.screenText") };
+  const text: Record<string, string> = { plan: t("hub.planText"), songverse: t("hub.songverseText"), screen: t("hub.screenText"), slides: t("hub.slidesText") };
   return (
     <nav aria-label={t("hub.apps")} className="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
       {apps.map((link) => {

@@ -849,14 +849,14 @@ export interface SongNotes {
   places: NotePlaceChoice[];
 }
 
-/** One of Oneverse's apps (issue #552): its hub, Plan, Songverse and the screens' console. */
-export type AppKey = "oneverse" | "plan" | "songverse" | "screen";
+/** One of Oneverse's apps (issue #552): its hub, Plan, Songverse, the screens' console and Slides (issue #646). */
+export type AppKey = "oneverse" | "plan" | "songverse" | "screen" | "slides";
 
 /**
  * An app someone can open (issue #552): deployed (its address set on the
  * API), and allowed by their roles. The hub's tiles and every app's
  * switcher read the same list, in this order: Oneverse, Plan, Songverse,
- * Screen.
+ * Screen, Slides.
  */
 export interface AppLink {
   app: AppKey;

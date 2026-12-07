@@ -1,0 +1,9 @@
+{
+  "name": "Oneverse Slides",
+  "short_name": "Slides",
+  "start_url": "/decks",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#be123c",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
