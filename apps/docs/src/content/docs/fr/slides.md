@@ -1,6 +1,6 @@
 ---
 title: Oneverse Slides
-description: Des présentations pour les écrans - faites là, ou un PDF transformé en diapositives - affichées dans une liste comme un chant.
+description: Des présentations pour les écrans - faites là, ou importées d'un PowerPoint ou d'un PDF - affichées dans une liste comme un chant.
 ---
 
 Oneverse Slides est l'endroit où l'on fait des présentations pour les [écrans](/fr/screens/) : les annonces, les points d'une prédication, une boucle d'accueil. Une présentation va dans une [liste](/fr/sets/#présentations) comme un chant, et les écrans affichent ses diapositives telles qu'elles ont été faites, avec les widgets du modèle par-dessus. Un serveur l'a seulement si ses administrateurs l'ont déployée.
@@ -14,7 +14,9 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 **Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, le nombre de diapositives et, pour celle d'une équipe ou d'une organisation, à qui elle est.
 
 - **Nouvelle présentation** en crée une vide : donnez-lui un **Nom** et, si vous administrez une équipe ou une organisation, dites **À qui** elle est - **À moi**, ou l'une d'elles. Celle d'une équipe est modifiée par ses administrateurs et vue par ses membres ; celle d'une organisation, par ses administrateurs et tous ses membres.
-- **Importer un PDF** crée une présentation à partir d'un PDF : chaque page devient une diapositive, affichée en entier, ses mots gardés pour l'écran de scène et la recherche. Un PDF exporté de PowerPoint, Keynote ou Google Slides arrive tel qu'il était.
+- **Importer un PowerPoint ou un PDF** crée une présentation à partir d'un fichier :
+  - un **PowerPoint** (.pptx) arrive modifiable : ses zones de texte avec leurs mots, polices, tailles, couleurs, gras et italique, listes et alignements ; ses formes, images et fonds ; les cellules d'un tableau ; les notes de chaque diapositive. Une forme que la présentation ne sait pas encore dessiner (une flèche, une étoile) arrive comme son cadre, avec sa couleur et ses mots ; les graphiques, la vidéo et le son ne sont pas encore importés. Un ancien .ppt, ou une présentation Keynote ou OpenDocument, est d'abord enregistré en .pptx (ou en PDF).
+  - un **PDF** : chaque page devient une diapositive, affichée en entier comme une image, ses mots gardés pour l'écran de scène et la recherche. Un PDF garde exactement l'aspect des diapositives, mais elles ne sont pas modifiables.
 
 ## Une présentation
 
@@ -24,7 +26,7 @@ En haut :
 
 - le **Nom** de la présentation, modifié là où il est écrit ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
-- **Importer un PDF** : ses pages vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Un PDF à la fois ;
+- **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Un fichier à la fois ;
 - **Supprimer la présentation**, après confirmation : les listes qui l'affichent la perdent.
 
 Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupliquer**, **Masquer sur les écrans** (une diapositive masquée reste dans la présentation, estompée, et les écrans la sautent ; **Afficher sur les écrans** la remet) et **Supprimer**.

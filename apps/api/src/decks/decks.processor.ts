@@ -3,19 +3,33 @@ import { Logger } from "@nestjs/common";
 import { DECK_DEFAULT_SIZE, DECK_LIMITS, newDeckSlide, readDeckDocument, type DeckImporting, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
+import { parse as parsePptx } from "pptxtojson/dist/index.js";
+import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_PDF_PAGES } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE } from "./deck-files.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 
+/** What an import made so far: its pictures (removed again if it fails), its slides, and the page shape an empty deck takes. */
+interface Made {
+  files: { id: string; storageKey: string }[];
+  slides: DeckSlide[];
+  page: { width: number; height: number } | null;
+}
+type Keep = (data: Buffer, mimeType: string, filename: string, width: number, height: number) => Promise<string>;
+type Progress = (done: number, pages: number) => Promise<void>;
+
+/** Picture formats a screen shows as they are. */
+const SHOWN_AS_IS: Record<string, string> = { jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
+
 /**
- * A PDF made into slides (Oneverse Slides, issue #646): each page drawn as
- * a picture, kept as the deck's file, and a slide showing it whole with the
- * words it holds - added at the end of the deck in one save. An empty deck
- * takes the pages' shape. Signs nothing: the Worker runs without
- * BETTER_AUTH_SECRET.
+ * A PDF or a PowerPoint made into slides (Oneverse Slides, issues #646 and
+ * #647), added at the end of the deck in one save. A PDF's pages are drawn as
+ * pictures; a PowerPoint's slides come in editable. Signs nothing: the Worker
+ * runs without BETTER_AUTH_SECRET.
  */
 @Processor(DECKS_QUEUE, { ...JOB_WORKER_OPTIONS, lockDuration: 300_000 })
 export class DecksProcessor extends WorkerHost {
@@ -30,49 +44,108 @@ export class DecksProcessor extends WorkerHost {
 
   async process(job: Job<DeckImportJob>): Promise<{ slides: number }> {
     const { deckId, fileId, userId, name } = job.data;
-    const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true } });
+    const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true, mimeType: true } });
     if (!source) return { slides: 0 };
+    const pptx = source.mimeType === PPTX_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
-    const made: { file: string; storageKey: string; slide: DeckSlide; width: number; height: number }[] = [];
+    const made: Made = { files: [], slides: [], page: null };
     try {
       const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
-      const room = DECK_LIMITS.slides - readDeckDocument(deck.document).slides.length;
+      const current = readDeckDocument(deck.document);
+      const room = DECK_LIMITS.slides - current.slides.length;
       if (room <= 0) throw new UnrecoverableError(`A deck holds ${DECK_LIMITS.slides} slides at most`);
       await state({});
       const bytes = new Uint8Array(await this.storage.get(source.storageKey));
-      await renderPdfPages(bytes, Math.min(room, DECK_PDF_PAGES), async (page) => {
-        const stored = await this.storage.put(page.jpeg, "image/jpeg");
+      const progress = async (done: number, pages: number) => {
+        await state({ done, pages });
+        await job.updateProgress({ page: done, pages });
+      };
+      const keep = async (data: Buffer, mimeType: string, filename: string, width: number, height: number) => {
+        const stored = await this.storage.put(data, mimeType);
         const file = await this.prisma.client.deckFile.create({
-          data: { deckId, kind: "picture", storageKey: stored.hash, mimeType: "image/jpeg", filename: `${name.replace(/\.pdf$/i, "")} ${page.page}.jpg`.slice(0, 200), sizeBytes: stored.sizeBytes, width: page.width, height: page.height, uploadedByUserId: userId },
+          data: { deckId, kind: "picture", storageKey: stored.hash, mimeType, filename: filename.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: userId },
           select: { id: true },
         });
-        const slide = newDeckSlide({ background: { color: "#000000", file: file.id, kind: "picture", fit: "contain" }, words: page.words, source: { kind: "pdf", name, page: page.page } });
-        made.push({ file: file.id, storageKey: stored.hash, slide, width: page.width, height: page.height });
-        await state({ done: page.page, pages: page.pages });
-        await job.updateProgress({ page: page.page, pages: page.pages });
-      });
+        made.files.push({ id: file.id, storageKey: stored.hash });
+        return file.id;
+      };
+      if (pptx) await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress);
+      else await this.fromPdf(bytes, name, room, made, keep, progress);
       await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now.
         const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
-        const current = readDeckDocument(row.document);
-        const first = made[0];
-        const size = current.slides.length === 0 && first ? { width: DECK_DEFAULT_SIZE.width, height: Math.round((DECK_DEFAULT_SIZE.width * first.height) / first.width) } : current.size;
-        const slides = [...current.slides, ...made.map((one) => one.slide)].slice(0, DECK_LIMITS.slides);
-        await saveDeckDocument(tx, deckId, { ...current, size, slides }, userId);
+        const now = readDeckDocument(row.document);
+        const size = now.slides.length === 0 && made.page ? made.page : now.size;
+        const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
+        await saveDeckDocument(tx, deckId, { ...now, size, slides }, userId);
         await tx.deck.update({ where: { id: deckId }, data: { importing: null as unknown as Prisma.InputJsonValue } });
       });
-      return { slides: made.length };
+      return { slides: made.slides.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Couldn't make slides from ${name}: ${message}`);
-      // The pages drawn so far aren't kept: the deck is as it was.
-      if (made.length > 0) {
-        await this.prisma.client.deckFile.deleteMany({ where: { id: { in: made.map((one) => one.file) } } });
-        await this.storage.deleteUnreferenced(made.map((one) => one.storageKey));
+      // The pictures kept so far aren't: the deck is as it was.
+      if (made.files.length > 0) {
+        await this.prisma.client.deckFile.deleteMany({ where: { id: { in: made.files.map((one) => one.id) } } });
+        await this.storage.deleteUnreferenced(made.files.map((one) => one.storageKey));
       }
-      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError ? message : "This PDF couldn't be read" }).catch(() => undefined);
+      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError ? message : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
+    }
+  }
+
+  /** Each page drawn as a picture, and a slide showing it whole with the words it holds. */
+  private async fromPdf(bytes: Uint8Array, name: string, room: number, made: Made, keep: Keep, progress: Progress) {
+    await renderPdfPages(bytes, Math.min(room, DECK_PDF_PAGES), async (page) => {
+      const file = await keep(page.jpeg, "image/jpeg", `${name.replace(/\.pdf$/i, "")} ${page.page}.jpg`, page.width, page.height);
+      made.slides.push(newDeckSlide({ background: { color: "#000000", file, kind: "picture", fit: "contain" }, words: page.words, source: { kind: "pdf", name, page: page.page } }));
+      // An empty deck takes the pages' shape.
+      made.page ??= { width: DECK_DEFAULT_SIZE.width, height: Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width) };
+      await progress(page.page, page.pages);
+    });
+  }
+
+  /**
+   * A PowerPoint's slides as editable ones (issue #647): its text, shapes,
+   * pictures, backgrounds and notes, placed on the deck's canvas - an empty
+   * deck takes the PowerPoint's shape. Each picture kept once, as the deck's.
+   */
+  private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
+    const read = await parsePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    const page = read.size;
+    if (!page?.width || !page.height) throw new UnrecoverableError("This PowerPoint has no slide size");
+    made.page = canvas ? null : { width: DECK_DEFAULT_SIZE.width, height: Math.max(16, Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width)) };
+    const place = pptxPlacement(page, canvas ?? made.page!);
+    const pictures = new Map<string, string | null>();
+    const slides = read.slides.slice(0, room);
+    const leftOut: PptxLeftOut = {};
+    for (const [index, slide] of slides.entries()) {
+      for (const url of pptxPictures(slide)) {
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
+      }
+      made.slides.push(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut));
+      await progress(index + 1, slides.length);
+    }
+    if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
+  }
+
+  /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
+  private async keepPicture(dataUrl: string, filename: string, keep: Keep): Promise<string | null> {
+    const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl);
+    if (!match?.[2]) return null;
+    const data = Buffer.from(match[3]!, "base64");
+    if (data.length === 0 || data.length > DECK_FILE_LIMITS.picture) return null;
+    try {
+      const meta = await sharp(data, { animated: true }).metadata();
+      const type = meta.format ? SHOWN_AS_IS[meta.format] : undefined;
+      const width = meta.width ?? 0;
+      const height = meta.pageHeight ?? meta.height ?? 0;
+      if (type) return await keep(data, type, `${filename}.${meta.format}`, width, height);
+      const png = await sharp(data).png().toBuffer({ resolveWithObject: true });
+      return await keep(png.data, "image/png", `${filename}.png`, png.info.width, png.info.height);
+    } catch {
+      return null;
     }
   }
 

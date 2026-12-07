@@ -55,3 +55,11 @@ a slide still shows can't be deleted. `deckFileIds()` lists those the document u
 `deckSlides()` cuts a deck into the screens' slides: one per shown slide, its `passId` the slide's id, its `lines`
 its words (text boxes top to bottom, then `words`), which the stage screen and the operator read. `DeckSlideView` in
 `@oneverse/screen` draws a slide: plain DOM in canvas units, scaled to fit, so text stays sharp at any size.
+
+## Imports
+
+A PDF comes in as a picture per page (`fit: contain`), its words in `words`. A PowerPoint (.pptx, issue #647) is read
+on the Worker by pptxtojson and comes in editable (`apps/api/src/decks/read-pptx.ts`): text boxes as paragraphs and
+runs (sizes in points scaled to the canvas, inner margins taken off the box), shapes it can draw as `shape` (others
+as a rectangle with their colour), pictures as the deck's files, groups placed, a table's cells as text boxes on
+their colours, notes as `notes`. Charts, video and sound are left out and counted.

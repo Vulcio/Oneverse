@@ -7,9 +7,19 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
+
+export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), or neither. */
+export function importKind(file: { buffer: Buffer; originalname: string }): "pdf" | "pptx" | null {
+  const head = file.buffer.subarray(0, 5).toString("latin1");
+  if (head === "%PDF-") return "pdf";
+  if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(file.originalname)) return "pptx";
+  return null;
+}
 
 const PICTURE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);

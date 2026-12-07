@@ -1,6 +1,6 @@
 ---
 title: Oneverse Slides
-description: Decks of slides for the screens - made there, or a PDF turned into slides - shown in a set like a song.
+description: Decks of slides for the screens - made there, or imported from PowerPoint or PDF - shown in a set like a song.
 ---
 
 Oneverse Slides is where decks of slides are made for the [screens](/screens/): the notices, a sermon's points, a welcome loop. A deck goes in a [set](/sets/#decks-of-slides) like a song, and the screens show its slides as they were made, with the template's widgets over them. A server has it only if its admins deployed it.
@@ -14,7 +14,9 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 **Decks** lists the decks you can open: your own, your teams' and your organisations'. Each card shows the deck's first slide, how many slides it has and, for a team's or an organisation's, whose it is.
 
 - **New deck** makes an empty one: give it a **Name**, and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
-- **Import a PDF** makes a deck from a PDF: each page becomes a slide, shown whole, its words kept for the stage screen and search. A PDF exported from PowerPoint, Keynote or Google Slides comes in as it looked.
+- **Import PowerPoint or PDF** makes a deck from a file:
+  - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its shapes, pictures and backgrounds; a table's cells; each slide's notes. A shape the deck can't draw yet (an arrow, a star) comes in as its box with its colour and words; charts, video and sound aren't brought in yet. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
+  - a **PDF**: each page becomes a slide, shown whole as a picture, its words kept for the stage screen and search. A PDF keeps exactly how the slides looked, but they can't be edited.
 
 ## A deck
 
@@ -24,7 +26,7 @@ At the top:
 
 - the deck's **Name**, changed where it's written;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
-- **Import a PDF**: its pages go at the end of the deck as slides, while a line under the top says how far it got. One PDF at a time;
+- **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. One file at a time;
 - **Delete the deck**, after asking: sets that show it lose it.
 
 Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back) and **Delete**.

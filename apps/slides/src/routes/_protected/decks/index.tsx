@@ -23,7 +23,7 @@ function DecksPage() {
   const { t } = useTranslation();
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [making, setMaking] = useState<"blank" | "pdf" | null>(null);
+  const [making, setMaking] = useState<"blank" | "import" | null>(null);
   useEffect(() => {
     apiClient
       .listDecks()
@@ -34,9 +34,9 @@ function DecksPage() {
     <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="flex-1 text-2xl font-semibold">{t("slidesApp.decks")}</h1>
-        <Button variant="outline" onClick={() => setMaking("pdf")} data-testid="import-pdf">
+        <Button variant="outline" onClick={() => setMaking("import")} data-testid="import-file">
           <FileUp />
-          {t("slidesApp.importPdf")}
+          {t("slidesApp.importFile")}
         </Button>
         <Button onClick={() => setMaking("blank")} data-testid="new-deck">
           <Plus />
@@ -69,7 +69,7 @@ function DecksPage() {
 }
 
 /** A new deck: empty, or a PDF's pages as its slides; whose it is when one runs a team or an organisation. */
-function NewDeckDialog({ making, onClose }: { making: "blank" | "pdf" | null; onClose: () => void }) {
+function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -87,13 +87,13 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "pdf" | null; on
   }, [making, owners]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (making === "pdf" && !file) return;
+    if (making === "import" && !file) return;
     setBusy(true);
     setError(null);
     try {
       const [scope, id] = owner.split(":");
       const deck = await apiClient.createDeck({
-        name: name.trim() || file?.name.replace(/\.pdf$/i, "") || t("slidesApp.untitled"),
+        name: name.trim() || file?.name.replace(/\.(pdf|pptx|ppsx|potx)$/i, "") || t("slidesApp.untitled"),
         ...(scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {}),
       });
       if (file) await apiClient.importIntoDeck(deck.id, file, file.name);
@@ -109,17 +109,17 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "pdf" | null; on
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{making === "pdf" ? t("slidesApp.importPdf") : t("slidesApp.newDeckTitle")}</DialogTitle>
-            {making === "pdf" ? <DialogDescription>{t("slidesApp.importPdfHint")}</DialogDescription> : null}
+            <DialogTitle>{making === "import" ? t("slidesApp.importFile") : t("slidesApp.newDeckTitle")}</DialogTitle>
+            {making === "import" ? <DialogDescription>{t("slidesApp.importFileHint")}</DialogDescription> : null}
           </DialogHeader>
-          {making === "pdf" ? (
+          {making === "import" ? (
             <Field>
-              <input ref={input} type="file" accept="application/pdf,.pdf" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
+              <input ref={input} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
             </Field>
           ) : null}
           <Field>
             <FieldLabel htmlFor="deck-name">{t("slidesApp.name")}</FieldLabel>
-            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={file?.name.replace(/\.pdf$/i, "") || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
+            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={file?.name.replace(/\.(pdf|pptx|ppsx|potx)$/i, "") || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
           </Field>
           {choices.length > 0 ? (
             <Field>
@@ -136,7 +136,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "pdf" | null; on
           ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
           <DialogFooter>
-            <Button type="submit" disabled={busy || (making === "pdf" && !file)} data-testid="new-deck-create">
+            <Button type="submit" disabled={busy || (making === "import" && !file)} data-testid="new-deck-create">
               {busy ? <Spinner /> : null}
               {t("slidesApp.create")}
             </Button>

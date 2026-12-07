@@ -4,6 +4,7 @@
 // deck made for the team; the deck in a Songverse set opening here; no page errors.
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import PptxGenJS from "pptxgenjs";
 import sharp from "sharp";
 import { ONEVERSE, SLIDES, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -21,6 +22,13 @@ const pdf = await PDFDocument.create();
 const font = await pdf.embedFont(StandardFonts.Helvetica);
 for (const words of ["Harvest supper", "Prayer night"]) pdf.addPage([800, 450]).drawText(words, { x: 50, y: 220, size: 36, font });
 fs.writeFileSync(`${tmp}/notices.pdf`, await pdf.save());
+const pptx = new PptxGenJS();
+pptx.layout = "LAYOUT_WIDE";
+const talk = pptx.addSlide();
+talk.background = { color: "1F3A5F" };
+talk.addText("Sermon notes", { x: 1, y: 1, w: 11.33, h: 1.5, fontSize: 54, bold: true, color: "FFFFFF", align: "center" });
+talk.addNotes("Pause after the reading");
+fs.writeFileSync(`${tmp}/talk.pptx`, await pptx.write({ outputType: "nodebuffer" }));
 
 /** The deck as saved, once the page says it's saved. */
 async function saved(deckId) {
@@ -101,12 +109,25 @@ try {
   });
 
   await step("a PDF imported: its pages come in as slides, while the page shows how far it got", async () => {
-    await page.getByTestId("deck-import-pdf").setInputFiles(`${tmp}/notices.pdf`);
+    await page.getByTestId("deck-import-file").setInputFiles(`${tmp}/notices.pdf`);
     await page.getByTestId("deck-importing").waitFor();
     await page.getByTestId("deck-importing").waitFor({ state: "detached", timeout: 60000 });
     await page.getByTestId("slide-list-item").nth(3).waitFor();
     const deck = await api(maker, "GET", `/decks/${deckId}`);
     if (deck.document.slides.length !== 4 || !deck.document.slides[2].words.includes("Harvest supper")) throw new Error(JSON.stringify(deck.document.slides.map((slide) => slide.words)));
+  });
+
+  await step("a PowerPoint imported as a new deck: its slides editable", async () => {
+    await page.getByRole("link", { name: "All decks" }).click();
+    await page.getByTestId("import-file").click();
+    await page.getByTestId("new-deck-file").setInputFiles(`${tmp}/talk.pptx`);
+    await page.getByTestId("new-deck-create").click();
+    await page.waitForURL(`${SLIDES}/decks/**`);
+    await page.getByTestId("deck-stage").getByText("Sermon notes").waitFor({ timeout: 60000 });
+    if ((await page.getByTestId("text-box-text").first().inputValue()) !== "Sermon notes") throw new Error("not editable");
+    if ((await page.getByTestId("slide-notes").inputValue()) !== "Pause after the reading") throw new Error("no notes");
+    if ((await page.getByTestId("deck-name").inputValue()) !== "talk") throw new Error(await page.getByTestId("deck-name").inputValue());
+    await page.goto(`${SLIDES}/decks/${deckId}`);
   });
 
   await step("the deck's card on the list, its first slide drawn", async () => {

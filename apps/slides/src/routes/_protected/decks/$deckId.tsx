@@ -158,7 +158,7 @@ function DeckPage() {
     }
   };
 
-  const importPdf = async (file: File) => {
+  const importFile = async (file: File) => {
     // Its slides go at the end, on the server: what's changed here is saved first.
     if (timer.current) clearTimeout(timer.current);
     if (changedSince.current) await save();
@@ -261,17 +261,17 @@ function DeckPage() {
             />
             <Button size="sm" variant="outline" render={<label />} disabled={importing || !!deck.importing && deck.importing.state !== "failed"}>
               {importing ? <Spinner /> : <FileUp />}
-              {t("slidesApp.importPdf")}
+              {t("slidesApp.importFile")}
               <input
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx"
                 className="sr-only"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
-                  if (file) void importPdf(file);
+                  if (file) void importFile(file);
                 }}
-                data-testid="deck-import-pdf"
+                data-testid="deck-import-file"
               />
             </Button>
             <ConfirmButton

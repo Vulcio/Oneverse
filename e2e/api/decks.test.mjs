@@ -4,6 +4,7 @@
 // Worker, one per page with its words; a deck in a set shown to everyone who opens the set, and cut into
 // slides by Live's cues.
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
 const admin = await user("Decks global admin");
@@ -123,6 +124,38 @@ check("…the empty deck took the pages' shape", imported?.document.size.height 
 const pagePicture = imported?.files.find((file) => file.id === slides[0]?.background.file);
 check("…counted in its owner's storage", (await api(lead, "GET", "/users/me/storage")).usedBytes > 0);
 check("…its pictures drawn as JPEGs, served", pagePicture?.mimeType === "image/jpeg" && pagePicture.width === 1920 && (await fetch(pagePicture.url)).headers.get("content-type") === "image/jpeg", JSON.stringify(pagePicture));
+
+// --- a PowerPoint made into editable slides (issue #647)
+const pptx = new PptxGenJS();
+pptx.layout = "LAYOUT_WIDE";
+let one = pptx.addSlide();
+one.background = { color: "1F3A5F" };
+one.addText("Welcome home", { x: 1, y: 1, w: 11.33, h: 1.5, fontSize: 54, bold: true, color: "FFFFFF", align: "center", fontFace: "Georgia" });
+one.addText([{ text: "First point", options: { bullet: true } }, { text: "Second point", options: { bullet: true } }], { x: 1, y: 3, w: 6, h: 2, fontSize: 24, color: "FFCC00" });
+one.addNotes("Greet the visitors");
+one = pptx.addSlide();
+one.addShape(pptx.ShapeType.rect, { x: 7, y: 1, w: 3, h: 2, fill: { color: "FF0000" } });
+one.addImage({ data: `image/png;base64,${Buffer.from(await png.arrayBuffer()).toString("base64")}`, x: 1, y: 4, w: 4, h: 2 });
+one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: "Service" }]], { x: 1, y: 6, w: 4 });
+const pptxBytes = new Blob([await pptx.write({ outputType: "nodebuffer" })], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
+check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
+const talk = await api(lead, "POST", "/decks", { name: `Talk ${stamp}` });
+r = await upload(lead, `/decks/${talk.id}/import`, pptxBytes, "Talk.pptx");
+check("a PowerPoint taken, the deck says it's being made", r.status === 201 && ["waiting", "working"].includes(r.body.importing?.state), JSON.stringify(r.body));
+let fromPptx = null;
+for (let tries = 0; tries < 120 && !fromPptx; tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const deck = await api(lead, "GET", `/decks/${talk.id}`);
+  if (deck.importing?.state === "failed" || (!deck.importing && deck.document.slides.length > 0)) fromPptx = deck;
+}
+const [welcome, agenda] = fromPptx?.document.slides ?? [];
+const title = welcome?.elements.find((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Welcome home");
+check("each slide editable: its text, its looks and its place, its background and notes", fromPptx?.document.slides.length === 2 && welcome.background.color === "#1f3a5f" && welcome.notes === "Greet the visitors" && title?.size === 108 && title.color === "#ffffff" && title.paragraphs[0].align === "center" && title.paragraphs[0].runs[0].bold === true && title.paragraphs[0].runs[0].font === "Georgia" && welcome.source?.kind === "pptx", JSON.stringify(fromPptx?.document.slides[0] ?? fromPptx));
+check("…a list as a list", welcome?.elements.some((element) => element.kind === "text" && element.paragraphs.length === 2 && element.paragraphs.every((paragraph) => paragraph.list === "bullet") && element.color === "#ffcc00"), JSON.stringify(welcome?.elements));
+const pictureOnSlide = agenda?.elements.find((element) => element.kind === "picture");
+check("…its shapes, its pictures as the deck's own, a table's cells", agenda?.elements.some((element) => element.kind === "shape" && element.fill === "#ff0000") && fromPptx.files.some((file) => file.id === pictureOnSlide?.file && file.mimeType === "image/png") && agenda.elements.some((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Service"), JSON.stringify(agenda?.elements));
+check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set
 const set = await api(lead, "POST", "/setlists", { name: `Deck set ${stamp}`, teamId: team.id });

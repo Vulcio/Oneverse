@@ -11,7 +11,7 @@ import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, isValidDeckFileSignature, presentDeckFiles } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 
 const DECK_SELECT = {
@@ -47,7 +47,6 @@ const SUMMARY_SELECT = {
 } as const satisfies Prisma.DeckSelect;
 type DeckSummaryRow = Prisma.DeckGetPayload<{ select: typeof SUMMARY_SELECT }>;
 
-const isPdf = (file: { buffer: Buffer }) => file.buffer.subarray(0, 5).toString("latin1") === "%PDF-";
 
 /**
  * Decks of slides (Oneverse Slides, issue #646): made, changed and kept in
@@ -185,15 +184,18 @@ export class DecksService {
    */
   async importFile(user: AuthenticatedUser, deckId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
     const deck = await this.changeable(user, deckId);
-    if (!isPdf(file)) throw new BadRequestException("Slides are made from a PDF for now: save a presentation as PDF first");
-    if (file.size > DECK_FILE_LIMITS.pdf) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS.pdf / 1024 / 1024} MB`);
+    // A PDF, or a PowerPoint (issue #647); other presentations are saved as one of them first.
+    const kind = importKind(file);
+    if (!kind) throw new BadRequestException("Slides are made from a PDF or a PowerPoint (.pptx): save the presentation as one first");
+    if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     const importing = deck.importing as DeckImporting | null;
     if (importing && importing.state !== "failed") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
-    const stored = await this.storage.put(file.buffer, "application/pdf");
+    const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
+    const stored = await this.storage.put(file.buffer, mimeType);
     const name = file.originalname.slice(0, 200);
     const source = await this.prisma.client.deckFile.create({
-      data: { deckId, kind: "source", storageKey: stored.hash, mimeType: "application/pdf", filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
+      data: { deckId, kind: "source", storageKey: stored.hash, mimeType, filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
       select: { id: true },
     });
     const state: DeckImporting = { fileId: source.id, name, state: "waiting", done: 0, pages: 0 };
