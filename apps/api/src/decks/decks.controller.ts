@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { CreateDeckSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
+import { CreateDeckSchema, DeckBrandLogoSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -17,6 +17,7 @@ class CreateDeckDto extends zodDto(CreateDeckSchema) {}
 class UpdateDeckDto extends zodDto(UpdateDeckSchema) {}
 class DecksQueryDto extends zodDto(DecksQuerySchema) {}
 class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
+class DeckBrandLogoDto extends zodDto(DeckBrandLogoSchema) {}
 
 /** Decks of slides (Oneverse Slides, issue #646): a person's own, a team's or an organisation's. */
 @ApiTags("decks")
@@ -86,6 +87,12 @@ export class DecksController {
   addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.addFile(user, deckId, query.kind, file);
+  }
+
+  @Post(":deckId/files/brand-logo")
+  @ApiOperation({ summary: "Adds the deck's brand's logo to its files", description: "One of the brand's logos, kept with the deck as a picture its slides can show (issue #648). Stored once: the same file as the brand's." })
+  addBrandLogo(@Param("deckId") deckId: string, @Body() dto: DeckBrandLogoDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addBrandLogo"]> {
+    return this.decks.addBrandLogo(user, deckId, dto.assetId);
   }
 
   @Delete(":deckId/files/:fileId")

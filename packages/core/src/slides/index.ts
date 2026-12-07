@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
+import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
 export * from "./fonts.js";
 export * from "./text-doc.js";
@@ -350,17 +351,32 @@ export interface DeckSummary extends DeckOwner {
   slides: number;
   firstSlide: DeckSlide | null;
   firstSlideFiles: DeckFileView[];
+  brand: DeckBrandView | null;
   importing: DeckImporting | null;
   canEdit: boolean;
   updatedAt: string;
 }
 
 /** A deck opened: its document and files. */
+/**
+ * A deck's brand kit as its slides use it (issue #648): its colours (a slide
+ * draws `brand:<id>` with the colour's dark side, as screens do), its fonts by
+ * role (a built-in family, or an uploaded font's address) and its logos.
+ */
+export interface DeckBrandView {
+  id: string;
+  name: string;
+  colors: BrandColor[];
+  fonts: Partial<Record<BrandFontRole, { family: string } | { id: string; url: string }>>;
+  logos: { id: string; kind: BrandLogoKind; url: string }[];
+}
+
 export interface DeckDetail extends DeckOwner {
   id: string;
   name: string;
   document: DeckDocument;
   files: DeckFileView[];
+  brand: DeckBrandView | null;
   importing: DeckImporting | null;
   canEdit: boolean;
   createdAt: string;
@@ -383,4 +399,6 @@ export interface SetItemDeck {
   name: string;
   document: DeckDocument;
   files: DeckFileView[];
+  /** Its brand kit; older servers leave it out. */
+  brand?: DeckBrandView | null;
 }

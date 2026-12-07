@@ -51,7 +51,7 @@ function DecksPage() {
           {decks.map((deck) => (
             <li key={deck.id}>
               <Link to="/decks/$deckId" params={{ deckId: deck.id }} className="group flex flex-col gap-2" data-testid="deck-card">
-                <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} className="transition-colors group-hover:border-primary" />
+                <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} brand={deck.brand} className="transition-colors group-hover:border-primary" />
                 <span className="flex flex-col">
                   <span className="truncate font-medium">{deck.name}</span>
                   <span className="truncate text-xs text-muted-foreground">

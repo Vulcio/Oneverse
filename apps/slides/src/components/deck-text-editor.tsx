@@ -130,7 +130,7 @@ function deckTextExtensions(look: DeckLook, done: () => void) {
 export function textLookAt(editor: Editor) {
   const style = editor.getAttributes("textStyle") as { color?: string | null; size?: number | null; font?: string | null };
   const paragraph = editor.getAttributes("paragraph") as Pick<DeckParagraph, "align" | "list">;
-  return { bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"), color: style.color ?? null, size: style.size ?? null, align: paragraph.align ?? null, list: paragraph.list ?? null };
+  return { bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"), color: style.color ?? null, size: style.size ?? null, font: style.font ?? null, align: paragraph.align ?? null, list: paragraph.list ?? null };
 }
 
 /** A run style set on the words chosen; null takes it off (the box's own look shows). */

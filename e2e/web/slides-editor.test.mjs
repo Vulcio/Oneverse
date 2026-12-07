@@ -2,15 +2,27 @@
 // moved onto the slide's middle by a guide, resized and turned by their handles, a line's end dragged,
 // words typed on the slide and made bold, a shape's look changed in the panel, undone and redone, the
 // keys (duplicate, copy and paste, nudge, delete, select all), the stacking order, a frame dragged round
-// several; every change saved; no page errors.
+// several; a team's deck in its brand kit (its colours in the pickers, its headings' font, its logo); every
+// change saved; no page errors.
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { ONEVERSE, SLIDES, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, SLIDES, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
 const maker = await user("Slides editor");
 const deck = await api(maker, "POST", "/decks", { name: `Editor ${stamp}` });
+// A team with a brand kit: a colour, a headings font and a logo.
+const team = await api(maker, "POST", "/teams", { name: `Editor team ${stamp}` });
+const brand = await api(maker, "POST", "/brands", { name: `Editor brand ${stamp}`, teamId: team.id });
+await api(maker, "PATCH", `/brands/${brand.id}`, { colors: [{ id: "primary", name: "Primary", light: "#112233", dark: "#ff0055" }], fonts: { heading: { family: "elegant" } } });
+{
+  const form = new FormData();
+  form.append("file", new Blob([await sharp({ create: { width: 60, height: 20, channels: 3, background: "#ff0055" } }).png().toBuffer()], { type: "image/png" }), "logo.png");
+  const res = await fetch(`${API}/brands/${brand.id}/assets?kind=logo`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: form });
+  if (res.status !== 201) throw new Error(`logo: ${res.status}`);
+}
+const teamDeck = await api(maker, "POST", "/decks", { name: `Team editor ${stamp}`, teamId: team.id });
 
 const tmp = `/tmp/slides-editor-${stamp}`;
 const fs = await import("node:fs");
@@ -222,6 +234,40 @@ try {
     await page.getByTestId("deck-stage").locator("img").waitFor();
     const picture = (await saved()).elements.at(-1);
     if (picture.kind !== "picture" || Math.round(picture.w / picture.h) !== 2) throw new Error(JSON.stringify(picture));
+  });
+
+  await step("a team's deck takes the team's brand; one's own has none", async () => {
+    if (teamDeck.brand?.id !== brand.id || teamDeck.brand.colors[0]?.dark !== "#ff0055" || teamDeck.brand.fonts.heading?.family !== "elegant" || teamDeck.brand.logos.length !== 1) throw new Error(JSON.stringify(teamDeck.brand));
+    if (deck.brand !== null) throw new Error(JSON.stringify(deck.brand));
+  });
+
+  await step("in the brand kit: a title in its headings' font, a shape in its colour, its logo", async () => {
+    await page.goto(`${SLIDES}/decks/${teamDeck.id}`);
+    if ((await page.getByTestId("deck-brand").inputValue()) !== brand.id) throw new Error("brand not chosen");
+    await page.getByTestId("add-slide").click();
+    await page.getByTestId("add-title-slide").click();
+    await page.getByTestId("insert-rect").click();
+    await page.getByTestId("shape-fill-brand-primary").click();
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="deck-stage"] [data-testid="deck-slide"] *')].some((element) => getComputedStyle(element).backgroundColor === "rgb(255, 0, 85)"));
+    await page.getByTestId("insert-logo").click();
+    await page.getByTestId("insert-logo-item").click();
+    await page.locator('[data-testid="deck-stage"] img').waitFor();
+    await page.locator('[data-testid="deck-saved"][data-state="saved"]').waitFor({ timeout: 10000 });
+    const saved = await api(maker, "GET", `/decks/${teamDeck.id}`);
+    const [title, shape, logo] = saved.document.slides[0].elements;
+    if (title.font !== "brand:heading" || shape.fill !== "brand:primary" || logo.kind !== "picture" || !saved.files.some((file) => file.id === logo.file)) throw new Error(JSON.stringify(saved.document.slides[0].elements));
+    // The title drawn in the brand's headings font (Playfair Display).
+    const family = await page.getByTestId("deck-stage").getByText("Title").evaluate((element) => getComputedStyle(element.closest("[data-element]")).fontFamily);
+    if (!family.includes("Playfair")) throw new Error(family);
+  });
+
+  await step("no brand: its colours fall back, the deck says none", async () => {
+    // The logo is picked: away from it, the shape's look is no longer needed.
+    await page.keyboard.press("Escape");
+    await page.getByTestId("deck-brand").selectOption("");
+    await page.waitForFunction(() => ![...document.querySelectorAll('[data-testid="deck-stage"] [data-testid="deck-slide"] *')].some((element) => getComputedStyle(element).backgroundColor === "rgb(255, 0, 85)"));
+    const saved = await api(maker, "GET", `/decks/${teamDeck.id}`);
+    if (saved.brand !== null) throw new Error(JSON.stringify(saved.brand));
   });
 
   await step("no page errors", async () => {

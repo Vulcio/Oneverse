@@ -111,6 +111,8 @@ const STAND_INS: Record<string, DeckFontSource> = {
   cormorant: "cormorant",
   "libre baskerville": "baskerville",
   "crimson pro": "crimson",
+  // "Pro" is read as a maker's word and taken off.
+  crimson: "crimson",
   "crimson text": "crimson",
   anton: "anton",
   "abril fatface": "abril",
@@ -240,3 +242,47 @@ function guess(family: string, condensed: boolean): DeckFontSource {
   if (/serif|times|roman|garamond|bodoni|didot|caslon|minion|georgia|book|antiqua|old style/.test(family) && !/sans/.test(family)) return "gelasio";
   return "sans";
 }
+
+/**
+ * The fonts the slide editor offers (issue #648): free families bundled with
+ * the app, each drawn as itself on every screen. A deck can name any other
+ * (an imported PowerPoint's); those are drawn with a stand-in.
+ */
+export const DECK_FONT_CHOICES = [
+  "Inter",
+  "Lato",
+  "Roboto",
+  "Open Sans",
+  "Montserrat",
+  "Poppins",
+  "Nunito",
+  "Raleway",
+  "Work Sans",
+  "Source Sans 3",
+  "DM Sans",
+  "Manrope",
+  "Outfit",
+  "Figtree",
+  "Jost",
+  "Barlow",
+  "Ubuntu",
+  "Fira Sans",
+  "Space Grotesk",
+  "Josefin Sans",
+  "Atkinson Hyperlegible",
+  "Oswald",
+  "Bebas Neue",
+  "Anton",
+  "Lora",
+  "Merriweather",
+  "Playfair Display",
+  "EB Garamond",
+  "Cormorant Garamond",
+  "Libre Baskerville",
+  "Crimson Pro",
+  "Roboto Slab",
+  "Abril Fatface",
+  "Dancing Script",
+  "Caveat",
+  "JetBrains Mono",
+] as const;

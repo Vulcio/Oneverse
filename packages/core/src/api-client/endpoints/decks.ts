@@ -26,6 +26,7 @@ export function decksEndpoints({ request }: EndpointContext) {
     /** A PDF or a PowerPoint made into slides by the server, added at the end; the deck's `importing` says how far it got, then what came in. */
     importIntoDeck: (deckId: string, file: Blob, filename: string) => upload<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/import`, file, filename),
     /** The finished (or failed) import's summary closed. */
+    addDeckBrandLogo: (deckId: string, assetId: string) => request<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files/brand-logo`, { method: "POST", body: JSON.stringify({ assetId }) }),
     closeDeckImport: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/import`, { method: "DELETE" }),
   };
 }

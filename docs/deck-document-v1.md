@@ -53,7 +53,9 @@ Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally
 A slide holds up to 400 elements, a path up to 100,000 characters (`DECK_LIMITS`).
 
 A colour is `#rrggbb`, or a brand's colour by id (`brand:primary`), which follows the brand. A font is a family name,
-or a brand's font by role (`brand:heading`).
+or a brand's font by role (`brand:heading`). They come from the deck's brand kit (`Deck.brandId`, issue #648): a
+colour drawn with its dark side, as screens draw a brand's colours; with no brand, or one without that colour or
+font, the default (no fill, Inter).
 
 A family name is kept as written ("Calibri", "Lato Light"), and `deckFont()` in core says how screens draw it: the name
 first, so a device that has the font uses it, then a free font bundled with the app (never fetched from Google). That's

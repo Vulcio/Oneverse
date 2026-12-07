@@ -1,10 +1,11 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
+import { BrandsService } from "../brands/brands.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { sendFile } from "../files/send-file.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
@@ -12,6 +13,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
+import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 
 const DECK_SELECT = {
@@ -23,6 +25,8 @@ const DECK_SELECT = {
   ownerTeamId: true,
   ownerOrganizationId: true,
   importing: true,
+  brandId: true,
+  brand: DECK_BRAND_SELECT,
   createdAt: true,
   updatedAt: true,
   ownerTeam: { select: { name: true } },
@@ -40,6 +44,7 @@ const SUMMARY_SELECT = {
   ownerTeamId: true,
   ownerOrganizationId: true,
   importing: true,
+  brand: DECK_BRAND_SELECT,
   updatedAt: true,
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
@@ -61,6 +66,7 @@ export class DecksService {
     private readonly access: AccessPolicyService,
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
+    private readonly brands: BrandsService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -82,7 +88,8 @@ export class DecksService {
     const owner = await this.ownerFor(user, data);
     const document = data.document ? checked({ ...(data.document as DeckDocument), revision: 0 }) : emptyDeckDocument();
     if (data.document && deckFileIds(document).length > 0) throw new BadRequestException(["document refers to files: add them to the deck once it's made"]);
-    const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner }, select: DECK_SELECT });
+    const brandId = data.brandId ? await this.usableBrand(user, data.brandId) : await this.defaultBrand(owner);
+    const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId }, select: DECK_SELECT });
     return present(deck, true);
   }
 
@@ -103,6 +110,10 @@ export class DecksService {
       });
     } else if (data.name) {
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { name: data.name } });
+    }
+    if (data.brandId !== undefined) {
+      const brandId = data.brandId === null ? null : await this.usableBrand(user, data.brandId);
+      await this.prisma.client.deck.update({ where: { id: deckId }, data: { brandId } });
     }
     return this.get(user, deckId);
   }
@@ -161,6 +172,28 @@ export class DecksService {
     return presentDeckFiles([created])[0]!;
   }
 
+  /**
+   * One of its brand's logos as one of its pictures (issue #648): the same
+   * stored file (content-addressed), counted like an upload. A logo that's a
+   * video or an animation isn't a picture, and is refused.
+   */
+  async addBrandLogo(user: AuthenticatedUser, deckId: string, assetId: string) {
+    const deck = await this.changeable(user, deckId);
+    const asset = deck.brandId ? await this.prisma.client.brandAsset.findFirst({ where: { id: assetId, brandId: deck.brandId, kind: { in: [...BRAND_LOGO_KINDS] } }, select: { storageKey: true, mimeType: true, filename: true, sizeBytes: true } }) : null;
+    if (!asset) throw new NotFoundException("This isn't one of the deck's brand's logos");
+    // An SVG logo was cleaned when it was added to the brand, and is sent as a picture the same way.
+    const svg = asset.mimeType === "image/svg+xml";
+    const type = svg ? { mimeType: asset.mimeType } : deckFileType("picture", asset.mimeType);
+    if (!type) throw new BadRequestException("Only a logo that's a picture can go on a slide");
+    await this.assertCanStore(user, deck, asset.sizeBytes);
+    const size = await pictureSize(await this.storage.get(asset.storageKey)).catch(() => null);
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "picture", storageKey: asset.storageKey, mimeType: type.mimeType, filename: asset.filename, sizeBytes: asset.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return presentDeckFiles([created])[0]!;
+  }
+
   /** Refused while a slide shows it: take it off the slides first. */
   async removeFile(user: AuthenticatedUser, deckId: string, fileId: string): Promise<void> {
     const deck = await this.changeable(user, deckId);
@@ -174,7 +207,8 @@ export class DecksService {
   async sendFile(fileId: string, expires: string | undefined, signature: string | undefined, req: Request, res: Response): Promise<void> {
     const file = await this.prisma.client.deckFile.findUnique({ where: { id: fileId }, select: { storageKey: true, mimeType: true, filename: true, sizeBytes: true } });
     if (!file || !isValidDeckFileSignature(fileId, file.storageKey, expires, signature)) throw new ForbiddenException("This address has expired");
-    await sendFile(this.storage, file, req, res, "inline");
+    // Only a brand's logo can be an SVG here, cleaned when the brand took it (issue #648).
+    await sendFile(this.storage, file, req, res, "inline", { cleanSvg: file.mimeType === "image/svg+xml" });
   }
 
   /** An import's summary (or failure) closed; one still being made goes on. */
@@ -230,6 +264,26 @@ export class DecksService {
       return { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId };
     }
     return { ownerScope: "USER", ownerUserId: user.id, ownerTeamId: null, ownerOrganizationId: null };
+  }
+
+  /**
+   * A brand someone may give a deck (issue #648): one they can use - their
+   * teams' and organisations' - as Brand kits lists them.
+   */
+  private async usableBrand(user: AuthenticatedUser, brandId: string): Promise<string> {
+    await this.brands.get(user, brandId);
+    return brandId;
+  }
+
+  /** A new deck's brand: its team's default, else the team's organisation's; an organisation's default; none for one's own. */
+  private async defaultBrand(owner: Pick<Prisma.DeckUncheckedCreateInput, "ownerTeamId" | "ownerOrganizationId">): Promise<string | null> {
+    const organizationId = owner.ownerOrganizationId ?? (owner.ownerTeamId ? (await this.prisma.client.team.findUnique({ where: { id: owner.ownerTeamId }, select: { organizationId: true } }))?.organizationId : null);
+    const owners: Prisma.BrandWhereInput[] = [...(owner.ownerTeamId ? [{ ownerTeamId: owner.ownerTeamId }] : []), ...(organizationId ? [{ ownerOrganizationId: organizationId }] : [])];
+    for (const where of owners) {
+      const brand = await this.prisma.client.brand.findFirst({ where, select: { id: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+      if (brand) return brand.id;
+    }
+    return null;
   }
 
   private async visible(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
@@ -310,6 +364,7 @@ function summary(deck: DeckSummaryRow, canEdit: boolean) {
     // Its first slide shown, for a deck's card: drawn by the client like any slide, with the files it shows.
     firstSlide: first,
     firstSlideFiles: presentDeckFiles(deck.files.filter((file) => shown.has(file.id))),
+    brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
     updatedAt: deck.updatedAt.toISOString(),
@@ -323,6 +378,7 @@ function present(deck: DeckRow, canEdit: boolean) {
     ...owner(deck),
     document: readDeckDocument(deck.document),
     files: presentDeckFiles(deck.files),
+    brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
     createdAt: deck.createdAt.toISOString(),

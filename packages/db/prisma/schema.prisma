@@ -4049,6 +4049,7 @@ model Brand {
   team         Team?         @relation(fields: [ownerTeamId], references: [id], onDelete: Cascade)
   organization Organization? @relation(fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
   assets       BrandAsset[]
+  decks        Deck[]
 
   @@index([ownerTeamId])
   @@index([ownerOrganizationId])
@@ -4647,9 +4648,12 @@ model Deck {
   ownerOrganizationId String?
   /// A file being made into slides (a PDF's pages): {fileId, name, state: "waiting" | "working" | "failed", done, pages, error?}; null when none.
   importing           Json?
+  /// The brand kit its slides use (issue #648): `brand:<id>` colours and `brand:<role>` fonts come from it; none, their defaults.
+  brandId             String?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
+  brand             Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
   ownerUser         User?          @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
   ownerTeam         Team?          @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
   ownerOrganization Organization?  @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
@@ -4660,6 +4664,7 @@ model Deck {
   @@index([ownerUserId])
   @@index([ownerTeamId])
   @@index([ownerOrganizationId])
+  @@index([brandId])
 }
 
 /// A deck as it was before a save (issue #646), as a song's history keeps

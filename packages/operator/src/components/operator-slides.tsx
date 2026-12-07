@@ -226,7 +226,7 @@ function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend 
       {deckSlide && deck ? (
         // A deck's slide (issue #646), drawn as the screens show it.
         <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
-          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files }} />
+          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null }} />
         </span>
       ) : (
       <span className={cn("flex flex-1 flex-col gap-0.5 px-2 pt-1 pb-2", TEXT_SIZE[display.size], display.uppercase && "uppercase")} style={{ fontFamily: FONT_FAMILY[display.font] }}>

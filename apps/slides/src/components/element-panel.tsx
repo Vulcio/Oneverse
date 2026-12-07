@@ -1,8 +1,8 @@
-import type { DeckElement, DeckLineEnd, DeckParagraph } from "@oneverse/core";
+import { DECK_FONT_CHOICES, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Italic, List, ListOrdered, SendToBack, Trash2, Underline } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
@@ -18,17 +18,21 @@ type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => v
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+/** The deck's brand kit, for the colour and font pickers. */
+const BrandContext = createContext<DeckBrandView | null>(null);
+
 /**
  * What's chosen on the slide (issue #648): where it is and how big, its own
  * look (a text box's words, a shape's fill and line, a picture's fit), and
  * its place in the stack. With several chosen, what they share.
  */
-export function ElementPanel({ elements, editor, onChange, onArrange, onDuplicate, onDelete, className }: { elements: DeckElement[]; editor: Editor | null; onChange: Change; onArrange: (to: "front" | "back" | "forward" | "backward") => void; onDuplicate: () => void; onDelete: () => void; className?: string }) {
+export function ElementPanel({ elements, brand, editor, onChange, onArrange, onDuplicate, onDelete, className }: { elements: DeckElement[]; brand: DeckBrandView | null; editor: Editor | null; onChange: Change; onArrange: (to: "front" | "back" | "forward" | "backward") => void; onDuplicate: () => void; onDelete: () => void; className?: string }) {
   const { t } = useTranslation();
   const single = elements.length === 1 ? elements[0]! : null;
   const kinds = new Set(elements.map((element) => (element.kind === "shape" ? (element.shape === "line" ? "line" : "shape") : element.kind)));
   const only = kinds.size === 1 ? [...kinds][0] : null;
   return (
+    <BrandContext.Provider value={brand}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel">
       <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
 
@@ -62,6 +66,7 @@ export function ElementPanel({ elements, editor, onChange, onArrange, onDuplicat
         </div>
       </Group>
     </aside>
+    </BrandContext.Provider>
   );
 }
 
@@ -155,6 +160,7 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
         />
         <ColorField label={t("slidesApp.textColor")} value={onWords && look.color ? look.color : first.color} onChange={(value) => (onWords ? setTextStyle(editor, { color: value }) : onText((box) => ({ ...box, color: value ?? box.color }), "color"))} testId="text-box-color" />
         <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onText((box) => clean({ ...box, fill: value ?? undefined }), "fill")} testId="text-box-fill" />
+        <FontField value={(onWords ? look.font : null) ?? first.font} onChange={(value) => (onWords ? setTextStyle(editor, { font: value }) : onText((box) => clean({ ...box, font: value ?? undefined })))} />
       </div>
     </Group>
   );
@@ -250,12 +256,14 @@ function NumberField({ label, value, min, max, onChange, testId }: { label: stri
 /** A colour: picked, or for an optional one also none. A brand's colour shows by name until another is picked. */
 function ColorField({ label, value, optional, onChange, testId }: { label: string; value: string | undefined; optional?: boolean; onChange: (value: string | null) => void; testId: string }) {
   const { t } = useTranslation();
+  const brand = useContext(BrandContext);
+  const brandColor = value?.startsWith("brand:") ? brand?.colors.find((color) => `brand:${color.id}` === value) : undefined;
   return (
     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
       {label}
       <span className="flex items-center gap-1">
-        <input type="color" value={value && HEX.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} className={cn("h-8 w-10 cursor-pointer rounded border bg-transparent", !value && "opacity-40")} data-testid={testId} />
-        {value && !HEX.test(value) ? <span className="truncate">{value.replace(/^brand:/, "")}</span> : null}
+        <input type="color" value={value && HEX.test(value) ? value : (brandColor?.dark ?? "#000000")} onChange={(event) => onChange(event.target.value)} className={cn("h-8 w-10 cursor-pointer rounded border bg-transparent", !value && "opacity-40")} data-testid={testId} />
+        {value && !HEX.test(value) ? <span className="truncate">{brandColor?.name ?? value.replace(/^brand:/, "")}</span> : null}
         {optional && value ? (
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onChange(null)} data-testid={`${testId}-none`}>
             {t("slidesApp.none")}
@@ -263,6 +271,55 @@ function ColorField({ label, value, optional, onChange, testId }: { label: strin
         ) : null}
         {optional && !value ? <span>{t("slidesApp.none")}</span> : null}
       </span>
+      {brand?.colors.length ? (
+        // The brand's colours: one picked follows the brand when it changes.
+        <span className="flex flex-wrap gap-1" role="group" aria-label={t("slidesApp.brandColors")}>
+          {brand.colors.map((color) => (
+            <button
+              key={color.id}
+              type="button"
+              className={cn("size-5 rounded-full border", value === `brand:${color.id}` && "ring-2 ring-primary ring-offset-1")}
+              style={{ background: color.dark }}
+              title={color.name}
+              aria-label={color.name}
+              aria-pressed={value === `brand:${color.id}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => {
+                event.preventDefault();
+                onChange(`brand:${color.id}`);
+              }}
+              data-testid={`${testId}-brand-${color.id}`}
+            />
+          ))}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
+/** A text's font: the brand's headings or body font (following the brand), or a free font every screen has. One it can't offer (an imported deck's) stays shown. */
+function FontField({ value, onChange }: { value: string | null | undefined; onChange: (value: string | null) => void }) {
+  const { t } = useTranslation();
+  const brand = useContext(BrandContext);
+  const roles = (["heading", "body"] as const).filter((role) => brand?.fonts[role]);
+  const known = new Set<string>([...roles.map((role) => `brand:${role}`), ...DECK_FONT_CHOICES]);
+  return (
+    <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground">
+      {t("slidesApp.font")}
+      <NativeSelect compact value={value ?? ""} onChange={(event) => onChange(event.target.value || null)} data-testid="text-font">
+        <option value="">{t("slidesApp.fontDefault")}</option>
+        {value && !known.has(value) ? <option value={value}>{value.startsWith("brand:") ? t("slidesApp.brandFont", { role: value.slice(6) }) : value}</option> : null}
+        {roles.map((role) => (
+          <option key={role} value={`brand:${role}`}>
+            {t(role === "heading" ? "slidesApp.brandHeading" : "slidesApp.brandBody")}
+          </option>
+        ))}
+        {DECK_FONT_CHOICES.map((font) => (
+          <option key={font} value={font}>
+            {font}
+          </option>
+        ))}
+      </NativeSelect>
     </label>
   );
 }

@@ -62,6 +62,10 @@ Les touches, quand vous n'écrivez pas : Suppr enlève ce qui est choisi, les fl
 
 Une présentation que vous pouvez voir sans la modifier s'ouvre de la même façon, en lecture seule.
 
+### La marque
+
+Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes ou organisations : **Marque**, en haut, la choisit, ou **Aucune marque**. Une nouvelle présentation d'une équipe ou d'une organisation commence avec sa marque par défaut. Ses couleurs apparaissent en pastilles rondes sous chaque couleur du panneau, et ses polices de titres et de texte en haut de **Police** : ce qui y est choisi suit la marque, et une diapositive change quand la marque change. Un nouveau titre est dans la police de titres de la marque, un nouveau texte dans sa police de texte. **Un logo de la marque**, dans la barre de ce qu'on peut ajouter, met l'un de ses logos sur la diapositive, gardé avec la présentation.
+
 ## Sur les écrans
 
 Mettez la présentation dans une liste avec **Ajouter une présentation** (voir [Listes](/fr/sets/#présentations)). En Live et dans la console de l'opérateur, ses diapositives sont celles de cet élément de la liste, chacune avec ses notes ; en présenter une l'affiche sur les écrans de la liste, telle qu'elle a été faite, en plein écran quel que soit le modèle de l'écran, ses widgets (une horloge, un logo) par-dessus. Les écrans gardent les images de la présentation pour quand la connexion tombe (voir [Hors ligne](/fr/offline/)).

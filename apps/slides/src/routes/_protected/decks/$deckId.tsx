@@ -1,14 +1,16 @@
-import { ApiError, deckArrange, deckColor, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type DeckDetail, type DeckDocument, type DeckElement, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
+import { ApiError, deckArrange, deckColor, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Circle, FileUp, ImagePlus, Minus, MoveRight, Plus, Redo2, Square, Type, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, Circle, FileUp, ImagePlus, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Type, Undo2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
 import { Button } from "@oneverse/ui/components/button";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
 import { DeckTextEditor } from "#/components/deck-text-editor";
@@ -62,6 +64,14 @@ function DeckPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [textEditor, setTextEditor] = useState<Editor | null>(null);
   const clipboard = useRef<{ slideId: string; elements: DeckElement[] } | null>(null);
+  // The brand kits they can give the deck (their teams' and organisations').
+  const [brands, setBrands] = useState<Brand[] | null>(null);
+  useEffect(() => {
+    apiClient
+      .listBrands()
+      .then(setBrands)
+      .catch(() => setBrands([]));
+  }, []);
 
   const opened = useCallback((next: DeckDetail) => {
     setDeck(next);
@@ -232,6 +242,10 @@ function DeckPage() {
 
   // What's on the chosen slide: changed, added, copied, stacked.
   const slide = doc?.slides.find((one) => one.id === selected) ?? null;
+  // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
+  const files = deck?.files;
+  const brand = deck?.brand ?? null;
+  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand }), [files, brand]));
   const slideId = selected;
   const changeElements = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture?: string) => {
     if (!slideId) return;
@@ -275,7 +289,9 @@ function DeckPage() {
     if (kind === "text") {
       const w = Math.round(width * 0.5);
       const h = Math.round(height * 0.14);
-      addElements([{ id, kind: "text", x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w, h, paragraphs: [{ runs: [] }], size: Math.round(height * 0.05), color: ink, valign: "top" }], true);
+      // In the brand's body font, when it has one.
+      const font = deck?.brand?.fonts.body ? { font: "brand:body" } : {};
+      addElements([{ id, kind: "text", x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w, h, paragraphs: [{ runs: [] }], size: Math.round(height * 0.05), color: ink, valign: "top", ...font }], true);
     } else if (kind === "line" || kind === "arrow") {
       const w = Math.round(width * 0.3);
       addElements([{ id, kind: "shape", shape: "line", x: Math.round((width - w) / 2), y: Math.round(height / 2), w, h: 0, stroke: ink, strokeWidth: Math.max(2, Math.round(height / 180)), ...(kind === "arrow" ? { end: { kind: "triangle", width: "medium", length: "medium" } } : {}) }]);
@@ -285,21 +301,43 @@ function DeckPage() {
     }
   };
 
-  const insertPicture = async (file: File) => {
+  /** A picture of the deck's put on the slide: `share` of its width at most, its own shape kept. */
+  const placePicture = (picture: DeckFileView, share: number, fit: "cover" | "contain") => {
     if (!doc) return;
+    setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
+    const { width, height } = doc.size;
+    const ratio = picture.width && picture.height ? picture.width / picture.height : 4 / 3;
+    let w = width * share;
+    let h = w / ratio;
+    if (h > height * 0.6) {
+      h = height * 0.6;
+      w = h * ratio;
+    }
+    addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), fit }]);
+  };
+
+  const insertPicture = async (file: File) => {
     try {
-      const picture = await apiClient.uploadDeckFile(deckId, "picture", file, file.name);
-      setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
-      // Half the slide at most, its own shape kept.
-      const { width, height } = doc.size;
-      const ratio = picture.width && picture.height ? picture.width / picture.height : 4 / 3;
-      let w = width * 0.5;
-      let h = w / ratio;
-      if (h > height * 0.6) {
-        h = height * 0.6;
-        w = h * ratio;
-      }
-      addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), fit: "cover" }]);
+      placePicture(await apiClient.uploadDeckFile(deckId, "picture", file, file.name), 0.5, "cover");
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
+  /** One of the brand's logos: kept with the deck, put on the slide whole (issue #648). */
+  const insertLogo = async (assetId: string) => {
+    try {
+      placePicture(await apiClient.addDeckBrandLogo(deckId, assetId), 0.25, "contain");
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
+  /** The deck's brand kit changed: its slides are drawn with the new one's colours and fonts. */
+  const chooseBrand = async (brandId: string | null) => {
+    try {
+      const saved = await apiClient.updateDeck(deckId, { brandId });
+      setDeck((current) => (current ? { ...current, brand: saved.brand } : saved));
     } catch (err) {
       toast.error(message(err));
     }
@@ -401,7 +439,6 @@ function DeckPage() {
   }
   const index = slide ? doc.slides.indexOf(slide) : -1;
   const editable = deck.canEdit;
-  const look = { files: deck.files };
 
   return (
     <main className="flex h-[calc(100dvh-3.5rem)] flex-col">
@@ -435,6 +472,21 @@ function DeckPage() {
             </ToolButton>
           </div>
         ) : null}
+        {editable && brands && (brands.length > 0 || deck.brand) ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Palette className="size-4" />
+            <span className="sr-only">{t("slidesApp.brand")}</span>
+            <NativeSelect compact className="max-w-48" value={deck.brand?.id ?? ""} onChange={(event) => void chooseBrand(event.target.value || null)} aria-label={t("slidesApp.brand")} data-testid="deck-brand">
+              <option value="">{t("slidesApp.noBrand")}</option>
+              {deck.brand && !brands.some((one) => one.id === deck.brand!.id) ? <option value={deck.brand.id}>{deck.brand.name}</option> : null}
+              {brands.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name} · {one.owner.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        ) : null}
         <span className="flex-1" />
         {editable && slide ? (
           // What can be put on the slide (issue #648).
@@ -457,6 +509,21 @@ function DeckPage() {
             <ToolButton label={t("slidesApp.kind.picture")} onClick={() => elementPicture.current?.click()} testId="insert-picture">
               <ImagePlus />
             </ToolButton>
+            {deck.brand?.logos.length ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.logo")} title={t("slidesApp.logo")} data-testid="insert-logo" />}>
+                  <Stamp />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {deck.brand.logos.map((logo) => (
+                    <DropdownMenuItem key={logo.id} onClick={() => void insertLogo(logo.id)} data-testid="insert-logo-item">
+                      <img src={logo.url} alt="" className="h-6 w-10 rounded bg-muted object-contain" />
+                      {t(`brands.assetKinds.${logo.kind}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
             <input
               ref={elementPicture}
               type="file"
@@ -482,7 +549,7 @@ function DeckPage() {
                 <DropdownMenuItem onClick={() => addSlide(newDeckSlide())} data-testid="add-blank-slide">
                   {t("slidesApp.blankSlide")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"))] }))} data-testid="add-title-slide">
+                <DropdownMenuItem onClick={() => addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck.brand?.fonts.heading ? { font: "brand:heading" } : {})] }))} data-testid="add-title-slide">
                   {t("slidesApp.titleSlide")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => pictureInput.current?.click()} data-testid="add-picture-slide">
@@ -544,6 +611,7 @@ function DeckPage() {
         <SlideList
           document={doc}
           files={deck.files}
+          brand={deck.brand}
           selected={selected}
           editable={editable}
           onSelect={setSelected}
@@ -575,6 +643,7 @@ function DeckPage() {
         {slide && selection.length && editable ? (
           <ElementPanel
             elements={slide.elements.filter((element) => selection.includes(element.id))}
+            brand={deck.brand}
             editor={editing ? textEditor : null}
             onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
             onArrange={arrange}

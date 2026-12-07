@@ -62,6 +62,10 @@ The keys, when you're not typing: Delete removes what's chosen, the arrows nudge
 
 A deck you can see but not change opens the same way, read only.
 
+### The brand kit
+
+A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand** at the top picks it, or **No brand**. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the bar of what can be put on the slide, puts one of its logos on the slide, kept with the deck.
+
 ## On the screens
 
 Put the deck in a set with **Add a deck** (see [Sets](/sets/#decks-of-slides)). In Live and the operator's console, its slides are the set's slides for that item, each with its notes; presenting one shows it on the set's screens, as it was made, filling the screen whatever the screen's template, its widgets (a clock, a logo) on top. Screens keep the deck's pictures for when the connection drops (see [Offline](/offline/)).

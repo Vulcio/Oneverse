@@ -11,7 +11,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 
 /** A text box across the middle of the slide, its words centred: a title slide's, or a new box's. */
-export function titleBox(size: DeckDocument["size"], text: string, { y = 0.35, h = 0.3, fontSize = 0.09 } = {}): TextBox {
+export function titleBox(size: DeckDocument["size"], text: string, { y = 0.35, h = 0.3, fontSize = 0.09, font }: { y?: number; h?: number; fontSize?: number; font?: string } = {}): TextBox {
   return {
     id: generateId(ID_PREFIXES.slideElement),
     kind: "text",
@@ -23,6 +23,7 @@ export function titleBox(size: DeckDocument["size"], text: string, { y = 0.35, h
     size: Math.round(size.height * fontSize),
     color: "#ffffff",
     valign: "middle",
+    ...(font ? { font } : {}),
   };
 }
 

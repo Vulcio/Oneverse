@@ -1,5 +1,6 @@
-import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { deckColor, deckFont, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -9,6 +10,8 @@ export interface DeckLook {
   brandColors?: Record<string, string>;
   /** A brand's fonts by role (`brand:heading`), as CSS families. */
   brandFonts?: Record<string, string>;
+  /** The deck's brand kit (issue #648): its colours and fonts where the look doesn't say its own. */
+  brand?: DeckBrandView | null;
 }
 
 const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
@@ -19,9 +22,10 @@ const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
  * around it when the shapes differ - the same on a TV, Pulse, a preview or
  * the editor. Plain DOM: text stays sharp at any size, and a video plays.
  */
-export function DeckSlideView({ deck, slide, look, className, phase, children }: { deck: Pick<DeckDocument, "size">; slide: DeckSlide; look: DeckLook; className?: string; /** On a stage: coming in, going out, or still. */ phase?: "in" | "out" | "still"; children?: ReactNode }) {
+export function DeckSlideView({ deck, slide, look: given, className, phase, children }: { deck: Pick<DeckDocument, "size">; slide: DeckSlide; look: DeckLook; className?: string; /** On a stage: coming in, going out, or still. */ phase?: "in" | "out" | "still"; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
+  const look = useDeckLook(given);
   useDeckFonts(slide);
   const { width, height } = deck.size;
   useLayoutEffect(() => {

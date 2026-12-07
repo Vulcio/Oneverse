@@ -28,6 +28,7 @@ import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
 import { SongRequestLibraryService } from "./song-request-library.service.js";
+import { DECK_BRAND_SELECT, presentDeckBrand } from "../decks/deck-brand.js";
 import { DECK_FILE_SELECT, DECK_SHOWN_KINDS, presentDeckFiles } from "../decks/deck-files.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,7 +67,7 @@ const ITEM_INCLUDE = {
   arrangement: { select: { id: true, name: true, documentJson: true, setlistItemId: true } },
   setArrangement: { select: { id: true, name: true } },
   // A deck of slides (issue #646): anyone who can open the set sees it, as it plays.
-  deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } } } },
+  deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } }, brand: DECK_BRAND_SELECT } },
 } as const;
 
 /**
@@ -693,7 +694,7 @@ export class SetlistsService {
       // A passage's (issue #301), with its verses as `passages` may have them.
       passage: item.kind === "PASSAGE" ? await this.itemPassage(item, passages, held) : null,
       // A deck's (issue #646): its document, and its files' addresses for the screens.
-      deck: item.deck ? { id: item.deck.id, name: item.deck.name, document: readDeckDocument(item.deck.document), files: presentDeckFiles(item.deck.files) } : null,
+      deck: item.deck ? { id: item.deck.id, name: item.deck.name, document: readDeckDocument(item.deck.document), files: presentDeckFiles(item.deck.files), brand: presentDeckBrand(item.deck.brand) } : null,
       // What happens after it (issue #199), with the key and tempo it goes from and to.
       transition: item.transition
         ? this.transitionView({ ...item, songVersion: song }, next && hasSong(next) && (readable.has(next.id) || inViewersLibrary(next.songVersion)) ? next : null, shown)

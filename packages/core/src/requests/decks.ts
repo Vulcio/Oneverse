@@ -15,6 +15,7 @@ export const CreateDeckSchema = z.strictObject({
   teamId: optional(z.string().max(40)).describe("A team to own it (its admins change it, its members show it). Omit for your own"),
   organizationId: optional(z.string().max(40)).describe("An organisation to own it: its admins change it, its members show it"),
   document: optional(DeckDocumentSchema).describe("Its slides (deck-document/v1); an empty 1920×1080 deck when left out"),
+  brandId: optional(z.string().max(40)).describe("The brand kit its slides use; left out, its owner's default brand"),
 });
 export type CreateDeckRequest = z.input<typeof CreateDeckSchema>;
 
@@ -26,6 +27,7 @@ export type CreateDeckRequest = z.input<typeof CreateDeckSchema>;
 export const UpdateDeckSchema = z.strictObject({
   name: optional(name),
   document: optional(DeckDocumentSchema).describe("Its slides (deck-document/v1), with the revision they were edited from"),
+  brandId: z.string().max(40).nullable().optional().describe("The brand kit its slides use (issue #648); null for none"),
 });
 export type UpdateDeckRequest = z.input<typeof UpdateDeckSchema>;
 
@@ -40,3 +42,9 @@ export type DecksQuery = z.input<typeof DecksQuerySchema>;
 export const DeckFileQuerySchema = z.strictObject({
   kind: z.enum(["picture", "video"]),
 });
+
+/** One of the deck's brand's logos added to its files, to put on a slide (issue #648). */
+export const DeckBrandLogoSchema = z.strictObject({
+  assetId: z.string().min(1).max(40).describe("The logo: one of the deck's brand's files"),
+});
+export type DeckBrandLogoRequest = z.input<typeof DeckBrandLogoSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deckArrange, deckBounds, deckCopies, deckLineAngle, deckLineEnds, deckLineFromEnds, deckSnap, deckSnapMove, deckSnapTargets, deckTurnTowards, resizeDeckBox, type DeckElement } from "../index.js";
+import { DECK_FONT_CHOICES, deckFont, deckArrange, deckBounds, deckCopies, deckLineAngle, deckLineEnds, deckLineFromEnds, deckSnap, deckSnapMove, deckSnapTargets, deckTurnTowards, resizeDeckBox, type DeckElement } from "../index.js";
 
 const rect = (id: string, x: number, y: number, w: number, h: number, rotate?: number): DeckElement => ({ id, kind: "shape", shape: "rect", x, y, w, h, ...(rotate ? { rotate } : {}) });
 
@@ -75,5 +75,10 @@ describe("slide editor geometry (issue #648)", () => {
     const [copy] = deckCopies([rect("se_1", 10, 10, 5, 5)], 20);
     expect(copy!.id).not.toBe("se_1");
     expect(copy!.x).toBe(30);
+  });
+
+  it("offers only fonts screens draw as themselves", () => {
+    // Every one has a bundled font of its own: never the default standing in for it.
+    for (const name of DECK_FONT_CHOICES) expect(name === "Inter" || deckFont(name).standIn !== "sans", name).toBe(true);
   });
 });
