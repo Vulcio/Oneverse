@@ -91,6 +91,8 @@ await step("phone: expanding a section keeps the sidebar open", async () => {
 });
 
 await step("phone: a team link in a section closes it too", async () => {
+  // Teams is folded until opened (issue #642).
+  await sheet().locator('[data-section="teams"]').getByRole("button", { name: "Toggle", exact: true }).click();
   await sheet().getByRole("link", { name: team.name }).click();
   await page.waitForURL(`**/teams/${team.id}`);
   await expectClosed();
