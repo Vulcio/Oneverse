@@ -1,11 +1,12 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, newDeckSlide, readDeckDocument, type DeckImporting, type DeckSlide } from "@oneverse/core";
+import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, newDeckSlide, readDeckDocument, type DeckImporting, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
+import { preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE } from "./deck-files.js";
@@ -112,7 +113,8 @@ export class DecksProcessor extends WorkerHost {
    * deck takes the PowerPoint's shape. Each picture kept once, as the deck's.
    */
   private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
-    const read = await parsePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    const ready = await preparePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+    const read = await parsePptx(ready, { imageMode: "base64", videoMode: "none", audioMode: "none" });
     const page = read.size;
     if (!page?.width || !page.height) throw new UnrecoverableError("This PowerPoint has no slide size");
     made.page = canvas ? null : { width: DECK_DEFAULT_SIZE.width, height: Math.max(16, Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width)) };
@@ -124,7 +126,7 @@ export class DecksProcessor extends WorkerHost {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
       }
-      made.slides.push(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut));
+      made.slides.push(checkedSlide(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut), leftOut));
       await progress(index + 1, slides.length);
     }
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
@@ -152,4 +154,14 @@ export class DecksProcessor extends WorkerHost {
   private async setImporting(deckId: string, importing: DeckImporting) {
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: importing as unknown as Prisma.InputJsonValue } });
   }
+}
+
+/** A slide made from a PowerPoint as a deck holds it: a part it can't hold is left out (and counted), never the whole import. */
+function checkedSlide(slide: DeckSlide, leftOut: PptxLeftOut): DeckSlide {
+  const checked = DeckSlideSchema.safeParse(slide);
+  if (checked.success) return checked.data;
+  const wrong = new Set(checked.error.issues.filter((issue) => issue.path[0] === "elements" && typeof issue.path[1] === "number").map((issue) => issue.path[1] as number));
+  leftOut.elements = (leftOut.elements ?? 0) + wrong.size;
+  const kept = DeckSlideSchema.safeParse({ ...slide, elements: slide.elements.filter((_, index) => !wrong.has(index)) });
+  return kept.success ? kept.data : newDeckSlide({ source: slide.source, notes: slide.notes });
 }

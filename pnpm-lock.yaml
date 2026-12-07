@@ -116,6 +116,9 @@ importers:
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
+      jszip:
+        specifier: ^3.10.2
+        version: 3.10.2
       lib0:
         specifier: 0.2.120
         version: 0.2.120

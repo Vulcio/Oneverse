@@ -8,7 +8,7 @@ import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojso
  * what pptxtojson reads: text boxes keep their words and looks (runs, lists,
  * alignment), shapes their colours, pictures their place, slides their
  * backgrounds and notes. What a deck can't hold yet (charts, diagrams' own
- * drawing, video and sound, a table's lines) is counted, not guessed at.
+ * drawing, video and sound) is counted, not guessed at.
  *
  * Places come in points on the PowerPoint's page; they're scaled into the
  * deck's canvas and centred when the shapes differ.
@@ -58,44 +58,60 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
   };
   const elements: DeckElement[] = [];
   const u = (points: number) => Math.round(points * place.scale * 100) / 100;
-  const box = (element: { left: number; top: number; width: number; height: number; rotate?: number }, ox: number, oy: number) => ({
-    id: generateId(ID_PREFIXES.slideElement),
-    x: Math.round(place.x + (ox + element.left) * place.scale),
-    y: Math.round(place.y + (oy + element.top) * place.scale),
-    w: Math.max(0, Math.round(element.width * place.scale)),
-    h: Math.max(0, Math.round(element.height * place.scale)),
-    ...(element.rotate ? { rotate: ((element.rotate % 360) + 360) % 360 > 180 ? (element.rotate % 360) - 360 : element.rotate % 360 } : {}),
-  });
+  const canvas = (value: number) => Math.max(-DECK_LIMITS.canvas, Math.min(DECK_LIMITS.canvas, Math.round(value)));
+  /** Its place on the canvas, turned and mirrored as it is; text is never mirrored (upside down is turned instead). */
+  const box = (element: { left: number; top: number; width: number; height: number; rotate?: number; isFlipH?: boolean; isFlipV?: boolean }, frame: Frame, mirror = true) => {
+    // In a turned or mirrored group: its middle placed by the group, its own turn and mirroring added to the group's.
+    const flipH = !!element.isFlipH !== frame.mirrorH;
+    const flipV = !!element.isFlipV !== frame.mirrorV;
+    const own = (element.rotate ?? 0) * (frame.mirrorH !== frame.mirrorV ? -1 : 1);
+    const flip = mirror ? `${flipH ? "h" : ""}${flipV ? "v" : ""}` : "";
+    const turn = turned(frame.angle + own + (!mirror && flipV ? 180 : 0));
+    const [cx, cy] = frame.place(element.left + element.width / 2, element.top + element.height / 2);
+    return {
+      id: generateId(ID_PREFIXES.slideElement),
+      x: canvas(place.x + (cx - element.width / 2) * place.scale),
+      y: canvas(place.y + (cy - element.height / 2) * place.scale),
+      w: Math.min(DECK_LIMITS.canvas, Math.max(0, Math.round(element.width * place.scale))),
+      h: Math.min(DECK_LIMITS.canvas, Math.max(0, Math.round(element.height * place.scale))),
+      ...(turn ? { rotate: turn } : {}),
+      ...(flip ? { flip: flip as "h" | "v" | "hv" } : {}),
+    };
+  };
 
-  const text = (html: string, at: ReturnType<typeof box>, extra: Partial<Extract<DeckElement, { kind: "text" }>> = {}) => {
-    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text"));
+  /** Words as a text box; `defaults` the look its runs take where they don't say (a table cell's). */
+  const text = (html: string, at: ReturnType<typeof box>, extra: Partial<Extract<DeckElement, { kind: "text" }>> = {}, defaults: { color?: DeckColor; bold?: boolean } = {}) => {
+    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text")).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
     if (!paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim()))) return;
     elements.push(textBox(paragraphs, at, extra));
   };
 
-  const walk = (list: PptxElement[], ox: number, oy: number) => {
-    for (const element of list) {
+  const walk = (list: PptxElement[], frame: Frame) => {
+    // In the order they're stacked on the slide (pptxtojson lists pictures apart from the rest).
+    const stacked = list.every((element) => typeof (element as { order?: unknown }).order === "number") ? [...list].sort((a, b) => (a as { order: number }).order - (b as { order: number }).order) : list;
+    for (const element of stacked) {
       switch (element.type) {
         case "group":
         case "diagram":
           // A group's (and a diagram's) parts are placed in it.
-          walk(element.elements, ox + element.left, oy + element.top);
+          walk(element.elements, inGroup(frame, element));
           break;
         case "image": {
           const file = fileOf(element.base64);
-          if (file) elements.push({ ...box(element, ox, oy), kind: "picture", file, fit: "fill" });
+          const shaped = element.geom === "ellipse" ? { round: true } : element.geom === "roundRect" ? { radius: Math.round(Math.min(element.width, element.height) * place.scale * 0.1667) } : {};
+          if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "fill", ...shaped });
           else count("pictures");
           break;
         }
         case "math": {
           const file = element.picBase64 ? fileOf(element.picBase64) : undefined;
-          if (file) elements.push({ ...box(element, ox, oy), kind: "picture", file, fit: "contain" });
-          else if (element.text) elements.push(textBox([{ runs: [{ text: element.text }] }], box(element, ox, oy), {}));
+          if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "contain" });
+          else if (element.text) elements.push(textBox([{ runs: [{ text: element.text }] }], box(element, frame), {}));
           else count("elements");
           break;
         }
         case "table":
-          table(element, ox, oy);
+          table(element, frame);
           break;
         case "chart":
           count("charts");
@@ -106,34 +122,45 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
           break;
         case "shape":
         case "text": {
-          const at = box(element, ox, oy);
+          const at = box(element, frame);
+          const words = box(element, frame, false);
           const inset = element.textInset;
-          const textAt = inset ? { ...at, x: at.x + Math.round(u(inset.l)), y: at.y + Math.round(u(inset.t)), w: Math.max(0, at.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, at.h - Math.round(u(inset.t + inset.b))) } : at;
+          const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : words;
           const geometry = element.type === "shape" ? element.shapType : "rect";
           const fill = fillColor(element.fill);
+          const see = fillOpacity(element.fill);
           const picture = element.fill?.type === "image" ? fileOf(element.fill.value.base64) : undefined;
-          const stroke = element.borderWidth > 0 && hex(element.borderColor) ? { stroke: hex(element.borderColor)!, strokeWidth: Math.max(1, Math.round(u(element.borderWidth))) } : {};
+          const dash = element.borderType === "dashed" ? ("dash" as const) : element.borderType === "dotted" ? ("dot" as const) : undefined;
+          const stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" } = element.borderWidth > 0 && hex(element.borderColor) ? { stroke: hex(element.borderColor)!, strokeWidth: Math.max(1, Math.round(u(element.borderWidth))), ...(dash ? { dash } : {}) } : {};
           const hasText = !!element.content && /\S/.test(htmlText(element.content));
           const valign = element.vAlign === "mid" ? "middle" : element.vAlign === "down" ? "bottom" : "top";
           if (picture) elements.push({ ...at, kind: "picture", file: picture, fit: "cover" });
-          const shape = shapeKind(geometry);
-          if (fill || stroke.stroke) {
-            if (shape) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...(fill && shape !== "line" ? { fill } : {}), ...(shape === "line" ? { stroke: stroke.stroke ?? fill, strokeWidth: stroke.strokeWidth ?? 2 } : stroke), ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
-            else {
-              // A shape the deck can't draw yet (an arrow, a star…): its box, so its colour and words stay.
-              elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...stroke });
+          const drawn = element.type === "shape" ? pathOf(element) : undefined;
+          const shape = drawn && geometry !== "rect" && geometry !== "ellipse" && shapeKind(geometry) !== "line" ? null : shapeKind(geometry);
+          const solid = element.type === "shape" && element.strokeOnly ? undefined : fill;
+          if (stroke.stroke && /^(bent|curved)Connector[2-5]$/.test(geometry)) {
+            // An elbow connector, drawn as its straight parts.
+            for (const part of elbow(at, element.type === "shape" ? (element.keypoints?.adj1 ?? 1) / 2 : 0.5)) elements.push({ ...part, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "line", ...stroke });
+          } else if (fill || stroke.stroke) {
+            if (shape) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...(fill && shape !== "line" ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...(shape === "line" ? { ...stroke, stroke: stroke.stroke ?? fill, strokeWidth: stroke.strokeWidth ?? 2 } : stroke), ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
+            else if (drawn) {
+              // Any other shape (an arrow, a star, a rounded box, a drawn one): its outline as PowerPoint draws it.
+              elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "path", ...drawn, ...(solid ? { fill: solid } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
+            } else {
+              // A shape the deck can't draw: its box, so its colour and words stay.
+              elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
               count("shapes");
             }
           }
-          if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign });
+          if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
           break;
         }
       }
     }
   };
 
-  /** A table, its cells as text boxes on their colours (its lines left out for now). */
-  const table = (element: Extract<PptxElement, { type: "table" }>, ox: number, oy: number) => {
+  /** A table, its cells as text boxes on their colours, framed by their lines. */
+  const table = (element: Extract<PptxElement, { type: "table" }>, frame: Frame) => {
     const rows = element.data.length;
     const columns = Math.max(0, ...element.data.map((row) => row.length));
     if (!rows || !columns) return;
@@ -146,20 +173,36 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         const width = widths.slice(c, c + (cell.colSpan ?? 1)).reduce((sum, w) => sum + w, 0);
         const height = heights.slice(r, r + (cell.rowSpan ?? 1)).reduce((sum, h) => sum + h, 0);
         if (!cell.hMerge && !cell.vMerge) {
-          const at = box({ left, top, width, height }, ox, oy);
+          const at = box({ left, top, width, height }, frame);
           const fill = hex(cell.fillColor);
-          if (fill) elements.push({ ...at, kind: "shape", shape: "rect", fill });
-          text(cell.text, { ...at, id: generateId(ID_PREFIXES.slideElement), x: at.x + Math.round(u(5)), w: Math.max(0, at.w - Math.round(u(10))) }, { valign: cell.vAlign === "mid" ? "middle" : cell.vAlign === "down" ? "bottom" : "top" });
+          const sides = (["top", "right", "bottom", "left"] as const).map((side) => {
+            const line = cell.borders?.[side];
+            const stroke = line && line.borderWidth > 0 ? hex(line.borderColor) : undefined;
+            return stroke ? { stroke, strokeWidth: Math.max(1, Math.round(u(line!.borderWidth))) } : undefined;
+          });
+          const framed = sides.every((side) => side && side.stroke === sides[0]!.stroke && side.strokeWidth === sides[0]!.strokeWidth);
+          if (fill || framed) elements.push({ ...at, kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(framed ? sides[0]! : {}) });
+          if (!framed) {
+            const edges = [
+              { x: at.x, y: at.y, w: at.w, h: 0 },
+              { x: at.x + at.w, y: at.y, w: 0, h: at.h },
+              { x: at.x, y: at.y + at.h, w: at.w, h: 0 },
+              { x: at.x, y: at.y, w: 0, h: at.h },
+            ];
+            sides.forEach((side, index) => {
+              if (side) elements.push({ ...edges[index]!, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "line", ...side });
+            });
+          }
+          text(cell.text, { ...at, id: generateId(ID_PREFIXES.slideElement), x: at.x + Math.round(u(5)), w: Math.max(0, at.w - Math.round(u(10))) }, { valign: cell.vAlign === "mid" ? "middle" : cell.vAlign === "down" ? "bottom" : "top" }, { color: hex(cell.fontColor), bold: cell.fontBold || undefined });
         }
         left += widths[c] ?? 0;
       });
       top += heights[r] ?? 0;
     });
-    count("tables");
   };
 
-  walk(slide.layoutElements ?? [], 0, 0);
-  walk(slide.elements ?? [], 0, 0);
+  walk(slide.layoutElements ?? [], SLIDE_FRAME);
+  walk(slide.elements ?? [], SLIDE_FRAME);
   const kept = elements.slice(0, DECK_LIMITS.elements);
   if (elements.length > kept.length) count("elements", elements.length - kept.length);
 
@@ -181,12 +224,108 @@ function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: nu
   return { ...at, kind: "text", paragraphs: runs, size, color, valign: "top", ...extra };
 }
 
+/** A shape's outline as SVG path data in its own box, when pptxtojson drew one a deck can hold. */
+function pathOf(element: Extract<PptxElement, { type: "shape" }>): { path: string; pathBox: [number, number] } | undefined {
+  const path = element.path?.replace(/\s+/g, " ").trim();
+  const w = element.pathViewBox?.width ?? element.width;
+  const h = element.pathViewBox?.height ?? element.height;
+  if (!path || path.length > DECK_LIMITS.path || !/^[MLHVCSQTAZmlhvcsqtaz0-9.,eE+\-\s]*$/.test(path) || !(w > 0) || !(h > 0)) return undefined;
+  return { path, pathBox: [Math.round(w * 100) / 100, Math.round(h * 100) / 100] };
+}
+
+/**
+ * Where a group puts what's in it: a point in the group's own room on the
+ * slide (in points), and the turn and mirroring it adds.
+ */
+interface Frame {
+  place: (x: number, y: number) => [number, number];
+  angle: number;
+  mirrorH: boolean;
+  mirrorV: boolean;
+}
+const SLIDE_FRAME: Frame = { place: (x, y) => [x, y], angle: 0, mirrorH: false, mirrorV: false };
+
+/** A group's frame inside its parent's: its parts mirrored, then turned, about its middle. */
+function inGroup(parent: Frame, group: { left: number; top: number; width: number; height: number; rotate?: number; isFlipH?: boolean; isFlipV?: boolean }): Frame {
+  const cx = group.left + group.width / 2;
+  const cy = group.top + group.height / 2;
+  const angle = (((group.rotate ?? 0) % 360) * Math.PI) / 180;
+  return {
+    place: (x, y) => {
+      let px = group.left + x;
+      let py = group.top + y;
+      if (group.isFlipH) px = 2 * cx - px;
+      if (group.isFlipV) py = 2 * cy - py;
+      const dx = px - cx;
+      const dy = py - cy;
+      return parent.place(cx + dx * Math.cos(angle) - dy * Math.sin(angle), cy + dx * Math.sin(angle) + dy * Math.cos(angle));
+    },
+    angle: parent.angle + (group.rotate ?? 0) * (parent.mirrorH !== parent.mirrorV ? -1 : 1),
+    mirrorH: parent.mirrorH !== !!group.isFlipH,
+    mirrorV: parent.mirrorV !== !!group.isFlipV,
+  };
+}
+
+/** Degrees between -180 and 180; 0 for none. */
+export function turned(degrees: number): number {
+  if (!Number.isFinite(degrees)) return 0;
+  const once = ((degrees % 360) + 360) % 360;
+  return Math.round((once > 180 ? once - 360 : once) * 100) / 100;
+}
+
+type Placed = { x: number; y: number; w: number; h: number; rotate?: number; flip?: "h" | "v" | "hv" };
+
+/**
+ * An elbow connector's three straight parts, on the canvas: across to `bend`
+ * (a share of its width), down, across to its end; mirrored and turned about
+ * its middle as the connector is. Each part a line from one corner of its box
+ * to the other (mirrored when it rises).
+ */
+export function elbow(at: Placed, bend: number): Placed[] {
+  const middle = Math.max(0, Math.min(1, Number.isFinite(bend) ? bend : 0.5));
+  const cx = at.x + at.w / 2;
+  const cy = at.y + at.h / 2;
+  const angle = ((at.rotate ?? 0) * Math.PI) / 180;
+  const point = (px: number, py: number) => {
+    let x = at.flip?.includes("h") ? at.w - px : px;
+    let y = at.flip?.includes("v") ? at.h - py : py;
+    x += at.x - cx;
+    y += at.y - cy;
+    return { x: cx + x * Math.cos(angle) - y * Math.sin(angle), y: cy + x * Math.sin(angle) + y * Math.cos(angle) };
+  };
+  const corners = [point(0, 0), point(at.w * middle, 0), point(at.w * middle, at.h), point(at.w, at.h)];
+  return corners.slice(1).flatMap((end, index) => {
+    const start = corners[index]!;
+    const w = Math.round(Math.abs(end.x - start.x));
+    const h = Math.round(Math.abs(end.y - start.y));
+    if (w === 0 && h === 0) return [];
+    const rises = (end.x - start.x) * (end.y - start.y) < 0;
+    return [{ x: Math.round(Math.min(start.x, end.x)), y: Math.round(Math.min(start.y, end.y)), w, h, ...(rises ? { flip: "h" as const } : {}) }];
+  });
+}
+
 /** A shape PowerPoint names, as one a deck draws; null for the rest. */
 function shapeKind(geometry: string): "rect" | "ellipse" | "line" | null {
   if (["rect", "roundRect", "snip1Rect", "flowChartProcess", "flowChartAlternateProcess"].includes(geometry)) return "rect";
   if (["ellipse", "flowChartConnector"].includes(geometry)) return "ellipse";
   if (geometry === "line" || geometry.endsWith("Connector1") || geometry.startsWith("straightConnector")) return "line";
   return null;
+}
+
+/** How much a fill's colour shows (its alpha), 1 when it's solid. */
+function fillOpacity(fill: Fill | null | undefined): number {
+  const value = fill?.type === "color" ? fill.value : fill?.type === "gradient" ? fill.value.colors[0]?.color : undefined;
+  return alphaOf(value);
+}
+
+/** A CSS colour's alpha: #rrggbbaa or rgba(); 1 for the rest. */
+export function alphaOf(value: string | undefined | null): number {
+  const css = value?.trim().toLowerCase() ?? "";
+  const long = /^#[0-9a-f]{6}([0-9a-f]{2})$/.exec(css);
+  if (long) return Math.round((parseInt(long[1]!, 16) / 255) * 100) / 100;
+  const rgba = /^rgba\([^)]*[\s,/]([\d.]+)(%?)\s*\)$/.exec(css);
+  if (rgba) return Math.max(0, Math.min(1, parseFloat(rgba[1]!) / (rgba[2] ? 100 : 1)));
+  return 1;
 }
 
 /** A fill as one colour: a gradient's first, a pattern's foreground; none for a picture or no fill. */
@@ -251,7 +390,10 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     }
   };
   const paragraph = (element: HTMLElement, list: DeckParagraph["list"] | undefined, level: number): DeckParagraph => {
-    const align = styleOf(element)["text-align"];
+    // A list item's looks are on the paragraph inside it.
+    const inner = element.tagName.toLowerCase() === "li" ? element.childNodes.find((child): child is HTMLElement => isElement(child) && child.tagName.toLowerCase() === "p") : undefined;
+    const look = { ...styleOf(element), ...(inner ? styleOf(inner) : {}) };
+    const align = look["text-align"];
     const runs: DeckTextRun[] = [];
     const inline = (node: HtmlNode, look: Omit<DeckTextRun, "text">) => {
       if (!isElement(node)) {
@@ -276,6 +418,8 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       if (size) next.size = Math.max(1, Math.min(1000, Math.round(parseFloat(size[1]!) * scale * 10) / 10));
       const font = css["font-family"]?.split(",")[0]?.replace(/["']/g, "").trim();
       if (font) next.font = font.slice(0, 80);
+      const spacing = /^(-?[\d.]+)pt$/.exec(css["letter-spacing"] ?? "");
+      if (spacing) next.letterSpacing = Math.max(-100, Math.min(200, Math.round(parseFloat(spacing[1]!) * scale * 10) / 10));
       const href = tag === "a" ? node.getAttribute("href") : undefined;
       if (href && /^https?:\/\//.test(href)) next.link = href.slice(0, 500);
       for (const child of node.childNodes) inline(child, next);
@@ -289,8 +433,23 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     }, []);
     const kept = merged.slice(0, DECK_LIMITS.runs).map((run) => ({ ...run, text: run.text.slice(0, DECK_LIMITS.text) }));
     if (merged.length > kept.length) onCut();
+    // PowerPoint's single spacing is about 1.2 times the size; spacing in points is over the paragraph's largest words.
+    const largest = Math.max(0, ...kept.map((run) => run.size ?? 0));
+    const height = look["line-height"]?.trim() ?? "";
+    const points = /^([\d.]+)pt$/.exec(height);
+    const lineHeight = points ? (largest ? (parseFloat(points[1]!) * scale) / largest : undefined) : /^[\d.]+$/.test(height) ? parseFloat(height) * 1.2 : undefined;
+    const room = (value: string | undefined) => {
+      const found = /^([\d.]+)pt$/.exec(value?.trim() ?? "");
+      const units = found ? Math.round(parseFloat(found[1]!) * scale) : 0;
+      return units > 0 ? Math.min(1000, units) : undefined;
+    };
+    const spaceBefore = room(look["margin-top"]);
+    const spaceAfter = room(look["margin-bottom"]);
     return {
       runs: kept.length ? kept : [{ text: "" }],
+      ...(lineHeight && Number.isFinite(lineHeight) ? { lineHeight: Math.round(Math.max(0.5, Math.min(4, lineHeight)) * 100) / 100 } : {}),
+      ...(spaceBefore ? { spaceBefore } : {}),
+      ...(spaceAfter ? { spaceAfter } : {}),
       ...(align === "center" || align === "right" || align === "justify" ? { align } : {}),
       ...(list ? { list, ...(level ? { level: Math.min(8, level) } : {}) } : {}),
     };
@@ -304,6 +463,6 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
 }
 
 const isElement = (node: HtmlNode): node is HTMLElement => node.nodeType === 1;
-const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link;
+const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link && a.letterSpacing === b.letterSpacing;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decode = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => (code[0] === "#" ? String.fromCodePoint(code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)) : (ENTITIES[code.toLowerCase()] ?? whole)));

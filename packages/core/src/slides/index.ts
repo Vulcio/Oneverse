@@ -20,7 +20,7 @@ export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
 export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
 
 /** Limits that keep a deck something a screen can hold and redraw at once. */
-export const DECK_LIMITS = { slides: 500, elements: 100, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000 } as const;
+export const DECK_LIMITS = { slides: 500, elements: 100, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 20000 } as const;
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
 const fileId = z.string().min(1).max(40);
@@ -42,6 +42,8 @@ export const DeckTextRunSchema = z.strictObject({
   font: font.optional(),
   /** A link the words go to (shown as plain words on a screen). */
   link: z.string().max(500).optional(),
+  /** Extra room between letters, in canvas units (negative tighter). */
+  letterSpacing: z.number().min(-100).max(200).optional(),
 });
 export type DeckTextRun = z.infer<typeof DeckTextRunSchema>;
 
@@ -51,6 +53,11 @@ export const DeckParagraphSchema = z.strictObject({
   /** A list's item, and how deep (0 the first level). */
   list: z.enum(["bullet", "number"]).optional(),
   level: z.number().int().min(0).max(8).optional(),
+  /** Its lines' height, times the size; left out, the text box's. */
+  lineHeight: z.number().min(0.5).max(4).optional(),
+  /** Room above and below it, in canvas units (none above a box's first paragraph). */
+  spaceBefore: z.number().min(0).max(1000).optional(),
+  spaceAfter: z.number().min(0).max(1000).optional(),
 });
 export type DeckParagraph = z.infer<typeof DeckParagraphSchema>;
 
@@ -64,6 +71,8 @@ const placed = {
   rotate: z.number().min(-360).max(360).optional(),
   /** 0 (invisible) to 1. */
   opacity: z.number().min(0).max(1).optional(),
+  /** Mirrored across (h), upside down (v) or both, before it's turned. */
+  flip: z.enum(["h", "v", "hv"]).optional(),
 };
 
 export const DeckElementSchema = z.discriminatedUnion("kind", [
@@ -78,12 +87,17 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     lineHeight: z.number().min(0.5).max(4).optional(),
     valign: z.enum(["top", "middle", "bottom"]).default("top"),
     fill: DeckColorSchema.optional(),
+    /** Its lines run on rather than wrapping at the box's edge. */
+    nowrap: z.boolean().optional(),
   }),
   z.strictObject({
     ...placed,
     kind: z.literal("picture"),
     file: fileId,
     fit: z.enum(["cover", "contain", "fill"]).default("cover"),
+    /** Its corners rounded by this much, in canvas units; or cut to an ellipse. */
+    radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
+    round: z.boolean().optional(),
     /** Who took it, shown on the slide (a free picture's credit, issue #648). */
     credit: z.string().max(200).optional(),
   }),
@@ -98,10 +112,15 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...placed,
     kind: z.literal("shape"),
-    shape: z.enum(["rect", "ellipse", "line"]),
+    shape: z.enum(["rect", "ellipse", "line", "path"]),
+    /** A path's drawing (SVG path data), in a box `pathBox` wide and high stretched over the element's. */
+    path: z.string().max(DECK_LIMITS.path).regex(/^[MLHVCSQTAZmlhvcsqtaz0-9.,eE+\-\s]*$/, "a path is SVG path data").optional(),
+    pathBox: z.tuple([z.number().positive().max(100000), z.number().positive().max(100000)]).optional(),
     fill: DeckColorSchema.optional(),
     stroke: DeckColorSchema.optional(),
     strokeWidth: z.number().min(0).max(200).optional(),
+    /** A broken line rather than a solid one. */
+    dash: z.enum(["dash", "dot"]).optional(),
     radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
   }),
 ]);

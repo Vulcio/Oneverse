@@ -31,15 +31,20 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
 
 ## Elements
 
-Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally `rotate` (degrees) and `opacity`.
+Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally `rotate` (degrees), `opacity` and
+`flip` (`h`, `v` or `hv`: mirrored before it's turned, as in PowerPoint).
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
-  `font`, `link`); a paragraph has `align` and may be a list item (`list`: bullet or number, `level`). The box sets
-  what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight`, `valign`, `fill`. This is our own small model,
+  `font`, `link`, `letterSpacing`); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
+  above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
+  bullet). The box sets what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight` (1.2, about PowerPoint's
+  single spacing), `valign`, `fill`, and `nowrap` for lines that run on past its edge. This is our own small model,
   close to PowerPoint's runs, so an import keeps its looks without carrying an editor's format.
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
-  a `credit`, a video `loop` and `muted`.
-- **shape**: `rect`, `ellipse` or `line`, with `fill`, `stroke`, `strokeWidth`, `radius`.
+  a `credit` and rounded corners (`radius`, or `round` for an ellipse), a video `loop` and `muted`.
+- **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, `flip: h` for one that rises)
+  or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an arrow,
+  a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`.
 
 A colour is `#rrggbb`, or a brand's colour by id (`brand:primary`), which follows the brand. A font is a family name,
 or a brand's font by role (`brand:heading`).
@@ -60,6 +65,12 @@ its words (text boxes top to bottom, then `words`), which the stage screen and t
 
 A PDF comes in as a picture per page (`fit: contain`), its words in `words`. A PowerPoint (.pptx, issue #647) is read
 on the Worker by pptxtojson and comes in editable (`apps/api/src/decks/read-pptx.ts`): text boxes as paragraphs and
-runs (sizes in points scaled to the canvas, inner margins taken off the box), shapes it can draw as `shape` (others
-as a rectangle with their colour), pictures as the deck's files, groups placed, a table's cells as text boxes on
-their colours, notes as `notes`. Charts, video and sound are left out and counted.
+runs (sizes in points scaled to the canvas, inner margins taken off the box, spacing kept), shapes as `shape` (any
+outline PowerPoint draws as a `path`; an elbow connector as its straight lines), pictures as the deck's files, groups
+placed, turned and mirrored as they are, a table's cells as text boxes on their colours with their lines, notes as
+`notes`, everything in the order it's stacked. Charts, video and sound are left out and counted.
+
+First the package is made ready (`pptx-prepare.ts`), for what real decks showed pptxtojson misses: parts named with
+backslashes renamed, a placeholder's turn and mirroring taken from its layout, empty placeholders dropped (PowerPoint
+doesn't show them in a slide show), and words in capitals by their look (`cap="all"`) written in capitals. A part a
+slide can't hold is left out and counted, never the whole import.

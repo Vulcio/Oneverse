@@ -15,7 +15,7 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 - **New deck** makes an empty one: give it a **Name**, and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import PowerPoint or PDF** makes a deck from a file:
-  - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its shapes, pictures and backgrounds; a table's cells; each slide's notes. A shape the deck can't draw yet (an arrow, a star) comes in as its box with its colour and words; charts, video and sound aren't brought in yet. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
+  - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its line and paragraph spacing; its shapes (arrows, stars, icons, lines), pictures and backgrounds, turned and in the same order; a table's cells and lines; each slide's notes. Charts, video and sound aren't brought in yet, nor transitions such as Morph. A font the screens don't have is shown in another, so words can take more room: use fonts the screens have, or check the slides after importing. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
   - a **PDF**: each page becomes a slide, shown whole as a picture, its words kept for the stage screen and search. A PDF keeps exactly how the slides looked, but they can't be edited.
 
 ## A deck

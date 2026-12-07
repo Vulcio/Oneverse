@@ -69,7 +69,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     width: element.w,
     height: element.h,
     opacity: element.opacity,
-    transform: element.rotate ? `rotate(${element.rotate}deg)` : undefined,
+    transform: transformOf(element),
   };
   const color = (value: string | undefined) => deckColor(value, look.brandColors) ?? undefined;
   if (element.kind === "text") {
@@ -85,7 +85,8 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
           color: color(element.color),
           lineHeight: element.lineHeight ?? 1.2,
           background: color(element.fill),
-          overflowWrap: "break-word",
+          overflowWrap: element.nowrap ? undefined : "break-word",
+          whiteSpace: element.nowrap ? "pre" : undefined,
         }}
         data-element="text"
       >
@@ -96,13 +97,32 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
   if (element.kind === "picture" || element.kind === "video") {
     const media = file(element.file);
     return media ? (
-      <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} style={place} />
+      <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} />
     ) : null;
   }
   if (element.shape === "line") {
+    // A level or upright line has no height or width: its drawing gets one, the line staying where it is.
+    const w = Math.max(element.w, 1);
+    const h = Math.max(element.h, 1);
+    const width = element.strokeWidth ?? 4;
     return (
-      <svg style={{ ...place, overflow: "visible" }} viewBox={`0 0 ${Math.max(element.w, 1)} ${Math.max(element.h, 1)}`} preserveAspectRatio="none" aria-hidden>
-        <line x1={0} y1={0} x2={element.w} y2={element.h} stroke={color(element.stroke) ?? "#ffffff"} strokeWidth={element.strokeWidth ?? 4} vectorEffect="non-scaling-stroke" />
+      <svg style={{ ...place, width: w, height: h, overflow: "visible" }} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+        <line x1={0} y1={0} x2={element.w} y2={element.h} stroke={color(element.stroke) ?? "#ffffff"} strokeWidth={width} strokeDasharray={dashOf(element.dash, width)} strokeLinecap={element.dash === "dot" ? "round" : undefined} vectorEffect="non-scaling-stroke" />
+      </svg>
+    );
+  }
+  if (element.shape === "path" && element.path && element.pathBox) {
+    const [w, h] = element.pathBox;
+    return (
+      <svg style={{ ...place, overflow: "visible" }} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+        <path
+          d={element.path}
+          fill={color(element.fill) ?? "none"}
+          stroke={color(element.stroke) ?? "none"}
+          strokeWidth={element.stroke ? (element.strokeWidth ?? 4) : undefined}
+          strokeDasharray={element.stroke ? dashOf(element.dash, element.strokeWidth ?? 4) : undefined}
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
     );
   }
@@ -111,7 +131,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       style={{
         ...place,
         background: color(element.fill),
-        border: element.stroke ? `${element.strokeWidth ?? 4}px solid ${color(element.stroke)}` : undefined,
+        border: element.stroke ? `${element.strokeWidth ?? 4}px ${element.dash === "dot" ? "dotted" : element.dash === "dash" ? "dashed" : "solid"} ${color(element.stroke)}` : undefined,
         borderRadius: element.shape === "ellipse" ? "50%" : element.radius,
         boxSizing: "border-box",
       }}
@@ -119,6 +139,14 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     />
   );
 }
+
+/** Turned, then mirrored, about its middle: PowerPoint's order. */
+function transformOf(element: DeckElement): string | undefined {
+  const parts = [element.rotate ? `rotate(${element.rotate}deg)` : "", element.flip ? `scale(${element.flip.includes("h") ? -1 : 1}, ${element.flip.includes("v") ? -1 : 1})` : ""].filter(Boolean);
+  return parts.length ? parts.join(" ") : undefined;
+}
+
+const dashOf = (dash: "dash" | "dot" | undefined, width: number) => (dash === "dash" ? `${width * 4} ${width * 3}` : dash === "dot" ? `0 ${width * 2}` : undefined);
 
 /** A text box's paragraphs: a list's items numbered within their run of the same list and level. */
 function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: DeckLook }) {
@@ -129,9 +157,27 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
         const level = paragraph.level ?? 0;
         const previous = paragraphs[index - 1];
         numbers[index] = paragraph.list === "number" ? (previous?.list === "number" && (previous.level ?? 0) === level ? numbers[index - 1]! + 1 : 1) : 0;
-        const marker = paragraph.list === "bullet" ? "•" : paragraph.list === "number" ? `${numbers[index]}.` : null;
+        // An empty item shows no bullet, as in PowerPoint.
+        const empty = !paragraph.runs.some((run) => run.text.trim());
+        const marker = empty ? null : paragraph.list === "bullet" ? "•" : paragraph.list === "number" ? `${numbers[index]}.` : null;
+        const indent = paragraph.list ? `${1.2 + level * 1.2}em` : undefined;
         return (
-          <p key={index} style={{ margin: 0, textAlign: paragraph.align ?? "left", paddingLeft: marker ? `${1.2 + level * 1.2}em` : undefined, textIndent: marker ? "-1.2em" : undefined, minHeight: "1em", whiteSpace: "pre-wrap" }}>
+          <p
+            key={index}
+            style={{
+              margin: 0,
+              marginTop: index > 0 ? paragraph.spaceBefore : undefined,
+              marginBottom: paragraph.spaceAfter,
+              lineHeight: paragraph.lineHeight,
+              textAlign: paragraph.align ?? "left",
+              paddingLeft: indent,
+              textIndent: marker ? "-1.2em" : undefined,
+              minHeight: "1em",
+              // Words that overflow their box run past it, never over one another.
+              flexShrink: 0,
+              whiteSpace: "pre-wrap",
+            }}
+          >
             {marker ? <span style={{ display: "inline-block", width: "1.2em", textIndent: 0 }}>{marker}</span> : null}
             {paragraph.runs.map((run, at) => (
               <span
@@ -143,6 +189,7 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
                   color: deckColor(run.color, look.brandColors) ?? undefined,
                   fontSize: run.size,
                   fontFamily: run.font ? fontOf(run.font, look) : undefined,
+                  letterSpacing: run.letterSpacing,
                 }}
               >
                 {run.text}

@@ -1,0 +1,126 @@
+import JSZip from "jszip";
+
+/**
+ * A PowerPoint made ready for pptxtojson (issue #647), fixing what real decks
+ * showed it misses:
+ * - a package whose parts are named with backslashes (some tools write them
+ *   so): renamed with slashes, or nothing in it is found;
+ * - a placeholder that takes its place from the slide's layout takes its turn
+ *   and mirroring from there too (pptxtojson takes only the place);
+ * - a placeholder left empty isn't shown, as in PowerPoint's slide show (only
+ *   its "Click to add text" prompt and colour, in the editor);
+ * - words written in capitals by their look (`cap="all"`, the run's own or its
+ *   layout placeholder's) are written in capitals.
+ * Everything else is left as it is.
+ */
+export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+  let zip = await JSZip.loadAsync(bytes);
+  const names = Object.keys(zip.files);
+  if (names.some((name) => name.includes("\\"))) {
+    const renamed = new JSZip();
+    for (const name of names) {
+      const entry = zip.files[name]!;
+      if (!entry.dir) renamed.file(name.replace(/\\/g, "/"), await entry.async("uint8array"));
+    }
+    zip = renamed;
+  }
+  const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
+  const layouts = new Map<string, Placeholders>();
+  const placeholdersOf = async (name: string | null): Promise<Placeholders> => {
+    if (!name) return { shapes: [] };
+    const known = layouts.get(name);
+    if (known) return known;
+    const xml = (await read(name)) ?? "";
+    const master = name.includes("slideLayout") ? await placeholdersOf(relTarget(await read(relsOf(name)), "slideMaster", name)) : null;
+    const found: Placeholders = { shapes: shapes(xml).flatMap((block) => placeholder(block) ?? []), master };
+    layouts.set(name, found);
+    return found;
+  };
+
+  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/slides\/slide\d+\.xml$/.test(one))) {
+    const xml = await read(name);
+    if (!xml) continue;
+    const layout = await placeholdersOf(relTarget(await read(relsOf(name)), "slideLayout", name));
+    const changed = xml.replace(SHAPE, (block) => {
+      const own = placeholder(block);
+      if (!own) return block;
+      if (isEmpty(block)) return "";
+      const from = inherited(own, layout);
+      let next = block;
+      if (from?.xfrm && /\b(rot|flipH|flipV)="/.test(from.xfrm) && !/<p:spPr\b[^>]*>[\s\S]*?<a:xfrm\b/.test(block)) {
+        const xfrm = from.xfrm;
+        next = /<p:spPr\s*\/>/.test(next) ? next.replace(/<p:spPr\s*\/>/, `<p:spPr>${xfrm}</p:spPr>`) : next.replace(/<p:spPr(\s[^>]*)?>/, (open) => `${open}${xfrm}`);
+      }
+      return capitals(next, from?.caps ?? false);
+    });
+    const capped = changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false)));
+    if (capped !== xml) zip.file(name, capped);
+  }
+  return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
+}
+
+interface Placeholder {
+  type: string;
+  idx: string | null;
+  /** Its own <a:xfrm>, when it has one. */
+  xfrm: string | null;
+  /** Its first level's words are in capitals. */
+  caps: boolean;
+}
+interface Placeholders {
+  shapes: Placeholder[];
+  master?: Placeholders | null;
+}
+
+const SHAPE = /<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g;
+const shapes = (xml: string) => xml.match(SHAPE) ?? [];
+
+function placeholder(block: string): Placeholder | null {
+  const ph = /<p:ph\b([^>]*)\/?>/.exec(block);
+  if (!ph) return null;
+  const attrs = ph[1] ?? "";
+  const xfrm = /<p:spPr\b[^>]*>[\s\S]*?(<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>))/.exec(block)?.[1] ?? null;
+  const level = /<a:lvl1pPr\b[^>]*>[\s\S]*?<\/a:lvl1pPr>/.exec(/<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "")?.[0] ?? "";
+  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level) };
+}
+
+/** Its layout's placeholder (by number, else by kind), else the master's (by kind). */
+function inherited(own: Placeholder, layout: Placeholders): Placeholder | null {
+  const kind = (type: string) => (type === "ctrTitle" ? "title" : ["subTitle", "obj", "body"].includes(type) ? "body" : type);
+  const fromLayout = (own.idx ? layout.shapes.find((one) => one.idx === own.idx) : undefined) ?? layout.shapes.find((one) => kind(one.type) === kind(own.type));
+  const fromMaster = layout.master?.shapes.find((one) => kind(one.type) === kind((fromLayout ?? own).type));
+  if (!fromLayout) return fromMaster ?? null;
+  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null };
+}
+
+/** No words, and no picture filling it. */
+const isEmpty = (block: string) => !/<a:t>[^<]*\S/.test(block) && !/<p:spPr\b[^>]*>[\s\S]*?<a:blipFill\b[\s\S]*?<\/p:spPr>/.test(block);
+
+/** A shape's runs in capitals where their look says so (their own `cap`, else the placeholder's). */
+function capitals(block: string, byDefault: boolean): string {
+  if (!byDefault && !/\bcap="all"/.test(block)) return block;
+  return block.replace(/<a:r>([\s\S]*?)<\/a:r>/g, (run, inner: string) => {
+    const cap = /<a:rPr\b[^>]*\bcap="(\w+)"/.exec(inner)?.[1];
+    if (cap ? cap !== "all" : !byDefault) return run;
+    return `<a:r>${inner.replace(/<a:t>([^<]*)<\/a:t>/, (_, words: string) => `<a:t>${upper(words)}</a:t>`)}</a:r>`;
+  });
+}
+
+/** Capitals, leaving the XML's entities (&amp;…) as they are. */
+const upper = (words: string) => words.replace(/(&[a-zA-Z#0-9]+;)|([^&]+)/g, (_, entity: string | undefined, text: string | undefined) => entity ?? text!.toUpperCase());
+
+const relsOf = (name: string) => name.replace(/([^/]+)$/, "_rels/$1.rels");
+
+/** The part a relationship of this kind points to, as a name in the package. */
+function relTarget(rels: string | null, kind: string, from: string): string | null {
+  if (!rels) return null;
+  const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]).find((one) => new RegExp(`Type="[^"]*/${kind}"`).test(one));
+  const target = rel ? /\bTarget="([^"]+)"/.exec(rel)?.[1] : undefined;
+  if (!target) return null;
+  const parts = from.split("/").slice(0, -1);
+  for (const part of target.replace(/\\/g, "/").split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  return target.startsWith("/") ? target.slice(1) : parts.join("/");
+}
