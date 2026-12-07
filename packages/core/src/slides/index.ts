@@ -88,6 +88,8 @@ const placed = {
   opacity: z.number().min(0).max(1).optional(),
   /** Mirrored across (h), upside down (v) or both, before it's turned. */
   flip: z.enum(["h", "v", "hv"]).optional(),
+  /** Elements with the same group are chosen, moved and lined up as one (issue #648). */
+  group: id(ID_PREFIXES.slideGroup).optional(),
 };
 
 export const DeckElementSchema = z.discriminatedUnion("kind", [

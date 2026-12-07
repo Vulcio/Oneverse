@@ -32,7 +32,8 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
 ## Elements
 
 Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally `rotate` (degrees), `opacity` and
-`flip` (`h`, `v` or `hv`: mirrored before it's turned, as in PowerPoint).
+`flip` (`h`, `v` or `hv`: mirrored before it's turned, as in PowerPoint). Elements sharing a `group` (a `grp_` id) are chosen, moved and
+lined up as one in the editor; screens draw them as any others, and they sit together in the stack.
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none

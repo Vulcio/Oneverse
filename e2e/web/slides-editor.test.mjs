@@ -2,7 +2,7 @@
 // moved onto the slide's middle by a guide, resized and turned by their handles, a line's end dragged,
 // words typed on the slide and made bold, a shape's look changed in the panel, undone and redone, the
 // keys (duplicate, copy and paste, nudge, delete, select all), the stacking order, a frame dragged round
-// several; a team's deck in its brand kit (its colours in the pickers, its headings' font, its logo); every
+// several; a picture cropped by hand; two fingers on a touch screen; grouping and lining up; the bar on one line; a team's deck in its brand kit (its colours in the pickers, its headings' font, its logo); every
 // change saved; no page errors.
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -234,6 +234,86 @@ try {
     await page.getByTestId("deck-stage").locator("img").waitFor();
     const picture = (await saved()).elements.at(-1);
     if (picture.kind !== "picture" || Math.round(picture.w / picture.h) !== 2) throw new Error(JSON.stringify(picture));
+  });
+
+  await step("the picture cropped by hand: its left quarter cut off, the rest where it was", async () => {
+    const before = (await saved()).elements.at(-1);
+    await element(before.id).dblclick();
+    await page.getByTestId("crop-view").waitFor();
+    if ((await page.getByTestId("picture-crop").getAttribute("data-state")) !== "on") throw new Error("not cropping");
+    const scale = (await page.getByTestId("deck-stage").boundingBox()).width / 1920;
+    await dragBy(page.locator('[data-testid="crop-handle"][data-handle="-1,0"]'), (before.w / 4) * scale, 0);
+    await page.keyboard.press("Enter");
+    await page.getByTestId("crop-view").waitFor({ state: "detached" });
+    const after = (await saved()).elements.at(-1);
+    if (after.fit !== "fill" || Math.abs(after.crop.l - 0.25) > 0.02 || after.crop.r !== 0 || Math.abs(after.x - (before.x + before.w / 4)) > 3 || Math.abs(after.x + after.w - (before.x + before.w)) > 1) throw new Error(JSON.stringify(after));
+  });
+
+  await step("everything grouped: a click chooses the whole group, lined up on the slide as one, then ungrouped", async () => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.getByTestId("element-group").click();
+    let slide = await saved();
+    const group = slide.elements[0].group;
+    if (!group || slide.elements.some((one) => one.group !== group)) throw new Error(JSON.stringify(slide.elements));
+    await page.keyboard.press("Escape");
+    await element(slide.elements.at(-1).id).click();
+    await page.getByTestId("element-panel").getByText(`${slide.elements.length} elements chosen`).waitFor();
+    await page.getByTestId("group-frame").waitFor();
+    await page.getByTestId("align-top").click();
+    await saved();
+    const stage = await page.getByTestId("deck-stage").boundingBox();
+    const frame = await page.getByTestId("group-frame").boundingBox();
+    // The frame stands 4 pixels off what it frames.
+    if (Math.abs(frame.y + 4 - stage.y) > 2) throw new Error(`group top ${frame.y} vs ${stage.y}`);
+    await page.keyboard.press("ControlOrMeta+Shift+g");
+    slide = await saved();
+    if (slide.elements.some((one) => one.group)) throw new Error(JSON.stringify(slide.elements));
+    await page.keyboard.press("Escape");
+  });
+
+  await step("on a touch screen: a tap chooses, two fingers spread grow it", async () => {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, hasTouch: true, storageState: await page.context().storageState() });
+    const touch = await context.newPage();
+    touch.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await touch.goto(`${SLIDES}/decks/${deck.id}`);
+      const before = (await saved()).elements.find((one) => one.kind === "picture");
+      const target = touch.locator(`[data-testid="slide-element"][data-element-id="${before.id}"]`);
+      await target.tap();
+      await touch.waitForFunction((id) => document.querySelector(`[data-element-id="${id}"]`)?.dataset.selected === "true", before.id);
+      const box = await target.boundingBox();
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      const cdp = await context.newCDPSession(touch);
+      const fingers = (spread) => [
+        { x: cx - spread, y: cy, id: 1 },
+        { x: cx + spread, y: cy, id: 2 },
+      ];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(20) });
+      for (const spread of [25, 30, 35, 40]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(spread) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await touch.locator('[data-testid="deck-saved"][data-state="saved"]').waitFor({ timeout: 10000 });
+      await touch.waitForTimeout(800);
+      await touch.locator('[data-testid="deck-saved"][data-state="saved"]').waitFor({ timeout: 10000 });
+      const after = (await api(maker, "GET", `/decks/${deck.id}`)).document.slides[0].elements.find((one) => one.id === before.id);
+      // Twice as far apart: twice the size, round the same middle.
+      if (Math.abs(after.w / before.w - 2) > 0.05 || Math.abs(after.x + after.w / 2 - (before.x + before.w / 2)) > 2) throw new Error(JSON.stringify({ before, after }));
+    } finally {
+      await context.close();
+    }
+    await page.reload();
+    await page.getByTestId("insert-bar").waitFor();
+  });
+
+  await step("the deck's bar fits on one line at laptop width; Import and Delete are under More", async () => {
+    const name = await page.getByTestId("deck-name").boundingBox();
+    const add = await page.getByTestId("add-slide").boundingBox();
+    if (Math.abs(name.y + name.height / 2 - (add.y + add.height / 2)) > 4) throw new Error(`name at ${name.y}, Add a slide at ${add.y}`);
+    await page.getByTestId("deck-more").click();
+    await page.getByTestId("deck-import").waitFor();
+    await page.getByTestId("deck-delete").waitFor();
+    await page.keyboard.press("Escape");
   });
 
   await step("a team's deck takes the team's brand; one's own has none", async () => {

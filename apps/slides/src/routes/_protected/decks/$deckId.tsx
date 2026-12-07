@@ -1,13 +1,13 @@
-import { ApiError, deckArrange, deckColor, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
+import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Circle, FileUp, ImagePlus, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Type, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, Circle, Ellipsis, FileUp, ImagePlus, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
 import { Button } from "@oneverse/ui/components/button";
-import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -54,6 +54,8 @@ function DeckPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
   const elementPicture = useRef<HTMLInputElement>(null);
+  const importInput = useRef<HTMLInputElement>(null);
+  const [deleting, setDeleting] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
   const past = useRef<DeckDocument[]>([]);
   const future = useRef<DeckDocument[]>([]);
@@ -270,6 +272,25 @@ function DeckPage() {
   const arrange = (to: "front" | "back" | "forward" | "backward") => {
     if (slideId) changeSlide(slideId, (current) => ({ ...current, elements: deckArrange(current.elements, new Set(selection), to) }));
   };
+  const align = (to: DeckAlign) => {
+    if (slideId && doc) changeSlide(slideId, (current) => ({ ...current, elements: deckAlign(current.elements, new Set(selection), to, doc.size) }));
+  };
+  const distribute = (axis: "x" | "y") => {
+    if (slideId) changeSlide(slideId, (current) => ({ ...current, elements: deckDistribute(current.elements, new Set(selection), axis) }));
+  };
+  const group = (together: boolean) => {
+    if (slideId) changeSlide(slideId, (current) => ({ ...current, elements: (together ? deckGroup : deckUngroup)(current.elements, new Set(selection)) }));
+  };
+  /** Typing into a text box, or cropping a picture: shown whole and stretched to its part first, looking the same. */
+  const edit = (id: string | null) => {
+    const element = id ? chosenOn(id) : undefined;
+    if (element?.kind === "picture" && element.fit !== "fill") {
+      const file = deck?.files.find((one) => one.id === element.file);
+      changeElements(new Set([element.id]), (current) => (current.kind === "picture" ? deckPictureForCrop(current, { width: file?.width ?? 0, height: file?.height ?? 0 }) : current), `crop-${element.id}`);
+    }
+    setEditing(id);
+  };
+  const chosenOn = (id: string) => latest.current?.slides.find((one) => one.id === slideId)?.elements.find((element) => element.id === id);
   const duplicate = () => addElements(deckCopies(chosenElements(), 20));
   const copy = () => {
     const elements = chosenElements();
@@ -366,13 +387,16 @@ function DeckPage() {
     const arrows: Record<string, [number, number]> = { arrowleft: [-nudge, 0], arrowright: [nudge, 0], arrowup: [0, -nudge], arrowdown: [0, nudge] };
     const chosenText = selection.length === 1 && slide.elements.find((element) => element.id === selection[0])?.kind === "text";
     // Each key: whether it applies now, and what it does.
+    const cropping = !!editing && slide.elements.find((element) => element.id === editing)?.kind === "picture";
     const actions: [boolean, () => void][] = [
+      [(key === "escape" || key === "enter") && cropping, () => setEditing(null)],
       [key === "escape" && selection.length > 0, () => setSelection([])],
       [(key === "delete" || key === "backspace") && selection.length > 0, () => removeElements(ids)],
       [!mod && !!arrows[key] && selection.length > 0, () => changeElements(ids, (element) => ({ ...element, x: element.x + arrows[key]![0], y: element.y + arrows[key]![1] }), "nudge")],
       [key === "enter" && chosenText, () => setEditing(selection[0]!)],
       [mod && key === "a", () => setSelection(slide.elements.map((element) => element.id))],
       [mod && key === "d" && selection.length > 0, duplicate],
+      [mod && key === "g" && selection.length > 1, () => group(!event.shiftKey)],
       [mod && key === "c" && selection.length > 0, copy],
       [
         mod && key === "x" && selection.length > 0,
@@ -447,7 +471,7 @@ function DeckPage() {
         <Button variant="ghost" size="icon" render={<Link to="/decks" />} aria-label={t("slidesApp.allDecks")} title={t("slidesApp.allDecks")}>
           <ArrowLeft />
         </Button>
-        <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 max-w-xs font-medium" aria-label={t("slidesApp.name")} data-testid="deck-name" />
+        <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-32 flex-1 basis-48 font-medium" aria-label={t("slidesApp.name")} data-testid="deck-name" />
         <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saving || dirty ? "saving" : "saved"}>
           {editable ? (
             saving || dirty ? (
@@ -455,7 +479,7 @@ function DeckPage() {
             ) : (
               <>
                 <Check className="size-3.5" />
-                {t("slidesApp.saved")}
+                <span className="max-xl:sr-only">{t("slidesApp.saved")}</span>
               </>
             )
           ) : (
@@ -476,7 +500,7 @@ function DeckPage() {
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Palette className="size-4" />
             <span className="sr-only">{t("slidesApp.brand")}</span>
-            <NativeSelect compact className="max-w-48" value={deck.brand?.id ?? ""} onChange={(event) => void chooseBrand(event.target.value || null)} aria-label={t("slidesApp.brand")} data-testid="deck-brand">
+            <NativeSelect compact className="max-w-40" value={deck.brand?.id ?? ""} onChange={(event) => void chooseBrand(event.target.value || null)} aria-label={t("slidesApp.brand")} data-testid="deck-brand">
               <option value="">{t("slidesApp.noBrand")}</option>
               {deck.brand && !brands.some((one) => one.id === deck.brand!.id) ? <option value={deck.brand.id}>{deck.brand.name}</option> : null}
               {brands.map((one) => (
@@ -570,31 +594,58 @@ function DeckPage() {
               }}
               data-testid="add-picture-slide-file"
             />
-            <Button size="sm" variant="outline" render={<label />} disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")}>
-              {importing ? <Spinner /> : <FileUp />}
-              {t("slidesApp.importFile")}
-              <input
-                type="file"
-                accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx"
-                className="sr-only"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void importFile(file);
-                }}
-                data-testid="deck-import-file"
-              />
-            </Button>
-            <ConfirmButton
-              label={t("slidesApp.deleteDeck")}
-              confirmLabel={t("slidesApp.delete")}
-              busyLabel={t("slidesApp.delete")}
-              cancelLabel={t("common.cancel")}
-              onConfirm={async () => {
-                await apiClient.deleteDeck(deckId);
-                await navigate({ to: "/decks" });
+            <input
+              ref={importInput}
+              type="file"
+              accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void importFile(file);
               }}
+              data-testid="deck-import-file"
             />
+            {/* What's done to the whole deck, less often: in a menu, so the bar fits on a laptop. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.more")} title={t("slidesApp.more")} data-testid="deck-more" />}>
+                {importing ? <Spinner /> : <Ellipsis />}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")} onClick={() => importInput.current?.click()} data-testid="deck-import">
+                  <FileUp />
+                  {t("slidesApp.importFile")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
+                  <Trash2 />
+                  {t("slidesApp.deleteDeck")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Dialog open={deleting} onOpenChange={setDeleting}>
+              <DialogContent className="sm:max-w-md" data-testid="deck-delete-dialog">
+                <DialogHeader>
+                  <DialogTitle>{t("slidesApp.deleteDeckTitle", { name: deck.name })}</DialogTitle>
+                  <DialogDescription>{t("slidesApp.deleteDeckConfirm")}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setDeleting(false)}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={async () => {
+                      await apiClient.deleteDeck(deckId);
+                      await navigate({ to: "/decks" });
+                    }}
+                    data-testid="deck-delete-confirm"
+                  >
+                    {t("slidesApp.delete")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </>
         ) : null}
       </div>
@@ -628,7 +679,7 @@ function DeckPage() {
                 selection={selection}
                 editing={editing}
                 onSelect={setSelection}
-                onEdit={setEditing}
+                onEdit={edit}
                 onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
                 editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
               />
@@ -644,7 +695,12 @@ function DeckPage() {
           <ElementPanel
             elements={slide.elements.filter((element) => selection.includes(element.id))}
             brand={deck.brand}
-            editor={editing ? textEditor : null}
+            editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
+            cropping={editing}
+            onCrop={(id) => edit(editing === id ? null : id)}
+            onAlign={align}
+            onDistribute={distribute}
+            onGroup={group}
             onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
             onArrange={arrange}
             onDuplicate={duplicate}

@@ -175,5 +175,221 @@ export function deckArrange(elements: DeckElement[], ids: ReadonlySet<string>, t
 
 /** Copies of elements with new ids, moved by `offset` (a pasted copy lands beside what it copies). */
 export function deckCopies(elements: DeckElement[], offset = 0): DeckElement[] {
-  return elements.map((element) => ({ ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement), x: element.x + offset, y: element.y + offset }));
+  // Copies of a group make a group of their own.
+  const groups = new Map<string, string>();
+  const groupOf = (group: string) => groups.get(group) ?? groups.set(group, generateId(ID_PREFIXES.slideGroup)).get(group)!;
+  return elements.map((element) => ({ ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement), x: element.x + offset, y: element.y + offset, ...(element.group ? { group: groupOf(element.group) } : {}) }));
+}
+
+/** What's moved as one: an element alone, or its whole group. */
+const unitOf = (element: DeckElement) => element.group ?? element.id;
+
+/** The elements `ids` stand for with their groups: choosing one of a group chooses all of it. */
+export function deckWithGroups(elements: DeckElement[], ids: Iterable<string>): string[] {
+  const wanted = new Set(ids);
+  const units = new Set(elements.filter((element) => wanted.has(element.id)).map(unitOf));
+  return elements.filter((element) => units.has(unitOf(element))).map((element) => element.id);
+}
+
+/**
+ * The chosen elements made one group (any groups they were in are merged into
+ * it), gathered in the stack just below the frontmost of them so they stay
+ * together when it's brought forward or sent back.
+ */
+export function deckGroup(elements: DeckElement[], ids: ReadonlySet<string>): DeckElement[] {
+  const chosen = elements.filter((element) => ids.has(element.id));
+  if (chosen.length < 2) return elements;
+  const group = generateId(ID_PREFIXES.slideGroup);
+  let last = elements.length - 1;
+  while (last >= 0 && !ids.has(elements[last]!.id)) last--;
+  const before = elements.slice(0, last + 1).filter((element) => !ids.has(element.id));
+  const after = elements.slice(last + 1);
+  return [...before, ...chosen.map((element) => ({ ...element, group })), ...after];
+}
+
+/** The groups the chosen elements are in undone: each element is on its own again. */
+export function deckUngroup(elements: DeckElement[], ids: ReadonlySet<string>): DeckElement[] {
+  const groups = new Set(elements.filter((element) => ids.has(element.id) && element.group).map((element) => element.group));
+  return elements.map((element) => {
+    if (!element.group || !groups.has(element.group)) return element;
+    const alone = { ...element };
+    delete alone.group;
+    return alone;
+  });
+}
+
+/** The chosen elements as what moves as one (an element, or a group), each with the box round it. */
+function units(elements: DeckElement[], ids: ReadonlySet<string>) {
+  const found = new Map<string, DeckElement[]>();
+  for (const element of elements) {
+    if (!ids.has(element.id)) continue;
+    const key = unitOf(element);
+    found.set(key, [...(found.get(key) ?? []), element]);
+  }
+  return [...found.values()].map((members) => ({ ids: new Set(members.map((member) => member.id)), box: deckUnion(members.map(deckBounds)) }));
+}
+
+/** The box round several boxes. */
+export function deckUnion(boxes: DeckBox[]): DeckBox {
+  const left = Math.min(...boxes.map((box) => box.x));
+  const top = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.w));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h));
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** Each moved by its own shift; a group's members by their group's. */
+function shifted(elements: DeckElement[], shifts: Map<string, [number, number]>): DeckElement[] {
+  return elements.map((element) => {
+    const shift = shifts.get(element.id);
+    return shift && (shift[0] || shift[1]) ? { ...element, x: round(element.x + shift[0]), y: round(element.y + shift[1]) } : element;
+  });
+}
+
+export type DeckAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/**
+ * The chosen elements lined up on one side or the middle of the box round
+ * them all; one element (or one group) alone is lined up on the slide. Each
+ * is placed by the box it covers as drawn (turned), a group as one.
+ */
+export function deckAlign(elements: DeckElement[], ids: ReadonlySet<string>, to: DeckAlign, size: { width: number; height: number }): DeckElement[] {
+  const list = units(elements, ids);
+  if (!list.length) return elements;
+  const area = list.length === 1 ? { x: 0, y: 0, w: size.width, h: size.height } : deckUnion(list.map((unit) => unit.box));
+  const shifts = new Map<string, [number, number]>();
+  for (const { ids: members, box } of list) {
+    const dx = to === "left" ? area.x - box.x : to === "center" ? area.x + area.w / 2 - (box.x + box.w / 2) : to === "right" ? area.x + area.w - (box.x + box.w) : 0;
+    const dy = to === "top" ? area.y - box.y : to === "middle" ? area.y + area.h / 2 - (box.y + box.h / 2) : to === "bottom" ? area.y + area.h - (box.y + box.h) : 0;
+    for (const id of members) shifts.set(id, [dx, dy]);
+  }
+  return shifted(elements, shifts);
+}
+
+/**
+ * Three or more chosen elements (or groups) spread evenly across (`x`) or
+ * down (`y`): the first and last stay, the ones between are moved so the
+ * gaps between them are the same.
+ */
+export function deckDistribute(elements: DeckElement[], ids: ReadonlySet<string>, axis: "x" | "y"): DeckElement[] {
+  const list = units(elements, ids);
+  if (list.length < 3) return elements;
+  const start = (box: DeckBox) => (axis === "x" ? box.x : box.y);
+  const length = (box: DeckBox) => (axis === "x" ? box.w : box.h);
+  list.sort((a, b) => start(a.box) - start(b.box) || start(a.box) + length(a.box) - start(b.box) - length(b.box));
+  const first = list[0]!.box;
+  const last = list[list.length - 1]!.box;
+  const span = start(last) + length(last) - start(first);
+  const gap = (span - list.reduce((sum, unit) => sum + length(unit.box), 0)) / (list.length - 1);
+  const shifts = new Map<string, [number, number]>();
+  let at = start(first);
+  for (const { ids: members, box } of list) {
+    const move = at - start(box);
+    for (const id of members) shifts.set(id, axis === "x" ? [move, 0] : [0, move]);
+    at += length(box) + gap;
+  }
+  return shifted(elements, shifts);
+}
+
+type DeckPicture = Extract<DeckElement, { kind: "picture" }>;
+
+/**
+ * A picture made ready to crop by hand: shown whole and stretched to its
+ * part (`fit: "fill"` with a crop), looking as it did. What `cover` cut off
+ * becomes its crop; with `contain` the box shrinks to the picture.
+ * `natural` is the picture's own width and height.
+ */
+export function deckPictureForCrop(picture: DeckPicture, natural: { width: number; height: number }): DeckPicture {
+  if (picture.fit === "fill" || !natural.width || !natural.height || !picture.w || !picture.h) return picture.fit === "fill" ? picture : { ...picture, fit: "fill" };
+  const { l = 0, t = 0, r = 0, b = 0 } = picture.crop ?? {};
+  // The box the whole picture is fitted into, and how the picture sits in it.
+  const fullW = picture.w / (1 - l - r);
+  const fullH = picture.h / (1 - t - b);
+  const ratio = natural.width / natural.height;
+  const boxRatio = fullW / fullH;
+  if (picture.fit === "cover") {
+    // Wider than its box: its sides are cut off; taller: its top and bottom.
+    const shownW = ratio > boxRatio ? fullH * ratio : fullW;
+    const shownH = ratio > boxRatio ? fullH : fullW / ratio;
+    const cutX = (shownW - fullW) / 2;
+    const cutY = (shownH - fullH) / 2;
+    const crop = { l: shareOf(cutX + l * fullW, shownW), t: shareOf(cutY + t * fullH, shownH), r: shareOf(cutX + r * fullW, shownW), b: shareOf(cutY + b * fullH, shownH) };
+    return { ...picture, fit: "fill", crop };
+  }
+  // Contain: the picture inside its box, the rest empty; the box becomes the picture.
+  const shownW = ratio > boxRatio ? fullW : fullH * ratio;
+  const shownH = ratio > boxRatio ? fullW / ratio : fullH;
+  const fullX = picture.x - l * fullW;
+  const fullY = picture.y - t * fullH;
+  const rest = { ...picture };
+  delete rest.crop;
+  return { ...rest, fit: "fill", x: round(fullX + (fullW - shownW) / 2), y: round(fullY + (fullH - shownH) / 2), w: round(shownW), h: round(shownH) };
+}
+
+const shareOf = (part: number, whole: number) => Math.round((part / whole) * 10000) / 10000;
+
+/** A drag on the slide read along a box's own turned sides. */
+function along(rotate: number | undefined, dx: number, dy: number): [number, number] {
+  const angle = ((rotate ?? 0) * Math.PI) / 180;
+  return [dx * Math.cos(angle) + dy * Math.sin(angle), -dx * Math.sin(angle) + dy * Math.cos(angle)];
+}
+
+/**
+ * A picture's crop changed by a handle dragged `dx`, `dy`: the side pulled
+ * shows more or less of the picture, which stays where it is; a side can't
+ * go past the picture's edge.
+ */
+export function deckCropResize(picture: DeckPicture, handle: DeckHandle, dx: number, dy: number): DeckPicture {
+  const crop = { l: 0, t: 0, r: 0, b: 0, ...picture.crop };
+  const fullW = picture.w / (1 - crop.l - crop.r);
+  const fullH = picture.h / (1 - crop.t - crop.b);
+  const [ux, uy] = along(picture.rotate, dx, dy);
+  const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+  let { w, h } = picture;
+  let left = 0;
+  let top = 0;
+  if (handle.x === -1) {
+    const move = clamp(ux, -crop.l * fullW, w - SMALLEST);
+    left = move;
+    w -= move;
+    crop.l += move / fullW;
+  } else if (handle.x === 1) {
+    const move = clamp(ux, -(w - SMALLEST), crop.r * fullW);
+    w += move;
+    crop.r -= move / fullW;
+  }
+  if (handle.y === -1) {
+    const move = clamp(uy, -crop.t * fullH, h - SMALLEST);
+    top = move;
+    h -= move;
+    crop.t += move / fullH;
+  } else if (handle.y === 1) {
+    const move = clamp(uy, -(h - SMALLEST), crop.b * fullH);
+    h += move;
+    crop.b -= move / fullH;
+  }
+  // The new box's middle, from the old one's, turned with it.
+  const angle = ((picture.rotate ?? 0) * Math.PI) / 180;
+  const ox = left + w / 2 - picture.w / 2;
+  const oy = top + h / 2 - picture.h / 2;
+  const cx = picture.x + picture.w / 2 + ox * Math.cos(angle) - oy * Math.sin(angle);
+  const cy = picture.y + picture.h / 2 + ox * Math.sin(angle) + oy * Math.cos(angle);
+  return { ...picture, x: round(cx - w / 2), y: round(cy - h / 2), w: round(w), h: round(h), crop: cleanCrop(crop) };
+}
+
+/** A cropped picture moved inside its box by a drag of `dx`, `dy`: the box stays, a different part shows. */
+export function deckCropMove(picture: DeckPicture, dx: number, dy: number): DeckPicture {
+  const crop = { l: 0, t: 0, r: 0, b: 0, ...picture.crop };
+  const fullW = picture.w / (1 - crop.l - crop.r);
+  const fullH = picture.h / (1 - crop.t - crop.b);
+  const [ux, uy] = along(picture.rotate, dx, dy);
+  // Dragged right, the picture moves right: less is cut on the left.
+  const sx = Math.min(crop.r, Math.max(-crop.l, -ux / fullW));
+  const sy = Math.min(crop.b, Math.max(-crop.t, -uy / fullH));
+  return { ...picture, crop: cleanCrop({ l: crop.l + sx, r: crop.r - sx, t: crop.t + sy, b: crop.b - sy }) };
+}
+
+function cleanCrop(crop: { l: number; t: number; r: number; b: number }) {
+  const share = (value: number) => Math.min(0.99, Math.max(0, Math.round(value * 10000) / 10000));
+  return { l: share(crop.l), t: share(crop.t), r: share(crop.r), b: share(crop.b) };
 }

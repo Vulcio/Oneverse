@@ -1,7 +1,7 @@
-import { DECK_FONT_CHOICES, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
+import { DECK_FONT_CHOICES, type DeckAlign, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Italic, List, ListOrdered, SendToBack, Trash2, Underline } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -26,11 +26,45 @@ const BrandContext = createContext<DeckBrandView | null>(null);
  * look (a text box's words, a shape's fill and line, a picture's fit), and
  * its place in the stack. With several chosen, what they share.
  */
-export function ElementPanel({ elements, brand, editor, onChange, onArrange, onDuplicate, onDelete, className }: { elements: DeckElement[]; brand: DeckBrandView | null; editor: Editor | null; onChange: Change; onArrange: (to: "front" | "back" | "forward" | "backward") => void; onDuplicate: () => void; onDelete: () => void; className?: string }) {
+export function ElementPanel({
+  elements,
+  brand,
+  editor,
+  cropping,
+  onChange,
+  onArrange,
+  onAlign,
+  onDistribute,
+  onGroup,
+  onCrop,
+  onDuplicate,
+  onDelete,
+  className,
+}: {
+  elements: DeckElement[];
+  brand: DeckBrandView | null;
+  editor: Editor | null;
+  /** The element being typed into or cropped. */
+  cropping: string | null;
+  onChange: Change;
+  onArrange: (to: "front" | "back" | "forward" | "backward") => void;
+  onAlign: (to: DeckAlign) => void;
+  onDistribute: (axis: "x" | "y") => void;
+  /** Make the chosen one group (true), or undo their groups. */
+  onGroup: (together: boolean) => void;
+  /** Start or end cropping a picture by hand. */
+  onCrop: (id: string) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  className?: string;
+}) {
   const { t } = useTranslation();
   const single = elements.length === 1 ? elements[0]! : null;
   const kinds = new Set(elements.map((element) => (element.kind === "shape" ? (element.shape === "line" ? "line" : "shape") : element.kind)));
   const only = kinds.size === 1 ? [...kinds][0] : null;
+  // What moves as one: each element, or each group.
+  const units = new Set(elements.map((element) => element.group ?? element.id)).size;
+  const grouped = elements.some((element) => element.group);
   return (
     <BrandContext.Provider value={brand}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel">
@@ -40,7 +74,36 @@ export function ElementPanel({ elements, brand, editor, onChange, onArrange, onD
 
       {only === "text" ? <TextLook boxes={elements as TextBox[]} editor={editor} onChange={onChange} /> : null}
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
-      {only === "picture" ? <PictureLook pictures={elements as Picture[]} onChange={onChange} /> : null}
+      {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
+
+      <Group title={units > 1 ? t("slidesApp.lineUp") : t("slidesApp.alignOnSlide")}>
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              ["left", AlignStartVertical],
+              ["center", AlignCenterVertical],
+              ["right", AlignEndVertical],
+              ["top", AlignStartHorizontal],
+              ["middle", AlignCenterHorizontal],
+              ["bottom", AlignEndHorizontal],
+            ] as const
+          ).map(([to, Icon]) => (
+            <IconButton key={to} label={t(`slidesApp.alignTo.${to}`)} onClick={() => onAlign(to)} testId={`align-${to}`}>
+              <Icon />
+            </IconButton>
+          ))}
+          {units > 2 ? (
+            <>
+              <IconButton label={t("slidesApp.distributeX")} onClick={() => onDistribute("x")} testId="distribute-x">
+                <AlignHorizontalSpaceAround />
+              </IconButton>
+              <IconButton label={t("slidesApp.distributeY")} onClick={() => onDistribute("y")} testId="distribute-y">
+                <AlignVerticalSpaceAround />
+              </IconButton>
+            </>
+          ) : null}
+        </div>
+      </Group>
 
       <Group title={t("slidesApp.arrange")}>
         <div className="flex flex-wrap gap-1">
@@ -57,6 +120,16 @@ export function ElementPanel({ elements, brand, editor, onChange, onArrange, onD
             <SendToBack />
           </IconButton>
           <span className="flex-1" />
+          {units > 1 ? (
+            <IconButton label={t("slidesApp.group")} onClick={() => onGroup(true)} testId="element-group">
+              <GroupIcon />
+            </IconButton>
+          ) : null}
+          {grouped ? (
+            <IconButton label={t("slidesApp.ungroup")} onClick={() => onGroup(false)} testId="element-ungroup">
+              <Ungroup />
+            </IconButton>
+          ) : null}
           <IconButton label={t("slidesApp.duplicate")} onClick={onDuplicate} testId="element-duplicate">
             <Copy />
           </IconButton>
@@ -208,7 +281,7 @@ function ShapeLook({ shapes, line, onChange }: { shapes: Shape[]; line: boolean;
 }
 
 /** A picture's fit in its box and its corners. */
-function PictureLook({ pictures, onChange }: { pictures: Picture[]; onChange: Change }) {
+function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Picture[]; cropping: string | null; onCrop?: () => void; onChange: Change }) {
   const { t } = useTranslation();
   const first = pictures[0]!;
   const onPicture = (edit: (picture: Picture) => Picture, field?: string) => onChange((element) => (element.kind === "picture" ? clean(edit(element)) : element), field);
@@ -228,7 +301,14 @@ function PictureLook({ pictures, onChange }: { pictures: Picture[]; onChange: Ch
           <input type="checkbox" checked={!!first.round} onChange={(event) => onPicture((picture) => ({ ...picture, round: event.target.checked || undefined }))} data-testid="picture-round" />
           {t("slidesApp.round")}
         </label>
+        {onCrop ? (
+          <Button size="sm" variant={cropping ? "default" : "outline"} className="col-span-2" onClick={onCrop} data-testid="picture-crop" data-state={cropping ? "on" : "off"}>
+            <Crop />
+            {cropping ? t("slidesApp.cropDone") : t("slidesApp.crop")}
+          </Button>
+        ) : null}
       </div>
+      {cropping ? <p className="text-xs text-muted-foreground">{t("slidesApp.cropHint")}</p> : null}
     </Group>
   );
 }

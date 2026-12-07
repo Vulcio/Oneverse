@@ -29,6 +29,8 @@ export const ID_PREFIXES = {
   /** A deck's slide and a slide's element (Oneverse Slides, issue #646). */
   slide: "sld_",
   slideElement: "el_",
+  /** Elements of a slide that are chosen and moved as one (issue #648). */
+  slideGroup: "grp_",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];

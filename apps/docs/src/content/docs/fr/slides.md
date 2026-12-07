@@ -28,8 +28,8 @@ En haut :
 - **Annuler** et **Rétablir** (Ctrl Z et Ctrl Maj Z, ⌘ sur un Mac), en remontant toutes les modifications depuis l'ouverture ;
 - ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche** ou une **Image**, au milieu, et choisi ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
-- **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées et, pour un PowerPoint, ce qui n'a pas été importé (graphiques, vidéos, une image illisible) ; fermez-la avec son **×**. Un fichier à la fois ;
-- **Supprimer la présentation**, après confirmation : les listes qui l'affichent la perdent.
+- sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées et, pour un PowerPoint, ce qui n'a pas été importé (graphiques, vidéos, une image illisible) ; fermez-la avec son **×**. Un fichier à la fois ;
+  et **Supprimer la présentation**, après confirmation : les listes qui l'affichent la perdent.
 
 Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupliquer**, **Masquer sur les écrans** (une diapositive masquée reste dans la présentation, estompée, et les écrans la sautent ; **Afficher sur les écrans** la remet) et **Supprimer**.
 
@@ -48,6 +48,12 @@ Cliquez sur un élément de la diapositive pour le choisir ; Maj et un clic en c
 - **faites-le tourner** par la poignée ronde au-dessus : il s'arrête à l'horizontale, et Maj le tourne par pas de 15° ;
 - une ligne ou une flèche a plutôt une poignée à chaque bout : faites-en glisser une pour déplacer ce bout, avec Maj pour la garder droite ou à 45°.
 
+Sur un écran tactile, touchez pour choisir et faites glisser du doigt ; avec deux doigts sur ce qui est choisi, écartez-les ou rapprochez-les pour le redimensionner, et tournez-les pour le faire tourner.
+
+Les éléments réunis par **Grouper** sont choisis, déplacés et alignés ensemble : un clic choisit tout le groupe, un second celui qui est dessous. **Dégrouper** les sépare à nouveau.
+
+Pour **rogner** une image, double-cliquez dessus ou appuyez sur **Rogner** à droite : l'image entière apparaît en transparence autour de la partie gardée. Faites glisser ses poignées pour en montrer plus ou moins, et l'image pour la déplacer dans son cadre ; **Rognage terminé**, Entrée ou Échap quand c'est bon.
+
 Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déjà choisie ; **Échap** en sort. Le texte s'écrit sur la diapositive tel que les écrans l'afficheront : Ctrl B, Ctrl I et Ctrl U le mettent en gras, en italique ou souligné, Entrée commence un paragraphe, Maj Entrée une nouvelle ligne dedans, et dans une liste Tab et Maj Tab décalent un élément.
 
 À droite, pour ce qui est choisi :
@@ -55,10 +61,11 @@ Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déj
 - où il est (**X**, **Y**), sa **Largeur** et sa **Hauteur**, sa **Rotation** et son **Opacité** ;
 - le **Style du texte** d'une zone de texte : **Gras**, **Italique**, **Souligné**, **Puces** et **Numéros**, son alignement et sa **Position verticale**, sa **Taille** et sa **Couleur**, et un **Remplissage** derrière. Pendant que vous écrivez, ils changent les mots choisis, ou le paragraphe où se trouve le curseur ;
 - le **Remplissage**, le **Trait**, l'**Épaisseur du trait**, le **Style du trait** d'une forme et, pour un rectangle, ses **Coins** arrondis ; le **Début** et la **Fin** d'une ligne (une flèche, un point…) ;
-- l'**Ajustement** d'une image dans sa zone (**Remplir la zone**, **Image entière** ou **Étirer**), ses **Coins**, ou **Rond** ;
-- **Disposition** : **Mettre au premier plan**, **Avancer**, **Reculer**, **Mettre à l'arrière-plan**, **Dupliquer** et **Supprimer**.
+- l'**Ajustement** d'une image dans sa zone (**Remplir la zone**, **Image entière** ou **Étirer**), ses **Coins**, **Rond**, et **Rogner** ;
+- **Aligner** : les côtés gauches, les centres ou les côtés droits, les hauts, les centres ou les bas de ce qui est choisi, sur le cadre qui les entoure tous (un seul élément, ou un seul groupe, s'aligne sur la diapositive : **Aligner sur la diapositive**) ; à partir de trois, **Répartir en largeur** ou **en hauteur**, ceux des bords restant en place ;
+- **Disposition** : **Mettre au premier plan**, **Avancer**, **Reculer**, **Mettre à l'arrière-plan**, **Grouper** ou **Dégrouper**, **Dupliquer** et **Supprimer**.
 
-Les touches, quand vous n'écrivez pas : Suppr enlève ce qui est choisi, les flèches le décalent (de 10 avec Maj), Ctrl D le duplique, Ctrl C, Ctrl X et Ctrl V le copient, le coupent et le collent (sur une autre diapositive aussi), Ctrl A choisit tout, Ctrl ] et Ctrl [ l'avancent ou le reculent (avec Maj, jusqu'au bout), Entrée écrit dans une zone de texte choisie et Échap le lâche.
+Les touches, quand vous n'écrivez pas : Suppr enlève ce qui est choisi, les flèches le décalent (de 10 avec Maj), Ctrl D le duplique, Ctrl C, Ctrl X et Ctrl V le copient, le coupent et le collent (sur une autre diapositive aussi), Ctrl A choisit tout, Ctrl G groupe ce qui est choisi et Ctrl Maj G le dégroupe, Ctrl ] et Ctrl [ l'avancent ou le reculent (avec Maj, jusqu'au bout), Entrée écrit dans une zone de texte choisie et Échap le lâche.
 
 Une présentation que vous pouvez voir sans la modifier s'ouvre de la même façon, en lecture seule.
 

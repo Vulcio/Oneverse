@@ -1,5 +1,5 @@
-import { deckBounds, deckLineAngle, deckLineEnds, deckLineFromEnds, deckSnap, deckSnapMove, deckSnapTargets, deckTurnTowards, resizeDeckBox, type DeckBox, type DeckDocument, type DeckElement, type DeckHandle, type DeckSlide } from "@oneverse/core";
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { deckBounds, deckCropMove, deckCropResize, deckUnion, deckWithGroups, deckLineAngle, deckLineEnds, deckLineFromEnds, deckSnap, deckSnapMove, deckSnapTargets, deckTurnTowards, resizeDeckBox, type DeckBox, type DeckDocument, type DeckElement, type DeckHandle, type DeckSlide } from "@oneverse/core";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 
@@ -9,7 +9,10 @@ import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-s
  * frame dragged round them), move them, resize and turn one by its handles,
  * drag a line's ends - lined up on the slide and one another by guides
  * (Ctrl or ⌘ held turns them off). The element being typed into is left out
- * of the drawing and given to `editor` instead.
+ * of the drawing and given to `editor` instead; a picture being cropped
+ * shows whole, faintly, round the part kept. A group is chosen as one (a
+ * second click chooses one of it). On a touch screen, two fingers on what's
+ * chosen resize and turn it.
  */
 export function SlideCanvas({
   deck,
@@ -42,6 +45,13 @@ export function SlideCanvas({
   const [marquee, setMarquee] = useState<DeckBox | null>(null);
   const gestures = useRef(0);
   const { width, height } = deck.size;
+  // Fingers on the slide, and a two-finger resize and turn under way.
+  const touches = useRef(new Map<number, [number, number]>());
+  const pinch = useRef<{ element: DeckElement | null; from: [[number, number], [number, number]]; gesture: string } | null>(null);
+  // Handles big enough for a finger on a touch screen.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  const grip = coarse ? 1.7 : 1;
 
   useLayoutEffect(() => {
     const element = stage.current;
@@ -56,6 +66,12 @@ export function SlideCanvas({
   const chosen = slide.elements.filter((element) => selection.includes(element.id));
   const single = chosen.length === 1 ? chosen[0]! : null;
   const edited = editing ? slide.elements.find((element): element is Extract<DeckElement, { kind: "text" }> => element.id === editing && element.kind === "text") : undefined;
+  const cropped = editing ? slide.elements.find((element): element is Picture => element.id === editing && element.kind === "picture") : undefined;
+  // A group chosen whole gets a frame round it all.
+  const groups = [...new Set(chosen.map((element) => element.group).filter((group) => group !== undefined))]
+    .map((group) => slide.elements.filter((element) => element.group === group))
+    .filter((members) => members.every((member) => selection.includes(member.id)))
+    .map((members) => deckUnion(members.map(deckBounds)));
   const shown = edited ? { ...slide, elements: slide.elements.filter((element) => element.id !== edited.id) } : slide;
   // Handles keep their size on screen whatever the slide's scale.
   const px = (value: number) => (scale ? value / scale : value);
@@ -70,10 +86,13 @@ export function SlideCanvas({
   const drag = (event: ReactPointerEvent, move: (dx: number, dy: number, event: PointerEvent, gesture: string) => void, end?: (moved: boolean) => void) => {
     event.preventDefault();
     event.stopPropagation();
+    if (pinch.current) return;
     const [sx, sy] = at(event);
     const gesture = `drag-${++gestures.current}`;
     let moved = false;
     const onMove = (next: PointerEvent) => {
+      // Two fingers down: the pinch has it.
+      if (pinch.current) return;
       const [x, y] = at(next);
       // A click that wobbles a little isn't a drag.
       if (!moved && Math.hypot(x - sx, y - sy) < px(3)) return;
@@ -95,16 +114,18 @@ export function SlideCanvas({
   const place = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture: string) => onChange((current) => ({ ...current, elements: current.elements.map((element) => (ids.has(element.id) ? edit(element) : element)) }), gesture);
 
   const startMove = (event: ReactPointerEvent, element: DeckElement) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || pinch.current) return event.stopPropagation();
     const shift = event.shiftKey;
     const wasChosen = selection.includes(element.id);
-    const ids = shift ? (wasChosen ? selection : [...selection, element.id]) : wasChosen ? selection : [element.id];
+    // What's chosen with it: its group, unless one of the group is already chosen on its own.
+    const unit = deckWithGroups(slide.elements, [element.id]);
+    const ids = shift ? (wasChosen ? selection : [...selection, ...unit]) : wasChosen ? selection : unit;
     if (!wasChosen) onSelect(ids);
     if (editing && editing !== element.id) onEdit(null);
     if (!editable) return void event.stopPropagation();
     const moving = new Set(ids);
     const start = new Map(slide.elements.filter((one) => moving.has(one.id)).map((one) => [one.id, one]));
-    const box = union([...start.values()].map(deckBounds));
+    const box = deckUnion([...start.values()].map(deckBounds));
     const targets = deckSnapTargets(slide.elements, deck.size, moving);
     drag(
       event,
@@ -115,9 +136,12 @@ export function SlideCanvas({
       },
       (moved) => {
         // A click on one of several chosen (no Shift) chooses it alone; a click on a chosen text box types in it.
+        // A second click on a chosen group chooses the one clicked.
         if (moved) return;
-        if (shift && wasChosen) onSelect(selection.filter((id) => id !== element.id));
-        else if (!shift && wasChosen && selection.length > 1) onSelect([element.id]);
+        const wholeUnit = unit.every((id) => selection.includes(id));
+        const justUnit = wholeUnit && selection.length === unit.length;
+        if (shift && wasChosen) onSelect(selection.filter((id) => (wholeUnit ? !unit.includes(id) : id !== element.id)));
+        else if (!shift && wasChosen && selection.length > 1) onSelect(justUnit ? [element.id] : unit);
         else if (!shift && wasChosen && element.kind === "text" && editing !== element.id) onEdit(element.id);
       },
     );
@@ -199,8 +223,69 @@ export function SlideCanvas({
     });
   };
 
-  const startMarquee = (event: ReactPointerEvent) => {
+  /** A picture being cropped: dragged, it moves inside its box; its handles show more or less of it. */
+  const startCropMove = (event: ReactPointerEvent, picture: Picture) => {
     if (event.button !== 0) return;
+    drag(event, (dx, dy, _next, gesture) => place(new Set([picture.id]), () => deckCropMove(picture, dx, dy), gesture));
+  };
+  const startCropResize = (event: ReactPointerEvent, picture: Picture, handle: DeckHandle) => {
+    drag(event, (dx, dy, _next, gesture) => place(new Set([picture.id]), () => deckCropResize(picture, handle, dx, dy), gesture));
+  };
+
+  // Two fingers: the one element chosen grows or shrinks with their spread and turns with them.
+  const fingers = useRef<{ down: (event: ReactPointerEvent) => void; move: (event: PointerEvent) => void; up: (event: PointerEvent) => void }>(null!);
+  fingers.current = {
+    down: (event) => {
+      if (event.pointerType !== "touch") return;
+      touches.current.set(event.pointerId, [event.clientX, event.clientY]);
+      if (touches.current.size !== 2 || pinch.current) return;
+      const [a, b] = [...touches.current.values()] as [[number, number], [number, number]];
+      const element = editable && single && !isLine(single) && single.id !== editing ? single : null;
+      pinch.current = { element, from: [a, b], gesture: `pinch-${++gestures.current}` };
+    },
+    move: (event) => {
+      if (!touches.current.has(event.pointerId)) return;
+      touches.current.set(event.pointerId, [event.clientX, event.clientY]);
+      const held = pinch.current;
+      if (!held?.element || touches.current.size < 2 || !scale) return;
+      const [a, b] = [...touches.current.values()] as [[number, number], [number, number]];
+      const [fa, fb] = held.from;
+      const spread = Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, Math.hypot(fb[0] - fa[0], fb[1] - fa[1]));
+      const turned = ((Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(fb[1] - fa[1], fb[0] - fa[0])) * 180) / Math.PI;
+      // The middle follows the fingers' middle.
+      const shiftX = ((a[0] + b[0]) / 2 - (fa[0] + fb[0]) / 2) / scale;
+      const shiftY = ((a[1] + b[1]) / 2 - (fa[1] + fb[1]) / 2) / scale;
+      const start = held.element;
+      const w = Math.max(1, start.w * spread);
+      const h = Math.max(1, start.h * spread);
+      const cx = start.x + start.w / 2 + shiftX;
+      const cy = start.y + start.h / 2 + shiftY;
+      let turn = (start.rotate ?? 0) + turned;
+      turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+      const straight = Math.round(turn / 90) * 90;
+      if (Math.abs(turn - straight) < 4) turn = straight === 180 ? -180 : straight;
+      place(new Set([start.id]), (one) => ({ ...one, x: round(cx - w / 2), y: round(cy - h / 2), w: round(w), h: round(h), rotate: round(turn) || undefined }), held.gesture);
+    },
+    up: (event) => {
+      touches.current.delete(event.pointerId);
+      if (!touches.current.size) pinch.current = null;
+    },
+  };
+  useEffect(() => {
+    const move = (event: PointerEvent) => fingers.current.move(event);
+    const up = (event: PointerEvent) => fingers.current.up(event);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, []);
+
+  const startMarquee = (event: ReactPointerEvent) => {
+    if (event.button !== 0 || pinch.current) return;
     if (editing) onEdit(null);
     const [sx, sy] = at(event);
     const before = event.shiftKey ? selection : [];
@@ -210,7 +295,7 @@ export function SlideCanvas({
       (dx, dy) => {
         const box = { x: Math.min(sx, sx + dx), y: Math.min(sy, sy + dy), w: Math.abs(dx), h: Math.abs(dy) };
         setMarquee(box);
-        const inside = slide.elements.filter((element) => overlaps(deckBounds(element), box)).map((element) => element.id);
+        const inside = deckWithGroups(slide.elements, slide.elements.filter((element) => overlaps(deckBounds(element), box)).map((element) => element.id));
         onSelect([...new Set([...before, ...inside])]);
       },
       () => setMarquee(null),
@@ -223,7 +308,7 @@ export function SlideCanvas({
         <DeckSlideView deck={deck} slide={shown} look={look} />
       </div>
       {scale ? (
-        <div className="absolute top-0 left-0" style={{ width, height, transform: `scale(${scale})`, transformOrigin: "0 0" }} onPointerDown={startMarquee} data-testid="slide-canvas">
+        <div className="absolute top-0 left-0" style={{ width, height, transform: `scale(${scale})`, transformOrigin: "0 0", touchAction: "none" }} onPointerDownCapture={(event) => fingers.current.down(event)} onPointerDown={startMarquee} data-testid="slide-canvas">
           {slide.elements.map((element) =>
             element.id === editing ? null : (
               <div
@@ -231,7 +316,7 @@ export function SlideCanvas({
                 style={hitBox(element, px(16))}
                 className={editable ? "cursor-move" : "cursor-pointer"}
                 onPointerDown={(event) => startMove(event, element)}
-                onDoubleClick={() => editable && element.kind === "text" && onEdit(element.id)}
+                onDoubleClick={() => editable && (element.kind === "text" || (element.kind === "picture" && !element.path)) && onEdit(element.id)}
                 data-testid="slide-element"
                 data-element-id={element.id}
                 data-kind={element.kind === "shape" ? element.shape : element.kind}
@@ -245,14 +330,19 @@ export function SlideCanvas({
               {editor(edited)}
             </div>
           ) : null}
-          {/* What's chosen: a frame round each; one alone gets its handles. */}
+          {cropped ? <CropView picture={cropped} url={look.files.find((file) => file.id === cropped.file)?.url} onMove={(event) => startCropMove(event, cropped)} /> : null}
+          {/* What's chosen: a frame round each and round a group; one alone gets its handles. */}
+          {groups.map((box, index) => (
+            <div key={`group-${index}`} className="pointer-events-none absolute" style={{ left: box.x - px(4), top: box.y - px(4), width: box.w + px(8), height: box.h + px(8), outline: `${px(1.5)}px dashed var(--color-primary)` }} data-testid="group-frame" />
+          ))}
           {chosen.map((element) =>
             element === single && editable && isLine(element) ? null : (
               <div key={element.id} className="pointer-events-none absolute" style={{ ...frame(element), outline: `${px(element.id === editing ? 1 : 1.5)}px ${element.id === editing ? "dashed" : "solid"} var(--color-primary)` }} />
             ),
           )}
-          {single && editable && isLine(single) ? <LineHandles element={single} size={px(12)} onEnd={(event, which) => startEnd(event, single, which)} /> : null}
-          {single && editable && !isLine(single) && single.id !== editing ? <BoxHandles element={single} size={px(10)} reach={px(28)} onResize={(event, handle) => startResize(event, single, handle)} onTurn={(event) => startTurn(event, single)} /> : null}
+          {single && editable && isLine(single) ? <LineHandles element={single} size={px(12 * grip)} onEnd={(event, which) => startEnd(event, single, which)} /> : null}
+          {single && editable && !isLine(single) && single.id !== editing ? <BoxHandles element={single} size={px(10 * grip)} reach={px(28 * grip)} onResize={(event, handle) => startResize(event, single, handle)} onTurn={(event) => startTurn(event, single)} /> : null}
+          {cropped && editable ? <BoxHandles element={cropped} size={px(10 * grip)} onResize={(event, handle) => startCropResize(event, cropped, handle)} crop /> : null}
           {guides.x.map((x) => (
             <div key={`x${x}`} className="pointer-events-none absolute top-0 bg-pink-500" style={{ left: x - px(0.5), width: px(1), height }} data-testid="snap-guide" />
           ))}
@@ -278,7 +368,7 @@ const HANDLES: DeckHandle[] = [
 ];
 
 /** A box's eight resize handles and the turn handle above it, all turned with it. */
-function BoxHandles({ element, size, reach, onResize, onTurn }: { element: DeckElement; size: number; reach: number; onResize: (event: ReactPointerEvent, handle: DeckHandle) => void; onTurn: (event: ReactPointerEvent) => void }) {
+function BoxHandles({ element, size, reach = 0, onResize, onTurn, crop }: { element: DeckElement; size: number; reach?: number; onResize: (event: ReactPointerEvent, handle: DeckHandle) => void; onTurn?: (event: ReactPointerEvent) => void; crop?: boolean }) {
   const turn = element.rotate ?? 0;
   return (
     <div className="pointer-events-none absolute" style={frame(element)}>
@@ -288,11 +378,11 @@ function BoxHandles({ element, size, reach, onResize, onTurn }: { element: DeckE
           className="pointer-events-auto absolute rounded-[2px] border-primary bg-white"
           style={{ left: `${(handle.x + 1) * 50}%`, top: `${(handle.y + 1) * 50}%`, width: size, height: size, margin: -size / 2, borderWidth: size / 7, cursor: resizeCursor(handle, turn) }}
           onPointerDown={(event) => onResize(event, handle)}
-          data-testid="resize-handle"
+          data-testid={crop ? "crop-handle" : "resize-handle"}
           data-handle={`${handle.x},${handle.y}`}
         />
       ))}
-      <div className="pointer-events-auto absolute rounded-full border-primary bg-white" style={{ left: "50%", top: -reach, width: size * 1.1, height: size * 1.1, margin: (-size * 1.1) / 2, borderWidth: size / 7, cursor: "grab" }} onPointerDown={onTurn} data-testid="turn-handle" />
+      {onTurn ? <div className="pointer-events-auto absolute rounded-full border-primary bg-white" style={{ left: "50%", top: -reach, width: size * 1.1, height: size * 1.1, margin: (-size * 1.1) / 2, borderWidth: size / 7, cursor: "grab" }} onPointerDown={onTurn} data-testid="turn-handle" /> : null}
     </div>
   );
 }
@@ -309,6 +399,22 @@ function LineHandles({ element, size, onEnd }: { element: DeckElement; size: num
   );
 }
 
+/**
+ * A picture being cropped: the whole of it, faint, round the part kept;
+ * dragged anywhere, it moves inside its box.
+ */
+function CropView({ picture, url, onMove }: { picture: Picture; url: string | undefined; onMove: (event: ReactPointerEvent) => void }) {
+  const { l = 0, t = 0, r = 0, b = 0 } = picture.crop ?? {};
+  const fullW = picture.w / (1 - l - r);
+  const fullH = picture.h / (1 - t - b);
+  return (
+    <div className="pointer-events-none absolute" style={frame(picture)} data-testid="crop-view">
+      {url ? <img src={url} alt="" draggable={false} className="pointer-events-auto absolute max-w-none cursor-move opacity-40" style={{ left: -l * fullW, top: -t * fullH, width: fullW, height: fullH, objectFit: "fill" }} onPointerDown={onMove} /> : null}
+      <div className="pointer-events-auto absolute inset-0 cursor-move" onPointerDown={onMove} data-testid="crop-area" />
+    </div>
+  );
+}
+
 const CURSORS = ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"];
 /** The arrows a handle shows, turned with its box. */
 function resizeCursor(handle: DeckHandle, turn: number) {
@@ -317,6 +423,7 @@ function resizeCursor(handle: DeckHandle, turn: number) {
   return CURSORS[step];
 }
 
+type Picture = Extract<DeckElement, { kind: "picture" }>;
 const round = (value: number) => Math.round(value * 100) / 100;
 const isLine = (element: DeckElement) => element.kind === "shape" && element.shape === "line";
 
@@ -334,14 +441,6 @@ function hitBox(element: DeckElement, thickness: number) {
     return { position: "absolute" as const, left: (start[0] + end[0]) / 2 - length / 2, top: (start[1] + end[1]) / 2 - thickness / 2, width: length, height: thickness, transform: `rotate(${angle}deg)` };
   }
   return { position: "absolute" as const, ...frame(element), minWidth: thickness, minHeight: thickness };
-}
-
-function union(boxes: DeckBox[]): DeckBox {
-  const left = Math.min(...boxes.map((box) => box.x));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const right = Math.max(...boxes.map((box) => box.x + box.w));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.h));
-  return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
 const overlaps = (a: DeckBox, b: DeckBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

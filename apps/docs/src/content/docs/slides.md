@@ -28,8 +28,8 @@ At the top:
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
 - what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow** or a **Picture**, in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
-- **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
-- **Delete the deck**, after asking: sets that show it lose it.
+- under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
+  and **Delete the deck**, after asking: sets that show it lose it.
 
 Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back) and **Delete**.
 
@@ -48,6 +48,12 @@ Click something on the slide to choose it; Shift and a click choose more, and dr
 - **turn** it by the round handle above it: it stops at straight, and Shift turns it in steps of 15°;
 - a line or an arrow has a handle at each end instead: drag one to move that end, with Shift to keep it straight or at 45°.
 
+On a touch screen, tap to choose and drag with a finger; with two fingers on what's chosen, spread or pinch them to resize it and twist them to turn it.
+
+Elements put in a **Group** are chosen, moved and lined up as one: a click chooses the whole group, and a second click the one under it. **Ungroup** makes them separate again.
+
+To **crop** a picture, double-click it or press **Crop** on the right: the whole picture shows faintly round the part kept. Drag its handles to show more or less of it, and drag the picture to move it in its box; **Done cropping**, Enter or Escape when it's right.
+
 To type, double-click a text box, or click one already chosen; **Escape** leaves it. Words are written on the slide as the screens will show them: Ctrl B, Ctrl I and Ctrl U make them bold, italic or underlined, Enter starts a paragraph, Shift Enter a new line in it, and in a list Tab and Shift Tab move an item in or out.
 
 On the right, for what's chosen:
@@ -55,10 +61,11 @@ On the right, for what's chosen:
 - where it is (**X**, **Y**), its **Width** and **Height**, its **Turn** and its **Opacity**;
 - a text box's **Text style**: **Bold**, **Italic**, **Underline**, **Bullets** and **Numbers**, its alignment and **Vertical position**, its **Size** and **Colour**, and a **Fill** behind it. While you type, they change the words chosen, or the paragraph the caret is in;
 - a shape's **Fill**, **Line**, **Line width**, **Line style** and, for a rectangle, rounded **Corners**; a line's **Start** and **End** (an arrow, a dot…);
-- a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, or **Round**;
-- **Arrange**: **Bring to front**, **Bring forward**, **Send backward**, **Send to back**, **Duplicate** and **Delete**.
+- a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, **Round**, and **Crop**;
+- **Line up**: the left sides, middles or right sides, the tops, middles or bottoms of what's chosen, on the box round them all (one thing alone, or one group, is lined up on the slide: **Line up on the slide**); with three or more, **Spread evenly across** or **down**, the outer ones staying;
+- **Arrange**: **Bring to front**, **Bring forward**, **Send backward**, **Send to back**, **Group** or **Ungroup**, **Duplicate** and **Delete**.
 
-The keys, when you're not typing: Delete removes what's chosen, the arrows nudge it (by 10 with Shift), Ctrl D duplicates it, Ctrl C, Ctrl X and Ctrl V copy, cut and paste it (onto another slide too), Ctrl A chooses everything, Ctrl ] and Ctrl [ bring it forward or send it back (with Shift, all the way), Enter types in a chosen text box and Escape lets go.
+The keys, when you're not typing: Delete removes what's chosen, the arrows nudge it (by 10 with Shift), Ctrl D duplicates it, Ctrl C, Ctrl X and Ctrl V copy, cut and paste it (onto another slide too), Ctrl A chooses everything, Ctrl G groups what's chosen and Ctrl Shift G ungroups it, Ctrl ] and Ctrl [ bring it forward or send it back (with Shift, all the way), Enter types in a chosen text box and Escape lets go.
 
 A deck you can see but not change opens the same way, read only.
 
