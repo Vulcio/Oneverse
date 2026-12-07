@@ -69,13 +69,19 @@ try {
   await step("a title slide, written on, coloured, given notes: drawn as the screens draw it, and saved", async () => {
     await page.getByTestId("add-slide").click();
     await page.getByTestId("add-title-slide").click();
-    await page.getByTestId("text-box-text").fill("Welcome home");
+    // Typed on the slide itself: a double click into the title's box (issue #648).
+    await page.getByTestId("slide-element").first().dblclick();
+    await page.getByTestId("text-editor").press("ControlOrMeta+a");
+    await page.keyboard.type("Welcome home");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await page.getByTestId("slide-background-color").fill("#224466");
     await page.getByTestId("slide-notes").fill("Greet the visitors");
     await page.getByTestId("deck-stage").getByText("Welcome home").waitFor();
     const deck = await saved(deckId);
     const [slide] = deck.document.slides;
-    if (deck.document.slides.length !== 1 || slide.elements[0].paragraphs[0].runs[0].text !== "Welcome home" || slide.background.color !== "#224466" || slide.notes !== "Greet the visitors") throw new Error(JSON.stringify(deck.document));
+    // Typed over, the title keeps its centring.
+    if (deck.document.slides.length !== 1 || slide.elements[0].paragraphs[0].runs[0].text !== "Welcome home" || slide.elements[0].paragraphs[0].align !== "center" || slide.background.color !== "#224466" || slide.notes !== "Greet the visitors") throw new Error(JSON.stringify(deck.document));
     const background = await page.getByTestId("deck-stage").getByTestId("deck-slide").evaluate((element) => getComputedStyle(element.firstElementChild).backgroundColor);
     if (background !== "rgb(34, 68, 102)") throw new Error(background);
   });
@@ -127,8 +133,10 @@ try {
     await page.getByTestId("new-deck-create").click();
     await page.waitForURL(`${SLIDES}/decks/**`);
     await page.getByTestId("deck-stage").getByText("Sermon notes").waitFor({ timeout: 60000 });
-    if ((await page.getByTestId("text-box-text").first().inputValue()) !== "Sermon notes") throw new Error("not editable");
     if ((await page.getByTestId("slide-notes").inputValue()) !== "Pause after the reading") throw new Error("no notes");
+    await page.locator('[data-testid="slide-element"][data-kind="text"]').first().dblclick();
+    if ((await page.getByTestId("text-editor").innerText()).trim() !== "Sermon notes") throw new Error("not editable");
+    await page.keyboard.press("Escape");
     if ((await page.getByTestId("deck-name").inputValue()) !== "talk") throw new Error(await page.getByTestId("deck-name").inputValue());
     await page.goto(`${SLIDES}/decks/${deckId}`);
   });

@@ -25,18 +25,40 @@ A deck opens with its slides down the side, the chosen one big in the middle, an
 At the top:
 
 - the deck's **Name**, changed where it's written;
+- **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
+- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow** or a **Picture**, in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
 - **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
 - **Delete the deck**, after asking: sets that show it lose it.
 
 Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back) and **Delete**.
 
-On the right, for the chosen slide:
+On the right, for the chosen slide when nothing on it is chosen:
 
 - **Name**: what the list and the operator call it; left empty, its first words.
 - **Background**: its colour, and **Choose a picture** to fill it with one (**Remove the picture** takes it away).
-- **Text**: its text boxes, a paragraph per line, each with its **Size**, colour and **Align**. **Add a text box** adds one under the middle.
 - **Notes**: for the presenter and the stage screen, never on the audience's.
+
+### On the slide
+
+Click something on the slide to choose it; Shift and a click choose more, and dragging a frame round several from an empty part of the slide chooses them all. Then:
+
+- **move** it by dragging. Pink guides show when its edges or middle line up with the slide's or another element's, and it snaps there; hold Ctrl (⌘ on a Mac) to place it freely;
+- **resize** it by one of its eight handles, the opposite side staying where it is. Shift keeps its shape (a picture keeps it by its corners anyway);
+- **turn** it by the round handle above it: it stops at straight, and Shift turns it in steps of 15°;
+- a line or an arrow has a handle at each end instead: drag one to move that end, with Shift to keep it straight or at 45°.
+
+To type, double-click a text box, or click one already chosen; **Escape** leaves it. Words are written on the slide as the screens will show them: Ctrl B, Ctrl I and Ctrl U make them bold, italic or underlined, Enter starts a paragraph, Shift Enter a new line in it, and in a list Tab and Shift Tab move an item in or out.
+
+On the right, for what's chosen:
+
+- where it is (**X**, **Y**), its **Width** and **Height**, its **Turn** and its **Opacity**;
+- a text box's **Text style**: **Bold**, **Italic**, **Underline**, **Bullets** and **Numbers**, its alignment and **Vertical position**, its **Size** and **Colour**, and a **Fill** behind it. While you type, they change the words chosen, or the paragraph the caret is in;
+- a shape's **Fill**, **Line**, **Line width**, **Line style** and, for a rectangle, rounded **Corners**; a line's **Start** and **End** (an arrow, a dot…);
+- a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, or **Round**;
+- **Arrange**: **Bring to front**, **Bring forward**, **Send backward**, **Send to back**, **Duplicate** and **Delete**.
+
+The keys, when you're not typing: Delete removes what's chosen, the arrows nudge it (by 10 with Shift), Ctrl D duplicates it, Ctrl C, Ctrl X and Ctrl V copy, cut and paste it (onto another slide too), Ctrl A chooses everything, Ctrl ] and Ctrl [ bring it forward or send it back (with Shift, all the way), Enter types in a chosen text box and Escape lets go.
 
 A deck you can see but not change opens the same way, read only.
 

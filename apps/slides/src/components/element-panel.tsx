@@ -1,0 +1,301 @@
+import type { DeckElement, DeckLineEnd, DeckParagraph } from "@oneverse/core";
+import type { Editor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Italic, List, ListOrdered, SendToBack, Trash2, Underline } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@oneverse/ui/components/button";
+import { Input } from "@oneverse/ui/components/input";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
+import { cn } from "@oneverse/ui/lib/utils";
+import { setTextStyle, textLookAt } from "#/components/deck-text-editor";
+
+type TextBox = Extract<DeckElement, { kind: "text" }>;
+type Shape = Extract<DeckElement, { kind: "shape" }>;
+type Picture = Extract<DeckElement, { kind: "picture" }>;
+/** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
+type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * What's chosen on the slide (issue #648): where it is and how big, its own
+ * look (a text box's words, a shape's fill and line, a picture's fit), and
+ * its place in the stack. With several chosen, what they share.
+ */
+export function ElementPanel({ elements, editor, onChange, onArrange, onDuplicate, onDelete, className }: { elements: DeckElement[]; editor: Editor | null; onChange: Change; onArrange: (to: "front" | "back" | "forward" | "backward") => void; onDuplicate: () => void; onDelete: () => void; className?: string }) {
+  const { t } = useTranslation();
+  const single = elements.length === 1 ? elements[0]! : null;
+  const kinds = new Set(elements.map((element) => (element.kind === "shape" ? (element.shape === "line" ? "line" : "shape") : element.kind)));
+  const only = kinds.size === 1 ? [...kinds][0] : null;
+  return (
+    <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel">
+      <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
+
+      {single ? <Placement element={single} onChange={onChange} /> : null}
+
+      {only === "text" ? <TextLook boxes={elements as TextBox[]} editor={editor} onChange={onChange} /> : null}
+      {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
+      {only === "picture" ? <PictureLook pictures={elements as Picture[]} onChange={onChange} /> : null}
+
+      <Group title={t("slidesApp.arrange")}>
+        <div className="flex flex-wrap gap-1">
+          <IconButton label={t("slidesApp.toFront")} onClick={() => onArrange("front")} testId="arrange-front">
+            <BringToFront />
+          </IconButton>
+          <IconButton label={t("slidesApp.forward")} onClick={() => onArrange("forward")} testId="arrange-forward">
+            <ArrowUpToLine />
+          </IconButton>
+          <IconButton label={t("slidesApp.backward")} onClick={() => onArrange("backward")} testId="arrange-backward">
+            <ArrowDownToLine />
+          </IconButton>
+          <IconButton label={t("slidesApp.toBack")} onClick={() => onArrange("back")} testId="arrange-back">
+            <SendToBack />
+          </IconButton>
+          <span className="flex-1" />
+          <IconButton label={t("slidesApp.duplicate")} onClick={onDuplicate} testId="element-duplicate">
+            <Copy />
+          </IconButton>
+          <IconButton label={t("slidesApp.delete")} onClick={onDelete} testId="element-delete">
+            <Trash2 />
+          </IconButton>
+        </div>
+      </Group>
+    </aside>
+  );
+}
+
+/** Where it is, how big, how far turned, how see-through. */
+function Placement({ element, onChange }: { element: DeckElement; onChange: Change }) {
+  const { t } = useTranslation();
+  const field = (key: "x" | "y" | "w" | "h", label: string) => <NumberField label={label} value={element[key]} min={key === "w" || key === "h" ? 0 : -20000} max={20000} onChange={(value) => onChange((current) => ({ ...current, [key]: value }), key)} testId={`element-${key}`} />;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {field("x", "X")}
+      {field("y", "Y")}
+      {field("w", t("slidesApp.width"))}
+      {field("h", t("slidesApp.height"))}
+      <NumberField label={t("slidesApp.turn")} value={element.rotate ?? 0} min={-360} max={360} onChange={(value) => onChange((current) => ({ ...current, rotate: value || undefined }), "rotate")} testId="element-rotate" />
+      <NumberField label={t("slidesApp.opacity")} value={Math.round((element.opacity ?? 1) * 100)} min={0} max={100} onChange={(value) => onChange((current) => ({ ...current, opacity: value >= 100 ? undefined : value / 100 }), "opacity")} testId="element-opacity" />
+    </div>
+  );
+}
+
+/** A text box's words: typed into, the words chosen; otherwise the whole box. */
+function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Editor | null; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = boxes[0]!;
+  const look = useEditorState({ editor, selector: ({ editor: current }) => (current ? { ...textLookAt(current), range: !current.state.selection.empty } : null) });
+  const typing = editor && look;
+  const runs = boxes.flatMap((box) => box.paragraphs.flatMap((paragraph) => paragraph.runs));
+  const all = (key: "bold" | "italic" | "underline") => runs.length > 0 && runs.every((run) => run[key]);
+  const onText = (edit: (box: TextBox) => TextBox, field?: string) => onChange((element) => (element.kind === "text" ? edit(element) : element), field);
+  const everyRun = (edit: (run: TextBox["paragraphs"][number]["runs"][number]) => TextBox["paragraphs"][number]["runs"][number]) => onText((box) => ({ ...box, paragraphs: box.paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map(edit) })) }));
+  const everyParagraph = (edit: Partial<DeckParagraph>) => onText((box) => ({ ...box, paragraphs: box.paragraphs.map((paragraph) => clean({ ...paragraph, ...edit })) }));
+  const toggle = (key: "bold" | "italic" | "underline") => {
+    if (typing) editor.chain().toggleMark(key).run();
+    else {
+      const on = !all(key);
+      everyRun((run) => clean({ ...run, [key]: on || undefined }));
+    }
+  };
+  const align = typing ? (look.align ?? "left") : (first.paragraphs[0]?.align ?? "left");
+  const list = typing ? look.list : (first.paragraphs[0]?.list ?? null);
+  const setAlign = (value: DeckParagraph["align"]) => (typing ? editor.chain().updateAttributes("paragraph", { align: value === "left" ? null : value }).run() : everyParagraph({ align: value === "left" ? undefined : value }));
+  const setList = (value: DeckParagraph["list"] | null) => (typing ? editor.chain().updateAttributes("paragraph", { list: value === list ? null : value }).run() : everyParagraph({ list: value === list ? undefined : (value ?? undefined) }));
+  // Typed into with words chosen, size and colour go on those words; otherwise on the box.
+  const onWords = typing && look.range;
+  return (
+    <Group title={t("slidesApp.textLook")}>
+      <div className="flex flex-wrap items-center gap-1">
+        <IconButton label={t("slidesApp.bold")} pressed={typing ? look.bold : all("bold")} onClick={() => toggle("bold")} testId="text-bold">
+          <Bold />
+        </IconButton>
+        <IconButton label={t("slidesApp.italic")} pressed={typing ? look.italic : all("italic")} onClick={() => toggle("italic")} testId="text-italic">
+          <Italic />
+        </IconButton>
+        <IconButton label={t("slidesApp.underline")} pressed={typing ? look.underline : all("underline")} onClick={() => toggle("underline")} testId="text-underline">
+          <Underline />
+        </IconButton>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <IconButton label={t("slidesApp.bullets")} pressed={list === "bullet"} onClick={() => setList("bullet")} testId="text-bullets">
+          <List />
+        </IconButton>
+        <IconButton label={t("slidesApp.numbers")} pressed={list === "number"} onClick={() => setList("number")} testId="text-numbers">
+          <ListOrdered />
+        </IconButton>
+      </div>
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("slidesApp.align")}>
+        {(
+          [
+            ["left", AlignLeft, "slidesApp.alignLeft"],
+            ["center", AlignCenter, "slidesApp.alignCenter"],
+            ["right", AlignRight, "slidesApp.alignRight"],
+            ["justify", AlignJustify, "slidesApp.alignJustify"],
+          ] as const
+        ).map(([value, Icon, label]) => (
+          <IconButton key={value} label={t(label)} pressed={align === value} onClick={() => setAlign(value)} testId={`text-align-${value}`}>
+            <Icon />
+          </IconButton>
+        ))}
+        <NativeSelect compact value={first.valign} onChange={(event) => onText((box) => ({ ...box, valign: event.target.value as TextBox["valign"] }))} aria-label={t("slidesApp.valign")} data-testid="text-valign">
+          <option value="top">{t("slidesApp.valignTop")}</option>
+          <option value="middle">{t("slidesApp.valignMiddle")}</option>
+          <option value="bottom">{t("slidesApp.valignBottom")}</option>
+        </NativeSelect>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label={t("slidesApp.textSize")}
+          value={Math.round(onWords && look.size ? look.size : first.size)}
+          min={8}
+          max={400}
+          onChange={(value) => (onWords ? setTextStyle(editor, { size: value }) : onText((box) => ({ ...box, size: value }), "size"))}
+          testId="text-box-size"
+        />
+        <ColorField label={t("slidesApp.textColor")} value={onWords && look.color ? look.color : first.color} onChange={(value) => (onWords ? setTextStyle(editor, { color: value }) : onText((box) => ({ ...box, color: value ?? box.color }), "color"))} testId="text-box-color" />
+        <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onText((box) => clean({ ...box, fill: value ?? undefined }), "fill")} testId="text-box-fill" />
+      </div>
+    </Group>
+  );
+}
+
+const LINE_ENDS = ["none", "arrow", "triangle", "stealth", "diamond", "oval"] as const;
+
+/** A shape's fill and line; a line's ends. */
+function ShapeLook({ shapes, line, onChange }: { shapes: Shape[]; line: boolean; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = shapes[0]!;
+  const onShape = (edit: (shape: Shape) => Shape, field?: string) => onChange((element) => (element.kind === "shape" ? clean(edit(element)) : element), field);
+  const end = (which: "start" | "end") => (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {t(which === "start" ? "slidesApp.lineStart" : "slidesApp.lineEnd")}
+      <NativeSelect compact value={first[which]?.kind ?? "none"} onChange={(event) => onShape((shape) => ({ ...shape, [which]: event.target.value === "none" ? undefined : ({ kind: event.target.value, width: "medium", length: "medium" } as DeckLineEnd) }))} data-testid={`line-${which}`}>
+        {LINE_ENDS.map((kind) => (
+          <option key={kind} value={kind}>
+            {t(`slidesApp.lineEnds.${kind}`)}
+          </option>
+        ))}
+      </NativeSelect>
+    </label>
+  );
+  return (
+    <Group title={line ? t("slidesApp.kind.line") : t("slidesApp.shapeLook")}>
+      <div className="grid grid-cols-2 gap-2">
+        {line ? null : <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onShape((shape) => ({ ...shape, fill: value ?? undefined }), "fill")} testId="shape-fill" />}
+        <ColorField label={t("slidesApp.stroke")} value={first.stroke} optional={!line} onChange={(value) => onShape((shape) => ({ ...shape, stroke: value ?? undefined }), "stroke")} testId="shape-stroke" />
+        <NumberField label={t("slidesApp.strokeWidth")} value={first.strokeWidth ?? (first.stroke ? 1 : 0)} min={0} max={200} onChange={(value) => onShape((shape) => ({ ...shape, strokeWidth: value || undefined }), "strokeWidth")} testId="shape-stroke-width" />
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("slidesApp.dash")}
+          <NativeSelect compact value={first.dash ?? "solid"} onChange={(event) => onShape((shape) => ({ ...shape, dash: event.target.value === "solid" ? undefined : (event.target.value as Shape["dash"]) }))} data-testid="shape-dash">
+            <option value="solid">{t("slidesApp.dashSolid")}</option>
+            <option value="dash">{t("slidesApp.dashDash")}</option>
+            <option value="dot">{t("slidesApp.dashDot")}</option>
+          </NativeSelect>
+        </label>
+        {first.shape === "rect" ? <NumberField label={t("slidesApp.radius")} value={first.radius ?? 0} min={0} max={2000} onChange={(value) => onShape((shape) => ({ ...shape, radius: value || undefined }), "radius")} testId="shape-radius" /> : null}
+        {line ? end("start") : null}
+        {line ? end("end") : null}
+      </div>
+    </Group>
+  );
+}
+
+/** A picture's fit in its box and its corners. */
+function PictureLook({ pictures, onChange }: { pictures: Picture[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = pictures[0]!;
+  const onPicture = (edit: (picture: Picture) => Picture, field?: string) => onChange((element) => (element.kind === "picture" ? clean(edit(element)) : element), field);
+  return (
+    <Group title={t("slidesApp.kind.picture")}>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("slidesApp.fit")}
+          <NativeSelect compact value={first.fit} onChange={(event) => onPicture((picture) => ({ ...picture, fit: event.target.value as Picture["fit"] }))} data-testid="picture-fit">
+            <option value="cover">{t("slidesApp.fitCover")}</option>
+            <option value="contain">{t("slidesApp.fitContain")}</option>
+            <option value="fill">{t("slidesApp.fitFill")}</option>
+          </NativeSelect>
+        </label>
+        <NumberField label={t("slidesApp.radius")} value={first.radius ?? 0} min={0} max={2000} onChange={(value) => onPicture((picture) => ({ ...picture, radius: value || undefined }), "radius")} testId="picture-radius" />
+        <label className="col-span-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!first.round} onChange={(event) => onPicture((picture) => ({ ...picture, round: event.target.checked || undefined }))} data-testid="picture-round" />
+          {t("slidesApp.round")}
+        </label>
+      </div>
+    </Group>
+  );
+}
+
+function NumberField({ label, value, min, max, onChange, testId }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void; testId: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      <Input
+        type="number"
+        className="h-8"
+        value={Math.round(value * 100) / 100}
+        min={min}
+        max={max}
+        onChange={(event) => {
+          const number = Number(event.target.value);
+          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(min, number)));
+        }}
+        data-testid={testId}
+      />
+    </label>
+  );
+}
+
+/** A colour: picked, or for an optional one also none. A brand's colour shows by name until another is picked. */
+function ColorField({ label, value, optional, onChange, testId }: { label: string; value: string | undefined; optional?: boolean; onChange: (value: string | null) => void; testId: string }) {
+  const { t } = useTranslation();
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      <span className="flex items-center gap-1">
+        <input type="color" value={value && HEX.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} className={cn("h-8 w-10 cursor-pointer rounded border bg-transparent", !value && "opacity-40")} data-testid={testId} />
+        {value && !HEX.test(value) ? <span className="truncate">{value.replace(/^brand:/, "")}</span> : null}
+        {optional && value ? (
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onChange(null)} data-testid={`${testId}-none`}>
+            {t("slidesApp.none")}
+          </Button>
+        ) : null}
+        {optional && !value ? <span>{t("slidesApp.none")}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+function IconButton({ label, pressed, onClick, testId, children }: { label: string; pressed?: boolean; onClick: () => void; testId: string; children: ReactNode }) {
+  return (
+    <Button
+      variant={pressed ? "secondary" : "ghost"}
+      size="icon"
+      className="size-8"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      // Keeps the words chosen in the editor chosen.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      data-testid={testId}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Leaves out what's undefined, so a saved element holds only what it says. */
+function clean<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, one]) => one !== undefined)) as T;
+}

@@ -213,6 +213,7 @@
 "web/set-availability": 6,
 "web/set-editing": 8,
 "web/slides": 20,
+"web/slides-editor": 25,
 "web/fast-nav": 13,
 "web/file-size-limits": 8,
 "web/file-visibility": 6,

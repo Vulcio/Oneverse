@@ -1,4 +1,4 @@
-import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide } from "@oneverse/core";
+import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
@@ -77,23 +77,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
   const clipId = `deck-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (element.kind === "text") {
     return (
-      <div
-        style={{
-          ...place,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
-          fontFamily: fontOf(element.font, look),
-          ...faceOf(element.font),
-          fontSize: element.size,
-          color: color(element.color),
-          lineHeight: element.lineHeight ?? 1.2,
-          background: color(element.fill),
-          overflowWrap: element.nowrap ? undefined : "break-word",
-          whiteSpace: element.nowrap ? "pre" : undefined,
-        }}
-        data-element="text"
-      >
+      <div style={{ ...place, ...deckTextBoxStyle(element, look) }} data-element="text">
         <Paragraphs paragraphs={element.paragraphs} look={look} />
       </div>
     );
@@ -202,7 +186,7 @@ function LineEndMark({ end, x, y, angle, width, color }: { end: DeckLineEnd; x: 
   return <g transform={`translate(${x} ${y}) rotate(${(angle * 180) / Math.PI})`}>{shape}</g>;
 }
 
-/** Turned, then mirrored, about its middle: PowerPoint's order. */
+/** An element turned, then mirrored, about its middle: PowerPoint's order. */
 function transformOf(element: DeckElement): string | undefined {
   const parts = [element.rotate ? `rotate(${element.rotate}deg)` : "", element.flip ? `scale(${element.flip.includes("h") ? -1 : 1}, ${element.flip.includes("v") ? -1 : 1})` : ""].filter(Boolean);
   return parts.length ? parts.join(" ") : undefined;
@@ -222,39 +206,11 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
         // An empty item shows no bullet, as in PowerPoint.
         const empty = !paragraph.runs.some((run) => run.text.trim());
         const marker = empty ? null : paragraph.list === "bullet" ? "•" : paragraph.list === "number" ? `${numbers[index]}.` : null;
-        const indent = paragraph.list ? `${1.2 + level * 1.2}em` : undefined;
         return (
-          <p
-            key={index}
-            style={{
-              margin: 0,
-              marginTop: index > 0 ? paragraph.spaceBefore : undefined,
-              marginBottom: paragraph.spaceAfter,
-              lineHeight: paragraph.lineHeight,
-              textAlign: paragraph.align ?? "left",
-              paddingLeft: indent,
-              textIndent: marker ? "-1.2em" : undefined,
-              minHeight: "1em",
-              // Words that overflow their box run past it, never over one another.
-              flexShrink: 0,
-              whiteSpace: "pre-wrap",
-            }}
-          >
+          <p key={index} style={deckParagraphStyle(paragraph, index === 0, !!marker)}>
             {marker ? <span style={{ display: "inline-block", width: "1.2em", textIndent: 0 }}>{marker}</span> : null}
             {paragraph.runs.map((run, at) => (
-              <span
-                key={at}
-                style={{
-                  ...(run.font ? faceOf(run.font) : {}),
-                  fontWeight: run.bold ? 700 : run.font ? faceOf(run.font).fontWeight : undefined,
-                  fontStyle: run.italic ? "italic" : run.font ? faceOf(run.font).fontStyle : undefined,
-                  textDecoration: run.underline || run.link ? "underline" : undefined,
-                  color: deckColor(run.color, look.brandColors) ?? undefined,
-                  fontSize: run.size,
-                  fontFamily: run.font ? fontOf(run.font, look) : undefined,
-                  letterSpacing: run.letterSpacing,
-                }}
-              >
+              <span key={at} style={deckRunStyle(run, look)}>
                 {run.text}
               </span>
             ))}
@@ -268,6 +224,54 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
 function Media({ url, video, fit, loop, muted, style }: { url: string; video: boolean; fit: "cover" | "contain" | "fill"; loop: boolean; muted: boolean; style: CSSProperties }) {
   const css: CSSProperties = { ...style, objectFit: fit, display: "block" };
   return video ? <video src={url} style={css} autoPlay loop={loop} muted={muted} playsInline /> : <img src={url} style={{ ...css, width: style.width ?? "100%", height: style.height ?? "100%" }} alt="" draggable={false} />;
+}
+
+/** A text box's own look, as screens draw it (and the slide editor while its words are typed). */
+export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>, look: DeckLook): CSSProperties {
+  return {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
+    fontFamily: fontOf(element.font, look),
+    ...faceOf(element.font),
+    fontSize: element.size,
+    color: deckColor(element.color, look.brandColors) ?? undefined,
+    lineHeight: element.lineHeight ?? 1.2,
+    background: deckColor(element.fill, look.brandColors) ?? undefined,
+    overflowWrap: element.nowrap ? undefined : "break-word",
+    whiteSpace: element.nowrap ? "pre" : undefined,
+  };
+}
+
+/** A paragraph's look: its spacing, alignment and room for a list's marker. */
+export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, marked: boolean): CSSProperties {
+  return {
+    margin: 0,
+    marginTop: first ? undefined : paragraph.spaceBefore,
+    marginBottom: paragraph.spaceAfter,
+    lineHeight: paragraph.lineHeight,
+    textAlign: paragraph.align ?? "left",
+    paddingLeft: paragraph.list ? `${1.2 + (paragraph.level ?? 0) * 1.2}em` : undefined,
+    textIndent: marked ? "-1.2em" : undefined,
+    minHeight: "1em",
+    // Words that overflow their box run past it, never over one another.
+    flexShrink: 0,
+    whiteSpace: "pre-wrap",
+  };
+}
+
+/** A run's look: what it says over its box's. */
+export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CSSProperties {
+  return {
+    ...(run.font ? faceOf(run.font) : {}),
+    fontWeight: run.bold ? 700 : run.font ? faceOf(run.font).fontWeight : undefined,
+    fontStyle: run.italic ? "italic" : run.font ? faceOf(run.font).fontStyle : undefined,
+    textDecoration: run.underline || run.link ? "underline" : undefined,
+    color: deckColor(run.color, look.brandColors) ?? undefined,
+    fontSize: run.size,
+    fontFamily: run.font ? fontOf(run.font, look) : undefined,
+    letterSpacing: run.letterSpacing,
+  };
 }
 
 /** A font as CSS: a brand's by its role, else the family named and the bundled font that stands in for it, Inter behind either. */

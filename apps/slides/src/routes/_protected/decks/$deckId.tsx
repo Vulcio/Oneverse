@@ -1,9 +1,9 @@
-import { ApiError, deckSlideName, newDeckSlide, type DeckDetail, type DeckDocument, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
+import { ApiError, deckArrange, deckColor, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type DeckDetail, type DeckDocument, type DeckElement, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
+import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, FileUp, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Check, Circle, FileUp, ImagePlus, Minus, MoveRight, Plus, Redo2, Square, Type, Undo2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { Button } from "@oneverse/ui/components/button";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
@@ -11,6 +11,9 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
+import { DeckTextEditor } from "#/components/deck-text-editor";
+import { ElementPanel } from "#/components/element-panel";
+import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { apiClient } from "#/lib/api-client";
@@ -24,6 +27,10 @@ export const Route = createFileRoute("/_protected/decks/$deckId")({
 const SAVE_AFTER_MS = 600;
 /** How often a deck being imported is read again. */
 const IMPORT_POLL_MS = 1500;
+/** Changes to the same field this close together are undone as one. */
+const FIELD_PAUSE_MS = 1500;
+/** How many changes can be undone. */
+const HISTORY = 200;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -44,6 +51,17 @@ function DeckPage() {
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
+  const elementPicture = useRef<HTMLInputElement>(null);
+  // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
+  const past = useRef<DeckDocument[]>([]);
+  const future = useRef<DeckDocument[]>([]);
+  const lastGesture = useRef<{ key: string; at: number } | null>(null);
+  const [history, setHistory] = useState({ undo: false, redo: false });
+  // What's chosen on the slide, the text box being typed into and its editor.
+  const [selection, setSelection] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [textEditor, setTextEditor] = useState<Editor | null>(null);
+  const clipboard = useRef<{ slideId: string; elements: DeckElement[] } | null>(null);
 
   const opened = useCallback((next: DeckDetail) => {
     setDeck(next);
@@ -51,6 +69,10 @@ function DeckPage() {
     latest.current = next.document;
     changedSince.current = false;
     setDirty(false);
+    past.current = [];
+    future.current = [];
+    lastGesture.current = null;
+    setHistory({ undo: false, redo: false });
     setSelected((current) => (current && next.document.slides.some((slide) => slide.id === current) ? current : (next.document.slides[0]?.id ?? null)));
   }, []);
 
@@ -92,11 +114,9 @@ function DeckPage() {
     }
   }, [deckId, opened, t]);
 
-  /** A change to the document: shown at once, saved a moment after the last one. */
-  const change = useCallback(
-    (edit: (document: DeckDocument) => DeckDocument) => {
-      if (!latest.current) return;
-      const next = edit(latest.current);
+  /** The document shown and saved a moment after the last change. */
+  const commit = useCallback(
+    (next: DeckDocument) => {
       latest.current = next;
       changedSince.current = true;
       setDoc(next);
@@ -106,7 +126,59 @@ function DeckPage() {
     },
     [save],
   );
-  const changeSlide = useCallback((slideId: string, edit: (slide: DeckSlide) => DeckSlide) => change((document) => ({ ...document, slides: document.slides.map((slide) => (slide.id === slideId ? edit(slide) : slide)) })), [change]);
+
+  /**
+   * A change to the document: shown at once, saved a moment after the last
+   * one, and kept to be undone - a `gesture` (a drag, typing in a field or a
+   * text box) as one step.
+   */
+  const change = useCallback(
+    (edit: (document: DeckDocument) => DeckDocument, gesture?: string) => {
+      const previous = latest.current;
+      if (!previous) return;
+      const next = edit(previous);
+      if (next === previous) return;
+      const now = Date.now();
+      const last = lastGesture.current;
+      const same = !!gesture && last?.key === gesture && (gesture.startsWith("drag-") || now - last.at < FIELD_PAUSE_MS);
+      if (!same) {
+        past.current = [...past.current.slice(1 - HISTORY), previous];
+        future.current = [];
+        setHistory({ undo: true, redo: false });
+      }
+      lastGesture.current = gesture ? { key: gesture, at: now } : null;
+      commit(next);
+    },
+    [commit],
+  );
+  const changeSlide = useCallback((slideId: string, edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => change((document) => ({ ...document, slides: document.slides.map((slide) => (slide.id === slideId ? edit(slide) : slide)) }), gesture), [change]);
+
+  /** Back a step, or forward again; the revision saved last is kept, so the next save goes from it. */
+  const step = useCallback(
+    (back: boolean) => {
+      const from = back ? past.current : future.current;
+      const to = back ? future.current : past.current;
+      const target = from.at(-1);
+      if (!target || !latest.current) return;
+      from.pop();
+      to.push(latest.current);
+      lastGesture.current = null;
+      setHistory({ undo: past.current.length > 0, redo: future.current.length > 0 });
+      setEditing(null);
+      // The slide changed shows, if it's still there.
+      const now = latest.current.slides;
+      const changed = target.slides.find((one) => !now.includes(one));
+      commit({ ...target, revision: latest.current.revision });
+      if (changed) setSelected(changed.id);
+    },
+    [commit],
+  );
+
+  // Another slide: nothing on it chosen yet.
+  useEffect(() => {
+    setSelection([]);
+    setEditing(null);
+  }, [selected]);
 
   // Unsaved changes go out when the page is left.
   useEffect(
@@ -158,6 +230,134 @@ function DeckPage() {
     }
   };
 
+  // What's on the chosen slide: changed, added, copied, stacked.
+  const slide = doc?.slides.find((one) => one.id === selected) ?? null;
+  const slideId = selected;
+  const changeElements = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture?: string) => {
+    if (!slideId) return;
+    changeSlide(slideId, (current) => ({ ...current, elements: current.elements.map((element) => (ids.has(element.id) ? edit(element) : element)) }), gesture);
+  };
+  const addElements = (elements: DeckElement[], type = false) => {
+    if (!slideId || !elements.length) return;
+    changeSlide(slideId, (current) => ({ ...current, elements: [...current.elements, ...elements] }));
+    setSelection(elements.map((element) => element.id));
+    setEditing(type && elements[0]?.kind === "text" ? elements[0].id : null);
+  };
+  const removeElements = (ids: ReadonlySet<string>) => {
+    if (!slideId || !ids.size) return;
+    changeSlide(slideId, (current) => ({ ...current, elements: current.elements.filter((element) => !ids.has(element.id)) }));
+    setSelection([]);
+    setEditing(null);
+  };
+  const chosenElements = () => {
+    const current = latest.current?.slides.find((one) => one.id === slideId);
+    return current ? current.elements.filter((element) => selection.includes(element.id)) : [];
+  };
+  const arrange = (to: "front" | "back" | "forward" | "backward") => {
+    if (slideId) changeSlide(slideId, (current) => ({ ...current, elements: deckArrange(current.elements, new Set(selection), to) }));
+  };
+  const duplicate = () => addElements(deckCopies(chosenElements(), 20));
+  const copy = () => {
+    const elements = chosenElements();
+    if (slideId && elements.length) clipboard.current = { slideId, elements: structuredClone(elements) };
+  };
+  const paste = () => {
+    const held = clipboard.current;
+    // On the slide it came from, beside what it copies; on another, where it was.
+    if (held) addElements(deckCopies(held.elements, held.slideId === slideId ? 20 : 0));
+  };
+
+  const insert = (kind: "text" | "rect" | "ellipse" | "line" | "arrow") => {
+    if (!doc || !slide) return;
+    const { width, height } = doc.size;
+    const ink = inkOn(slide.background.color);
+    const id = generateId(ID_PREFIXES.slideElement);
+    if (kind === "text") {
+      const w = Math.round(width * 0.5);
+      const h = Math.round(height * 0.14);
+      addElements([{ id, kind: "text", x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w, h, paragraphs: [{ runs: [] }], size: Math.round(height * 0.05), color: ink, valign: "top" }], true);
+    } else if (kind === "line" || kind === "arrow") {
+      const w = Math.round(width * 0.3);
+      addElements([{ id, kind: "shape", shape: "line", x: Math.round((width - w) / 2), y: Math.round(height / 2), w, h: 0, stroke: ink, strokeWidth: Math.max(2, Math.round(height / 180)), ...(kind === "arrow" ? { end: { kind: "triangle", width: "medium", length: "medium" } } : {}) }]);
+    } else {
+      const side = Math.round(height * 0.3);
+      addElements([{ id, kind: "shape", shape: kind, x: Math.round((width - side) / 2), y: Math.round((height - side) / 2), w: side, h: side, fill: SHAPE_FILL }]);
+    }
+  };
+
+  const insertPicture = async (file: File) => {
+    if (!doc) return;
+    try {
+      const picture = await apiClient.uploadDeckFile(deckId, "picture", file, file.name);
+      setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
+      // Half the slide at most, its own shape kept.
+      const { width, height } = doc.size;
+      const ratio = picture.width && picture.height ? picture.width / picture.height : 4 / 3;
+      let w = width * 0.5;
+      let h = w / ratio;
+      if (h > height * 0.6) {
+        h = height * 0.6;
+        w = h * ratio;
+      }
+      addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), fit: "cover" }]);
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
+  // The editor's keys (issue #648), unless something else is being typed in.
+  const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  keys.current = (event) => {
+    const target = event.target as HTMLElement | null;
+    const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (mod && key === "z" && !typing) {
+      event.preventDefault();
+      step(!event.shiftKey);
+      return;
+    }
+    if (mod && key === "y" && !typing) {
+      event.preventDefault();
+      step(false);
+      return;
+    }
+    if (typing || !deck?.canEdit || !slide) return;
+    const ids = new Set(selection);
+    const nudge = event.shiftKey ? 10 : 1;
+    const arrows: Record<string, [number, number]> = { arrowleft: [-nudge, 0], arrowright: [nudge, 0], arrowup: [0, -nudge], arrowdown: [0, nudge] };
+    const chosenText = selection.length === 1 && slide.elements.find((element) => element.id === selection[0])?.kind === "text";
+    // Each key: whether it applies now, and what it does.
+    const actions: [boolean, () => void][] = [
+      [key === "escape" && selection.length > 0, () => setSelection([])],
+      [(key === "delete" || key === "backspace") && selection.length > 0, () => removeElements(ids)],
+      [!mod && !!arrows[key] && selection.length > 0, () => changeElements(ids, (element) => ({ ...element, x: element.x + arrows[key]![0], y: element.y + arrows[key]![1] }), "nudge")],
+      [key === "enter" && chosenText, () => setEditing(selection[0]!)],
+      [mod && key === "a", () => setSelection(slide.elements.map((element) => element.id))],
+      [mod && key === "d" && selection.length > 0, duplicate],
+      [mod && key === "c" && selection.length > 0, copy],
+      [
+        mod && key === "x" && selection.length > 0,
+        () => {
+          copy();
+          removeElements(ids);
+        },
+      ],
+      [mod && key === "v" && !!clipboard.current, paste],
+      [mod && event.code === "BracketRight" && selection.length > 0, () => arrange(event.shiftKey ? "front" : "forward")],
+      [mod && event.code === "BracketLeft" && selection.length > 0, () => arrange(event.shiftKey ? "back" : "backward")],
+    ];
+    const action = actions.find(([applies]) => applies);
+    if (!action) return;
+    event.preventDefault();
+    action[1]();
+  };
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => keys.current(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+
   const importFile = async (file: File) => {
     // Its slides go at the end, on the server: what's changed here is saved first.
     if (timer.current) clearTimeout(timer.current);
@@ -199,7 +399,6 @@ function DeckPage() {
       </main>
     );
   }
-  const slide = doc.slides.find((one) => one.id === selected) ?? null;
   const index = slide ? doc.slides.indexOf(slide) : -1;
   const editable = deck.canEdit;
   const look = { files: deck.files };
@@ -226,7 +425,52 @@ function DeckPage() {
             t("slidesApp.readOnly")
           )}
         </span>
+        {editable ? (
+          <div className="flex items-center gap-0.5">
+            <ToolButton label={t("slidesApp.undo")} disabled={!history.undo} onClick={() => step(true)} testId="undo">
+              <Undo2 />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.redo")} disabled={!history.redo} onClick={() => step(false)} testId="redo">
+              <Redo2 />
+            </ToolButton>
+          </div>
+        ) : null}
         <span className="flex-1" />
+        {editable && slide ? (
+          // What can be put on the slide (issue #648).
+          <div className="flex items-center gap-0.5 rounded-md border p-0.5" role="toolbar" aria-label={t("slidesApp.insert")} data-testid="insert-bar">
+            <ToolButton label={t("slidesApp.kind.text")} onClick={() => insert("text")} testId="insert-text">
+              <Type />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.rect")} onClick={() => insert("rect")} testId="insert-rect">
+              <Square />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.ellipse")} onClick={() => insert("ellipse")} testId="insert-ellipse">
+              <Circle />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.line")} onClick={() => insert("line")} testId="insert-line">
+              <Minus />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.arrow")} onClick={() => insert("arrow")} testId="insert-arrow">
+              <MoveRight />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.picture")} onClick={() => elementPicture.current?.click()} testId="insert-picture">
+              <ImagePlus />
+            </ToolButton>
+            <input
+              ref={elementPicture}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void insertPicture(file);
+              }}
+              data-testid="insert-picture-file"
+            />
+          </div>
+        ) : null}
         {editable ? (
           <>
             <DropdownMenu>
@@ -308,9 +552,18 @@ function DeckPage() {
         <section className="flex min-w-0 flex-col items-center justify-center gap-3 overflow-auto bg-muted/40 p-4 md:p-8">
           {slide ? (
             <>
-              <div className="relative w-full max-w-5xl overflow-hidden rounded-md bg-black shadow-lg" style={{ aspectRatio: `${doc.size.width} / ${doc.size.height}` }} data-testid="deck-stage">
-                <DeckSlideView deck={doc} slide={slide} look={look} />
-              </div>
+              <SlideCanvas
+                deck={doc}
+                slide={slide}
+                look={look}
+                editable={editable}
+                selection={selection}
+                editing={editing}
+                onSelect={setSelection}
+                onEdit={setEditing}
+                onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
+                editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
+              />
               <p className="text-xs text-muted-foreground">
                 {t("slidesApp.slide", { n: index + 1 })} · {deckSlideName(slide, t("slidesApp.slide", { n: index + 1 }))}
               </p>
@@ -319,11 +572,20 @@ function DeckPage() {
             <p className="text-muted-foreground">{t("slidesApp.noSlides")}</p>
           )}
         </section>
-        {slide ? (
+        {slide && selection.length && editable ? (
+          <ElementPanel
+            elements={slide.elements.filter((element) => selection.includes(element.id))}
+            editor={editing ? textEditor : null}
+            onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
+            onArrange={arrange}
+            onDuplicate={duplicate}
+            onDelete={() => removeElements(new Set(selection))}
+            className="col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l"
+          />
+        ) : slide ? (
           <SlidePanel
             key={slide.id}
             slide={slide}
-            size={doc.size}
             editable={editable}
             onChange={(edit) => changeSlide(slide.id, edit)}
             onPicture={(file) => void addPicture(file, slide.id)}
@@ -332,6 +594,26 @@ function DeckPage() {
         ) : null}
       </div>
     </main>
+  );
+}
+
+/** What new shapes are filled with: a calm blue that reads on dark and light slides. */
+const SHAPE_FILL = "#3b82f6";
+
+/** Words and lines that show on a slide's background: black on a light one, white otherwise. */
+function inkOn(background: string) {
+  const hex = deckColor(background, undefined) ?? "#000000";
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!match) return "#ffffff";
+  const [r, g, b] = match.slice(1).map((part) => parseInt(part, 16) / 255) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? "#000000" : "#ffffff";
+}
+
+function ToolButton({ label, disabled, onClick, testId, children }: { label: string; disabled?: boolean; onClick: () => void; testId: string; children: ReactNode }) {
+  return (
+    <Button variant="ghost" size="icon" className="size-8" disabled={disabled} onClick={onClick} aria-label={label} title={label} data-testid={testId}>
+      {children}
+    </Button>
   );
 }
 

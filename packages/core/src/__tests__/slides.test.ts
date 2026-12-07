@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckFont, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, setItemSlides, textBoxText } from "../index.js";
+import { copyDeckSlide, deckFont, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -79,3 +79,24 @@ describe("a deck's fonts on screens (#647)", () => {
   });
 });
 
+
+describe("a text box's words in the editor and back (#648)", () => {
+  const paragraphs: DeckParagraph[] = [
+    { runs: [{ text: "Welcome ", bold: true, color: "#ffcc00" }, { text: "home", italic: true, size: 64, font: "Lato" }], align: "center", lineHeight: 1.1 },
+    { runs: [{ text: "First\nline", link: "https://example.org", letterSpacing: 2 }], list: "bullet", level: 1, spaceBefore: 10 },
+    { runs: [] },
+  ];
+  it("loses nothing on the way", () => {
+    expect(deckTextParagraphs(deckTextDoc(paragraphs))).toEqual(paragraphs);
+  });
+  it("writes the editor's document: paragraphs with their look, runs as marked text, breaks", () => {
+    const doc = deckTextDoc(paragraphs);
+    expect(doc.content?.[0]).toMatchObject({ type: "paragraph", attrs: { align: "center", lineHeight: 1.1, list: null } });
+    expect(doc.content?.[0]?.content?.[0]).toEqual({ type: "text", text: "Welcome ", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#ffcc00", size: null, font: null, letterSpacing: null } }] });
+    expect(doc.content?.[1]?.content?.map((node) => node.type)).toEqual(["text", "hardBreak", "text"]);
+    expect(deckTextDoc([]).content).toEqual([{ type: "paragraph", attrs: { align: null, list: null, level: null, lineHeight: null, spaceBefore: null, spaceAfter: null } }]);
+  });
+  it("joins text the editor split with the same look", () => {
+    expect(deckTextParagraphs({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "bold" }] }, { type: "text", text: "b", marks: [{ type: "bold" }] }] }] })).toEqual([{ runs: [{ text: "ab", bold: true }] }]);
+  });
+});
