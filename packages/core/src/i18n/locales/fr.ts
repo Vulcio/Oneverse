@@ -4303,6 +4303,16 @@ const fr: typeof en = {
       missing: "Sa Bible n'est plus sur ce serveur.",
       notHere: "Cette Bible ne peut pas être gardée hors ligne : son texte s'affiche quand vous êtes en ligne.",
     },
+    // Une présentation (issue #646).
+    deck: {
+      add: "Ajouter une présentation",
+      addHint: "Des diapositives faites dans Oneverse Slides, ou un PDF transformé en diapositives là-bas.",
+      none: "Aucune présentation pour l'instant : créez-en une dans Oneverse Slides.",
+      slides_one: "{{count}} diapositive",
+      slides_other: "{{count}} diapositives",
+      addThis: "Ajouter {{name}}",
+      open: "Ouvrir dans Oneverse Slides",
+    },
     readOnly: "Vous pouvez consulter cette liste d'équipe ; seuls les administrateurs de l'équipe peuvent la modifier.",
     scopeGlobal: "Global",
     scopePersonal: "Personnel",

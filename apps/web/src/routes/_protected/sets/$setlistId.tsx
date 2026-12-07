@@ -19,6 +19,7 @@ import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progres
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
 import { AddPassage, AddSongs, AddText } from "./-add-songs";
+import { AddDeck } from "#/components/set-deck-item";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -235,6 +236,9 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               </div>
               <div className="mt-4 border-t pt-4">
                 <AddPassage set={set} onAdded={setSet} />
+              </div>
+              <div className="mt-4 border-t pt-4">
+                <AddDeck set={set} onAdded={setSet} />
               </div>
             </CardContent>
           </Card>

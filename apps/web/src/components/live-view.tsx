@@ -1,6 +1,7 @@
-import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chartSeconds, type ControlsPositionValue, type LiveControlValue, degreeChords, transposeChord, transposeKey, structureOf, type DiagramPlayer, type EffectiveDisplaySettings, type RenderedChart, type SetTransitionView, type SongDocumentV2, type SetlistItemText, type SetItemPassage } from "@oneverse/core";
+import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chartSeconds, type ControlsPositionValue, type LiveControlValue, degreeChords, transposeChord, transposeKey, structureOf, type DiagramPlayer, type EffectiveDisplaySettings, type RenderedChart, type SetTransitionView, type SongDocumentV2, type SetlistItemText, type SetItemPassage, type SetItemDeck } from "@oneverse/core";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
+import { DeckItemSlides } from "#/components/set-deck-item";
 import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, MonitorUp, Plus, Rabbit, Shrink, Turtle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type TouchEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -91,6 +92,8 @@ export interface LiveSong {
   text?: SetlistItemText | null;
   /** A set's passage item (issue #301): its verses, in place of a chart. */
   passage?: SetItemPassage | null;
+  /** A deck of slides (issue #646). */
+  deck?: SetItemDeck | null;
 }
 
 /** How far down a chart is scrolled for its song to count as played (issue #153). */
@@ -573,6 +576,7 @@ export function LiveView({
             chart={chart}
             text={song.text ?? null}
             passage={song.passage ?? null}
+            deck={song.deck ?? null}
             next={next}
             previous={previous}
             onSlidePass={goToPass}
@@ -778,6 +782,8 @@ function LiveSongSection({
           <TextItemSlides text={song.text} />
         ) : song.passage ? (
           <PassageReading passage={song.passage} />
+        ) : song.deck ? (
+          <DeckItemSlides deck={song.deck} />
         ) : (
           <p className="text-muted-foreground">{t("sets.hiddenSong")}</p>
         )}

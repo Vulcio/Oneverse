@@ -89,8 +89,8 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (!ENABLED || request.method !== "GET") return;
   const url = new URL(request.url);
-  // The API's template files (screen-theme-assets.ts), at any origin.
-  if (url.pathname.startsWith("/screen-themes/assets/")) {
+  // The API's template files (screen-theme-assets.ts) and decks' files (deck-files.ts, issue #646), at any origin.
+  if (url.pathname.startsWith("/screen-themes/assets/") || url.pathname.startsWith("/decks/files/")) {
     event.respondWith(file(request, url.origin + url.pathname));
     return;
   }

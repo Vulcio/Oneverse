@@ -40,11 +40,21 @@ export function useStageShowing({
   // before themes (issue #194) has none: the default look.
   const look = (view && itemThemes?.[view.item.id]) || theme || composeBuiltInTemplate("classic")!;
   const song = useMemo<StageSong | null>(() => {
-    if (!view || (!view.song && !view.text && !view.passage)) return null;
+    if (!view || (!view.song && !view.text && !view.passage && !view.deck)) return null;
     const { chart, slides: cut } = setItemView(view);
     // Not the words the presenter's slides say (the song edited since, issue #247): no words rather than another slide's.
     const slides = presenting?.slideKey && slideKey(cut) !== presenting.slideKey ? cut.map((slide) => ({ ...slide, lines: [] })) : cut;
-    return { key: view.item.id, title: setItemTitle(view, t), slides, credits: view.song ? credits?.[view.song.id] : undefined, attribution: view.passage ? passageCredit(view.passage) : null, chart, bars: chart && view.song ? chartBars(chart, view.song.document) : null };
+    return {
+      key: view.item.id,
+      title: setItemTitle(view, t),
+      slides,
+      credits: view.song ? credits?.[view.song.id] : undefined,
+      attribution: view.passage ? passageCredit(view.passage) : null,
+      chart,
+      bars: chart && view.song ? chartBars(chart, view.song.document) : null,
+      // A deck (issue #646): its slides drawn as made, with its files.
+      deck: view.deck ? { document: view.deck.document, look: { files: view.deck.files } } : null,
+    };
   }, [view, credits, t, presenting?.slideKey]);
 
   // Each item's slides, counted once per set (issue #289): the Slide count widget's set.

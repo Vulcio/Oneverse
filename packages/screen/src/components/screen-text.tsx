@@ -16,6 +16,8 @@ import {
   type ScreenSlideLine,
   type ScreenTheme,
 } from "@oneverse/core";
+import type { DeckDocument } from "@oneverse/core";
+import type { DeckLook } from "./deck-slide";
 import { createContext, useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 /*
@@ -36,6 +38,8 @@ export interface StageSong {
   chart?: RenderedChart | null;
   /** Its bars (issue #395), from the chart and the song's rhythms, for chords on beats and the Grid; worked out from the chart alone without. */
   bars?: ChartBar[] | null;
+  /** A deck's (issue #646): its slides drawn as they were made, in place of words; its slides carry `deck.slideId`. */
+  deck?: { document: Pick<DeckDocument, "size" | "slides">; look: DeckLook } | null;
 }
 
 /** The stage's shorter side in pixels (issue #395): an outline's width is drawn in pixels. */

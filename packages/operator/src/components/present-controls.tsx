@@ -1,4 +1,4 @@
-import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
+import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemDeck, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
 import { AudioLines, ChevronLeft, ChevronRight, MonitorOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,6 +59,7 @@ export function PresentControls({
   chart,
   text,
   passage,
+  deck,
   next,
   previous,
   onSlidePass,
@@ -71,6 +72,8 @@ export function PresentControls({
   text?: SetlistItemText | null;
   /** A passage item's (issue #301): its verses' slides, where its Bible may be shown on screens. */
   passage?: SetItemPassage | null;
+  /** A deck item's (issue #646): its slides as made. */
+  deck?: SetItemDeck | null;
   next: (() => void) | null;
   previous: (() => void) | null;
   /** The chart scrolled to the pass a slide's from. */
@@ -81,7 +84,7 @@ export function PresentControls({
 }) {
   const { t } = useTranslation();
   const sync = useLive();
-  const slides = useMemo(() => setItemSlides({ chart, text, passage }), [chart, text, passage]);
+  const slides = useMemo(() => setItemSlides({ chart, text, passage, deck: deck?.document }), [chart, text, passage, deck]);
   const { presenting, show } = usePresenting(slides);
   const steps = useMemo(() => (chart ? structureOf(chart) : []), [chart]);
   const screens = sync.ready ? sync.members.filter((member) => member.screen) : [];

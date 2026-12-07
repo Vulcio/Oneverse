@@ -1171,3 +1171,21 @@
   opacity: 0.6;
   font-size: calc(var(--k) * 0.6cqmin) !important;
 }
+
+/* A deck's slide (issue #646): the next one fades in over the one before, at the template's pace; a cut is at once. */
+.sv-deck[data-phase="in"] {
+  animation: sv-deck-in var(--t) var(--ease) both;
+}
+.sv-stage[data-transition="cut"] .sv-deck[data-phase="in"] {
+  animation: none;
+}
+@keyframes sv-deck-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-deck[data-phase="in"] {
+    animation: none;
+  }
+}

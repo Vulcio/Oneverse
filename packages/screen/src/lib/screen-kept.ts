@@ -161,15 +161,17 @@ export function screenFileKey(url: string): string {
 }
 
 /**
- * Every kept profile's template files in the cache, fetched once (a file's id
+ * Every kept profile's template files and its set's decks' files in the cache, fetched once (a file's id
  * never changes what it is), and those no profile uses any more removed.
  */
 async function keepFiles(): Promise<void> {
   if (typeof caches === "undefined") return;
   try {
     const all = (await store("readonly", (s) => s.getAll())) as KeptScreen[];
-    const wanted = new Map<string, ScreenThemeAsset>();
+    const wanted = new Map<string, Pick<ScreenThemeAsset, "url">>();
     for (const kept of all) for (const asset of kept.current.assets ?? []) wanted.set(screenFileKey(asset.url), asset);
+    // Its set's decks' pictures and videos (issue #646).
+    for (const kept of all) for (const view of kept.current.set?.songs ?? []) for (const file of view.deck?.files ?? []) wanted.set(screenFileKey(file.url), file);
     const cache = await caches.open(FILES);
     const have = new Set((await cache.keys()).map((req) => req.url));
     for (const key of have) if (!wanted.has(key)) await cache.delete(key);

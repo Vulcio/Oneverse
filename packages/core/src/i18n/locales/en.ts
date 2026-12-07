@@ -4301,6 +4301,16 @@ const en = {
       missing: "Its Bible is no longer on this server.",
       notHere: "This Bible may not be kept offline: its text shows when you're online.",
     },
+    // A deck of slides (issue #646).
+    deck: {
+      add: "Add a deck",
+      addHint: "Slides made in Oneverse Slides, or a PDF turned into slides there.",
+      none: "No deck yet: make one in Oneverse Slides.",
+      slides_one: "{{count}} slide",
+      slides_other: "{{count}} slides",
+      addThis: "Add {{name}}",
+      open: "Open in Oneverse Slides",
+    },
     readOnly: "You can view this team set; only the team's admins can change it.",
     scopeGlobal: "Global",
     scopePersonal: "Personal",

@@ -14,6 +14,7 @@ import { Flow } from "./screen-flow";
 import { useFollowMusic } from "../lib/screen-follow";
 import { useScreenFonts } from "../lib/screen-fonts";
 import { cn } from "@oneverse/ui/lib/utils";
+import { DeckSlideView } from "./deck-slide";
 
 export type { StageSong } from "./screen-text";
 
@@ -134,6 +135,12 @@ export function ScreenStage({
   const words = (look: ScreenTheme) =>
     dark ? null : !song || !current ? (
       <div className="sv-words items-center justify-center text-center">{idle}</div>
+    ) : song.deck && current.deck ? (
+      // A deck's slide (issue #646): drawn as it was made, the one before fading out over it.
+      <>
+        {outgoing?.song?.deck && outgoing.song.slides[outgoing.index]?.deck ? <DeckSlides key={`${outgoing.key}-out`} song={outgoing.song} index={outgoing.index} phase="out" /> : null}
+        <DeckSlides key={viewKey} song={song} index={index} phase={outgoing ? "in" : "still"} />
+      </>
     ) : mode === "CHART" && song.chart ? (
       // Charts (issue #398): a section at a time; a new one comes in as the template's slides do.
       <>
@@ -233,7 +240,8 @@ export function ScreenStage({
       ) : null}
       {visible.content ? (
         <div className="sv-layer" data-layer="content">
-          {grid ? widgets("content") : words(theme)}
+          {/* A deck's slide fills the stage whatever the template's grid: the template only frames it (issue #646). */}
+          {grid && !(song?.deck && current?.deck) ? widgets("content") : words(theme)}
         </div>
       ) : null}
       {visible.overlays ? (
@@ -266,6 +274,13 @@ export function ScreenStage({
     </div>
     </StageSide.Provider>
   );
+}
+
+/** A deck's slide on the stage (issue #646), coming in or going out as the template's transition says (a fade, or a cut). */
+function DeckSlides({ song, index, phase }: { song: StageSong; index: number; phase: "in" | "out" | "still" }) {
+  const deck = song.deck!;
+  const slide = deck.document.slides.find((one) => one.id === song.slides[index]?.deck?.slideId);
+  return slide ? <DeckSlideView deck={deck.document} slide={slide} look={deck.look} className="sv-deck" phase={phase} /> : null;
 }
 
 /** A mask's shape as an SVG path, on a 100 by 100 screen; inverted, everything but the shape (even-odd). */

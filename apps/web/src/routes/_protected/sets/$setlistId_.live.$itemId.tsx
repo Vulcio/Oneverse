@@ -149,6 +149,8 @@ function SetLiveView({ views, readings }: { views: SetlistSongView[]; readings: 
       text: view.text ?? null,
       // A Bible passage (issue #301).
       passage: view.passage ?? null,
+      // A deck of slides (issue #646).
+      deck: view.deck ?? null,
       artist: song?.artists?.join(", ") || null,
       setName: setlistTitle(set, t, i18n.language),
       setId: set.id,

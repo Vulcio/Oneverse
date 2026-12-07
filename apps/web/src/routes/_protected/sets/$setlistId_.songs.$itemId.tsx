@@ -23,6 +23,7 @@ import { setItemTitle, setlistTitle, transposeLabel } from "#/lib/setlists";
 import { SetSongAfter } from "#/components/set-song-after";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
+import { DeckItemSlides } from "#/components/set-deck-item";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 
@@ -230,6 +231,13 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
         <Card>
           <CardContent>
             <PassageReading passage={view.passage} />
+          </CardContent>
+        </Card>
+      ) : view.deck ? (
+        // A deck of slides (issue #646), as the screens show them, with its notes.
+        <Card>
+          <CardContent>
+            <DeckItemSlides deck={view.deck} />
           </CardContent>
         </Card>
       ) : null}

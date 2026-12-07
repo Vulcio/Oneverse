@@ -12,7 +12,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { degreeChords, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type UpdateSetlistItemRequest } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, Pencil, Text as TextIcon, Timer, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, Pencil, Presentation, Text as TextIcon, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -330,6 +330,15 @@ function SongRow({
               <Pencil />
             </Button>
           ) : null}
+        </span>
+      ) : item.deck ? (
+        // A deck of slides (issue #646): its name, and how many slides.
+        <span className="flex items-center gap-1.5" data-testid="set-deck-row">
+          <Presentation className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Link to={toLink} params={{ setlistId, itemId: item.id }} className="font-medium hover:underline">
+            {title}
+          </Link>
+          <span className="text-xs text-muted-foreground tabular-nums">{t("sets.deck.slides", { count: item.deck.slides })}</span>
         </span>
       ) : item.request ? (
         <SongRequestLine setlistId={setlistId} item={item} teamName={teamName} canEdit={canEdit} onAnswered={onAnswered} />

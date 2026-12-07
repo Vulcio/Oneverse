@@ -1,4 +1,4 @@
-import { passName, slideKey, type RenderedChart, type ScreenSlide, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { passName, slideKey, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, MonitorOff, PanelLeft, PanelTop, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { setItemView } from "@oneverse/screen/lib/set-items";
+import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { useLive, useOperatorHost } from "../host";
 import {
   changeOperatorDisplay,
@@ -51,7 +52,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   const [position, setPosition] = useState("");
   // A song's chart and lyrics, a text's paragraphs (issue #305), or a passage's verses (issue #301).
   const { chart, slides } = useMemo(() => (item ? item : view ? setItemView(view) : { chart: null, slides: [] }), [item, view]);
-  if (!view || (!view.song && !view.text && !view.passage)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
+  if (!view || (!view.song && !view.text && !view.passage && !view.deck)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
   if (view.passage && slides.length === 0) return <p className="text-sm text-muted-foreground" data-testid="operator-passage-hidden">{t(view.passage.projection ? "sets.passage.missing" : "sets.passage.notProjected")}</p>;
   const itemId = view.item.id;
   const here = presenting?.itemId === itemId ? presenting.slide : null;
@@ -157,8 +158,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
               const passNotes = first ? notesFor(slide.passIndex) : [];
               return (
                 <li key={index} className="flex flex-col gap-1">
-                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
+                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={view.deck ?? null} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
                   {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
+                  {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
+                  {notesShown && slide.deck ? <DeckNotes deck={view.deck ?? null} slideId={slide.deck.slideId} /> : null}
                 </li>
               );
             })}
@@ -180,13 +183,14 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
 }
 
 /** A slide as a tile, drawn as the Display options say; pressed, it goes on the screens. */
-function SlideTile({ slide, index, pass, tag, on, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; tag: boolean; on: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
+function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; tag: boolean; on: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
   const { t } = useTranslation();
   const display = useOperatorDisplay();
   const dark = display.tiles === "dark";
   const color = display.sectionColor;
   const name = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : null;
   const header = color === "header" && pass;
+  const deckSlide = slide.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
   return (
     <button
       type="button"
@@ -219,6 +223,12 @@ function SlideTile({ slide, index, pass, tag, on, black, disabled, onSend }: { s
           {display.numbers ? <span className={cn("ml-auto text-[10px] tabular-nums", dark ? "text-neutral-400" : "text-muted-foreground")}>{index + 1}</span> : null}
         </span>
       ) : null}
+      {deckSlide && deck ? (
+        // A deck's slide (issue #646), drawn as the screens show it.
+        <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
+          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files }} />
+        </span>
+      ) : (
       <span className={cn("flex flex-1 flex-col gap-0.5 px-2 pt-1 pb-2", TEXT_SIZE[display.size], display.uppercase && "uppercase")} style={{ fontFamily: FONT_FAMILY[display.font] }}>
         {slide.lines.length ? (
           slide.lines.map((line, i) => (
@@ -230,8 +240,19 @@ function SlideTile({ slide, index, pass, tag, on, black, disabled, onSend }: { s
           <span className={cn("italic normal-case", dark ? "text-neutral-400" : "text-muted-foreground")}>{t("screens.noWords")}</span>
         )}
       </span>
+      )}
     </button>
   );
+}
+
+/** A deck's slide's notes (issue #646). */
+function DeckNotes({ deck, slideId }: { deck: SetItemDeck | null; slideId: string }) {
+  const notes = deck?.document.slides.find((one) => one.id === slideId)?.notes;
+  return notes ? (
+    <p className="rounded-md bg-muted px-2 py-1 text-xs whitespace-pre-line" data-testid="operator-deck-notes">
+      {notes}
+    </p>
+  ) : null;
 }
 
 function NotesList({ notes }: { notes: SongNote[] }) {
