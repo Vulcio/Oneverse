@@ -237,9 +237,12 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               <div className="mt-4 border-t pt-4">
                 <AddPassage set={set} onAdded={setSet} />
               </div>
-              <div className="mt-4 border-t pt-4">
-                <AddDeck set={set} onAdded={setSet} />
-              </div>
+              {/* Oneverse Slides isn't for everyone yet (Admin > Features). */}
+              {session.features?.includes("slides") ? (
+                <div className="mt-4 border-t pt-4">
+                  <AddDeck set={set} onAdded={setSet} />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
           <ShareCard setlistId={set.id} title={setlistTitle(set, t, i18n.language)} />

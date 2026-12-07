@@ -4,7 +4,7 @@ This documents the working deployment of this repository (Oneverse: the shared A
 
 ## Architecture
 
-Eight things get created in Dokploy, all in one Project (nine with Oneverse Plan):
+Eight things get created in Dokploy, all in one Project, more with the optional apps (Oneverse Plan, the screen app, Oneverse Slides):
 
 | Resource | Type | Built from | Notes |
 |---|---|---|---|
@@ -15,6 +15,8 @@ Eight things get created in Dokploy, all in one Project (nine with Oneverse Plan
 | Oneverse | Application | `Dockerfile.oneverse` | Where people sign in, and their account (#303): the apps send them there, listens on port 3000 |
 | Songverse | Application | `Dockerfile.songverse` | Songverse's web app (TanStack Start), listens on port 3000 |
 | Oneverse Plan | Application | `Dockerfile.planiverse` | Optional (#241): the planning on its own, same accounts and API, listens on port 3000 |
+| Screen | Application | `Dockerfile.screen` | Optional (#305): what big screens open, and the operator's console, listens on port 3000 |
+| Oneverse Slides | Application | `Dockerfile.slides` | Optional (#646): decks of slides for the screens, listens on port 3000; admins only until opened to everyone |
 | Docs | Application | `Dockerfile.docs` | The user documentation, a static site on port 80 |
 | Site | Application | `Dockerfile.site` | Oneverse's website at `oneverse.top` (and `songverse.one`), a static page on port 80 |
 
@@ -112,6 +114,8 @@ GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 **`SCREEN_URL`** (#305) is the screen app's address, when it's deployed (see "Screen app" below): big screens call the API from it, and its console (`/operate`) signs in through Oneverse as the OAuth client `screen`, registered when the API starts. Unset, there's no screen app: screens open Songverse's own `/screen`.
 
 **`SLIDES_URL`** (#646) is Oneverse Slides' address, when it's deployed (see "Oneverse Slides app" below): where decks of slides are made, signed in through Oneverse as the OAuth client `slides`, registered when the API starts. Songverse's sets link their decks there. Unset, decks can't be made, and the apps' switcher doesn't offer it.
+
+**`FEATURES_FOR_EVERYONE`** opens features that aren't ready for everyone yet (`FEATURES` in `packages/core/src/features/`): a comma-separated list, such as `slides`, or `all`. Unset, each is for global admins only. Admin > Features sets the same per feature, and a choice saved there wins. Today the only one is `slides` (Oneverse Slides). A new feature joins that list, for admins, until it's ready.
 
 **`PLANIVERSE_URL`** (#241) is Oneverse Plan's address, when it's deployed (see "Oneverse Plan app" below): the API trusts it as it trusts `WEB_URL` - for its sign-ins and CORS - and sends notifications about planning-only groups and organisations' events there (their emails link to it; their pushes go to the devices turned on in Oneverse Plan). Unset, there's no Oneverse Plan and everything goes to Songverse. Admin > Organisations shows it.
 
@@ -333,7 +337,9 @@ Then set `SCREEN_URL=https://screen.oneverse.top` on the **API** and redeploy it
 
 ### Oneverse Slides app
 
-Optional (#646): decks of slides for the screens, at `slides.oneverse.top` - made there, or a PDF turned into slides (by the Worker), then put in a set in Songverse like a song. Signed in through Oneverse.
+Optional (#646): decks of slides for the screens, at `slides.oneverse.top` - made there, or a PowerPoint (.pptx) or a PDF turned into slides by the Worker, then put in a set in Songverse like a song. Signed in through Oneverse.
+
+**It's for global admins only until you open it** (Admin > Features > Oneverse Slides > **Everyone**, or `FEATURES_FOR_EVERYONE=slides` on the API): before that, others don't see it in the apps' switcher, Oneverse Slides tells them it's coming, Songverse's sets don't offer **Add a deck**, and the API refuses its decks routes (`FEATURE_OFF`). Decks already in sets still show on the screens. So you can deploy it, try it as an admin, and open it when you're happy.
 
 **Application**, configured as:
 - Source: this repo, branch `main`
@@ -354,7 +360,15 @@ SONGVERSE_URL=https://songverse.top
 PORT=3000
 ```
 
-Then set `SLIDES_URL=https://slides.oneverse.top` on the **API** and redeploy it (until then the API refuses Oneverse Slides' calls and sign-ins), and on **Songverse**, whose sets then offer to make decks there. The Worker needs nothing new: it turns PDFs into slides already.
+Then:
+1. **DNS:** nothing new when the domain has a wildcard record (step 1); otherwise add `slides` there. Check `dig +short slides.oneverse.top`.
+2. **API:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy it, and the **Worker** with it (same image). Until then the API refuses Oneverse Slides' calls and sign-ins. The new migrations add the decks' tables and the features' settings.
+3. **Songverse:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy, so its sets link decks there.
+4. **Worker:** nothing else to set. It makes the slides: a PDF's pages drawn as pictures, a PowerPoint read into editable slides, its pictures converted with sharp (EMF and WMF pictures can't be, and are left out). Imports wait in the `decks` queue (Admin > Metadata > **Background jobs**) while no Worker runs.
+5. **Check,** signed in as a global admin: `https://slides.oneverse.top` opens **Decks**; **Import PowerPoint or PDF** with a small .pptx ends with "N slides made from …"; the deck goes in a set with **Add a deck**, and a screen shows it. Signed in as someone else, it says Oneverse Slides is coming.
+6. **Open it to everyone** when ready: Admin > Features > Oneverse Slides > **Everyone** > **Save configuration**. Nothing to redeploy.
+
+Decks' pictures and imported files are stored like songs' files (the storage set in Admin > Storage), counted against their owner's or team's storage, and in the backups.
 
 ### Site app
 
@@ -608,6 +622,7 @@ With auto-deploy on, Dokploy rebuilds an app only when a push changes a file mat
 | Songverse | `apps/web/**`, `packages/core/**`, `packages/ui/**`, `packages/app/**`, `packages/planning/**`, `packages/screen/**`, `packages/operator/**`, `packages/tsconfig/**`, `Dockerfile.songverse`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
 | Oneverse Plan | `apps/planiverse/**`, `packages/core/**`, `packages/ui/**`, `packages/app/**`, `packages/planning/**`, `packages/tsconfig/**`, `Dockerfile.planiverse`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
 | Screen | `apps/screen/**`, `packages/core/**`, `packages/ui/**`, `packages/app/**`, `packages/screen/**`, `packages/operator/**`, `packages/tsconfig/**`, `Dockerfile.screen`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
+| Oneverse Slides | `apps/slides/**`, `packages/core/**`, `packages/ui/**`, `packages/app/**`, `packages/screen/**`, `packages/tsconfig/**`, `Dockerfile.slides`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
 | Site | `apps/site/**`, `Dockerfile.site`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
 | Docs | `apps/docs/**`, `Dockerfile.docs`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/**` |
 

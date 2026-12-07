@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
-import { DEFAULT_TRANSFER_RETENTION_DAYS } from "@oneverse/core";
+import { DEFAULT_TRANSFER_RETENTION_DAYS, type FeatureSettingsSummary } from "@oneverse/core";
+import { prisma } from "@oneverse/db";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { GlobalAdminGuard } from "../common/guards/global-admin.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -15,6 +16,8 @@ import { SaveStorageConfigDto } from "./dto/save-storage-config.dto.js";
 import { SaveStorageLimitsDto, StorageLimitsResponseDto } from "./dto/storage-limits.dto.js";
 import { SaveSecuritySettingsDto } from "./dto/security-settings.dto.js";
 import { SaveCollaborationSettingsDto } from "./dto/collaboration-settings.dto.js";
+import { SaveFeatureSettingsDto } from "./dto/feature-settings.dto.js";
+import { clearFeatureSettings, getFeatureSettingsSummary, saveFeatureSettings } from "../features/features.js";
 import { SaveErrorReportingSettingsDto } from "./dto/error-reporting-settings.dto.js";
 import { clearErrorReportingSettings, getErrorReportingSummary, saveErrorReportingSettings } from "../error-reporting/error-reporting-settings.js";
 import { reportError } from "../error-reporting/error-reporter.js";
@@ -163,6 +166,26 @@ export class AdminController {
   @HttpCode(HttpStatus.NO_CONTENT)
   clearCollaborationSettings(): Promise<void> {
     return clearCollaborationSettings();
+  }
+
+  // --- features not ready for everyone (FEATURES in core): admins only, or everyone
+
+  @Get("features")
+  @ApiOkResponse({ description: "Each feature not ready for everyone: who has it (everyone or admins), and whether that comes from the database, FEATURES_FOR_EVERYONE or its default (admins)." })
+  getFeatureSettings(): Promise<FeatureSettingsSummary> {
+    return getFeatureSettingsSummary(prisma);
+  }
+
+  @Put("features")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  saveFeatureSettings(@Body() dto: SaveFeatureSettingsDto): Promise<void> {
+    return saveFeatureSettings(prisma, dto);
+  }
+
+  @Delete("features")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  clearFeatureSettings(): Promise<void> {
+    return clearFeatureSettings(prisma);
   }
 
   // --- error reporting (issue #469): where the API's, the Worker's and the web apps' errors go

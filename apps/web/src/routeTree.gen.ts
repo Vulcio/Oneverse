@@ -44,6 +44,7 @@ import { Route as ProtectedAdminBiblesRouteImport } from './routes/_protected/ad
 import { Route as ProtectedAdminCatalogsRouteImport } from './routes/_protected/admin/catalogs'
 import { Route as ProtectedAdminCollaborationRouteImport } from './routes/_protected/admin/collaboration'
 import { Route as ProtectedAdminErrorReportingRouteImport } from './routes/_protected/admin/error-reporting'
+import { Route as ProtectedAdminFeaturesRouteImport } from './routes/_protected/admin/features'
 import { Route as ProtectedAdminInstrumentsRouteImport } from './routes/_protected/admin/instruments'
 import { Route as ProtectedAdminMetadataRouteImport } from './routes/_protected/admin/metadata'
 import { Route as ProtectedAdminNotificationsRouteImport } from './routes/_protected/admin/notifications'
@@ -272,6 +273,11 @@ const ProtectedAdminErrorReportingRoute =
     path: '/error-reporting',
     getParentRoute: () => ProtectedAdminRoute,
   } as any)
+const ProtectedAdminFeaturesRoute = ProtectedAdminFeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => ProtectedAdminRoute,
+} as any)
 const ProtectedAdminInstrumentsRoute =
   ProtectedAdminInstrumentsRouteImport.update({
     id: '/instruments',
@@ -581,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/admin/catalogs': typeof ProtectedAdminCatalogsRoute
   '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
+  '/admin/features': typeof ProtectedAdminFeaturesRoute
   '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -665,6 +672,7 @@ export interface FileRoutesByTo {
   '/admin/catalogs': typeof ProtectedAdminCatalogsRoute
   '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
+  '/admin/features': typeof ProtectedAdminFeaturesRoute
   '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -753,6 +761,7 @@ export interface FileRoutesById {
   '/_protected/admin/catalogs': typeof ProtectedAdminCatalogsRoute
   '/_protected/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/_protected/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
+  '/_protected/admin/features': typeof ProtectedAdminFeaturesRoute
   '/_protected/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/_protected/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/_protected/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -841,6 +850,7 @@ export interface FileRouteTypes {
     | '/admin/catalogs'
     | '/admin/collaboration'
     | '/admin/error-reporting'
+    | '/admin/features'
     | '/admin/instruments'
     | '/admin/metadata'
     | '/admin/notifications'
@@ -925,6 +935,7 @@ export interface FileRouteTypes {
     | '/admin/catalogs'
     | '/admin/collaboration'
     | '/admin/error-reporting'
+    | '/admin/features'
     | '/admin/instruments'
     | '/admin/metadata'
     | '/admin/notifications'
@@ -1012,6 +1023,7 @@ export interface FileRouteTypes {
     | '/_protected/admin/catalogs'
     | '/_protected/admin/collaboration'
     | '/_protected/admin/error-reporting'
+    | '/_protected/admin/features'
     | '/_protected/admin/instruments'
     | '/_protected/admin/metadata'
     | '/_protected/admin/notifications'
@@ -1326,6 +1338,13 @@ declare module '@tanstack/react-router' {
       path: '/error-reporting'
       fullPath: '/admin/error-reporting'
       preLoaderRoute: typeof ProtectedAdminErrorReportingRouteImport
+      parentRoute: typeof ProtectedAdminRoute
+    }
+    '/_protected/admin/features': {
+      id: '/_protected/admin/features'
+      path: '/features'
+      fullPath: '/admin/features'
+      preLoaderRoute: typeof ProtectedAdminFeaturesRouteImport
       parentRoute: typeof ProtectedAdminRoute
     }
     '/_protected/admin/instruments': {
@@ -1689,6 +1708,7 @@ interface ProtectedAdminRouteChildren {
   ProtectedAdminCatalogsRoute: typeof ProtectedAdminCatalogsRoute
   ProtectedAdminCollaborationRoute: typeof ProtectedAdminCollaborationRoute
   ProtectedAdminErrorReportingRoute: typeof ProtectedAdminErrorReportingRoute
+  ProtectedAdminFeaturesRoute: typeof ProtectedAdminFeaturesRoute
   ProtectedAdminInstrumentsRoute: typeof ProtectedAdminInstrumentsRoute
   ProtectedAdminMetadataRoute: typeof ProtectedAdminMetadataRoute
   ProtectedAdminNotificationsRoute: typeof ProtectedAdminNotificationsRoute
@@ -1712,6 +1732,7 @@ const ProtectedAdminRouteChildren: ProtectedAdminRouteChildren = {
   ProtectedAdminCatalogsRoute: ProtectedAdminCatalogsRoute,
   ProtectedAdminCollaborationRoute: ProtectedAdminCollaborationRoute,
   ProtectedAdminErrorReportingRoute: ProtectedAdminErrorReportingRoute,
+  ProtectedAdminFeaturesRoute: ProtectedAdminFeaturesRoute,
   ProtectedAdminInstrumentsRoute: ProtectedAdminInstrumentsRoute,
   ProtectedAdminMetadataRoute: ProtectedAdminMetadataRoute,
   ProtectedAdminNotificationsRoute: ProtectedAdminNotificationsRoute,

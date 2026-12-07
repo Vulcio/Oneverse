@@ -1,5 +1,5 @@
 import { getRequest, setCookie } from "@tanstack/react-start/server";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeFromAcceptLanguage, type LocaleValue } from "@oneverse/core";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeFromAcceptLanguage, type FeatureKey, type LocaleValue } from "@oneverse/core";
 import { getApiUrl } from "./public-env";
 import { appOrigin, needsRefresh, oauthClient, readTokens, refreshTokens, refreshedSessionCookie, type OAuthClient } from "./oauth";
 
@@ -24,6 +24,8 @@ export interface AppSession {
   awaitingApproval?: boolean;
   /** Songverse isn't theirs (issue #622): it offers to turn it on. Left out: it is. */
   noSongverse?: boolean;
+  /** Features not ready for everyone that are open to them (Admin > Features); known in the apps that sign in through Oneverse. */
+  features?: FeatureKey[];
 }
 
 interface BetterAuthUser {
@@ -104,6 +106,7 @@ interface Me {
   theme?: string | null;
   awaitingApproval?: boolean;
   songverse?: { has: boolean };
+  features?: FeatureKey[];
 }
 
 /**
@@ -131,6 +134,7 @@ async function loadClientSession(): Promise<AppSession | null> {
     theme: asTheme(me.theme),
     ...(me.awaitingApproval ? { awaitingApproval: true } : {}),
     ...(me.songverse && !me.songverse.has ? { noSongverse: true } : {}),
+    features: me.features ?? [],
   };
 }
 

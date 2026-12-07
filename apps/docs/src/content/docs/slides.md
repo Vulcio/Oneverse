@@ -3,7 +3,7 @@ title: Oneverse Slides
 description: Decks of slides for the screens - made there, or imported from PowerPoint or PDF - shown in a set like a song.
 ---
 
-Oneverse Slides is where decks of slides are made for the [screens](/screens/): the notices, a sermon's points, a welcome loop. A deck goes in a [set](/sets/#decks-of-slides) like a song, and the screens show its slides as they were made, with the template's widgets over them. A server has it only if its admins deployed it.
+Oneverse Slides is where decks of slides are made for the [screens](/screens/): the notices, a sermon's points, a welcome loop. A deck goes in a [set](/sets/#decks-of-slides) like a song, and the screens show its slides as they were made, with the template's widgets over them. A server has it only if its admins deployed it, and while it's new, only its global admins see it until they open it to everyone in [Admin > Features](/admin/#features).
 
 ## Signing in
 

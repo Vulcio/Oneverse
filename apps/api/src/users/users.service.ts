@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { songverseAccess } from "../access/songverse-access.js";
+import { hasFeature, openFeatures } from "../features/features.js";
 import { ConfigService } from "@nestjs/config";
 import { ACCOUNT_THEMES, INSTRUMENTS, joinedName, nameParts, type AccountThemeValue, type AppLink, mergeDisplaySettings, orderInstruments, orderTechRoles, type SavedDisplaySettings } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
@@ -98,6 +99,8 @@ export class UsersService {
       db.roleAssignment.count({ where: { role: { canOperateScreens: true }, OR: [{ userId: user.id }, { team: { memberships: { some: { userId: user.id } } } }] } }),
     ]);
     const songverse = access.has;
+    // Not for everyone yet (Admin > Features): Oneverse Slides.
+    const slides = await hasFeature(db, user, "slides");
     const screen = songverse || operates > 0;
     // Songverse not theirs yet (issue #622): its tile offers to turn it on, the switcher leaves it out.
     const addresses: [AppLink["app"], string | null, boolean, boolean][] = [
@@ -105,8 +108,8 @@ export class UsersService {
       ["plan", planiverseUrl(), true, false],
       ["songverse", songverseUrl(), true, !songverse],
       ["screen", screenUrl(), screen, false],
-      // Oneverse Slides (issue #646): anyone makes decks of their own.
-      ["slides", slidesUrl(), true, false],
+      // Oneverse Slides (issue #646): anyone it's open to makes decks of their own.
+      ["slides", slidesUrl(), slides, false],
     ];
     return addresses.flatMap(([app, url, shown, turnOn]) => (url && shown ? [{ app, url, ...(turnOn && { turnOn: true }) }] : []));
   }
@@ -129,6 +132,8 @@ export class UsersService {
       roles: roles.map((role) => role.name),
       permissions: capabilities.permissions,
       songverse: await songverseAccess(this.prisma.client, { id: user.id, isGlobalAdmin: "isGlobalAdmin" in user && user.isGlobalAdmin === true }),
+      // Features not ready for everyone that are open to them (Admin > Features).
+      features: await openFeatures(this.prisma.client, { isGlobalAdmin: "isGlobalAdmin" in user && user.isGlobalAdmin === true }),
     };
   }
 

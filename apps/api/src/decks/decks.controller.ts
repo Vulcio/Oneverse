@@ -4,6 +4,7 @@ import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags }
 import { CreateDeckSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
+import { Feature } from "../common/guards/feature.guard.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { UPLOAD_OPTIONS } from "../common/uploads.js";
@@ -21,6 +22,8 @@ class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
 @ApiTags("decks")
 @ApiBearerAuth()
 @Controller("decks")
+// Not for everyone yet: Admin > Features opens Oneverse Slides.
+@Feature("slides")
 export class DecksController {
   constructor(private readonly decks: DecksService) {}
 

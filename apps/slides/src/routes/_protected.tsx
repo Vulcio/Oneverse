@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { useMemo } from "react";
-import { I18nextProvider } from "react-i18next";
+import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
 import { AppToaster } from "@oneverse/app/components/app-toaster";
@@ -30,8 +30,19 @@ function ProtectedLayout() {
   return (
     <I18nextProvider i18n={i18n}>
       <AppHeader session={session} />
-      <Outlet />
+      {/* Not for everyone yet (Admin > Features): who it isn't open to is told so. */}
+      {session.features?.includes("slides") ? <Outlet /> : <NotOpen />}
       <AppToaster />
     </I18nextProvider>
+  );
+}
+
+function NotOpen() {
+  const { t } = useTranslation();
+  return (
+    <main className="mx-auto flex max-w-xl flex-col gap-2 px-4 py-16 text-center" data-testid="slides-not-open">
+      <h1 className="text-2xl font-semibold">{t("slidesApp.notOpenTitle")}</h1>
+      <p className="text-muted-foreground">{t("slidesApp.notOpen")}</p>
+    </main>
   );
 }

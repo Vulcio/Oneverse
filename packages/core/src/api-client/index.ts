@@ -1,4 +1,5 @@
 import "../zod-config.js";
+import type { FeatureKey } from "../features/index.js";
 import { accountEndpoints } from "./endpoints/account.js";
 import { organizationsEndpoints } from "./endpoints/organizations.js";
 import { planningEndpoints } from "./endpoints/planning.js";
@@ -899,6 +900,8 @@ export interface UserProfile {
    * their own turned on (`personal`). Left out by an older API: they have it.
    */
   songverse?: { has: boolean; from: "everyone" | "admin" | "team" | "personal" | null; personal: boolean };
+  /** Features not ready for everyone that are open to them (Admin > Features): all of them for a global admin. */
+  features?: FeatureKey[];
   /** With a capo: chords as they sound, or the shapes a guitarist plays. */
   capoDisplayMode: CapoDisplayModeValue;
   /** Chord names in letters or solfège. */

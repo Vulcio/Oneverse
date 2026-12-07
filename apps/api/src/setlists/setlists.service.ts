@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
+import { hasFeature } from "../features/features.js";
 import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -806,6 +807,8 @@ export class SetlistsService {
   /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
   /** A deck put in a set (issue #646): one the person adding it can see. Everyone who opens the set then sees it. */
   private async assertDeckAddable(user: AuthenticatedUser, deckId: string): Promise<void> {
+    // Oneverse Slides isn't for everyone yet (Admin > Features).
+    if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
   }

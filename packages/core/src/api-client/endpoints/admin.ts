@@ -1,3 +1,4 @@
+import type { FeatureSettingsSummary, SaveFeatureSettingsRequest } from "../../features/index.js";
 import type { MetadataCapability, MetadataProviderKey } from "../../schemas/metadata.js";
 import type { CreateAnnouncementRequest, UpdateAnnouncementRequest } from "../../requests/announcements.js";
 import type { z } from "zod";
@@ -127,6 +128,10 @@ export function adminEndpoints({ request }: EndpointContext) {
     adminListTeams: () => request<AdminTeamSummary[]>("/admin/teams"),
     adminSetTeamRoles: (teamId: string, data: AssignRolesRequest) => request<void>(`/admin/teams/${teamId}/roles`, { method: "PUT", body: JSON.stringify(data) }),
     adminGetCollaborationSettings: () => request<CollaborationSettingsSummary>("/admin/collaboration"),
+    /** Features not ready for everyone: who has each (everyone or admins). */
+    adminGetFeatureSettings: () => request<FeatureSettingsSummary>("/admin/features"),
+    adminSaveFeatureSettings: (data: SaveFeatureSettingsRequest) => request<void>("/admin/features", { method: "PUT", body: JSON.stringify(data) }),
+    adminClearFeatureSettings: () => request<void>("/admin/features", { method: "DELETE" }),
     /** Admin > Plugins (issue #157). */
     adminGetPlugins: () => request<PluginsSummary>("/admin/plugins"),
     adminSetPluginEnabled: (id: string, enabled: boolean) => request<PluginsSummary>(`/admin/plugins/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ enabled }) }),

@@ -34,6 +34,7 @@
 "api/song-requests": 3,
 "api/song-request-library": 5,
 "api/songverse-access": 3,
+"api/features": 2,
 "web/organization-songbooks": 20,
 "web/song-requests": 20,
 "web/song-request-library": 30,

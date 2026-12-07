@@ -13,6 +13,7 @@ import {
   BadgeCheck,
   Guitar,
   Bug,
+  FlaskConical,
   Handshake,
   BookMarked,
   Puzzle,
@@ -279,6 +280,7 @@ function SectionPanel({
           { to: "/admin/notifications", label: t("nav.adminNotifications"), icon: <Bell /> },
           { to: "/admin/announcements", label: t("nav.adminAnnouncements"), icon: <Megaphone /> },
           { to: "/admin/collaboration", label: t("nav.adminCollaboration"), icon: <Handshake /> },
+          { to: "/admin/features", label: t("nav.adminFeatures"), icon: <FlaskConical /> },
           { to: "/admin/error-reporting", label: t("nav.adminErrorReporting"), icon: <Bug /> },
           { to: "/admin/storage", label: t("nav.adminStorage"), icon: <Database /> },
           { to: "/admin/server", label: t("nav.adminServer"), icon: <Server /> },
@@ -987,7 +989,7 @@ function PeoplePanel({ title }: { title: string }) {
   );
 }
 
-function LinksPanel({ title, pathname, links, footer }: { title: string; pathname: string; footer?: ReactNode; links: { to: "/review" | "/library" | "/admin/users" | "/admin/teams" | "/admin/roles" | "/admin/instruments" | "/admin/auth" | "/admin/security" | "/admin/notifications" | "/admin/announcements" | "/admin/collaboration" | "/admin/error-reporting" | "/admin/storage" | "/admin/server" | "/admin/backups" | "/admin/stem-separation" | "/admin/catalogs" | "/admin/metadata" | "/admin/bibles" | "/admin/plugins"; label: string; icon: ReactNode }[] }) {
+function LinksPanel({ title, pathname, links, footer }: { title: string; pathname: string; footer?: ReactNode; links: { to: "/review" | "/library" | "/admin/users" | "/admin/teams" | "/admin/roles" | "/admin/instruments" | "/admin/auth" | "/admin/security" | "/admin/notifications" | "/admin/announcements" | "/admin/collaboration" | "/admin/features" | "/admin/error-reporting" | "/admin/storage" | "/admin/server" | "/admin/backups" | "/admin/stem-separation" | "/admin/catalogs" | "/admin/metadata" | "/admin/bibles" | "/admin/plugins"; label: string; icon: ReactNode }[] }) {
   return (
     <>
       <PanelHeader title={title} />

@@ -3,7 +3,7 @@ title: Oneverse Slides
 description: Des présentations pour les écrans - faites là, ou importées d'un PowerPoint ou d'un PDF - affichées dans une liste comme un chant.
 ---
 
-Oneverse Slides est l'endroit où l'on fait des présentations pour les [écrans](/fr/screens/) : les annonces, les points d'une prédication, une boucle d'accueil. Une présentation va dans une [liste](/fr/sets/#présentations) comme un chant, et les écrans affichent ses diapositives telles qu'elles ont été faites, avec les widgets du modèle par-dessus. Un serveur l'a seulement si ses administrateurs l'ont déployée.
+Oneverse Slides est l'endroit où l'on fait des présentations pour les [écrans](/fr/screens/) : les annonces, les points d'une prédication, une boucle d'accueil. Une présentation va dans une [liste](/fr/sets/#présentations) comme un chant, et les écrans affichent ses diapositives telles qu'elles ont été faites, avec les widgets du modèle par-dessus. Un serveur l'a seulement si ses administrateurs l'ont déployée, et tant qu'elle est nouvelle, seuls ses administrateurs globaux la voient jusqu'à ce qu'ils l'ouvrent à tous dans [Admin > Fonctionnalités](/fr/admin/#fonctionnalités).
 
 ## Se connecter
 

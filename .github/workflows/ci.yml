@@ -236,6 +236,8 @@ jobs:
       SCREEN_URL: "http://localhost:3004"
       # Oneverse Slides (issue #646): where decks are made; the API trusts it.
       SLIDES_URL: "http://localhost:3005"
+      # Features not ready for everyone, open to the suites' people (api/features checks the switch itself).
+      FEATURES_FOR_EVERYONE: "slides"
       # Test-only values; nothing real is protected by them.
       BETTER_AUTH_SECRET: "e2e-only-secret-not-for-production-use"
       SETTINGS_ENCRYPTION_KEY: "e2e-only-settings-key-not-for-production-use"
