@@ -1,0 +1,163 @@
+// Decks of slides (Oneverse Slides, issue #646): a person's own, a team's or an organisation's, seen by
+// its members and changed by its admins; every save checked against the revision it was edited from and
+// kept in its history; pictures at signed addresses, counted in storage; a PDF made into slides by the
+// Worker, one per page with its words; a deck in a set shown to everyone who opens the set, and cut into
+// slides by Live's cues.
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+
+const admin = await user("Decks global admin");
+sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
+await call(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
+const lead = await user("Decks lead");
+const member = await user("Decks member");
+const stranger = await user("Decks stranger");
+const team = await api(lead, "POST", "/teams", { name: `Deck team ${stamp}` });
+const link = await api(lead, "POST", `/teams/${team.id}/invite-links`, { role: "MEMBER" });
+await api(member, "POST", `/teams/join/${link.token}`);
+const org = await api(lead, "POST", "/organizations", { name: `Deck church ${stamp}` });
+
+const upload = async (who, path, blob, filename) => {
+  const form = new FormData();
+  form.append("file", blob, filename);
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${who.bearer}` }, body: form });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : undefined };
+};
+const png = new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64")], { type: "image/png" });
+const textBox = (id, text, y) => ({ id, kind: "text", x: 100, y, w: 1720, h: 200, paragraphs: [{ runs: [{ text }] }] });
+
+// --- making them
+let r = await call(lead, "POST", "/decks", { name: `Announcements ${stamp}` });
+const mine = r.body;
+check("one's own deck: empty, 1920×1080, revision 0", r.status === 201 && mine.ownerScope === "USER" && mine.document.$schema === "deck-document/v1" && mine.document.slides.length === 0 && mine.document.size.width === 1920 && mine.document.revision === 0 && mine.canEdit, JSON.stringify(r.body));
+r = await call(member, "POST", "/decks", { name: "Not mine", teamId: team.id });
+check("only a team's admins make its decks", r.status === 403, String(r.status));
+r = await call(lead, "POST", "/decks", { name: `Youth night ${stamp}`, teamId: team.id });
+const teams = r.body;
+check("a team's deck, by its admin", r.status === 201 && teams.ownerScope === "TEAM" && teams.ownerName === team.name, JSON.stringify(r.body));
+r = await call(stranger, "POST", "/decks", { name: "Nope", organizationId: org.id });
+check("an organisation's deck is its admins' to make", r.status === 403, String(r.status));
+r = await call(lead, "POST", "/decks", { name: `Church ${stamp}`, organizationId: org.id });
+check("…as its admin", r.status === 201 && r.body.ownerScope === "ORGANIZATION", JSON.stringify(r.body));
+const orgDeck = r.body;
+r = await call(lead, "POST", "/decks", { name: "Both", teamId: team.id, organizationId: org.id });
+check("a team's or an organisation's, not both", r.status === 400, JSON.stringify(r.body));
+
+// --- saving
+const slide = { id: "sld_welcome", name: "Welcome", background: { color: "brand:primary" }, elements: [textBox("el_body", "Coffee after the service", 600), textBox("el_title", "Welcome", 100)], notes: "Smile" };
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { ...teams.document, slides: [slide] } });
+check("a slide saved: the revision goes up, defaults filled in", r.status === 200 && r.body.document.revision === 1 && r.body.document.slides[0].hidden === false && r.body.document.slides[0].elements[0].size === 48, JSON.stringify(r.body.document));
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { ...teams.document, slides: [] } });
+check("a save from an older revision is refused: someone saved since", r.status === 409 && r.body.code === "DECK_CHANGED", JSON.stringify(r.body));
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [slide, slide] } });
+check("a slide's id twice is refused", r.status === 400, JSON.stringify(r.body));
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [{ id: "sld_x", background: { color: "red" } }] } });
+check("…a colour that isn't one too", r.status === 400 && r.body.message.some((m) => m.includes("#rrggbb")), JSON.stringify(r.body));
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [{ id: "sld_x", background: { color: "#000000", file: "someone-elses", kind: "picture" } }] } });
+check("…and a file that isn't the deck's", r.status === 400, JSON.stringify(r.body));
+r = await call(member, "PATCH", `/decks/${teams.id}`, { name: "Mine now" });
+check("a member can't change the team's deck", r.status === 403, String(r.status));
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { name: `Youth night (Dec) ${stamp}` });
+check("its name changed on its own, the revision kept", r.status === 200 && r.body.name.startsWith("Youth night (Dec)") && r.body.document.revision === 1, JSON.stringify(r.body.name));
+
+// --- who sees them
+let seen = await api(member, "GET", "/decks");
+check("a member sees the team's decks, read-only, with the first slide for its card", seen.some((one) => one.id === teams.id && !one.canEdit && one.slides === 1 && one.firstSlide?.id === "sld_welcome") && !seen.some((one) => one.id === mine.id), JSON.stringify(seen.map((one) => [one.name, one.canEdit])));
+check("…and opens one", (await call(member, "GET", `/decks/${teams.id}`)).status === 200);
+check("someone else sees none of them", (await api(stranger, "GET", "/decks")).length === 0);
+check("…nor one by its id", (await call(stranger, "GET", `/decks/${teams.id}`)).status === 404);
+check("…nor an organisation's they're not in", (await call(stranger, "GET", `/decks/${orgDeck.id}`)).status === 404);
+seen = await api(lead, "GET", `/decks?teamId=${team.id}`);
+check("one owner's only", seen.length === 1 && seen[0].id === teams.id, JSON.stringify(seen.map((one) => one.name)));
+
+// --- files
+r = await upload(lead, `/decks/${teams.id}/files?kind=picture`, png, "photo.png");
+const photo = r.body;
+check("a picture added, its size read, at a signed address", r.status === 201 && photo.width === 1 && photo.height === 1 && photo.url.includes("signature="), JSON.stringify(r.body));
+check("…which serves it", (await fetch(photo.url)).status === 200);
+check("…and not without its signature", (await fetch(photo.url.replace(/signature=[^&]+/, "signature=x"))).status === 403);
+r = await upload(lead, `/decks/${teams.id}/files?kind=picture`, new Blob(["<svg/>"], { type: "image/svg+xml" }), "logo.svg");
+check("a file that isn't a picture is refused", r.status === 400, JSON.stringify(r.body));
+r = await upload(member, `/decks/${teams.id}/files?kind=picture`, png, "photo.png");
+check("…and a member's upload", r.status === 403, String(r.status));
+check("the team's deck's file counts in its storage pool, not its uploader's", (await api(lead, "GET", "/users/me/storage")).usedBytes === 0);
+const pictured = { ...slide, background: { color: "#000000", file: photo.id, kind: "picture", fit: "cover" } };
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [pictured, { id: "sld_hidden", hidden: true }] } });
+check("a slide showing it saved", r.status === 200 && r.body.document.revision === 2, JSON.stringify(r.body));
+r = await call(lead, "DELETE", `/decks/${teams.id}/files/${photo.id}`);
+check("a file a slide shows can't be removed", r.status === 409, JSON.stringify(r.body));
+
+// --- history
+const history = await api(member, "GET", `/decks/${teams.id}/history`);
+check("its saves, newest first", history.length === 2 && history[0].revision === 1 && history[1].revision === 0 && history[0].savedBy?.id === lead.id, JSON.stringify(history));
+r = await call(lead, "POST", `/decks/${teams.id}/history/${history[1].id}/restore`);
+check("an older save brought back as a new one", r.status === 201 && r.body.document.revision === 3 && r.body.document.slides.length === 0, JSON.stringify(r.body.document));
+r = await call(lead, "POST", `/decks/${teams.id}/history/${(await api(lead, "GET", `/decks/${teams.id}/history`))[0].id}/restore`);
+check("…and the one before it again", r.status === 201 && r.body.document.revision === 4 && r.body.document.slides.length === 2, JSON.stringify(r.body.document));
+
+// --- a PDF made into slides
+const pdf = await PDFDocument.create();
+const font = await pdf.embedFont(StandardFonts.Helvetica);
+for (const words of ["Christmas offering", "Food bank drive"]) {
+  const page = pdf.addPage([800, 450]);
+  page.drawText(words, { x: 50, y: 220, size: 36, font });
+}
+const pdfBytes = new Blob([await pdf.save()], { type: "application/pdf" });
+r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["not a pdf"], { type: "application/pdf" }), "fake.pdf");
+check("a file that isn't a PDF isn't made into slides", r.status === 400, JSON.stringify(r.body));
+r = await upload(lead, `/decks/${mine.id}/import`, pdfBytes, "Notices.pdf");
+check("a PDF taken, the deck says it's being made", r.status === 201 && ["waiting", "working"].includes(r.body.importing?.state), JSON.stringify(r.body));
+r = await upload(lead, `/decks/${mine.id}/import`, pdfBytes, "Notices.pdf");
+check("…one at a time", r.status === 409 || r.body?.importing === null, JSON.stringify(r.body));
+let imported = null;
+for (let tries = 0; tries < 120 && !imported; tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const deck = await api(lead, "GET", `/decks/${mine.id}`);
+  if (deck.importing?.state === "failed") imported = deck;
+  else if (!deck.importing && deck.document.slides.length > 0) imported = deck;
+}
+const slides = imported?.document.slides ?? [];
+check("each page a slide showing it whole, with its words and where it came from", slides.length === 2 && slides[0].background.kind === "picture" && slides[0].background.fit === "contain" && slides[0].words.includes("Christmas offering") && slides[1].source?.page === 2 && slides[1].source?.name === "Notices.pdf", JSON.stringify(imported));
+check("…the empty deck took the pages' shape", imported?.document.size.height === 1080, JSON.stringify(imported?.document.size));
+const pagePicture = imported?.files.find((file) => file.id === slides[0]?.background.file);
+check("…counted in its owner's storage", (await api(lead, "GET", "/users/me/storage")).usedBytes > 0);
+check("…its pictures drawn as JPEGs, served", pagePicture?.mimeType === "image/jpeg" && pagePicture.width === 1920 && (await fetch(pagePicture.url)).headers.get("content-type") === "image/jpeg", JSON.stringify(pagePicture));
+
+// --- in a set
+const set = await api(lead, "POST", "/setlists", { name: `Deck set ${stamp}`, teamId: team.id });
+r = await call(stranger, "POST", `/setlists/${set.id}/items`, { deckId: teams.id });
+check("someone who can't edit the set can't add to it", r.status === 403 || r.status === 404, String(r.status));
+const strangers = await api(stranger, "POST", "/decks", { name: "Private" });
+r = await call(lead, "POST", `/setlists/${set.id}/items`, { deckId: strangers.id });
+check("a deck one can't see can't be put in a set", r.status === 404, JSON.stringify(r.body));
+r = await call(lead, "POST", `/setlists/${set.id}/items`, { deckId: teams.id });
+const item = r.body?.items?.find((one) => one.kind === "DECK");
+check("a deck in a set: its name and how many slides", (r.status === 201 || r.status === 200) && item?.deck?.id === teams.id && item.deck.slides === 2, JSON.stringify(r.body));
+r = await call(lead, "POST", `/setlists/${set.id}/items`, { deckId: teams.id, text: { title: "x", body: "y" } });
+check("one thing per item", r.status === 400, JSON.stringify(r.body));
+const view = await api(member, "GET", `/setlists/${set.id}/items/${item.id}/song`);
+check("the set's member gets its document and its files' addresses", view.deck?.document.slides.length === 2 && view.deck.files.some((file) => file.id === photo.id && file.url.includes("signature=")) && view.song === null, JSON.stringify(view.deck));
+const copy = await api(member, "GET", `/setlists/${set.id}/offline`);
+check("…and in the set's copy kept offline", copy.songs.some((one) => one.deck?.id === teams.id), JSON.stringify(copy.songs.map((one) => one.item.kind)));
+
+// --- deleting
+r = await call(lead, "DELETE", `/teams/${team.id}`);
+check("a team with decks can't be deleted", r.status === 409 && /deck/.test(r.body.message), JSON.stringify(r.body));
+r = await call(member, "DELETE", `/decks/${teams.id}`);
+check("a member can't delete the team's deck", r.status === 403, String(r.status));
+r = await call(lead, "DELETE", `/decks/${teams.id}`);
+check("its admin can", r.status === 204, String(r.status));
+const after = await api(lead, "GET", `/setlists/${set.id}`);
+check("…and it leaves the sets it was in", !after.items.some((one) => one.kind === "DECK"), JSON.stringify(after.items));
+check("…its files' rows go too", sql(`select count(*) from "DeckFile" where "deckId"='${teams.id}'`) === "0");
+
+// --- an account deleted with what it owns: its decks and their files go too
+const leaver = await user("Decks leaver");
+const leavers = await api(leaver, "POST", "/decks", { name: "Leaving" });
+const leaverPicture = (await upload(leaver, `/decks/${leavers.id}/files?kind=picture`, new Blob([Buffer.concat([await png.arrayBuffer().then(Buffer.from), Buffer.from(String(stamp))])], { type: "image/png" }), "mine.png")).body;
+r = await call(admin, "POST", `/admin/users/${leaver.id}/delete`, { contentAction: "delete" });
+check("an account deleted with its content takes its decks", (r.status === 200 || r.status === 201) && sql(`select count(*) from "Deck" where id='${leavers.id}'`) === "0", JSON.stringify(r.body));
+check("…and the files only they had", (await fetch(leaverPicture.url)).status === 403);
+
+finish();

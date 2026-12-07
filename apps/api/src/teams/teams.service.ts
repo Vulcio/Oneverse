@@ -278,14 +278,16 @@ export class TeamsService {
    * blocks deletion until the admin has moved or removed that content.
    */
   async remove(teamId: string): Promise<void> {
-    const [songbookCount, songVersionCount, arrangementCount] = await Promise.all([
+    const [songbookCount, songVersionCount, arrangementCount, deckCount] = await Promise.all([
       this.prisma.client.songbook.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.songVersion.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.arrangement.count({ where: { ownerTeamId: teamId } }),
+      // Its decks of slides (issue #646).
+      this.prisma.client.deck.count({ where: { ownerTeamId: teamId } }),
     ]);
-    if (songbookCount > 0 || songVersionCount > 0 || arrangementCount > 0) {
+    if (songbookCount > 0 || songVersionCount > 0 || arrangementCount > 0 || deckCount > 0) {
       throw new ConflictException(
-        `This team still owns content (${songbookCount} songbook(s), ${songVersionCount} song(s), ${arrangementCount} arrangement(s)) - move or delete it first.`,
+        `This team still owns content (${songbookCount} songbook(s), ${songVersionCount} song(s), ${arrangementCount} arrangement(s), ${deckCount} deck(s)) - move or delete it first.`,
       );
     }
     // Its songs in the bin (issue #340) go for good with it.

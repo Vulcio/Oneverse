@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -27,6 +27,7 @@ import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
 import { SongRequestLibraryService } from "./song-request-library.service.js";
+import { DECK_FILE_SELECT, DECK_SHOWN_KINDS, presentDeckFiles } from "../decks/deck-files.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +64,8 @@ const ITEM_INCLUDE = {
   requestedBy: { select: { id: true, displayName: true } },
   arrangement: { select: { id: true, name: true, documentJson: true, setlistItemId: true } },
   setArrangement: { select: { id: true, name: true } },
+  // A deck of slides (issue #646): anyone who can open the set sees it, as it plays.
+  deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } } } },
 } as const;
 
 /**
@@ -295,7 +298,7 @@ export class SetlistsService {
       // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
       songRequests: access.canEdit ? { limit: await this.songRequests.limitOf(set), count: set.songRequestCount } : null,
       items: set.items.map((item) => {
-        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item) };
+        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? { id: item.deck.id, name: item.deck.name, slides: readDeckDocument(item.deck.document).slides.length } : null };
         const song = item.songVersion;
         const shown = readable.has(item.id) || inViewersLibrary(song);
         const sharedPersonalSong = !!set.ownerTeamId && song.ownerScope === "USER" && !!song.ownerUserId;
@@ -436,6 +439,7 @@ export class SetlistsService {
     if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
     const passage = dto.passage ? await this.passageRef(dto.passage) : null;
+    if (dto.deckId) await this.assertDeckAddable(user, dto.deckId);
     const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
       if (!passage) throw new BadRequestException("Only a passage item has a screen template");
@@ -454,6 +458,11 @@ export class SetlistsService {
       // A Bible passage (issue #301): its Bible and reference, as that Bible names the book.
       if (passage) {
         await tx.setlistItem.create({ data: { setlistId, kind: "PASSAGE", passage, position, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
+        return;
+      }
+      // A deck of slides (issue #646): shown as it is when the set plays.
+      if (dto.deckId) {
+        await tx.setlistItem.create({ data: { setlistId, kind: "DECK", deckId: dto.deckId, position } });
         return;
       }
       // Slides of text (issue #305): nothing of a song's.
@@ -673,7 +682,7 @@ export class SetlistsService {
         ? readable.has(next.id) || inViewersLibrary(next.songVersion)
           ? next.songVersion.title
           : null
-        : (readItemText(next.text)?.title ?? readItemPassage(next.passage)?.reference ?? null);
+        : (readItemText(next.text)?.title ?? readItemPassage(next.passage)?.reference ?? next.deck?.name ?? null);
 
     return {
       set: { ...summarize(set), itemCount: set.items.length, canEdit: access.canEdit, isGuest: access.isGuest },
@@ -682,6 +691,8 @@ export class SetlistsService {
       text: song ? null : readItemText(item.text),
       // A passage's (issue #301), with its verses as `passages` may have them.
       passage: item.kind === "PASSAGE" ? await this.itemPassage(item, passages, held) : null,
+      // A deck's (issue #646): its document, and its files' addresses for the screens.
+      deck: item.deck ? { id: item.deck.id, name: item.deck.name, document: readDeckDocument(item.deck.document), files: presentDeckFiles(item.deck.files) } : null,
       // What happens after it (issue #199), with the key and tempo it goes from and to.
       transition: item.transition
         ? this.transitionView({ ...item, songVersion: song }, next && hasSong(next) && (readable.has(next.id) || inViewersLibrary(next.songVersion)) ? next : null, shown)
@@ -793,6 +804,12 @@ export class SetlistsService {
   }
 
   /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
+  /** A deck put in a set (issue #646): one the person adding it can see. Everyone who opens the set then sees it. */
+  private async assertDeckAddable(user: AuthenticatedUser, deckId: string): Promise<void> {
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
+  }
+
   private async itemPassage(item: { passage: unknown; screenTemplate: unknown }, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemPassage | null> {
     const passage = await this.bibles.itemPassage(item.passage, use, held);
     return passage && { ...passage, template: await this.itemTemplate(item.screenTemplate) };
@@ -905,7 +922,7 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,

@@ -115,6 +115,7 @@ export const AddSetlistItemSchema = z
     text: optional(SetlistItemTextSchema).describe("Slides of text (an item of kind TEXT, issue #305); give this, songVersionId or passage"),
     passage: optional(SetlistItemPassageSchema).describe("A Bible passage (an item of kind PASSAGE, issue #301); give this, songVersionId or text"),
     request: optional(SetlistItemRequestSchema).describe("A song asked for (an item of kind REQUEST, issue #621), its music leaders told; the set's organisation may limit them"),
+    deckId: optional(z.string().min(1).max(40)).describe("A deck of slides (an item of kind DECK, issue #646) you can see"),
     transposeSteps: optional(transposeSteps).describe("Semitones relative to the song's own key"),
     afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199); at the end when left out"),
     screenTemplate: optional(SetlistItemScreenTemplateSchema).describe("A passage's screen template (issue #310); the screen's own when left out"),
@@ -122,7 +123,7 @@ export const AddSetlistItemSchema = z
       "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED",
     ),
   })
-  .refine((item) => [item.songVersionId, item.text, item.passage, item.request].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage or request");
+  .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request or deckId");
 
 /** A set item's own timer (issue #269): started on the screens' stage when Live comes to it. */
 export const SetlistItemTimerSchema = z.strictObject({

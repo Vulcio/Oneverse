@@ -71,6 +71,9 @@ export class UserDeletionService {
       // A songbook they'd shared with the new owner is now theirs (issue #211).
       await tx.songbookShare.deleteMany({ where: { userId: toUserId, songbook: byOwner } });
       await tx.songbook.updateMany({ where: byOwner, data: toOwner });
+      // Their decks of slides (issue #646), and the files they added to anyone's.
+      await tx.deck.updateMany({ where: byOwner, data: toOwner });
+      await tx.deckFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
       await tx.tag.updateMany({ where: byOwner, data: toOwner });
       await tx.setlist.updateMany({ where: byOwner, data: toOwner });
       // Their songs shared into team sets stay shared, now by the new owner.
@@ -167,6 +170,9 @@ export class UserDeletionService {
     // Their songbooks' pictures go with them (issue #161).
     const songbookPictures = await tx.songbook.findMany({ where: { ownerUserId: userId, avatarStorageKey: { not: null } }, select: { avatarStorageKey: true } });
     await tx.songbook.deleteMany({ where: { ownerUserId: userId } });
+    // Their decks of slides (issue #646) and their files (revisions cascade; a set's item showing one goes with it).
+    const deckFiles = await tx.deckFile.findMany({ where: { deck: { ownerUserId: userId } }, select: { storageKey: true } });
+    await tx.deck.deleteMany({ where: { ownerUserId: userId } });
     await tx.tag.deleteMany({ where: { ownerUserId: userId } });
     await tx.setlist.deleteMany({ where: { ownerUserId: userId } });
 
@@ -175,6 +181,7 @@ export class UserDeletionService {
       // Their songs' images (issue #85).
       ...versions.flatMap((version) => (version.imageStorageKey ? [version.imageStorageKey] : [])),
       ...songbookPictures.flatMap((songbook) => (songbook.avatarStorageKey ? [songbook.avatarStorageKey] : [])),
+      ...deckFiles.map((file) => file.storageKey),
     ];
   }
 

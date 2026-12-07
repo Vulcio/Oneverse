@@ -352,6 +352,10 @@ model User {
   // The people they invited to sign up (issue #198).
   signupInvitations         SignupInvitation[]
   ownedSongbooks            Songbook[]               @relation("SongbookOwnerUser")
+  // Their decks of slides (issue #646), what they changed in them and the files they added.
+  ownedDecks                Deck[]                   @relation("DeckOwnerUser")
+  deckRevisions             DeckRevision[]
+  deckFiles                 DeckFile[]
   songbookShares            SongbookShare[]          @relation("SongbookShareUser")
   songbooksShared           SongbookShare[]          @relation("SongbookShareBy")
   uploadedAttachments       Attachment[]             @relation("AttachmentUploader")
@@ -713,6 +717,8 @@ model Team {
   accessGrants         AccessGrant[]
   ownedTags            Tag[]
   ownedSongbooks       Songbook[]             @relation("SongbookOwnerTeam")
+  // Its decks of slides (issue #646).
+  ownedDecks           Deck[]                 @relation("DeckOwnerTeam")
   songbookShares       SongbookShare[]        @relation("SongbookShareTeam")
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks      SongbookEditorTeam[]   @relation("SongbookEditorTeams")
@@ -876,6 +882,8 @@ model Organization {
   songGrants      AccessGrant[]
   // Its songbooks and their songs (issue #620), and songbooks shared with it.
   ownedSongbooks  Songbook[]               @relation("SongbookOwnerOrganization")
+  // Its decks of slides (issue #646).
+  ownedDecks      Deck[]                   @relation("DeckOwnerOrganization")
   ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
   songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
   // Archives of its teams' songs, songbooks and sets (issue #351).
@@ -2261,6 +2269,8 @@ model SetlistItem {
   requestedByUserId String?
   /// Its request in Library > Requests (issue #644), where it's fulfilled too.
   songRequestId     String?
+  /// A deck's (issue #646): the deck shown, its slides as they are when the set plays. Null for any other kind.
+  deckId            String?
   arrangementId     String?
   position          Int // Sort order (0-based)
   createdAt         DateTime        @default(now())
@@ -2296,8 +2306,10 @@ model SetlistItem {
   sharedBy       User?        @relation("SetlistItemSharedBy", fields: [sharedByUserId], references: [id], onDelete: SetNull)
   requestedBy    User?        @relation("SetlistItemRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
   songRequest    SongRequest? @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
+  deck           Deck?        @relation(fields: [deckId], references: [id], onDelete: Cascade)
 
   @@index([setlistId, position])
+  @@index([deckId])
 }
 
 // ============================================================
@@ -3994,6 +4006,8 @@ enum SetlistItemKind {
   PASSAGE
   // A song asked for by someone planning the set (issue #621).
   REQUEST
+  // A deck of slides (Oneverse Slides, issue #646).
+  DECK
 }
 
 enum SetTransition {
@@ -4603,4 +4617,80 @@ enum SongRequestDeclineReason {
   NOT_SUITABLE
   ALREADY_HAVE
   OTHER
+}
+
+// ============================================================
+// SLIDES (Oneverse Slides, issue #646)
+// ============================================================
+
+/// A deck of slides (issue #646): a deck-document/v1 (`readDeckDocument` in
+/// @oneverse/core) - its slides, their backgrounds and elements, notes. A
+/// person's, a team's or an organisation's (OwnershipScope, never GLOBAL),
+/// read and changed as songbooks are (AccessPolicyService); put in sets as a
+/// DECK item and drawn by every screen from the same document.
+model Deck {
+  id                  String         @id @default(cuid())
+  name                String
+  document            Json
+  ownerScope          OwnershipScope @default(USER)
+  ownerUserId         String?
+  ownerTeamId         String?
+  ownerOrganizationId String?
+  /// A file being made into slides (a PDF's pages): {fileId, name, state: "waiting" | "working" | "failed", done, pages, error?}; null when none.
+  importing           Json?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  ownerUser         User?          @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?          @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?  @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  files             DeckFile[]
+  revisions         DeckRevision[]
+  setlistItems      SetlistItem[]
+
+  @@index([ownerUserId])
+  @@index([ownerTeamId])
+  @@index([ownerOrganizationId])
+}
+
+/// A deck as it was before a save (issue #646), as a song's history keeps
+/// (SongVersionRevision): the newest ones are kept, the oldest dropped.
+model DeckRevision {
+  id        String   @id @default(cuid())
+  deckId    String
+  revision  Int
+  name      String
+  document  Json
+  userId    String?
+  createdAt DateTime @default(now())
+
+  deck Deck  @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([deckId, revision])
+}
+
+/// A deck's own file (issue #646): a picture or a video its slides show, or
+/// the PDF they were made from ("source"). Content-addressed in storage like
+/// every upload; the document refers to it by id. Counts against the deck's
+/// team's pool, else its uploader's.
+model DeckFile {
+  id               String   @id @default(cuid())
+  deckId           String
+  kind             String
+  storageKey       String
+  mimeType         String
+  filename         String
+  sizeBytes        Int
+  width            Int?
+  height           Int?
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  deck       Deck  @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  uploadedBy User? @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([deckId])
+  @@index([storageKey])
+  @@index([uploadedByUserId])
 }

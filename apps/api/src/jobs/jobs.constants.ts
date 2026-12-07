@@ -33,6 +33,8 @@ export const WAVEFORMS_QUEUE = "waveforms";
 export const REGISTRATIONS_QUEUE = "registrations";
 /** PDFs and pictures of charts read for a device that couldn't (issue #124): their text, or OCR. */
 export const CHART_READING_QUEUE = "chart-reading";
+/** PDFs made into decks' slides (Oneverse Slides, issue #646). */
+export const DECKS_QUEUE = "decks";
 
 /**
  * A short hash of this process's SETTINGS_ENCRYPTION_KEY, or null without

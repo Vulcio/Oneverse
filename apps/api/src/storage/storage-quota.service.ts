@@ -63,11 +63,15 @@ export class StorageQuotaService {
       where: { uploadedByUserId: { not: null }, songVersion: { ownerTeamId: null } },
       _sum: { sizeBytes: true, originalSizeBytes: true },
     });
+    // Files they added to decks that aren't a team's (issue #646).
+    const decks = await this.prisma.client.deckFile.groupBy({ by: ["uploadedByUserId"], where: { uploadedByUserId: { not: null }, deck: { ownerTeamId: null } }, _sum: { sizeBytes: true } });
     // A lossless original kept beside its Opus copy (issue #182) counts too.
-    return new Map(rows.map((row) => [row.uploadedByUserId as string, (row._sum.sizeBytes ?? 0) + (row._sum.originalSizeBytes ?? 0)]));
+    const used = new Map(rows.map((row) => [row.uploadedByUserId as string, (row._sum.sizeBytes ?? 0) + (row._sum.originalSizeBytes ?? 0)]));
+    for (const row of decks) used.set(row.uploadedByUserId as string, (used.get(row.uploadedByUserId as string) ?? 0) + (row._sum.sizeBytes ?? 0));
+    return used;
   }
 
-  /** What each team's pool holds: everything on its songs, and its brands' files (issue #279). */
+  /** What each team's pool holds: everything on its songs, its brands' files (issue #279) and its decks' (#646). */
   async usedBytesByTeam(): Promise<Map<string, number>> {
     const rows = await this.prisma.client.$queryRaw<{ teamId: string; bytes: bigint | null }[]>`
       SELECT "teamId", SUM(bytes) AS bytes FROM (
@@ -78,6 +82,10 @@ export class StorageQuotaService {
         SELECT b."ownerTeamId" AS "teamId", ba."sizeBytes" AS bytes
         FROM "BrandAsset" ba JOIN "Brand" b ON b.id = ba."brandId"
         WHERE b."ownerTeamId" IS NOT NULL
+        UNION ALL
+        SELECT d."ownerTeamId" AS "teamId", df."sizeBytes" AS bytes
+        FROM "DeckFile" df JOIN "Deck" d ON d.id = df."deckId"
+        WHERE d."ownerTeamId" IS NOT NULL
       ) used
       GROUP BY "teamId"`;
     return new Map(rows.map((row) => [row.teamId, Number(row.bytes ?? 0)]));
@@ -97,18 +105,20 @@ export class StorageQuotaService {
   }
 
   async getUsage(userId: string): Promise<StorageUsage> {
-    const [user, aggregate] = await Promise.all([
+    const [user, aggregate, decks] = await Promise.all([
       this.prisma.client.user.findUniqueOrThrow({ where: { id: userId }, select: { isGlobalAdmin: true } }),
       this.prisma.client.attachment.aggregate({
         where: { uploadedByUserId: userId, songVersion: { ownerTeamId: null } },
         _sum: { sizeBytes: true, originalSizeBytes: true },
       }),
+      // What they added to decks that aren't a team's (issue #646).
+      this.prisma.client.deckFile.aggregate({ where: { uploadedByUserId: userId, deck: { ownerTeamId: null } }, _sum: { sizeBytes: true } }),
     ]);
-    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0), limitBytes: await this.userLimitBytes(userId, user.isGlobalAdmin) };
+    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0) + (decks._sum.sizeBytes ?? 0), limitBytes: await this.userLimitBytes(userId, user.isGlobalAdmin) };
   }
 
   async getTeamUsage(teamId: string): Promise<StorageUsage> {
-    const [aggregate, brands] = await Promise.all([
+    const [aggregate, brands, decks] = await Promise.all([
       this.prisma.client.attachment.aggregate({
         // Not what's in its organisation's own bucket (issue #206): that's theirs to pay for.
         where: { songVersion: { ownerTeamId: teamId }, storedInOrganizationId: null },
@@ -116,8 +126,10 @@ export class StorageQuotaService {
       }),
       // Its brands' logos, backgrounds and fonts (issue #279).
       this.prisma.client.brandAsset.aggregate({ where: { brand: { ownerTeamId: teamId } }, _sum: { sizeBytes: true } }),
+      // Its decks' files (issue #646).
+      this.prisma.client.deckFile.aggregate({ where: { deck: { ownerTeamId: teamId } }, _sum: { sizeBytes: true } }),
     ]);
-    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0) + (brands._sum.sizeBytes ?? 0), limitBytes: await this.teamLimitBytes(teamId) };
+    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0) + (brands._sum.sizeBytes ?? 0) + (decks._sum.sizeBytes ?? 0), limitBytes: await this.teamLimitBytes(teamId) };
   }
 
   /**

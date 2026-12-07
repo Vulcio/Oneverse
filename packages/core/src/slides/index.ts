@@ -239,3 +239,77 @@ export function deckFileIds(document: Pick<DeckDocument, "slides">): string[] {
   }
   return [...ids];
 }
+
+/** A deck's file as clients get it (issue #646): its address signed for a day or two. */
+export interface DeckFileView {
+  id: string;
+  kind: "picture" | "video" | "source";
+  mimeType: string;
+  filename: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  url: string;
+}
+
+/** A file being made into slides (`Deck.importing`): how far it got, or why it failed. */
+export interface DeckImporting {
+  fileId: string;
+  name: string;
+  state: "waiting" | "working" | "failed";
+  done: number;
+  pages: number;
+  error?: string;
+}
+
+interface DeckOwner {
+  ownerScope: "USER" | "TEAM" | "ORGANIZATION";
+  ownerUserId: string | null;
+  ownerTeamId: string | null;
+  ownerOrganizationId: string | null;
+  /** Its team's or organisation's name; null for one's own. */
+  ownerName: string | null;
+}
+
+/** A deck in a list: its first slide shown (and the files that slide shows) for its card. */
+export interface DeckSummary extends DeckOwner {
+  id: string;
+  name: string;
+  size: DeckDocument["size"];
+  slides: number;
+  firstSlide: DeckSlide | null;
+  firstSlideFiles: DeckFileView[];
+  importing: DeckImporting | null;
+  canEdit: boolean;
+  updatedAt: string;
+}
+
+/** A deck opened: its document and files. */
+export interface DeckDetail extends DeckOwner {
+  id: string;
+  name: string;
+  document: DeckDocument;
+  files: DeckFileView[];
+  importing: DeckImporting | null;
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A save in a deck's history. */
+export interface DeckSave {
+  id: string;
+  revision: number;
+  name: string;
+  slides: number;
+  savedAt: string;
+  savedBy: { id: string; displayName: string } | null;
+}
+
+/** A deck in a set (issue #646): what every screen shows, its files with their addresses. */
+export interface SetItemDeck {
+  id: string;
+  name: string;
+  document: DeckDocument;
+  files: DeckFileView[];
+}

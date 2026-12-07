@@ -8,6 +8,7 @@ import { adminEndpoints } from "./endpoints/admin.js";
 import { setsEndpoints } from "./endpoints/sets.js";
 import { screensEndpoints } from "./endpoints/screens.js";
 import { songRequestsEndpoints } from "./endpoints/song-requests.js";
+import { decksEndpoints } from "./endpoints/decks.js";
 import type { EndpointContext } from "./endpoints/context.js";
 import type {
   CapoDisplayModeValue,
@@ -61,6 +62,7 @@ import type { RecordingAnalysis } from "../recording/analysis-check.js";
 import type { BrandAssetKind, BrandContent } from "../brands/index.js";
 import type { z } from "zod";
 import type { SetItemPassage } from "../screens/index.js";
+import type { SetItemDeck } from "../slides/index.js";
 import type { BibleSourceFormat } from "../scriptures/bible.js";
 import type { PassageChapter } from "../scriptures/references.js";
 import type { OrganizationKind, OrganizationSize, OrganizationMode } from "../requests/organizations.js";
@@ -373,6 +375,8 @@ export interface SetlistItem {
   passage?: SetItemPassage | null;
   /** A song asked for (issue #621): what, and who asked; null or left out for any other kind. */
   request?: SetlistItemRequestView | null;
+  /** A deck of slides (issue #646): its name and how many slides; null or left out for any other kind. */
+  deck?: { id: string; name: string; slides: number } | null;
   position: number;
   /** Semitones relative to the song's own key. */
   transposeSteps: number;
@@ -458,6 +462,8 @@ export interface SetlistSongView {
   text?: SetlistItemText | null;
   /** A passage item's Bible, reference and verses (issue #301); null or left out for any other kind. */
   passage?: SetItemPassage | null;
+  /** A deck item's deck (issue #646): its document and files; null or left out for any other kind. */
+  deck?: SetItemDeck | null;
   /** What happens after it (issue #199), with the keys and tempos either side as played; null: nothing said. */
   transition?: SetTransitionView | null;
   song:
@@ -3768,6 +3774,7 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
     ...setsEndpoints(endpoints),
     ...screensEndpoints(endpoints),
     ...songRequestsEndpoints(endpoints),
+    ...decksEndpoints(endpoints),
   };
 }
 

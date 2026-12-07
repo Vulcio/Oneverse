@@ -1,0 +1,321 @@
+import { InjectQueue } from "@nestjs/bullmq";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import type { Prisma } from "@oneverse/db";
+import type { Queue } from "bullmq";
+import type { Request, Response } from "express";
+import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { sendFile } from "../files/send-file.js";
+import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { StorageService } from "../storage/storage.service.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, isValidDeckFileSignature, presentDeckFiles } from "./deck-files.js";
+import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+
+const DECK_SELECT = {
+  id: true,
+  name: true,
+  document: true,
+  ownerScope: true,
+  ownerUserId: true,
+  ownerTeamId: true,
+  ownerOrganizationId: true,
+  importing: true,
+  createdAt: true,
+  updatedAt: true,
+  ownerTeam: { select: { name: true } },
+  ownerOrganization: { select: { name: true } },
+  files: { select: DECK_FILE_SELECT, orderBy: { createdAt: "asc" } },
+} as const satisfies Prisma.DeckSelect;
+type DeckRow = Prisma.DeckGetPayload<{ select: typeof DECK_SELECT }>;
+
+const SUMMARY_SELECT = {
+  id: true,
+  name: true,
+  document: true,
+  ownerScope: true,
+  ownerUserId: true,
+  ownerTeamId: true,
+  ownerOrganizationId: true,
+  importing: true,
+  updatedAt: true,
+  ownerTeam: { select: { name: true } },
+  ownerOrganization: { select: { name: true } },
+  files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } },
+} as const satisfies Prisma.DeckSelect;
+type DeckSummaryRow = Prisma.DeckGetPayload<{ select: typeof SUMMARY_SELECT }>;
+
+const isPdf = (file: { buffer: Buffer }) => file.buffer.subarray(0, 5).toString("latin1") === "%PDF-";
+
+/**
+ * Decks of slides (Oneverse Slides, issue #646): made, changed and kept in
+ * their history here, their pictures and videos stored with them, and a PDF
+ * made into slides by the Worker (DecksProcessor). Who sees and changes one
+ * is AccessPolicyService's (decksVisibleTo, canSeeDeck, canEdit).
+ */
+@Injectable()
+export class DecksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessPolicyService,
+    private readonly storage: StorageService,
+    private readonly quota: StorageQuotaService,
+    @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
+  ) {}
+
+  /** The decks they see, newest change first: their own, their teams' and their organisations' (or only one owner's). */
+  async list(user: AuthenticatedUser, query: DecksQuery) {
+    const visible = await this.access.decksVisibleTo(user);
+    const only: Prisma.DeckWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
+    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
+    const canEdit = await this.access.editChecker(user);
+    return decks.map((deck) => summary(deck, canEdit(deck)));
+  }
+
+  async get(user: AuthenticatedUser, deckId: string) {
+    const deck = await this.visible(user, deckId);
+    return present(deck, await this.access.canEdit(user, deck));
+  }
+
+  async create(user: AuthenticatedUser, data: CreateDeckRequest) {
+    const owner = await this.ownerFor(user, data);
+    const document = data.document ? checked({ ...(data.document as DeckDocument), revision: 0 }) : emptyDeckDocument();
+    if (data.document && deckFileIds(document).length > 0) throw new BadRequestException(["document refers to files: add them to the deck once it's made"]);
+    const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner }, select: DECK_SELECT });
+    return present(deck, true);
+  }
+
+  /**
+   * Its name, or its slides: a document edited from an older revision than
+   * the one saved is refused (DECK_CHANGED), so two people editing at once
+   * don't undo each other's work; the one saved before is kept in its history.
+   */
+  async update(user: AuthenticatedUser, deckId: string, data: UpdateDeckRequest) {
+    await this.changeable(user, deckId);
+    if (data.document) {
+      // Parsed by the request's schema already: only what it can't say is checked here.
+      const document = checked(data.document as DeckDocument);
+      await this.assertOwnFiles(deckId, document);
+      await this.prisma.client.$transaction(async (tx) => {
+        const saved = await saveDeckDocument(tx, deckId, document, user.id, { name: data.name ?? undefined });
+        if (!saved) throw new ConflictException({ code: "DECK_CHANGED", message: "Someone saved this deck since you opened it: open it again to see their changes" });
+      });
+    } else if (data.name) {
+      await this.prisma.client.deck.update({ where: { id: deckId }, data: { name: data.name } });
+    }
+    return this.get(user, deckId);
+  }
+
+  async remove(user: AuthenticatedUser, deckId: string): Promise<void> {
+    await this.changeable(user, deckId);
+    const files = await this.prisma.client.deckFile.findMany({ where: { deckId }, select: { storageKey: true } });
+    // Its history and files cascade, and the sets' items showing it.
+    await this.prisma.client.deck.delete({ where: { id: deckId } });
+    await this.storage.deleteUnreferenced(files.map((file) => file.storageKey));
+  }
+
+  /** Its saves, newest first: when, by whom, how many slides. */
+  async history(user: AuthenticatedUser, deckId: string) {
+    await this.visible(user, deckId);
+    const revisions = await this.prisma.client.deckRevision.findMany({
+      where: { deckId },
+      select: { id: true, revision: true, name: true, document: true, createdAt: true, user: { select: { id: true, displayName: true } } },
+      orderBy: { revision: "desc" },
+    });
+    return revisions.map((revision) => ({
+      id: revision.id,
+      revision: revision.revision,
+      name: revision.name,
+      slides: readDeckDocument(revision.document).slides.length,
+      savedAt: revision.createdAt.toISOString(),
+      savedBy: revision.user ? { id: revision.user.id, displayName: revision.user.displayName } : null,
+    }));
+  }
+
+  /** A save from its history brought back, as a new save (the current one kept in the history too). Files since removed are left out. */
+  async restore(user: AuthenticatedUser, deckId: string, revisionId: string) {
+    const deck = await this.changeable(user, deckId);
+    const revision = await this.prisma.client.deckRevision.findFirst({ where: { id: revisionId, deckId }, select: { name: true, document: true } });
+    if (!revision) throw new NotFoundException("This save isn't in the deck's history");
+    const files = new Set((await this.prisma.client.deckFile.findMany({ where: { deckId }, select: { id: true } })).map((file) => file.id));
+    const current = readDeckDocument(deck.document);
+    const old = withoutMissingFiles(readDeckDocument(revision.document), files);
+    await this.prisma.client.$transaction((tx) => saveDeckDocument(tx, deckId, { ...old, revision: current.revision }, user.id, { name: revision.name }));
+    return this.get(user, deckId);
+  }
+
+  /** A picture or a video for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
+  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video", file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+    const deck = await this.changeable(user, deckId);
+    const type = deckFileType(kind, file.mimetype);
+    if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : "A video is an MP4 or WebM file");
+    if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
+    await this.assertCanStore(user, deck, file.size);
+    const size = kind === "picture" ? await pictureSize(file.buffer) : null;
+    const stored = await this.storage.put(file.buffer, type.mimeType);
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return presentDeckFiles([created])[0]!;
+  }
+
+  /** Refused while a slide shows it: take it off the slides first. */
+  async removeFile(user: AuthenticatedUser, deckId: string, fileId: string): Promise<void> {
+    const deck = await this.changeable(user, deckId);
+    const file = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true } });
+    if (!file) throw new NotFoundException("File not found");
+    if (deckFileIds(readDeckDocument(deck.document)).includes(fileId)) throw new ConflictException("A slide still shows this file: take it off the slide first");
+    await this.prisma.client.deckFile.delete({ where: { id: fileId } });
+    await this.storage.deleteUnreferenced([file.storageKey]);
+  }
+
+  async sendFile(fileId: string, expires: string | undefined, signature: string | undefined, req: Request, res: Response): Promise<void> {
+    const file = await this.prisma.client.deckFile.findUnique({ where: { id: fileId }, select: { storageKey: true, mimeType: true, filename: true, sizeBytes: true } });
+    if (!file || !isValidDeckFileSignature(fileId, file.storageKey, expires, signature)) throw new ForbiddenException("This address has expired");
+    await sendFile(this.storage, file, req, res, "inline");
+  }
+
+  /**
+   * A PDF made into slides (issue #646), one picture per page with the words
+   * it holds, added at the end of the deck by the Worker. One at a time per
+   * deck; the deck says how far it got (`importing`).
+   */
+  async importFile(user: AuthenticatedUser, deckId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+    const deck = await this.changeable(user, deckId);
+    if (!isPdf(file)) throw new BadRequestException("Slides are made from a PDF for now: save a presentation as PDF first");
+    if (file.size > DECK_FILE_LIMITS.pdf) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS.pdf / 1024 / 1024} MB`);
+    const importing = deck.importing as DeckImporting | null;
+    if (importing && importing.state !== "failed") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
+    await this.assertCanStore(user, deck, file.size);
+    const stored = await this.storage.put(file.buffer, "application/pdf");
+    const name = file.originalname.slice(0, 200);
+    const source = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "source", storageKey: stored.hash, mimeType: "application/pdf", filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
+      select: { id: true },
+    });
+    const state: DeckImporting = { fileId: source.id, name, state: "waiting", done: 0, pages: 0 };
+    await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
+    await this.queue.add("import", { deckId, fileId: source.id, userId: user.id, name }, { removeOnComplete: 50, removeOnFail: 50 });
+    return this.get(user, deckId);
+  }
+
+  /** A deck in a set (issue #646): what a set item shows, for someone who can see it. Null when they can't. */
+  async forSet(viewer: Viewer, deckId: string): Promise<{ id: string; name: string; document: DeckDocument } | null> {
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { id: true, name: true, document: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    if (!deck || !(await this.access.canSeeDeck(viewer, deck))) return null;
+    return { id: deck.id, name: deck.name, document: readDeckDocument(deck.document) };
+  }
+
+  private async ownerFor(user: AuthenticatedUser, data: Pick<CreateDeckRequest, "teamId" | "organizationId">): Promise<Pick<Prisma.DeckUncheckedCreateInput, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId">> {
+    if (data.teamId && data.organizationId) throw new BadRequestException(["Give teamId or organizationId, not both"]);
+    if (data.teamId) {
+      if (!(await this.access.canEdit(user, { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: data.teamId }))) throw new ForbiddenException("Only the team's admins make decks for it");
+      return { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: data.teamId, ownerOrganizationId: null };
+    }
+    if (data.organizationId) {
+      if (!(await this.access.canEdit(user, { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId }))) throw new ForbiddenException("Only the organisation's admins make decks for it");
+      return { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId };
+    }
+    return { ownerScope: "USER", ownerUserId: user.id, ownerTeamId: null, ownerOrganizationId: null };
+  }
+
+  private async visible(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT });
+    if (!deck || !(await this.access.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
+    return deck;
+  }
+
+  private async changeable(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
+    const deck = await this.visible(user, deckId);
+    await this.access.assertCanEdit(user, deck, "deck");
+    return deck;
+  }
+
+  private async assertCanStore(user: AuthenticatedUser, deck: Pick<DeckRow, "ownerTeamId">, bytes: number) {
+    if (deck.ownerTeamId) await this.quota.assertCanStoreForTeam(user.id, deck.ownerTeamId, bytes);
+    else await this.quota.assertCanStore(user.id, bytes);
+  }
+
+  /** A document refers only to the deck's own pictures and videos. */
+  private async assertOwnFiles(deckId: string, document: DeckDocument) {
+    const ids = deckFileIds(document);
+    if (ids.length === 0) return;
+    const found = await this.prisma.client.deckFile.count({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video"] } } });
+    if (found !== ids.length) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures or videos"]);
+  }
+}
+
+/** A document's own problem (an id twice), as a request's. */
+function checked(document: DeckDocument): DeckDocument {
+  const problem = deckDocumentProblem(document);
+  if (problem) throw new BadRequestException([`document ${problem}`]);
+  return document;
+}
+
+/** A document without the files it named that are gone: a background keeps its colour, an element showing one goes. */
+function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDocument {
+  return {
+    ...document,
+    slides: document.slides.map((slide) => ({
+      ...slide,
+      background: slide.background.file && !files.has(slide.background.file) ? { color: slide.background.color, fit: slide.background.fit } : slide.background,
+      elements: slide.elements.filter((element) => !("file" in element) || files.has(element.file)),
+    })),
+  };
+}
+
+async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const { width, height } = await sharp(buffer).metadata();
+    return width && height ? { width, height } : null;
+  } catch {
+    throw new BadRequestException("This picture can't be read");
+  }
+}
+
+function owner(deck: Pick<DeckSummaryRow, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId" | "ownerTeam" | "ownerOrganization">) {
+  return {
+    ownerScope: deck.ownerScope as "USER" | "TEAM" | "ORGANIZATION",
+    ownerUserId: deck.ownerUserId,
+    ownerTeamId: deck.ownerTeamId,
+    ownerOrganizationId: deck.ownerOrganizationId,
+    ownerName: deck.ownerTeam?.name ?? deck.ownerOrganization?.name ?? null,
+  };
+}
+
+function summary(deck: DeckSummaryRow, canEdit: boolean) {
+  const document = readDeckDocument(deck.document);
+  const first = document.slides.find((slide) => !slide.hidden) ?? null;
+  const shown = new Set(first ? deckFileIds({ slides: [first] }) : []);
+  return {
+    id: deck.id,
+    name: deck.name,
+    ...owner(deck),
+    size: document.size,
+    slides: document.slides.length,
+    // Its first slide shown, for a deck's card: drawn by the client like any slide, with the files it shows.
+    firstSlide: first,
+    firstSlideFiles: presentDeckFiles(deck.files.filter((file) => shown.has(file.id))),
+    importing: (deck.importing as DeckImporting | null) ?? null,
+    canEdit,
+    updatedAt: deck.updatedAt.toISOString(),
+  };
+}
+
+function present(deck: DeckRow, canEdit: boolean) {
+  return {
+    id: deck.id,
+    name: deck.name,
+    ...owner(deck),
+    document: readDeckDocument(deck.document),
+    files: presentDeckFiles(deck.files),
+    importing: (deck.importing as DeckImporting | null) ?? null,
+    canEdit,
+    createdAt: deck.createdAt.toISOString(),
+    updatedAt: deck.updatedAt.toISOString(),
+  };
+}

@@ -43,6 +43,8 @@ export const OPEN_SUBMISSION_STATES = ["SUBMITTED", "UNDER_REVIEW", "NEEDS_CHANG
  *   team it names to edit one of its songbooks change that songbook's entries
  *   and details, and the chart, details and credits of its songs in it.
  * - Tags: approved global tags, the user's own, and their teams'.
+ * - Decks of slides (issue #646): their owner's, its team's members' or its
+ *   organisation's members'; changed like a songbook (canEdit), never global.
  * - Arrangements: the user's own and their teams' (of songs they can see;
  *   through a set, anyone who can open the set sees the one it plays).
  * - Changing a song, songbook or arrangement: its owner for a personal one, the team's
@@ -385,6 +387,26 @@ export class AccessPolicyService {
 
   async canSeeArrangement(viewer: Viewer, arrangement: OwnedRecord): Promise<boolean> {
     return this.ownsOrBelongsTo(viewer, arrangement);
+  }
+
+  /**
+   * Decks of slides (Oneverse Slides, issue #646) `viewer` sees: their own,
+   * their teams' and their organisations'. Changed as songbooks are
+   * (canEdit): its owner, its team's admins, its organisation's admins.
+   */
+  async decksVisibleTo(viewer: Viewer): Promise<Prisma.DeckWhereInput> {
+    const [teamIds, organizations] = await Promise.all([this.teamIds(viewer.id), this.organizationRoles(viewer.id)]);
+    return {
+      OR: [
+        { ownerScope: "USER", ownerUserId: viewer.id },
+        { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
+        { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: [...organizations.keys()] } },
+      ],
+    };
+  }
+
+  async canSeeDeck(viewer: Viewer, deck: OwnedRecord): Promise<boolean> {
+    return deck.ownerScope !== "GLOBAL" && (await this.ownsOrBelongsTo(viewer, deck));
   }
 
   /** Tags `viewer` can use. */

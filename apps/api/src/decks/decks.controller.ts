@@ -1,0 +1,104 @@
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { CreateDeckSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
+import type { Request, Response } from "express";
+import { Public } from "../common/decorators/public.decorator.js";
+import { SignedIn } from "../common/decorators/signed-in.decorator.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import { zodDto } from "../common/zod-validation.js";
+import { RateLimit } from "../security/rate-limit.decorator.js";
+import { DECK_FILE_LIMITS } from "./deck-files.js";
+import { DecksService } from "./decks.service.js";
+
+class CreateDeckDto extends zodDto(CreateDeckSchema) {}
+class UpdateDeckDto extends zodDto(UpdateDeckSchema) {}
+class DecksQueryDto extends zodDto(DecksQuerySchema) {}
+class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
+
+/** Decks of slides (Oneverse Slides, issue #646): a person's own, a team's or an organisation's. */
+@ApiTags("decks")
+@ApiBearerAuth()
+@Controller("decks")
+export class DecksController {
+  constructor(private readonly decks: DecksService) {}
+
+  @Get()
+  @ApiOperation({ summary: "The decks the user sees", description: "Their own, their teams' and their organisations' (or one owner's), newest change first, each with its first slide for a card and `canEdit`." })
+  list(@Query() query: DecksQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["list"]> {
+    return this.decks.list(user, query);
+  }
+
+  @Post()
+  @ApiOperation({ summary: "A deck", description: "The user's own, or with `teamId` or `organizationId` one its admins make. An empty 1920×1080 deck unless a document is given." })
+  create(@Body() dto: CreateDeckDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["create"]> {
+    return this.decks.create(user, dto);
+  }
+
+  @Public()
+  @RateLimit("none")
+  @Get("files/:fileId")
+  @ApiExcludeEndpoint()
+  sendFile(@Param("fileId") fileId: string, @Query("expires") expires: string | undefined, @Query("signature") signature: string | undefined, @Req() req: Request, @Res() res: Response): Promise<void> {
+    return this.decks.sendFile(fileId, expires, signature, req, res);
+  }
+
+  @Get(":deckId")
+  @ApiOperation({ summary: "A deck", description: "Its document (deck-document/v1), its files with their addresses, and whether a file is being made into slides (`importing`)." })
+  get(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["get"]> {
+    return this.decks.get(user, deckId);
+  }
+
+  @Patch(":deckId")
+  @ApiOperation({ summary: "Changes a deck", description: "Its name, or its document: one edited from an older revision than the saved one is refused with 409 DECK_CHANGED. The one replaced is kept in its history." })
+  update(@Param("deckId") deckId: string, @Body() dto: UpdateDeckDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["update"]> {
+    return this.decks.update(user, deckId, dto);
+  }
+
+  @Delete(":deckId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Deletes a deck", description: "With its history and files; the sets' items showing it go too." })
+  remove(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.decks.remove(user, deckId);
+  }
+
+  @Get(":deckId/history")
+  @ApiOperation({ summary: "A deck's saves", description: "Newest first, the last 100." })
+  history(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["history"]> {
+    return this.decks.history(user, deckId);
+  }
+
+  @Post(":deckId/history/:revisionId/restore")
+  @ApiOperation({ summary: "Brings back a save", description: "As a new save; the current one stays in the history. Files removed since are left out." })
+  restore(@Param("deckId") deckId: string, @Param("revisionId") revisionId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["restore"]> {
+    return this.decks.restore(user, deckId, revisionId);
+  }
+
+  @RateLimit("heavy")
+  @Post(":deckId/files")
+  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.video } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Adds a picture or a video to a deck", description: "`kind` picture: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB; video: MP4 or WebM, up to 300 MB. The document then refers to it by id." })
+  addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
+    if (!file) throw new BadRequestException("A file is required");
+    return this.decks.addFile(user, deckId, query.kind, file);
+  }
+
+  @Delete(":deckId/files/:fileId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Removes a deck's file", description: "Refused while a slide shows it." })
+  removeFile(@Param("deckId") deckId: string, @Param("fileId") fileId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.decks.removeFile(user, deckId, fileId);
+  }
+
+  @RateLimit("heavy")
+  @Post(":deckId/import")
+  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.pdf } }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Makes slides from a PDF", description: "Up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds, added at the end by the Worker. The deck's `importing` says how far it got." })
+  importFile(@Param("deckId") deckId: string, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
+    if (!file) throw new BadRequestException("A file is required");
+    return this.decks.importFile(user, deckId, file);
+  }
+}

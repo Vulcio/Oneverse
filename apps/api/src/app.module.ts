@@ -17,6 +17,7 @@ import { SongLinksModule } from "./song-links/song-links.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { BulkUploadModule } from "./bulk-upload/bulk-upload.module.js";
 import { ChartReadingModule } from "./chart-reading/chart-reading.module.js";
+import { DecksModule } from "./decks/decks.module.js";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard.js";
 import { RateLimitGuard } from "./security/rate-limit.guard.js";
 import { SecurityController } from "./security/security.controller.js";
@@ -102,6 +103,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     SongLinksModule,
     BulkUploadModule,
     ChartReadingModule,
+    DecksModule,
     AdminModule,
     PublishingModule,
     SuggestionsModule,

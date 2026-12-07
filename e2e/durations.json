@@ -19,6 +19,7 @@
 "api/catalog-links": 1,
 "api/catalog": 2,
 "api/chart-reading": 7,
+"api/decks": 4,
 "api/event-date-page": 4,
 "api/event-parts": 2,
 "api/calendar-rework": 8,

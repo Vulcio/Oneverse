@@ -379,7 +379,7 @@
           "expected": {
             "ok": false,
             "messages": [
-              "Give one of songVersionId, text, passage or request"
+              "Give one of songVersionId, text, passage, request or deckId"
             ]
           }
         },
@@ -420,7 +420,7 @@
           "expected": {
             "ok": false,
             "messages": [
-              "Give one of songVersionId, text, passage or request"
+              "Give one of songVersionId, text, passage, request or deckId"
             ]
           }
         },
@@ -449,7 +449,7 @@
           "expected": {
             "ok": false,
             "messages": [
-              "Give one of songVersionId, text, passage or request"
+              "Give one of songVersionId, text, passage, request or deckId"
             ]
           }
         }

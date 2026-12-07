@@ -42,6 +42,8 @@ export function cueItemsOfCopy(copy: Pick<SetlistOfflineCopy, "songs">): CueItem
     .sort((a, b) => a.item.position - b.item.position)
     .map((view) => {
       if (view.text) return cueItem(view.item.id, setItemSlides({ text: view.text }));
+      // A deck (issue #646): each slide its own section.
+      if (view.deck) return cueItem(view.item.id, setItemSlides({ deck: view.deck.document }));
       if (!view.song) return cueItem(view.item.id, null);
       return cueItem(view.item.id, setItemSlides({ chart: renderChart(view.song.document, view.arrangement?.document ?? null) }));
     });
