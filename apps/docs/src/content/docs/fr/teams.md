@@ -158,7 +158,7 @@ Une organisation en a un aussi, pour tous ses événements (voir [Événements](
 
 ### Les listes que vous voyez
 
-La liste d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : répondre **Je m'inscris** l'y met, ou être placé dans son équipe du jour, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Listes de chants** et dans le calendrier de l'équipe. Une fois la date passée, sa liste quitte la barre latérale et la liste : celles auxquelles vous avez participé sont sur la page **Listes de chants** sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les listes que vous créez vous-même s'affichent comme avant. Les listes gardées hors ligne suivent la même règle.
+La liste d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : répondre **Je m'inscris** l'y met, ou être placé dans son équipe du jour, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Listes de chants** et dans le calendrier de l'équipe. Une fois la date passée, sa liste quitte la barre latérale et la liste : celles auxquelles vous avez participé sont sur la page **Listes de chants** sous **Passées** pendant 30 jours, puis sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les listes que vous créez vous-même suivent le même chemin une fois leur date passée ; une liste sans date reste dans la barre latérale. Les listes gardées hors ligne suivent la même règle.
 
 ### Rappels
 

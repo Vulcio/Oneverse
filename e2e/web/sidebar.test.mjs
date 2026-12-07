@@ -173,5 +173,31 @@ await step("sub-items have icons (a team's or a songbook's avatar, issue #161); 
   if (!(await sidebar.getByTestId("sidebar-docs").getAttribute("href")).startsWith("https://docs.oneverse.top/")) throw new Error("not the docs");
 });
 
+await step("sections fold (issue #642): Sets open with five and Show more adds five; the others folded unless opened, remembered", async () => {
+  for (let n = 0; n < 6; n++) await api(me, "POST", "/setlists", { name: `More set ${n} ${stamp}` });
+  await page.goto(`${WEB}/sets`);
+  const sidebar = page.locator('[data-slot="sidebar"]').first();
+  const section = (name) => sidebar.locator(`[data-section="${name}"]`);
+  const setLinks = () => section("sets").locator('a[href^="/sets/"]');
+  await setLinks().first().waitFor();
+  if ((await setLinks().count()) !== 5) throw new Error(`${await setLinks().count()} sets shown`);
+  // 8 sets: five, then three more, in place.
+  await section("sets").getByTestId("sets-more").click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-section="sets"] a[href^="/sets/"]').length === 8);
+  if (await section("sets").getByTestId("sets-more").count()) throw new Error("Show more with nothing left");
+  for (const name of ["library", "songbooks", "teams"]) if ((await section(name).getAttribute("data-open")) !== null) throw new Error(`${name} open`);
+  await section("songbooks").getByRole("button", { name: "Toggle", exact: true }).click();
+  await section("songbooks").getByRole("link", { name: `Sidebar book ${stamp}` }).waitFor();
+  await page.reload();
+  await section("songbooks").getByRole("link", { name: `Sidebar book ${stamp}` }).waitFor();
+  // Closing Sets is remembered too.
+  await section("sets").getByRole("button", { name: "Toggle", exact: true }).click();
+  await page.reload();
+  // The server draws it open; once on the device, it's as they left it.
+  await page.waitForFunction(() => document.querySelector('[data-section="sets"]')?.hasAttribute("data-open") === false);
+  await section("sets").getByRole("button", { name: "Toggle", exact: true }).click();
+  await setLinks().first().waitFor();
+});
+
 await browser.close();
 finish();

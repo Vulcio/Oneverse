@@ -1,4 +1,4 @@
-import { setListing, type SetlistSummary } from "@oneverse/core";
+import { PAST_SET_DAYS, setListing, type SetlistSummary } from "@oneverse/core";
 import type { ColumnDef } from "@tanstack/react-table";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
@@ -20,9 +20,11 @@ function SetsIndex() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const all = Route.useLoaderData();
-  // A team's event sets (issue #235): past ones you took part in are in the Archive; the others go.
+  // Sets whose date is over (issues #235, #642): under Past for a while, then in the Archive; an event's you didn't take part in go.
   const setlists = all.filter((set) => setListing(set) === "sidebar" || setListing(set) === "list");
-  const archive = all.filter((set) => setListing(set) === "archive").sort((a, b) => (b.eventDate ?? "").localeCompare(a.eventDate ?? ""));
+  const latestFirst = (a: SetlistSummary, b: SetlistSummary) => (b.eventDate ?? "").localeCompare(a.eventDate ?? "");
+  const past = all.filter((set) => setListing(set) === "past").sort(latestFirst);
+  const archive = all.filter((set) => setListing(set) === "archive").sort(latestFirst);
 
   const columns = useMemo<ColumnDef<SetlistSummary>[]>(
     () => [
@@ -78,6 +80,18 @@ function SetsIndex() {
           />
         </Card>
       )}
+
+      {past.length > 0 ? (
+        <section className="flex flex-col gap-2" aria-labelledby="sets-past" data-testid="sets-past">
+          <h2 id="sets-past" className="text-sm font-semibold">
+            {t("sets.past")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("sets.pastDescription", { count: PAST_SET_DAYS })}</p>
+          <Card className="p-0">
+            <DataTable columns={columns} data={past} onRowClick={(set) => void navigate({ to: "/sets/$setlistId", params: { setlistId: set.id } })} />
+          </Card>
+        </section>
+      ) : null}
 
       {archive.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="sets-archive" data-testid="sets-archive">

@@ -3438,7 +3438,7 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       setListing: {
-        about: "Where a set is listed for someone: a set made by hand as always; an event's set in the sidebar while coming if they signed up, on the Sets page only if not; once past, in the archive if they took part, else hidden.",
+        about: "Where a set is listed for someone: coming or undated, a set made by hand in the sidebar, an event's set in the sidebar if they signed up, on the Sets page only if not; once its date is over, under Past, then in the archive - an event's set they didn't take part in hidden.",
         params: ["set"],
         run: setListing,
         cases: [
@@ -3447,6 +3447,9 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "coming, not signed up", args: [{ fromEvent: true, signedUp: false, past: false }] },
           { name: "past, took part", args: [{ fromEvent: true, signedUp: true, past: true }] },
           { name: "past, didn't take part", args: [{ fromEvent: true, signedUp: false, past: true }] },
+          { name: "past for a while, took part", args: [{ fromEvent: true, signedUp: true, past: true, archived: true }] },
+          { name: "made by hand, its date over", args: [{ fromEvent: false, past: true }] },
+          { name: "made by hand, over for a while", args: [{ fromEvent: false, past: true, archived: true }] },
         ],
       },
       isPastDate: {

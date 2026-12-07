@@ -327,19 +327,25 @@ export function signedUp(answer: AvailabilityAnswer | null): boolean {
   return answer === "AVAILABLE";
 }
 
-/**
- * Where a set is listed for someone (issue #235). A set made by hand:
- * "sidebar" (as always). A set made for a date of their team's calendar:
- * "sidebar" while the date is coming and they signed up for it; "list"
- * (the Sets page and the team's calendar, not the sidebar) while it's
- * coming and they didn't; "archive" once it's past if they took part;
- * "hidden" once it's past if they didn't (the team's page still has it).
- */
-export type SetListing = "sidebar" | "list" | "archive" | "hidden";
+/** How long a set stays under Past once its date is over, before it's in the Archive (issue #642). */
+export const PAST_SET_DAYS = 30;
 
-export function setListing(set: { fromEvent?: boolean; signedUp?: boolean; past?: boolean }): SetListing {
+/**
+ * Where a set is listed for someone (issues #235, #642). Coming or undated:
+ * a set made by hand in the "sidebar"; an event's set in the "sidebar" if
+ * they signed up for its date, else on the Sets page ("list"). Once its date
+ * is over, it leaves the sidebar: "past" (the Sets page's Past) for
+ * PAST_SET_DAYS, then "archive" - or "hidden" for an event's set they didn't
+ * take part in (the team's page still has it).
+ */
+export type SetListing = "sidebar" | "list" | "past" | "archive" | "hidden";
+
+export function setListing(set: { fromEvent?: boolean; signedUp?: boolean; past?: boolean; archived?: boolean }): SetListing {
+  if (set.past) {
+    if (set.fromEvent && !set.signedUp) return "hidden";
+    return set.archived ? "archive" : "past";
+  }
   if (!set.fromEvent) return "sidebar";
-  if (set.past) return set.signedUp ? "archive" : "hidden";
   return set.signedUp ? "sidebar" : "list";
 }
 

@@ -262,8 +262,10 @@ export interface SetlistSummary {
   fromEvent?: boolean;
   /** For an event's set: the viewer signed up for its date (answered Available). */
   signedUp?: boolean;
-  /** For an event's set: its date is over, in the team's time zone. */
+  /** Its date is over: an event's in the team's time zone, a set made by hand's on its own date (issue #642). None for an undated set. */
   past?: boolean;
+  /** Over for longer than PAST_SET_DAYS: in the Archive rather than Past (issue #642). */
+  archived?: boolean;
 }
 
 /** Someone's Quick selection (issue #334): songs gathered, to add to a set at once. */

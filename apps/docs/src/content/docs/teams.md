@@ -156,7 +156,7 @@ An organisation has one too, for all its events (see [Events](/organizations/#ev
 
 ### Which sets you see
 
-A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): answering **Sign up** puts it there, or being put on its line-up, and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself are listed as before. Sets kept for offline use follow the same rule.
+A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): answering **Sign up** puts it there, or being put on its line-up, and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Past** for 30 days, then under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself follow the same way once their date is over; one without a date stays in the sidebar. Sets kept for offline use follow the same rule.
 
 ### Reminders
 

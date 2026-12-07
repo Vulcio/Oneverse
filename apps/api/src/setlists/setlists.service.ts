@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -135,8 +135,10 @@ export class SetlistsService {
         isGuest,
         ...(date && {
           signedUp: set.eventDates.some((d) => !!people.get(signupKey(d.eventId, d.date.toISOString().slice(0, 10)))?.includes(user.id)),
-          past: isPastDate(date.date.toISOString().slice(0, 10), now, date.event.timeZone),
         }),
+        // Over (issue #642): an event's date in its team's time zone, a set made by hand on its own date (UTC);
+        // archived PAST_SET_DAYS after it.
+        ...pastness(date ? date.date.toISOString().slice(0, 10) : set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null, now, date?.event.timeZone ?? "UTC"),
       };
     });
   }
@@ -966,6 +968,13 @@ function sortForDisplay<T extends { eventDate: Date | null; createdAt: Date }>(s
     if (group(a) === 2) return b.eventDate!.getTime() - a.eventDate!.getTime();
     return b.createdAt.getTime() - a.createdAt.getTime();
   });
+}
+
+/** Whether a set's date is over, and whether it's been over long enough to be archived (issue #642). None for an undated set. */
+function pastness(date: string | null, now: Date, timeZone: string): { past?: boolean; archived?: boolean } {
+  if (!date) return {};
+  const past = isPastDate(date, now, timeZone);
+  return { past, archived: past && date < addDays(localDate(now, timeZone), -PAST_SET_DAYS) };
 }
 
 function startOfTodayUtc(): number {

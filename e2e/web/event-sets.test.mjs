@@ -23,6 +23,11 @@ const [pastIn, pastOut, comingIn, comingOut] = [await setOf(plus(-7)), await set
 sql(`insert into "TeamEventAnswer" (id, "eventId", date, "userId", answer, "updatedAt") values ('tea${stamp}', '${event.id}', '${plus(-7)}', '${member.id}', 'AVAILABLE', now())`);
 await api(member, "PUT", `/teams/${team.id}/events/${event.id}/dates/${today}/answer`, { answer: "AVAILABLE" });
 const byHand = await api(admin, "POST", "/setlists", { name: `By hand ${stamp}`, teamId: team.id });
+// Sets made by hand whose date is over: lately (Past), and long ago (Archive). The API takes no past date.
+const handPast = await api(admin, "POST", "/setlists", { name: `Hand past ${stamp}`, teamId: team.id });
+const handOld = await api(admin, "POST", "/setlists", { name: `Hand old ${stamp}`, teamId: team.id });
+sql(`update "Setlist" set "eventDate" = '${plus(-3)}' where id = '${handPast.id}'`);
+sql(`update "Setlist" set "eventDate" = '${plus(-60)}' where id = '${handOld.id}'`);
 
 const list = await api(member, "GET", "/setlists");
 const flags = (id) => {
@@ -30,6 +35,8 @@ const flags = (id) => {
   return set && `${set.fromEvent}/${set.signedUp}/${set.past}`;
 };
 check("the set list says, for each event set, whether one signed up and whether it's over", flags(comingIn) === "true/true/false" && flags(comingOut) === "true/false/false" && flags(pastIn) === "true/true/true" && flags(pastOut) === "true/false/true" && flags(byHand.id) === "false/undefined/undefined", [comingIn, comingOut, pastIn, pastOut, byHand.id].map(flags).join(" "));
+const archived = (id) => list.find((one) => one.id === id)?.archived;
+check("sets made by hand whose date is over are past; after 30 days, archived", flags(handPast.id) === "false/undefined/true" && archived(handPast.id) === false && flags(handOld.id) === "false/undefined/true" && archived(handOld.id) === true && archived(pastIn) === false, [handPast.id, handOld.id].map((id) => `${flags(id)}/${archived(id)}`).join(" "));
 
 const browser = await chromium.launch();
 try {
@@ -42,20 +49,26 @@ try {
     await page.goto(`${WEB}/sets`);
     await inSidebar(comingIn).waitFor();
     await inSidebar(byHand.id).waitFor();
-    for (const id of [comingOut, pastIn, pastOut]) if (await inSidebar(id).count()) throw new Error(`in the sidebar: ${id}`);
+    for (const id of [comingOut, pastIn, pastOut, handPast.id, handOld.id]) if (await inSidebar(id).count()) throw new Error(`in the sidebar: ${id}`);
   });
 
-  await step("the Sets page: the coming dates, signed up or not; the past one taken part in, under Archive", async () => {
+  await step("the Sets page: the coming dates, signed up or not; the past ones under Past, the old one under Archive", async () => {
     const table = page.locator("table").first();
     await table.getByText(`Sunday ${stamp}`).first().waitFor();
+    const past = page.getByTestId("sets-past");
+    await past.waitFor();
     const archive = page.getByTestId("sets-archive");
     await archive.waitFor();
+    // Past: the date taken part in and the hand-made one; Archive: the old hand-made one.
+    if ((await past.locator("tbody tr").count()) !== 2) throw new Error("not two sets under Past");
     if ((await archive.locator("tbody tr").count()) !== 1) throw new Error("not one set in the archive");
+    await past.getByText(`Hand past ${stamp}`).waitFor();
+    await archive.getByText(`Hand old ${stamp}`).waitFor();
     // Both coming dates, signed up for or not; neither past one.
     const day = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
     for (const date of [today, plus(7)]) await table.locator("tbody tr").filter({ hasText: day(date) }).first().waitFor();
     for (const date of [plus(-7), plus(-14)]) if (await table.locator("tbody tr").filter({ hasText: day(date) }).count()) throw new Error(`a past date in the list: ${date}`);
-    await archive.locator("tbody tr").filter({ hasText: day(plus(-7)) }).waitFor();
+    await past.locator("tbody tr").filter({ hasText: day(plus(-7)) }).waitFor();
   });
 
   await step("answering Available puts the date's set in the sidebar; taking it back removes it", async () => {

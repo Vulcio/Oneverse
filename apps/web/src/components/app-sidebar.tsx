@@ -53,6 +53,7 @@ import {
   Trash2,
   Server,
   Disc3,
+  ChevronDown,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminVersion } from "#/components/admin-version";
@@ -71,6 +72,7 @@ import { setlistTitle } from "#/lib/setlists";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { forgetQuickSelection, useQuickSelection } from "#/lib/quick-selection";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@oneverse/ui/components/collapsible";
+import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -250,7 +252,23 @@ export function AccountMenuContent({ session, side, align }: { session: AppSessi
   );
 }
 
-const SIDEBAR_SET_LIMIT = 8;
+// The sidebar's coming sets (issue #642): this many, and as many more each Show more.
+const SIDEBAR_SET_STEP = 5;
+
+// Which of the sidebar's sections someone opened or closed, on this device (issue #642). A section
+// they never touched is closed, unless it's Sets or the page is in it.
+const sidebarSections = createDeviceStore<Record<string, boolean>>("songverse.sidebarSections", {
+  fallback: {},
+  parse: (raw) => {
+    try {
+      const value: unknown = raw ? JSON.parse(raw) : {};
+      return value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).filter(([, open]) => typeof open === "boolean")) as Record<string, boolean> : {};
+    } catch {
+      return {};
+    }
+  },
+  format: (value) => (Object.keys(value).length > 0 ? JSON.stringify(value) : null),
+});
 
 /** A sun or a moon: Edit and Practice's theme, the other way. Not in Live, which is always dark. */
 function ThemeToggle() {
@@ -309,6 +327,9 @@ function NavGroup({
   items,
   empty,
   testId,
+  section,
+  openByDefault = false,
+  more,
 }: {
   icon: ReactNode;
   label: string;
@@ -317,10 +338,20 @@ function NavGroup({
   items: NavItem[];
   empty?: string;
   testId?: string;
+  /** Its key in the device's open sections. */
+  section: string;
+  /** Open until they close it (Sets); the others are closed until opened, or while the page is in them. */
+  openByDefault?: boolean;
+  /** A last line that shows more of its items, in place. */
+  more?: { label: string; onClick: () => void };
 }) {
   const { t } = useTranslation();
+  const chosen = sidebarSections.use()[section];
+  // The page is in it: its own page, or one under it (a song under Library).
+  const within = useRouterState({ select: (state) => state.location.pathname === to || state.location.pathname.startsWith(`${to}/`) });
+  const open = chosen ?? (openByDefault || isActive || within);
   return (
-    <Collapsible defaultOpen className="group/collapsible">
+    <Collapsible open={open} onOpenChange={(next) => sidebarSections.set({ ...sidebarSections.get(), [section]: next })} className="group/collapsible" data-section={section} data-open={open ? "" : undefined}>
       <SidebarMenuItem>
         <SidebarMenuButton isActive={isActive} tooltip={label} render={<Link to={to} />}>
             {icon}
@@ -333,7 +364,15 @@ function NavGroup({
         <CollapsibleContent>
           <SidebarMenuSub data-testid={testId}>
             {items.length === 0 && empty ? <p className="px-2 py-1 text-xs text-muted-foreground">{empty}</p> : null}
-            {items.map((item) => (
+            {/* Show more comes before View all, the list's last line. */}
+            {[...items.filter((item) => item.key !== "all"), ...(more ? [null] : []), ...items.filter((item) => item.key === "all")].map((item) => item === null ? (
+              <SidebarMenuSubItem key="more">
+                <SidebarMenuSubButton render={<button type="button" onClick={more!.onClick} className="w-full text-muted-foreground" data-testid={`${section}-more`} />}>
+                  <ChevronDown />
+                  <span className="truncate">{more!.label}</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ) : (
               <SidebarMenuSubItem
                 key={item.key}
                 {...item.drop?.props}
@@ -382,7 +421,8 @@ function MainNav({
   // Upcoming and undated sets come first (the API's order); past ones are
   // on the Sets page. A team's event sets only for dates you signed up for (issue #235).
   const sidebarSets = setlists.filter((set) => setListing(set) === "sidebar");
-  const shownSetlists = sidebarSets.slice(0, SIDEBAR_SET_LIMIT);
+  const [setsShown, setSetsShown] = useState(SIDEBAR_SET_STEP);
+  const shownSetlists = sidebarSets.slice(0, setsShown);
   // A song dragged from the library goes in the set it's dropped on (issue #330).
   const setDrop = useSetDrop();
   const quick = useQuickSelection();
@@ -401,6 +441,7 @@ function MainNav({
             // Library is its home (and a song); Songs, Favorites, a smart list and Artists are marked on their own.
             isActive={pathname === "/library" || (/^\/library\/[^/]+/.test(pathname) && !/^\/library\/(songs|artists|new)\/?$/.test(pathname))}
             testId="library-sections"
+            section="library"
             items={[
               // Songs (the whole list), favorites, artists, and the user's smart lists (issues #58, #81).
               { key: "songs", label: t("nav.songs"), icon: <Music />, isActive: pathname === "/library/songs" && !listId && !favorites, link: { to: "/library/songs" as const } },
@@ -454,10 +495,14 @@ function MainNav({
                 link: { to: "/sets/$setlistId" as const, params: { setlistId: set.id } },
                 drop: setDrop.target(set.id),
               })),
+              // Every set, past ones too, on the Sets page.
               ...(sidebarSets.length > shownSetlists.length && !setDrop.dragging
                 ? [{ key: "all", label: t("sets.viewAll", { count: sidebarSets.length }), muted: true, isActive: false, link: { to: "/sets" as const } }]
                 : []),
             ]}
+            section="sets"
+            openByDefault
+            more={sidebarSets.length > shownSetlists.length && !setDrop.dragging ? { label: t("sets.showMore", { count: Math.min(SIDEBAR_SET_STEP, sidebarSets.length - shownSetlists.length) }), onClick: () => setSetsShown(setsShown + SIDEBAR_SET_STEP) } : undefined}
           />
           {setDrop.dragging ? (
             <li className="px-4 py-1 text-xs text-muted-foreground" data-testid="set-drop-hint">
@@ -468,6 +513,7 @@ function MainNav({
           <NavGroup
             icon={<BookOpen />}
             label={t("nav.songbooks")}
+            section="songbooks"
             to="/songbooks"
             isActive={pathname.startsWith("/songbooks")}
             empty={t("songbooks.noSongbooksYet")}
@@ -482,6 +528,7 @@ function MainNav({
           <NavGroup
             icon={<UsersRound />}
             label={t("nav.teams")}
+            section="teams"
             to="/teams"
             isActive={pathname.startsWith("/teams")}
             empty={t("nav.noTeams")}
