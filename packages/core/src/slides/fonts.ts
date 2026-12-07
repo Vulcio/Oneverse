@@ -1,0 +1,242 @@
+import { SCREEN_FONT_FAMILIES, type ScreenFont } from "../screens/theme.js";
+
+/**
+ * Fonts a deck names, as screens draw them (issue #647). A deck keeps the
+ * font its author picked ("Calibri", "Lato Light", "Avenir Next LT Pro"), and
+ * screens only have the fonts bundled with the app - never one fetched from
+ * Google or a device's own. So each name is drawn with a stand-in: the same
+ * family when it's free and bundled (Lato, Montserrat), else a free font made
+ * to the same widths (Carlito for Calibri, Arimo for Arial, Tinos for Times
+ * New Roman), else the nearest look-alike, so words wrap where they did in
+ * PowerPoint. The name comes first, so a device that has the real font uses it.
+ */
+
+/** Stand-ins bundled for decks on top of the screens' own fonts (all OFL or Apache 2.0). */
+export const DECK_STAND_IN_FAMILIES = {
+  carlito: '"Carlito"',
+  caladea: '"Caladea"',
+  arimo: '"Arimo Variable", "Arimo"',
+  tinos: '"Tinos"',
+  cousine: '"Cousine"',
+  gelasio: '"Gelasio Variable", "Gelasio"',
+  lato: '"Lato"',
+  roboto: '"Roboto Variable", "Roboto"',
+  "roboto-condensed": '"Roboto Condensed Variable", "Roboto Condensed"',
+  "roboto-slab": '"Roboto Slab Variable", "Roboto Slab"',
+  "nunito-sans": '"Nunito Sans Variable", "Nunito Sans"',
+  "noto-sans": '"Noto Sans Variable", "Noto Sans"',
+  /** With a width axis: a condensed serif's stand-in (Bodoni MT Condensed). */
+  "noto-serif": '"Noto Serif Variable", "Noto Serif"',
+  "bodoni-moda": '"Bodoni Moda Variable", "Bodoni Moda"',
+  "libre-franklin": '"Libre Franklin Variable", "Libre Franklin"',
+  mulish: '"Mulish Variable", "Mulish"',
+  figtree: '"Figtree Variable", "Figtree"',
+  barlow: '"Barlow"',
+  "pt-sans": '"PT Sans"',
+  ubuntu: '"Ubuntu"',
+  questrial: '"Questrial"',
+  "fira-sans": '"Fira Sans"',
+  archivo: '"Archivo Variable", "Archivo"',
+  jost: '"Jost Variable", "Jost"',
+} as const;
+export type DeckStandIn = keyof typeof DECK_STAND_IN_FAMILIES;
+/** A font a screen loads to draw a deck: one of its own, or a deck's stand-in. */
+export type DeckFontSource = ScreenFont | DeckStandIn;
+
+/** Families by their name in lower case, without weight words: what stands in for each. */
+const STAND_INS: Record<string, DeckFontSource> = {
+  // Metric-compatible: the same widths, so words wrap where they did.
+  calibri: "carlito",
+  carlito: "carlito",
+  cambria: "caladea",
+  caladea: "caladea",
+  arial: "arimo",
+  "arial nova": "arimo",
+  arimo: "arimo",
+  helvetica: "arimo",
+  "helvetica neue": "arimo",
+  "liberation sans": "arimo",
+  "times new roman": "tinos",
+  times: "tinos",
+  tinos: "tinos",
+  "liberation serif": "tinos",
+  "courier new": "cousine",
+  courier: "cousine",
+  cousine: "cousine",
+  georgia: "gelasio",
+  gelasio: "gelasio",
+  // The same family, free and bundled.
+  lato: "lato",
+  roboto: "roboto",
+  "roboto condensed": "roboto-condensed",
+  "roboto slab": "roboto-slab",
+  "nunito sans": "nunito-sans",
+  nunito: "rounded",
+  "noto sans": "noto-sans",
+  "bodoni moda": "bodoni-moda",
+  "libre franklin": "libre-franklin",
+  mulish: "mulish",
+  muli: "mulish",
+  figtree: "figtree",
+  barlow: "barlow",
+  "pt sans": "pt-sans",
+  ubuntu: "ubuntu",
+  questrial: "questrial",
+  "fira sans": "fira-sans",
+  archivo: "archivo",
+  jost: "jost",
+  inter: "sans",
+  montserrat: "geometric",
+  lora: "serif",
+  "playfair display": "elegant",
+  playfair: "elegant",
+  oswald: "condensed",
+  "bebas neue": "display",
+  "atkinson hyperlegible": "hyperlegible",
+  "atkinson hyperlegible next": "hyperlegible",
+  "dm sans": "dm-sans",
+  manrope: "manrope",
+  outfit: "outfit",
+  poppins: "poppins",
+  raleway: "raleway",
+  "open sans": "open-sans",
+  "work sans": "work-sans",
+  "source sans": "source-sans",
+  "source sans 3": "source-sans",
+  "space grotesk": "space-grotesk",
+  "josefin sans": "josefin",
+  merriweather: "merriweather",
+  "eb garamond": "garamond",
+  "cormorant garamond": "cormorant",
+  cormorant: "cormorant",
+  "libre baskerville": "baskerville",
+  "crimson pro": "crimson",
+  "crimson text": "crimson",
+  anton: "anton",
+  "abril fatface": "abril",
+  "dancing script": "dancing",
+  caveat: "caveat",
+  "jetbrains mono": "jetbrains",
+  // Look-alikes, for fonts that aren't free.
+  aptos: "sans",
+  "aptos display": "sans",
+  "segoe ui": "open-sans",
+  tahoma: "noto-sans",
+  verdana: "noto-sans",
+  "trebuchet ms": "fira-sans",
+  "gill sans": "lato",
+  avenir: "nunito-sans",
+  "avenir next": "nunito-sans",
+  futura: "jost",
+  "century gothic": "questrial",
+  "franklin gothic": "libre-franklin",
+  "arial narrow": "roboto-condensed",
+  bodoni: "bodoni-moda",
+  garamond: "garamond",
+  "book antiqua": "garamond",
+  palatino: "garamond",
+  "palatino linotype": "garamond",
+  baskerville: "baskerville",
+  "baskerville old face": "baskerville",
+  didot: "bodoni-moda",
+  impact: "anton",
+  "sf pro": "sans",
+  "sf pro display": "sans",
+  "sf pro text": "sans",
+  "proxima nova": "figtree",
+  gotham: "geometric",
+  consolas: "cousine",
+  "lucida console": "cousine",
+  "lucida sans": "noto-sans",
+  corbel: "carlito",
+  candara: "carlito",
+  constantia: "caladea",
+  "brush script mt": "dancing",
+  "segoe script": "caveat",
+  "comic sans ms": "caveat",
+};
+
+/** Words in a font's name that say its weight or width rather than its family, and what they mean. */
+const WEIGHTS: [RegExp, number][] = [
+  [/^(thin|hairline)$/, 100],
+  [/^(extra ?light|ultra ?light)$/, 200],
+  [/^(light|book)$/, 300],
+  [/^(regular|normal)$/, 400],
+  [/^medium$/, 500],
+  [/^(semi ?bold|demi ?bold|demi)$/, 600],
+  [/^bold$/, 700],
+  [/^(extra ?bold|ultra ?bold|heavy)$/, 800],
+  [/^(black|ultra)$/, 900],
+];
+/** Words that only say whose cut it is (Avenir Next LT Pro, Bodoni MT, Futura PT). */
+const MAKERS = /^(lt|pro|std|mt|pt|ef|itc|com|w0[0-9]|w1g|ce|cyr|bt|ms)$/;
+const NARROW = /^(condensed|cond|narrow|compressed|cn)$/;
+
+export interface DeckFont {
+  /** The family's name as written, then its stand-in's and the default's, as CSS. */
+  css: string;
+  /** The bundled font that stands in, to load. */
+  standIn: DeckFontSource;
+  /** Its weight when its name says one ("Lato Light": 300). */
+  weight?: number;
+  italic?: boolean;
+  /** How narrow to draw it (CSS `font-stretch`): a narrow cut drawn by a stand-in that narrows. */
+  stretch?: "condensed" | "extra-condensed";
+}
+
+/** How a deck's font name is drawn on screens: `name` as written, a bundled stand-in, and the weight its name says. */
+export function deckFont(name: string): DeckFont {
+  const written = name.replace(/["\\]/g, "").trim();
+  const words = written.toLowerCase().replace(/[-_]+/g, " ").split(/\s+/).filter(Boolean);
+  let weight: number | undefined;
+  let italic = false;
+  let condensed = false;
+  // Weight and width words come after the family: take them off the end.
+  while (words.length > 1) {
+    const last = words[words.length - 1]!;
+    const pair = words.length > 2 ? `${words[words.length - 2]} ${last}` : "";
+    const both = pair ? WEIGHTS.find(([pattern]) => pattern.test(pair)) : undefined;
+    const one = WEIGHTS.find(([pattern]) => pattern.test(last));
+    if (both) {
+      weight ??= both[1];
+      words.splice(-2);
+    } else if (one) {
+      weight ??= one[1];
+      words.pop();
+    } else if (last === "italic" || last === "oblique") {
+      italic = true;
+      words.pop();
+    } else if (NARROW.test(last)) {
+      condensed = true;
+      words.pop();
+    } else if (MAKERS.test(last)) words.pop();
+    else break;
+  }
+  const family = words.join(" ");
+  const found = (condensed ? STAND_INS[`${family} condensed`] : undefined) ?? STAND_INS[family] ?? STAND_INS[words.slice(0, 2).join(" ")] ?? STAND_INS[words[0] ?? ""] ?? guess(family, condensed);
+  // A narrow cut of a font whose stand-in has none: a font that narrows (Noto Serif's width axis), or a condensed sans.
+  const standIn = condensed && !NARROW_STAND_INS.has(found) ? (SERIF_STAND_INS.has(found) ? "noto-serif" : "roboto-condensed") : found;
+  const families = DECK_STAND_IN_FAMILIES[standIn as DeckStandIn] ?? SCREEN_FONT_FAMILIES[standIn as ScreenFont];
+  return {
+    css: `"${written}", ${families}, ${SCREEN_FONT_FAMILIES.sans}`,
+    standIn,
+    ...(weight ? { weight } : {}),
+    ...(italic ? { italic } : {}),
+    // A condensed serif (Bodoni MT Condensed) is narrower than a condensed sans.
+    ...(condensed ? { stretch: standIn === "noto-serif" ? ("extra-condensed" as const) : ("condensed" as const) } : {}),
+  };
+}
+
+/** Stand-ins that are narrow already, or narrow with `font-stretch`. */
+const NARROW_STAND_INS = new Set<DeckFontSource>(["roboto-condensed", "condensed", "display", "anton", "noto-serif", "noto-sans"]);
+const SERIF_STAND_INS = new Set<DeckFontSource>(["caladea", "tinos", "gelasio", "bodoni-moda", "roboto-slab", "serif", "elegant", "merriweather", "garamond", "cormorant", "baskerville", "crimson", "abril"]);
+
+/** A font nothing names: the stand-in its name hints at, else Inter. */
+function guess(family: string, condensed: boolean): DeckFontSource {
+  if (condensed || /narrow|compressed|condensed/.test(family)) return "roboto-condensed";
+  if (/mono|code|courier|console|typewriter/.test(family)) return "cousine";
+  if (/script|hand|brush|marker|signature|callig/.test(family)) return "dancing";
+  if (/slab|egyptian|rockwell|clarendon/.test(family)) return "roboto-slab";
+  if (/serif|times|roman|garamond|bodoni|didot|caslon|minion|georgia|book|antiqua|old style/.test(family) && !/sans/.test(family)) return "gelasio";
+  return "sans";
+}

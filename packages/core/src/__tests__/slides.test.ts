@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, setItemSlides, textBoxText } from "../index.js";
+import { copyDeckSlide, deckFont, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, setItemSlides, textBoxText } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -54,3 +54,28 @@ describe("decks", () => {
     expect(paragraphsFromText("")).toEqual([{ runs: [{ text: "" }] }]);
   });
 });
+
+describe("a deck's fonts on screens (#647)", () => {
+  it("stands in a free font of the same widths, the same family when it's bundled, and reads the weight from the name", () => {
+    expect(deckFont("Calibri")).toMatchObject({ standIn: "carlito" });
+    expect(deckFont("Calibri Light")).toMatchObject({ standIn: "carlito", weight: 300 });
+    expect(deckFont("Arial")).toMatchObject({ standIn: "arimo" });
+    expect(deckFont("Times New Roman")).toMatchObject({ standIn: "tinos" });
+    expect(deckFont("Times New Roman").weight).toBeUndefined();
+    expect(deckFont("Lato Light")).toMatchObject({ standIn: "lato", weight: 300 });
+    expect(deckFont("Montserrat SemiBold")).toMatchObject({ standIn: "geometric", weight: 600 });
+    expect(deckFont("Avenir Next LT Pro Demi")).toMatchObject({ standIn: "nunito-sans", weight: 600 });
+    // A narrow cut: a stand-in that narrows, narrower for a serif.
+    expect(deckFont("Bodoni MT Condensed")).toMatchObject({ standIn: "noto-serif", stretch: "extra-condensed" });
+    expect(deckFont("Arial Narrow")).toMatchObject({ standIn: "roboto-condensed" });
+    // Nothing names it: what its name hints at, else Inter.
+    expect(deckFont("Fancy Script Pro").standIn).toBe("dancing");
+    expect(deckFont("Unknown Grotesk").standIn).toBe("sans");
+  });
+
+  it("names the font as written first, so a device that has it uses it", () => {
+    expect(deckFont("Segoe UI").css).toMatch(/^"Segoe UI", "Open Sans Variable"/);
+    expect(deckFont('Bad "name"').css.startsWith('"Bad name",')).toBe(true);
+  });
+});
+

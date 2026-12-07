@@ -1,5 +1,6 @@
-import { deckColor, type DeckDocument, type DeckElement, type DeckFileView, type DeckParagraph, type DeckSlide } from "@oneverse/core";
+import { deckColor, deckFont, type DeckDocument, type DeckElement, type DeckFileView, type DeckParagraph, type DeckSlide } from "@oneverse/core";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useDeckFonts } from "../lib/deck-fonts.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
 export interface DeckLook {
@@ -21,6 +22,7 @@ const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
 export function DeckSlideView({ deck, slide, look, className, phase, children }: { deck: Pick<DeckDocument, "size">; slide: DeckSlide; look: DeckLook; className?: string; /** On a stage: coming in, going out, or still. */ phase?: "in" | "out" | "still"; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
+  useDeckFonts(slide);
   const { width, height } = deck.size;
   useLayoutEffect(() => {
     const element = box.current;
@@ -81,6 +83,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
           flexDirection: "column",
           justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
           fontFamily: fontOf(element.font, look),
+          ...faceOf(element.font),
           fontSize: element.size,
           color: color(element.color),
           lineHeight: element.lineHeight ?? 1.2,
@@ -183,8 +186,9 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
               <span
                 key={at}
                 style={{
-                  fontWeight: run.bold ? 700 : undefined,
-                  fontStyle: run.italic ? "italic" : undefined,
+                  ...(run.font ? faceOf(run.font) : {}),
+                  fontWeight: run.bold ? 700 : run.font ? faceOf(run.font).fontWeight : undefined,
+                  fontStyle: run.italic ? "italic" : run.font ? faceOf(run.font).fontStyle : undefined,
                   textDecoration: run.underline || run.link ? "underline" : undefined,
                   color: deckColor(run.color, look.brandColors) ?? undefined,
                   fontSize: run.size,
@@ -207,9 +211,16 @@ function Media({ url, video, fit, loop, muted, style }: { url: string; video: bo
   return video ? <video src={url} style={css} autoPlay loop={loop} muted={muted} playsInline /> : <img src={url} style={{ ...css, width: style.width ?? "100%", height: style.height ?? "100%" }} alt="" draggable={false} />;
 }
 
-/** A font as CSS: a brand's by its role, else the family named, Inter behind either. */
+/** A font as CSS: a brand's by its role, else the family named and the bundled font that stands in for it, Inter behind either. */
 function fontOf(font: string | undefined, look: DeckLook): string {
   if (!font) return FALLBACK_FONT;
   if (font.startsWith("brand:")) return look.brandFonts?.[font.slice(6)] ? `${look.brandFonts[font.slice(6)]}, ${FALLBACK_FONT}` : FALLBACK_FONT;
-  return `"${font.replace(/"/g, "")}", ${FALLBACK_FONT}`;
+  return deckFont(font).css;
+}
+
+/** The weight, slant and width a font's name says ("Lato Light", "Avenir Next Demi"). */
+function faceOf(font: string | undefined): CSSProperties {
+  if (!font || font.startsWith("brand:")) return {};
+  const face = deckFont(font);
+  return { fontWeight: face.weight, fontStyle: face.italic ? "italic" : undefined, fontStretch: face.stretch };
 }

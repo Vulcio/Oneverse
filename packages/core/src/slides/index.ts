@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
 import type { ScreenSlide } from "../screens/index.js";
+export * from "./fonts.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,

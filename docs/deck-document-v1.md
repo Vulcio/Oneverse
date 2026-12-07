@@ -49,6 +49,14 @@ Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally
 A colour is `#rrggbb`, or a brand's colour by id (`brand:primary`), which follows the brand. A font is a family name,
 or a brand's font by role (`brand:heading`).
 
+A family name is kept as written ("Calibri", "Lato Light"), and `deckFont()` in core says how screens draw it: the name
+first, so a device that has the font uses it, then a free font bundled with the app (never fetched from Google). That's
+the same family when it's free (Lato, Montserrat, Roboto), a font made to the same widths when there is one (Carlito
+for Calibri, Caladea for Cambria, Arimo for Arial and Helvetica, Tinos for Times New Roman, Cousine for Courier New,
+Gelasio for Georgia), else the nearest look-alike (Nunito Sans for Avenir, Jost for Futura), else what the name hints
+at, else Inter. Weight and width words in the name are read ("Light" is 300, "Condensed" narrows a stand-in that can).
+`useDeckFonts()` in `@oneverse/screen` loads a slide's stand-ins when it's shown.
+
 ## Files
 
 A deck's pictures, videos and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
