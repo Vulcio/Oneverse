@@ -383,8 +383,8 @@ export class OrganizationsService {
       street: organization.street,
       postalCode: organization.postalCode,
       country: organization.country,
-      // Who answers for it, and how to reach them: for this server's admins, who review it (issue #661), not its members.
-      ...(viewer.isGlobalAdmin && {
+      // Who answers for it, and how to reach them: for its admins and this server's, not every member (issue #661).
+      ...((role === "ADMIN" || viewer.isGlobalAdmin) && {
         responsibleFirstName: organization.responsibleFirstName,
         responsibleLastName: organization.responsibleLastName,
         phone: organization.phone,

@@ -1927,7 +1927,7 @@ export interface OrganizationDetail extends OrganizationSummary {
   teams: OrganizationTeam[];
   kind?: string | null;
   city?: string | null;
-  /** This server's admins only (issue #661). */
+  /** Its admins and this server's only (issue #661). */
   contactName?: string | null;
   contactEmail?: string | null;
   website?: string | null;
