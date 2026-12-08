@@ -383,11 +383,14 @@ export class OrganizationsService {
       street: organization.street,
       postalCode: organization.postalCode,
       country: organization.country,
-      responsibleFirstName: organization.responsibleFirstName,
-      responsibleLastName: organization.responsibleLastName,
-      phone: organization.phone,
-      contactName: organization.contactName,
-      contactEmail: organization.contactEmail,
+      // Who answers for it, and how to reach them: for its admins and this server's, not every member (issue #661).
+      ...((role === "ADMIN" || viewer.isGlobalAdmin) && {
+        responsibleFirstName: organization.responsibleFirstName,
+        responsibleLastName: organization.responsibleLastName,
+        phone: organization.phone,
+        contactName: organization.contactName,
+        contactEmail: organization.contactEmail,
+      }),
       website: organization.website,
       // Songs its sets may ask for (issue #621): null no limit, 0 none.
       songRequestsPerSet: organization.songRequestsPerSet,
@@ -470,10 +473,10 @@ export class OrganizationsService {
     await this.assertMember(viewer, organizationId);
     const memberships = await this.prisma.client.organizationMembership.findMany({
       where: { organizationId },
-      include: { user: { select: { id: true, displayName: true, email: true, avatarUrl: true } } },
+      include: { user: { select: { id: true, displayName: true, avatarUrl: true } } },
       orderBy: { joinedAt: "asc" },
     });
-    return memberships.map((m) => ({ userId: m.user.id, displayName: m.user.displayName, email: m.user.email, avatarUrl: m.user.avatarUrl, role: m.role, joinedAt: m.joinedAt }));
+    return memberships.map((m) => ({ userId: m.user.id, displayName: m.user.displayName, avatarUrl: m.user.avatarUrl, role: m.role, joinedAt: m.joinedAt }));
   }
 
   private async assertNotLastAdmin(organizationId: string, userId: string) {

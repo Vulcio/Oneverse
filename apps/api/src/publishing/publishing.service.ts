@@ -46,7 +46,7 @@ const SUBMISSION_SELECT = {
   similarityResults: true,
   mergeTargetId: true,
   publishedVersionId: true,
-  submitter: { select: { id: true, displayName: true, email: true } },
+  submitter: { select: { id: true, displayName: true } },
   reviewer: { select: { id: true, displayName: true } },
   songVersion: { select: SONG_SUMMARY },
   publishedVersion: { select: { id: true, title: true } },

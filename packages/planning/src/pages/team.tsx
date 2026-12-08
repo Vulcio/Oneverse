@@ -352,7 +352,6 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
                           {member.displayName}
                           {isSelf ? ` (${t("teams.you")})` : ""}
                         </p>
-                        <p className="text-xs text-muted-foreground">{member.email}</p>
                       </div>
                       <RoleBadges instruments={member.instruments} techRoles={member.techRoles} customInstruments={customInstruments} />
                       {/* For its admins (issue #109): who hasn't said what they play yet. */}

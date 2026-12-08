@@ -16,7 +16,7 @@ An organisation is the church, club or school your teams are part of: the music 
 
 On a server whose admins review each organisation first, **Ask for an organisation** takes its **Name**, **What it is** (a church, a school, a choir…), its **Address** - **Number and street**, **Postal code**, **City** and **Country** - the **Person responsible** (**First name** and **Last name**) and a **Phone number** to reach them, a **Contact person** and **Contact email** - you, or someone who runs it - and, if you like, its **Website**, about how many people it has and a **Description**. **Send request**, and this server's admins are told; you're told too when they approve it - it's made, with you as its admin - or decline it, with their reason. **Your requests** lists those waiting, which you can **Withdraw**.
 
-The country is picked from the list, and the postal code is checked against that country's format as you type it (none is asked for in a country without postal codes). The phone number is checked as one that can exist, written as in the address's country or with its own code (like +44); nothing is sent to it, and it's shown only to this server's admins.
+The country is picked from the list, and the postal code is checked against that country's format as you type it (none is asked for in a country without postal codes). The phone number is checked as one that can exist, written as in the address's country or with its own code (like +44); nothing is sent to it, and it's shown only to this server's admins and the organisation's - never to its other members, like the person responsible and the contact email.
 
 Where this server's admins turned address suggestions on, the street suggests addresses as you type it: pick one and the postal code, city and country are filled in. In France they come from the Base Adresse Nationale, elsewhere from OpenStreetMap; what you type of the address is sent there to find them. You can always type the address yourself instead.
 
@@ -46,7 +46,7 @@ The cross puts it away; **Show the setup checklist**, under **Details**, brings 
 
 It starts with its **Calendar**: the next dates of its events, each with its organiser, its place and the teams it needs, **Places to fill** where a team is short; **Open the calendar** opens them all (see [Events](/organizations/#events)).
 
-Everyone in it sees its **Teams** - each under the one it's in, those that don't use Songverse marked **Only plans**, yours marked **Your team** and opening its page - and its **Members**.
+Everyone in it sees its **Teams** - each under the one it's in, those that don't use Songverse marked **Only plans**, yours marked **Your team** and opening its page - and its **Members**, by name and picture (nobody sees another member's email address).
 
 Its admins also:
 

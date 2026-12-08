@@ -206,7 +206,8 @@ export class TeamsService {
     const memberships = await this.prisma.client.teamMembership.findMany({
       where: { teamId },
       include: {
-        user: { select: { id: true, displayName: true, email: true, avatarUrl: true, instruments: true, techRoles: true } },
+        // No email: other people's addresses aren't shown (issue #661).
+        user: { select: { id: true, displayName: true, avatarUrl: true, instruments: true, techRoles: true } },
       },
       orderBy: { joinedAt: "asc" },
     });
@@ -214,7 +215,6 @@ export class TeamsService {
     return memberships.map((m) => ({
       userId: m.user.id,
       displayName: m.user.displayName,
-      email: m.user.email,
       avatarUrl: m.user.avatarUrl,
       role: m.role,
       joinedAt: m.joinedAt,
@@ -237,7 +237,7 @@ export class TeamsService {
     const updated = await this.prisma.client.teamMembership.update({
       where: { teamId_userId: { teamId, userId: memberUserId } },
       data: { role },
-      include: { user: { select: { id: true, displayName: true, email: true } } },
+      include: { user: { select: { id: true, displayName: true } } },
     });
     if (membership.role !== role) {
       const [team, changer] = await Promise.all([
@@ -249,7 +249,6 @@ export class TeamsService {
     return {
       userId: updated.user.id,
       displayName: updated.user.displayName,
-      email: updated.user.email,
       role: updated.role,
       joinedAt: updated.joinedAt,
     };

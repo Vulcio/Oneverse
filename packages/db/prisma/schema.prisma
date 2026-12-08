@@ -3594,8 +3594,10 @@ model Connection {
   id             String           @id @default(cuid())
   requesterId    String
   addresseeEmail String
-  // Set when it's answered.
+  // Set when it's answered, or from the start when asked by name.
   addresseeId    String?
+  // Asked by name (a teammate, issue #661): shown to the requester by name, never by their address.
+  askedByName    Boolean          @default(false)
   status         ConnectionStatus @default(PENDING)
   createdAt      DateTime         @default(now())
   respondedAt    DateTime?

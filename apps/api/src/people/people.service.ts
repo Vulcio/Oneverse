@@ -9,7 +9,8 @@ import { PrismaService } from "../prisma/prisma.service.js";
 /** New requests one person may send in a day, each an email (#79). */
 export const DAILY_REQUESTS = 20;
 
-const PERSON = { id: true, displayName: true, email: true, avatarUrl: true } satisfies Prisma.UserSelect;
+/** Someone as others see them: name and picture, never their address (issue #661). */
+const PERSON = { id: true, displayName: true, avatarUrl: true } satisfies Prisma.UserSelect;
 
 /**
  * People (issue #77): the people a user is connected to, so they can share
@@ -64,7 +65,7 @@ export class PeopleService {
       // Declined ones look like they're still waiting: no one learns they were turned down.
       this.prisma.client.connection.findMany({
         where: { requesterId: user.id, status: { in: ["PENDING", "DECLINED"] } },
-        select: { id: true, createdAt: true, addresseeEmail: true },
+        select: { id: true, createdAt: true, addresseeEmail: true, askedByName: true, addressee: { select: PERSON } },
         orderBy: { createdAt: "desc" },
       }),
     ]);
@@ -80,7 +81,8 @@ export class PeopleService {
     return {
       people,
       incoming: incoming.map((c) => ({ id: c.id, createdAt: c.createdAt, from: c.requester })),
-      outgoing: outgoing.map(({ id, createdAt, addresseeEmail }) => ({ id, createdAt, email: addresseeEmail })),
+      // Asked by name (a teammate): shown by name, their address stays theirs (issue #661); typed: the address typed.
+      outgoing: outgoing.map(({ id, createdAt, addresseeEmail, askedByName, addressee }) => (askedByName && addressee ? { id, createdAt, email: null, person: addressee } : { id, createdAt, email: addresseeEmail, person: null })),
       suggestions: teammates.filter((t) => !asked.has(t.email.toLowerCase())).map(({ id, displayName, avatarUrl }) => ({ id, displayName, avatarUrl })),
     };
   }
@@ -91,12 +93,14 @@ export class PeopleService {
    */
   async request(user: AuthenticatedUser, input: { email?: string; userId?: string }) {
     let email = input.email?.toLowerCase();
+    let addresseeId: string | null = null;
     if (input.userId) {
       const shared = await this.prisma.client.teamMembership.count({
         where: { userId: input.userId, team: { memberships: { some: { userId: user.id } } } },
       });
       if (shared === 0) throw new NotFoundException("Not someone from your teams");
       email = await this.emailOf(input.userId);
+      addresseeId = input.userId;
     }
     if (!email) throw new BadRequestException("Give an email address");
     const mine = await this.emailOf(user.id);
@@ -122,7 +126,7 @@ export class PeopleService {
     if (today >= DAILY_REQUESTS) throw new HttpException(`You can ask up to ${DAILY_REQUESTS} people a day. Try again tomorrow.`, HttpStatus.TOO_MANY_REQUESTS);
     let created;
     try {
-      created = await this.prisma.client.connection.create({ data: { requesterId: user.id, addresseeEmail: email } });
+      created = await this.prisma.client.connection.create({ data: { requesterId: user.id, addresseeEmail: email, addresseeId, askedByName: !!addresseeId } });
     } catch {
       return { connected: false }; // asked twice at once: the first one emails
     }

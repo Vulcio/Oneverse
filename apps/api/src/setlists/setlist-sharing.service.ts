@@ -28,7 +28,7 @@ export class SetlistSharingService {
       this.prisma.client.setlistGuest.findMany({
         where: { setlistId },
         orderBy: { joinedAt: "asc" },
-        select: { joinedAt: true, user: { select: { id: true, displayName: true, email: true, avatarUrl: true } } },
+        select: { joinedAt: true, user: { select: { id: true, displayName: true, avatarUrl: true } } },
       }),
     ]);
     return {
@@ -36,7 +36,6 @@ export class SetlistSharingService {
       guests: guests.map(({ joinedAt, user: guest }) => ({
         userId: guest.id,
         displayName: guest.displayName,
-        email: guest.email,
         avatarUrl: guest.avatarUrl,
         joinedAt,
       })),

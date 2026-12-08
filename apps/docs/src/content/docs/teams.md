@@ -184,7 +184,7 @@ Whoever made the change isn't told about it. They can also come by email, as you
 - **Admins** manage the team: they change its songs, versions and sets, and invite people.
 - **Members** see and use everything the team has.
 
-Next to each name, the team shows what they play or do (see [Roles](/account/#what-you-play)). Its admins see who hasn't said yet.
+Next to each name, the team shows what they play or do (see [Roles](/account/#what-you-play)). Its admins see who hasn't said yet. Members are shown by their name and picture: nobody sees another member's email address.
 
 ## Creating a team and inviting people
 

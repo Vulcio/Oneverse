@@ -16,7 +16,7 @@ Une organisation, c'est l'église, le club ou l'école dont font partie vos équ
 
 Sur un serveur dont les administrateurs examinent d'abord chaque organisation, **Demander une organisation** prend son **Nom**, **Ce que c'est** (une église, une école, une chorale…), son **Adresse** - **Numéro et rue**, **Code postal**, **Ville** et **Pays** - la **Personne responsable** (**Prénom** et **Nom**) et un **Numéro de téléphone** pour la joindre, une **Personne à contacter** et un **E-mail de contact** - vous, ou quelqu'un qui la dirige - et, si vous voulez, son **Site web**, combien de personnes environ et une **Description**. **Envoyer la demande**, et les administrateurs de ce serveur sont prévenus ; vous l'êtes aussi quand ils l'approuvent - elle est créée, avec vous comme administrateur - ou la refusent, avec leur raison. **Vos demandes** liste celles en attente, que vous pouvez **Retirer**.
 
-Le pays se choisit dans la liste, et le code postal est vérifié selon le format de ce pays pendant que vous le tapez (aucun n'est demandé dans un pays sans codes postaux). Le numéro de téléphone est vérifié comme un numéro qui peut exister, écrit comme dans le pays de l'adresse ou avec son indicatif (comme +44) ; rien ne lui est envoyé, et seuls les administrateurs de ce serveur le voient.
+Le pays se choisit dans la liste, et le code postal est vérifié selon le format de ce pays pendant que vous le tapez (aucun n'est demandé dans un pays sans codes postaux). Le numéro de téléphone est vérifié comme un numéro qui peut exister, écrit comme dans le pays de l'adresse ou avec son indicatif (comme +44) ; rien ne lui est envoyé, et seuls les administrateurs de ce serveur et ceux de l'organisation le voient - jamais ses autres membres, comme la personne responsable et l'e-mail de contact.
 
 Là où les administrateurs de ce serveur ont activé les propositions d'adresses, la rue propose des adresses pendant que vous la tapez : choisissez-en une et le code postal, la ville et le pays sont remplis. En France elles viennent de la Base Adresse Nationale, ailleurs d'OpenStreetMap ; ce que vous tapez de l'adresse y est envoyé pour les trouver. Vous pouvez toujours taper l'adresse vous-même.
 
@@ -46,7 +46,7 @@ La croix la range ; **Afficher la liste de démarrage**, sous **Détails**, la f
 
 Elle commence par son **Calendrier** : les prochaines dates de ses événements, chacune avec son organisateur, son lieu et les équipes nécessaires, **Places à pourvoir** quand il manque quelqu'un à une équipe ; **Ouvrir le calendrier** les montre toutes (voir [Événements](/fr/organizations/#événements)).
 
-Chacun y voit ses **Équipes** - chacune sous celle dont elle fait partie, celles qui n'utilisent pas Songverse marquées **Planification seule**, les vôtres marquées **Votre équipe** et qui ouvrent leur page - et ses **Membres**.
+Chacun y voit ses **Équipes** - chacune sous celle dont elle fait partie, celles qui n'utilisent pas Songverse marquées **Planification seule**, les vôtres marquées **Votre équipe** et qui ouvrent leur page - et ses **Membres**, par leur nom et leur photo (personne ne voit l'adresse e-mail d'un autre membre).
 
 Ses administrateurs peuvent aussi :
 

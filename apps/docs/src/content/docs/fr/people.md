@@ -3,7 +3,7 @@ title: Personnes
 description: Connectez-vous avec les personnes avec qui vous jouez, et partagez-leur des chants en lecture ou en modification.
 ---
 
-**Personnes**, dans la barre latérale, liste les personnes avec qui vous êtes connecté·e : celles avec qui vous pouvez partager des chants. Une équipe partage tout avec tous ses membres ; Personnes sert à partager un chant à la fois, avec une personne - un musicien invité, un ami d'une autre église.
+**Personnes**, dans la barre latérale, liste les personnes avec qui vous êtes connecté·e : celles avec qui vous pouvez partager des chants. Une équipe partage tout avec tous ses membres ; Personnes sert à partager un chant à la fois, avec une personne - un musicien invité, un ami d'une autre église. Vos personnes apparaissent avec leur nom et leur photo : leur adresse e-mail reste la leur, même si vous les avez invitées par celle-ci.
 
 ![Personnes](../../../assets/screenshots/fr/people.jpg)
 

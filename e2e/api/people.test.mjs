@@ -21,7 +21,7 @@ let list = await api(alice, "GET", "/people");
 check("both are waiting", list.outgoing.map((o) => o.email).sort().join() === [bob.email.toLowerCase(), `nobody-${stamp}@example.com`].sort().join(), JSON.stringify(list.outgoing));
 list = await api(bob, "GET", "/people");
 const fromAlice = list.incoming.find((i) => i.from.id === alice.id);
-check("Bob sees Alice's request", !!fromAlice && fromAlice.from.displayName === "Alice");
+check("Bob sees Alice's request, by name without her email (issue #661)", !!fromAlice && fromAlice.from.displayName === "Alice" && !("email" in fromAlice.from), JSON.stringify(fromAlice));
 const requestTo = async (who, id) => (await api(who, "GET", "/users/me/notifications")).items.find((n) => n.kind === "CONNECTION_REQUESTED" && n.data.connectionId === id);
 let told = await requestTo(bob, fromAlice.id);
 check("its notification waits for an answer", !!told && told.data.connectionAnswer === undefined, JSON.stringify(told));
@@ -32,6 +32,7 @@ check("Bob accepts", r.status === 204, String(r.status));
 told = await requestTo(bob, fromAlice.id);
 check("its notification says it's accepted, wherever it's read (issue #657)", told?.data.connectionAnswer === "accepted", JSON.stringify(told));
 check("they're each other's people", (await api(alice, "GET", "/people")).people.some((p) => p.id === bob.id) && (await api(bob, "GET", "/people")).people.some((p) => p.id === alice.id));
+check("…shown without their email", (await api(alice, "GET", "/people")).people.every((p) => !("email" in p)));
 
 // --- declining looks like waiting
 await call(carol, "POST", "/people/requests", { email: alice.email });
@@ -50,6 +51,9 @@ check("someone from her team is suggested", (await api(alice, "GET", "/people"))
 r = await call(alice, "POST", "/people/requests", { userId: eve.id });
 check("only someone from your teams by id", r.status === 404, String(r.status));
 await call(alice, "POST", "/people/requests", { userId: dave.id });
+const toDave = (await api(alice, "GET", "/people")).outgoing.find((o) => o.person?.id === dave.id);
+check("asked by name: waiting shows his name, not his address (issue #661)", !!toDave && toDave.email === null && toDave.person.displayName === "Dave", JSON.stringify(toDave));
+check("…and he sees it", (await api(dave, "GET", "/people")).incoming.some((i) => i.from.id === alice.id));
 r = await call(dave, "POST", "/people/requests", { email: alice.email });
 check("asking someone who asked you connects you", r.body.connected === true && (await api(alice, "GET", "/people")).people.some((p) => p.id === dave.id));
 
