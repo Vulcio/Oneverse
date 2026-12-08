@@ -976,7 +976,7 @@ function PeoplePanel({ title }: { title: string }) {
       <PanelHeader title={title} filter={filter} onFilter={setFilter} />
       <PanelList empty={filter ? undefined : t("people.none")}>
         {shown.map((person) => (
-          <PanelEntry key={person.id} active={false} title={person.displayName} detail={person.email}>
+          <PanelEntry key={person.id} active={false} title={person.displayName}>
             {(className, content) => (
               <Link to="/people" className={className}>
                 {content}

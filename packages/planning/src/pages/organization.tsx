@@ -208,7 +208,6 @@ export function OrganizationPage({
                             {member.displayName}
                             {isSelf ? ` (${t("teams.you")})` : ""}
                           </p>
-                          <p className="text-xs text-muted-foreground">{member.email}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">

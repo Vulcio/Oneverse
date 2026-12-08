@@ -688,7 +688,6 @@ export interface ArrangementDetail extends ArrangementSummary {
 export interface SetlistGuest {
   userId: string;
   displayName: string;
-  email: string;
   avatarUrl: string | null;
   joinedAt: string;
 }
@@ -1928,6 +1927,7 @@ export interface OrganizationDetail extends OrganizationSummary {
   teams: OrganizationTeam[];
   kind?: string | null;
   city?: string | null;
+  /** This server's admins only (issue #661). */
   contactName?: string | null;
   contactEmail?: string | null;
   website?: string | null;
@@ -1937,10 +1937,10 @@ export interface OrganizationDetail extends OrganizationSummary {
   setup?: OrganizationSetup | null;
 }
 
+/** Other people are shown by name and picture, never their address (issue #661). */
 export interface OrganizationMember {
   userId: string;
   displayName: string;
-  email: string;
   avatarUrl: string | null;
   role: TeamRole;
   joinedAt: string;
@@ -1978,10 +1978,10 @@ export interface AdminOrganization {
   admins: { id: string; displayName: string; email: string }[];
 }
 
+/** Other people are shown by name and picture, never their address (issue #661). */
 export interface TeamMember {
   userId: string;
   displayName: string;
-  email: string;
   avatarUrl: string | null;
   role: TeamRole;
   joinedAt: string;
@@ -3471,11 +3471,11 @@ export interface Person {
 }
 
 export interface PeopleOverview {
-  people: (Person & { connectionId: string; email: string })[];
+  people: (Person & { connectionId: string })[];
   /** Asking to connect with you. */
-  incoming: { id: string; createdAt: string; from: Person & { email: string } }[];
-  /** You asked, and they haven't said yes yet. */
-  outgoing: { id: string; createdAt: string; email: string }[];
+  incoming: { id: string; createdAt: string; from: Person }[];
+  /** You asked, and they haven't said yes yet: by the address you typed, or the teammate you picked (their address stays theirs, issue #661). */
+  outgoing: { id: string; createdAt: string; email: string | null; person: Person | null }[];
   /** People from your teams you're not connected to. */
   suggestions: Person[];
 }
@@ -3654,7 +3654,7 @@ export interface Submission {
   reviewNotes: string | null;
   mergeTargetId: string | null;
   publishedVersionId: string | null;
-  submitter: { id: string; displayName: string; email: string };
+  submitter: { id: string; displayName: string };
   reviewer: { id: string; displayName: string } | null;
   publishedVersion: { id: string; title: string } | null;
   /** Global look-alikes when it was submitted. */

@@ -92,7 +92,7 @@ check("...or its songs", r.status === 404, String(r.status));
 
 // --- guest management
 r = await call(owner, "GET", `/setlists/${set.id}/sharing`);
-check("owner sees the guest list", r.body.guests.length === 1 && r.body.guests[0].email === guest.email);
+check("owner sees the guest list", r.body.guests.length === 1 && r.body.guests[0].userId === guest.id && !("email" in r.body.guests[0]), JSON.stringify(r.body.guests));
 r = await call(owner, "DELETE", `/setlists/${set.id}/guests/${guest.id}`);
 check("owner removes a guest", r.status === 200 && r.body.guests.length === 0 && (await call(guest, "GET", `/setlists/${set.id}`)).status === 404);
 await call(guest, "POST", `/set-invites/${token}/join`);

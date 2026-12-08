@@ -4,7 +4,6 @@ import { TEAM_ROLES, TECH_ROLES } from "@oneverse/core";
 export class TeamMemberResponseDto {
   @ApiProperty() userId!: string;
   @ApiProperty() displayName!: string;
-  @ApiProperty() email!: string;
   @ApiProperty({ required: false, nullable: true }) avatarUrl!: string | null;
   @ApiProperty({ enum: TEAM_ROLES }) role!: (typeof TEAM_ROLES)[number];
   @ApiProperty() joinedAt!: Date;

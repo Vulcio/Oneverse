@@ -82,8 +82,8 @@ await step("roles survive a reload; unticking and saving removes one", async () 
 await step("team page shows members' roles", async () => {
   await page.goto(`${WEB}/teams/${team.id}`);
   await page.waitForLoadState("networkidle");
-  // The team's list, not the sidebar's account button (which shows the email too).
-  const row = page.getByRole("main").locator("li", { hasText: member.email }).first();
+  // The team's list, by name: other people's emails aren't shown (issue #661).
+  const row = page.getByRole("main").locator("li", { hasText: "Member Roles" }).first();
   await row.getByText("Lead vocals").waitFor();
 });
 await page.screenshot({ path: `${SP}/roles-team.png`, fullPage: true });

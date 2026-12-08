@@ -46,7 +46,7 @@ La croix la range ; **Afficher la liste de démarrage**, sous **Détails**, la f
 
 Elle commence par son **Calendrier** : les prochaines dates de ses événements, chacune avec son organisateur, son lieu et les équipes nécessaires, **Places à pourvoir** quand il manque quelqu'un à une équipe ; **Ouvrir le calendrier** les montre toutes (voir [Événements](/fr/organizations/#événements)).
 
-Chacun y voit ses **Équipes** - chacune sous celle dont elle fait partie, celles qui n'utilisent pas Songverse marquées **Planification seule**, les vôtres marquées **Votre équipe** et qui ouvrent leur page - et ses **Membres**.
+Chacun y voit ses **Équipes** - chacune sous celle dont elle fait partie, celles qui n'utilisent pas Songverse marquées **Planification seule**, les vôtres marquées **Votre équipe** et qui ouvrent leur page - et ses **Membres**, par leur nom et leur photo (personne ne voit l'adresse e-mail d'un autre membre).
 
 Ses administrateurs peuvent aussi :
 

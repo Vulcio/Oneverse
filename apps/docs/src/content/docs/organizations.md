@@ -46,7 +46,7 @@ The cross puts it away; **Show the setup checklist**, under **Details**, brings 
 
 It starts with its **Calendar**: the next dates of its events, each with its organiser, its place and the teams it needs, **Places to fill** where a team is short; **Open the calendar** opens them all (see [Events](/organizations/#events)).
 
-Everyone in it sees its **Teams** - each under the one it's in, those that don't use Songverse marked **Only plans**, yours marked **Your team** and opening its page - and its **Members**.
+Everyone in it sees its **Teams** - each under the one it's in, those that don't use Songverse marked **Only plans**, yours marked **Your team** and opening its page - and its **Members**, by name and picture (nobody sees another member's email address).
 
 Its admins also:
 

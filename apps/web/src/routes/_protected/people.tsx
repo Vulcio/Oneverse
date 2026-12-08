@@ -17,17 +17,14 @@ export const Route = createFileRoute("/_protected/people")({
   component: PeoplePage,
 });
 
-function PersonName({ person, detail }: { person: Person; detail?: string }) {
+function PersonName({ person }: { person: Person }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Avatar className="size-8">
         {person.avatarUrl ? <AvatarImage src={sizedAvatarUrl(person.avatarUrl, 64)} alt="" /> : null}
         <AvatarFallback className="text-xs">{initials(person.displayName)}</AvatarFallback>
       </Avatar>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{person.displayName}</span>
-        {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}
-      </span>
+      <span className="truncate font-medium">{person.displayName}</span>
     </span>
   );
 }
@@ -112,7 +109,7 @@ function PeoplePage() {
             <ul className="flex flex-col divide-y">
               {overview.incoming.map((request) => (
                 <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <PersonName person={request.from} detail={request.from.email} />
+                  <PersonName person={request.from} />
                   <span className="flex gap-2">
                     <Button size="sm" disabled={busy} onClick={() => void run(() => apiClient.acceptConnection(request.id))}>
                       {t("people.accept")}
@@ -140,7 +137,7 @@ function PeoplePage() {
             <ul className="flex flex-col divide-y">
               {overview.people.map((person) => (
                 <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <PersonName person={person} detail={person.email} />
+                  <PersonName person={person} />
                   <ConfirmButton
                     label={t("people.remove")}
                     confirmLabel={t("people.confirmRemove")}
@@ -165,7 +162,7 @@ function PeoplePage() {
             <ul className="flex flex-col divide-y">
               {overview.outgoing.map((request) => (
                 <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
-                  <span className="truncate">{request.email}</span>
+                  {request.person ? <PersonName person={request.person} /> : <span className="truncate">{request.email}</span>}
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => apiClient.cancelConnection(request.id))}>
                     {t("people.cancel")}
                   </Button>

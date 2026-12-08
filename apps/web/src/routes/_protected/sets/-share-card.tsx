@@ -116,7 +116,6 @@ export function ShareCard({ setlistId, title }: { setlistId: string; title: stri
                       </Avatar>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{guest.displayName}</p>
-                        <p className="truncate text-xs text-muted-foreground">{guest.email}</p>
                       </div>
                     </div>
                     <Button
