@@ -356,7 +356,7 @@ export class SongVersionsService {
   /** How many songs, and distinct artists, the user can see - for the dashboard. */
   async statsForUser(user: AuthenticatedUser): Promise<{ songCount: number; artistCount: number; ownSongCount: number; favoriteCount: number }> {
     const where = await this.access.songsVisibleTo(user);
-    const [songCount, ownSongCount, favoriteCount, artists] = await Promise.all([
+    const [songCount, favoriteCount, ownSongCount, artists] = await Promise.all([
       this.prisma.client.songVersion.count({ where }),
       // Their favorites they can see, as Favorites lists them.
       this.prisma.client.songVersion.count({ where: { AND: [where, { favoritedBy: { some: { userId: user.id } } }] } }),

@@ -47,8 +47,9 @@ await step("Songs, Artists, Bin and a set show how many, at the row's right; Son
   await count(library.getByRole("link", { name: /^Songs/ })).filter({ hasText: new RegExp(`^${stats.songCount.toLocaleString("en")}$`) }).waitFor();
   await count(library.getByRole("link", { name: /^Artists/ })).filter({ hasText: new RegExp(`^${stats.artistCount.toLocaleString("en")}$`) }).waitFor();
   await count(library.getByRole("link", { name: /^Bin/ })).filter({ hasText: /^0$/ }).waitFor();
-  // Favorites: as many as it lists.
-  await count(library.getByRole("link", { name: /^Favorites/ })).filter({ hasText: new RegExp(`^${stats.favoriteCount}$`) }).waitFor();
+  // Favorites: none starred yet.
+  if (stats.favoriteCount !== 0 || stats.ownSongCount !== 2) throw new Error(JSON.stringify(stats));
+  await count(library.getByRole("link", { name: /^Favorites/ })).filter({ hasText: /^0$/ }).waitFor();
   // The set's two songs, not its text.
   await count(sidebar.getByRole("link", { name: new RegExp(`^Sidebar set ${stamp}`) })).filter({ hasText: /^2$/ }).waitFor();
   await page.getByTestId("library-sections").getByRole("link", { name: /^Songs/ }).click();
