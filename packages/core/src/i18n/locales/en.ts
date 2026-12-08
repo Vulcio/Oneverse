@@ -2632,7 +2632,7 @@ const en = {
       SERIES_REQUESTED: { title: "{{by}} asks for a series: {{series}}", body: "For {{event}} on {{date}} - make it or decline it in Series" },
       SERIES_ACCEPTED: { title: "{{series}} is made", body: "{{event}} on {{date}} is in it" },
       SERIES_DECLINED: { title: "{{series}} isn't made", body: "Declined by {{by}}" },
-      CONNECTION_REQUESTED: { title: "{{by}} asks to connect with you", body: "Connected, you can share songs with each other" },
+      CONNECTION_REQUESTED: { title: "{{by}} asks to connect with you", body: "Accept it to share songs with each other" },
       CONNECTION_ACCEPTED: { title: "{{by}} accepted your request to connect", body: "You can share songs with each other now" },
       SONG_SHARED: { title: "{{by}} shared {{song}} with you", body: "{{access}}" },
       SONGBOOK_SHARED: { title: "{{by}} shared the songbook {{songbook}} with you", body: "{{access}}" },

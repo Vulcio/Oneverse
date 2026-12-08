@@ -63,11 +63,12 @@ export function NotificationList({ items, onRead, onOpened }: { items: AppNotifi
               <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-primary")} />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm">{text.title}</span>
-                {text.body ? <span className="block text-xs text-muted-foreground">{text.body}</span> : null}
+                {/* A request to connect already answered says so below instead (issue #657). */}
+                {text.body && !item.data.connectionAnswer ? <span className="block text-xs text-muted-foreground">{text.body}</span> : null}
                 <span className="block text-xs text-muted-foreground">{ago(item.createdAt, i18n.language)}</span>
               </span>
             </button>
-            {item.kind === "CONNECTION_REQUESTED" && item.data.connectionId ? <ConnectionAnswer connectionId={item.data.connectionId} onAnswered={() => !item.read && onRead([item.id])} /> : null}
+            {item.kind === "CONNECTION_REQUESTED" && item.data.connectionId ? <ConnectionAnswer connectionId={item.data.connectionId} answered={item.data.connectionAnswer} onAnswered={() => !item.read && onRead([item.id])} /> : null}
           </li>
         );
       })}
@@ -76,10 +77,10 @@ export function NotificationList({ items, onRead, onOpened }: { items: AppNotifi
 }
 
 /** Accept or decline a request to connect, from its notification (issue #149). */
-function ConnectionAnswer({ connectionId, onAnswered }: { connectionId: string; onAnswered: () => void }) {
+function ConnectionAnswer({ connectionId, answered, onAnswered }: { connectionId: string; answered?: "accepted" | "declined" | "gone"; onAnswered: () => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
-  const [state, setState] = useState<"idle" | "busy" | "accepted" | "declined" | "gone">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "accepted" | "declined" | "gone">(answered ?? "idle");
   const answer = async (accept: boolean) => {
     setState("busy");
     try {

@@ -190,6 +190,8 @@ export interface NotificationData {
   what?: string;
   /** The request to connect it's about: accepted or declined from the notification. */
   connectionId?: string;
+  /** How that request was answered, added by the API when it lists notifications (issue #657); left out while it waits. */
+  connectionAnswer?: "accepted" | "declined" | "gone";
   /** An announcement's own words (issue #536), by language ("en", "fr"): the reader's, else English, else the first. */
   texts?: AnnouncementTexts;
 }

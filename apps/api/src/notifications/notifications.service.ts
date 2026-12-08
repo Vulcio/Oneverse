@@ -94,7 +94,35 @@ export class NotificationsService {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
     });
-    return { items: rows.slice(0, limit).map((row) => this.summary(row)), more: rows.length > limit, unread: await this.unread(userId) };
+    const items = rows.slice(0, limit);
+    const answers = await this.connectionAnswers(items);
+    return {
+      items: items.map((row) => {
+        const item = this.summary(row);
+        const connectionId = row.kind === "CONNECTION_REQUESTED" ? (row.data as NotificationData | null)?.connectionId : undefined;
+        const answer = connectionId ? (answers.get(connectionId) ?? "gone") : undefined;
+        return answer && answer !== "waiting" ? { ...item, data: { ...(row.data as object), connectionAnswer: answer } } : item;
+      }),
+      more: rows.length > limit,
+      unread: await this.unread(userId),
+    };
+  }
+
+  /**
+   * How each request to connect among these was answered (issue #657), read from the request itself, so a
+   * notification shows it wherever it was answered - on People, on another device - however old it is.
+   * A request no longer there (withdrawn, or the connection removed since) is "gone".
+   */
+  private async connectionAnswers(rows: { kind: string; data: Prisma.JsonValue }[]) {
+    const ids = rows.flatMap((row) => {
+      const id = row.kind === "CONNECTION_REQUESTED" ? (row.data as NotificationData | null)?.connectionId : undefined;
+      return typeof id === "string" ? [id] : [];
+    });
+    const answers = new Map<string, "waiting" | "accepted" | "declined">();
+    if (ids.length === 0) return answers;
+    const connections = await this.prisma.client.connection.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
+    for (const connection of connections) answers.set(connection.id, connection.status === "PENDING" ? "waiting" : connection.status === "ACCEPTED" ? "accepted" : "declined");
+    return answers;
   }
 
   async unread(userId: string): Promise<number> {
