@@ -1375,6 +1375,22 @@
               "email": true,
               "push": true
             },
+            "TEAM_JOINED_OPEN": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "TEAM_ROLE_CHANGED": {
               "email": true,
               "push": true
@@ -1657,6 +1673,22 @@
               "push": true
             },
             "TEAM_JOINED": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOINED_OPEN": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "TEAM_JOIN_DECLINED": {
               "email": true,
               "push": true
             },
@@ -1950,6 +1982,22 @@
                 "push": true
               },
               "TEAM_JOINED": {
+                "email": true,
+                "push": true
+              },
+              "TEAM_JOINED_OPEN": {
+                "email": true,
+                "push": true
+              },
+              "TEAM_JOIN_REQUESTED": {
+                "email": true,
+                "push": true
+              },
+              "TEAM_JOIN_ACCEPTED": {
+                "email": true,
+                "push": true
+              },
+              "TEAM_JOIN_DECLINED": {
                 "email": true,
                 "push": true
               },

@@ -79,6 +79,7 @@ export class GroupsService {
           usesSongverse: dto.usesSongverse ?? false,
           usesPlan: dto.usesPlan ?? true,
           parentId: dto.parentId ?? null,
+          joining: dto.joining ?? "INVITE",
           memberships: { create: admins.map((userId) => ({ userId, role: "ADMIN" as const })) },
         },
       });
@@ -93,7 +94,7 @@ export class GroupsService {
     return this.teams.findOne(viewer.id, team.id);
   }
 
-  /** By the team's admins: whether it uses Songverse, and the group it's under. */
+  /** By the team's admins: whether it uses Songverse, the group it's under, and how its organisation's members join it (issue #664). */
   async update(viewer: Viewer, teamId: string, dto: UpdateGroupDto) {
     const team = await this.prisma.client.team.findUniqueOrThrow({ where: { id: teamId }, select: { organizationId: true } });
     if (dto.parentId) {
@@ -101,6 +102,8 @@ export class GroupsService {
       if (!team.organizationId) await this.teams.checkMainTeam(viewer.id, dto.parentId, teamId);
       else await this.checkParent(team.organizationId, dto.parentId, teamId);
     }
+    // Only an organisation's members join its teams by themselves (issue #664): a team of its own is joined by invitation.
+    if (dto.joining !== undefined && dto.joining !== "INVITE" && !team.organizationId) throw new BadRequestException(["joining is only for a team in an organisation: a team of its own is joined by invitation"]);
     if (dto.usesSongverse === false) {
       // Songs, songbooks and arrangements belong to Songverse's teams: moved or deleted first. Its sets stay (issue #531).
       const [songs, songbooks, arrangements] = await Promise.all([
@@ -114,7 +117,7 @@ export class GroupsService {
     }
     await this.prisma.client.team.update({
       where: { id: teamId },
-      data: { ...(dto.usesSongverse !== undefined && { usesSongverse: dto.usesSongverse }), ...(dto.usesPlan !== undefined && { usesPlan: dto.usesPlan }), ...(dto.parentId !== undefined && { parentId: dto.parentId }), ...(dto.confirmOffers !== undefined && { confirmOffers: dto.confirmOffers }) },
+      data: { ...(dto.usesSongverse !== undefined && { usesSongverse: dto.usesSongverse }), ...(dto.usesPlan !== undefined && { usesPlan: dto.usesPlan }), ...(dto.parentId !== undefined && { parentId: dto.parentId }), ...(dto.confirmOffers !== undefined && { confirmOffers: dto.confirmOffers }), ...(dto.joining !== undefined && { joining: dto.joining }) },
     });
     return this.teams.findOne(viewer.id, teamId);
   }

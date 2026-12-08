@@ -1,5 +1,6 @@
-import { type OrganizationDetail, type OrganizationSummary, type TeamPosition, type TeamSummary } from "@oneverse/core";
-import { useState } from "react";
+import { TEAM_JOINING, type OrganizationDetail, type OrganizationSummary, type TeamJoining, type TeamJoinRequestView, type TeamPosition, type TeamSummary } from "@oneverse/core";
+import { useEffect, useState } from "react";
+import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { useTranslation } from "react-i18next";
 import { usePlanning } from "../host";
 import { Button } from "@oneverse/ui/components/button";
@@ -208,15 +209,18 @@ export function GroupCard({ team, organization, onChanged, onError }: { team: Pi
   // Its members' offers wait for an admin to confirm them (issue #559).
   const confirming = organization.teams.find((one) => one.id === team.id)?.confirmOffers ?? false;
   const [confirmOffers, setConfirmOffers] = useState(confirming);
+  // How the organisation's members join it (issue #664).
+  const joiningNow: TeamJoining = organization.teams.find((one) => one.id === team.id)?.joining ?? "INVITE";
+  const [joining, setJoining] = useState<TeamJoining>(joiningNow);
   const [saving, setSaving] = useState(false);
   // Not under itself or a group under it.
   const excluded = withSubgroups(organization.teams, team.id);
-  const changed = usesSongverse !== (team.usesSongverse !== false) || usesPlan !== (team.usesPlan !== false) || parentId !== (team.parentId ?? "") || confirmOffers !== confirming;
+  const changed = usesSongverse !== (team.usesSongverse !== false) || usesPlan !== (team.usesPlan !== false) || parentId !== (team.parentId ?? "") || confirmOffers !== confirming || joining !== joiningNow;
 
   async function save() {
     setSaving(true);
     try {
-      await api.updateTeamGroup(team.id, { usesSongverse, usesPlan, parentId: parentId || null, confirmOffers });
+      await api.updateTeamGroup(team.id, { usesSongverse, usesPlan, parentId: parentId || null, confirmOffers, ...(joining !== joiningNow && { joining }) });
       await onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
@@ -244,6 +248,17 @@ export function GroupCard({ team, organization, onChanged, onError }: { team: Pi
                 </option>
               ))}
           </NativeSelect>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="team-joining">{t("organizations.joiningLabel")}</Label>
+          <NativeSelect id="team-joining" value={joining} onChange={(e) => setJoining(e.target.value as TeamJoining)} data-testid="team-joining">
+            {TEAM_JOINING.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`organizations.joiningOptions.${mode}`)}
+              </option>
+            ))}
+          </NativeSelect>
+          <p className="text-xs text-muted-foreground">{t("organizations.joiningHint", { name: organization.name })}</p>
         </div>
         <TeamApps songverse={usesSongverse} plan={usesPlan} onSongverse={setUsesSongverse} onPlan={setUsesPlan} testId="team" />
         <label className="flex items-start gap-3">
@@ -306,6 +321,100 @@ export function SongverseTeamCard({ href }: { href: string }) {
           <ExternalLink />
           {t("teams.openInSongverse")}
         </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Those asking to join a team (issue #664), for whoever runs it: accepted,
+ * they're members; declined, they're told why if a reason is given. Shown
+ * only while someone waits.
+ */
+export function JoinRequestsCard({ teamId, organizationName, onChanged, onError }: { teamId: string; organizationName: string; onChanged: () => Promise<void>; onError: (message: string) => void }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [requests, setRequests] = useState<TeamJoinRequestView[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // The one being declined, and why.
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    api
+      .listTeamJoinRequests(teamId)
+      .then((rows) => live && setRequests(rows))
+      .catch(() => live && setRequests([]));
+    return () => {
+      live = false;
+    };
+  }, [api, teamId]);
+
+  async function answer(requestId: string, action: () => Promise<void>) {
+    setBusy(requestId);
+    try {
+      await action();
+      setRequests((rows) => rows?.filter((row) => row.id !== requestId) ?? null);
+      setDeclining(null);
+      setReason("");
+      await onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!requests || requests.length === 0) return null;
+  return (
+    <Card id="join-requests" className="scroll-mt-20" data-testid="team-join-requests">
+      <CardHeader>
+        <CardTitle className="text-sm">{t("organizations.joinRequests")}</CardTitle>
+        <CardDescription>{t("organizations.joinRequestsHint", { name: organizationName })}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="flex flex-col divide-y">
+          {requests.map((request) => (
+            <li key={request.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" data-join-request={request.user.id}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <EntityAvatar name={request.user.displayName} color={null} avatarUrl={request.user.avatarUrl} size={32} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{request.user.displayName}</p>
+                    {request.message ? <p className="text-xs text-muted-foreground">{request.message}</p> : null}
+                  </div>
+                </div>
+                {declining === request.id ? null : (
+                  <div className="flex gap-2">
+                    <Button size="sm" disabled={busy === request.id} onClick={() => void answer(request.id, () => api.acceptTeamJoinRequest(teamId, request.id))} data-testid="join-request-accept">
+                      {t("organizations.acceptRequest")}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy === request.id} onClick={() => setDeclining(request.id)} data-testid="join-request-decline">
+                      {t("organizations.declineRequest")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {declining === request.id ? (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex flex-1 flex-col gap-1.5">
+                    <Label htmlFor={`decline-${request.id}`}>{t("organizations.declineReason")}</Label>
+                    <Input id={`decline-${request.id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} data-testid="join-request-reason" />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="destructive" disabled={busy === request.id} onClick={() => void answer(request.id, () => api.declineTeamJoinRequest(teamId, request.id, reason.trim() ? { reason: reason.trim() } : {}))} data-testid="join-request-decline-confirm">
+                      {t("organizations.declineRequest")}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setDeclining(null)}>
+                      {t("teams.cancel")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );

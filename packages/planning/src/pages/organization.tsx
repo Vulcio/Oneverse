@@ -155,7 +155,7 @@ export function OrganizationPage({
                 <ul className="flex flex-col divide-y">
                   {/* Each group under the one it's in (issue #241). */}
                   {groupTree(organization.teams).map(({ group: team, depth }) => (
-                    <li key={team.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0" style={{ paddingInlineStart: `${depth * 1.5}rem` }} data-team={team.id} data-depth={depth}>
+                    <li key={team.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0" style={{ paddingInlineStart: `${depth * 1.5}rem` }} data-team={team.id} data-depth={depth} data-joining={team.joining ?? "INVITE"}>
                       <div className="flex min-w-0 items-center gap-3">
                         <EntityAvatar name={team.name} color={team.color} avatarUrl={team.avatarUrl} size={32} />
                         <div className="min-w-0">
@@ -168,6 +168,17 @@ export function OrganizationPage({
                               <p className="text-sm font-medium">{team.name}</p>
                             )}
                             {team.usesSongverse ? null : <Badge variant="outline">{t("organizations.onlyPlans")}</Badge>}
+                            {/* How it's joined (issue #664): said when it isn't by invitation, as before. */}
+                            {team.joining && team.joining !== "INVITE" ? (
+                              <Badge variant="muted" data-testid="team-joining-badge">
+                                {t(`organizations.joiningBadges.${team.joining}`)}
+                              </Badge>
+                            ) : null}
+                            {team.pendingRequests ? (
+                              <HostLink href={`${links.team(team.id)}#join-requests`} data-testid="team-pending-requests">
+                                <Badge>{t("organizations.pendingRequests", { count: team.pendingRequests })}</Badge>
+                              </HostLink>
+                            ) : null}
                           </div>
                           <p className="text-xs text-muted-foreground">
                             {t("organizations.members", { count: team.memberCount })}
@@ -179,6 +190,8 @@ export function OrganizationPage({
                         <Button variant="ghost" size="sm" disabled={busy === team.id} onClick={() => void run(team.id, () => api.removeOrganizationTeam(organization.id, team.id))}>
                           {t("organizations.takeOut")}
                         </Button>
+                      ) : !team.mine ? (
+                        <JoinTeamActions team={team} busy={busy === team.id} run={(action) => run(team.id, action)} />
                       ) : null}
                     </li>
                   ))}
@@ -464,6 +477,78 @@ export function NewGroupForm({ organizationId, groups, under, onError }: { organ
           {t("teams.cancel")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Getting into a team of the organisation one isn't in (issue #664): an open
+ * one is joined at once; one that takes requests is asked, with a word for
+ * its admins, and the ask taken back while it waits, or made again after a
+ * decline (whose reason shows). One by invitation shows nothing to do.
+ */
+function JoinTeamActions({ team, busy, run }: { team: OrganizationTeam; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void> }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const [message, setMessage] = useState("");
+
+  if (team.joining === "OPEN") {
+    return (
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => api.joinTeam(team.id, "MEMBER"))} data-testid="team-join-open">
+        {t("organizations.joinOpenTeam")}
+      </Button>
+    );
+  }
+  if (team.joining !== "REQUEST") return null;
+  if (team.myRequest?.status === "PENDING") {
+    return (
+      <div className="flex items-center gap-2">
+        <Badge variant="outline" data-testid="team-asked">
+          {t("organizations.asked")}
+        </Badge>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => api.cancelTeamJoinRequest(team.id))} data-testid="team-ask-cancel">
+          {t("organizations.cancelAsk")}
+        </Button>
+      </div>
+    );
+  }
+  const declined = team.myRequest?.status === "DECLINED";
+  return (
+    <div className="flex w-full flex-col items-end gap-2 sm:w-auto">
+      {declined ? (
+        <p className="text-xs text-muted-foreground" data-testid="team-ask-declined">
+          {team.myRequest?.declineReason ? t("organizations.askDeclinedBecause", { reason: team.myRequest.declineReason }) : t("organizations.askDeclined")}
+        </p>
+      ) : null}
+      {asking ? (
+        <form
+          className="flex w-full flex-col gap-2 sm:w-80"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => api.askToJoinTeam(team.id, message.trim() ? { message: message.trim() } : {})).then(() => setAsking(false));
+          }}
+        >
+          <p className="text-sm font-medium">{t("organizations.askToJoinTitle", { name: team.name })}</p>
+          <p className="text-xs text-muted-foreground">{t("organizations.askToJoinHint")}</p>
+          <Label htmlFor={`ask-${team.id}`} className="sr-only">
+            {t("organizations.askMessage")}
+          </Label>
+          <Textarea id={`ask-${team.id}`} rows={2} maxLength={500} placeholder={t("organizations.askMessage")} value={message} onChange={(e) => setMessage(e.target.value)} data-testid="team-ask-message" />
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(false)}>
+              {t("teams.cancel")}
+            </Button>
+            <Button type="submit" size="sm" disabled={busy} data-testid="team-ask-send">
+              {t("organizations.sendAsk")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button size="sm" variant="outline" onClick={() => setAsking(true)} data-testid="team-ask">
+          {declined ? t("organizations.askAgain") : t("organizations.askToJoin")}
+        </Button>
+      )}
     </div>
   );
 }

@@ -180,6 +180,14 @@ export const SetTeamOrganizationSchema = z.strictObject({
 });
 export type SetTeamOrganizationRequest = z.input<typeof SetTeamOrganizationSchema>;
 
+/**
+ * How someone in its organisation gets into a team of it (issue #664): joins
+ * at once (OPEN), asks and waits for its admins (REQUEST), is invited (INVITE,
+ * listed by name as before), or never sees it (HIDDEN, invited too).
+ */
+export const TEAM_JOINING = ["OPEN", "REQUEST", "INVITE", "HIDDEN"] as const;
+export type TeamJoining = (typeof TEAM_JOINING)[number];
+
 /** POST /organizations/:id/groups (its admins): a group of the organisation, under another one or not. */
 export const CreateGroupSchema = z.strictObject({
   name: z.string().trim().min(2).max(100),
@@ -188,6 +196,7 @@ export const CreateGroupSchema = z.strictObject({
   usesPlan: z.boolean().optional().describe("Shown in Plan (issue #622): its calendar, its dates, its page; on by default"),
   parentId: optional(z.string().min(1)).describe("The group it's under, in the same organisation"),
   adminUserId: optional(z.string().min(1)).describe("Its first admin, someone already in the organisation (issue #619); left out, the organisation's admins run it"),
+  joining: z.enum(TEAM_JOINING).optional().describe("How the organisation's members join it (issue #664); INVITE by default"),
 });
 export type CreateGroupRequest = z.input<typeof CreateGroupSchema>;
 
@@ -197,8 +206,21 @@ export const UpdateGroupSchema = z.strictObject({
   usesPlan: z.boolean().optional().describe("Shown in Plan (issue #622)"),
   parentId: z.string().min(1).nullable().optional(),
   confirmOffers: z.boolean().optional().describe("Its members' offers to fill a position wait for an admin to confirm them (issue #559); leading has its own choice, event by event (issue #605)"),
+  joining: z.enum(TEAM_JOINING).optional().describe("How its organisation's members join it (issue #664): OPEN, REQUEST, INVITE (the default) or HIDDEN; only for a team in an organisation"),
 });
 export type UpdateGroupRequest = z.input<typeof UpdateGroupSchema>;
+
+/** POST /teams/:id/join-requests (issue #664): asking to join a team that takes requests, with a word for its admins. */
+export const AskToJoinTeamSchema = z.strictObject({
+  message: optional(z.string().trim().max(500)),
+});
+export type AskToJoinTeamRequest = z.input<typeof AskToJoinTeamSchema>;
+
+/** POST /teams/:id/join-requests/:requestId/decline: why, if they say. */
+export const DeclineTeamJoinRequestSchema = z.strictObject({
+  reason: optional(z.string().trim().max(500)),
+});
+export type DeclineTeamJoinRequestRequest = z.input<typeof DeclineTeamJoinRequestSchema>;
 
 /** A group's own position: "Greeter", "Coffee". */
 export const TeamPositionSchema = z.strictObject({

@@ -146,6 +146,24 @@ enum TeamRole {
   ADMIN
 }
 
+// How someone in its organisation gets into a team of it (issue #664). A team
+// in no organisation is joined only by invitation, whatever this says.
+enum TeamJoining {
+  // Listed to the organisation's members, who join it at once.
+  OPEN
+  // Listed; someone asks to join, and its admins (or the organisation's) answer.
+  REQUEST
+  // Listed by name, joined only by invitation (as before #664).
+  INVITE
+  // Seen only by its members and the organisation's admins; joined by invitation.
+  HIDDEN
+}
+
+enum TeamJoinRequestStatus {
+  PENDING
+  DECLINED
+}
+
 enum SubmissionState {
   SUBMITTED
   UNDER_REVIEW
@@ -322,6 +340,8 @@ model User {
 
   // Relations
   teamMemberships           TeamMembership[]
+  teamJoinRequests          TeamJoinRequest[]        @relation("TeamJoinRequestsMade")
+  answeredTeamJoinRequests  TeamJoinRequest[]        @relation("TeamJoinRequestsAnswered")
   announcementsWritten      Announcement[]           @relation("AnnouncementsWritten")
   organizationMemberships   OrganizationMembership[]
   hostedOrganizationEvents  OrganizationEvent[]      @relation("OrganizationEventHost")
@@ -764,6 +784,9 @@ model Team {
   // or organisation to confirm them (issue #559); otherwise they're on at once.
   // Leading has its own choice, event by event (TeamEvent.leadSupervised, issue #605).
   confirmOffers        Boolean                @default(false)
+  // How its organisation's members join it (issue #664), and those asking.
+  joining              TeamJoining            @default(INVITE)
+  joinRequests         TeamJoinRequest[]
   parentId             String?
   parent               Team?                  @relation("Subgroups", fields: [parentId], references: [id], onDelete: SetNull)
   // News its admins sent its members (issue #536).
@@ -1016,6 +1039,30 @@ model TeamMembership {
 
   @@unique([teamId, userId])
   @@index([teamId])
+  @@index([userId])
+}
+
+// Someone of the organisation asking to join one of its teams (issue #664): one
+// row per person and team, waiting or declined; accepted, it's a membership and
+// the row goes. Asking again after a decline makes it wait again.
+model TeamJoinRequest {
+  id            String                @id @default(cuid())
+  teamId        String
+  userId        String
+  message       String?
+  status        TeamJoinRequestStatus @default(PENDING)
+  declineReason String?
+  answeredById  String?
+  answeredAt    DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  team       Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user       User  @relation("TeamJoinRequestsMade", fields: [userId], references: [id], onDelete: Cascade)
+  answeredBy User? @relation("TeamJoinRequestsAnswered", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, userId])
+  @@index([teamId, status])
   @@index([userId])
 }
 

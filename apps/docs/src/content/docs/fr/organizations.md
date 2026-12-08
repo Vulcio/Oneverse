@@ -82,6 +82,17 @@ Les administrateurs d'une équipe créent aussi des équipes en dessous : **Nouv
 
 Faire partie d'une équipe ne vous met pas dans l'équipe au-dessus : chaque équipe a ses propres membres.
 
+### Rejoindre une équipe
+
+La façon dont les membres de l'organisation entrent dans une équipe est son **Qui peut la rejoindre**, sous **Équipe** sur sa page :
+
+- **Ouverte : tout membre de l'organisation la rejoint** : l'équipe apparaît sur la page de l'organisation avec **Ouverte** et un bouton **Rejoindre**. Il vous met dans l'équipe aussitôt, comme membre ; ses administrateurs sont prévenus.
+- **Sur demande : on demande, ses administrateurs acceptent** : elle apparaît avec **Sur demande** et **Demander à rejoindre**. Vous pouvez ajouter **Un mot pour ses administrateurs**, puis **Envoyer** ; l'équipe affiche **Demandé** jusqu'à leur réponse (**Retirer** l'annule). Ses administrateurs (ou, pour une équipe sans admin, ceux de l'organisation) sont prévenus, et trouvent **Demandes pour rejoindre** sur la page de l'équipe : **Accepter** vous met dans l'équipe, **Refuser** dit non, avec **Pourquoi** s'ils le disent. Dans les deux cas vous êtes prévenu ; refusé, vous pouvez **Redemander**.
+- **Sur invitation : visible, rejointe sur invitation** : par défaut, comme avant. L'équipe apparaît sur la page de l'organisation, et seuls ses liens d'invitation et ses invitations par e-mail permettent d'y entrer.
+- **Cachée : seuls ses membres et les administrateurs de l'organisation la voient** : elle se rejoint aussi sur invitation, et n'apparaît nulle part pour les autres - ni sur la page de l'organisation, ni dans ses événements et leurs dates.
+
+La page de l'organisation montre à ses administrateurs le nombre de **demandes pour la rejoindre** de chaque équipe. Une équipe qui ne fait pas partie d'une organisation se rejoint toujours sur invitation.
+
 ### Gérer une équipe sans en faire partie
 
 Les administrateurs de l'organisation ne sont pas ajoutés à une équipe qu'ils créent : ils gèrent toutes les équipes de l'organisation de l'extérieur. Son **Admin de l'équipe** est une personne déjà dans l'organisation (ajoutée et prévenue), **Inviter par e-mail…** (admin une fois l'invitation acceptée), ou **Personne pour l'instant**. Une équipe sans admin à elle l'indique sur sa page, et les administrateurs de l'organisation la gèrent jusqu'à ce que quelqu'un soit nommé.

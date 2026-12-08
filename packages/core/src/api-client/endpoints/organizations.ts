@@ -1,11 +1,11 @@
 import type { SaveOrganizationAnnouncementRequest, SaveTeamAnnouncementRequest } from "../../requests/announcements.js";
 import type { z } from "zod";
 import type { UpdateTeamRequest } from "../../requests/accounts.js";
-import type { CreateGroupRequest, CreateOrganizationRequest, RequestOrganizationRequest, SaveOwnStorageRequest, OwnStorageLimitsRequest, UpdateGroupRequest, UpdateOrganizationRequest } from "../../requests/organizations.js";
+import type { AskToJoinTeamRequest, CreateGroupRequest, DeclineTeamJoinRequestRequest, CreateOrganizationRequest, RequestOrganizationRequest, SaveOwnStorageRequest, OwnStorageLimitsRequest, UpdateGroupRequest, UpdateOrganizationRequest } from "../../requests/organizations.js";
 import type { OrganizationDateEditorsRequest } from "../../requests/events.js";
 import type { AssignRolesRequest, CreateOwnRoleRequest, UpdateOwnRoleRequest } from "../../requests/roles.js";
 import type { CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
-import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSummary, OwnRole, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
+import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSummary, OwnRole, TeamJoinRequestView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
 import { ownerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -44,8 +44,16 @@ export function organizationsEndpoints({ request }: EndpointContext) {
     removeTeamMember: (teamId: string, memberUserId: string) =>
       request<void>(`/teams/${teamId}/members/${memberUserId}`, { method: "DELETE" }),
     leaveTeam: (teamId: string) => request<void>(`/teams/${teamId}/leave`, { method: "POST" }),
-    /** An admin of its organisation joins a group they run (issue #619). */
+    /** An admin of its organisation joins a group they run (issue #619), or anyone in it joins an open one as a member (issue #664). */
     joinTeam: (teamId: string, role: TeamRole) => request<TeamDetail>(`/teams/${teamId}/join`, { method: "POST", body: JSON.stringify({ role }) }),
+    /** Asking to join a team that takes requests (issue #664), and taking the ask back. */
+    askToJoinTeam: (teamId: string, data: AskToJoinTeamRequest = {}) => request<void>(`/teams/${teamId}/join-requests`, { method: "POST", body: JSON.stringify(data) }),
+    cancelTeamJoinRequest: (teamId: string) => request<void>(`/teams/${teamId}/join-requests/mine`, { method: "DELETE" }),
+    /** Those asking to join it, for whoever runs it; accepted, they're members. */
+    listTeamJoinRequests: (teamId: string) => request<TeamJoinRequestView[]>(`/teams/${teamId}/join-requests`),
+    acceptTeamJoinRequest: (teamId: string, requestId: string) => request<void>(`/teams/${teamId}/join-requests/${requestId}/accept`, { method: "POST" }),
+    declineTeamJoinRequest: (teamId: string, requestId: string, data: DeclineTeamJoinRequestRequest = {}) =>
+      request<void>(`/teams/${teamId}/join-requests/${requestId}/decline`, { method: "POST", body: JSON.stringify(data) }),
     listTeamInviteLinks: (teamId: string) => request<TeamInviteLink[]>(`/teams/${teamId}/invite-links`),
     createTeamInviteLink: (teamId: string, data: CreateInviteLinkInput) =>
       request<TeamInviteLink>(`/teams/${teamId}/invite-links`, { method: "POST", body: JSON.stringify(data) }),

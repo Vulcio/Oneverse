@@ -8,6 +8,7 @@ import { clashingDates, eventClashes, refuseClashes } from "../locations/booking
 import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations/booking-approvals.js";
 import { BookingsService } from "../locations/bookings.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
 import { CalendarFeedService } from "../team-events/calendar-feed.service.js";
@@ -51,6 +52,7 @@ export class OrganizationEventsService {
     private readonly types: EventTypesService,
     private readonly feeds: CalendarFeedService,
     private readonly bookings: BookingsService,
+    private readonly access: AccessPolicyService,
   ) {}
 
   /** The viewer's role in the organisation; not in it: not found. */
@@ -215,7 +217,19 @@ export class OrganizationEventsService {
   async list(viewer: Viewer, organizationId: string) {
     const role = await this.role(viewer, organizationId);
     const events = await this.prisma.client.organizationEvent.findMany({ where: { organizationId }, include: withGroups, orderBy: { date: "asc" } });
-    return events.map((event) => this.summary(event, viewer, role));
+    const hidden = await this.hiddenFrom(viewer, organizationId);
+    return events.map((event) => this.summary(this.withoutHidden(event, viewer, hidden), viewer, role));
+  }
+
+  /** Its hidden groups (issue #664) the viewer doesn't see. */
+  private hiddenFrom(viewer: Viewer, organizationId: string) {
+    return this.access.hiddenTeamIds({ id: viewer.id, isGlobalAdmin: viewer.isGlobalAdmin }, organizationId);
+  }
+
+  /** The event without the hidden groups' parts, unless the viewer hosts it: they change it, and would drop them saving it. */
+  private withoutHidden(event: Row, viewer: Viewer, hidden: Set<string>): Row {
+    if (hidden.size === 0 || event.hostUserId === viewer.id) return event;
+    return { ...event, teamEvents: event.teamEvents.filter((part) => !hidden.has(part.teamId)) };
   }
 
   /** By its admins: the event, then each group's part of it. */
@@ -439,11 +453,12 @@ export class OrganizationEventsService {
     const role = await this.role(viewer, organizationId);
     const events = await this.prisma.client.organizationEvent.findMany({ where: { organizationId }, include: withGroups });
     const mine = new Set((await this.prisma.client.teamMembership.findMany({ where: { userId: viewer.id }, select: { teamId: true } })).map((m) => m.teamId));
+    const hidden = await this.hiddenFrom(viewer, organizationId);
     const byTeam = new Map<string, Awaited<ReturnType<TeamEventsService["dates"]>>>();
     const out = new Map<string, { eventId: string; date: string; startsAt: string; endsAt: string; title: string; place: string | null; locationId: string | null; timeZone: string; host: Row["host"]; canManage: boolean; groups: unknown[]; cancelled: boolean; series: ReturnType<typeof seriesTag> }>();
     for (const event of events) {
       const canManage = role === "ADMIN" || event.hostUserId === viewer.id;
-      for (const part of event.teamEvents) {
+      for (const part of this.withoutHidden(event, viewer, hidden).teamEvents) {
         if (!byTeam.has(part.teamId)) byTeam.set(part.teamId, await this.events.dates(part.teamId, from, to));
         const dates = byTeam.get(part.teamId)!.filter((one) => one.eventId === part.id);
         const shown = await this.availability.withAnswers(part.teamId, viewer.id, canManage, dates);

@@ -116,6 +116,22 @@ export class AccessPolicyService {
     return this.runsTeam(viewer, teamId);
   }
 
+  /**
+   * An organisation's hidden teams (issue #664) that `viewer` doesn't see:
+   * every one they're not in, unless they're an admin of the organisation or
+   * of the server. Left out of everything listed to them - its groups, its
+   * events' groups - as if they weren't there.
+   */
+  async hiddenTeamIds(viewer: Viewer, organizationId: string): Promise<Set<string>> {
+    if (viewer.isGlobalAdmin) return new Set();
+    return requestMemo(`hiddenTeamIds:${viewer.id}:${organizationId}`, async () => {
+      const admin = await this.prisma.client.organizationMembership.count({ where: { organizationId, userId: viewer.id, role: "ADMIN" } });
+      if (admin > 0) return new Set<string>();
+      const teams = await this.prisma.client.team.findMany({ where: { organizationId, joining: "HIDDEN", memberships: { none: { userId: viewer.id } } }, select: { id: true } });
+      return new Set(teams.map((team) => team.id));
+    });
+  }
+
   /** Of `teamIds`, the groups of organisations `userId` is an admin of (issue #619). */
   async organizationAdminTeams(userId: string, teamIds: readonly string[]): Promise<Set<string>> {
     if (teamIds.length === 0) return new Set();

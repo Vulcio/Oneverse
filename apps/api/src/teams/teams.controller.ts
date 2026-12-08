@@ -30,13 +30,20 @@ import { TeamResponseDto } from "./dto/team-response.dto.js";
 import { UpdateMemberRoleDto } from "./dto/update-member-role.dto.js";
 import { UpdateTeamDto } from "./dto/update-team.dto.js";
 import { TeamsService } from "./teams.service.js";
+import { TeamJoiningService } from "./team-joining.service.js";
+import { AskToJoinTeamDto, DeclineTeamJoinRequestDto } from "./dto/team-join-request.dto.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 
 @ApiTags("teams")
 @ApiBearerAuth()
 @Controller("teams")
 export class TeamsController {
-  constructor(private readonly teamsService: TeamsService) {}
+  constructor(
+    private readonly teamsService: TeamsService,
+    private readonly joining: TeamJoiningService,
+    private readonly access: AccessPolicyService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: TeamResponseDto, isArray: true })
@@ -122,12 +129,51 @@ export class TeamsController {
     return this.teamsService.remove(teamId);
   }
 
-  /** An admin of its organisation joins a group they run (issue #619), as a member or an admin. */
+  /**
+   * An admin of its organisation joins a group they run (issue #619), as a
+   * member or an admin; anyone in the organisation joins an open one, as a
+   * member (issue #664).
+   */
   @Post(":teamId/join")
-  @UseGuards(TeamAdminGuard)
   @ApiOkResponse({ type: TeamResponseDto })
-  join(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Body() dto: UpdateMemberRoleDto): ReturnType<TeamsService["join"]> {
-    return this.teamsService.join(user.id, teamId, dto.role);
+  async join(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Body() dto: UpdateMemberRoleDto): ReturnType<TeamsService["join"]> {
+    if (await this.access.runsTeam(user, teamId)) return this.teamsService.join(user.id, teamId, dto.role);
+    await this.joining.joinOpen(user, teamId, dto.role);
+    return this.teamsService.findOne(user.id, teamId);
+  }
+
+  /** Asking to join a team of one's organisation that takes requests (issue #664), and taking it back. */
+  @Post(":teamId/join-requests")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  askToJoin(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Body() dto: AskToJoinTeamDto): Promise<void> {
+    return this.joining.ask(user, teamId, dto.message);
+  }
+
+  @Delete(":teamId/join-requests/mine")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  cancelJoinRequest(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string): Promise<void> {
+    return this.joining.cancel(user, teamId);
+  }
+
+  /** Those asking to join, for whoever runs the team; accepted, they're members. */
+  @Get(":teamId/join-requests")
+  @UseGuards(TeamAdminGuard)
+  joinRequests(@Param("teamId") teamId: string): ReturnType<TeamJoiningService["list"]> {
+    return this.joining.list(teamId);
+  }
+
+  @Post(":teamId/join-requests/:requestId/accept")
+  @UseGuards(TeamAdminGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  acceptJoinRequest(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("requestId") requestId: string): Promise<void> {
+    return this.joining.accept(user, teamId, requestId);
+  }
+
+  @Post(":teamId/join-requests/:requestId/decline")
+  @UseGuards(TeamAdminGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  declineJoinRequest(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("requestId") requestId: string, @Body() dto: DeclineTeamJoinRequestDto): Promise<void> {
+    return this.joining.decline(user, teamId, requestId, dto.reason);
   }
 
   @Post(":teamId/leave")

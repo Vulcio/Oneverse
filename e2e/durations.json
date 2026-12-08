@@ -354,5 +354,7 @@
 "web/waveforms": 6,
 "web/words-view": 14,
 "api/registrations": 5,
-"web/registrations": 30
+"api/team-joining": 3,
+"web/registrations": 30,
+"web/team-joining": 10
 }

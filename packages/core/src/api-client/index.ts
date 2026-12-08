@@ -66,7 +66,7 @@ import type { SetItemPassage } from "../screens/index.js";
 import type { SetItemDeck } from "../slides/index.js";
 import type { BibleSourceFormat } from "../scriptures/bible.js";
 import type { PassageChapter } from "../scriptures/references.js";
-import type { OrganizationKind, OrganizationSize, OrganizationMode } from "../requests/organizations.js";
+import type { OrganizationKind, OrganizationSize, OrganizationMode, TeamJoining } from "../requests/organizations.js";
 import type { OperatorTimerPreset, SetlistItemText } from "../requests/sets.js";
 import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, EventTeam, EventTypeTeam, PartCoverage } from "../calendar/index.js";
 import type { StemSeparationParts } from "../requests/stem-separation.js";
@@ -1923,8 +1923,22 @@ export interface OrganizationTeam {
   parentId: string | null;
   /** Its members' offers wait for an admin to confirm them (issue #559). */
   confirmOffers?: boolean;
+  /** How the organisation's members join it (issue #664); a HIDDEN one is listed only to its members and the organisation's admins. */
+  joining?: TeamJoining;
+  /** One's own ask to join it, if any (issue #664): waiting, or declined (with why). */
+  myRequest?: { status: "PENDING" | "DECLINED"; declineReason: string | null } | null;
+  /** Asks waiting for its admins: for those who run it only. */
+  pendingRequests?: number;
   /** Its own positions, parts an event can ask it for. */
   positions: TeamPosition[];
+}
+
+/** Someone asking to join a team (issue #664), as its admins see them. */
+export interface TeamJoinRequestView {
+  id: string;
+  user: { id: string; displayName: string; avatarUrl: string | null };
+  message: string | null;
+  createdAt: string;
 }
 
 export interface OrganizationDetail extends OrganizationSummary {

@@ -3,6 +3,7 @@ import { readPhone, slugify, type OrganizationLookalike, type CreateOrganization
 import type { Prisma, PrismaClient } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { CreateInviteLinkDto } from "../teams/dto/create-invite-link.dto.js";
 import type { UpdateOrganizationDto } from "./dto/update-organization.dto.js";
@@ -57,6 +58,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly access: AccessPolicyService,
   ) {}
 
   async mode() {
@@ -120,7 +122,8 @@ export class OrganizationsService {
     };
   }
 
-  private static readonly counts = { _count: { select: { memberships: true, teams: true } } } as const;
+  // Hidden teams (issue #664) aren't counted: the count is shown to everyone in it.
+  private static readonly counts = { _count: { select: { memberships: true, teams: { where: { joining: { not: "HIDDEN" as const } } } } } } as const;
 
   async mine(viewer: Viewer) {
     const { mode } = await getEffectiveOrganizationSettings();
@@ -356,6 +359,7 @@ export class OrganizationsService {
 
   async findOne(viewer: Viewer, organizationId: string) {
     const role = await this.assertMember(viewer, organizationId);
+    const hidden = await this.access.hiddenTeamIds(viewer, organizationId);
     const organization = await this.prisma.client.organization.findUniqueOrThrow({
       where: { id: organizationId },
       include: {
@@ -371,8 +375,11 @@ export class OrganizationsService {
             usesPlan: true,
             parentId: true,
             confirmOffers: true,
+            joining: true,
             positions: { select: { id: true, name: true }, orderBy: { createdAt: "asc" } },
-            _count: { select: { memberships: true } }, memberships: { where: { userId: viewer.id }, select: { id: true } } },
+            // One's own ask to join it, and the asks waiting (issue #664).
+            joinRequests: { where: { OR: [{ userId: viewer.id }, { status: "PENDING" }] }, select: { userId: true, status: true, declineReason: true } },
+            _count: { select: { memberships: true } }, memberships: { where: { userId: viewer.id }, select: { id: true, role: true } } },
         },
       },
     });
@@ -396,7 +403,8 @@ export class OrganizationsService {
       songRequestsPerSet: organization.songRequestsPerSet,
       // Its admins' setup checklist (issue #364): what's done, until they put it away.
       setup: role === "ADMIN" ? await this.setup(organizationId, organization.onboardingDismissedAt) : null,
-      teams: organization.teams.map((team) => ({
+      // A hidden team (issue #664) only for its members and the organisation's admins.
+      teams: organization.teams.filter((team) => !hidden.has(team.id)).map((team) => ({
         id: team.id,
         name: team.name,
         color: team.color,
@@ -407,6 +415,10 @@ export class OrganizationsService {
         usesPlan: team.usesPlan,
         parentId: team.parentId,
         confirmOffers: team.confirmOffers,
+        joining: team.joining,
+        myRequest: ((request) => (request ? { status: request.status, declineReason: request.declineReason } : null))(team.joinRequests.find((request) => request.userId === viewer.id)),
+        // For those who run it: its admins, the organisation's, the server's.
+        ...((role === "ADMIN" || viewer.isGlobalAdmin || team.memberships[0]?.role === "ADMIN") && { pendingRequests: team.joinRequests.filter((request) => request.status === "PENDING").length }),
         positions: team.positions,
       })),
     };

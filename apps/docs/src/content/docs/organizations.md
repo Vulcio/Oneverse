@@ -82,6 +82,17 @@ A team's admins make teams under it too: **New sub-team** on its page, with a **
 
 Being in a team doesn't put you in the team above it: each team has its own members.
 
+### Joining a team
+
+How people of the organisation get into a team is its **Who can join**, under **Team** on its page:
+
+- **Open: anyone in the organisation joins**: the team shows on the organisation's page with **Open** and a **Join** button. Pressing it puts you in the team at once, as a member; its admins are told.
+- **On request: people ask, the team's admins accept**: it shows with **On request** and **Ask to join**. You can add **A word for its admins**, then **Send**; the team shows **Asked** until they answer (**Take back** cancels it). Its admins (or, for a team with none, the organisation's) are told, and find **Asking to join** on the team's page: **Accept** puts you in the team, **Decline** says no, with **Why** if they say. Either way you're told; declined, you can **Ask again**.
+- **Invitation only: listed, joined by invitation**: the default, as before. The team shows on the organisation's page, and its invite links and invitations by email are the only way in.
+- **Hidden: only its members and the organisation's admins see it**: joined by invitation too, and left out of everything for everyone else - the organisation's page, its events and their dates.
+
+The organisation's page shows its admins how many are **asking to join** each team. A team that isn't part of an organisation is always joined by invitation.
+
 ### Running a team without being in it
 
 The organisation's admins aren't put in a team they make: they run every team of the organisation from outside. Its **Team admin** is someone already in the organisation (added and told), **Invite by email…** (its admin once they accept), or **None for now**. A team with no admin of its own says so on its page, and the organisation's admins run it until someone is named.

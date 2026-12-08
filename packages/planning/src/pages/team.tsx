@@ -28,7 +28,7 @@ import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
 import { ScreenRequestsCard } from "../components/screen-requests";
-import { GroupCard, MemberPositions, PositionsCard, TeamOrganizationCard } from "../components/team-cards";
+import { GroupCard, JoinRequestsCard, MemberPositions, PositionsCard, TeamOrganizationCard } from "../components/team-cards";
 import { TeamCalendar } from "../components/team-calendar";
 import { NewGroupForm } from "./organization";
 import { FieldError } from "@oneverse/ui/components/field";
@@ -421,6 +421,9 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
 
       {/* Its calendar link (issue #240): all its dates, for a shared calendar or a website. */}
       <CalendarFeedCard owner={{ teamId: team.id }} canManage={isAdmin} />
+
+      {/* Those asking to join it (issue #664). */}
+      {isAdmin && organization ? <JoinRequestsCard teamId={team.id} organizationName={organization.name} onChanged={refresh} onError={setError} /> : null}
 
       {/* Its series: themes its events share (issue #612). */}
       <SeriesCard owner={{ teamId: team.id }} />
