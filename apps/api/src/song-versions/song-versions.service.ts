@@ -354,10 +354,12 @@ export class SongVersionsService {
   }
 
   /** How many songs, and distinct artists, the user can see - for the dashboard. */
-  async statsForUser(user: AuthenticatedUser): Promise<{ songCount: number; artistCount: number; ownSongCount: number }> {
+  async statsForUser(user: AuthenticatedUser): Promise<{ songCount: number; artistCount: number; ownSongCount: number; favoriteCount: number }> {
     const where = await this.access.songsVisibleTo(user);
-    const [songCount, ownSongCount, artists] = await Promise.all([
+    const [songCount, ownSongCount, favoriteCount, artists] = await Promise.all([
       this.prisma.client.songVersion.count({ where }),
+      // Their favorites they can see, as Favorites lists them.
+      this.prisma.client.songVersion.count({ where: { AND: [where, { favoritedBy: { some: { userId: user.id } } }] } }),
       // Theirs and their teams' (issue #350: getting started's first step).
       this.prisma.client.songVersion.count({ where: { deletedAt: null, OR: [{ ownerScope: "USER", ownerUserId: user.id }, { ownerScope: "TEAM", ownerTeamId: { in: await this.access.teamIds(user.id) } }] } }),
       // Grouped by the database (issue #341): Prisma's `distinct` read every credit and dropped the repeats itself.
@@ -369,7 +371,7 @@ export class SongVersionsService {
     // An artist with several names counts once (issue #512).
     const keys = artists.map((a) => artistKey(a.source!)).filter(Boolean);
     const mains = await this.artists.mainNames(keys);
-    return { songCount, ownSongCount, artistCount: new Set(keys.map((key) => mains.get(key)?.key ?? key)).size };
+    return { songCount, ownSongCount, favoriteCount, artistCount: new Set(keys.map((key) => mains.get(key)?.key ?? key)).size };
   }
 
   /**

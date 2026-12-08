@@ -84,7 +84,7 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<SmartList>(`/smart-lists/${id}`, { method: "PATCH", body: JSON.stringify(change) }),
     deleteSmartList: (id: string) => request<void>(`/smart-lists/${id}`, { method: "DELETE" }),
     /** `ownSongCount`: theirs and their teams' (left out by an older API). */
-    getSongStats: () => request<{ songCount: number; artistCount: number; ownSongCount?: number; binCount?: number }>("/song-versions/stats"),
+    getSongStats: () => request<{ songCount: number; artistCount: number; ownSongCount?: number; favoriteCount?: number; binCount?: number }>("/song-versions/stats"),
     getSongVersion: (songVersionId: string) => request<SongVersionDetail>(`/song-versions/${songVersionId}`),
     getSongVersionSongbooks: (songVersionId: string) =>
       request<SongVersionSongbookMembership[]>(`/song-versions/${songVersionId}/songbooks`),

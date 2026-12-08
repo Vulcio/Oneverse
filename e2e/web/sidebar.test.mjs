@@ -47,6 +47,8 @@ await step("Songs, Artists, Bin and a set show how many, at the row's right; Son
   await count(library.getByRole("link", { name: /^Songs/ })).filter({ hasText: new RegExp(`^${stats.songCount.toLocaleString("en")}$`) }).waitFor();
   await count(library.getByRole("link", { name: /^Artists/ })).filter({ hasText: new RegExp(`^${stats.artistCount.toLocaleString("en")}$`) }).waitFor();
   await count(library.getByRole("link", { name: /^Bin/ })).filter({ hasText: /^0$/ }).waitFor();
+  // Favorites: as many as it lists.
+  await count(library.getByRole("link", { name: /^Favorites/ })).filter({ hasText: new RegExp(`^${stats.favoriteCount}$`) }).waitFor();
   // The set's two songs, not its text.
   await count(sidebar.getByRole("link", { name: new RegExp(`^Sidebar set ${stamp}`) })).filter({ hasText: /^2$/ }).waitFor();
   await page.getByTestId("library-sections").getByRole("link", { name: /^Songs/ }).click();
@@ -65,7 +67,7 @@ const noRail = async () => {
 
 await step("lists keep the full sidebar; a song opened from Favorites has your favorites beside it", async () => {
   await api(me, "PUT", `/song-versions/${second.id}/favorite`);
-  await page.getByTestId("library-sections").getByRole("link", { name: "Favorites", exact: true }).click();
+  await page.getByTestId("library-sections").getByRole("link", { name: /^Favorites( |$)/ }).click();
   await page.waitForURL(/\/library\/songs\?favorites=true/);
   await page.getByTestId("library-range").waitFor(); // Songs, not the home's table still showing
   await noRail();

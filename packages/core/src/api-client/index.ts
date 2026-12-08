@@ -1778,6 +1778,8 @@ export interface TeamSummary {
   parentId?: string | null;
   /** How many people are in it: in the list of one's teams (`listTeams`) only. */
   memberCount?: number;
+  /** How many songs it owns, not those in the bin: in the list of one's teams (`listTeams`) only. */
+  songCount?: number;
 }
 
 /**

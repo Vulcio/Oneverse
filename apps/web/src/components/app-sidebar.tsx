@@ -462,6 +462,7 @@ function MainNav({
                 key: "favorites",
                 label: t("library.home.favorites"),
                 icon: <Star />,
+                count: libraryCounts?.favorites,
                 isActive: pathname === "/library/songs" && favorites,
                 link: { to: "/library/songs" as const, search: { favorites: true } },
               },
@@ -562,6 +563,8 @@ function MainNav({
               key: team.id,
               label: team.name,
               icon: <EntityAvatar name={team.name} color={team.color} avatarUrl={team.avatarUrl} size={16} />,
+              // Its songs.
+              count: team.songCount,
               isActive: pathname === `/teams/${team.id}`,
               link: { to: "/teams/$teamId" as const, params: { teamId: team.id } },
             }))}
@@ -750,6 +753,7 @@ function useSongRequestCount(pathname: string): number {
 interface LibraryCounts {
   songs: number;
   artists: number;
+  favorites?: number;
   bin?: number;
 }
 
@@ -772,7 +776,7 @@ function useLibraryCounts(pathname: string): LibraryCounts | undefined {
     const version = appDataVersion;
     apiClient.getSongStats().then(
       (stats) => {
-        const next = { songs: stats.songCount, artists: stats.artistCount, bin: stats.binCount };
+        const next = { songs: stats.songCount, artists: stats.artistCount, favorites: stats.favoriteCount, bin: stats.binCount };
         countsCache = { counts: next, version, at: Date.now() };
         if (!cancelled) setCounts(next);
       },
