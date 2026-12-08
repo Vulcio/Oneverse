@@ -22,7 +22,7 @@ await step("a library row's button puts the song in the Quick selection; the sid
   await page.goto(`${WEB}/library/songs?q=${encodeURIComponent(`Quick One ${tag}`)}`);
   await row(`Quick One ${tag}`).getByTestId("quick-select-toggle").click();
   await row(`Quick One ${tag}`).locator('[data-testid="quick-select-toggle"][aria-pressed="true"]').waitFor();
-  await sidebarEntry().filter({ hasText: "(1)" }).waitFor();
+  await sidebarEntry().getByTestId("sidebar-count").filter({ hasText: /^1$/ }).waitFor();
   if (page.url().includes(`/library/${one.id}`)) throw new Error("the song was opened");
   if ((await selection()).join() !== one.id) throw new Error("not kept");
 });

@@ -73,6 +73,7 @@ import { forgetSmartLists, smartListSearch, useSmartLists } from "#/lib/smart-li
 import { setlistTitle } from "#/lib/setlists";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { forgetQuickSelection, useQuickSelection } from "#/lib/quick-selection";
+import { appDataVersion } from "#/lib/app-data-version";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@oneverse/ui/components/collapsible";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import {
@@ -310,6 +311,8 @@ interface NavItem {
   isActive: boolean;
   icon?: ReactNode;
   muted?: boolean;
+  /** How many songs it holds, at the row's right (Songs, a songbook, a set). */
+  count?: number;
   link: { to: NonNullable<LinkProps["to"]>; params?: Record<string, string>; search?: object };
   /** A set, while a song is dragged from the library (issue #330). */
   drop?: SetDropTarget;
@@ -347,7 +350,7 @@ function NavGroup({
   /** A last line that shows more of its items, in place. */
   more?: { label: string; onClick: () => void };
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const chosen = sidebarSections.use()[section];
   // The page is in it: its own page, or one under it (a song under Library).
   const within = useRouterState({ select: (state) => state.location.pathname === to || state.location.pathname.startsWith(`${to}/`) });
@@ -389,7 +392,13 @@ function NavGroup({
                 <SidebarMenuSubButton isActive={item.isActive} render={<Link {...(item.link as LinkProps)} className={cn(item.muted && "text-muted-foreground")} />}>
                     {item.icon}
                     <span className="truncate">{item.label}</span>
-                    {item.drop?.state === "in" ? <Check className="ml-auto text-primary" aria-label={t("sets.addToSet.inIt")} /> : null}
+                    {item.drop?.state === "in" ? (
+                      <Check className="ml-auto text-primary" aria-label={t("sets.addToSet.inIt")} />
+                    ) : item.count !== undefined ? (
+                      <span className="ml-auto shrink-0 pl-1 text-xs text-muted-foreground tabular-nums" data-testid="sidebar-count">
+                        {item.count.toLocaleString(i18n.language)}
+                      </span>
+                    ) : null}
                   </SidebarMenuSubButton>
               </SidebarMenuSubItem>
             ))}
@@ -430,6 +439,7 @@ function MainNav({
   const quick = useQuickSelection();
   const smartLists = useSmartLists();
   const requestCount = useSongRequestCount(pathname);
+  const libraryCounts = useLibraryCounts(pathname);
   const listId = useRouterState({ select: (s) => (s.location.search as { list?: string }).list });
   const favorites = useRouterState({ select: (s) => !!(s.location.search as { favorites?: boolean }).favorites });
 
@@ -447,7 +457,7 @@ function MainNav({
             section="library"
             items={[
               // Songs (the whole list), favorites, artists, and the user's smart lists (issues #58, #81).
-              { key: "songs", label: t("nav.songs"), icon: <Music />, isActive: pathname === "/library/songs" && !listId && !favorites, link: { to: "/library/songs" as const } },
+              { key: "songs", label: t("nav.songs"), icon: <Music />, count: libraryCounts?.songs, isActive: pathname === "/library/songs" && !listId && !favorites, link: { to: "/library/songs" as const } },
               {
                 key: "favorites",
                 label: t("library.home.favorites"),
@@ -455,7 +465,7 @@ function MainNav({
                 isActive: pathname === "/library/songs" && favorites,
                 link: { to: "/library/songs" as const, search: { favorites: true } },
               },
-              { key: "artists", label: t("nav.artists"), icon: <MicVocal />, isActive: pathname === "/library/artists" || pathname.startsWith("/library/artists/"), link: { to: "/library/artists" as const } },
+              { key: "artists", label: t("nav.artists"), icon: <MicVocal />, count: libraryCounts?.artists, isActive: pathname === "/library/artists" || pathname.startsWith("/library/artists/"), link: { to: "/library/artists" as const } },
               // Songs by chord progression (issue #204).
               { key: "progressions", label: t("nav.progressions"), icon: <Waypoints />, isActive: pathname === "/library/progressions", link: { to: "/library/progressions" as const } },
               ...smartLists.map((list) => ({
@@ -468,13 +478,14 @@ function MainNav({
               // Songs asked for one's teams and organisations (issue #644), with how many wait for one.
               {
                 key: "requests",
-                label: requestCount ? `${t("requests.nav")} · ${requestCount}` : t("requests.nav"),
+                label: t("requests.nav"),
+                count: requestCount,
                 icon: <HandHelping />,
                 isActive: pathname === "/library/requests",
                 link: { to: "/library/requests" as const },
               },
               // Deleted songs, for 30 days (issue #340).
-              { key: "bin", label: t("bin.open"), icon: <Trash2 />, isActive: pathname === "/library/bin", link: { to: "/library/bin" as const } },
+              { key: "bin", label: t("bin.open"), icon: <Trash2 />, count: libraryCounts?.bin, isActive: pathname === "/library/bin", link: { to: "/library/bin" as const } },
             ]}
           />
           <NavGroup
@@ -489,7 +500,8 @@ function MainNav({
                 ? [
                     {
                       key: "quick-selection",
-                      label: `${t("quickSelection.title")} (${quick?.songs.length ?? 0})`,
+                      label: t("quickSelection.title"),
+                      count: quick?.songs.length ?? 0,
                       icon: <ListChecks />,
                       isActive: pathname === "/quick-selection",
                       link: { to: "/quick-selection" as const },
@@ -504,6 +516,8 @@ function MainNav({
                 icon: set.eventDate ? <CalendarDays /> : <ClipboardList />,
                 isActive: pathname === `/sets/${set.id}`,
                 link: { to: "/sets/$setlistId" as const, params: { setlistId: set.id } },
+                // Its songs alone (not texts, passages or decks); a copy kept offline before had none.
+                count: set.songCount,
                 drop: setDrop.target(set.id),
               })),
               // Every set, past ones too, on the Sets page.
@@ -534,6 +548,7 @@ function MainNav({
               icon: <EntityAvatar name={songbook.name} color={songbook.color} avatarUrl={songbook.avatarUrl} size={16} />,
               isActive: pathname === `/songbooks/${songbook.id}`,
               link: { to: "/songbooks/$songbookId" as const, params: { songbookId: songbook.id } },
+              count: songbook.songCount,
             }))}
           />
           <NavGroup
@@ -730,4 +745,42 @@ function useSongRequestCount(pathname: string): number {
     };
   }, [pathname]);
   return count;
+}
+
+interface LibraryCounts {
+  songs: number;
+  artists: number;
+  bin?: number;
+}
+
+let countsCache: { counts: LibraryCounts; version: number; at: number } | null = null;
+
+/**
+ * How many songs the Songs page lists, artists the Artists page and songs
+ * the bin, for their rows: read again on a page change once the app has
+ * changed something through the API, or after a minute (as the sidebar's
+ * lists, lib/app-data.ts). Kept when offline.
+ */
+function useLibraryCounts(pathname: string): LibraryCounts | undefined {
+  const [counts, setCounts] = useState(countsCache?.counts);
+  useEffect(() => {
+    if (countsCache && countsCache.version === appDataVersion && Date.now() - countsCache.at < 60_000) {
+      setCounts(countsCache.counts);
+      return;
+    }
+    let cancelled = false;
+    const version = appDataVersion;
+    apiClient.getSongStats().then(
+      (stats) => {
+        const next = { songs: stats.songCount, artists: stats.artistCount, bin: stats.binCount };
+        countsCache = { counts: next, version, at: Date.now() };
+        if (!cancelled) setCounts(next);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+  return counts;
 }

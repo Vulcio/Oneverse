@@ -64,10 +64,11 @@ export class SongVersionsController {
     return this.songVersionsService.findVisibleToUser(user, query);
   }
 
-  /** How many songs and artists you can see. */
+  /** How many songs and artists you can see, and how many songs your bin lists (the sidebar's counts). */
   @Get("stats")
-  stats(@SignedIn() user: AuthenticatedUser): ReturnType<SongVersionsService["statsForUser"]> {
-    return this.songVersionsService.statsForUser(user);
+  async stats(@SignedIn() user: AuthenticatedUser) {
+    const [stats, binCount] = await Promise.all([this.songVersionsService.statsForUser(user), this.bin.count(user)]);
+    return { ...stats, binCount };
   }
 
   /** The artists of the songs you can see, with how many songs each (issue #58). */

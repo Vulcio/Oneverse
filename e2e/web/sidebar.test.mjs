@@ -14,6 +14,8 @@ const second = await api(me, "POST", "/song-versions", { title: `Aardvark psalm 
 const set = await api(me, "POST", "/setlists", { name: `Sidebar set ${stamp}` });
 await api(me, "POST", "/setlists", { name: `Other set ${stamp}` });
 for (const song of [first, second]) await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: song.id });
+// A text isn't a song: the sidebar counts 2 in the set.
+await api(me, "POST", `/setlists/${set.id}/items`, { text: { title: "Welcome", body: "Good morning" } });
 const { items } = await api(me, "GET", `/setlists/${set.id}`);
 const book = await api(me, "POST", "/songbooks", { name: `Sidebar book ${stamp}`, kind: "NUMBERED" });
 await api(me, "POST", `/songbooks/${book.id}/entries`, { songVersionId: first.id, entryCode: "7" });
@@ -31,8 +33,29 @@ await step("a section's own page has the full sidebar, its lists under each sect
   await page.waitForLoadState("networkidle");
   if ((await state()) !== "expanded") throw new Error(await state());
   if (await page.getByTestId("sidebar-rail").count()) throw new Error("the rail on Library's home");
-  await page.getByTestId("library-sections").getByRole("link", { name: "Artists", exact: true }).waitFor();
+  await page.getByTestId("library-sections").getByRole("link", { name: /^Artists( |$)/ }).waitFor();
   await page.locator('[data-slot="sidebar"]').getByRole("link", { name: `Sidebar set ${stamp}` }).waitFor();
+});
+
+await step("Songs, Artists, Bin and a set show how many, at the row's right; Songs' highlight as wide as Library's", async () => {
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  const count = (link) => link.getByTestId("sidebar-count");
+  const library = page.getByTestId("library-sections");
+  // As many as Songs and Artists list (shared songs count too).
+  const stats = await api(me, "GET", "/song-versions/stats");
+  if (stats.binCount !== 0) throw new Error(`bin: ${stats.binCount}`);
+  await count(library.getByRole("link", { name: /^Songs/ })).filter({ hasText: new RegExp(`^${stats.songCount.toLocaleString("en")}$`) }).waitFor();
+  await count(library.getByRole("link", { name: /^Artists/ })).filter({ hasText: new RegExp(`^${stats.artistCount.toLocaleString("en")}$`) }).waitFor();
+  await count(library.getByRole("link", { name: /^Bin/ })).filter({ hasText: /^0$/ }).waitFor();
+  // The set's two songs, not its text.
+  await count(sidebar.getByRole("link", { name: new RegExp(`^Sidebar set ${stamp}`) })).filter({ hasText: /^2$/ }).waitFor();
+  await page.getByTestId("library-sections").getByRole("link", { name: /^Songs/ }).click();
+  await page.waitForURL(/\/library\/songs$/);
+  // Nested rows reach the same right edge as the section's own (Library's).
+  const right = async (locator) => { const box = await locator.boundingBox(); return box.x + box.width; };
+  const songsRight = await right(library.getByRole("link", { name: /^Songs/ }));
+  const libraryRight = await right(sidebar.getByRole("link", { name: "Library", exact: true }));
+  if (Math.abs(songsRight - libraryRight) > 1) throw new Error(`Songs ends at ${songsRight}, Library at ${libraryRight}`);
 });
 
 const noRail = async () => {
@@ -190,6 +213,8 @@ await step("sections fold (issue #642): Sets open with five and Show more adds f
   await section("songbooks").getByRole("link", { name: `Sidebar book ${stamp}` }).waitFor();
   await page.reload();
   await section("songbooks").getByRole("link", { name: `Sidebar book ${stamp}` }).waitFor();
+  // How many songs it holds, at its right.
+  await section("songbooks").getByRole("link", { name: `Sidebar book ${stamp}` }).getByTestId("sidebar-count").filter({ hasText: /^2$/ }).waitFor();
   // Closing Sets is remembered too.
   await section("sets").getByRole("button", { name: "Toggle", exact: true }).click();
   await page.reload();

@@ -55,8 +55,8 @@ const rangeIs = (text) => page.waitForFunction((t) => document.querySelector('[d
 await step("Songs and Artists are under Library in the sidebar", async () => {
   await page.goto(`${WEB}/library/songs`);
   await page.waitForLoadState("networkidle");
-  await sections().getByRole("link", { name: "Songs", exact: true }).waitFor();
-  await sections().getByRole("link", { name: "Artists", exact: true }).click();
+  await sections().getByRole("link", { name: /^Songs( |$)/ }).waitFor();
+  await sections().getByRole("link", { name: /^Artists( |$)/ }).click();
   await page.waitForURL(`${WEB}/library/artists`);
   await page.getByRole("heading", { name: "Artists" }).waitFor();
 });
@@ -103,7 +103,7 @@ await step("a changed list can be saved again; the sidebar opens it with its fil
     if (saved) break;
     if (attempt === 3) throw new Error("the list wasn't saved");
   }
-  await sections().getByRole("link", { name: "Songs", exact: true }).click();
+  await sections().getByRole("link", { name: /^Songs( |$)/ }).click();
   await page.waitForURL(`${WEB}/library/songs`);
   await page.getByRole("heading", { name: "Songs", exact: true }).waitFor();
   await sections().getByRole("link", { name: `Anna tagged ${stamp}` }).click();

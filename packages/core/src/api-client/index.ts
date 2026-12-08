@@ -259,6 +259,8 @@ export interface SetlistSummary {
   /** Whose personal set it is; null for a team set. */
   ownerName: string | null;
   itemCount: number;
+  /** How many of its items are songs (not texts, passages, requests or decks): the sidebar's count. Only in the list of sets. */
+  songCount?: number;
   canEdit: boolean;
   /** Shared with the current user by link, rather than theirs or their team's. */
   isGuest: boolean;
@@ -2706,6 +2708,8 @@ export interface SongbookSummary {
    * it. Missing from copies kept offline before then.
    */
   access?: "own" | "edit" | "view";
+  /** How many songs it holds (not those in the bin): the sidebar's count. Only in the list of songbooks. */
+  songCount?: number;
 }
 
 /** Giving a songbook to a team (issue #211): how many of the giver's songs in it were moved to the team, or shared with it. */

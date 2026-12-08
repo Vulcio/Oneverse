@@ -39,6 +39,8 @@ export class SongbookResponseDto {
     description: "What the user may do with it (issue #211): own it (change, share, delete), edit its entries and details (shared to edit), or view it",
   })
   access!: "own" | "edit" | "view";
+  @ApiProperty({ required: false, description: "How many songs it holds, not those in the bin - only in the list of songbooks" })
+  songCount?: number;
   @ApiProperty({ type: SongbookEntryResponseDto, isArray: true, required: false })
   entries?: SongbookEntryResponseDto[];
   @ApiProperty({

@@ -131,6 +131,12 @@ export class SetlistsService {
     const now = new Date();
     // Who edits it (issues #520, #578): its owner, its team's admins, and the people of the date's editing teams.
     const access = await this.sets.accessAll(user, rows);
+    // Its songs alone, for the sidebar's count: not its texts, passages, requests or decks.
+    const songCounts = new Map(
+      (
+        await this.prisma.client.setlistItem.groupBy({ by: ["setlistId"], where: { setlistId: { in: rows.map((set) => set.id) }, kind: "SONG" }, _count: { _all: true } })
+      ).map((group) => [group.setlistId, group._count._all]),
+    );
 
     return sortForDisplay(rows).map((set) => {
       const date = dateOf(set);
@@ -138,6 +144,7 @@ export class SetlistsService {
       return {
         ...summarize(set),
         itemCount: set._count.items,
+        songCount: songCounts.get(set.id) ?? 0,
         canEdit: access.get(set.id)?.canEdit ?? false,
         isGuest,
         ...(date && {

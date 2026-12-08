@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { BINNED_TOO } from "@oneverse/db";
+import { BINNED_TOO, type Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -91,16 +91,26 @@ export class SongBinService {
     };
   }
 
-  /** The songs the user could restore: those they deleted, and their own or their admin teams' others deleted. */
-  async list(user: AuthenticatedUser): Promise<BinnedSong[]> {
+  /** How many songs their bin lists (the sidebar's count). */
+  async count(user: AuthenticatedUser): Promise<number> {
+    return this.prisma.client.songVersion.count({ where: await this.binWhere(user) });
+  }
+
+  /** The binned songs the user could restore. */
+  private async binWhere(user: AuthenticatedUser): Promise<Prisma.SongVersionWhereInput> {
     const adminTeams = await this.prisma.client.teamMembership.findMany({ where: { userId: user.id, role: "ADMIN" }, select: { teamId: true } });
     // Their organisations' songs, for its admins (issue #620).
     const adminOrganizations = [...(await this.access.organizationRoles(user.id))].filter(([, role]) => role === "ADMIN").map(([id]) => id);
+    return {
+      deletedAt: { not: null },
+      OR: [{ deletedByUserId: user.id }, { ownerScope: "USER", ownerUserId: user.id }, { ownerScope: "TEAM", ownerTeamId: { in: adminTeams.map((team) => team.teamId) } }, { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: adminOrganizations } }, ...(user.isGlobalAdmin ? [{ ownerScope: "GLOBAL" as const }] : [])],
+    };
+  }
+
+  /** The songs the user could restore: those they deleted, and their own or their admin teams' others deleted. */
+  async list(user: AuthenticatedUser): Promise<BinnedSong[]> {
     const rows = await this.prisma.client.songVersion.findMany({
-      where: {
-        deletedAt: { not: null },
-        OR: [{ deletedByUserId: user.id }, { ownerScope: "USER", ownerUserId: user.id }, { ownerScope: "TEAM", ownerTeamId: { in: adminTeams.map((team) => team.teamId) } }, { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: adminOrganizations } }, ...(user.isGlobalAdmin ? [{ ownerScope: "GLOBAL" as const }] : [])],
-      },
+      where: await this.binWhere(user),
       select: {
         id: true,
         title: true,

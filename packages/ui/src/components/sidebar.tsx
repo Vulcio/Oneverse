@@ -321,7 +321,8 @@ function SidebarMenuSub({ className, ...props }: ComponentProps<"ul">) {
     <ul
       data-slot="sidebar-menu-sub"
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5",
+        // Its rows reach the sidebar's right edge as the entry above them does: only the left is inset (the 1px makes up for the shift).
+        "mr-px ml-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-sidebar-border py-0.5 pl-2.5",
         className,
       )}
       {...props}

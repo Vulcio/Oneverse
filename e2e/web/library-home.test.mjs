@@ -35,7 +35,7 @@ await step("Library opens on its home: newly added first, with covers; popular i
   await page.getByTestId("library-recently-updated").getByRole("row").filter({ hasText: `Yonder song ${stamp}` }).waitFor();
   // Library is marked in the sidebar, not Songs.
   const sections = page.getByTestId("library-sections");
-  if ((await sections.getByRole("link", { name: "Songs", exact: true }).getAttribute("data-active")) === "true") throw new Error("Songs is marked on the home");
+  if ((await sections.getByRole("link", { name: /^Songs( |$)/ }).getAttribute("data-active")) === "true") throw new Error("Songs is marked on the home");
 });
 
 await step("a shelf longer than the window: no scrollbar, buttons to go through it (issue #94)", async () => {
