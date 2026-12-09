@@ -1,7 +1,7 @@
-import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckLeftOut, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckLeftOut, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -16,6 +16,7 @@ import { toast } from "@oneverse/ui/components/toast";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
+import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
@@ -72,6 +73,9 @@ function DeckPage() {
   // The free picture providers this server can search (issue #648), and whether their dialog is open.
   const [freeProviders, setFreeProviders] = useState<FreePictureProviders | null>(null);
   const [freePictures, setFreePictures] = useState(false);
+  // Its Bible passages' verses (issue #648), as it was opened and as passages are put in; and whether their dialog is open.
+  const [passages, setPassages] = useState<DeckPassages>({});
+  const [passageDialog, setPassageDialog] = useState(false);
   useEffect(() => {
     apiClient
       .freePictureProviders()
@@ -87,6 +91,7 @@ function DeckPage() {
 
   const opened = useCallback((next: DeckDetail) => {
     setDeck(next);
+    if (next.passages) setPassages(next.passages);
     setDoc(next.document);
     latest.current = next.document;
     changedSince.current = false;
@@ -257,7 +262,7 @@ function DeckPage() {
   // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
   const files = deck?.files;
   const brand = deck?.brand ?? null;
-  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand }), [files, brand]));
+  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, placeholders: true }), [files, brand, passages]));
   const slideId = selected;
   const changeElements = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture?: string) => {
     if (!slideId) return;
@@ -355,6 +360,55 @@ function DeckPage() {
     const id = generateId(ID_PREFIXES.slideElement);
     changeSlide(slideId, (current) => ({ ...current, elements: [{ id, kind: "picture", file: added.file.id, x: 0, y: 0, w: doc.size.width, h: doc.size.height, fit: "cover", credit: added.credit }, ...current.elements] }));
     setSelection([id]);
+    setEditing(null);
+  };
+
+  /**
+   * A Bible passage put in the deck (issue #648): a slide for each piece it
+   * was cut into, after the chosen one and with its background, its verses
+   * filling the slide and their reference under them.
+   */
+  const insertPassage = (inserted: PassageInserted) => {
+    if (!doc) return;
+    const { width, height } = doc.size;
+    const background = slide?.background ?? newDeckSlide().background;
+    const ink = inkOn(background.color);
+    const font = deck?.brand?.fonts.body ? { font: "brand:body" } : {};
+    const slides = inserted.pieces.map((piece) => {
+      const verses: DeckElement = {
+        id: generateId(ID_PREFIXES.slideElement),
+        kind: "passage",
+        bible: inserted.bible,
+        reference: piece.reference,
+        part: piece.part,
+        lines: inserted.lines,
+        lineLength: 44,
+        sentences: true,
+        numbers: inserted.numbers,
+        x: Math.round(width * 0.08),
+        y: Math.round(height * 0.1),
+        w: Math.round(width * 0.84),
+        h: Math.round(height * (inserted.label ? 0.68 : 0.8)),
+        size: Math.round(height * 0.055),
+        color: ink,
+        align: "center",
+        valign: "middle",
+        ...font,
+      };
+      const label: DeckElement[] = inserted.label
+        ? [{ id: generateId(ID_PREFIXES.slideElement), kind: "text", x: Math.round(width * 0.08), y: Math.round(height * 0.82), w: Math.round(width * 0.84), h: Math.round(height * 0.08), paragraphs: [{ runs: [{ text: piece.reference }], align: "center" }], size: Math.round(height * 0.035), color: ink, valign: "top", ...font }]
+        : [];
+      return newDeckSlide({ background: { ...background }, elements: [verses, ...label] });
+    });
+    setPassages((current) => ({ ...current, ...Object.fromEntries(inserted.pieces.map((piece) => [deckPassageKey({ bible: inserted.bible, reference: piece.reference }), piece.passage])) }));
+    change((document) => {
+      const at = document.slides.findIndex((one) => one.id === selected);
+      const next = [...document.slides];
+      next.splice(at < 0 ? next.length : at + 1, 0, ...slides);
+      return { ...document, slides: next };
+    });
+    setSelected(slides[0]?.id ?? selected);
+    setSelection([]);
     setEditing(null);
   };
 
@@ -559,6 +613,9 @@ function DeckPage() {
                 <Images />
               </ToolButton>
             ) : null}
+            <ToolButton label={t("slidesApp.passage")} onClick={() => setPassageDialog(true)} testId="insert-passage">
+              <BookOpen />
+            </ToolButton>
             {deck.brand?.logos.length ? (
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.logo")} title={t("slidesApp.logo")} data-testid="insert-logo" />}>
@@ -676,6 +733,7 @@ function DeckPage() {
         ) : null}
       </div>
       {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={setFreePictures} onPick={(added, _picture, fill) => placeFreePicture(added, fill)} /> : null}
+      {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
       {deck.importing ? (
         <ImportLine
           importing={deck.importing}
@@ -690,6 +748,7 @@ function DeckPage() {
           document={doc}
           files={deck.files}
           brand={deck.brand}
+          passages={passages}
           selected={selected}
           editable={editable}
           onSelect={setSelected}

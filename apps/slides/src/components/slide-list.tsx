@@ -1,4 +1,4 @@
-import { copyDeckSlide, type DeckBrandView, type DeckDocument, type DeckFileView } from "@oneverse/core";
+import { copyDeckSlide, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckPassages } from "@oneverse/core";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -6,7 +6,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { SlideThumb } from "#/components/slide-thumb";
 
 /** A deck's slides down the side (issue #646): the chosen one's tools under it. */
-export function SlideList({ document, files, brand, selected, editable, onSelect, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; selected: string | null; editable: boolean; onSelect: (slideId: string | null) => void; onChange: (edit: (document: DeckDocument) => DeckDocument) => void }) {
+export function SlideList({ document, files, brand, passages, selected, editable, onSelect, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; selected: string | null; editable: boolean; onSelect: (slideId: string | null) => void; onChange: (edit: (document: DeckDocument) => DeckDocument) => void }) {
   const { t } = useTranslation();
   const slides = document.slides;
   const move = (from: number, to: number) =>
@@ -24,7 +24,7 @@ export function SlideList({ document, files, brand, selected, editable, onSelect
           <li key={slide.id} className="flex flex-col gap-1">
             <button type="button" onClick={() => onSelect(slide.id)} className="flex items-start gap-1.5 text-left" aria-current={here || undefined} data-testid="slide-list-item" data-slide-id={slide.id}>
               <span className="w-4 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-              <SlideThumb size={document.size} slide={slide} files={files} brand={brand} className={cn("flex-1", here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
+              <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} className={cn("flex-1", here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
             </button>
             {here && editable ? (
               <div className="flex flex-wrap justify-end gap-0.5 pl-5">

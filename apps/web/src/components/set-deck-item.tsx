@@ -31,7 +31,7 @@ export function DeckItemSlides({ deck }: { deck: SetItemDeck }) {
         {shown.map((slide, index) => (
           <li key={slide.id} className="flex flex-col gap-1.5">
             <div className="relative overflow-hidden rounded-md border bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
-              <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null }} />
+              <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages }} />
             </div>
             <span className="text-xs text-muted-foreground">
               {index + 1}. {deckSlideName(slide, "")}

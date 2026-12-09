@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -17,6 +17,7 @@ import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, imp
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
+import { BiblesService } from "../scriptures/bibles.service.js";
 
 const DECK_SELECT = {
   id: true,
@@ -70,6 +71,7 @@ export class DecksService {
     private readonly quota: StorageQuotaService,
     private readonly brands: BrandsService,
     private readonly freePictures: FreePicturesService,
+    private readonly bibles: BiblesService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -82,9 +84,29 @@ export class DecksService {
     return decks.map((deck) => summary(deck, canEdit(deck)));
   }
 
-  async get(user: AuthenticatedUser, deckId: string) {
+  /** A deck as it's opened, with its Bible passages' verses (issue #648) as its reader may read them. */
+  async get(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
+    const detail = await this.saved(user, deckId);
+    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read") };
+  }
+
+  /** A deck as a save answers it: without its passages' verses, which the editor has already. */
+  private async saved(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
     const deck = await this.visible(user, deckId);
     return present(deck, await this.access.canEdit(user, deck));
+  }
+
+  /**
+   * A passage to put in the deck (issue #648): its reference as its Bible
+   * names it, and its verses for the editor to cut into slides - read, never
+   * kept.
+   */
+  async passage(user: AuthenticatedUser, deckId: string, ref: SetlistItemPassageRef): Promise<SetItemPassage> {
+    await this.changeable(user, deckId);
+    const kept = await this.bibles.keptReference(ref);
+    const passage = await this.bibles.itemPassage(kept, "read");
+    if (!passage) throw new NotFoundException("This passage can't be read");
+    return passage;
   }
 
   async create(user: AuthenticatedUser, data: CreateDeckRequest) {
@@ -118,7 +140,7 @@ export class DecksService {
       const brandId = data.brandId === null ? null : await this.usableBrand(user, data.brandId);
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { brandId } });
     }
-    return this.get(user, deckId);
+    return this.saved(user, deckId);
   }
 
   async remove(user: AuthenticatedUser, deckId: string): Promise<void> {

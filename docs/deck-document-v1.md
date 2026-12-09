@@ -19,7 +19,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "name": null,                    // null: its first words name it
       "hidden": false,                 // skipped on the screens
       "background": { "color": "#000000", "file": "<DeckFile id>", "kind": "picture", "fit": "cover" },
-      "elements": [ /* text, picture, video, shape - drawn in order, the last on top */ ],
+      "elements": [ /* text, picture, video, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
       "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
@@ -50,6 +50,15 @@ lined up as one in the editor; screens draw them as any others, and they sit tog
   arrow, a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
   and `end` may carry a mark (`kind`: `arrow`, `triangle`, `stealth`, `diamond` or `oval`; `width` and `length`:
   `small`, `medium` or `large`, against the line's width), its tip at the line's end.
+- **passage** (issue #648): verses of a Bible by reference, never their text. `bible` is an imported Bible
+  (`{ "bibleId" }`) or a YouVersion version (`{ "youversionId" }`), `reference` the verses as that Bible names the
+  book ("John 3:16-17"). The verses are read whenever the deck is (`DeckDetail.passages`, `SetItemDeck.passages`,
+  keyed by `deckPassageKey()`), only where the Bible allows that use - a Bible that may not be projected sends none
+  to screens. A passage put in a deck is cut into slides as a screen template cuts a passage item
+  (`deckPassagePieces()`): each slide's element names only the verses it shows, and `part` says which piece of them
+  when a verse goes on over several slides. `lines`, `lineLength`, `verseLines`, `sentences` and `numbers` are how
+  `deckPassageText()` puts them on lines, the same on every client; `font`, `size` (64), `color`, `lineHeight`,
+  `align` (center), `valign` (middle) and `fill` its look. Its Bible's copyright shows under its verses.
 
 A slide holds up to 400 elements, a path up to 100,000 characters (`DECK_LIMITS`).
 
@@ -75,7 +84,7 @@ a slide still shows can't be deleted. `deckFileIds()` lists those the document u
 ## On the screens
 
 `deckSlides()` cuts a deck into the screens' slides: one per shown slide, its `passId` the slide's id, its `lines`
-its words (text boxes top to bottom, then `words`), which the stage screen and the operator read. `DeckSlideView` in
+its words (text boxes top to bottom, a passage by its reference, then `words`), which the stage screen and the operator read. `DeckSlideView` in
 `@oneverse/screen` draws a slide: plain DOM in canvas units, scaled to fit, so text stays sharp at any size.
 
 ## Imports

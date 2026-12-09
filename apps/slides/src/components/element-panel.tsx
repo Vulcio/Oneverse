@@ -13,6 +13,7 @@ import { setTextStyle, textLookAt } from "#/components/deck-text-editor";
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 type Shape = Extract<DeckElement, { kind: "shape" }>;
 type Picture = Extract<DeckElement, { kind: "picture" }>;
+type Passage = Extract<DeckElement, { kind: "passage" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
 
@@ -74,6 +75,7 @@ export function ElementPanel({
 
       {only === "text" ? <TextLook boxes={elements as TextBox[]} editor={editor} onChange={onChange} /> : null}
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
+      {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
 
       <Group title={units > 1 ? t("slidesApp.lineUp") : t("slidesApp.alignOnSlide")}>
@@ -234,6 +236,51 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
         <ColorField label={t("slidesApp.textColor")} value={onWords && look.color ? look.color : first.color} onChange={(value) => (onWords ? setTextStyle(editor, { color: value }) : onText((box) => ({ ...box, color: value ?? box.color }), "color"))} testId="text-box-color" />
         <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onText((box) => clean({ ...box, fill: value ?? undefined }), "fill")} testId="text-box-fill" />
         <FontField value={(onWords ? look.font : null) ?? first.font} onChange={(value) => (onWords ? setTextStyle(editor, { font: value }) : onText((box) => clean({ ...box, font: value ?? undefined })))} />
+      </div>
+    </Group>
+  );
+}
+
+/**
+ * A Bible passage's look (issue #648): its verses come from its Bible, so
+ * only how they're shown changes here - to show other verses, insert them
+ * again.
+ */
+function PassageLook({ passages, onChange }: { passages: Passage[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = passages[0]!;
+  const onPassage = (edit: (passage: Passage) => Passage, field?: string) => onChange((element) => (element.kind === "passage" ? clean(edit(element)) : element), field);
+  return (
+    <Group title={t("slidesApp.textLook")}>
+      {passages.length === 1 ? (
+        <p className="text-sm" data-testid="passage-reference">
+          {first.reference}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{t("slidesApp.passageHint")}</p>
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("slidesApp.align")}>
+        {(
+          [
+            ["left", AlignLeft, "slidesApp.alignLeft"],
+            ["center", AlignCenter, "slidesApp.alignCenter"],
+            ["right", AlignRight, "slidesApp.alignRight"],
+          ] as const
+        ).map(([value, Icon, label]) => (
+          <IconButton key={value} label={t(label)} pressed={first.align === value} onClick={() => onPassage((passage) => ({ ...passage, align: value }))} testId={`passage-align-${value}`}>
+            <Icon />
+          </IconButton>
+        ))}
+        <NativeSelect compact value={first.valign} onChange={(event) => onPassage((passage) => ({ ...passage, valign: event.target.value as Passage["valign"] }))} aria-label={t("slidesApp.valign")} data-testid="passage-valign">
+          <option value="top">{t("slidesApp.valignTop")}</option>
+          <option value="middle">{t("slidesApp.valignMiddle")}</option>
+          <option value="bottom">{t("slidesApp.valignBottom")}</option>
+        </NativeSelect>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField label={t("slidesApp.textSize")} value={first.size} min={8} max={400} onChange={(value) => onPassage((passage) => ({ ...passage, size: value }), "size")} testId="passage-size" />
+        <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPassage((passage) => ({ ...passage, color: value ?? passage.color }), "color")} testId="passage-color" />
+        <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onPassage((passage) => ({ ...passage, fill: value ?? undefined }), "fill")} testId="passage-fill" />
+        <FontField value={first.font} onChange={(value) => onPassage((passage) => ({ ...passage, font: value ?? undefined }))} />
       </div>
     </Group>
   );

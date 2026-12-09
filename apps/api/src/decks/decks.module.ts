@@ -1,6 +1,7 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { BrandsModule } from "../brands/brands.module.js";
+import { ScripturesModule } from "../scriptures/scriptures.module.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { DecksController } from "./decks.controller.js";
@@ -11,7 +12,7 @@ import { FreePicturesService } from "./free-pictures.service.js";
 
 /** Decks of slides (Oneverse Slides, issue #646). */
 @Module({
-  imports: [StorageModule, BrandsModule, BullModule.registerQueue({ name: DECKS_QUEUE })],
+  imports: [StorageModule, BrandsModule, ScripturesModule, BullModule.registerQueue({ name: DECKS_QUEUE })],
   controllers: [DecksController, FreePicturesController],
   providers: [DecksService, DecksProcessor, FreePicturesService],
   exports: [DecksService],

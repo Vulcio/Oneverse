@@ -61,7 +61,7 @@ export function loadDeckFont(font: DeckFontSource): Promise<void> {
 
 /** The stand-ins a slide's fonts need: its text boxes' and their runs'. */
 export function deckSlideFonts(slide: DeckSlide): DeckFontSource[] {
-  const names = slide.elements.flatMap((element) => (element.kind === "text" ? [element.font, ...element.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.font))] : []));
+  const names = slide.elements.flatMap((element) => (element.kind === "text" ? [element.font, ...element.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.font))] : element.kind === "passage" ? [element.font] : []));
   return [...new Set(names.filter((name): name is string => !!name && !name.startsWith("brand:")).map((name) => deckFont(name).standIn))];
 }
 

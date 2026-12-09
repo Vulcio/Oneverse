@@ -1,4 +1,4 @@
-import { deckColor, deckFont, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { deckColor, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
@@ -12,6 +12,10 @@ export interface DeckLook {
   brandFonts?: Record<string, string>;
   /** The deck's brand kit (issue #648): its colours and fonts where the look doesn't say its own. */
   brand?: DeckBrandView | null;
+  /** Its Bible passages' verses, by `deckPassageKey` (issue #648): never in the deck, read with it as their Bibles allow. */
+  passages?: DeckPassages;
+  /** A passage without its verses shows its reference, faded (the editor), rather than nothing (a screen). */
+  placeholders?: boolean;
 }
 
 const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
@@ -106,6 +110,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       </div>
     );
   }
+  if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
     // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it.
     const media = file(element.file);
@@ -173,6 +178,68 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       }}
       aria-hidden
     />
+  );
+}
+
+/**
+ * A Bible passage's piece (issue #648): its verses as its Bible gives them,
+ * cut as every client cuts them, a verse's number small and raised. Nothing
+ * when they can't be shown here - or, in the editor, its reference, faded.
+ */
+function Passage({ element, look, style }: { element: Extract<DeckElement, { kind: "passage" }>; look: DeckLook; style: CSSProperties }) {
+  const passage = look.passages?.[deckPassageKey(element)];
+  const shown = deckPassageText(element, passage);
+  // Its Bible's copyright (or name) with its verses, as a passage item's shows (issue #301).
+  const credit = passage?.bible ? passage.bible.copyright || passage.bible.name : null;
+  if (!shown && !look.placeholders) return null;
+  const box: CSSProperties = {
+    ...style,
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
+    textAlign: element.align,
+    fontFamily: fontOf(element.font, look),
+    ...faceOf(element.font),
+    fontSize: element.size,
+    color: deckColor(element.color, look.brandColors) ?? undefined,
+    lineHeight: element.lineHeight ?? 1.25,
+    background: deckColor(element.fill, look.brandColors) ?? undefined,
+    overflowWrap: "break-word",
+  };
+  if (!shown)
+    return (
+      <div style={{ ...box, opacity: 0.45 }} data-element="passage" data-reference={element.reference} data-empty="">
+        <p style={{ margin: 0 }}>{element.reference}</p>
+      </div>
+    );
+  return (
+    <div style={{ ...box, position: "absolute" }} data-element="passage" data-reference={element.reference}>
+      {credit ? (
+        <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, transform: "translateY(110%)", fontSize: Math.max(10, element.size * 0.28), lineHeight: 1.2, opacity: 0.6, textAlign: element.align, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-passage-credit="">
+          {credit}
+        </span>
+      ) : null}
+      {shown.lines.map((line, index) => {
+        const marks = (shown.numbers ?? []).filter((mark) => mark.line === index).sort((a, b) => a.from - b.from);
+        const pieces: ReactNode[] = [];
+        let at = 0;
+        for (const mark of marks) {
+          if (mark.from > at) pieces.push(line.slice(at, mark.from));
+          pieces.push(
+            <sup key={mark.from} style={{ fontSize: "0.55em", opacity: 0.75, verticalAlign: "0.6em", lineHeight: 0 }} data-verse-number="">
+              {line.slice(mark.from, mark.to)}
+            </sup>,
+          );
+          at = mark.to;
+        }
+        pieces.push(line.slice(at));
+        return (
+          <p key={index} style={{ margin: 0 }}>
+            {pieces}
+          </p>
+        );
+      })}
+    </div>
   );
 }
 

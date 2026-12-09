@@ -26,7 +26,7 @@ At the top:
 
 - the deck's **Name**, changed where it's written;
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
-- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture** or one of the **Free pictures** (see below), in its middle and chosen;
+- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures** or a **Bible passage** (see below), in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
 - under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
   and **Delete the deck**, after asking: sets that show it lose it.
@@ -74,6 +74,12 @@ A deck you can see but not change opens the same way, read only.
 **Free pictures**, in the bar of what can be put on the slide, searches photos from Pexels and Pixabay that are free to use. It's there once the server's admin has given them a key (Admin > **Free pictures**). Write what you're looking for and **Search**; choose where from when both are set up, and a **Shape** (**Wide** by default, **Tall**, **Square** for Pexels, or **Any shape**); **More pictures** shows the next ones. Click one to put it on the slide, or tick **Fill the slide (behind everything)** first to make it the slide's background. It's kept with the deck, so it shows offline and on every screen.
 
 Who took it is shown small in its bottom right corner, as the providers ask: its **Credit**, on the right when it's chosen, can be reworded or emptied.
+
+### Bible passages
+
+**Bible passage**, in the bar of what can be put on the slide, puts verses on slides. Pick the **Version** (a Bible imported on the server, or one of YouVersion's), write the **Verses** ("John 3:16-18") and **Read**. Then choose what goes **On each slide** (**1 verse**, **2 verses**, **3 verses** or **As many as fit**), the **Verse numbers** (**With several verses**, **Always** or **Never**) and whether to **Show the reference under the verses**: the dialog says how many slides that makes, and **Add** puts them after the chosen slide, with its background. A verse too long for one slide goes on over the next, at the end of a sentence when there is one.
+
+The deck keeps only which verses each slide shows, never their text: it's read from the Bible each time the deck is shown, with the Bible's copyright under it. So a Bible the admin doesn't allow on screens shows its verses in the editor only (the dialog warns), and a YouVersion passage needs YouVersion set up (see [Admin](/admin/#bibles)). When chosen, the verses' **Size**, **Colour**, **Fill**, **Font** and alignment can be changed; to show other verses, add the passage again.
 
 ### The brand kit
 

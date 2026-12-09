@@ -2,9 +2,11 @@ import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
 import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
+import type { DeckPassages } from "./passages.js";
 export * from "./fonts.js";
 export * from "./text-doc.js";
 export * from "./edit.js";
+export * from "./passages.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -148,6 +150,36 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     end: DeckLineEndSchema.optional(),
     radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
   }),
+  z.strictObject({
+    ...placed,
+    /**
+     * A Bible passage's piece (issue #648): its Bible and verses by reference,
+     * never their text, which is read from the Bible whenever the deck is -
+     * and shown only where its Bible allows. A passage inserted is cut into
+     * slides (`deckPassagePieces`), each holding the verses it shows and, for a
+     * verse too long for one, which `part` of them.
+     */
+    kind: z.literal("passage"),
+    /** An imported Bible by its id, or a YouVersion version by its number. */
+    bible: z.union([z.strictObject({ bibleId: z.string().min(1).max(40) }), z.strictObject({ youversionId: z.number().int().min(1).max(1_000_000) })]),
+    /** Its verses as that Bible names the book: "John 3:16-17". */
+    reference: z.string().trim().min(1).max(200),
+    /** Which of the slides its verses are cut into it shows (0 unless a verse goes on over several). */
+    part: z.number().int().min(0).max(100).default(0),
+    /** How its verses are put on lines: lines a slide at most, characters a line at most, each verse on its own lines, cut at sentences, verse numbers. */
+    lines: z.number().int().min(1).max(12).default(4),
+    lineLength: z.number().int().min(16).max(90).default(44),
+    verseLines: z.boolean().optional(),
+    sentences: z.boolean().optional(),
+    numbers: z.enum(["several", "always", "never"]).default("several"),
+    font: font.optional(),
+    size: z.number().min(1).max(1000).default(64),
+    color: DeckColorSchema.default("#ffffff"),
+    lineHeight: z.number().min(0.5).max(4).optional(),
+    align: z.enum(["left", "center", "right"]).default("center"),
+    valign: z.enum(["top", "middle", "bottom"]).default("middle"),
+    fill: DeckColorSchema.optional(),
+  }),
 ]);
 export type DeckElement = z.infer<typeof DeckElementSchema>;
 
@@ -262,16 +294,17 @@ export function paragraphText(paragraph: Pick<DeckParagraph, "runs">): string {
 
 /**
  * A slide's words, line by line, as a stage screen or a search reads them:
- * its text boxes' paragraphs in reading order (top to bottom, then left to
+ * its text boxes' paragraphs (a passage's reference) in reading order (top to bottom, then left to
  * right), then the words it holds as a picture. Spaces are evened out and
  * empty lines dropped.
  */
 export function deckSlideLines(slide: Pick<DeckSlide, "elements" | "words">): string[] {
   const boxes = slide.elements
-    .filter((element): element is Extract<DeckElement, { kind: "text" }> => element.kind === "text")
+    .filter((element): element is Extract<DeckElement, { kind: "text" | "passage" }> => element.kind === "text" || element.kind === "passage")
     .slice()
     .sort((a, b) => a.y - b.y || a.x - b.x);
-  const lines = boxes.flatMap((box) => box.paragraphs.flatMap((paragraph) => paragraphText(paragraph).split(/\r?\n/)));
+  // A passage by its reference: its words aren't in the deck (issue #648).
+  const lines = boxes.flatMap((box) => (box.kind === "passage" ? [box.reference] : box.paragraphs.flatMap((paragraph) => paragraphText(paragraph).split(/\r?\n/))));
   lines.push(...slide.words.split(/\r?\n/));
   return lines.map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
@@ -355,6 +388,8 @@ export interface DeckSummary extends DeckOwner {
   firstSlideFiles: DeckFileView[];
   brand: DeckBrandView | null;
   importing: DeckImporting | null;
+  /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
+  passages?: DeckPassages;
   canEdit: boolean;
   updatedAt: string;
 }
@@ -417,6 +452,8 @@ export interface DeckDetail extends DeckOwner {
   files: DeckFileView[];
   brand: DeckBrandView | null;
   importing: DeckImporting | null;
+  /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
+  passages?: DeckPassages;
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;
@@ -440,4 +477,6 @@ export interface SetItemDeck {
   files: DeckFileView[];
   /** Its brand kit; older servers leave it out. */
   brand?: DeckBrandView | null;
+  /** Its Bible passages' verses (issue #648), by `deckPassageKey`, where their Bibles allow; older servers leave it out. */
+  passages?: DeckPassages;
 }

@@ -1,5 +1,6 @@
-import type { CreateDeckRequest, DecksQuery, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, UpdateDeckRequest } from "../../requests/decks.js";
+import type { CreateDeckRequest, DeckPassageRequest, DecksQuery, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, UpdateDeckRequest } from "../../requests/decks.js";
 import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings } from "../../slides/index.js";
+import type { SetItemPassage } from "../../screens/index.js";
 import type { EndpointContext } from "./context.js";
 
 /** Decks of slides (Oneverse Slides, issue #646). */
@@ -15,6 +16,8 @@ export function decksEndpoints({ request }: EndpointContext) {
       return request<DeckSummary[]>(`/decks${params.size ? `?${params}` : ""}`);
     },
     getDeck: (deckId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}`),
+    /** A Bible passage read to put in the deck (issue #648): its reference as the Bible names it, and its verses. */
+    readDeckPassage: (deckId: string, passage: DeckPassageRequest) => request<SetItemPassage>(`/decks/${encodeURIComponent(deckId)}/passage`, { method: "POST", body: JSON.stringify(passage) }),
     createDeck: (data: CreateDeckRequest) => request<DeckDetail>("/decks", { method: "POST", body: JSON.stringify(data) }),
     /** Refused with DECK_CHANGED (409) when someone saved since the document's revision. */
     updateDeck: (deckId: string, data: UpdateDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}`, { method: "PATCH", body: JSON.stringify(data) }),

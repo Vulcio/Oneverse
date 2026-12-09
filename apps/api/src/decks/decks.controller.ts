@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { CreateDeckSchema, DeckBrandLogoSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
+import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -18,6 +18,7 @@ class UpdateDeckDto extends zodDto(UpdateDeckSchema) {}
 class DecksQueryDto extends zodDto(DecksQuerySchema) {}
 class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
 class DeckBrandLogoDto extends zodDto(DeckBrandLogoSchema) {}
+class DeckPassageDto extends zodDto(DeckPassageSchema) {}
 
 /** Decks of slides (Oneverse Slides, issue #646): a person's own, a team's or an organisation's. */
 @ApiTags("decks")
@@ -65,6 +66,17 @@ export class DecksController {
   @ApiOperation({ summary: "Deletes a deck", description: "With its history and files; the sets' items showing it go too." })
   remove(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
     return this.decks.remove(user, deckId);
+  }
+
+  @Post(":deckId/passage")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit("heavy")
+  @ApiOperation({
+    summary: "Reads a Bible passage to put in a deck",
+    description: "From an imported Bible or a YouVersion version: its reference as that Bible names it, and its verses, to cut into slides. Nothing is kept: the deck holds only the reference, its verses read with it each time.",
+  })
+  passage(@Param("deckId") deckId: string, @Body() dto: DeckPassageDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["passage"]> {
+    return this.decks.passage(user, deckId, dto);
   }
 
   @Get(":deckId/history")

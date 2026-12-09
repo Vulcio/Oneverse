@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
-import { bibleBook, bibleBookName, formatBibleReference, parseBibleReference, passageVerses, readItemPassage, type BibleReference, type BookNames, type BibleSourceFormat, type PassageChapter, type SetItemPassage } from "@oneverse/core";
+import { bibleBook, bibleBookName, deckPassageRefs, formatBibleReference, parseBibleReference, passageVerses, readItemPassage, type BibleReference, type BookNames, type BibleSourceFormat, type DeckDocument, type DeckPassages, type PassageChapter, type SetItemPassage, type SetlistItemPassageRef } from "@oneverse/core";
 import type { Bible as BibleRow, BibleStatus } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import { YouVersionService } from "./youversion.service.js";
@@ -176,6 +176,29 @@ export class BiblesService {
     const allowed = use === "read" || (use === "offline" && bible?.rights.offline) || (use === "screen" && bible?.rights.projection);
     if (!bible || !reference || !book || !allowed) return passage;
     return { ...passage, chapters: await this.chaptersOf(bible, book, reference) };
+  }
+
+  /**
+   * A passage to keep (a set's item, issue #301; a deck's, issue #648): its
+   * Bible there, its reference read and found in it, as it names the book.
+   * A YouVersion version's is checked against the version's books, its text
+   * not asked for (issue #485).
+   */
+  async keptReference(passage: SetlistItemPassageRef): Promise<{ bibleId: string; reference: string } | { youversionId: number; reference: string }> {
+    if (passage.youversionId !== undefined) return { youversionId: passage.youversionId, reference: await this.youversion.reference(passage.youversionId, passage.reference) };
+    const found = await this.passage(passage.bibleId!, passage.reference);
+    return { bibleId: passage.bibleId!, reference: found.reference };
+  }
+
+  /**
+   * A deck's passages (issue #648) as `use` may have them, by their key: read
+   * as a set's passage items are, each once, their verses only where their
+   * Bible allows that use.
+   */
+  async deckPassages(document: Pick<DeckDocument, "slides">, use: PassageUse, held?: ReadonlySet<string>): Promise<DeckPassages> {
+    const passages: DeckPassages = {};
+    for (const ref of deckPassageRefs(document)) passages[ref.key] = await this.itemPassage({ ...ref.bible, reference: ref.reference }, use, held).catch(() => null);
+    return passages;
   }
 
   /**

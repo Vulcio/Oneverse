@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { type SavedDisplaySettings, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -23,7 +23,6 @@ import { ArrangementsService } from "../arrangements/arrangements.service.js";
 import { setOrder } from "../common/utils/set-order.js";
 import { songSearchWhere } from "../song-versions/song-search.js";
 import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js";
-import { YouVersionService } from "../scriptures/youversion.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
@@ -92,7 +91,6 @@ export class SetlistsService {
     private readonly policy: AccessPolicyService,
     private readonly notes: NotesService,
     private readonly bibles: BiblesService,
-    private readonly youversion: YouVersionService,
     private readonly ownership: SongOwnershipService,
     private readonly songRequests: SongRequests,
     private readonly requestLibrary: SongRequestLibraryService,
@@ -447,7 +445,7 @@ export class SetlistsService {
     const set = await this.sets.findEditable(user, setlistId);
     if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
-    const passage = dto.passage ? await this.passageRef(dto.passage) : null;
+    const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : null;
     if (dto.deckId) await this.assertDeckAddable(user, dto.deckId);
     const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
@@ -531,7 +529,7 @@ export class SetlistsService {
       if (dto.passage !== undefined && item.kind !== "PASSAGE") throw new BadRequestException("Only a passage item has a passage");
       if (dto.screenTemplate !== undefined && item.kind !== "PASSAGE") throw new BadRequestException("Only a passage item has a screen template");
       if (dto.screenTemplate) await this.assertTemplate(user, dto.screenTemplate);
-      const passage = dto.passage ? await this.passageRef(dto.passage) : undefined;
+      const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : undefined;
       await this.prisma.client.setlistItem.update({
         where: { id: itemId },
         data: {
@@ -701,7 +699,8 @@ export class SetlistsService {
       // A passage's (issue #301), with its verses as `passages` may have them.
       passage: item.kind === "PASSAGE" ? await this.itemPassage(item, passages, held) : null,
       // A deck's (issue #646): its document, and its files' addresses for the screens.
-      deck: item.deck ? { id: item.deck.id, name: item.deck.name, document: readDeckDocument(item.deck.document), files: presentDeckFiles(item.deck.files), brand: presentDeckBrand(item.deck.brand) } : null,
+      // Its Bible passages' verses (issue #648) as `passages` may have them, like a passage item's.
+      deck: item.deck ? await this.itemDeck(item.deck, passages, held) : null,
       // What happens after it (issue #199), with the key and tempo it goes from and to.
       transition: item.transition
         ? this.transitionView({ ...item, songVersion: song }, next && hasSong(next) && (readable.has(next.id) || inViewersLibrary(next.songVersion)) ? next : null, shown)
@@ -812,6 +811,12 @@ export class SetlistsService {
     return item;
   }
 
+  /** A deck item's deck (issue #646), with its passages' verses as `use` may have them (issue #648). */
+  private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0] }, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
+    const document = readDeckDocument(deck.document);
+    return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held) };
+  }
+
   /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
   /** A deck put in a set (issue #646): one the person adding it can see. Everyone who opens the set then sees it. */
   private async assertDeckAddable(user: AuthenticatedUser, deckId: string): Promise<void> {
@@ -851,14 +856,6 @@ export class SetlistsService {
       select: { id: true },
     });
     if (!found) throw new NotFoundException("Screen theme not found");
-  }
-
-  /** A passage to keep in a set (issue #301): its Bible imported, its reference read and found there, as that Bible names it. */
-  private async passageRef(passage: { bibleId?: string; youversionId?: number; reference: string }): Promise<{ bibleId: string; reference: string } | { youversionId: number; reference: string }> {
-    // A YouVersion version's (issue #310): checked against the version's books, as its language writes it - its text isn't asked again (issue #485); only the reference is kept.
-    if (passage.youversionId !== undefined) return { youversionId: passage.youversionId, reference: await this.youversion.reference(passage.youversionId, passage.reference) };
-    const found = await this.bibles.passage(passage.bibleId!, passage.reference);
-    return { bibleId: passage.bibleId!, reference: found.reference };
   }
 
   private async isAddable(set: SetRow, songVersionId: string): Promise<boolean> {

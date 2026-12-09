@@ -26,7 +26,7 @@ En haut :
 
 - le **Nom** de la présentation, modifié là où il est écrit ;
 - **Annuler** et **Rétablir** (Ctrl Z et Ctrl Maj Z, ⌘ sur un Mac), en remontant toutes les modifications depuis l'ouverture ;
-- ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image** ou l'une des **Images libres** (voir plus bas), au milieu, et choisi ;
+- ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, l'une des **Images libres** ou un **Passage biblique** (voir plus bas), au milieu, et choisi ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
 - sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées et, pour un PowerPoint, ce qui n'a pas été importé (graphiques, vidéos, une image illisible) ; fermez-la avec son **×**. Un fichier à la fois ;
   et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
@@ -74,6 +74,12 @@ Une présentation que vous pouvez voir sans la modifier s'ouvre de la même faç
 **Images libres**, dans la barre de ce qu'on peut ajouter à la diapositive, cherche des photos de Pexels et Pixabay libres d'utilisation. Elle apparaît dès que l'administrateur du serveur leur a donné une clé (Administration > **Images libres**). Écrivez ce que vous cherchez puis **Chercher** ; choisissez d'où quand les deux sont configurés, et une **Forme** (**Large** par défaut, **Haute**, **Carrée** pour Pexels, ou **Toutes formes**) ; **Plus d'images** affiche les suivantes. Cliquez sur l'une pour la mettre sur la diapositive, ou cochez d'abord **Remplir la diapositive (derrière tout)** pour en faire le fond. Elle est gardée avec la présentation : elle s'affiche hors ligne et sur tous les écrans.
 
 Son auteur est affiché en petit dans son coin en bas à droite, comme les fournisseurs le demandent : son **Crédit**, à droite quand elle est choisie, peut être reformulé ou vidé.
+
+### Passages bibliques
+
+**Passage biblique**, dans la barre de ce qu'on peut ajouter à la diapositive, met des versets sur des diapositives. Choisissez la **Version** (une Bible importée sur le serveur, ou l'une de YouVersion), écrivez les **Versets** (« Jean 3:16-18 ») puis **Lire**. Choisissez ensuite ce qui va **Sur chaque diapositive** (**1 verset**, **2 versets**, **3 versets** ou **Autant qu'il en tient**), les **Numéros des versets** (**Avec plusieurs versets**, **Toujours** ou **Jamais**) et s'il faut **Afficher la référence sous les versets** : la fenêtre dit combien de diapositives cela fait, et **Ajouter** les met après la diapositive choisie, avec son fond. Un verset trop long pour une diapositive continue sur la suivante, à la fin d'une phrase quand il y en a une.
+
+La présentation ne garde que les versets que montre chaque diapositive, jamais leur texte : il est lu dans la Bible à chaque affichage de la présentation, avec le copyright de la Bible dessous. Une Bible que l'administrateur n'autorise pas sur les écrans n'affiche donc ses versets que dans l'éditeur (la fenêtre le signale), et un passage YouVersion demande que YouVersion soit configuré (voir [Administration](/fr/admin/#bibles)). Une fois choisis, la **Taille**, la **Couleur**, le **Remplissage**, la **Police** et l'alignement des versets peuvent être modifiés ; pour afficher d'autres versets, ajoutez à nouveau le passage.
 
 ### La marque
 

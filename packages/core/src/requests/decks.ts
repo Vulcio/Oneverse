@@ -2,6 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { DECK_LIMITS, DeckDocumentSchema } from "../slides/index.js";
 import { optional, queryBoolean, queryInt } from "./fields.js";
+import { SetlistItemPassageSchema } from "./sets.js";
 
 /** What a deck's files are (issue #646): pictures and videos its slides show, and the file they were made from. */
 export const DECK_FILE_KINDS = ["picture", "video", "source"] as const;
@@ -68,6 +69,10 @@ export const DeckFreePictureSchema = z.strictObject({
   id: z.string().regex(/^\d{1,20}$/, "id must be the provider's number for the picture"),
 });
 export type DeckFreePictureRequest = z.input<typeof DeckFreePictureSchema>;
+
+/** A Bible passage to put in a deck (issue #648): an imported Bible or a YouVersion version, and the verses as people write them. */
+export const DeckPassageSchema = SetlistItemPassageSchema;
+export type DeckPassageRequest = z.input<typeof DeckPassageSchema>;
 
 /** Admin's keys for the free picture providers: a key left out is kept, "" clears it. */
 export const FreePictureKeysSchema = z.strictObject({
