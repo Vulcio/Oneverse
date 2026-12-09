@@ -3,7 +3,7 @@ title: Personnes
 description: Connectez-vous avec les personnes avec qui vous jouez, et partagez-leur des chants en lecture ou en modification.
 ---
 
-**Personnes**, dans la barre latérale, liste les personnes avec qui vous êtes connecté·e : celles avec qui vous pouvez partager des chants. Une équipe partage tout avec tous ses membres ; Personnes sert à partager un chant à la fois, avec une personne - un musicien invité, un ami d'une autre église. Vos personnes apparaissent avec leur nom et leur photo : leur adresse e-mail reste la leur, même si vous les avez invitées par celle-ci.
+**Personnes**, dans **Communauté** dans la colonne de la barre latérale, liste les personnes avec qui vous êtes connecté·e : celles avec qui vous pouvez partager des chants. Une équipe partage tout avec tous ses membres ; Personnes sert à partager un chant à la fois, avec une personne - un musicien invité, un ami d'une autre église. Vos personnes apparaissent avec leur nom et leur photo : leur adresse e-mail reste la leur, même si vous les avez invitées par celle-ci.
 
 ![Personnes](../../../assets/screenshots/fr/people.jpg)
 
@@ -23,7 +23,7 @@ Les personnes de vos équipes apparaissent sous **De vos équipes** : **Demander
 
 Sur la page de votre chant, **Partager** liste avec qui il est partagé, et ajoute une de vos personnes ou une de vos équipes sous **Partager avec** :
 
-- **Peut lire** - il apparaît dans sa bibliothèque, marqué **Partagé par** vous. Elle peut en faire ses propres [versions](/fr/versions/), y ajouter ses fichiers (voir [Qui voit un fichier](/fr/library/#qui-voit-un-fichier)) et le mettre dans ses listes.
+- **Peut lire** - il apparaît dans sa bibliothèque, marqué **Partagé par** vous. Elle peut en faire ses propres [versions](/fr/versions/), y ajouter ses fichiers (voir [Qui voit un fichier](/fr/library/#qui-voit-un-fichier)) et le mettre dans ses déroulés.
 - **Peut modifier** - elle change aussi sa grille, ses détails et ses crédits. Ses modifications sont dans son [historique](/fr/song-editor/#historique) à son nom. Elle ne peut ni le supprimer, ni le publier, ni le partager à son tour.
 
 ![Partager un chant](../../../assets/screenshots/fr/share-song.jpg)
@@ -36,11 +36,11 @@ Une personne avec qui un chant est partagé peut le retirer de sa bibliothèque 
 
 ### Avec une équipe
 
-Choisissez une de vos équipes sous **Partager avec** pour partager un chant avec tous ses membres, actuels et futurs. Il apparaît dans leur bibliothèque, marqué **Partagé avec** l'équipe, et les [listes](/fr/sets/) de l'équipe peuvent le contenir. **Peut lire** leur permet de l'ouvrir, de le jouer et de le mettre dans les listes de l'équipe ; **Peut modifier** permet aussi aux administrateurs de l'équipe de changer sa grille, ses détails et ses crédits, comme pour les chants de l'équipe. Le chant reste à vous : arrêtez de le partager (**×**) et il quitte leur bibliothèque, et les listes de l'équipe l'indiquent comme plus disponible.
+Choisissez une de vos équipes sous **Partager avec** pour partager un chant avec tous ses membres, actuels et futurs. Il apparaît dans leur bibliothèque, marqué **Partagé avec** l'équipe, et les [listes](/fr/sets/) de l'équipe peuvent le contenir. **Peut lire** leur permet de l'ouvrir, de le jouer et de le mettre dans les déroulés de l'équipe ; **Peut modifier** permet aussi aux administrateurs de l'équipe de changer sa grille, ses détails et ses crédits, comme pour les chants de l'équipe. Le chant reste à vous : arrêtez de le partager (**×**) et il quitte leur bibliothèque, et les déroulés de l'équipe l'indiquent comme plus disponible.
 
 ### Avec une organisation
 
-Si vous faites partie d'une [organisation](/fr/organizations/), elle est aussi sous **Partager avec**, dans **Organisations** : le chant apparaît dans la bibliothèque de tous ses membres, actuels et futurs, marqué **Partagé avec** l'organisation, et les listes de ses équipes peuvent le contenir. Le partage avec une organisation est toujours **Peut lire** : personne ne modifie le chant par ce partage, pas même les administrateurs de l'organisation, et l'organisation n'en devient jamais propriétaire. Les administrateurs d'une équipe partagent de la même façon les chants de l'équipe avec son organisation. Arrêtez de le partager (**×**) et il quitte leurs bibliothèques.
+Si vous faites partie d'une [organisation](/fr/organizations/), elle est aussi sous **Partager avec**, dans **Organisations** : le chant apparaît dans la bibliothèque de tous ses membres, actuels et futurs, marqué **Partagé avec** l'organisation, et les déroulés de ses équipes peuvent le contenir. Le partage avec une organisation est toujours **Peut lire** : personne ne modifie le chant par ce partage, pas même les administrateurs de l'organisation, et l'organisation n'en devient jamais propriétaire. Les administrateurs d'une équipe partagent de la même façon les chants de l'équipe avec son organisation. Arrêtez de le partager (**×**) et il quitte leurs bibliothèques.
 
 ### Déplacer un chant vers une équipe
 

@@ -12,7 +12,9 @@ import { startFakeProviders, youversionKey } from "../lib/fake-providers.mjs";
 
 let page;
 // The Bible's link: in the full sidebar, or in the rail beside a team's page.
-const bibleLink = () => page.locator('[data-testid="nav-bible"], [data-testid="sidebar-bible"]').first();
+// The Bible, under Tools on the rail (issue #672): the Tools panel's line.
+const bibleLink = () => page.getByTestId("sidebar-panel").getByTestId("panel-bible");
+const openTools = () => page.getByTestId("sidebar-rail").getByTestId("rail-tools").click();
 const step = stepper(() => page);
 const admin = await user("Bible page admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
@@ -35,6 +37,8 @@ try {
     await page.goto(`${WEB}/teams/${team.id}`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("bible-card").waitFor();
+    await openTools();
+    await page.getByTestId("panel-tuner").waitFor();
     if (await bibleLink().count()) throw new Error("the Bible shows before it's turned on");
   });
 

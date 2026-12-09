@@ -316,7 +316,7 @@ Every screen using the template shows its widgets, each in its cells. Widgets th
 
 ## The media operator
 
-Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, on the sidebar's rail, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync menu, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
+Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, under **Screens** on the sidebar's rail, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync menu, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
 
 The same console is at **screen.oneverse.top/operate**, without Songverse: sign in with your Oneverse account, then pick a set under **Run the screens**. It runs the screens, their timer, messages and layers, but never the metronome or the stems.
 

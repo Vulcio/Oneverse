@@ -5,7 +5,7 @@
 // pattern per time signature and a song version's own (issue #384). The suites can't hear it: they read the clicks the engine
 // scheduled on the audio clock (window.songverseMetronome).
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { WEB, api, finish, sidebarGo, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -38,7 +38,7 @@ const gaps = (list) => list.slice(1).map((c, i) => Math.round((c.time - list[i].
 const same = (list, value) => list.length > 0 && list.every((gap) => Math.abs(gap - value) < 0.002);
 
 await step("the Metronome page, from the sidebar: it starts at 100 BPM in 4/4, the first beat accented", async () => {
-  await page.getByRole("link", { name: "Metronome", exact: true }).click();
+  await sidebarGo(page, "Metronome");
   await page.waitForURL(`${WEB}/metronome`);
   await page.getByTestId("metronome-play").click();
   const list = await clicks(6);

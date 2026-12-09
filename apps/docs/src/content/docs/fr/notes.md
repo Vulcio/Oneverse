@@ -1,15 +1,15 @@
 ---
 title: Notes
-description: Des notes sur un chant - sur un accord, un mot, une ligne, une partie ou tout le chant - pour vous seul, une équipe, un recueil, une liste ou le chant lui-même, avec des réponses.
+description: Des notes sur un chant - sur un accord, un mot, une ligne, une partie ou tout le chant - pour vous seul, une équipe, un recueil, un déroulé ou le chant lui-même, avec des réponses.
 ---
 
 Une note, c'est ce qu'on veut retenir d'un chant : « Laisser sonner » sur un accord, « Tenir » sur un mot, « Grande fin » sur le dernier refrain, « Capo 3, commencer doucement » sur tout le chant. Vous l'écrivez une fois, l'attachez là où elle va, et l'enregistrez quelque part. Là où elle est enregistrée décide qui la voit.
 
-![Des notes sur un chant d'une liste](../../../assets/screenshots/fr/set-song.jpg)
+![Des notes sur un chant d'un déroulé](../../../assets/screenshots/fr/set-song.jpg)
 
 ## Ajouter une note
 
-Sur la page d'un chant en Session, sur un chant d'une liste, et en Live :
+Sur la page d'un chant en Session, sur un chant d'un déroulé, et en Live :
 
 - **Clic droit** sur un accord, un mot ou le nom d'une partie. Sur un écran tactile, **appuyez longuement** dessus.
 - Ou ouvrez **Notes** à côté d'**Affichage** et choisissez **Ajouter une note**, pour tout le chant.
@@ -27,13 +27,13 @@ Dans une partie chantée plusieurs fois, **L'afficher** demande si la note vaut 
 | Enregistrée dans | Qui la voit | Où elle s'affiche |
 |---|---|---|
 | **Moi seul** | vous | partout où vous ouvrez le chant |
-| **Moi seul, dans cette liste** | vous | seulement dans cette liste |
+| **Moi seul, dans ce déroulé** | vous | seulement dans ce déroulé |
 | Une équipe | les membres de l'équipe | partout où ils ouvrent le chant |
 | Un recueil | tous ceux avec qui le recueil est partagé | partout où ils ouvrent le chant, tant qu'il est dans le recueil |
-| Une liste | tous ceux qui ouvrent la liste | seulement dans cette liste |
+| Un déroulé | tous ceux qui ouvrent le déroulé | seulement dans ce déroulé |
 | **Le chant** | tous ceux qui voient le chant | partout ; seuls les éditeurs du chant peuvent l'y enregistrer |
 
-Le premier choix est celui d'où vous venez : un chant d'une liste s'enregistre dans cette liste, un chant ouvert depuis un recueil dans ce recueil, sinon pour vous seul. Un chant retiré d'un recueil cache les notes de ce recueil. Elles reviennent si le chant y est remis.
+Le premier choix est celui d'où vous venez : un chant d'un déroulé s'enregistre dans ce déroulé, un chant ouvert depuis un recueil dans ce recueil, sinon pour vous seul. Un chant retiré d'un recueil cache les notes de ce recueil. Elles reviennent si le chant y est remis.
 
 ## Sur la grille
 
@@ -58,7 +58,7 @@ La personne qui a écrit une note peut la **Modifier**, la **Résoudre**, ou la 
 
 - les admins d'une équipe, pour les notes de l'équipe ;
 - ceux qui peuvent modifier un recueil, pour ses notes ;
-- les responsables de la liste (son propriétaire, ou les admins de son équipe), pour ses notes ;
+- les responsables du déroulé (son propriétaire, ou les admins de son équipe), pour ses notes ;
 - les éditeurs du chant, pour les notes du chant.
 
 Ils peuvent aussi modifier ou supprimer les réponses. Les autres ne peuvent modifier que leurs propres réponses.
@@ -91,4 +91,4 @@ Dans [Affichage](/fr/display/), **Notes** > **Afficher** règle ce que la grille
 
 ## Hors ligne
 
-Un chant ou une liste gardés sur votre appareil garde ses notes. Hors ligne, vous pouvez les lire et en écrire de nouvelles. Une nouvelle note attend sur l'appareil, marquée d'un petit nuage, et part dès votre retour en ligne. Voir [Hors ligne](/fr/offline/).
+Un chant ou un déroulé gardés sur votre appareil garde ses notes. Hors ligne, vous pouvez les lire et en écrire de nouvelles. Une nouvelle note attend sur l'appareil, marquée d'un petit nuage, et part dès votre retour en ligne. Voir [Hors ligne](/fr/offline/).

@@ -10,8 +10,8 @@ Songverse garde vos chants en sécurité sur son serveur, et ses admins sauvegar
 **Sauvegardes** se trouve dans **Paramètres** > **Songverse**. **Faire une archive maintenant** rassemble, dans un fichier zip :
 
 - vos propres chants, avec leurs grilles, détails, crédits, étiquettes, liens et fichiers (pièces jointes, enregistrements, pistes, pochettes) ;
-- vos arrangements, vos recueils et vos listes (leurs textes et passages aussi : un passage est sa référence, jamais le texte de la Bible) ;
-- les notes que vous avez écrites pour vous, et les notes sur vos recueils et vos listes ;
+- vos arrangements, vos recueils et vos déroulés (leurs textes et passages aussi : un passage est sa référence, jamais le texte de la Bible) ;
+- les notes que vous avez écrites pour vous, et les notes sur vos recueils et vos déroulés ;
 - chaque chant en ChordPro aussi, lisible partout.
 
 Les chants seulement partagés avec vous n'y sont pas (ils sont à quelqu'un d'autre), ni les fichiers privés d'autres personnes sur vos chants. La faire peut prendre un moment : la carte indique quand elle est prête, et **Télécharger** la récupère. Une archive se télécharge pendant deux semaines.
@@ -20,7 +20,7 @@ Cochez **En faire une chaque semaine** et une nouvelle est faite chaque semaine 
 
 ## Celle d'une équipe, d'une organisation
 
-Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'archive contient ce qui est à l'équipe - ses chants, arrangements, recueils, listes et notes d'équipe. Les admins d'une organisation la trouvent sur la page de l'organisation : tout ce qui est à ses équipes, équipe par équipe.
+Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'archive contient ce qui est à l'équipe - ses chants, arrangements, recueils, déroulés et notes d'équipe. Les admins d'une organisation la trouvent sur la page de l'organisation : tout ce qui est à ses équipes, équipe par équipe.
 
 ## En importer une
 
@@ -30,4 +30,4 @@ Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'a
 - un recueil dont vous utilisez déjà le nom arrive en « … (imported) » ;
 - dans une organisation, le contenu de chaque équipe va à son équipe (la même, ou une du même nom), ou à une nouvelle équipe faite pour lui, dont vous êtes l'admin.
 
-Une fois fini, la carte indique ce qui est arrivé, ce qui était déjà là, et ce qui n'a pas pu être importé et pourquoi - un chant d'une liste qui n'est pas sur ce serveur, par exemple, ou que vous ne pouvez pas voir. Les notes écrites par d'autres arrivent à votre nom, commençant par le leur.
+Une fois fini, la carte indique ce qui est arrivé, ce qui était déjà là, et ce qui n'a pas pu être importé et pourquoi - un chant d'un déroulé qui n'est pas sur ce serveur, par exemple, ou que vous ne pouvez pas voir. Les notes écrites par d'autres arrivent à votre nom, commençant par le leur.

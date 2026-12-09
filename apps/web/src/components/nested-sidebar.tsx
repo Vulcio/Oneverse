@@ -31,7 +31,7 @@ import {
   Guitar,
   HandHelping,
   Handshake,
-  HelpCircle,
+  HeartHandshake,
   KeyRound,
   LayoutDashboard,
   ListChecks,
@@ -44,6 +44,8 @@ import {
   MonitorPlay,
   Music,
   Music2,
+  Pin,
+  PinOff,
   Plus,
   Puzzle,
   Server,
@@ -54,9 +56,10 @@ import {
   Users,
   UsersRound,
   Waypoints,
+  Wrench,
 } from "lucide-react";
 import { bibleTurnedOn } from "#/lib/bible";
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
@@ -65,6 +68,7 @@ import { useQuickSelection } from "#/lib/quick-selection";
 import { AdminVersion } from "#/components/admin-version";
 import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { TransitionPicker, TransitionSymbol } from "#/components/set-transition";
 import { setDetailValue, toggleSetDetail, useSetDetails } from "#/lib/set-details";
 import { Input } from "@oneverse/ui/components/input";
@@ -72,7 +76,6 @@ import { Sidebar, SidebarRail, useSidebar } from "@oneverse/ui/components/sideba
 import { Tooltip, TooltipContent, TooltipTrigger } from "@oneverse/ui/components/tooltip";
 import { apiClient } from "#/lib/api-client";
 import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
-import { docsUrl, docsView } from "#/lib/docs";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { initials } from "@oneverse/ui/lib/initials";
 import { useMode } from "#/lib/mode";
@@ -87,22 +90,143 @@ import { filtersOf, parseLibrarySearch } from "#/routes/_protected/library/-libr
 import { useMyOrganizations } from "@oneverse/planning/organizations";
 import { cn } from "@oneverse/ui/lib/utils";
 
-type Section = "library" | "sets" | "songbooks" | "teams" | "people" | "review" | "admin";
-const SECTIONS: Section[] = ["library", "sets", "songbooks", "teams", "people", "review", "admin"];
+type Section = "library" | "sets" | "songbooks" | "community" | "teams" | "people" | "tools" | "screens" | "review" | "admin";
 
-/** The section a page belongs to, if any (the dashboard, offline storage and account pages don't). */
-const sectionOf = (pathname: string): Section | null => SECTIONS.find((s) => pathname === `/${s}` || pathname.startsWith(`/${s}/`)) ?? null;
+/** The section a page belongs to, if any (the dashboard, My calendar, offline storage and account pages don't). */
+const SECTION_PATHS: [string, Section][] = [
+  ["/library", "library"],
+  ["/sets", "sets"],
+  ["/songbooks", "songbooks"],
+  ["/teams", "teams"],
+  ["/people", "people"],
+  ["/organizations", "community"],
+  ["/metronome", "tools"],
+  ["/tuner", "tools"],
+  ["/bible", "tools"],
+  ["/screens", "screens"],
+  ["/review", "review"],
+  ["/admin", "admin"],
+];
+const sectionOf = (pathname: string): Section | null => SECTION_PATHS.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1] ?? null;
+
+/** What can be pinned to the rail, beside its group (issue #672). */
+type RailPin = "songbooks" | "teams" | "organizations" | "people" | "metronome" | "tuner" | "bible" | "operator";
+const RAIL_PINS: RailPin[] = ["songbooks", "teams", "organizations", "people", "metronome", "tuner", "bible", "operator"];
+const railPins = createDeviceStore<RailPin[]>("songverse.railPins", {
+  fallback: [],
+  parse: (raw) => (raw ? (JSON.parse(raw) as unknown[]).filter((pin): pin is RailPin => RAIL_PINS.includes(pin as RailPin)) : []),
+  format: (pins) => (pins.length ? JSON.stringify(pins) : null),
+});
+const togglePin = (pin: RailPin) => {
+  const pins = railPins.get();
+  railPins.set(pins.includes(pin) ? pins.filter((p) => p !== pin) : [...pins, pin]);
+};
 
 /** Matching ignoring case and accents, as the library's search does. */
 const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
+/** One thing a group holds (issue #672): a page, maybe a panel of its own, maybe pinned to the rail. */
+interface RailEntry {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  link: LinkProps;
+  /** Its own panel (Songbooks, Teams, People), else it's a page alone. */
+  panel?: Section;
+  pin?: RailPin;
+  /** On its page now. */
+  here: boolean;
+  testId: string;
+}
+
+/** One item of the rail (issue #672): a group of the app, opening its panel, its page, or both. */
+interface RailGroup {
+  id: "library" | "sets" | "calendar" | "community" | "tools" | "screens" | "review" | "admin";
+  label: string;
+  icon: ReactNode;
+  panel?: Section;
+  link?: LinkProps;
+  testId?: string;
+  entries: RailEntry[];
+}
+
 /**
- * The sidebar (issues #80, #668): the same on every page - a rail naming
- * every part of the app, and beside it a panel listing what's in the
- * section you're in (Library's lists, the sets, the songbooks…), one level
- * deep: in a set or a songbook, its songs, with a back button to the list
- * of them. Collapsing it (the header's button, its edge, Ctrl/Cmd B) hides
- * the panel and leaves the rail. On a phone, both are in the menu's sheet.
+ * The rail's groups (issue #672): Library (Songbooks in it), Sets, My
+ * calendar, Community (Teams, Organisations, People), Tools (Metronome,
+ * Tuner, Bible), Screens (Operator) and Admin (Review) - few enough to keep
+ * their names on a phone. Their entries can be pinned beside them.
+ */
+function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: string, fromSongbook: string | undefined): RailGroup[] {
+  const { t } = useTranslation();
+  const organizations = useMyOrganizations();
+  const page = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const hasOrganizations = !!organizations && organizations.mode !== "NONE" && (organizations.organizations.length > 0 || organizations.canCreate);
+  const canReview = session.isGlobalAdmin || session.isReviewer;
+  const groups: RailGroup[] = [
+    {
+      id: "library",
+      label: t("nav.library"),
+      icon: <Music2 />,
+      panel: "library",
+      link: { to: "/library" },
+      entries: [{ id: "songbooks", label: t("nav.songbooks"), icon: <BookOpen />, link: { to: "/songbooks" }, panel: "songbooks", pin: "songbooks", here: page("/songbooks") || !!fromSongbook, testId: "rail-songbooks" }],
+    },
+    { id: "sets", label: t("nav.sets"), icon: <ListMusic />, panel: "sets", link: { to: "/sets" }, entries: [] },
+    // My calendar (issue #235): the dates of all one's teams, a page of its own.
+    { id: "calendar", label: t("nav.calendar"), icon: <CalendarDays />, link: { to: "/calendar" }, entries: [] },
+    {
+      id: "community",
+      label: t("nav.community"),
+      icon: <HeartHandshake />,
+      panel: "community",
+      testId: "rail-community",
+      entries: [
+        { id: "teams", label: t("nav.teams"), icon: <UsersRound />, link: { to: "/teams" }, panel: "teams", pin: "teams", here: page("/teams"), testId: "rail-teams" },
+        // The organisations one's in (issue #241), when the server has them.
+        ...(hasOrganizations ? [{ id: "organizations", label: t("nav.organizations"), icon: <Building2 />, link: { to: "/organizations" } as LinkProps, pin: "organizations" as const, here: page("/organizations"), testId: "sidebar-organizations" }] : []),
+        { id: "people", label: t("nav.people"), icon: <Contact />, link: { to: "/people" }, panel: "people", pin: "people", here: page("/people"), testId: "rail-people" },
+      ],
+    },
+    {
+      // The tools (issues #2, #147, #310): pages of their own.
+      id: "tools",
+      label: t("nav.tools"),
+      icon: <Wrench />,
+      panel: "tools",
+      testId: "rail-tools",
+      entries: [
+        { id: "metronome", label: t("nav.metronome"), icon: <Metronome />, link: { to: "/metronome" }, pin: "metronome", here: pathname === "/metronome", testId: "rail-metronome" },
+        { id: "tuner", label: t("nav.tuner"), icon: <Gauge />, link: { to: "/tuner" }, pin: "tuner", here: pathname === "/tuner", testId: "rail-tuner" },
+        ...(bibleTurnedOn(teams, organizations) ? [{ id: "bible", label: t("nav.bible"), icon: <BookText />, link: { to: "/bible" } as LinkProps, pin: "bible" as const, here: pathname === "/bible", testId: "sidebar-bible" }] : []),
+      ],
+    },
+    {
+      // Screens and the operator's console (issues #186, #358).
+      id: "screens",
+      label: t("nav.screens"),
+      icon: <Monitor />,
+      panel: "screens",
+      link: { to: "/screens" },
+      testId: "rail-screens",
+      entries: [
+        { id: "screens", label: t("nav.screens"), icon: <Monitor />, link: { to: "/screens" }, here: page("/screens"), testId: "panel-screens" },
+        { id: "operator", label: t("nav.operator"), icon: <MonitorPlay />, link: { to: "/sets/current", search: { to: "operate" } }, pin: "operator", here: pathname.endsWith("/operate"), testId: "rail-operator" },
+      ],
+    },
+  ];
+  if (session.isGlobalAdmin) groups.push({ id: "admin", label: t("nav.admin"), icon: <ShieldCheck />, panel: "admin", link: { to: "/admin" }, entries: [] });
+  else if (canReview) groups.push({ id: "review", label: t("nav.review"), icon: <ClipboardCheck />, panel: "review", link: { to: "/review" }, entries: [] });
+  return groups;
+}
+
+/**
+ * The sidebar (issues #80, #668, #672): the same on every page - a rail of
+ * the app's groups, and beside it a panel listing what's in the one you're
+ * in (Library's lists, the sets, the songbooks…), one level deep: in a set
+ * or a songbook, its songs, with a back button to the list of them.
+ * Collapsing it (the header's button, its edge, Ctrl/Cmd B) hides the panel
+ * and leaves the rail; pointing at a rail item then shows its panel over the
+ * page. On a phone, both are in the menu's sheet.
  */
 export function NestedSidebar({
   session,
@@ -119,36 +243,57 @@ export function NestedSidebar({
   const { isMobile, state, open, setOpen, openMobile } = useSidebar();
   // A song opened from a songbook stays in the songbook (issue #80).
   const { section, fromSongbook, pathname } = useSidebarSection();
+  const groups = useRailGroups(session, teams, pathname, fromSongbook);
   // The panel shows the section you're in; on a page outside them (the dashboard…), the last one.
   const [panel, setPanel] = useState<Section>(section ?? "library");
   useEffect(() => {
     if (section) setPanel(section);
   }, [section, openMobile]);
+  // Pointing at a rail item (issue #672, a mouse or trackpad): its panel for as long as you're in the sidebar.
+  const [preview, setPreview] = useState<Section | null>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setPreview(null), [pathname]);
+  // Gone a moment after the pointer leaves the sidebar - not while it crosses a tooltip or a menu of the panel's.
+  useEffect(() => {
+    if (preview === null || isMobile) return;
+    const stay = () => {
+      clearTimeout(leaving.current);
+      leaving.current = undefined;
+    };
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target && (box.current?.contains(target) || target.closest('[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"]'))) return stay();
+      leaving.current ??= setTimeout(() => {
+        leaving.current = undefined;
+        setPreview(null);
+      }, 300);
+    };
+    document.addEventListener("pointermove", onMove);
+    return () => {
+      document.removeEventListener("pointermove", onMove);
+      stay();
+    };
+  }, [preview, isMobile]);
   // A song dragged from the library: the sets to drop it on (issue #330), whatever the panel showed;
   // what it asks after the drop (share or move a song) outlives the drag.
   const setDrop = useSetDrop();
   const dragging = setDrop.dragging;
-  const shown: Section = dragging ? "sets" : panel;
+  const shown: Section = dragging ? "sets" : (preview ?? panel);
   const titles = useSectionTitles();
+  const pick = (picked: Section) => {
+    setPanel(picked);
+    setPreview(null);
+    if (!isMobile && !open) setOpen(true);
+  };
   const content = (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown}>
-      <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} />
+      <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} canReview={session.isGlobalAdmin || session.isReviewer} />
       {setDrop.dialog}
     </section>
   );
-  const rail = (
-    <Rail
-      session={session}
-      teams={teams}
-      panel={shown}
-      pathname={pathname}
-      phone={isMobile}
-      onPick={(picked) => {
-        setPanel(picked);
-        if (!isMobile && !open) setOpen(true);
-      }}
-    />
-  );
+  const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} onPreview={isMobile ? undefined : setPreview} />;
 
   if (isMobile) {
     return (
@@ -162,10 +307,22 @@ export function NestedSidebar({
     );
   }
   const panelOpen = open || dragging;
+  // The panel hidden: one pointed at shows over the page.
+  const overlay = !panelOpen && preview !== null;
   return (
-    <div data-slot="sidebar" data-state={state} className="group/sidebar sticky top-0 relative hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex">
+    <div
+      data-slot="sidebar"
+      data-state={state}
+      ref={box}
+      // Over the page while a panel shows over it.
+      className={cn("group/sidebar sticky top-0 relative hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
+    >
       {rail}
-      <div className={cn("overflow-hidden transition-[width] duration-200 ease-linear", panelOpen ? "w-72" : "w-0")} aria-hidden={!panelOpen}>
+      <div
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-sidebar shadow-lg" : "overflow-hidden transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
+        aria-hidden={!panelOpen && !overlay}
+        data-testid={overlay ? "sidebar-overlay" : undefined}
+      >
         <div className="flex h-full w-72 flex-col">{content}</div>
       </div>
       <SidebarRail />
@@ -173,15 +330,18 @@ export function NestedSidebar({
   );
 }
 
-/** Each section's name, as its rail item and its panel say it. */
+/** Each panel's name, as its rail item says it. */
 function useSectionTitles(): Record<Section, string> {
   const { t } = useTranslation();
   return {
     library: t("nav.library"),
     sets: t("nav.sets"),
     songbooks: t("nav.songbooks"),
+    community: t("nav.community"),
     teams: t("nav.teams"),
     people: t("nav.people"),
+    tools: t("nav.tools"),
+    screens: t("nav.screens"),
     review: t("nav.review"),
     admin: t("nav.admin"),
   };
@@ -197,33 +357,71 @@ const railItemClass = (active: boolean) =>
 /**
  * One item of the rail: its icon and its name. The name is also its
  * tooltip, for when the name is left out - pointed at, or held on a touch
- * screen (a hold doesn't follow the link).
+ * screen (a hold doesn't follow the link). Pointed at a moment with a mouse,
+ * it shows its panel (`preview`); a pinned one is unpinned from its menu
+ * (right click, or held).
  */
-function RailItem({ label, icon, active, element }: { label: string; icon: ReactNode; active: boolean; element: ReactElement<Record<string, unknown>> }) {
+function RailItem({
+  label,
+  icon,
+  active,
+  element,
+  pinned,
+  preview,
+  onPreview,
+  iconsOnly,
+}: {
+  label: string;
+  icon: ReactNode;
+  active: boolean;
+  element: ReactElement<Record<string, unknown>>;
+  pinned?: RailPin;
+  preview?: Section;
+  onPreview?: (section: Section) => void;
+  /** Whether its name is left out: only then does a tooltip say it. */
+  iconsOnly: () => boolean;
+}) {
+  const { t } = useTranslation();
   const [tip, setTip] = useState(false);
+  const [menu, setMenu] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hover = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   const release = () => clearTimeout(timer.current);
-  return (
-    <Tooltip open={tip} onOpenChange={setTip}>
+  const item = (
+    <Tooltip open={tip && !menu && iconsOnly()} onOpenChange={setTip}>
       <TooltipTrigger
         render={element}
         aria-label={label}
         data-active={active}
-        className={railItemClass(active)}
+        data-pinned={pinned ? true : undefined}
+        // Pinned: under its group, a line down its side (issue #672).
+        className={cn(railItemClass(active), pinned && "relative before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-border rail-compact:before:inset-y-1")}
         onPointerDown={(event) => {
           held.current = false;
           if (event.pointerType !== "touch") return;
           timer.current = setTimeout(() => {
             held.current = true;
-            setTip(true);
+            if (pinned) setMenu(true);
+            else setTip(true);
           }, 450);
         }}
         onPointerUp={release}
         onPointerCancel={release}
-        onPointerLeave={release}
-        onContextMenu={(event) => held.current && event.preventDefault()}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "mouse" || !preview || !onPreview) return;
+          hover.current = setTimeout(() => onPreview(preview), 250);
+        }}
+        onPointerLeave={() => {
+          release();
+          clearTimeout(hover.current);
+        }}
+        onContextMenu={(event) => {
+          if (held.current || pinned) event.preventDefault();
+          if (pinned) setMenu(true);
+        }}
         onClickCapture={(event) => {
+          clearTimeout(hover.current);
           if (!held.current) return;
           held.current = false;
           event.preventDefault();
@@ -239,21 +437,49 @@ function RailItem({ label, icon, active, element }: { label: string; icon: React
       </TooltipContent>
     </Tooltip>
   );
+  if (!pinned) return item;
+  return (
+    <div className="relative flex w-full shrink-0 justify-center">
+      {item}
+      <DropdownMenu open={menu} onOpenChange={setMenu}>
+        <DropdownMenuTrigger nativeButton={false} render={<span aria-hidden className="pointer-events-none absolute inset-0" />} />
+        <DropdownMenuContent side="right" align="start">
+          <DropdownMenuItem onClick={() => togglePin(pinned)} data-testid="rail-unpin">
+            <PinOff />
+            {t("nav.unpinFromRail")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 }
 
 /**
- * The rail (issue #668): every part of the app, named - the app switcher
- * on top (the app's logo), the sections that open a panel, the pages of
- * their own (My calendar, Organisations), the tools, then the docs, Review,
- * Admin and one's account at the bottom. It scrolls when it doesn't fit.
- * On a phone a section's item only switches the panel beside it; on a
- * wider screen it goes to the section's page too.
+ * The rail (issues #668, #672): the app switcher on top (the app's logo),
+ * the app's groups with what's pinned beside them, and one's account at the
+ * bottom. Never scrolled: named while it all fits, else icons alone. On a
+ * phone an item with a panel only switches the panel beside it; on a wider
+ * screen it goes to its page too.
  */
-function Rail({ session, teams, panel, pathname, phone, onPick }: { session: AppSession; teams: TeamSummary[]; panel: Section; pathname: string; phone: boolean; onPick: (section: Section) => void }) {
-  const { t, i18n } = useTranslation();
-  const titles = useSectionTitles();
-  const organizations = useMyOrganizations();
-  const canReview = session.isGlobalAdmin || session.isReviewer;
+function Rail({
+  session,
+  groups,
+  panel,
+  pathname,
+  phone,
+  onPick,
+  onPreview,
+}: {
+  session: AppSession;
+  groups: RailGroup[];
+  panel: Section;
+  pathname: string;
+  phone: boolean;
+  onPick: (section: Section) => void;
+  onPreview?: (section: Section) => void;
+}) {
+  const { t } = useTranslation();
+  const pins = railPins.use();
   // Never scrolled (issue #668): named while every item fits, else icons alone. The height the names need is
   // kept, to bring them back once the screen has room again.
   const items = useRef<HTMLDivElement>(null);
@@ -275,60 +501,61 @@ function Rail({ session, teams, panel, pathname, phone, onPick }: { session: App
     observer.observe(el);
     return () => observer.disconnect();
   }, [compact]);
-  const icons: Record<Section, ReactNode> = {
-    library: <Music2 />,
-    sets: <ListMusic />,
-    songbooks: <BookOpen />,
-    teams: <UsersRound />,
-    people: <Contact />,
-    review: <ClipboardCheck />,
-    admin: <ShieldCheck />,
-  };
-  const sectionItem = (section: Section) => (
-    <RailItem
-      key={section}
-      label={titles[section]}
-      icon={icons[section]}
-      active={panel === section}
-      element={phone ? <button type="button" onClick={() => onPick(section)} /> : <Link to={`/${section}`} onClick={() => onPick(section)} />}
-    />
-  );
-  const page = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-  const hasOrganizations = !!organizations && organizations.mode !== "NONE" && (organizations.organizations.length > 0 || organizations.canCreate);
+  // Pins change what must fit: measure again with names.
+  useEffect(() => {
+    needed.current = 0;
+    setCompact(false);
+  }, [pins.length]);
+  const iconsOnly = () => compact || window.matchMedia("(max-width: 359px)").matches;
+  const pinnedEntries = (group: RailGroup) => group.entries.filter((entry) => entry.pin && pins.includes(entry.pin));
+  // What's marked: the panel's owner - a pinned entry for its own panel, else its group - or a pinned page you're on.
+  const owner = groups.find((group) => group.panel === panel)?.id ?? groups.find((group) => group.entries.some((entry) => entry.panel === panel))?.id;
+  const ownerGroup = groups.find((group) => group.id === owner);
+  const marked = (() => {
+    const entry = ownerGroup?.entries.find((e) => e.panel === panel) ?? ownerGroup?.entries.find((e) => e.here && !e.panel);
+    return entry?.pin && pins.includes(entry.pin) ? entry.id : owner;
+  })();
   const logo = (
     <Link to="/library" aria-label="Songverse" className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5", APP_LOOKS.songverse.tint)}>
       <Music2 />
     </Link>
   );
+  const groupItem = (group: RailGroup) => {
+    const panelOf = group.panel;
+    const element =
+      panelOf && (phone || !group.link) ? (
+        <button type="button" onClick={() => onPick(panelOf)} data-testid={group.testId} />
+      ) : (
+        <Link {...(group.link as LinkProps)} onClick={() => panelOf && onPick(panelOf)} data-testid={group.testId} />
+      );
+    const active = group.id === "calendar" ? pathname === "/calendar" : marked === group.id;
+    return <RailItem key={group.id} label={group.label} icon={group.icon} active={active} element={element} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
+  };
+  const entryItem = (group: RailGroup, entry: RailEntry) => {
+    const panelOf = entry.panel ?? group.panel;
+    const element =
+      phone && entry.panel ? (
+        <button type="button" onClick={() => onPick(entry.panel as Section)} data-testid={entry.testId} />
+      ) : (
+        <Link {...entry.link} onClick={() => panelOf && onPick(panelOf)} data-testid={entry.testId} />
+      );
+    return <RailItem key={entry.id} label={entry.label} icon={entry.icon} active={marked === entry.id || (!entry.panel && entry.here)} element={element} pinned={entry.pin} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
+  };
   return (
     <nav className="flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
       {/* The other apps (issue #552): the app's logo opens them (issue #668). */}
       <div className="flex shrink-0 justify-center pt-3 pb-2 rail-compact:pt-2 rail-compact:pb-1">
         <AppSwitcher current="songverse" api={apiClient} logo alone={logo} className="rail-compact:size-9" />
       </div>
-      <div
-        ref={items}
-        className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-hidden px-1 rail-compact:gap-0"
-        data-testid="sidebar-rail-items"
-      >
-        {(["library", "sets", "songbooks", "teams", "people"] as const).map(sectionItem)}
-        {/* My calendar (issue #235): the dates of all one's teams, a page of its own. */}
-        <RailItem label={t("nav.calendar")} icon={<CalendarDays />} active={pathname === "/calendar"} element={<Link to="/calendar" />} />
-        {/* The organisations one's in (issue #241), when the server has them: a page of its own. */}
-        {hasOrganizations ? <RailItem label={t("nav.organizations")} icon={<Building2 />} active={page("/organizations")} element={<Link to="/organizations" data-testid="sidebar-organizations" />} /> : null}
-        <div className="my-1 h-px w-8 shrink-0 bg-sidebar-border rail-compact:my-0.5" role="separator" />
-        {/* The tools (issues #2, #147, #310, #222, #358): pages of their own, no panel. */}
-        <RailItem label={t("nav.metronome")} icon={<Metronome />} active={pathname === "/metronome"} element={<Link to="/metronome" data-testid="rail-metronome" />} />
-        <RailItem label={t("nav.tuner")} icon={<Gauge />} active={pathname === "/tuner"} element={<Link to="/tuner" data-testid="rail-tuner" />} />
-        {bibleTurnedOn(teams, organizations) ? <RailItem label={t("nav.bible")} icon={<BookText />} active={pathname === "/bible"} element={<Link to="/bible" data-testid="sidebar-bible" />} /> : null}
-        <RailItem label={t("nav.screens")} icon={<Monitor />} active={page("/screens")} element={<Link to="/screens" data-testid="rail-screens" />} />
-        <RailItem label={t("nav.operator")} icon={<MonitorPlay />} active={pathname.endsWith("/operate")} element={<Link to="/sets/current" search={{ to: "operate" }} data-testid="rail-operator" />} />
-        <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-0.5 pt-2 pb-1 rail-compact:gap-0 rail-compact:pt-1">
-          {/* The documentation, for everyone, above Review and Admin (issue #147). */}
-          <RailItem label={t("nav.help")} icon={<HelpCircle />} active={false} element={<a href={docsUrl(pathname, i18n.language, docsView(session))} target="_blank" rel="noopener" data-testid="rail-docs" />} />
-          {canReview ? sectionItem("review") : null}
-          {session.isGlobalAdmin ? sectionItem("admin") : null}
-        </div>
+      <div ref={items} className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-hidden px-1 rail-compact:gap-0" data-testid="sidebar-rail-items">
+        {groups.map((group) => (
+          <Fragment key={group.id}>
+            {/* Admin (or Review) apart, at the bottom. */}
+            {group.id === "admin" || group.id === "review" ? <div className="mt-auto" /> : null}
+            {groupItem(group)}
+            {pinnedEntries(group).map((entry) => entryItem(group, entry))}
+          </Fragment>
+        ))}
       </div>
       {/* One's account, always in sight at the foot, clear of a phone's home bar and rounded corners. */}
       <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rail-compact:pt-1.5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -346,8 +573,38 @@ function Rail({ session, teams, panel, pathname, phone, onPick }: { session: App
   );
 }
 
+/** Pins an entry to the rail, or takes it off (issue #672). */
+function PinButton({ pin, label }: { pin: RailPin; label: string }) {
+  const { t } = useTranslation();
+  const pinned = railPins.use().includes(pin);
+  const name = t(pinned ? "nav.unpin" : "nav.pin", { name: label });
+  return (
+    <button
+      type="button"
+      aria-pressed={pinned}
+      aria-label={name}
+      title={name}
+      onClick={() => togglePin(pin)}
+      data-testid={`pin-${pin}`}
+      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-3.5", pinned && "text-primary")}
+    >
+      <Pin className={cn(pinned && "fill-current")} />
+    </button>
+  );
+}
+
 /** Sets as places to drop a song dragged from the library (issue #330). */
 type SetDrop = ReturnType<typeof useSetDrop>;
+
+/** Where a panel of one of a group's entries goes back to (Teams to Community…), unless it's pinned on its own. */
+function useBackTo(groups: RailGroup[], section: Section, onPick: (section: Section) => void): { to: string; onBack: () => void } | undefined {
+  const pins = railPins.use();
+  const group = groups.find((g) => g.entries.some((entry) => entry.panel === section));
+  const entry = group?.entries.find((e) => e.panel === section);
+  if (!group?.panel || !entry || (entry.pin && pins.includes(entry.pin))) return undefined;
+  const to = group.panel;
+  return { to: group.label, onBack: () => onPick(to) };
+}
 
 /** What the panel lists for a section. */
 function SectionPanel({
@@ -359,6 +616,10 @@ function SectionPanel({
   songbooks,
   setlists,
   setDrop,
+  groups,
+  phone,
+  onPick,
+  canReview,
 }: {
   panel: Section;
   title: string;
@@ -368,15 +629,22 @@ function SectionPanel({
   songbooks: SongbookSummary[];
   setlists: SetlistSummary[];
   setDrop: SetDrop;
+  groups: RailGroup[];
+  phone: boolean;
+  onPick: (section: Section) => void;
+  canReview: boolean;
 }) {
   const { t } = useTranslation();
+  const back = useBackTo(groups, panel, onPick);
+  const group = groups.find((g) => g.panel === panel);
   return (
     <>
-    {panel === "library" ? <LibraryPanel title={title} pathname={pathname} /> : null}
+    {panel === "library" ? <LibraryPanel title={title} pathname={pathname} songbooks={group?.entries ?? []} songbookCount={songbooks.length} phone={phone} onPick={onPick} /> : null}
     {panel === "sets" ? <SetsPanel title={title} pathname={pathname} setlists={setlists} setDrop={setDrop} /> : null}
-    {panel === "songbooks" ? <SongbooksPanel title={title} pathname={pathname} songbooks={songbooks} fromSongbook={fromSongbook} /> : null}
-    {panel === "teams" ? <TeamsPanel title={title} pathname={pathname} teams={teams} /> : null}
-    {panel === "people" ? <PeoplePanel title={title} /> : null}
+    {panel === "songbooks" ? <SongbooksPanel title={title} pathname={pathname} songbooks={songbooks} fromSongbook={fromSongbook} back={back} /> : null}
+    {panel === "teams" ? <TeamsPanel title={title} pathname={pathname} teams={teams} back={back} /> : null}
+    {panel === "people" ? <PeoplePanel title={title} back={back} /> : null}
+    {(panel === "community" || panel === "tools" || panel === "screens") && group ? <GroupPanel title={title} group={group} phone={phone} onPick={onPick} /> : null}
     {panel === "review" ? <LinksPanel title={title} pathname={pathname} links={[{ to: "/review", label: t("nav.review"), icon: <ClipboardCheck /> }]} /> : null}
     {panel === "admin" ? (
       <LinksPanel
@@ -384,6 +652,8 @@ function SectionPanel({
         pathname={pathname}
         links={[
           { to: "/admin", label: t("nav.adminDashboard"), icon: <LayoutDashboard /> },
+          // Review, for admins, in Admin (issue #672).
+          ...(canReview ? [{ to: "/review" as const, label: t("nav.review"), icon: <ClipboardCheck /> }] : []),
           { to: "/admin/users", label: t("nav.adminUsers"), icon: <Users /> },
           { to: "/admin/teams", label: t("nav.adminTeams"), icon: <UsersRound /> },
           { to: "/admin/organizations", label: t("nav.adminOrganizations"), icon: <Building2 /> },
@@ -409,6 +679,46 @@ function SectionPanel({
       />
     ) : null}
     </>
+  );
+}
+
+/**
+ * A group's panel (issue #672: Community, Tools, Screens): what it holds,
+ * each with its pin. One with a panel of its own (Teams, People) opens it on
+ * a phone; elsewhere each goes to its page.
+ */
+function GroupPanel({ title, group, phone, onPick }: { title: string; group: RailGroup; phone: boolean; onPick: (section: Section) => void }) {
+  return (
+    <>
+      <PanelHeader title={title} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ul data-testid="sidebar-group-entries">
+          {group.entries.map((entry) => (
+            <EntryRow key={entry.id} entry={entry} phone={phone} onPick={onPick} />
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** One entry of a group, in its panel: a link to its page (or, on a phone, its own panel), and its pin. */
+function EntryRow({ entry, phone, onPick, count }: { entry: RailEntry; phone: boolean; onPick: (section: Section) => void; count?: number }) {
+  const ownPanel = entry.panel;
+  return (
+    <PanelRow icon={entry.icon} label={entry.label} count={count} active={entry.here} after={entry.pin ? <PinButton pin={entry.pin} label={entry.label} /> : undefined}>
+      {(className, content) =>
+        phone && ownPanel ? (
+          <button type="button" className={cn(className, "text-left")} onClick={() => onPick(ownPanel)} data-testid={`panel-${entry.id}`}>
+            {content}
+          </button>
+        ) : (
+          <Link {...entry.link} className={className} aria-current={entry.here ? "page" : undefined} onClick={() => ownPanel && onPick(ownPanel)} data-testid={`panel-${entry.id}`}>
+            {content}
+          </Link>
+        )
+      }
+    </PanelRow>
   );
 }
 
@@ -445,10 +755,26 @@ function PanelBack({ to, onBack, kind, children }: { to: string; onBack: () => v
 
 // --- the panel's parts
 
-function PanelHeader({ title, filter, onFilter, newItem, children }: { title: string; filter?: string; onFilter?: (value: string) => void; newItem?: ReactNode; children?: ReactNode }) {
+function PanelHeader({
+  title,
+  filter,
+  onFilter,
+  newItem,
+  back,
+  children,
+}: {
+  title: string;
+  filter?: string;
+  onFilter?: (value: string) => void;
+  newItem?: ReactNode;
+  /** Back to the group it's in (issue #672: Teams to Community…). */
+  back?: { to: string; onBack: () => void };
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 border-b p-3">
+    <div className={cn("flex flex-col gap-3 border-b p-3", back && "gap-2")}>
+      {back ? <PanelBack to={back.to} onBack={back.onBack} /> : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-base font-medium text-foreground" data-testid="sidebar-panel-title">{title}</p>
         {newItem}
@@ -583,16 +909,35 @@ const PAGE_SIZE = 50;
  * holds. On a song, the list it was opened from instead, with the way
  * back to these.
  */
-function LibraryPanel({ title, pathname }: { title: string; pathname: string }) {
+function LibraryPanel({ title, pathname, songbooks, songbookCount, phone, onPick }: { title: string; pathname: string; songbooks: RailEntry[]; songbookCount: number; phone: boolean; onPick: (section: Section) => void }) {
   const onSong = /^\/library\/(?!(new|songs|artists|requests|progressions|bin)(\/|$))[^/]+/.test(pathname);
   const [listing, setListing] = useState(false);
   useEffect(() => setListing(false), [pathname]);
   if (onSong && !listing) return <SongListPanel library={title} pathname={pathname} onBack={() => setListing(true)} />;
-  return <LibraryListsPanel title={title} pathname={pathname} />;
+  return <LibraryListsPanel title={title} pathname={pathname} songbooks={songbooks} songbookCount={songbookCount} phone={phone} onPick={onPick} />;
 }
 
 /** One line of a panel's own lists (Library's, Quick selection): its icon, its name, how many it holds - or, a song dragged, whether it takes it. */
-function PanelRow({ icon, label, count, active, drop, testId, children }: { icon: ReactNode; label: string; count?: number; active: boolean; drop?: SetDropTarget; testId?: string; children: (className: string, content: ReactNode) => ReactNode }) {
+function PanelRow({
+  icon,
+  label,
+  count,
+  active,
+  drop,
+  testId,
+  after,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  count?: number;
+  active: boolean;
+  drop?: SetDropTarget;
+  testId?: string;
+  /** Beside it, on its right (issue #672: its pin). */
+  after?: ReactNode;
+  children: (className: string, content: ReactNode) => ReactNode;
+}) {
   const { t, i18n } = useTranslation();
   return (
     <li
@@ -600,6 +945,7 @@ function PanelRow({ icon, label, count, active, drop, testId, children }: { icon
       data-drop-state={drop?.state}
       data-testid={testId}
       className={cn(
+        after && "flex items-center pr-1",
         drop && "border border-dashed border-transparent [&_*]:pointer-events-none",
         drop?.state === "addable" && "border-sidebar-border",
         drop?.over && "border-primary bg-sidebar-accent",
@@ -610,6 +956,7 @@ function PanelRow({ icon, label, count, active, drop, testId, children }: { icon
         cn(
           "flex h-10 items-center gap-2.5 px-3 text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-sidebar-accent [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
           active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+          after && "min-w-0 flex-1 rounded-md",
         ),
         <>
           {icon}
@@ -623,11 +970,12 @@ function PanelRow({ icon, label, count, active, drop, testId, children }: { icon
           ) : null}
         </>,
       )}
+      {after}
     </li>
   );
 }
 
-function LibraryListsPanel({ title, pathname }: { title: string; pathname: string }) {
+function LibraryListsPanel({ title, pathname, songbooks, songbookCount, phone, onPick }: { title: string; pathname: string; songbooks: RailEntry[]; songbookCount: number; phone: boolean; onPick: (section: Section) => void }) {
   const { t } = useTranslation();
   const smartLists = useSmartLists();
   const counts = useLibraryCounts(pathname);
@@ -661,6 +1009,12 @@ function LibraryListsPanel({ title, pathname }: { title: string; pathname: strin
           {row("requests", <HandHelping />, t("requests.nav"), pathname === "/library/requests", { to: "/library/requests" }, requests)}
           {/* Deleted songs, for 30 days (issue #340). */}
           {row("bin", <Trash2 />, t("bin.open"), pathname === "/library/bin", { to: "/library/bin" }, counts?.bin)}
+        </ul>
+        {/* Songbooks, in the Library (issue #672). */}
+        <ul className="border-t" data-testid="library-groups">
+          {songbooks.map((entry) => (
+            <EntryRow key={entry.id} entry={entry} phone={phone} onPick={onPick} count={songbookCount} />
+          ))}
         </ul>
       </div>
     </>
@@ -1083,7 +1437,7 @@ function SetSongEntry({
   );
 }
 
-function SongbooksPanel({ title, pathname, songbooks, fromSongbook }: { title: string; pathname: string; songbooks: SongbookSummary[]; fromSongbook?: string }) {
+function SongbooksPanel({ title, pathname, songbooks, fromSongbook, back }: { title: string; pathname: string; songbooks: SongbookSummary[]; fromSongbook?: string; back?: { to: string; onBack: () => void } }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState("");
   // In a songbook (its page, or a song opened from it): the panel lists its songs; back to the songbooks from there.
@@ -1094,7 +1448,7 @@ function SongbooksPanel({ title, pathname, songbooks, fromSongbook }: { title: s
   const shown = songbooks.filter((book) => fold(`${book.name} ${book.abbreviation ?? ""}`).includes(fold(filter.trim())));
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} newItem={<NewLink to="/songbooks/new" label={t("nav.new")} />} />
+      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} newItem={<NewLink to="/songbooks/new" label={t("nav.new")} />} />
       <PanelList empty={filter ? undefined : t("songbooks.noSongbooksYet")}>
         {shown.map((book) => (
           <PanelEntry
@@ -1188,13 +1542,13 @@ function SongbookSongsPanel({ songbookId, pathname, songbooks, onBack }: { songb
   );
 }
 
-function TeamsPanel({ title, pathname, teams }: { title: string; pathname: string; teams: TeamSummary[] }) {
+function TeamsPanel({ title, pathname, teams, back }: { title: string; pathname: string; teams: TeamSummary[]; back?: { to: string; onBack: () => void } }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState("");
   const shown = teams.filter((team) => fold(team.name).includes(fold(filter.trim())));
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} newItem={<NewLink to="/teams/new" label={t("nav.new")} />} />
+      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} newItem={<NewLink to="/teams/new" label={t("nav.new")} />} />
       <PanelList empty={filter ? undefined : t("nav.noTeams")}>
         {shown.map((team) => (
           <PanelEntry key={team.id} active={pathname === `/teams/${team.id}`} title={team.name} detail={team.description} leading={<EntityAvatar name={team.name} color={team.color} avatarUrl={team.avatarUrl} size={28} />}>
@@ -1210,7 +1564,7 @@ function TeamsPanel({ title, pathname, teams }: { title: string; pathname: strin
   );
 }
 
-function PeoplePanel({ title }: { title: string }) {
+function PeoplePanel({ title, back }: { title: string; back?: { to: string; onBack: () => void } }) {
   const { t } = useTranslation();
   const [people, setPeople] = useState<PeopleOverview["people"] | null>(null);
   const [filter, setFilter] = useState("");
@@ -1223,7 +1577,7 @@ function PeoplePanel({ title }: { title: string }) {
   const shown = (people ?? []).filter((person) => fold(person.displayName).includes(fold(filter.trim())));
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} />
+      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} />
       <PanelList empty={filter ? undefined : t("people.none")}>
         {shown.map((person) => (
           <PanelEntry key={person.id} active={false} title={person.displayName}>

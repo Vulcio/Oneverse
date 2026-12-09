@@ -1,9 +1,10 @@
-// The sidebar (issues #80, #668): the same on every page - a rail naming
-// every part of the app, and a panel listing the section's: Library's
+// The sidebar (issues #80, #668, #672): the same on every page - a rail of
+// the app's groups (pins beside them), and a panel listing the section's: Library's
 // lists, the sets, the songbooks; one level deep, what a song was opened
 // from (your favorites, Songs as searched, a set's or a songbook's songs),
 // to go from one to the next, with a way back; filtering it; collapsing
-// the panel (remembered); the rail's names left out on a short screen.
+// the panel (remembered), a panel shown on pointing; the rail's names left
+// out on a short screen.
 import { chromium } from "playwright";
 import { WEB, api, finish, railLink, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -29,12 +30,15 @@ const panel = () => page.getByTestId("sidebar-panel");
 const state = () => page.locator('[data-slot="sidebar"]').getAttribute("data-state");
 const until = (want) => page.waitForFunction((w) => document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state") === w, want);
 
-await step("Library's page: the rail names every part, Library marked; the panel lists Library's lists", async () => {
+await step("Library's page: the rail names the groups, Library marked; the panel lists Library's lists, Songbooks too", async () => {
   await page.goto(`${WEB}/library`);
   await page.waitForLoadState("networkidle");
   if ((await state()) !== "expanded") throw new Error(await state());
   const rail = page.getByTestId("sidebar-rail");
-  for (const name of ["Library", "Sets", "Songbooks", "Teams", "People", "Metronome", "Tuner", "Screens", "Operator"]) await rail.getByText(name, { exact: true }).waitFor();
+  for (const name of ["Library", "Sets", "My calendar", "Community", "Tools", "Screens"]) await rail.getByText(name, { exact: true }).waitFor();
+  // What's in a group isn't on the rail until pinned (issue #672).
+  for (const name of ["Songbooks", "Teams", "People", "Tuner", "Operator", "Help"]) if (await rail.getByText(name, { exact: true }).count()) throw new Error(`${name} on the rail`);
+  await page.getByTestId("panel-songbooks").waitFor();
   if ((await railLink(page, "Library").getAttribute("data-active")) !== "true") throw new Error("Library isn't marked");
   if ((await panel().getAttribute("aria-label")) !== "Library list") throw new Error(await panel().getAttribute("aria-label"));
   await page.getByTestId("library-sections").getByRole("link", { name: /^Artists( |$)/ }).waitFor();
@@ -142,15 +146,18 @@ await step("in a songbook, the panel lists its songs by number; a song opened fr
   if (await songs.getByRole("link", { name: `12. Aardvark psalm ${stamp}` }).count()) throw new Error("not filtered by number");
   await songs.getByRole("link", { name: `7. Aardvark hymn ${stamp}` }).click();
   await page.waitForURL(`${WEB}/library/${first.id}?songbook=${book.id}`);
-  // Still the songbook, the song marked, and Songbooks on the rail.
+  // Still the songbook, the song marked, and Library (Songbooks' group) on the rail.
   if ((await songs.getByRole("link", { name: `7. Aardvark hymn ${stamp}` }).getAttribute("aria-current")) !== "page") throw new Error("not marked");
-  if ((await railLink(page, "Songbooks").getAttribute("data-active")) !== "true") throw new Error("Songbooks isn't marked");
+  if ((await railLink(page, "Library").getAttribute("data-active")) !== "true") throw new Error("Library isn't marked");
   // Changing tab on the song keeps it.
   await page.getByRole("tab", { name: "History" }).click();
   await page.waitForURL(/tab=history/);
   if (!page.url().includes(`songbook=${book.id}`)) throw new Error(page.url());
   await panel().getByTestId("sidebar-panel-back").click();
   await panel().getByRole("link", { name: new RegExp(`Sidebar book ${stamp}`) }).waitFor();
+  // The songbooks, back to their group.
+  await panel().getByRole("button", { name: "Back to Library" }).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-panel"]')?.getAttribute("aria-label") === "Library list");
 });
 
 await step("collapsed, remembered: the panel hides, the rail stays, named; the header's button and the edge open it", async () => {
@@ -165,7 +172,7 @@ await step("collapsed, remembered: the panel hides, the rail stays, named; the h
   await page.goto(`${WEB}/songbooks`);
   await page.waitForLoadState("networkidle");
   await until("collapsed");
-  await page.getByTestId("sidebar-rail").getByText("Songbooks", { exact: true }).waitFor();
+  await page.getByTestId("sidebar-rail").getByText("Library", { exact: true }).waitFor();
   // The account's avatar, at the rail's foot (issue #147).
   if (!(await page.getByTestId("account-menu").locator('[data-slot="avatar"]').isVisible())) throw new Error("no avatar");
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
@@ -176,33 +183,89 @@ await step("collapsed, remembered: the panel hides, the rail stays, named; the h
   await until("expanded");
 });
 
-await step("the tools are on the rail, pages of their own; the documentation is at its foot, above the account (issue #147)", async () => {
+await step("Tools: a panel of pages; one pinned goes on the rail under its group, marked on its page, and comes off from its menu (issue #672)", async () => {
   await page.goto(`${WEB}/library`);
   await page.waitForLoadState("networkidle");
   const rail = page.getByTestId("sidebar-rail");
-  await railLink(page, "Tuner").click();
+  await rail.getByTestId("rail-tools").click();
+  if ((await panel().getAttribute("aria-label")) !== "Tools list") throw new Error(await panel().getAttribute("aria-label"));
+  await panel().getByTestId("panel-tuner").click();
   await page.getByTestId("tuner-start").waitFor();
+  if ((await rail.getByTestId("rail-tools").getAttribute("data-active")) !== "true") throw new Error("Tools isn't marked");
+  await panel().getByTestId("pin-tuner").click();
+  await railLink(page, "Tuner").waitFor();
   if ((await railLink(page, "Tuner").getAttribute("data-active")) !== "true") throw new Error("Tuner isn't marked");
-  const docs = await rail.getByTestId("rail-docs").boundingBox();
+  const tools = await rail.getByTestId("rail-tools").boundingBox();
   const tuner = await railLink(page, "Tuner").boundingBox();
-  const account = await rail.getByTestId("account-menu").boundingBox();
-  if (!(docs.y > tuner.y && docs.y < account.y)) throw new Error(`docs at ${docs.y}, tuner ${tuner.y}, account ${account.y}`);
-  if (!(await rail.getByTestId("rail-docs").getAttribute("href")).startsWith("https://docs.oneverse.top/")) throw new Error("not the docs");
+  if (!(tuner.y > tools.y)) throw new Error("Tuner isn't under Tools");
+  // Kept on the device.
+  await page.reload();
+  await railLink(page, "Tuner").waitFor();
+  await railLink(page, "Tuner").click({ button: "right" });
+  await page.getByTestId("rail-unpin").click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="sidebar-rail"] [data-testid="rail-tuner"]'));
+  if ((await panel().getByTestId("pin-tuner").getAttribute("aria-pressed")) !== "false") throw new Error("still pinned");
+});
+
+await step("Community holds Teams, People; a pinned one opens its own panel; Help is in the account menu", async () => {
+  const rail = page.getByTestId("sidebar-rail");
+  await rail.getByTestId("rail-community").click();
+  await panel().getByTestId("panel-people").waitFor();
+  await panel().getByTestId("pin-teams").click();
+  await railLink(page, "Teams").click();
+  await page.waitForURL(/\/teams$/);
+  if ((await panel().getAttribute("aria-label")) !== "Teams list") throw new Error(await panel().getAttribute("aria-label"));
+  // Pinned, no way back to Community.
+  if (await panel().getByRole("button", { name: "Back to Community" }).count()) throw new Error("a way back for a pinned one");
+  await panel().getByTestId("pin-teams").or(page.getByTestId("rail-teams")).first().waitFor();
+  await railLink(page, "Teams").click({ button: "right" });
+  await page.getByTestId("rail-unpin").click();
+  await panel().getByRole("button", { name: "Back to Community" }).click();
+  await panel().getByTestId("panel-teams").waitFor();
+  await page.getByTestId("account-menu").click();
+  if (!(await page.getByTestId("nav-docs").getAttribute("href")).startsWith("https://docs.oneverse.top/")) throw new Error("not the docs");
+  await page.keyboard.press("Escape");
+});
+
+await step("pointing at a rail item shows its panel: over the page when hidden, in place when open; back on leaving", async () => {
+  await page.goto(`${WEB}/library`);
+  await page.waitForLoadState("networkidle");
+  const rail = page.getByTestId("sidebar-rail");
+  await rail.getByTestId("rail-community").hover();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-panel"]')?.getAttribute("aria-label") === "Community list");
+  await page.mouse.move(900, 450);
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-panel"]')?.getAttribute("aria-label") === "Library list");
+  await page.keyboard.press("Control+b");
+  await until("collapsed");
+  await rail.getByTestId("rail-tools").hover();
+  await page.getByTestId("sidebar-overlay").waitFor();
+  // Into the panel and on: it stays while the pointer's in the sidebar.
+  const box = await page.getByTestId("sidebar-overlay").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 4 });
+  await page.waitForTimeout(500);
+  await page.getByTestId("sidebar-overlay").getByTestId("panel-metronome").waitFor();
+  await page.mouse.move(1100, 450);
+  await page.getByTestId("sidebar-overlay").waitFor({ state: "detached" });
+  if ((await state()) !== "collapsed") throw new Error(await state());
+  await page.keyboard.press("Control+b");
+  await until("expanded");
 });
 
 await step("a short screen: the rail never scrolls; its names left out, icons alone, named when pointed at", async () => {
-  await page.setViewportSize({ width: 1280, height: 560 });
+  // Six groups fit a laptop; a very short window can't hold their names.
+  await page.setViewportSize({ width: 1280, height: 340 });
   const rail = page.getByTestId("sidebar-rail");
   await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-rail"]').getBoundingClientRect().width <= 48);
   // Every item in sight, the account too.
   const items = page.getByTestId("sidebar-rail-items");
   if (await items.evaluate((el) => el.scrollHeight > el.clientHeight + 1)) throw new Error("the rail overflows");
   await page.getByTestId("account-menu").waitFor();
-  if ((await rail.getByText("Songbooks", { exact: true }).boundingBox()).width > 2) throw new Error("names on a short screen");
-  await railLink(page, "Songbooks").hover();
-  await page.getByRole("tooltip").or(page.locator('[data-slot="tooltip-content"]')).getByText("Songbooks").first().waitFor();
+  if ((await rail.getByText("My calendar", { exact: true }).boundingBox()).width > 2) throw new Error("names on a short screen");
+  await railLink(page, "My calendar").hover();
+  await page.getByRole("tooltip").or(page.locator('[data-slot="tooltip-content"]')).getByText("My calendar").first().waitFor();
+  await page.mouse.move(900, 300);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await rail.getByText("Songbooks", { exact: true }).waitFor();
+  await rail.getByText("My calendar", { exact: true }).waitFor();
 });
 
 await step("the Sets panel lists every coming set, the Sets page every one (issue #642)", async () => {
@@ -214,8 +277,9 @@ await step("the Sets panel lists every coming set, the Sets page every one (issu
   await panel().getByTestId("sidebar-all-sets").click();
   await page.waitForURL(/\/sets$/);
   if ((await setLinks().count()) !== 8) throw new Error(`${await setLinks().count()} sets`);
-  // A songbook says how many songs it holds.
-  await railLink(page, "Songbooks").click();
+  // The songbooks, from the Library's panel.
+  await railLink(page, "Library").click();
+  await page.getByTestId("panel-songbooks").click();
   await panel().getByRole("link", { name: new RegExp(`Sidebar book ${stamp}`) }).waitFor();
 });
 

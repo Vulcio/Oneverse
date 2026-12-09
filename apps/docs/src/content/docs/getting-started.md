@@ -69,28 +69,29 @@ Every app has the same **Switch app** button at the top: in Songverse, it's Song
 
 ## Finding your way around
 
-The sidebar on the left is the same on every page. Down its left side, a rail names every part of Songverse:
+The sidebar on the left is the same on every page. Down its left side, a rail names Songverse's groups:
 
-- **Library** - every song you can see: yours, your teams' and the global catalogue's. See [The library](/library/).
+- **Library** - every song you can see: yours, your teams' and the global catalogue's (see [The library](/library/)), and in its panel the **Songbooks**, collections of songs, numbered or not (see [Songbooks](/songbooks/)).
 - **Sets** - your song lists. See [Sets](/sets/).
-- **Songbooks** - collections of songs, numbered or not. See [Songbooks](/songbooks/).
-- **Teams** - the bands and groups you're part of. See [Teams](/teams/).
-- **People** - the people you share songs with. See [People](/people/).
-- **My calendar**, and **Organisations** on a server that has them.
-- The tools: the **Metronome** (see [Metronome](/metronome/)), the **Tuner** (see [Tuner](/tuner/)), the **Bible** when your team has it (see [Bible](/bible/)), **Screens** and the **Operator** view (see [Screens](/screens/)).
-- At the bottom: **Help** - these pages, opened at the one about where you are - then, for reviewers and admins, **Review** and **Admin** (see [For admins](/admin/)), and your picture.
+- **My calendar** - the dates of all your teams.
+- **Community** - your **Teams**, the bands and groups you're part of (see [Teams](/teams/)), the **Organisations** on a server that has them, and **People**, those you share songs with (see [People](/people/)).
+- **Tools** - the **Metronome** (see [Metronome](/metronome/)), the **Tuner** (see [Tuner](/tuner/)) and the **Bible** when your team has it (see [Bible](/bible/)).
+- **Screens** - your screens, and the **Operator** view (see [Screens](/screens/)).
+- At the bottom, for admins, **Admin**, with **Review** in it (reviewers who aren't admins have **Review** instead; see [For admins](/admin/)), then your picture.
+
+What you use most can go on the rail too: in a group's panel, the pin beside **Songbooks**, **Teams**, **Organisations**, **People**, the **Metronome**, the **Tuner**, the **Bible** or the **Operator** puts it on the rail, under its group. Tap the pin again to take it off, or right-click it on the rail (hold it on a touch screen) and choose **Unpin from the rail**. Pins are kept on the device, so a laptop can carry more than a phone.
 
 Beside the rail, a panel lists what's in the section you're in, with a **Filter…** box on top where a list can be long. **Library**'s lists its home (**Overview**), **Songs**, **Favorites**, **Artists**, **Progressions**, your smart lists, **Requests** and the **Bin**; **Sets**', your **Quick selection** and your coming sets, with **All sets** at the bottom for the past ones and the archive; **Songbooks**', **Teams**' and **People**'s, yours. A number at the right of a line says how many it holds: the songs you can see beside **Songs**, your starred songs beside **Favorites**, the artists beside **Artists**, the songs in the **Bin**, the requests waiting for you beside **Requests**. A list with none has no number. Each set says whose it is and how many songs it holds (only its songs: not its texts, Bible passages or slides).
 
-The panel goes one level deeper, never more. A set or a songbook you open lists its songs in the panel, under its kind (**Set**, **Songbook**) and its name: go from one song to the next, or to the set itself from its name. In a set they're in order, with the version and key each is played in; in a songbook, by number (type a number in **Filter…** to find it), and a song opened from the songbook keeps the songbook's list beside it. A song opened from your **Favorites** has your favorites beside it; from **Songs**, the songs as you'd searched, filtered and sorted them; from a [smart list](/library/), that list, its name on top taking you back to it. What you're viewing is marked, so the next one is one click away. The button at the top, **‹ Sets** or **‹ Library**, takes the panel back to the section's lists, leaving the page where it is.
+The panel goes one level deeper, never more. A set or a songbook you open lists its songs in the panel, under its kind (**Set**, **Songbook**) and its name: go from one song to the next, or to the set itself from its name. In a set they're in order, with the version and key each is played in; in a songbook, by number (type a number in **Filter…** to find it), and a song opened from the songbook keeps the songbook's list beside it. A song opened from your **Favorites** has your favorites beside it; from **Songs**, the songs as you'd searched, filtered and sorted them; from a [smart list](/library/), that list, its name on top taking you back to it. What you're viewing is marked, so the next one is one click away. The button at the top, **‹ Sets** or **‹ Library**, takes the panel back to the section's lists, leaving the page where it is; **Songbooks**, **Teams** and **People** have one back to their group (**‹ Library**, **‹ Community**) unless they're pinned.
 
 ![A set's page: the rail on the left, and the panel listing the set's songs](../../assets/screenshots/en/set.jpg)
 
-The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) hide the panel, leaving the rail. Clicking a section on the rail opens it again, and Songverse remembers whether it's open. The rail never scrolls: when its names don't all fit the screen's height, it shows its icons alone, closer together; point at one, or hold it on a touch screen, to see its name. Your picture stays at its foot.
+The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) hide the panel, leaving the rail. Clicking a group on the rail opens it again, and Songverse remembers whether it's open. With a mouse or a trackpad, resting the pointer on a rail item for a moment shows its panel - over the page when the panel is hidden, in place of the open one otherwise - until the pointer leaves the sidebar. The rail never scrolls: when its names don't all fit the screen's height, it shows its icons alone, closer together; point at one, or hold it on a touch screen, to see its name. Your picture stays at its foot.
 
-On a phone, the sidebar opens over the page from the top-left button: the rail on the left, the panel beside it, open on what you're in - on a song, the list you opened it from. Tapping a section on the rail changes the panel without leaving the page; tapping something in the panel opens it and closes the sidebar. On a very narrow phone, the rail shows its icons alone.
+On a phone, the sidebar opens over the page from the top-left button: the rail on the left, the panel beside it, open on what you're in - on a song, the list you opened it from. Tapping a group on the rail changes the panel without leaving the page; tapping something in the panel opens it and closes the sidebar. On a very narrow phone, the rail shows its icons alone.
 
-Your picture at the bottom of the rail opens a menu with the **Dashboard** (your songs and teams), **Settings** (see [Your account](/account/)) and **Sign out**.
+Your picture at the bottom of the rail opens a menu with the **Dashboard** (your songs and teams), **Settings** (see [Your account](/account/)), **Help** - these pages, opened at the one about where you are - and **Sign out**.
 
 ![The dashboard, with your songs and teams](../../assets/screenshots/en/dashboard.jpg)
 

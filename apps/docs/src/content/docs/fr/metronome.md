@@ -3,7 +3,7 @@ title: Métronome
 description: Gardez le tempo avec le métronome - réglez le tempo, la mesure et le motif, ou démarrez-le au tempo d'un chant en une pression.
 ---
 
-**Métronome**, dans la colonne de la barre latérale, ouvre sa page : tout ce qu'il sait faire, réglé une fois et retenu sur cet appareil. Il garde le tempo pendant que vous naviguez dans Songverse ; un petit bouton en bas de l'écran montre son tempo et le temps, ramène à sa page et l'arrête.
+**Métronome**, dans **Outils** dans la colonne de la barre latérale, ouvre sa page : tout ce qu'il sait faire, réglé une fois et retenu sur cet appareil. Il garde le tempo pendant que vous naviguez dans Songverse ; un petit bouton en bas de l'écran montre son tempo et le temps, ramène à sa page et l'arrête.
 
 ![Le métronome](../../../assets/screenshots/fr/metronome.jpg)
 
@@ -36,7 +36,7 @@ Utilisez un casque filaire ou le haut-parleur de l'appareil : un casque Bluetoot
 
 ## Au tempo d'un chant
 
-En [Live](/fr/sets/#jouer-une-liste-en-live), sur la page d'un chant dans une liste et sur la page d'un chant en mode Session, le bouton du métronome (sur la page d'un chant, il affiche son tempo : **76 BPM**, avec sa note quand ce n'est pas une noire : **71 BPM · 1/4.**) le démarre au tempo, à sa note et à la mesure du chant (ceux de sa version, quand la liste en joue une) en une pression ; appuyez à nouveau pour l'arrêter. Il utilise votre motif pour cette mesure, votre son et votre décompte de la page Métronome, et clignote avec le temps. Une version peut avoir son propre motif, un 7/8 senti 3+2+2 par exemple : choisissez-le dans son onglet **Infos**, sous **Plus de détails** > **Motif du métronome** (**En choisir un pour cette version**, puis cliquez sur les temps). Tout le monde entend alors celui-là pour le chant ; **Utiliser celui de chaque musicien** le retire. Un chant sans tempo ne peut pas le démarrer : ajoutez-en un dans son onglet **Infos**, avec **Tempo en** à côté quand il ne se compte pas dans la note d'habitude de sa mesure.
+En [Live](/fr/sets/#jouer-un-déroulé-en-live), sur la page d'un chant dans un déroulé et sur la page d'un chant en mode Session, le bouton du métronome (sur la page d'un chant, il affiche son tempo : **76 BPM**, avec sa note quand ce n'est pas une noire : **71 BPM · 1/4.**) le démarre au tempo, à sa note et à la mesure du chant (ceux de sa version, quand le déroulé en joue une) en une pression ; appuyez à nouveau pour l'arrêter. Il utilise votre motif pour cette mesure, votre son et votre décompte de la page Métronome, et clignote avec le temps. Une version peut avoir son propre motif, un 7/8 senti 3+2+2 par exemple : choisissez-le dans son onglet **Infos**, sous **Plus de détails** > **Motif du métronome** (**En choisir un pour cette version**, puis cliquez sur les temps). Tout le monde entend alors celui-là pour le chant ; **Utiliser celui de chaque musicien** le retire. Un chant sans tempo ne peut pas le démarrer : ajoutez-en un dans son onglet **Infos**, avec **Tempo en** à côté quand il ne se compte pas dans la note d'habitude de sa mesure.
 
 En jouant avec d'autres, le métronome du meneur peut être celui de chacun, en rythme : voir [Jouer synchronisé](/fr/sets/#jouer-synchronisé).
 
@@ -55,18 +55,18 @@ Les mesures viennent des [barres de mesure](/fr/song-editor/#les-barres-de-mesur
 
 **Affichage** > **Accords** > **Mesures** la masque, séparément en Session et en Live (voir [Affichage](/fr/display/)). Quand les [mesures](#grille-en-mesures) s'affichent, la ligne des mesures ne s'affiche pas, puisqu'elles ont les mêmes mesures.
 
-La partition suit aussi, en Session et sur la page d'un chant dans une liste : pendant que la musique joue, la ligne chantée s'allume un temps à l'avance et reste visible, au-dessus du lecteur. Les paroles sont calées sur les temps tels qu'ils sont [placés dans les paroles](/fr/metronome/#placer-les-temps-dans-les-paroles), sinon réparties sur leurs mesures. Si vous faites défiler vous-même, elle attend quelques secondes avant de suivre à nouveau.
+La partition suit aussi, en Session et sur la page d'un chant dans un déroulé : pendant que la musique joue, la ligne chantée s'allume un temps à l'avance et reste visible, au-dessus du lecteur. Les paroles sont calées sur les temps tels qu'ils sont [placés dans les paroles](/fr/metronome/#placer-les-temps-dans-les-paroles), sinon réparties sur leurs mesures. Si vous faites défiler vous-même, elle attend quelques secondes avant de suivre à nouveau.
 
 ## Grille en mesures
 
-**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans une liste et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz.
+**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz.
 
 ![Les mesures en Session, le clic lancé](../../../assets/screenshots/fr/chord-grid.jpg)
 
 - **Autant de mesures par ligne qu'il en tient**, chaque section sous son nom, avec sa mesure là où elle change. Chaque temps garde la place d'un accord et d'un mot : un téléphone tenu droit a une mesure par ligne en Session (deux mesures à 4/4 en Live, qui a tout l'écran), et un ordinateur quatre. **Affichage** > **Mesures** > **Par ligne** règle 1, 2 ou 4 au lieu d'**Auto**, séparément en Session et en Live.
 - **Chaque mesure** a son numéro, un bloc par temps et l'accord dans le bloc du temps où il change, comme dans la ligne des mesures. Le temps joué devient foncé. Un accord sur le « et » d'un temps coupe son bloc en deux. Un accord qui continue depuis la mesure d'avant est rappelé, en gris. Dessous, les paroles chantées dans cette mesure (de l'accord ou de la barre de mesure où elles commencent au suivant).
 - **Pendant que la musique joue,** la mesure et le temps joués s'allument, et la page défile pour garder cette mesure en vue. Elle suit la même chose que la ligne des mesures : les pistes, le métronome ou celui du meneur.
-- **Les accords se lisent comme sur la grille :** transposés, avec votre capodastre, vos noms et vos couleurs, et sur la page d'un chant dans une liste vos **Accords simplifiés** et **Sans basses** aussi.
+- **Les accords se lisent comme sur la grille :** transposés, avec votre capodastre, vos noms et vos couleurs, et sur la page d'un chant dans un déroulé vos **Accords simplifiés** et **Sans basses** aussi.
 
 Votre choix est gardé pour le chant, comme celui d'un PDF : chaque appareil où vous êtes connecté, et le Live, l'affichent de la même façon. Pour lire tous les chants ainsi sauf choix contraire, réglez **Lire les chants en** sur **Accords en mesures** (voir [Affichage des grilles](/fr/account/#affichage-des-grilles)).
 
@@ -131,6 +131,6 @@ L'éditeur de chant montre les mêmes temps sous les paroles d'une section avec 
 
 Un chant peut jouer de la batterie avec le métronome au lieu du clic. Dans l'éditeur du chant, **Rythme de batterie** (la batterie dans la barre d'outils) choisit un **Style** pour tout le chant - **Pop-rock**, **Louange** (grosse caisse sur chaque temps), **Ballade**, **Shuffle**, **Shuffle gospel**, **Bossa** ou **Demi-temps** en 4/4, **Ballade 6/8** et **Rock 6/8** en 6/8, **Valse 3/4** - et la variation de chaque partie : **Léger**, **Simple**, **Plein**, **Demi-temps** ou **Aucun**. Un couplet commence en **Simple**, un refrain en **Plein**, une intro ou une fin en **Léger**, un pont en **Demi-temps**. **Break** joue un break sur la dernière mesure de la partie, et le bouton de lecture à côté fait entendre la variation seule, au tempo du chant, avant de choisir. Chaque partie montre son rythme à côté de son nom ; le toucher rouvre le panneau. **Aucun rythme** l'enlève de toutes les parties. **Enregistrer le chant** le garde avec la grille.
 
-Quand le métronome joue pour le chant - son bouton sur la page du chant, dans une liste ou en Live, ou celui du meneur en lecture synchronisée - la batterie joue là où une partie a un rythme, en mesure et pareil sur chaque appareil : une cymbale crash au premier temps de chaque nouvelle partie, le break sur sa dernière mesure. Le clic s'arrête là et ne fait plus que le décompte. La batterie est créée sur votre appareil, elle joue donc hors ligne. Un chant dont les pistes jouent suit les pistes.
+Quand le métronome joue pour le chant - son bouton sur la page du chant, dans un déroulé ou en Live, ou celui du meneur en lecture synchronisée - la batterie joue là où une partie a un rythme, en mesure et pareil sur chaque appareil : une cymbale crash au premier temps de chaque nouvelle partie, le break sur sa dernière mesure. Le clic s'arrête là et ne fait plus que le décompte. La batterie est créée sur votre appareil, elle joue donc hors ligne. Un chant dont les pistes jouent suit les pistes.
 
 Dans la section **Batterie** du panneau [Affichage](/fr/display/) : **Rythmes de batterie** (**Joués** ou **Aucun**, sur cet appareil), **Clic** (**Avec la batterie** ou **Batterie seule**) et **Rythme** - comment la [vue Batterie](/fr/library/#la-batterie-pour-les-batteurs) le montre : **Grille** (une ligne par fût, une colonne par pas, le temps joué allumé) ou **Une ligne** (charleston, caisse claire et grosse caisse seulement).

@@ -3,7 +3,7 @@ title: Recueils
 description: Des collections de chants - simples ou numérotées comme un recueil imprimé - et les catalogues de recueils publiés.
 ---
 
-Un **recueil** est une collection de chants. Les vôtres s'affichent sous **Recueils** dans la barre latérale.
+Un **recueil** est une collection de chants. Les vôtres s'affichent sous **Recueils**, dans le panneau de la **Bibliothèque** de la barre latérale.
 
 ## Créer un recueil
 
@@ -20,7 +20,7 @@ La page d'un recueil parle de ses entrées : son nom, avec son nombre d'entrées
 
 ### Couleur et image
 
-Qui gère un recueil lui donne une **Couleur** et une image sous **Détails**, dans **Couleur et image**, comme pour une équipe (voir [Couleur et image](/fr/teams/#couleur-et-image)) : elles s'affichent à côté de son nom dans la barre latérale et les listes.
+Qui gère un recueil lui donne une **Couleur** et une image sous **Détails**, dans **Couleur et image**, comme pour une équipe (voir [Couleur et image](/fr/teams/#couleur-et-image)) : elles s'affichent à côté de son nom dans la barre latérale et les déroulés.
 
 ## Les chants d'un recueil
 
@@ -32,17 +32,17 @@ Le recueil d'une organisation est lu par tout le monde dans l'organisation : il 
 
 Les chants sont listés dans l'ordre des numéros (1, 2, 10, 100), et un numéro simple est gardé sans zéros devant : « 0245 » est 245.
 
-Les chants forment un tableau, comme les **Chants** de la bibliothèque : le numéro et le titre, puis la section, l'artiste, la tonalité et le tempo. **Colonnes** choisit les autres colonnes affichées - Mesure, Durée, Étiquettes, Langue, CCLI, Mis à jour et Ajouté - et leur ordre, retenus sur cet appareil. Cliquez sur le nom d'une colonne pour trier, et sur un chant pour l'ouvrir. Chaque chant a une étoile (**Ajouter aux favoris**), **Ajouter à une liste**, et **…** avec **Ouvrir** et, si vous pouvez modifier le recueil, **Retirer**, qui sort le chant du recueil (le chant lui-même reste dans votre bibliothèque).
+Les chants forment un tableau, comme les **Chants** de la bibliothèque : le numéro et le titre, puis la section, l'artiste, la tonalité et le tempo. **Colonnes** choisit les autres colonnes affichées - Mesure, Durée, Étiquettes, Langue, CCLI, Mis à jour et Ajouté - et leur ordre, retenus sur cet appareil. Cliquez sur le nom d'une colonne pour trier, et sur un chant pour l'ouvrir. Chaque chant a une étoile (**Ajouter aux favoris**), **Ajouter à un déroulé**, et **…** avec **Ouvrir** et, si vous pouvez modifier le recueil, **Retirer**, qui sort le chant du recueil (le chant lui-même reste dans votre bibliothèque).
 
 Un recueil numéroté peut avoir des **sections** : des plages de numéros avec un libellé, comme les volumes imprimés d'un recueil (1-371 « JEM1 », 372-721 « JEM2 »…). Vous pouvez ensuite filtrer le recueil par section.
 
-La page d'un chant liste ses recueils avec sa référence complète - l'abréviation du recueil, le numéro et le volume : **JEM 855 · JEM3** - et **Copier** met « Titre — JEM 855 · JEM3 » dans le presse-papiers, pour la donner à quelqu'un qui n'utilise pas Songverse. Une liste l'indique aussi sous chaque chant.
+La page d'un chant liste ses recueils avec sa référence complète - l'abréviation du recueil, le numéro et le volume : **JEM 855 · JEM3** - et **Copier** met « Titre — JEM 855 · JEM3 » dans le presse-papiers, pour la donner à quelqu'un qui n'utilise pas Songverse. Un déroulé l'indique aussi sous chaque chant.
 
 ## Partager un recueil
 
-Pour que votre groupe utilise un recueil que vous avez commencé - retrouver ses chants par numéro, voir **JEM 683** en Live, mettre ses chants dans leurs listes - ouvrez-le et touchez **Partager**. Choisissez l'un de vos [contacts](/fr/people/) ou l'une de vos équipes, et ce qu'ils peuvent faire :
+Pour que votre groupe utilise un recueil que vous avez commencé - retrouver ses chants par numéro, voir **JEM 683** en Live, mettre ses chants dans leurs déroulés - ouvrez-le et touchez **Partager**. Choisissez l'un de vos [contacts](/fr/people/) ou l'une de vos équipes, et ce qu'ils peuvent faire :
 
-- **Peut lire** - il apparaît dans leurs recueils (marqué **Partagé avec vous**), avec ses numéros et ses chants, en lecture seule : ils les ouvrent, les retrouvent avec la recherche, les ajoutent à leurs listes et les jouent. Le partage avec une équipe vaut pour ses membres, actuels et futurs.
+- **Peut lire** - il apparaît dans leurs recueils (marqué **Partagé avec vous**), avec ses numéros et ses chants, en lecture seule : ils les ouvrent, les retrouvent avec la recherche, les ajoutent à leurs déroulés et les jouent. Le partage avec une équipe vaut pour ses membres, actuels et futurs.
 - **Peut modifier** - ils ajoutent aussi, retirent et renumérotent ses chants et changent ses détails. Ils ajoutent des chants qu'ils voient ; ces chants restent à eux, désormais lisibles par tous ceux avec qui le recueil est partagé.
 
 Les chants restent à vous. Retirer un chant du recueil, ou arrêter le partage, retire cet accès. Vous seul (ou les admins de votre équipe) le partagez, le supprimez et y faites un import en masse. Dans la même fenêtre, changez ce que quelqu'un peut faire, ou arrêtez de partager avec lui (**×**). Quelqu'un avec qui il est partagé peut le retirer de ses recueils : **Retirer de mes recueils**, sur la page du recueil (le partage avec une équipe reste celui de l'équipe).
@@ -53,7 +53,7 @@ Quand un recueil que vous avez commencé doit être celui de votre équipe, ouvr
 
 ## Les recueils d'une organisation
 
-Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre (sauf s'il est [réservé à certaines équipes](/fr/songbooks/#seules-certaines-équipes-le-lisent)) et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs listes. Il porte le nom de l'organisation dans vos recueils.
+Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre (sauf s'il est [réservé à certaines équipes](/fr/songbooks/#seules-certaines-équipes-le-lisent)) et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs déroulés. Il porte le nom de l'organisation dans vos recueils.
 
 - **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**.
 - **Équipes qui le modifient** - ses administrateurs ouvrent **Partager** et cochent les équipes sous **Équipes qui le modifient**. Les administrateurs de ces équipes ajoutent, retirent et renumérotent ses chants, changent ses détails et modifient les grilles des chants de l'organisation qu'il contient ; ils ne le suppriment pas et ne le partagent pas. Les autres membres de l'organisation le lisent.

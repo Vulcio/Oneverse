@@ -156,7 +156,7 @@ await step("a team member sees the team set read-only (in French)", async () => 
   page = memberPage;
   try {
   await signIn(memberPage, member);
-  await memberPage.getByRole("link", { name: "Listes de chants", exact: true }).waitFor();
+  await memberPage.getByRole("link", { name: "Déroulés", exact: true }).waitFor();
   await memberPage.goto(teamSetUrl);
   await memberPage.waitForLoadState("networkidle");
   await memberPage.getByText("seuls les administrateurs de l'équipe").waitFor();
@@ -166,7 +166,7 @@ await step("a team member sees the team set read-only (in French)", async () => 
   await memberPage.locator("main").getByText("C (originale)").waitFor();
   await memberPage.screenshot({ path: `${SP}/sets-readonly-fr.png`, fullPage: true });
   await memberPage.goto(setUrl);
-  await memberPage.getByText("Liste introuvable").waitFor(); // leader's personal set
+  await memberPage.getByText("Déroulé introuvable").waitFor(); // leader's personal set
   } finally {
     page = previous;
   }

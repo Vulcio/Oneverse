@@ -29,7 +29,7 @@ check(
   french.id === manifest.id &&
     french.start_url === manifest.start_url &&
     JSON.stringify(french.shortcuts.map((shortcut) => [shortcut.url, shortcut.icons])) === JSON.stringify(shortcuts.map((shortcut) => [shortcut.url, shortcut.icons])) &&
-    french.shortcuts.map((shortcut) => shortcut.name).join(", ") === "Liste en cours, Opérateur, Bibliothèque, Métronome, Accordeur",
+    french.shortcuts.map((shortcut) => shortcut.name).join(", ") === "Déroulé en cours, Opérateur, Bibliothèque, Métronome, Accordeur",
   JSON.stringify(french.shortcuts.map((shortcut) => shortcut.name)),
 );
 for (const shortcut of shortcuts) {

@@ -3,7 +3,7 @@
 // the team's page, and invites someone by link, who lands on its page; a
 // global admin sees it in Admin > Organisations and changes the mode there.
 import { chromium } from "playwright";
-import { PLANIVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { PLANIVERSE, WEB, api, finish, sidebarGo, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -23,7 +23,7 @@ try {
   await step("someone creates an organisation from the sidebar", async () => {
     await signIn(page, alice);
     await page.goto(`${WEB}/library`);
-    await page.getByTestId("sidebar-organizations").first().click();
+    await sidebarGo(page, "Organisations");
     await page.waitForURL(/\/organizations$/);
     await page.getByLabel("Name").fill(name);
     await page.getByTestId("organization-create").click();

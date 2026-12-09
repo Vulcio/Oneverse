@@ -73,9 +73,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Liste en cours",
-      "short_name": "Liste en cours",
-      "description": "La liste du jour, ou la prochaine",
+      "name": "Déroulé en cours",
+      "short_name": "Déroulé en cours",
+      "description": "Le déroulé du jour, ou le prochain",
       "url": "/sets/current",
       "icons": [
         {
@@ -98,7 +98,7 @@
     {
       "name": "Opérateur",
       "short_name": "Opérateur",
-      "description": "Piloter les écrans de la liste du jour, ou de la suivante",
+      "description": "Piloter les écrans du déroulé du jour, ou du suivant",
       "url": "/sets/current?to=operate",
       "icons": [
         {

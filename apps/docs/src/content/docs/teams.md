@@ -3,7 +3,7 @@ title: Teams
 description: Bands and other teams that share songs, versions, sets and songbooks.
 ---
 
-A **team** is a band, or any people working together, that shares songs, versions, sets and songbooks. Your teams are listed under **Teams** in the sidebar.
+A **team** is a band, or any people working together, that shares songs, versions, sets and songbooks. Your teams are listed under **Teams**, in **Community** on the sidebar's rail.
 
 ![A team](../../assets/screenshots/en/team.jpg)
 
@@ -214,7 +214,7 @@ The team's admins also make roles of its own there, with **New role**: the same 
 
 ## Bible
 
-Under **Bible**, the team's admins tick **Show the Bible in the sidebar**: its members then find a [Bible](/bible/) on the sidebar's rail, to read a passage and add it to a set. A team in an organisation that turned it on has it already.
+Under **Bible**, the team's admins tick **Show the Bible in the sidebar**: its members then find a [Bible](/bible/) under **Tools** on the sidebar's rail, to read a passage and add it to a set. A team in an organisation that turned it on has it already.
 
 ## Songs played often
 

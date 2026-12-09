@@ -162,9 +162,15 @@ export async function signIn(p, who) {
 /** A section's link on the sidebar's rail ("Sets", "Library"…): inside a section, on a wider screen (#80). */
 export const railLink = (p, section) => p.getByTestId("sidebar-rail").getByRole("link", { name: section, exact: true });
 
-/** Goes to a section's page from the sidebar's rail (issue #668: the same on every page). */
+/** What's inside a rail group (issue #672), unless pinned: its group, and its line in the group's panel. */
+const RAIL_GROUP = { Songbooks: ["Library", "songbooks"], Teams: ["Community", "teams"], Organisations: ["Community", "organizations"], People: ["Community", "people"], Metronome: ["Tools", "metronome"], Tuner: ["Tools", "tuner"], Bible: ["Tools", "bible"], Operator: ["Screens", "operator"] };
+
+/** Goes to a section's page from the sidebar's rail (issue #668: the same on every page), through its group's panel (issue #672). */
 export async function sidebarGo(p, section) {
-  await railLink(p, section).click();
+  const inGroup = RAIL_GROUP[section];
+  if (!inGroup || (await railLink(p, section).count())) return railLink(p, section).click();
+  await p.getByTestId("sidebar-rail").locator(`[aria-label="${inGroup[0]}"]`).click();
+  await p.getByTestId("sidebar-panel").getByTestId(`panel-${inGroup[1]}`).click();
 }
 
 /**

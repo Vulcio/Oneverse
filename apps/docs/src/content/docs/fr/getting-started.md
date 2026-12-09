@@ -13,20 +13,20 @@ Si votre Songverse le propose, vous pouvez aussi utiliser **Continuer avec Googl
 
 Vous avez déjà un compte avec cette adresse ? **S'inscrire** vous le dit : choisissez **Se connecter plutôt** (votre adresse est remplie), ou **Mot de passe oublié ?** si vous ne vous en souvenez plus. **Continuer avec Google** avec la même adresse vous connecte aussi à ce compte, avec son nom et ses chants.
 
-Certains serveurs n'acceptent que les personnes invitées : **S'inscrire** l'indique alors. Ouvrez le lien d'invitation reçu (il remplit votre adresse e-mail), ou le lien d'invitation d'une équipe ou le lien de partage d'une liste de chants qu'on vous a donné, et créez votre compte depuis là.
+Certains serveurs n'acceptent que les personnes invitées : **S'inscrire** l'indique alors. Ouvrez le lien d'invitation reçu (il remplit votre adresse e-mail), ou le lien d'invitation d'une équipe ou le lien de partage d'un déroulé qu'on vous a donné, et créez votre compte depuis là.
 
 Sur certains d'entre eux, vous pouvez aussi vous inscrire en demandant votre organisation : **S'inscrire** commence alors par elle - son nom, son adresse et la personne responsable (voir [S'inscrire avec son organisation](/fr/organizations/#sinscrire-avec-son-organisation)) - puis **Suivant : votre compte** mène au formulaire habituel.
 
 ## Vos premiers pas
 
-Une fois votre adresse vérifiée, vous arrivez dans votre bibliothèque, vide pour l'instant. Songverse demande **Que jouez-vous ?** (voir [Rôles](/fr/account/#ce-que-vous-jouez)), et la bibliothèque affiche **Pour commencer**, les étapes de votre premier chant à une liste avec votre groupe, cochées au fur et à mesure :
+Une fois votre adresse vérifiée, vous arrivez dans votre bibliothèque, vide pour l'instant. Songverse demande **Que jouez-vous ?** (voir [Rôles](/fr/account/#ce-que-vous-jouez)), et la bibliothèque affiche **Pour commencer**, les étapes de votre premier chant à un déroulé avec votre groupe, cochées au fur et à mesure :
 
-1. **Activez les notifications** - pour être prévenu·e des listes où vous jouez, des invitations et des changements sur ce téléphone ou cet ordinateur, même quand Songverse est fermé. **Activer les notifications** demande l'autorisation à votre navigateur (voir [Notifications](/fr/account/#notifications)). Cette étape n'apparaît pas quand l'appareil ne peut pas les recevoir, ou qu'elles sont bloquées dans le navigateur.
+1. **Activez les notifications** - pour être prévenu·e des déroulés où vous jouez, des invitations et des changements sur ce téléphone ou cet ordinateur, même quand Songverse est fermé. **Activer les notifications** demande l'autorisation à votre navigateur (voir [Notifications](/fr/account/#notifications)). Cette étape n'apparaît pas quand l'appareil ne peut pas les recevoir, ou qu'elles sont bloquées dans le navigateur.
 2. **Ajoutez un chant** - tapez ou collez ses accords et ses paroles, ou importez un fichier (voir [Ajouter un chant](/fr/library/#ajouter-un-chant)). Vous seul·e le voyez tant que vous ne le partagez pas : un cadenas l'indique.
 3. **Rejoignez votre équipe, ou créez-en une** - vous rejoignez l'équipe de votre groupe par le lien d'invitation qu'un de ses administrateurs vous envoie : ouvrez-le (en vous inscrivant là si ce n'est pas fait) et vous en faites partie. Ou **Créer une équipe** et envoyez son lien à votre groupe (voir [Équipes](/fr/teams/)).
-4. **Préparez une liste avec votre équipe** - la liste d'une équipe est pour tous ses membres. Ajoutez-y vos chants : ils sont partagés avec l'équipe en les ajoutant (voir [Listes](/fr/sets/)).
+4. **Préparez un déroulé avec votre équipe** - le déroulé d'une équipe est pour tous ses membres. Ajoutez-y vos chants : ils sont partagés avec l'équipe en les ajoutant (voir [Listes](/fr/sets/)).
 
-La page de chaque équipe dit ce que vous pouvez y faire : **membre**, vous ouvrez les chants, recueils et listes de l'équipe et les jouez ; **administrateur**, vous les modifiez, invitez des personnes et gérez l'équipe. **Ranger** (**×**) masque Pour commencer sur cet appareil.
+La page de chaque équipe dit ce que vous pouvez y faire : **membre**, vous ouvrez les chants, recueils et déroulés de l'équipe et les jouez ; **administrateur**, vous les modifiez, invitez des personnes et gérez l'équipe. **Ranger** (**×**) masque Pour commencer sur cet appareil.
 
 ## Se connecter
 
@@ -38,7 +38,7 @@ Vous vous connectez sur Oneverse, puis revenez dans l'application ouverte. Une f
 
 ## Votre propre Songverse
 
-Sur un serveur sans organisations, Songverse est à tout le monde. Avec des organisations, il est à vous quand vous êtes dans une équipe qui l'utilise, quand vous êtes l'administrateur du serveur, ou quand vous activez le vôtre : vos chants et grilles, et les recueils de votre organisation à lire. Sans lui, Songverse affiche **Songverse n'est pas encore à vous** avec **Activer mon Songverse** ; l'app Oneverse et Plan sont à vous dans tous les cas, tout comme le déroulé d'une liste - pour chercher les chants que vous pouvez lire et demander ceux que vous ne trouvez pas (voir [Demander un chant](/fr/sets/#demander-un-chant)).
+Sur un serveur sans organisations, Songverse est à tout le monde. Avec des organisations, il est à vous quand vous êtes dans une équipe qui l'utilise, quand vous êtes l'administrateur du serveur, ou quand vous activez le vôtre : vos chants et grilles, et les recueils de votre organisation à lire. Sans lui, Songverse affiche **Songverse n'est pas encore à vous** avec **Activer mon Songverse** ; l'app Oneverse et Plan sont à vous dans tous les cas, tout comme le déroulé d'un déroulé - pour chercher les chants que vous pouvez lire et demander ceux que vous ne trouvez pas (voir [Demander un chant](/fr/sets/#demander-un-chant)).
 
 **Mon Songverse**, dans **Paramètres** > **Compte** de chaque application, dit comment vous l'avez et active ou désactive le vôtre. Désactivé, vos chants restent : vous les rouvrez en le réactivant, ou via une équipe qui utilise Songverse. Tous ceux qui avaient déjà leurs propres chants, ou n'étaient dans aucune équipe, l'ont activé.
 
@@ -65,42 +65,43 @@ Oneverse, c'est ce qui est à vous - vos dates, vos réponses, vos équipes et v
 
 ## Changer d'application
 
-Chaque application a en haut le même bouton **Changer d'application** : dans Songverse, c'est le logo de Songverse en haut de la barre latérale, avec une petite flèche dans son coin. Il ouvre la liste de l'accueil d'Oneverse, d'Oneverse Plan, de Songverse et de la console de Screen : les applications que vous avez sur l'accueil (ci-dessus), celle où vous êtes marquée. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; une liste de chants entre Songverse et Screen (sa console pour cette liste). Sinon, elle s'ouvre sur son accueil. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
+Chaque application a en haut le même bouton **Changer d'application** : dans Songverse, c'est le logo de Songverse en haut de la barre latérale, avec une petite flèche dans son coin. Il ouvre la liste de l'accueil d'Oneverse, d'Oneverse Plan, de Songverse et de la console de Screen : les applications que vous avez sur l'accueil (ci-dessus), celle où vous êtes marquée. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; un déroulé entre Songverse et Screen (sa console pour ce déroulé). Sinon, elle s'ouvre sur son accueil. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
 
 ## Se repérer
 
-La barre latérale à gauche est la même sur chaque page. Sur son bord gauche, une colonne nomme chaque partie de Songverse :
+La barre latérale à gauche est la même sur chaque page. Sur son bord gauche, une colonne nomme les groupes de Songverse :
 
-- **Bibliothèque** - tous les chants que vous pouvez voir : les vôtres, ceux de vos équipes et ceux du catalogue global. Voir [La bibliothèque](/fr/library/).
-- **Listes de chants** - vos listes. Voir [Listes de chants](/fr/sets/).
-- **Recueils** - des collections de chants, numérotées ou non. Voir [Recueils](/fr/songbooks/).
-- **Équipes** - les groupes dont vous faites partie. Voir [Équipes](/fr/teams/).
-- **Personnes** - les personnes avec qui vous partagez des chants. Voir [Personnes](/fr/people/).
-- **Mon calendrier**, et **Organisations** sur un serveur qui en a.
-- Les outils : le **Métronome** (voir [Métronome](/fr/metronome/)), l'**Accordeur** (voir [Accordeur](/fr/tuner/)), la **Bible** quand votre équipe l'a (voir [Bible](/fr/bible/)), les **Écrans** et la vue **Opérateur** (voir [Écrans](/fr/screens/)).
-- En bas : **Aide** - ces pages, ouvertes sur celle de l'endroit où vous êtes - puis, pour les relecteurs et les administrateurs, **Relecture** et **Administration** (voir [Administration](/fr/admin/)), et votre photo.
+- **Bibliothèque** - tous les chants que vous pouvez voir : les vôtres, ceux de vos équipes et ceux du catalogue global (voir [La bibliothèque](/fr/library/)), et dans son panneau les **Recueils**, des collections de chants, numérotées ou non (voir [Recueils](/fr/songbooks/)).
+- **Déroulés** - vos déroulés. Voir [Déroulés](/fr/sets/).
+- **Mon calendrier** - les dates de toutes vos équipes.
+- **Communauté** - vos **Équipes**, les groupes dont vous faites partie (voir [Équipes](/fr/teams/)), les **Organisations** sur un serveur qui en a, et les **Personnes** avec qui vous partagez des chants (voir [Personnes](/fr/people/)).
+- **Outils** - le **Métronome** (voir [Métronome](/fr/metronome/)), l'**Accordeur** (voir [Accordeur](/fr/tuner/)) et la **Bible** quand votre équipe l'a (voir [Bible](/fr/bible/)).
+- **Écrans** - vos écrans, et la vue **Opérateur** (voir [Écrans](/fr/screens/)).
+- En bas, pour les administrateurs, **Administration**, avec la **Relecture** dedans (les relecteurs qui ne sont pas administrateurs ont **Relecture** à la place ; voir [Administration](/fr/admin/)), puis votre photo.
 
-À côté de la colonne, un panneau liste ce que contient la section où vous êtes, avec une case **Filtrer…** en haut quand une liste peut être longue. Celui de la **Bibliothèque** liste son accueil (**Aperçu**), **Chants**, **Favoris**, **Artistes**, **Progressions**, vos listes intelligentes, **Demandes** et la **Corbeille** ; celui des **Listes de chants**, votre **Sélection rapide** et vos prochaines listes, avec **Toutes les listes** en bas pour les passées et les archives ; ceux des **Recueils**, des **Équipes** et des **Personnes**, les vôtres. Un nombre à droite d'une ligne dit combien elle en contient : les chants que vous voyez à côté de **Chants**, vos chants étoilés à côté de **Favoris**, les artistes à côté d'**Artistes**, les chants dans la **Corbeille**, les demandes qui vous attendent à côté de **Demandes**. Une liste vide n'a pas de nombre. Chaque liste de chants dit à qui elle est et combien de chants elle contient (seulement ses chants : pas ses textes, passages de la Bible ou diapositives).
+Ce dont vous vous servez le plus peut aussi aller dans la colonne : dans le panneau d'un groupe, l'épingle à côté des **Recueils**, des **Équipes**, des **Organisations**, des **Personnes**, du **Métronome**, de l'**Accordeur**, de la **Bible** ou de l'**Opérateur** le met dans la colonne, sous son groupe. Touchez de nouveau l'épingle pour l'enlever, ou faites un clic droit dessus dans la colonne (gardez le doigt dessus sur un écran tactile) et choisissez **Retirer de la colonne**. Les épingles sont gardées sur l'appareil : un ordinateur peut en porter plus qu'un téléphone.
 
-Le panneau va un niveau plus loin, jamais plus. Une liste de chants ou un recueil que vous ouvrez montre ses chants dans le panneau, sous son type (**Liste de chants**, **Recueil**) et son nom : passez d'un chant à l'autre, ou à la liste elle-même depuis son nom. Dans une liste de chants, ils sont dans l'ordre, avec la version et la tonalité de chacun ; dans un recueil, par numéro (tapez un numéro dans **Filtrer…** pour le trouver), et un chant ouvert depuis le recueil garde la liste du recueil à côté. Un chant ouvert depuis vos **Favoris** a vos favoris à côté ; depuis **Chants**, les chants tels que vous les aviez cherchés, filtrés et triés ; depuis une [liste intelligente](/fr/library/), cette liste, son nom en haut vous y ramenant. Ce que vous consultez y est marqué : le suivant est à un clic. Le bouton du haut, **‹ Listes de chants** ou **‹ Bibliothèque**, ramène le panneau aux listes de la section, sans quitter la page.
+À côté de la colonne, un panneau liste ce que contient la section où vous êtes, avec une case **Filtrer…** en haut quand une liste peut être longue. Celui de la **Bibliothèque** liste son accueil (**Aperçu**), **Chants**, **Favoris**, **Artistes**, **Progressions**, vos listes intelligentes, **Demandes** et la **Corbeille** ; celui des **Déroulés**, votre **Sélection rapide** et vos prochains déroulés, avec **Tous les déroulés** en bas pour les passés et les archives ; ceux des **Recueils**, des **Équipes** et des **Personnes**, les vôtres. Un nombre à droite d'une ligne dit combien elle en contient : les chants que vous voyez à côté de **Chants**, vos chants étoilés à côté de **Favoris**, les artistes à côté d'**Artistes**, les chants dans la **Corbeille**, les demandes qui vous attendent à côté de **Demandes**. Une liste vide n'a pas de nombre. Chaque déroulé dit à qui il est et combien de chants il contient (seulement ses chants : pas ses textes, passages de la Bible ou diapositives).
 
-![La page d'une liste de chants : la colonne à gauche, et le panneau qui liste ses chants](../../../assets/screenshots/fr/set.jpg)
+Le panneau va un niveau plus loin, jamais plus. Un déroulé ou un recueil que vous ouvrez montre ses chants dans le panneau, sous son type (**Déroulé**, **Recueil**) et son nom : passez d'un chant à l'autre, ou au déroulé ou au recueil lui-même depuis son nom. Dans un déroulé, ils sont dans l'ordre, avec la version et la tonalité de chacun ; dans un recueil, par numéro (tapez un numéro dans **Filtrer…** pour le trouver), et un chant ouvert depuis le recueil garde la liste du recueil à côté. Un chant ouvert depuis vos **Favoris** a vos favoris à côté ; depuis **Chants**, les chants tels que vous les aviez cherchés, filtrés et triés ; depuis une [liste intelligente](/fr/library/), cette liste, son nom en haut vous y ramenant. Ce que vous consultez y est marqué : le suivant est à un clic. Le bouton du haut, **‹ Déroulés** ou **‹ Bibliothèque**, ramène le panneau aux listes de la section, sans quitter la page ; les **Recueils**, les **Équipes** et les **Personnes** en ont un vers leur groupe (**‹ Bibliothèque**, **‹ Communauté**), sauf s'ils sont épinglés.
 
-Le bouton en haut à gauche, le bord de la barre latérale ou **Ctrl B** (**⌘ B** sur Mac) cachent le panneau et laissent la colonne. Un clic sur une section de la colonne le rouvre, et Songverse retient s'il est ouvert. La colonne ne défile jamais : quand tous ses noms ne tiennent pas dans la hauteur de l'écran, elle ne montre que ses icônes, plus serrées ; pointez-en une, ou gardez le doigt dessus sur un écran tactile, pour voir son nom. Votre photo reste en bas.
+![La page d'un déroulé : la colonne à gauche, et le panneau qui liste ses chants](../../../assets/screenshots/fr/set.jpg)
 
-Sur téléphone, la barre latérale s'ouvre par-dessus la page depuis le bouton en haut à gauche : la colonne à gauche, le panneau à côté, ouvert sur ce où vous êtes - sur un chant, la liste d'où vous l'avez ouvert. Toucher une section de la colonne change le panneau sans quitter la page ; toucher quelque chose dans le panneau l'ouvre et ferme la barre latérale. Sur un téléphone très étroit, la colonne ne montre que ses icônes.
+Le bouton en haut à gauche, le bord de la barre latérale ou **Ctrl B** (**⌘ B** sur Mac) cachent le panneau et laissent la colonne. Un clic sur un groupe de la colonne le rouvre, et Songverse retient s'il est ouvert. Avec une souris ou un pavé tactile, laisser le pointeur un instant sur un élément de la colonne montre son panneau - par-dessus la page quand le panneau est caché, à la place de celui ouvert sinon - jusqu'à ce que le pointeur quitte la barre latérale. La colonne ne défile jamais : quand tous ses noms ne tiennent pas dans la hauteur de l'écran, elle ne montre que ses icônes, plus serrées ; pointez-en une, ou gardez le doigt dessus sur un écran tactile, pour voir son nom. Votre photo reste en bas.
 
-Votre photo, en bas de la colonne, ouvre un menu avec le **Tableau de bord** (vos chants et vos équipes), les **Paramètres** (voir [Votre compte](/fr/account/)) et **Se déconnecter**.
+Sur téléphone, la barre latérale s'ouvre par-dessus la page depuis le bouton en haut à gauche : la colonne à gauche, le panneau à côté, ouvert sur ce où vous êtes - sur un chant, la liste d'où vous l'avez ouvert. Toucher un groupe de la colonne change le panneau sans quitter la page ; toucher quelque chose dans le panneau l'ouvre et ferme la barre latérale. Sur un téléphone très étroit, la colonne ne montre que ses icônes.
+
+Votre photo, en bas de la colonne, ouvre un menu avec le **Tableau de bord** (vos chants et vos équipes), les **Paramètres** (voir [Votre compte](/fr/account/)), l'**Aide** - ces pages, ouvertes sur celle de l'endroit où vous êtes - et **Se déconnecter**.
 
 ![Le tableau de bord, avec vos chants et vos équipes](../../../assets/screenshots/fr/dashboard.jpg)
 
 ## Rechercher
 
-Le champ de recherche en haut de chaque page - une loupe sur un téléphone - trouve tout : **Chants** (par titre, sous-titre, version, artiste ou numéro CCLI), **Listes de chants**, **Recueils** et **Équipes**, regroupés par type, sans tenir compte des majuscules, des accents ni de la ponctuation (« elevation » trouve « Élévation », « eternel fais moi » trouve « Éternel ! Fais-moi connaître tes voies »), et à partir de quatre lettres un mot mal orthographié aussi (« eternel fai moi conaitre » le trouve aussi ; en ligne seulement). **Ctrl K** (**⌘ K** sur un Mac) l'ouvre de n'importe où. Les flèches parcourent les résultats, **Entrée** en ouvre un et **Échap** ferme la recherche. Vide, il affiche les listes à venir.
+Le champ de recherche en haut de chaque page - une loupe sur un téléphone - trouve tout : **Chants** (par titre, sous-titre, version, artiste ou numéro CCLI), **Déroulés**, **Recueils** et **Équipes**, regroupés par type, sans tenir compte des majuscules, des accents ni de la ponctuation (« elevation » trouve « Élévation », « eternel fais moi » trouve « Éternel ! Fais-moi connaître tes voies »), et à partir de quatre lettres un mot mal orthographié aussi (« eternel fai moi conaitre » le trouve aussi ; en ligne seulement). **Ctrl K** (**⌘ K** sur un Mac) l'ouvre de n'importe où. Les flèches parcourent les résultats, **Entrée** en ouvre un et **Échap** ferme la recherche. Vide, il affiche les déroulés à venir.
 
 Un numéro de recueil trouve son entrée : tapez l'abréviation du recueil ou une partie de son nom et le numéro - **HY 42**, **HY42**, **Cantiques 42** - ou seulement **42** pour ce numéro dans tous les recueils. Les entrées viennent en premier, sous **Dans les recueils** ; **Entrée** ouvre la première. À partir de deux chiffres, deux autres groupes suivent : **Numéros commençant par 58** (580, 581… 589, puis 5800…) et **Numéros contenant 58** (158, 258… 1580…), chacun dans l'ordre des numéros ; avec un recueil (**JEM 58**), ils restent dans ce recueil. Un numéro avec des lettres (12a, A-17) compte par ses chiffres. **Afficher plus** en dessous montre la suite. Les chants trouvés par leur titre indiquent à droite les recueils où ils se trouvent (**JEM 58 · HY 12**, abréviations d'abord, et **+2** s'il y en a davantage). C'est pareil hors ligne, dans les recueils gardés sur l'appareil.
 
-![Une recherche parmi les chants, listes, recueils et équipes](../../../assets/screenshots/fr/search.jpg)
+![Une recherche parmi les chants, déroulés, recueils et équipes](../../../assets/screenshots/fr/search.jpg)
 
 ### Dans les paroles
 
@@ -110,9 +111,9 @@ Quand vous vous souvenez des paroles mais pas du titre - « celui qui dit *mes c
 
 Le sélecteur en haut à droite de chaque page change le mode de Songverse. Chaque mode a son propre aspect, pour que vous sachiez toujours où vous en êtes :
 
-- **Édition** - pour écrire les chants, préparer les versions et les listes. Des gris neutres.
+- **Édition** - pour écrire les chants, préparer les versions et les déroulés. Des gris neutres.
 - **Session** - pour apprendre et répéter, seul ou avec le groupe. Vert. Les pistes d'un chant s'y écoutent (voir [Pistes](/fr/library/#pistes)).
-- **Live** - sur scène. Toujours sombre, presque noir avec des accords bleus, et les chants d'une liste s'ouvrent en plein écran (voir [Jouer une liste en live](/fr/sets/#jouer-une-liste-en-live)).
+- **Live** - sur scène. Toujours sombre, presque noir avec des accords bleus, et les chants d'un déroulé s'ouvrent en plein écran (voir [Jouer un déroulé en live](/fr/sets/#jouer-un-déroulé-en-live)).
 
 Édition et Session suivent le réglage clair ou sombre de votre appareil. Le bouton lune dans le menu de votre compte (votre photo, en bas de la colonne de la barre latérale) les passe en sombre, le soleil les repasse en clair ; revenez au réglage de votre appareil et Songverse suit de nouveau l'appareil. Le mode Live n'a pas ce bouton : il est toujours sombre.
 
@@ -120,13 +121,13 @@ Songverse retient le mode sur chaque appareil : la tablette sur votre pupitre pe
 
 ## Hors ligne
 
-Songverse fonctionne aussi sans réseau : vos listes des deux semaines à venir, vos propres chants et ce que vous choisissez sont conservés sur l'appareil. Voir [Hors ligne](/fr/offline/).
+Songverse fonctionne aussi sans réseau : vos déroulés des deux semaines à venir, vos propres chants et ce que vous choisissez sont conservés sur l'appareil. Voir [Hors ligne](/fr/offline/).
 
 ## Raccourcis sur l'écran d'accueil
 
 Installé comme une app - sur Android, **Ajouter à l'écran d'accueil** ou **Installer l'application** dans Chrome ; sur un ordinateur, le bouton d'installation de Chrome ou d'Edge dans la barre d'adresse - l'icône de Songverse a des raccourcis : appuyez longuement dessus sur Android, ou faites un clic droit dans le Dock, la barre des tâches ou le menu Démarrer.
 
-- **Liste en cours** - la liste d'aujourd'hui, ou la prochaine qui a une date (parmi celles de votre barre latérale). S'il n'y en a pas, il ouvre **Listes de chants**.
+- **Déroulé en cours** - le déroulé d'aujourd'hui, ou le prochain qui a une date (parmi ceux de votre barre latérale). S'il n'y en a pas, il ouvre **Déroulés**.
 - **Bibliothèque**, **Métronome** et **Accordeur** - directement leurs pages.
 
 Les raccourcis sont dans la langue de Songverse au moment de l'installation.
@@ -137,7 +138,7 @@ Sur un iPhone ou un iPad, un appui long sur l'icône de Songverse n'affiche que 
 
 Installé comme une app, Songverse fonctionne aussi avec le reste de votre appareil :
 
-- **Partager…** - sur un chant (son menu **Plus**, en Session), à côté du lien de partage d'une liste et des liens d'invitation d'une équipe : le menu de partage de l'appareil (Messages, WhatsApp, Mail…). Là où le navigateur n'en a pas, **Copier le lien** reste là comme avant.
+- **Partager…** - sur un chant (son menu **Plus**, en Session), à côté du lien de partage d'un déroulé et des liens d'invitation d'une équipe : le menu de partage de l'appareil (Messages, WhatsApp, Mail…). Là où le navigateur n'en a pas, **Copier le lien** reste là comme avant.
 - **Partager vers Songverse** - sur Android, Songverse est dans le menu **Partager** des autres apps : un fichier ChordPro ou texte, une grille en PDF, une image ou un enregistrement ouvre **Importer**. Une grille, un PDF ou la photo d'une grille devient un **Nouveau chant à partir de ceci** ; tout fichier va sur un chant avec **Ajouter à un chant…** ; un lien Songverse ouvre sa page.
 - **Ouvrir avec Songverse** - sur un ordinateur (Chrome ou Edge), ouvrez un fichier ChordPro (`.cho`, `.chordpro`, `.chopro`, `.pro`), un fichier OnSong, un `.lrc` ou un PDF avec Songverse : il s'ouvre dans **Importer** de la même façon.
 - **La pastille de l'icône** - le nombre de [notifications](/fr/account/#notifications) non lues s'affiche sur l'icône de Songverse, et disparaît une fois lues.

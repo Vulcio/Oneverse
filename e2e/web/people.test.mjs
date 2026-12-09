@@ -3,7 +3,7 @@
 // can do; a file for the people it's shared with (#79); taking it out of
 // their library.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, stamp, stepper, user, showStatusColumn } from "../lib/harness.mjs";
+import { WEB, api, finish, sidebarGo, signIn, stamp, stepper, user, showStatusColumn } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -24,7 +24,7 @@ const bobPage = await pageFor(bob);
 await step("Alice asks Bob, by email, from People in the sidebar", async () => {
   page = alicePage;
   await page.goto(`${WEB}/library`);
-  await page.getByRole("link", { name: "People", exact: true }).click();
+  await sidebarGo(page, "People");
   await page.waitForURL(`${WEB}/people`);
   await page.getByLabel("Their email address").fill(bob.email);
   await page.getByRole("button", { name: "Ask" }).click();

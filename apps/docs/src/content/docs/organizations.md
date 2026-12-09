@@ -7,7 +7,7 @@ An organisation is the church, club or school your teams are part of: the music 
 
 ## Where to find them
 
-**Organisations**, in the sidebar, lists the ones you're in - with how many teams and members each has, and whether you're one of its **Admin**s. Depending on the server:
+**Organisations**, in **Community** on the sidebar's rail, lists the ones you're in - with how many teams and members each has, and whether you're one of its **Admin**s. Depending on the server:
 
 - **One organisation**: everyone who signs in is in it. You can't leave it.
 - **Several**: you're in the ones you were invited to, or whose teams you're in. If the server lets you, **Create an organisation** (a **Name** and an optional **Description**, then **Create**) makes one, run by you.

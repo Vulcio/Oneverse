@@ -32,7 +32,7 @@ Les passages que vous avez changés sont marqués **Modifié dans cette version*
 
 ### La version habituelle de l'équipe
 
-Un administrateur peut faire d'une version de l'équipe **la version habituelle** de l'équipe pour un chant. Quand ce chant est ajouté à l'une des listes de l'équipe, c'est cette version qui est jouée.
+Un administrateur peut faire d'une version de l'équipe **la version habituelle** de l'équipe pour un chant. Quand ce chant est ajouté à l'un des déroulés de l'équipe, c'est cette version qui est jouée.
 
 ### Quand le chant change
 
@@ -42,7 +42,7 @@ Une version créée quand votre propre copie d'un chant a été intégrée au ch
 
 ## Votre propre affichage d'une grille
 
-Quand vous ouvrez un chant dans une liste, la barre **Mon affichage** change la grille **pour vous seul** :
+Quand vous ouvrez un chant dans un déroulé, la barre **Mon affichage** change la grille **pour vous seul** :
 
 - **Masquer des accords** - puis touchez un accord pour le masquer (un accord trop rapide pour vous, par exemple). **Afficher les accords masqués** les fait revenir.
 - **Accords simplifiés** - Gmaj7 s'affiche G, Bm7b5 Bdim.
@@ -60,13 +60,13 @@ Avec **Couleurs des accords** sur **Selon le type d'accord**, chaque accord de l
 
 ## Diagrammes d'accords
 
-Choisissez **Guitare**, **Ukulélé** ou **Piano** sous **Diagrammes d'accords** dans [Affichage des grilles](/fr/account/#affichage-des-grilles) (ou **Instrument** dans le panneau [Affichage](/fr/display/), pour un mode), et les grilles que vous lisez - en Session, dans les chants d'une liste, en Live et hors ligne - montrent comment jouer leurs accords. Ils sont désactivés tant que vous ne les choisissez pas ; rien ne cache jamais les paroles, et la grille elle-même ne bouge pas.
+Choisissez **Guitare**, **Ukulélé** ou **Piano** sous **Diagrammes d'accords** dans [Affichage des grilles](/fr/account/#affichage-des-grilles) (ou **Instrument** dans le panneau [Affichage](/fr/display/), pour un mode), et les grilles que vous lisez - en Session, dans les chants d'un déroulé, en Live et hors ligne - montrent comment jouer leurs accords. Ils sont désactivés tant que vous ne les choisissez pas ; rien ne cache jamais les paroles, et la grille elle-même ne bouge pas.
 
 - En haut de la grille, les accords du chant en petits diagrammes, chacun une fois, dans l'ordre où ils viennent. Touchez-en un pour l'entendre gratté (vers le bas, puis vers le haut au toucher suivant). La flèche à côté de **Accords à la guitare** les replie en une seule ligne de noms, retenue sur l'appareil.
 - Touchez un accord de la grille pour voir son diagramme, plus grand, avec les doigts à utiliser. **‹ ›** passent aux autres façons de le jouer ; touchez le diagramme pour l'entendre. Dessous, toutes les formes à la fois, en petit : touchez-en une pour l'entendre et la garder pour ce chant, à deux touches de la grille. **Utiliser cette forme pour ce chant** garde celle affichée pour cet accord dans ce chant, pour vous seul, sur tous vos appareils : le bandeau et la fiche la montrent d'abord. **Revenir à l'habituelle** l'annule. Les autres chants gardent la forme habituelle.
 - Un diagramme montre les cordes de haut en bas et les cases en travers : × est une corde qu'on ne joue pas, ○ une corde à vide, chaque point un doigt (son numéro dans le grand diagramme), et une barre un doigt posé sur plusieurs cordes. Près du sillet, celui-ci est dessiné épais ; plus haut sur le manche, le nombre à gauche est la case où il commence.
 - Avec un capo, les diagrammes de guitare sont les formes que vous jouez capo posé (**capo 2, formes à jouer**), quel que soit votre réglage **Avec un capo** sur la grille. Les diagrammes de ukulélé sont les accords tels qu'ils sonnent.
-- Ils suivent tout le reste : la tonalité de la liste, une transposition de dernière minute en Live, un changement de tonalité, **Accords simplifiés** et **Sans basses**. Chaque accord que Songverse sait lire a un diagramme, calculé sur l'appareil : ils marchent aussi hors ligne.
+- Ils suivent tout le reste : la tonalité du déroulé, une transposition de dernière minute en Live, un changement de tonalité, **Accords simplifiés** et **Sans basses**. Chaque accord que Songverse sait lire a un diagramme, calculé sur l'appareil : ils marchent aussi hors ligne.
 
 Sous **Diagrammes d'accords** dans [Affichage des grilles](/fr/account/#affichage-des-grilles), une fois un instrument choisi : son **accordage** (guitare : standard, Drop D, Double drop D, Drop C, DADGAD, Open G, Open D, Open E, Open C, un demi-ton ou un ton plus bas ; ukulélé : sol aigu, sol grave, baryton), ou **Votre propre accordage…** : tapez ses cordes à vide depuis la plus grave, comme vous les écririez (`C G D G B D`), et les formes sont calculées pour ses cordes. Une version peut fixer son propre accordage (voir [Le modifier](/fr/versions/#le-modifier)) ; le bandeau l'indique alors, avec **Accorder** pour ouvrir l'accordeur réglé dessus. À côté, **Diagrammes pour gaucher**, dessinés en miroir, la corde la plus grave à droite.
 
@@ -78,6 +78,6 @@ Avec **Piano**, chaque accord est un petit clavier : les touches de la main droi
 - **Mains** - **Les deux mains (la basse à gauche)**, ou **Main droite seule** - quand un bassiste joue la basse.
 - **Noms des notes sur les touches** - **Dans le grand diagramme seulement**, **Partout** ou **Jamais**.
 
-En mode **Masquer des accords** d'une liste, toucher un accord le masque toujours.
+En mode **Masquer des accords** d'un déroulé, toucher un accord le masque toujours.
 
 ![Les diagrammes d'accords d'un chant en Session, la fiche d'un accord ouverte](../../../assets/screenshots/fr/chord-diagrams.jpg)

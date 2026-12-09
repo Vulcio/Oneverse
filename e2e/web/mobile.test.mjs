@@ -79,7 +79,7 @@ await step("phone: the menu holds the rail and a panel; a section on the rail sw
   await page.goto(`${WEB}/dashboard`);
   await page.waitForLoadState("networkidle");
   await openSidebar();
-  await rail().getByText("Songbooks", { exact: true }).waitFor();
+  await rail().getByText("Community", { exact: true }).waitFor();
   await railButton("Library").click();
   await sheet().getByTestId("library-sections").waitFor();
   await railButton("Sets").click();
@@ -96,17 +96,20 @@ await step("phone: following a link in the panel closes the menu", async () => {
   await expectClosed();
 });
 
-await step("phone: a team link in the Teams panel closes it too", async () => {
+await step("phone: a team link in the Teams panel (in Community) closes it too", async () => {
   await openSidebar();
-  await railButton("Teams").click();
+  await railButton("Community").click();
+  // Teams' own panel, the menu still open (issue #672).
+  await sheet().getByTestId("panel-teams").click();
   await sheet().getByTestId("sidebar-panel").getByRole("link", { name: team.name }).click();
   await page.waitForURL(`**/teams/${team.id}`);
   await expectClosed();
 });
 
-await step("phone: a tool on the rail closes it", async () => {
+await step("phone: a tool in the Tools panel closes it", async () => {
   await openSidebar();
-  await rail().getByRole("link", { name: "Tuner", exact: true }).click();
+  await railButton("Tools").click();
+  await sheet().getByTestId("panel-tuner").click();
   await page.waitForURL("**/tuner");
   await expectClosed();
 });
@@ -159,7 +162,7 @@ await step("a very narrow phone: the rail's icons alone, named when held", async
   await page.setViewportSize({ width: 340, height: 780 });
   await openSidebar();
   await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-rail"]').getBoundingClientRect().width <= 48);
-  if ((await rail().getByText("Songbooks", { exact: true }).boundingBox()).width > 2) throw new Error("names at 340px");
+  if ((await rail().getByText("Community", { exact: true }).boundingBox()).width > 2) throw new Error("names at 340px");
   await page.keyboard.press("Escape");
   await expectClosed();
   await page.setViewportSize({ width: 360, height: 780 });

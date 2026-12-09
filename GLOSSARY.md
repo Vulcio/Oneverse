@@ -42,6 +42,12 @@ _Avoid_: the player, songverse-player, Songverse Player
 The server that splits recordings into stems and analyses them (tempo, beats, key, sections, chords); a separate project other clients can use.
 _Avoid_: Demucs server, stem server
 
+**Rail**:
+The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672).
+
+**Community**:
+The rail's group holding Teams, Organisations and People ("Communauté" in French).
+
 ## People and groups
 
 **Account**:
@@ -133,7 +139,7 @@ Stems recorded or uploaded together for one song, played in the stem player.
 ## Sets and events
 
 **Set**:
-An ordered list of items prepared for one occasion, owned by a person or a team.
+An ordered list of items prepared for one occasion, owned by a person or a team. In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order
 
 **Set item**:

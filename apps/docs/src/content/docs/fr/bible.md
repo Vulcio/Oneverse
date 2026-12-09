@@ -1,9 +1,9 @@
 ---
 title: Bible
-description: Lisez un passage de la Bible depuis la barre latérale de votre équipe, dans n'importe quelle version et langue, et ajoutez-le à une liste.
+description: Lisez un passage de la Bible depuis la barre latérale de votre équipe, dans n'importe quelle version et langue, et ajoutez-le à un déroulé.
 ---
 
-**Bible**, dans la colonne de la barre latérale, ouvre une Bible pour lire un passage et l'ajouter à une liste. Elle y est dès qu'une de vos équipes l'active, ou l'organisation dont cette équipe fait partie (voir [L'activer](#lactiver)).
+**Bible**, dans **Outils** dans la colonne de la barre latérale, ouvre une Bible pour lire un passage et l'ajouter à un déroulé. Elle y est dès qu'une de vos équipes l'active, ou l'organisation dont cette équipe fait partie (voir [L'activer](#lactiver)).
 
 ## Choisir un passage
 
@@ -19,7 +19,7 @@ Les livres sont nommés comme la version les nomme, dans sa langue : « Juan » 
 
 Sous le choix du passage, **Rechercher** trouve des versets dans une version YouVersion : tapez des mots (« aimez vos ennemis »), un thème (« paix ») ou une référence, puis **Rechercher**.
 
-- **Versets** : les versets trouvés, en références. Touchez-en un pour le lire plus bas et l'ajouter à une liste. **Plus de versets** en montre d'autres.
+- **Versets** : les versets trouvés, en références. Touchez-en un pour le lire plus bas et l'ajouter à un déroulé. **Plus de versets** en montre d'autres.
 - **Thèmes proches** : des thèmes voisins de votre recherche, avec des thèmes plus précis à côté. Touchez-en un pour le rechercher.
 - **Vouliez-vous dire** : d'autres orthographes, à rechercher à la place. Quand YouVersion a corrigé une faute probable, les résultats disent pour quoi ils sont (« Résultats pour love. »).
 - Ce que YouVersion a compris de votre recherche est indiqué à côté : des mots des versets, un thème ou une référence. Une référence a son propre bouton **Lire**.
@@ -28,11 +28,11 @@ La recherche fonctionne dans les versions de YouVersion seulement, pas dans les 
 
 Le passage s'affiche avec la mention de copyright de sa version. Un passage YouVersion a aussi un lien pour le lire sur YouVersion.
 
-## L'ajouter à une liste
+## L'ajouter à un déroulé
 
-Un passage peut aller dans une liste, d'une Bible importée sur le serveur ou de YouVersion. Sous le passage, **Ajouter à une liste** propose les listes à venir que vous pouvez modifier : choisissez-en une, puis son **Modèle d'écran**, et **Ajouter à la liste**. La liste garde la référence, jamais une copie du texte, et l'affiche comme un passage ajouté depuis la page de la liste (voir [Listes](/fr/sets/)). Un passage YouVersion est lu sur YouVersion, sur les écrans aussi, et gardé seulement aussi longtemps que YouVersion l'autorise (voir [Administration](/fr/admin/#bibles)).
+Un passage peut aller dans un déroulé, d'une Bible importée sur le serveur ou de YouVersion. Sous le passage, **Ajouter à un déroulé** propose les déroulés à venir que vous pouvez modifier : choisissez-en une, puis son **Modèle d'écran**, et **Ajouter au déroulé**. Le déroulé garde la référence, jamais une copie du texte, et l'affiche comme un passage ajouté depuis la page du déroulé (voir [Listes](/fr/sets/)). Un passage YouVersion est lu sur YouVersion, sur les écrans aussi, et gardé seulement aussi longtemps que YouVersion l'autorise (voir [Administration](/fr/admin/#bibles)).
 
-**Modèle d'écran** est le modèle avec lequel les [écrans](/fr/screens/) affichent le passage pendant qu'il est présenté ; le reste de la liste garde celui de l'écran. Ceux **Pour les Écritures** viennent d'abord - le modèle intégré **Écriture** et les modèles étiquetés **Écriture** - puis les **Autres modèles**, chacun avec le nombre de versets qu'il met par diapositive ; comment un modèle découpe un passage en diapositives et affiche ses numéros de versets se règle dans son éditeur (voir [Modèles](/fr/screens/#modèles)). **Le modèle de l'écran** l'affiche avec le **Modèle des passages bibliques** de l'écran (ou son modèle des chants), un verset par diapositive. Le dernier choisi est gardé sur cet appareil.
+**Modèle d'écran** est le modèle avec lequel les [écrans](/fr/screens/) affichent le passage pendant qu'il est présenté ; le reste du déroulé garde celui de l'écran. Ceux **Pour les Écritures** viennent d'abord - le modèle intégré **Écriture** et les modèles étiquetés **Écriture** - puis les **Autres modèles**, chacun avec le nombre de versets qu'il met par diapositive ; comment un modèle découpe un passage en diapositives et affiche ses numéros de versets se règle dans son éditeur (voir [Modèles](/fr/screens/#modèles)). **Le modèle de l'écran** l'affiche avec le **Modèle des passages bibliques** de l'écran (ou son modèle des chants), un verset par diapositive. Le dernier choisi est gardé sur cet appareil.
 
 ## L'activer
 

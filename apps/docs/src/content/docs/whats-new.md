@@ -9,6 +9,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Finding your way
 
+- The rail keeps its names by grouping: **Library** (Songbooks in its panel), **Sets**, **My calendar**, **Community** (Teams, Organisations, People), **Tools** (Metronome, Tuner, Bible), **Screens** (the Operator) and **Admin** (Review). Pin what you use most beside its group, from the group's panel; with a mouse, resting on a rail item shows its panel. **Help** is in your account menu (see [Finding your way around](/getting-started/#finding-your-way-around)).
 - One sidebar on every page: a rail naming every part of Songverse - the sections, My calendar, the tools, Help, Review and Admin - and beside it a panel listing what's in the section you're in, one level deep, with a back button that says where it goes. On a phone, the menu holds both; when its names don't fit, the rail shows its icons alone, and it never scrolls. The app switcher is now Songverse's logo, with a small arrow on its corner (see [Finding your way around](/getting-started/#finding-your-way-around)).
 
 ### Settings

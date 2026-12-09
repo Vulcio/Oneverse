@@ -6,7 +6,7 @@
 // the screens drawn as they are, in a grid or one at a time, a layer cleared on one of them; the console's Display
 // options on the device; the sidebar's Operator opening the next set's console.
 import { chromium } from "playwright";
-import { SCREEN, WEB, api, call, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { SCREEN, WEB, api, call, check, finish, sidebarGo, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
 
 let page;
@@ -600,7 +600,7 @@ try {
     const soon = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
     const upcoming = await api(leader, "POST", "/setlists", { name: `Upcoming ${stamp}`, eventDate: soon, teamId: team.id });
     await desk.goto(`${WEB}/sets`);
-    await desk.locator('[data-testid="nav-operator"]:visible, [data-testid="rail-operator"]:visible').first().click();
+    await sidebarGo(desk, "Operator");
     await desk.waitForURL(`${WEB}/sets/${upcoming.id}/operate`, { timeout: 15000 });
     await desk.getByTestId("operator").waitFor();
     await desk.goto(`${WEB}/sets/${set.id}/operate`);

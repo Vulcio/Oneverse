@@ -20,7 +20,7 @@ C'est le même compte que celui de Songverse, votre compte Oneverse : Oneverse P
 
 Plan, c'est là où l'on organise ; [Oneverse](/fr/getting-started/#laccueil-doneverse), c'est ce qui est à vous - vos dates un mois à la fois, vos réponses, vos équipes et votre compte.
 
-Une date qui a une liste la montre - une équipe qui ne fait que planifier en a aussi, pour les passages bibliques, diapositives et chants du catalogue que sa date projette : **Ouvrir la liste** ouvre son [déroulé](/fr/sets/#le-déroulé-dune-liste) dans l'app Oneverse, avec ou sans Songverse : ses chants, textes et passages, à ajouter et déplacer si vous la modifiez. **Préparer la liste**, sur une date qui n'en a pas encore, la crée et l'ouvre là-bas.
+Une date qui a un déroulé le montre - une équipe qui ne fait que planifier en a aussi, pour les passages bibliques, diapositives et chants du catalogue que sa date projette : **Ouvrir le déroulé** ouvre son [déroulé](/fr/sets/#le-déroulé-dans-oneverse) dans l'app Oneverse, avec ou sans Songverse : ses chants, textes et passages, à ajouter et déplacer si vous le modifiez. **Préparer le déroulé**, sur une date qui n'en a pas encore, le crée et l'ouvre là-bas.
 
 Un lien d'invitation à une organisation ou à une équipe, ouvert dans Oneverse Plan, vous y fait entrer.
 
@@ -38,4 +38,4 @@ Un lien d'invitation à une organisation ou à une équipe, ouvert dans Oneverse
 
 ## Notifications
 
-La cloche à côté de votre photo liste vos notifications, comme dans Songverse. **Paramètres** > **Notifications** choisit comment chaque type vous parvient, et les active pour l'appareil sur lequel vous êtes. Les notifications d'une équipe qui ne fait que planifier, ou d'un événement que vous accueillez, sont celles de Oneverse Plan : leurs e-mails ouvrent Oneverse Plan, et elles vont aux appareils activés dans Oneverse Plan (aux autres s'il n'y en a pas). Les autres sont celles de Songverse : appuyer sur l'une d'elles qui concerne un chant ou vos personnes l'ouvre dans Songverse, et une qui concerne une liste ouvre son déroulé dans l'app Oneverse. **Tout voir** ouvre la page **Notifications**.
+La cloche à côté de votre photo liste vos notifications, comme dans Songverse. **Paramètres** > **Notifications** choisit comment chaque type vous parvient, et les active pour l'appareil sur lequel vous êtes. Les notifications d'une équipe qui ne fait que planifier, ou d'un événement que vous accueillez, sont celles de Oneverse Plan : leurs e-mails ouvrent Oneverse Plan, et elles vont aux appareils activés dans Oneverse Plan (aux autres s'il n'y en a pas). Les autres sont celles de Songverse : appuyer sur l'une d'elles qui concerne un chant ou vos personnes l'ouvre dans Songverse, et une qui concerne un déroulé ouvre son déroulé dans l'app Oneverse. **Tout voir** ouvre la page **Notifications**.

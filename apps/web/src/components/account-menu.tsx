@@ -38,7 +38,7 @@ export function AccountMenuContent({ session, side, align }: { session: AppSessi
             <HardDrive />
             {t("nav.offlineStorage")}
           </DropdownMenuLinkItem>
-        <DropdownMenuLinkItem render={<a href={docsUrl(pathname, i18n.language, docsView(session))} target="_blank" rel="noopener" />}>
+        <DropdownMenuLinkItem render={<a href={docsUrl(pathname, i18n.language, docsView(session))} target="_blank" rel="noopener" data-testid="nav-docs" />}>
             <HelpCircle />
             {t("nav.help")}
           </DropdownMenuLinkItem>

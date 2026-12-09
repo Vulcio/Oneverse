@@ -6,7 +6,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { SP, WEB, finish, signIn, stepper, user } from "../lib/harness.mjs";
+import { SP, WEB, finish, sidebarGo, signIn, stepper, user } from "../lib/harness.mjs";
 
 /** A plucked-string-ish tone: a fundamental and a few harmonics, 16-bit mono. */
 function toneWav(file, hz, seconds = 4, rate = 48000) {
@@ -62,7 +62,7 @@ async function reading(test, timeout = 15000) {
 }
 
 await step("the Tuner page, from the sidebar: it waits for Start, saying the microphone is used only while it listens", async () => {
-  await page.getByRole("link", { name: "Tuner", exact: true }).first().click();
+  await sidebarGo(page, "Tuner");
   await page.waitForURL(`${WEB}/tuner`);
   await page.getByTestId("tuner-status").getByText("nothing leaves your device").waitFor();
   if ((await page.getByTestId("tuner-note").textContent()) !== "—") throw new Error("a note before listening");

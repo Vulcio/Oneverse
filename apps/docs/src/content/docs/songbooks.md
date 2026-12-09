@@ -3,7 +3,7 @@ title: Songbooks
 description: Collections of songs - simple or numbered like a printed hymnal - and published songbook catalogs.
 ---
 
-A **songbook** is a collection of songs. Yours are listed under **Songbooks** in the sidebar.
+A **songbook** is a collection of songs. Yours are listed under **Songbooks**, in the **Library**'s panel of the sidebar.
 
 ## Creating a songbook
 

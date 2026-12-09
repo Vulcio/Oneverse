@@ -53,7 +53,7 @@ Whether the server has organisations - a church, a club - grouping teams to plan
 
 - **None: Songverse on its own** - the default; nobody sees organisations;
 - **One: everyone who signs in is in it** - **Create the organisation** (a **Name**, and **Its admin's email (optional)** if it isn't you), once;
-- **Several, each kept apart** - global admins create them under **New organisation**; with **Anyone can create an organisation** ticked, anyone can, from **Organisations** in the sidebar.
+- **Several, each kept apart** - global admins create them under **New organisation**; with **Anyone can create an organisation** ticked, anyone can, from **Organisations** (in **Community** on the sidebar's rail).
 
 With **Anyone can create an organisation**, **Review each one first** (or `ORGANIZATIONS_REVIEWED`; on unless set) has people ask for one instead - its kind, city, a contact person and their email (see [Asking for one](/organizations/#asking-for-one)) - and global admins are told. **Requests** lists those waiting: what they told (its address, person responsible and phone number too), who asked - **Asked at sign-up** for someone who signed up with it, and whether their email is verified yet - and the organisations or other requests it looks like, with their note on why it isn't the same. **Approve** makes it, run by who asked; **Decline** tells them your reason, if you give one. One that looks like another is refused unless they explain, so the same church isn't made twice.
 

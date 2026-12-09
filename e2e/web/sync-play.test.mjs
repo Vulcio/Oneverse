@@ -9,7 +9,7 @@
 // reach the follower at once (issue #200). The suites can't hear it: they read the clicks the
 // engine scheduled (window.songverseMetronome).
 import { chromium } from "playwright";
-import { WEB, api, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { WEB, api, check, finish, sidebarGo, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -150,7 +150,7 @@ await step("the leader's changes to the set and the songs they played reach the 
 
 await step("a new tempo from the leader's Metronome page: the follower's changes with it, in time", async () => {
   page = leader;
-  await leader.getByRole("link", { name: "Metronome", exact: true }).first().click();
+  await sidebarGo(leader, "Metronome");
   await leader.waitForURL(`${WEB}/metronome`);
   const tempo = leader.getByTestId("metronome-tempo");
   await tempo.fill("100");

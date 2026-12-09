@@ -1,6 +1,6 @@
 ---
 title: Oneverse Slides
-description: Des présentations pour les écrans - faites là, ou importées d'un PowerPoint ou d'un PDF - affichées dans une liste comme un chant.
+description: Des présentations pour les écrans - faites là, ou importées d'un PowerPoint ou d'un PDF - affichées dans un déroulé comme un chant.
 ---
 
 Oneverse Slides est l'endroit où l'on fait des présentations pour les [écrans](/fr/screens/) : les annonces, les points d'une prédication, une boucle d'accueil. Une présentation va dans une [liste](/fr/sets/#présentations) comme un chant, et les écrans affichent ses diapositives telles qu'elles ont été faites, avec les widgets du modèle par-dessus. Un serveur l'a seulement si ses administrateurs l'ont déployée, et tant qu'elle est nouvelle, seuls ses administrateurs globaux la voient jusqu'à ce qu'ils l'ouvrent à tous dans [Admin > Fonctionnalités](/fr/admin/#fonctionnalités).
@@ -29,13 +29,13 @@ En haut :
 - ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche** ou une **Image**, au milieu, et choisi ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
 - sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées et, pour un PowerPoint, ce qui n'a pas été importé (graphiques, vidéos, une image illisible) ; fermez-la avec son **×**. Un fichier à la fois ;
-  et **Supprimer la présentation**, après confirmation : les listes qui l'affichent la perdent.
+  et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
 
 Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupliquer**, **Masquer sur les écrans** (une diapositive masquée reste dans la présentation, estompée, et les écrans la sautent ; **Afficher sur les écrans** la remet) et **Supprimer**.
 
 À droite, pour la diapositive choisie quand rien n'y est choisi :
 
-- **Nom** : comment la liste et l'opérateur l'appellent ; laissé vide, ses premiers mots.
+- **Nom** : comment le déroulé et l'opérateur l'appellent ; laissé vide, ses premiers mots.
 - **Fond** : sa couleur, et **Choisir une image** pour la remplir d'une image (**Retirer l'image** l'enlève).
 - **Notes** : pour l'intervenant et l'écran de scène ; jamais sur celui du public.
 
@@ -75,4 +75,4 @@ Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes
 
 ## Sur les écrans
 
-Mettez la présentation dans une liste avec **Ajouter une présentation** (voir [Listes](/fr/sets/#présentations)). En Live et dans la console de l'opérateur, ses diapositives sont celles de cet élément de la liste, chacune avec ses notes ; en présenter une l'affiche sur les écrans de la liste, telle qu'elle a été faite, en plein écran quel que soit le modèle de l'écran, ses widgets (une horloge, un logo) par-dessus. Les écrans gardent les images de la présentation pour quand la connexion tombe (voir [Hors ligne](/fr/offline/)).
+Mettez la présentation dans un déroulé avec **Ajouter une présentation** (voir [Listes](/fr/sets/#présentations)). En Live et dans la console de l'opérateur, ses diapositives sont celles de cet élément du déroulé, chacune avec ses notes ; en présenter une l'affiche sur les écrans du déroulé, telle qu'elle a été faite, en plein écran quel que soit le modèle de l'écran, ses widgets (une horloge, un logo) par-dessus. Les écrans gardent les images de la présentation pour quand la connexion tombe (voir [Hors ligne](/fr/offline/)).

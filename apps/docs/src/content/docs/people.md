@@ -3,7 +3,7 @@ title: People
 description: Connect with the people you play with, and share songs with them to view or to edit.
 ---
 
-**People**, in the sidebar, lists who you're connected to: the people you can share songs with. A team shares everything with everyone in it; People is for one song at a time, with one person - a guest musician, a friend from another church. Your people are shown by name and picture: their email address stays theirs, even when you asked them by it.
+**People**, in **Community** on the sidebar's rail, lists who you're connected to: the people you can share songs with. A team shares everything with everyone in it; People is for one song at a time, with one person - a guest musician, a friend from another church. Your people are shown by name and picture: their email address stays theirs, even when you asked them by it.
 
 ![People](../../assets/screenshots/en/people.jpg)
 

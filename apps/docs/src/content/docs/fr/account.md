@@ -12,7 +12,7 @@ Les liens vers les anciennes pages (les réglages du tableau de bord, **Paramèt
 
 ## Profil et photo
 
-- **Prénom** et **Nom** - la façon dont les autres vous voient : dans les équipes, dans les listes que vous partagez, sur les chants que vous proposez. La carte montre le nom que voient les autres.
+- **Prénom** et **Nom** - la façon dont les autres vous voient : dans les équipes, dans les déroulés que vous partagez, sur les chants que vous proposez. La carte montre le nom que voient les autres.
 - **Ajouter une photo** - dans n'importe quel format d'image courant. Vous la recadrez en carré ; elle est enregistrée en 512×512 au plus.
 
 ## Langue et apparence
@@ -53,10 +53,10 @@ Ajoutez-en une sur chaque appareil que vous utilisez. Vous pouvez supprimer une 
 
 Tout ce qu'on vous dit s'affiche sous la cloche en haut de chaque page (voir [Notifications](/fr/teams/#notifications)) : la cloche montre toujours tout. **Paramètres** > **Notifications** choisit ce qui vous arrive aussi sur vos appareils (**Appareils**) et par **E-mail**, par sections :
 
-- **Vos dates** - une date annulée, changée ou déplacée, la veille, sa liste prête.
+- **Vos dates** - une date annulée, changée ou déplacée, la veille, son déroulé prêt.
 - **Programmes et réponses** - on vous place à un poste ou vous en retire, on demande vos réponses, quelqu'un cherche un remplaçant ou prend votre place.
 - **Les équipes que vous gérez** (seulement si vous administrez une équipe ou une organisation) - qui a refusé, proposé, rejoint ou demandé, et les réservations.
-- **Chants et listes** - chants et recueils partagés avec vous, réponses à vos notes, vos suggestions et propositions au catalogue relues, une partie enregistrée dans votre multipiste.
+- **Chants et déroulés** - chants et recueils partagés avec vous, réponses à vos notes, vos suggestions et propositions au catalogue relues, une partie enregistrée dans votre multipiste.
 - **Personnes et équipes** - une demande de connexion, votre rôle dans une équipe.
 - **Organisations** - l'organisation que vous avez demandée, créée ou refusée.
 - **Nouvelles** - des administrateurs du serveur (une nouvelle version, voir les [Nouveautés](/fr/whats-new/)), de vos organisations et de vos équipes : envoyées sur vos appareils, mais pas par e-mail tant que vous n'activez pas **E-mail** pour elles.
@@ -85,7 +85,7 @@ Comment se lisent les accords sur toutes les grilles que vous ouvrez :
 - **Couleurs des accords** - **Sans couleur**, ou **Selon le type d'accord**.
 - **Avec un capo** - les accords tels qu'ils sonnent, ou les formes à jouer. Les formes sont écrites en *italique*, pour ne jamais les prendre pour les accords qu'on entend, et un chant avec un capo l'affiche dans une pastille rouge - **⚠ Capo 1 · accords en formes** - en Pratique et en Live.
 - **Diagrammes d'accords** - **Aucun**, **Guitare**, **Ukulélé** ou **Piano** : comment jouer les accords du chant, à côté de sa grille (voir [Diagrammes d'accords](/fr/versions/#diagrammes-daccords)).
-- **Lire les chants en** - **Accords et paroles**, **Accords en mesures** (voir [Grille en mesures](/fr/metronome/#grille-en-mesures)), **Paroles, pour les chanteurs** (voir [Les paroles, pour les chanteurs](/fr/library/#les-paroles-pour-les-chanteurs)), **Batterie, pour les batteurs** (voir [La batterie, pour les batteurs](/fr/library/#la-batterie-pour-les-batteurs)), ou **PDF, quand le chant en a un** : comment les chants s'affichent en Session et en Live, sauf si vous choisissez autrement pour un chant (voir [Jouer une liste en live](/fr/sets/#jouer-une-liste-en-live)). Un chant sans PDF montre alors sa grille.
+- **Lire les chants en** - **Accords et paroles**, **Accords en mesures** (voir [Grille en mesures](/fr/metronome/#grille-en-mesures)), **Paroles, pour les chanteurs** (voir [Les paroles, pour les chanteurs](/fr/library/#les-paroles-pour-les-chanteurs)), **Batterie, pour les batteurs** (voir [La batterie, pour les batteurs](/fr/library/#la-batterie-pour-les-batteurs)), ou **PDF, quand le chant en a un** : comment les chants s'affichent en Session et en Live, sauf si vous choisissez autrement pour un chant (voir [Jouer un déroulé en live](/fr/sets/#jouer-un-déroulé-en-live)). Un chant sans PDF montre alors sa grille.
 
 C'est le point de départ de chaque mode : le panneau [Affichage](/fr/display/) les change pour un mode - Édition, Session ou Live - et son **↺** remet ce mode sur ces réglages. Les accords masqués et simplifiés se règlent par chant, depuis sa grille : voir [Votre propre affichage d'une grille](/fr/versions/#votre-propre-affichage-dune-grille).
 

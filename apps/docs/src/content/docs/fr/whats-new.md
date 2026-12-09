@@ -9,6 +9,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Se repérer
 
+- La colonne garde ses noms en regroupant : **Bibliothèque** (les Recueils dans son panneau), **Déroulés**, **Mon calendrier**, **Communauté** (Équipes, Organisations, Personnes), **Outils** (Métronome, Accordeur, Bible), **Écrans** (l'Opérateur) et **Administration** (la Relecture). Épinglez ce dont vous vous servez le plus à côté de son groupe, depuis son panneau ; avec une souris, s'arrêter sur un élément de la colonne montre son panneau. Les listes de chants s'appellent maintenant des **déroulés**. L'**Aide** est dans le menu de votre compte (voir [Se repérer](/fr/getting-started/#se-repérer)).
 - Une seule barre latérale sur chaque page : une colonne qui nomme chaque partie de Songverse - les sections, Mon calendrier, les outils, l'Aide, la Relecture et l'Administration - et à côté un panneau qui liste ce que contient la section où vous êtes, sur un niveau, avec un bouton retour qui dit où il mène. Sur téléphone, le menu contient les deux ; quand ses noms ne tiennent pas, la colonne ne montre que ses icônes, et elle ne défile jamais. Le bouton pour changer d'application est maintenant le logo de Songverse, avec une petite flèche dans son coin (voir [Se repérer](/fr/getting-started/#se-repérer)).
 
 ### Paramètres
@@ -28,8 +29,8 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Qui peut jouer s'affiche sur la page du set, avec les parties que chacun aimerait jouer, l'hôte et le responsable musical.
 - Des types d'événements pour le calendrier d'une équipe et les groupes d'une organisation, des événements sans set, des parties requises et des places libres que chacun peut prendre.
 - Les groupes qui ne font que planifier peuvent aussi avoir des sets.
-- Chaque date a sa propre page, la même dans Songverse, Plan et Oneverse, où mènent ses notifications (voir [La page d'une date](/fr/teams/#la-page-dune-date)) ; une date peut être déplacée à un autre jour avec ses réponses, son équipe du jour et sa liste.
-- La date d'un événement a une liste, pour toutes les équipes dont il a besoin : les équipes qui la modifient la changent (leurs administrateurs et leurs membres dans l'équipe du jour), les autres la consultent et peuvent **Demander à modifier** (voir [Qui modifie la liste d'une date](/fr/sets/#qui-modifie-la-liste-dune-date)).
+- Chaque date a sa propre page, la même dans Songverse, Plan et Oneverse, où mènent ses notifications (voir [La page d'une date](/fr/teams/#la-page-dune-date)) ; une date peut être déplacée à un autre jour avec ses réponses, son équipe du jour et son déroulé.
+- La date d'un événement a un déroulé, pour toutes les équipes dont il a besoin : les équipes qui le modifient le changent (leurs administrateurs et leurs membres dans l'équipe du jour), les autres le consultent et peuvent **Demander à modifier** (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)).
 - Oneverse a un accueil : connectez-vous-y et retrouvez vos applications, vos prochaines dates à répondre, les places libres, les nouvelles, vos équipes et les liens de votre organisation (voir [L'accueil d'Oneverse](/fr/getting-started/#laccueil-doneverse)).
 - Les équipes mènent leurs événements : chaque équipe d'un événement a ses responsables (tout membre peut **Mener**, validé si vous voulez), combien de personnes elle prend et les postes qu'elle demande, et vous répondez à une date équipe par équipe - **Mener**, **Rejoindre** avec un poste, **Si besoin** ou **Indisponible** (voir [Équipes et postes](/fr/teams/#équipes-et-postes)). La présidence, l'orateur, la musique et les rôles techniques disparaissent ; Clavier devient Synthé, et Hautbois, Cor et Chorale rejoignent les instruments.
 - Planiverse s'appelle maintenant [Oneverse Plan](/fr/plan/), à plan.oneverse.top : même application, mêmes pages, sous le nom Oneverse. Les anciens liens planiverse.top y mènent.
@@ -43,7 +44,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Ce qui joue en premier se charge en premier, et l'audio reste prêt quand vous changez de chant.
 - Des apparences pour la grille en Live : Simple, Blocs, Rail, Contraste élevé, au choix de chaque musicien.
 - Les artistes qui ont plusieurs noms sont un seul artiste : chaque nom y mène.
-- Une liste intégrée de thèmes, saisons, occasions et genres pour classer les chants.
+- Un déroulé intégrée de thèmes, saisons, occasions et genres pour classer les chants.
 
 ### Écrans et Bible
 

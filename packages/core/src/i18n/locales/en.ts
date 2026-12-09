@@ -1658,6 +1658,10 @@ const en = {
     kindSet: "Set",
     kindSongbook: "Songbook",
     backTo: "Back to {{list}}",
+    community: "Community",
+    pin: "Pin {{name}} to the rail",
+    unpin: "Unpin {{name}} from the rail",
+    unpinFromRail: "Unpin from the rail",
   },
   dashboard: {
     weekStart: "First day of the week",
