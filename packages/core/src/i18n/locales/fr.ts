@@ -4589,6 +4589,8 @@ const fr: typeof en = {
       slides_other: "{{count}} diapositives",
       addThis: "Ajouter {{name}}",
       open: "Ouvrir dans Oneverse Slides",
+      turnIntoSlides: "Transformer en diapositives",
+      turnIntoSlidesHint: "En fait une présentation, une diapositive par paragraphe, que cet élément affiche ensuite : ajoutez-y des images et votre marque dans Oneverse Slides.",
     },
     readOnly: "Vous pouvez consulter ce déroulé d'équipe ; seuls les administrateurs de l'équipe peuvent le modifier.",
     scopeGlobal: "Global",

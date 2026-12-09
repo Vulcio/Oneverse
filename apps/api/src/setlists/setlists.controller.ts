@@ -139,6 +139,13 @@ export class SetlistsController {
     return this.setlists.updateItem(user, setlistId, itemId, dto);
   }
 
+  @Post(":setlistId/items/:itemId/slides")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Turns a text item into slides", description: "A deck made from its text, a slide a paragraph (the set's team's when you may make one for it, else yours); the item then shows the deck, where it was." })
+  turnIntoSlides(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string) {
+    return this.setlists.turnIntoSlides(user, setlistId, itemId);
+  }
+
   @Delete(":setlistId/items/:itemId")
   removeItem(
     @SignedIn() user: AuthenticatedUser,

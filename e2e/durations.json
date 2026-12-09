@@ -148,6 +148,7 @@
 "api/watch-set": 8,
 "api/team-calendar": 2,
 "api/team-songbooks": 2,
+"api/text-into-slides": 2,
 "api/users": 4,
 "api/waveforms": 3,
 "api/youversion": 4,

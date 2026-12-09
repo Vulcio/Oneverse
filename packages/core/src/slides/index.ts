@@ -7,6 +7,7 @@ export * from "./fonts.js";
 export * from "./text-doc.js";
 export * from "./edit.js";
 export * from "./passages.js";
+export * from "./from-text.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,

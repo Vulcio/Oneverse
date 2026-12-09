@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -23,6 +23,7 @@ import { ArrangementsService } from "../arrangements/arrangements.service.js";
 import { setOrder } from "../common/utils/set-order.js";
 import { songSearchWhere } from "../song-versions/song-search.js";
 import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js";
+import { DecksService } from "../decks/decks.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
@@ -94,6 +95,7 @@ export class SetlistsService {
     private readonly ownership: SongOwnershipService,
     private readonly songRequests: SongRequests,
     private readonly requestLibrary: SongRequestLibraryService,
+    private readonly decks: DecksService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -817,7 +819,33 @@ export class SetlistsService {
     return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held) };
   }
 
-  /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
+  /**
+   * A text item turned into slides (issue #648): a deck made from its text
+   * (`deckFromText`, a slide a paragraph), the team's when they may make one
+   * for the set's team, else their own; the item then shows that deck, in
+   * the same place, with its notes and timing kept.
+   */
+  async turnIntoSlides(user: AuthenticatedUser, setlistId: string, itemId: string) {
+    const set = await this.sets.findEditable(user, setlistId);
+    const item = await this.findItem(setlistId, itemId);
+    const text = item.kind === "TEXT" ? readItemText(item.text) : null;
+    if (!text) throw new BadRequestException("Only a text item turns into slides");
+    if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
+    const name = (text.title.trim() || text.body.trim().split("\n")[0]?.trim() || "Slides").slice(0, DECK_LIMITS.name);
+    const document = deckFromText(text);
+    let deck: { id: string } | null = null;
+    if (set.ownerTeamId) {
+      deck = await this.decks.create(user, { name, teamId: set.ownerTeamId, document }).catch((error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      });
+    }
+    deck ??= await this.decks.create(user, { name, document });
+    await this.prisma.client.setlistItem.update({ where: { id: itemId }, data: { kind: "DECK", deckId: deck.id, text: Prisma.DbNull } });
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
   /** A deck put in a set (issue #646): one the person adding it can see. Everyone who opens the set then sees it. */
   private async assertDeckAddable(user: AuthenticatedUser, deckId: string): Promise<void> {
     // Oneverse Slides isn't for everyone yet (Admin > Features).
@@ -826,6 +854,7 @@ export class SetlistsService {
     if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
   }
 
+  /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
   private async itemPassage(item: { passage: unknown; screenTemplate: unknown }, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemPassage | null> {
     const passage = await this.bibles.itemPassage(item.passage, use, held);
     return passage && { ...passage, template: await this.itemTemplate(item.screenTemplate) };

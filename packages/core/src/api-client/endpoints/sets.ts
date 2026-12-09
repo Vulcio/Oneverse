@@ -43,6 +43,8 @@ export function setsEndpoints({ request }: EndpointContext) {
       itemId: string,
       data: UpdateSetlistItemRequest,
     ) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    /** A text item made into a deck of slides (issue #648): the item then shows the deck. */
+    turnSetItemIntoSlides: (setlistId: string, itemId: string) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/slides`, { method: "POST" }),
     /** The current user's own preferences for this song as the set plays it (guests too). */
     setSetlistChartPreferences: (setlistId: string, itemId: string, preferences: Partial<ChartPreferences>) =>
       request<ChartPreferences>(`/setlists/${setlistId}/items/${itemId}/chart-preferences`, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deckPassageKey, deckPassagePieces, deckPassageRefs, deckPassageText, deckSlideLines, emptyDeckDocument, newDeckSlide, readDeckDocument, setItemSlides, type DeckElement, type SetItemPassage } from "../index.js";
+import { deckFromText, deckPassageKey, deckPassagePieces, deckPassageRefs, deckPassageText, deckSlideLines, emptyDeckDocument, newDeckSlide, readDeckDocument, setItemSlides, type DeckElement, type SetItemPassage } from "../index.js";
 
 // Bible passages on slides (issue #648): a reference, cut into slides as a template cuts a passage.
 const words = (count: number, from = 1) => Array.from({ length: count }, (_, i) => `w${from + i}`).join(" ");
@@ -71,5 +71,20 @@ describe("passages in decks", () => {
   it("refuses a passage with two Bibles or none", () => {
     expect(() => element({ bible: { bibleId: "a", youversionId: 2 } as never })).toThrow();
     expect(() => element({ bible: {} as never })).toThrow();
+  });
+});
+
+describe("a text made into slides", () => {
+  it("makes a slide a paragraph, the title above, valid as a deck", () => {
+    const deck = readDeckDocument(deckFromText({ title: "Welcome", body: "Coffee after\nin the hall\n\nKids: room 2" }));
+    expect(deck.slides).toHaveLength(2);
+    expect(deckSlideLines(deck.slides[0]!)).toEqual(["Welcome", "Coffee after", "in the hall"]);
+    expect(deckSlideLines(deck.slides[1]!)).toEqual(["Welcome", "Kids: room 2"]);
+  });
+
+  it("an untitled, empty text is one empty slide", () => {
+    const deck = deckFromText({ title: "", body: "" });
+    expect(deck.slides).toHaveLength(1);
+    expect(deck.slides[0]!.elements).toEqual([]);
   });
 });

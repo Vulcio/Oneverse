@@ -4587,6 +4587,8 @@ const en = {
       slides_other: "{{count}} slides",
       addThis: "Add {{name}}",
       open: "Open in Oneverse Slides",
+      turnIntoSlides: "Turn into slides",
+      turnIntoSlidesHint: "Makes a deck of it, a slide a paragraph, which this item then shows: add pictures and your brand in Oneverse Slides.",
     },
     readOnly: "You can view this team set; only the team's admins can change it.",
     scopeGlobal: "Global",

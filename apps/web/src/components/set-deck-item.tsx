@@ -3,7 +3,7 @@ import { publicEnvValue } from "@oneverse/app/public-env";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { Button } from "@oneverse/ui/components/button";
 import { FieldError } from "@oneverse/ui/components/field";
-import { Presentation } from "lucide-react";
+import { Presentation, WandSparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
@@ -106,6 +106,39 @@ export function AddDeck({ set, onAdded }: { set: SetlistDetail; onAdded: (set: S
           </ul>
         )
       ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
+    </div>
+  );
+}
+
+/**
+ * A text item turned into slides (issue #648): a deck made from its text, a
+ * slide a paragraph, which the item then shows - to make it more in
+ * Oneverse Slides.
+ */
+export function TurnIntoSlides({ setlistId, itemId, onTurned }: { setlistId: string; itemId: string; onTurned: () => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const turn = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiClient.turnSetItemIntoSlides(setlistId, itemId);
+      onTurned();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void turn()} data-testid="turn-into-slides">
+        <WandSparkles />
+        {t("sets.deck.turnIntoSlides")}
+      </Button>
+      <p className="text-xs text-muted-foreground">{t("sets.deck.turnIntoSlidesHint")}</p>
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );

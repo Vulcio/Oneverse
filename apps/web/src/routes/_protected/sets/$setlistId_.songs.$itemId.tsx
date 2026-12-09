@@ -23,7 +23,7 @@ import { setItemTitle, setlistTitle, transposeLabel } from "#/lib/setlists";
 import { SetSongAfter } from "#/components/set-song-after";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
-import { DeckItemSlides } from "#/components/set-deck-item";
+import { DeckItemSlides, slidesUrl, TurnIntoSlides } from "#/components/set-deck-item";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 
@@ -81,6 +81,8 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   // The set's own (issue #382), else the song's.
   const tempo = item.tempoOverride ?? songTempo;
   const router = useRouter();
+  // What's open to them (Admin > Features): Oneverse Slides, to turn a text into slides.
+  const features = Route.useRouteContext().session?.features;
   const changeTempo = set.canEdit
     ? (tempoOverride: number | null) => void apiClient.updateSetlistItem(set.id, item.id, { tempoOverride }).then(() => router.invalidate())
     : null;
@@ -222,7 +224,9 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
       ) : view.text ? (
         // Slides of text (issue #305), as the screens show them.
         <Card>
-          <CardContent>
+          <CardContent className="flex flex-col gap-6">
+            {/* Made into a deck, to dress it up in Oneverse Slides (issue #648). */}
+            {set.canEdit && features?.includes("slides") && slidesUrl() ? <TurnIntoSlides setlistId={set.id} itemId={item.id} onTurned={() => void router.invalidate()} /> : null}
             <TextItemSlides text={view.text} />
           </CardContent>
         </Card>

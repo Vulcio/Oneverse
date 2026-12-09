@@ -2,6 +2,7 @@
 // set's page ("Add a deck"), reads it in the set as the screens show it, each slide with its notes; a paired
 // screen draws a presented slide as it was made (its words, its picture, its colours) over the template, the
 // next coming in when it's presented; the operator's page shows the deck's slides as tiles, and their notes.
+// A text item turned into slides from its page shows the deck made from it.
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
@@ -107,6 +108,18 @@ try {
     await desk.getByTestId("operator-deck-notes").getByText("Mention the new families").waitFor();
     await tiles.nth(0).click();
     await tv.locator('[data-testid="deck-slide"][data-slide-id="sld_welcome"]').getByText("Welcome home").waitFor({ timeout: 10000 });
+  });
+
+  await step("a text turned into slides from its page: the item shows the new deck (issue #648)", async () => {
+    page = desk;
+    const notices = await api(leader, "POST", "/setlists", { name: `Turned ${stamp}` });
+    const textItem = (await api(leader, "POST", `/setlists/${notices.id}/items`, { text: { title: "Notices", body: "Coffee after\n\nKids: room 2" } })).items[0];
+    await desk.goto(`${WEB}/sets/${notices.id}/songs/${textItem.id}`);
+    await desk.getByTestId("set-text-slides").getByText("Kids: room 2").waitFor();
+    await desk.getByTestId("turn-into-slides").click();
+    const slides = desk.getByTestId("set-deck-slides");
+    await slides.getByTestId("deck-slide").nth(1).getByText("Kids: room 2").waitFor();
+    await slides.getByRole("link", { name: "Open in Oneverse Slides" }).waitFor();
   });
 
   await step("no page errors", async () => {

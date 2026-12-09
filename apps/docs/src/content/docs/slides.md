@@ -87,4 +87,4 @@ A deck can use one of your teams' or organisations' [brand kits](/brands/): **Br
 
 ## On the screens
 
-Put the deck in a set with **Add a deck** (see [Sets](/sets/#decks-of-slides)). In Live and the operator's console, its slides are the set's slides for that item, each with its notes; presenting one shows it on the set's screens, as it was made, filling the screen whatever the screen's template, its widgets (a clock, a logo) on top. Screens keep the deck's pictures for when the connection drops (see [Offline](/offline/)).
+Put the deck in a set with **Add a deck** (see [Sets](/sets/#decks-of-slides)). A text already in a set becomes a deck with **Turn into slides** on its page (see [Sets](/sets/#text-for-the-screens)): a slide a paragraph, its title above, ready to dress up here. In Live and the operator's console, its slides are the set's slides for that item, each with its notes; presenting one shows it on the set's screens, as it was made, filling the screen whatever the screen's template, its widgets (a clock, a logo) on top. Screens keep the deck's pictures for when the connection drops (see [Offline](/offline/)).
