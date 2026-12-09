@@ -26,6 +26,10 @@
 // - MusicBrainz: the song, first released on "Album 1" (listed after a 2016
 //   compilation), a karaoke version from 2010, and the title by another band;
 // - Deezer: the song on "Album 1" and on "Live 2020".
+// Free pictures (issue #648): Pexels (PEXELS_API_URL at /pexels, the key in
+// Authorization) and Pixabay (PIXABAY_API_URL at /pixabay, the key in ?key=),
+// each with `freePictures.keys`' key, 30 pictures of anything but "Nomatch"
+// (24 a page), the picture itself a small PNG. `freePictures.asked` counts searches.
 // Addresses (issue #533): the Base Adresse Nationale's geocoder (BAN_URL at
 // /ban) knows 8 Quai des Chartrons in Bordeaux, Photon (an organisation
 // setting, at /photon) Unter den Linden 1 in Berlin; anything else, nothing.
@@ -272,6 +276,64 @@ function youversionAnswer(req, url, res) {
   return json(res, { message: "Passage not found" }, 404);
 }
 
+// --- free pictures (issue #648)
+export const freePictures = { keys: { pexels: "pexels-test-key-1", pixabay: "pixabay-test-key-1" }, asked: { pexels: 0, pixabay: 0 } };
+const PICTURES = 30;
+const pexelsPhoto = (id) => ({
+  id,
+  width: 1600,
+  height: 900,
+  url: `https://www.pexels.com/photo/test-${id}/`,
+  photographer: `Pexels Taker ${id}`,
+  photographer_url: `https://www.pexels.com/@taker-${id}`,
+  alt: `A test picture ${id}`,
+  src: { original: `${URL_}/pexels/img/${id}.png`, large2x: `${URL_}/pexels/img/${id}.png`, large: `${URL_}/pexels/img/${id}.png`, medium: `${URL_}/pexels/img/${id}.png`, small: `${URL_}/pexels/img/${id}.png`, tiny: `${URL_}/pexels/img/${id}.png` },
+});
+const pixabayHit = (id) => ({
+  id,
+  pageURL: `https://pixabay.com/photos/test-${id}/`,
+  previewURL: `${URL_}/pixabay/img/${id}.png`,
+  webformatURL: `${URL_}/pixabay/img/${id}.png`,
+  largeImageURL: `${URL_}/pixabay/img/${id}.png`,
+  imageWidth: 1280,
+  imageHeight: 853,
+  user: `PixabayTaker${id}`,
+  user_id: id,
+  tags: "test, picture",
+});
+function freePictureAnswer(req, url, res) {
+  const path = url.pathname;
+  const image = /^\/(pexels|pixabay)\/img\/(\d+)\.png$/.exec(path);
+  if (image) {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    res.end(png(...COLOURS[Number(image[2]) % COLOURS.length]));
+    return;
+  }
+  const page = Number(url.searchParams.get("page") ?? 1);
+  const per = Number(url.searchParams.get("per_page") ?? 15);
+  const ids = (q) => (/nomatch/i.test(q) ? [] : Array.from({ length: PICTURES }, (_, n) => 100 + n)).slice((page - 1) * per, page * per);
+  if (path.startsWith("/pexels/")) {
+    if (req.headers.authorization !== freePictures.keys.pexels) return json(res, { error: "Unauthorized" }, 401);
+    const photo = /^\/pexels\/v1\/photos\/(\d+)$/.exec(path);
+    if (photo) return Number(photo[1]) >= 100 && Number(photo[1]) < 100 + PICTURES ? json(res, pexelsPhoto(Number(photo[1]))) : json(res, { error: "Not found" }, 404);
+    if (path === "/pexels/v1/search") {
+      freePictures.asked.pexels++;
+      const found = ids(url.searchParams.get("query") ?? "");
+      return json(res, { page, per_page: per, photos: found.map(pexelsPhoto), total_results: found.length, ...(page * per < PICTURES && found.length ? { next_page: "more" } : {}) });
+    }
+  }
+  if (path === "/pixabay/" || path === "/pixabay") {
+    if (url.searchParams.get("key") !== freePictures.keys.pixabay) return json(res, "[ERROR 400] Invalid or missing API key", 400);
+    const id = url.searchParams.get("id");
+    if (id) return Number(id) >= 100 && Number(id) < 100 + PICTURES ? json(res, { total: 1, totalHits: 1, hits: [pixabayHit(Number(id))] }) : json(res, "[ERROR 400] Invalid id", 400);
+    freePictures.asked.pixabay++;
+    const q = url.searchParams.get("q") ?? "";
+    return json(res, { total: /nomatch/i.test(q) ? 0 : PICTURES, totalHits: /nomatch/i.test(q) ? 0 : PICTURES, hits: ids(q).map(pixabayHit) });
+  }
+  res.writeHead(404);
+  res.end();
+}
+
 // --- artists
 const artistNames = new Map();
 const qids = new Map();
@@ -343,6 +405,7 @@ export function startFakeProviders() {
       return found ? json(res, found) : json(res, { error: { status: 404, message: "Non existing id" } }, 404);
     }
     if (path.startsWith("/youversion/")) return youversionAnswer(req, url, res);
+    if (path.startsWith("/pexels") || path.startsWith("/pixabay")) return freePictureAnswer(req, url, res);
     if (path === "/ban/search") {
       addressLookups.ban.push(url.searchParams.get("q") ?? "");
       const found = /chartrons/i.test(url.searchParams.get("q") ?? "");

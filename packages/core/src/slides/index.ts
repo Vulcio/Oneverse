@@ -365,6 +365,43 @@ export interface DeckSummary extends DeckOwner {
  * draws `brand:<id>` with the colour's dark side, as screens do), its fonts by
  * role (a built-in family, or an uploaded font's address) and its logos.
  */
+/** A free picture a search found (issue #648): small enough to show in a list, with who took it. */
+export interface FreePicture {
+  provider: "pexels" | "pixabay";
+  id: string;
+  width: number;
+  height: number;
+  /** A small version, to show in the results (the provider's own address). */
+  thumbUrl: string;
+  alt: string;
+  /** Who took it, and their page at the provider. */
+  author: string;
+  authorUrl: string | null;
+  /** The picture's own page at the provider. */
+  pageUrl: string;
+}
+
+export interface FreePictureResults {
+  pictures: FreePicture[];
+  /** Whether there's another page of them. */
+  more: boolean;
+}
+
+/** Which providers can be searched now: the admin set their key, or the environment did. */
+export type FreePictureProviders = Record<"pexels" | "pixabay", boolean>;
+
+/** Admin's view of the free picture keys: where each comes from, never the key itself. */
+export interface FreePictureSettings {
+  pexels: { source: "database" | "env" | "none"; hasDatabaseKey: boolean };
+  pixabay: { source: "database" | "env" | "none"; hasDatabaseKey: boolean };
+}
+
+/** A free picture added to a deck: the file, and the credit to show with it. */
+export interface DeckFreePictureAdded {
+  file: DeckFileView;
+  credit: string;
+}
+
 export interface DeckBrandView {
   id: string;
   name: string;

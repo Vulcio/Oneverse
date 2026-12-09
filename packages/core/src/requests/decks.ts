@@ -1,7 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { DECK_LIMITS, DeckDocumentSchema } from "../slides/index.js";
-import { optional, queryBoolean } from "./fields.js";
+import { optional, queryBoolean, queryInt } from "./fields.js";
 
 /** What a deck's files are (issue #646): pictures and videos its slides show, and the file they were made from. */
 export const DECK_FILE_KINDS = ["picture", "video", "source"] as const;
@@ -48,3 +48,30 @@ export const DeckBrandLogoSchema = z.strictObject({
   assetId: z.string().min(1).max(40).describe("The logo: one of the deck's brand's files"),
 });
 export type DeckBrandLogoRequest = z.input<typeof DeckBrandLogoSchema>;
+
+/** Where free pictures are searched (issue #648): each with an API key the admin sets. */
+export const FREE_PICTURE_PROVIDERS = ["pexels", "pixabay"] as const;
+export type FreePictureProvider = (typeof FREE_PICTURE_PROVIDERS)[number];
+
+/** A search for free pictures at one provider. */
+export const FreePictureSearchSchema = z.strictObject({
+  q: z.string().trim().min(1).max(100).describe("What to look for"),
+  provider: z.enum(FREE_PICTURE_PROVIDERS).describe("Where to look"),
+  page: optional(queryInt().pipe(z.number().min(1).max(50))).describe("Which page of results, from 1"),
+  orientation: optional(z.enum(["landscape", "portrait", "square"])).describe("Only pictures of this shape"),
+});
+export type FreePictureSearchQuery = z.input<typeof FreePictureSearchSchema>;
+
+/** A free picture found by a search, downloaded into a deck's files with its credit. */
+export const DeckFreePictureSchema = z.strictObject({
+  provider: z.enum(FREE_PICTURE_PROVIDERS),
+  id: z.string().regex(/^\d{1,20}$/, "id must be the provider's number for the picture"),
+});
+export type DeckFreePictureRequest = z.input<typeof DeckFreePictureSchema>;
+
+/** Admin's keys for the free picture providers: a key left out is kept, "" clears it. */
+export const FreePictureKeysSchema = z.strictObject({
+  pexelsKey: optional(z.string().trim().max(200)),
+  pixabayKey: optional(z.string().trim().max(200)),
+});
+export type FreePictureKeysRequest = z.input<typeof FreePictureKeysSchema>;

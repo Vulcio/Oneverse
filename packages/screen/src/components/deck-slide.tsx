@@ -1,5 +1,5 @@
 import { deckColor, deckFont, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
@@ -59,10 +59,30 @@ export function DeckSlideView({ deck, slide, look: given, className, phase, chil
       >
         {background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null}
         {slide.elements.map((element) => (
-          <Element key={element.id} element={element} look={look} file={file} />
+          <Fragment key={element.id}>
+            <Element element={element} look={look} file={file} />
+            {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
+          </Fragment>
         ))}
         {children}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Who took a picture (a free picture's credit, issue #648): small in its
+ * bottom right corner, turned with it, readable on any picture.
+ */
+function Credit({ element }: { element: Extract<DeckElement, { kind: "picture" }> }) {
+  // About 1.6% of the slide's height on a 1080 one, smaller on a small picture.
+  const size = Math.max(10, Math.min(18, element.h / 12));
+  return (
+    <div
+      style={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: element.rotate ? `rotate(${element.rotate}deg)` : undefined, display: "flex", alignItems: "flex-end", justifyContent: "flex-end", pointerEvents: "none", opacity: element.opacity }}
+      data-element="credit"
+    >
+      <span style={{ margin: size * 0.6, padding: `${size * 0.15}px ${size * 0.45}px`, borderRadius: size * 0.3, background: "rgba(0, 0, 0, 0.45)", color: "rgba(255, 255, 255, 0.9)", font: `500 ${size}px/1.2 ${FALLBACK_FONT}`, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "90%" }}>{element.credit}</span>
     </div>
   );
 }

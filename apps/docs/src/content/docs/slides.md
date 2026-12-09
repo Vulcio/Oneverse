@@ -26,7 +26,7 @@ At the top:
 
 - the deck's **Name**, changed where it's written;
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
-- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow** or a **Picture**, in its middle and chosen;
+- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture** or one of the **Free pictures** (see below), in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
 - under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
   and **Delete the deck**, after asking: sets that show it lose it.
@@ -68,6 +68,12 @@ On the right, for what's chosen:
 The keys, when you're not typing: Delete removes what's chosen, the arrows nudge it (by 10 with Shift), Ctrl D duplicates it, Ctrl C, Ctrl X and Ctrl V copy, cut and paste it (onto another slide too), Ctrl A chooses everything, Ctrl G groups what's chosen and Ctrl Shift G ungroups it, Ctrl ] and Ctrl [ bring it forward or send it back (with Shift, all the way), Enter types in a chosen text box and Escape lets go.
 
 A deck you can see but not change opens the same way, read only.
+
+### Free pictures
+
+**Free pictures**, in the bar of what can be put on the slide, searches photos from Pexels and Pixabay that are free to use. It's there once the server's admin has given them a key (Admin > **Free pictures**). Write what you're looking for and **Search**; choose where from when both are set up, and a **Shape** (**Wide** by default, **Tall**, **Square** for Pexels, or **Any shape**); **More pictures** shows the next ones. Click one to put it on the slide, or tick **Fill the slide (behind everything)** first to make it the slide's background. It's kept with the deck, so it shows offline and on every screen.
+
+Who took it is shown small in its bottom right corner, as the providers ask: its **Credit**, on the right when it's chosen, can be reworded or emptied.
 
 ### The brand kit
 

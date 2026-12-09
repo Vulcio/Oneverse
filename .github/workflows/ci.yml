@@ -254,6 +254,8 @@ jobs:
       SPOTIFY_ACCOUNTS_URL: "http://localhost:3999/spotify-accounts"
       YOUTUBE_API_URL: "http://localhost:3999/youtube"
       YOUVERSION_API_URL: "http://localhost:3999/youversion"
+      PEXELS_API_URL: "http://localhost:3999/pexels"
+      PIXABAY_API_URL: "http://localhost:3999/pixabay"
       # France's address base (issue #533); Photon's address is an Admin setting the suites set.
       BAN_URL: "http://localhost:3999/ban"
       # A stand-in push service (e2e/lib/fake-push.mjs) the API may post to, besides the real ones (issue #236).

@@ -12,12 +12,13 @@ import { songProviderImageRules } from "../plugins/song-provider/song-provider-s
 import { checkOutsideUrl, outsideDispatcher, type OutsideAddressRules } from "../security/outside-address.js";
 
 export const MAX_PROVIDER_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_HOSTS = ["mzstatic.com", "dzcdn.net", "scdn.co"];
+// And the free pictures slides use (issue #648): Pexels's and Pixabay's.
+const IMAGE_HOSTS = ["mzstatic.com", "dzcdn.net", "scdn.co", "images.pexels.com", "cdn.pixabay.com"];
 const MAX_REDIRECTS = 3;
 
 /** The e2e suites' stand-ins for the providers, whose images are allowed too. */
 const testOrigins = () =>
-  [process.env.ITUNES_SEARCH_URL, process.env.DEEZER_API_URL, process.env.SPOTIFY_API_URL, process.env.APPLE_MUSIC_API_URL]
+  [process.env.ITUNES_SEARCH_URL, process.env.DEEZER_API_URL, process.env.SPOTIFY_API_URL, process.env.APPLE_MUSIC_API_URL, process.env.PEXELS_API_URL, process.env.PIXABAY_API_URL]
     .filter((url): url is string => !!url)
     .map((url) => new URL(url).origin);
 
@@ -47,7 +48,7 @@ export async function fetchProviderImage(url: string): Promise<Buffer> {
     let rules: OutsideAddressRules | null = null;
     if (!isProviderImageUrl(url)) {
       rules = await songProviderImageRules(url);
-      if (!rules) throw new ProviderImageError("Images come from Apple Music, Deezer, Spotify or a song provider only");
+      if (!rules) throw new ProviderImageError("Images come from Apple Music, Deezer, Spotify, Pexels, Pixabay or a song provider only");
       try {
         checkOutsideUrl(url, rules);
       } catch (error) {

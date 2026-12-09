@@ -45,6 +45,7 @@ import { Route as ProtectedAdminCatalogsRouteImport } from './routes/_protected/
 import { Route as ProtectedAdminCollaborationRouteImport } from './routes/_protected/admin/collaboration'
 import { Route as ProtectedAdminErrorReportingRouteImport } from './routes/_protected/admin/error-reporting'
 import { Route as ProtectedAdminFeaturesRouteImport } from './routes/_protected/admin/features'
+import { Route as ProtectedAdminFreePicturesRouteImport } from './routes/_protected/admin/free-pictures'
 import { Route as ProtectedAdminInstrumentsRouteImport } from './routes/_protected/admin/instruments'
 import { Route as ProtectedAdminMetadataRouteImport } from './routes/_protected/admin/metadata'
 import { Route as ProtectedAdminNotificationsRouteImport } from './routes/_protected/admin/notifications'
@@ -278,6 +279,12 @@ const ProtectedAdminFeaturesRoute = ProtectedAdminFeaturesRouteImport.update({
   path: '/features',
   getParentRoute: () => ProtectedAdminRoute,
 } as any)
+const ProtectedAdminFreePicturesRoute =
+  ProtectedAdminFreePicturesRouteImport.update({
+    id: '/free-pictures',
+    path: '/free-pictures',
+    getParentRoute: () => ProtectedAdminRoute,
+  } as any)
 const ProtectedAdminInstrumentsRoute =
   ProtectedAdminInstrumentsRouteImport.update({
     id: '/instruments',
@@ -588,6 +595,7 @@ export interface FileRoutesByFullPath {
   '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
   '/admin/features': typeof ProtectedAdminFeaturesRoute
+  '/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
   '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -673,6 +681,7 @@ export interface FileRoutesByTo {
   '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
   '/admin/features': typeof ProtectedAdminFeaturesRoute
+  '/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
   '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -762,6 +771,7 @@ export interface FileRoutesById {
   '/_protected/admin/collaboration': typeof ProtectedAdminCollaborationRoute
   '/_protected/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
   '/_protected/admin/features': typeof ProtectedAdminFeaturesRoute
+  '/_protected/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
   '/_protected/admin/instruments': typeof ProtectedAdminInstrumentsRoute
   '/_protected/admin/metadata': typeof ProtectedAdminMetadataRoute
   '/_protected/admin/notifications': typeof ProtectedAdminNotificationsRoute
@@ -851,6 +861,7 @@ export interface FileRouteTypes {
     | '/admin/collaboration'
     | '/admin/error-reporting'
     | '/admin/features'
+    | '/admin/free-pictures'
     | '/admin/instruments'
     | '/admin/metadata'
     | '/admin/notifications'
@@ -936,6 +947,7 @@ export interface FileRouteTypes {
     | '/admin/collaboration'
     | '/admin/error-reporting'
     | '/admin/features'
+    | '/admin/free-pictures'
     | '/admin/instruments'
     | '/admin/metadata'
     | '/admin/notifications'
@@ -1024,6 +1036,7 @@ export interface FileRouteTypes {
     | '/_protected/admin/collaboration'
     | '/_protected/admin/error-reporting'
     | '/_protected/admin/features'
+    | '/_protected/admin/free-pictures'
     | '/_protected/admin/instruments'
     | '/_protected/admin/metadata'
     | '/_protected/admin/notifications'
@@ -1345,6 +1358,13 @@ declare module '@tanstack/react-router' {
       path: '/features'
       fullPath: '/admin/features'
       preLoaderRoute: typeof ProtectedAdminFeaturesRouteImport
+      parentRoute: typeof ProtectedAdminRoute
+    }
+    '/_protected/admin/free-pictures': {
+      id: '/_protected/admin/free-pictures'
+      path: '/free-pictures'
+      fullPath: '/admin/free-pictures'
+      preLoaderRoute: typeof ProtectedAdminFreePicturesRouteImport
       parentRoute: typeof ProtectedAdminRoute
     }
     '/_protected/admin/instruments': {
@@ -1709,6 +1729,7 @@ interface ProtectedAdminRouteChildren {
   ProtectedAdminCollaborationRoute: typeof ProtectedAdminCollaborationRoute
   ProtectedAdminErrorReportingRoute: typeof ProtectedAdminErrorReportingRoute
   ProtectedAdminFeaturesRoute: typeof ProtectedAdminFeaturesRoute
+  ProtectedAdminFreePicturesRoute: typeof ProtectedAdminFreePicturesRoute
   ProtectedAdminInstrumentsRoute: typeof ProtectedAdminInstrumentsRoute
   ProtectedAdminMetadataRoute: typeof ProtectedAdminMetadataRoute
   ProtectedAdminNotificationsRoute: typeof ProtectedAdminNotificationsRoute
@@ -1733,6 +1754,7 @@ const ProtectedAdminRouteChildren: ProtectedAdminRouteChildren = {
   ProtectedAdminCollaborationRoute: ProtectedAdminCollaborationRoute,
   ProtectedAdminErrorReportingRoute: ProtectedAdminErrorReportingRoute,
   ProtectedAdminFeaturesRoute: ProtectedAdminFeaturesRoute,
+  ProtectedAdminFreePicturesRoute: ProtectedAdminFreePicturesRoute,
   ProtectedAdminInstrumentsRoute: ProtectedAdminInstrumentsRoute,
   ProtectedAdminMetadataRoute: ProtectedAdminMetadataRoute,
   ProtectedAdminNotificationsRoute: ProtectedAdminNotificationsRoute,

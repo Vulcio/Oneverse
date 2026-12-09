@@ -11,6 +11,7 @@ import {
   BadgeCheck,
   Bell,
   BookMarked,
+  Images,
   BookOpen,
   BookText,
   Bug,
@@ -673,6 +674,7 @@ function SectionPanel({
           { to: "/admin/catalogs", label: t("nav.adminCatalogs"), icon: <FileStack /> },
           { to: "/admin/metadata", label: t("nav.adminMetadata"), icon: <Disc3 /> },
           { to: "/admin/bibles", label: t("nav.adminBibles"), icon: <BookMarked /> },
+          { to: "/admin/free-pictures", label: t("nav.adminFreePictures"), icon: <Images /> },
           { to: "/admin/plugins", label: t("nav.adminPlugins"), icon: <Puzzle /> },
         ]}
         footer={<AdminVersion className="mt-auto" />}

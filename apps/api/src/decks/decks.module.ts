@@ -6,12 +6,14 @@ import { StorageModule } from "../storage/storage.module.js";
 import { DecksController } from "./decks.controller.js";
 import { DecksProcessor } from "./decks.processor.js";
 import { DecksService } from "./decks.service.js";
+import { FreePicturesController } from "./free-pictures.controller.js";
+import { FreePicturesService } from "./free-pictures.service.js";
 
 /** Decks of slides (Oneverse Slides, issue #646). */
 @Module({
   imports: [StorageModule, BrandsModule, BullModule.registerQueue({ name: DECKS_QUEUE })],
-  controllers: [DecksController],
-  providers: [DecksService, DecksProcessor],
+  controllers: [DecksController, FreePicturesController],
+  providers: [DecksService, DecksProcessor, FreePicturesService],
   exports: [DecksService],
 })
 export class DecksModule {}

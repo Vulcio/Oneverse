@@ -73,7 +73,7 @@ export function SetupGuide({ steps, intro, note, defaultOpen = false, testId }: 
 }
 
 /** A guide from the locale: metadataProviders.setup.<key> (steps, and an intro and a note when it has them). */
-export function ProviderSetupGuide({ guide, defaultOpen }: { guide: "youtube" | "spotify" | "apple_music" | "musicbrainz" | "youversion"; defaultOpen?: boolean }) {
+export function ProviderSetupGuide({ guide, defaultOpen }: { guide: "youtube" | "spotify" | "apple_music" | "musicbrainz" | "youversion" | "pexels" | "pixabay"; defaultOpen?: boolean }) {
   const { t } = useTranslation();
   const steps = t(`metadataProviders.setup.${guide}.steps`, { returnObjects: true }) as unknown as string[];
   const intro = t(`metadataProviders.setup.${guide}.intro`, { defaultValue: "" });

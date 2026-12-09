@@ -1,5 +1,5 @@
-import type { CreateDeckRequest, DecksQuery, UpdateDeckRequest } from "../../requests/decks.js";
-import type { DeckDetail, DeckFileView, DeckSave, DeckSummary } from "../../slides/index.js";
+import type { CreateDeckRequest, DecksQuery, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, UpdateDeckRequest } from "../../requests/decks.js";
+import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings } from "../../slides/index.js";
 import type { EndpointContext } from "./context.js";
 
 /** Decks of slides (Oneverse Slides, issue #646). */
@@ -28,5 +28,18 @@ export function decksEndpoints({ request }: EndpointContext) {
     /** The finished (or failed) import's summary closed. */
     addDeckBrandLogo: (deckId: string, assetId: string) => request<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files/brand-logo`, { method: "POST", body: JSON.stringify({ assetId }) }),
     closeDeckImport: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/import`, { method: "DELETE" }),
+    /** Free pictures (issue #648): which providers can be searched, a search, and one kept with a deck. */
+    freePictureProviders: () => request<FreePictureProviders>("/free-pictures"),
+    searchFreePictures: (query: FreePictureSearchQuery) => {
+      const params = new URLSearchParams({ q: query.q, provider: query.provider });
+      if (query.page) params.set("page", String(query.page));
+      if (query.orientation) params.set("orientation", query.orientation);
+      return request<FreePictureResults>(`/free-pictures/search?${params}`);
+    },
+    addDeckFreePicture: (deckId: string, provider: FreePictureProvider, id: string) => request<DeckFreePictureAdded>(`/decks/${encodeURIComponent(deckId)}/files/free-picture`, { method: "POST", body: JSON.stringify({ provider, id }) }),
+    /** Admin's keys for them. */
+    getFreePictureSettings: () => request<FreePictureSettings>("/admin/free-pictures"),
+    saveFreePictureKeys: (keys: FreePictureKeysRequest) => request<FreePictureSettings>("/admin/free-pictures", { method: "PUT", body: JSON.stringify(keys) }),
+    testFreePictureKey: (provider: FreePictureProvider) => request<{ ok: boolean; message: string }>(`/admin/free-pictures/${provider}/test`, { method: "POST" }),
   };
 }

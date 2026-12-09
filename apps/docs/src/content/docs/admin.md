@@ -157,6 +157,10 @@ Where Bible translations come from: files imported here, and YouVersion.
 
 **Keep passages** is **As YouVersion allows** by default: each answer from YouVersion says how long it may be kept (its `Cache-Control` header, the web's standard way, which is YouVersion's rule). The server keeps each passage that long, so reading it again doesn't ask YouVersion, and screens that keep their set for when the network goes keep its words as long as YouVersion allows a device to - after that, they're asked again. **Never** asks YouVersion every time and removes everything kept. Left to the environment, it's `YOUVERSION_CACHE` (`off` for never). Copies kept on people's own devices, to read offline, never hold YouVersion's text. **YouVersion's last answers** lists the last 50 requests made to YouVersion, newest first, with the `Cache-Control` each answer came with and so how long the server and screens may keep it; **Refresh** reads them again.
 
+### Free pictures
+
+**Free pictures** holds the API keys of Pexels and Pixabay, which [Oneverse Slides](/slides/) searches for free photos (**How to set it up** has the steps for each; both are free). Enter one as **API key** - kept encrypted and never shown again; leave it blank to keep the current one. Without a key (here or in the `PEXELS_API_KEY` or `PIXABAY_API_KEY` environment variable) that provider isn't searched, and with neither, Slides doesn't offer free pictures. **Test connection** searches it once; **Revert to environment variables** goes back to the environment's key. Searches are kept a day, and a picture put on a slide is downloaded and kept with its deck, as Pixabay asks.
+
 ### Plugins
 
 **Plugins** lists what Songverse can look songs up in beyond the services under Metadata. For now these are built in: the **Song provider** plugin, off until you turn it **On**, connects servers that speak the Song provider API, for song info, artwork, artists' pictures and **Find chords** (see [Song providers](/song-providers/)). Installing plugins from elsewhere comes later.

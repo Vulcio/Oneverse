@@ -26,7 +26,7 @@ En haut :
 
 - le **Nom** de la présentation, modifié là où il est écrit ;
 - **Annuler** et **Rétablir** (Ctrl Z et Ctrl Maj Z, ⌘ sur un Mac), en remontant toutes les modifications depuis l'ouverture ;
-- ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche** ou une **Image**, au milieu, et choisi ;
+- ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image** ou l'une des **Images libres** (voir plus bas), au milieu, et choisi ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
 - sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées et, pour un PowerPoint, ce qui n'a pas été importé (graphiques, vidéos, une image illisible) ; fermez-la avec son **×**. Un fichier à la fois ;
   et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
@@ -68,6 +68,12 @@ Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déj
 Les touches, quand vous n'écrivez pas : Suppr enlève ce qui est choisi, les flèches le décalent (de 10 avec Maj), Ctrl D le duplique, Ctrl C, Ctrl X et Ctrl V le copient, le coupent et le collent (sur une autre diapositive aussi), Ctrl A choisit tout, Ctrl G groupe ce qui est choisi et Ctrl Maj G le dégroupe, Ctrl ] et Ctrl [ l'avancent ou le reculent (avec Maj, jusqu'au bout), Entrée écrit dans une zone de texte choisie et Échap le lâche.
 
 Une présentation que vous pouvez voir sans la modifier s'ouvre de la même façon, en lecture seule.
+
+### Images libres
+
+**Images libres**, dans la barre de ce qu'on peut ajouter à la diapositive, cherche des photos de Pexels et Pixabay libres d'utilisation. Elle apparaît dès que l'administrateur du serveur leur a donné une clé (Administration > **Images libres**). Écrivez ce que vous cherchez puis **Chercher** ; choisissez d'où quand les deux sont configurés, et une **Forme** (**Large** par défaut, **Haute**, **Carrée** pour Pexels, ou **Toutes formes**) ; **Plus d'images** affiche les suivantes. Cliquez sur l'une pour la mettre sur la diapositive, ou cochez d'abord **Remplir la diapositive (derrière tout)** pour en faire le fond. Elle est gardée avec la présentation : elle s'affiche hors ligne et sur tous les écrans.
+
+Son auteur est affiché en petit dans son coin en bas à droite, comme les fournisseurs le demandent : son **Crédit**, à droite quand elle est choisie, peut être reformulé ou vidé.
 
 ### La marque
 

@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDocument, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -8,6 +8,7 @@ import { AccessPolicyService, type Viewer } from "../access/access-policy.servic
 import { BrandsService } from "../brands/brands.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { sendFile } from "../files/send-file.js";
+import { fetchProviderImage, ProviderImageError } from "../images/provider-image.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
@@ -15,6 +16,7 @@ import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { FreePicturesService } from "./free-pictures.service.js";
 
 const DECK_SELECT = {
   id: true,
@@ -67,6 +69,7 @@ export class DecksService {
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
     private readonly brands: BrandsService,
+    private readonly freePictures: FreePicturesService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -192,6 +195,38 @@ export class DecksService {
       select: DECK_FILE_SELECT,
     });
     return presentDeckFiles([created])[0]!;
+  }
+
+  /**
+   * A free picture a search found (issue #648), downloaded by the server
+   * (asked of the provider again by its number, never from an address a
+   * client sent) and kept with the deck, with the credit to show with it.
+   */
+  async addFreePicture(user: AuthenticatedUser, deckId: string, provider: FreePictureProvider, id: string): Promise<DeckFreePictureAdded> {
+    const deck = await this.changeable(user, deckId);
+    const picture = await this.freePictures.find(provider, id);
+    let bytes: Buffer;
+    try {
+      bytes = await fetchProviderImage(picture.imageUrl);
+    } catch (err) {
+      throw new BadGatewayException(err instanceof ProviderImageError ? err.message : "The picture couldn't be downloaded");
+    }
+    const { default: sharp } = await import("sharp");
+    const format = await sharp(bytes)
+      .metadata()
+      .then((meta) => meta.format)
+      .catch(() => undefined);
+    const type = format ? deckFileType("picture", `image/${format === "heif" ? "avif" : format}`) : null;
+    if (!type) throw new BadGatewayException("The provider sent something that isn't a picture");
+    await this.assertCanStore(user, deck, bytes.length);
+    const size = await pictureSize(bytes);
+    const stored = await this.storage.put(bytes, type.mimeType);
+    const extension = type.mimeType.split("/")[1];
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "picture", storageKey: stored.hash, mimeType: type.mimeType, filename: `${provider}-${id}.${extension}`, sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return { file: presentDeckFiles([created])[0]!, credit: this.freePictures.credit(picture) };
   }
 
   /** Refused while a slide shows it: take it off the slides first. */

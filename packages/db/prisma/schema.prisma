@@ -3532,6 +3532,16 @@ model BibleVerse {
   @@id([bibleId, book, chapter, verse])
 }
 
+// Free pictures' keys (issue #648, Oneverse Slides): Pexels's and Pixabay's
+// API keys, encrypted with SETTINGS_ENCRYPTION_KEY. None: PEXELS_API_KEY and
+// PIXABAY_API_KEY; without either, that provider isn't searched.
+model FreePictureSettings {
+  id            String   @id @default("singleton")
+  pexelsKeyEnc  String?
+  pixabayKeyEnc String?
+  updatedAt     DateTime @updatedAt
+}
+
 // Bibles' settings (issue #304): YouVersion's Platform API's App Key,
 // encrypted with SETTINGS_ENCRYPTION_KEY. None: YOUVERSION_APP_KEY; without
 // one, YouVersion isn't asked and nothing about it shows.

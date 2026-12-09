@@ -301,6 +301,12 @@ function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Pictu
           <input type="checkbox" checked={!!first.round} onChange={(event) => onPicture((picture) => ({ ...picture, round: event.target.checked || undefined }))} data-testid="picture-round" />
           {t("slidesApp.round")}
         </label>
+        {pictures.length === 1 && first.credit !== undefined ? (
+          <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground">
+            {t("slidesApp.credit")}
+            <Input className="h-8" value={first.credit} maxLength={200} onChange={(event) => onPicture((picture) => ({ ...picture, credit: event.target.value }), "credit")} data-testid="picture-credit" />
+          </label>
+        ) : null}
         {onCrop ? (
           <Button size="sm" variant={cropping ? "default" : "outline"} className="col-span-2" onClick={onCrop} data-testid="picture-crop" data-state={cropping ? "on" : "off"}>
             <Crop />

@@ -115,6 +115,8 @@ GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 
 **`SLIDES_URL`** (#646) is Oneverse Slides' address, when it's deployed (see "Oneverse Slides app" below): where decks of slides are made, signed in through Oneverse as the OAuth client `slides`, registered when the API starts. Songverse's sets link their decks there. Unset, decks can't be made, and the apps' switcher doesn't offer it.
 
+**`PEXELS_API_KEY`** and **`PIXABAY_API_KEY`** (#648) are the free picture providers' API keys Oneverse Slides searches (both free: pexels.com/api, pixabay.com/api/docs). Optional, and better set in Admin > Free pictures, which wins over them; without either, that provider isn't searched. The API then reaches `api.pexels.com`, `pixabay.com`, `images.pexels.com` and `cdn.pixabay.com`.
+
 **`FEATURES_FOR_EVERYONE`** opens features that aren't ready for everyone yet (`FEATURES` in `packages/core/src/features/`): a comma-separated list, such as `slides`, or `all`. Unset, each is for global admins only. Admin > Features sets the same per feature, and a choice saved there wins. Today the only one is `slides` (Oneverse Slides). A new feature joins that list, for admins, until it's ready.
 
 **`PLANIVERSE_URL`** (#241) is Oneverse Plan's address, when it's deployed (see "Oneverse Plan app" below): the API trusts it as it trusts `WEB_URL` - for its sign-ins and CORS - and sends notifications about planning-only groups and organisations' events there (their emails link to it; their pushes go to the devices turned on in Oneverse Plan). Unset, there's no Oneverse Plan and everything goes to Songverse. Admin > Organisations shows it.

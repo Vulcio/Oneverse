@@ -1,7 +1,7 @@
-import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOut, type DeckSlide } from "@oneverse/core";
+import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckLeftOut, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Circle, Ellipsis, FileUp, ImagePlus, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -15,6 +15,7 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
+import { FreePicturesDialog } from "#/components/free-pictures";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
@@ -68,6 +69,15 @@ function DeckPage() {
   const clipboard = useRef<{ slideId: string; elements: DeckElement[] } | null>(null);
   // The brand kits they can give the deck (their teams' and organisations').
   const [brands, setBrands] = useState<Brand[] | null>(null);
+  // The free picture providers this server can search (issue #648), and whether their dialog is open.
+  const [freeProviders, setFreeProviders] = useState<FreePictureProviders | null>(null);
+  const [freePictures, setFreePictures] = useState(false);
+  useEffect(() => {
+    apiClient
+      .freePictureProviders()
+      .then(setFreeProviders)
+      .catch(() => setFreeProviders(null));
+  }, []);
   useEffect(() => {
     apiClient
       .listBrands()
@@ -323,7 +333,7 @@ function DeckPage() {
   };
 
   /** A picture of the deck's put on the slide: `share` of its width at most, its own shape kept. */
-  const placePicture = (picture: DeckFileView, share: number, fit: "cover" | "contain") => {
+  const placePicture = (picture: DeckFileView, share: number, fit: "cover" | "contain", credit?: string) => {
     if (!doc) return;
     setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
     const { width, height } = doc.size;
@@ -334,7 +344,18 @@ function DeckPage() {
       h = height * 0.6;
       w = h * ratio;
     }
-    addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), fit }]);
+    addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h), fit, ...(credit ? { credit } : {}) }]);
+  };
+
+  /** A free picture found (issue #648): on the slide with its credit, or filling it behind everything. */
+  const placeFreePicture = (added: DeckFreePictureAdded, fill: boolean) => {
+    if (!doc || !slideId) return;
+    if (!fill) return placePicture(added.file, 0.5, "cover", added.credit);
+    setDeck((current) => (current ? { ...current, files: [...current.files, added.file] } : current));
+    const id = generateId(ID_PREFIXES.slideElement);
+    changeSlide(slideId, (current) => ({ ...current, elements: [{ id, kind: "picture", file: added.file.id, x: 0, y: 0, w: doc.size.width, h: doc.size.height, fit: "cover", credit: added.credit }, ...current.elements] }));
+    setSelection([id]);
+    setEditing(null);
   };
 
   const insertPicture = async (file: File) => {
@@ -533,6 +554,11 @@ function DeckPage() {
             <ToolButton label={t("slidesApp.kind.picture")} onClick={() => elementPicture.current?.click()} testId="insert-picture">
               <ImagePlus />
             </ToolButton>
+            {freeProviders && (freeProviders.pexels || freeProviders.pixabay) ? (
+              <ToolButton label={t("slidesApp.freePictures")} onClick={() => setFreePictures(true)} testId="insert-free-picture">
+                <Images />
+              </ToolButton>
+            ) : null}
             {deck.brand?.logos.length ? (
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.logo")} title={t("slidesApp.logo")} data-testid="insert-logo" />}>
@@ -649,6 +675,7 @@ function DeckPage() {
           </>
         ) : null}
       </div>
+      {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={setFreePictures} onPick={(added, _picture, fill) => placeFreePicture(added, fill)} /> : null}
       {deck.importing ? (
         <ImportLine
           importing={deck.importing}
