@@ -50,8 +50,9 @@ await step("the home has no search box of its own, and the sidebar no scrollbar"
   await page.goto(`${WEB}/library`);
   await page.waitForLoadState("networkidle");
   if (await page.getByRole("main").getByRole("searchbox").count()) throw new Error("a search box on the home");
-  const bar = await page.getByTestId("sidebar-rail").evaluate((el) => ({ width: getComputedStyle(el).scrollbarWidth, y: getComputedStyle(el).overflowY }));
-  if (bar.width !== "none" || bar.y !== "auto") throw new Error(JSON.stringify(bar));
+  // The rail never scrolls (issue #670): it fits, its names left out when they don't.
+  const rail = await page.getByTestId("sidebar-rail-items").evaluate((el) => ({ y: getComputedStyle(el).overflowY, over: el.scrollHeight > el.clientHeight + 1 }));
+  if (rail.y !== "hidden" || rail.over) throw new Error(JSON.stringify(rail));
 });
 
 await step("a card's actions come with the mouse; its star puts the song on the Favorites shelf, and stays on the cover", async () => {
