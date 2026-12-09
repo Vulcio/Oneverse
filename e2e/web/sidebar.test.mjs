@@ -266,6 +266,21 @@ await step("pointing at a rail item shows its panel: over the page when hidden, 
   await until("expanded");
 });
 
+await step("the sidebar stays put while the page scrolls (issue #676)", async () => {
+  await page.goto(`${WEB}/library`);
+  await page.waitForLoadState("networkidle");
+  // A long page, whatever the library holds.
+  await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.height = "3000px";
+    document.querySelector("main").append(tall);
+    window.scrollTo(0, 1500);
+  });
+  await page.waitForFunction(() => window.scrollY > 0);
+  const top = await page.getByTestId("sidebar-rail").evaluate((rail) => Math.round(rail.getBoundingClientRect().top));
+  if (top !== 0) throw new Error(`the sidebar scrolled away: its top at ${top}`);
+});
+
 await step("a short screen: the rail never scrolls; its names left out, icons alone, named when pointed at", async () => {
   // Six groups fit a laptop; a very short window can't hold their names.
   await page.setViewportSize({ width: 1280, height: 340 });

@@ -322,7 +322,7 @@ export function NestedSidebar({
       data-state={state}
       ref={box}
       // Over the page while a panel shows over it.
-      className={cn("group/sidebar sticky top-0 relative hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
+      className={cn("group/sidebar sticky top-0 hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
     >
       {rail}
       <div
