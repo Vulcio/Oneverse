@@ -60,7 +60,7 @@ await step("Live: a library song opens full screen, like a set's; × goes back t
   await page.waitForURL(`**/library/${first.id}/live?back=**`);
   await page.getByTestId("live-view").getByRole("heading", { name: `First ${stamp}` }).waitFor();
   if (await page.getByRole("tab", { name: "Song info" }).count()) throw new Error("the editor's tabs in Live");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.waitForURL(`${WEB}/library`);
 });
 

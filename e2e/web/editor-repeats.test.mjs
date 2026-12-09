@@ -69,7 +69,7 @@ try {
     await popover.getByRole("textbox").click();
     await popover.waitFor();
     // Outside the chart and the box.
-    await page.mouse.click(5, 500);
+    await page.mouse.click(5, 700); // the sidebar's rail, between its tools and Help
     await popover.waitFor({ state: "hidden" });
     await chip.click();
     await popover.waitFor();
@@ -78,7 +78,7 @@ try {
     // Another chord: its own box, which closes the same way.
     await block("chorus").locator(".sv-chord-chip").first().click();
     await popover.waitFor();
-    await page.mouse.click(5, 500);
+    await page.mouse.click(5, 700); // the sidebar's rail, between its tools and Help
     await popover.waitFor({ state: "hidden" });
   });
 

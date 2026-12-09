@@ -193,7 +193,7 @@ await step("in Live, a song that isn't in the set opens full screen, and × come
   await group("Songs").getByRole("option").first().waitFor();
   await page.keyboard.press("Enter");
   await page.waitForURL(`**/library/${planned.id}/live?**`);
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.waitForURL(`**/sets/${set.id}/live/${item.id}`);
   await page.getByRole("heading", { name: `Planned ${tag}` }).waitFor();
 });
