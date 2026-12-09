@@ -7,6 +7,10 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ## Prochaine version (0.10)
 
+### Se repérer
+
+- Une seule barre latérale sur chaque page : une colonne qui nomme chaque partie de Songverse - les sections, Mon calendrier, les outils, l'Aide, la Relecture et l'Administration - et à côté un panneau qui liste ce que contient la section où vous êtes, sur un niveau, avec un bouton retour qui dit où il mène. Sur téléphone, le menu contient les deux ; sur un écran bas ou très étroit, la colonne ne montre que ses icônes. Le bouton pour changer d'application est maintenant le logo de Songverse, avec une petite flèche dans son coin (voir [Se repérer](/fr/getting-started/#se-repérer)).
+
 ### Paramètres
 
 - Une seule page **Paramètres**, la même dans toutes les applications : **Compte** et **Notifications** pour toutes, puis ceux de chaque application (**Songverse**, **Oneverse Plan**). Votre nom en deux parties, le clair ou le sombre gardé sur votre compte, un mot de passe que vous pouvez changer, et des notifications par sections, à activer d'un coup ou une par une (voir [Votre compte](/fr/account/)).

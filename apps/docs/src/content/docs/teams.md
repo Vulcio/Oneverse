@@ -214,7 +214,7 @@ The team's admins also make roles of its own there, with **New role**: the same 
 
 ## Bible
 
-Under **Bible**, the team's admins tick **Show the Bible in the sidebar**: its members then find a [Bible](/bible/) in the sidebar's **Tools**, to read a passage and add it to a set. A team in an organisation that turned it on has it already.
+Under **Bible**, the team's admins tick **Show the Bible in the sidebar**: its members then find a [Bible](/bible/) on the sidebar's rail, to read a passage and add it to a set. A team in an organisation that turned it on has it already.
 
 ## Songs played often
 

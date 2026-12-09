@@ -72,37 +72,48 @@ async function expectClosed() {
 
 await signIn(page, admin);
 
-await step("phone: following a nav link closes the sidebar", async () => {
+const rail = () => sheet().getByTestId("sidebar-rail");
+const railButton = (name) => rail().getByRole("button", { name, exact: true });
+
+await step("phone: the menu holds the rail and a panel; a section on the rail switches the panel, the menu stays", async () => {
   await page.goto(`${WEB}/dashboard`);
   await page.waitForLoadState("networkidle");
   await openSidebar();
-  await sheet().getByRole("link", { name: "Library", exact: true }).click();
-  await page.waitForURL("**/library");
+  await rail().getByText("Songbooks", { exact: true }).waitFor();
+  await railButton("Library").click();
+  await sheet().getByTestId("library-sections").waitFor();
+  await railButton("Sets").click();
+  await sheet().getByTestId("sidebar-all-sets").waitFor();
+  await page.waitForTimeout(300);
+  if (!(await sheet().isVisible())) throw new Error("the menu closed on a section");
+  if (!page.url().endsWith("/dashboard")) throw new Error(page.url());
+});
+
+await step("phone: following a link in the panel closes the menu", async () => {
+  await railButton("Library").click();
+  await sheet().getByTestId("library-sections").getByRole("link", { name: /^Songs/ }).click();
+  await page.waitForURL("**/library/songs");
   await expectClosed();
 });
 
-await step("phone: expanding a section keeps the sidebar open", async () => {
+await step("phone: a team link in the Teams panel closes it too", async () => {
   await openSidebar();
-  const toggles = sheet().getByRole("button", { name: "Toggle" });
-  await toggles.first().click();
-  await page.waitForTimeout(300);
-  if (!(await sheet().isVisible())) throw new Error("sidebar closed on a section toggle");
-  await toggles.first().click();
+  await railButton("Teams").click();
+  await sheet().getByTestId("sidebar-panel").getByRole("link", { name: team.name }).click();
+  await page.waitForURL(`**/teams/${team.id}`);
+  await expectClosed();
 });
 
-await step("phone: a team link in a section closes it too", async () => {
-  // Teams is folded until opened (issue #642).
-  await sheet().locator('[data-section="teams"]').getByRole("button", { name: "Toggle", exact: true }).click();
-  await sheet().getByRole("link", { name: team.name }).click();
-  await page.waitForURL(`**/teams/${team.id}`);
+await step("phone: a tool on the rail closes it", async () => {
+  await openSidebar();
+  await rail().getByRole("link", { name: "Tuner", exact: true }).click();
+  await page.waitForURL("**/tuner");
   await expectClosed();
 });
 
 await step("phone: user menu link closes it", async () => {
   await openSidebar();
-  // On a team's page the sheet opens on the teams' list; Menu is the full sidebar (#80).
-  await sheet().getByTestId("sidebar-menu").click();
-  await sheet().locator("[data-slot=sidebar-footer] button").first().click();
+  await sheet().getByTestId("account-menu").click();
   await page.getByRole("menuitem", { name: "Dashboard" }).click();
   await page.waitForURL("**/dashboard");
   await expectClosed();
@@ -110,21 +121,16 @@ await step("phone: user menu link closes it", async () => {
 
 await step("phone: link to the page you're on still closes it", async () => {
   await openSidebar();
-  await sheet().locator("[data-slot=sidebar-footer] button").first().click();
+  await sheet().getByTestId("account-menu").click();
   await page.getByRole("menuitem", { name: "Dashboard" }).click();
   await expectClosed();
 });
 
-await step("phone: on a song opened from Songs, the sheet opens on those songs; one tap opens the next", async () => {
+await step("phone: on a song opened from Songs, the menu opens on those songs; one tap opens the next", async () => {
   await page.goto(`${WEB}/library/songs?q=${tag}`);
   await page.getByTestId("library-range").waitFor();
   // Rendered on the server first: its sidebar button works once the page has loaded.
   await page.waitForLoadState("networkidle");
-  // The list page: the full sidebar.
-  await openSidebar();
-  await sheet().getByRole("link", { name: "Library", exact: true }).waitFor();
-  await page.keyboard.press("Escape");
-  await expectClosed();
   await page.getByRole("row").filter({ hasText: `Team Song ${tag}` }).click();
   await page.waitForURL(new RegExp(`/library/${teamSong.id}\\?from=`));
   await openSidebar();
@@ -137,17 +143,26 @@ await step("phone: on a song opened from Songs, the sheet opens on those songs; 
   if ((await overflow()) > 0) throw new Error("scrolls sideways");
 });
 
-await step("phone: Menu switches the sheet to the full sidebar; it opens on the list again next time", async () => {
+await step("phone: back shows Library's lists; the menu opens on the songs again next time", async () => {
   await openSidebar();
-  await sheet().getByTestId("sidebar-menu").click();
-  await sheet().getByRole("link", { name: "Library", exact: true }).waitFor();
-  if (await sheet().getByTestId("sidebar-panel").count()) throw new Error("still the list");
+  await sheet().getByTestId("sidebar-panel-back").click();
+  await sheet().getByTestId("library-sections").waitFor();
   await page.keyboard.press("Escape");
   await expectClosed();
   await openSidebar();
-  await sheet().getByTestId("sidebar-panel").waitFor();
+  await sheet().getByTestId("sidebar-panel").getByTestId("sidebar-panel-title").getByText("Songs", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await expectClosed();
+});
+
+await step("a very narrow phone: the rail's icons alone, named when held", async () => {
+  await page.setViewportSize({ width: 340, height: 780 });
+  await openSidebar();
+  await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-rail"]').getBoundingClientRect().width <= 48);
+  if ((await rail().getByText("Songbooks", { exact: true }).boundingBox()).width > 2) throw new Error("names at 340px");
+  await page.keyboard.press("Escape");
+  await expectClosed();
+  await page.setViewportSize({ width: 360, height: 780 });
 });
 
 for (const width of [360, 320]) {
@@ -206,7 +221,7 @@ await step("desktop: clicking a link leaves the sidebar in place", async () => {
   page = p;
   try {
     await signIn(p, admin);
-    await p.locator('[data-slot="sidebar"]').getByRole("link", { name: "Sets", exact: true }).click();
+    await p.getByTestId("sidebar-rail").getByRole("link", { name: "Sets", exact: true }).click();
     await p.waitForURL("**/sets");
     if (!(await p.locator('[data-slot="sidebar"]').getByRole("link", { name: "Library", exact: true }).isVisible())) throw new Error("sidebar hidden");
   } finally {

@@ -48,7 +48,7 @@ for (let i = 0; i < ROUNDS; i++) {
     await page.locator('[data-slot="sidebar"]').getByRole("link", { name, exact: true }).click();
     await page.waitForTimeout(120);
   }
-  await page.locator("[data-slot=sidebar-footer] button").first().click();
+  await page.getByTestId("account-menu").click();
   await page.getByRole("menuitem", { name: "Dashboard" }).click();
   await page.waitForTimeout(120);
 }

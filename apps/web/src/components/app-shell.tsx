@@ -1,7 +1,6 @@
 import type { SetlistSummary, SongbookSummary, TeamSummary } from "@oneverse/core";
-import { useMatches, useRouterState } from "@tanstack/react-router";
+import { useMatches } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { AppSidebar } from "#/components/app-sidebar";
 import { OfflineBanner } from "#/components/offline-banner";
 import { SiteHeader } from "#/components/site-header";
 import { StemDockSlot } from "#/components/stem-dock-slot";
@@ -12,9 +11,8 @@ import { useSyncBridge } from "#/lib/sync-client";
 import { unloadStems, useStems } from "#/lib/stem-engine";
 import { useYouTube } from "#/lib/youtube-player";
 import type { AppSession } from "@oneverse/app/server-auth";
-import { nestedSidebarFor } from "#/lib/sidebar-kind";
-import { ItemPanel, NestedSidebar } from "#/components/nested-sidebar";
-import { SidebarInset, SidebarProvider, useSidebar } from "@oneverse/ui/components/sidebar";
+import { NestedSidebar } from "#/components/nested-sidebar";
+import { SidebarInset, SidebarProvider } from "@oneverse/ui/components/sidebar";
 import { PageBeatBackdrop } from "#/components/metronome-display";
 import { useRecordingLockNotice } from "#/lib/recording-lock";
 
@@ -111,17 +109,9 @@ function Players({ metronome }: { metronome: boolean }) {
   );
 }
 
-/**
- * The full sidebar on a section's pages and lists; on one item, the rail
- * and its panel on a wider screen, and on a phone a sheet that opens on the
- * item's list and switches to the full sidebar (issue #80).
- */
+/** The sidebar, the same on every page (issue #668): the rail and its panel; on a phone, both in the menu's sheet. */
 function ShellSidebar(props: { session: AppSession; teams: TeamSummary[]; songbooks: SongbookSummary[]; setlists: SetlistSummary[] }) {
-  const { isMobile } = useSidebar();
-  const nested = useRouterState({ select: (s) => nestedSidebarFor(s.location.pathname) });
-  if (!nested) return <AppSidebar {...props} />;
-  // On a phone the sheet switches between the item's list and the full sidebar, rather than nesting them.
-  return isMobile ? <AppSidebar {...props} itemPanel={<ItemPanel teams={props.teams} songbooks={props.songbooks} setlists={props.setlists} />} /> : <NestedSidebar {...props} />;
+  return <NestedSidebar {...props} />;
 }
 
 /**

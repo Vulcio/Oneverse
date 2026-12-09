@@ -3,7 +3,7 @@ title: Tuner
 description: Tune your instrument or your voice with your device's microphone - the nearest note, how far off it is in cents, and the strings of your instrument.
 ---
 
-**Tuner**, in the sidebar's **Tools**, opens the tuner: it listens to your device's microphone and shows the nearest note and how far off it is, in cents (a hundredth of a semitone). Its settings are remembered on this device.
+**Tuner**, on the sidebar's rail, opens the tuner: it listens to your device's microphone and shows the nearest note and how far off it is, in cents (a hundredth of a semitone). Its settings are remembered on this device.
 
 ![The tuner, listening to a voice](../../assets/screenshots/en/tuner.jpg)
 

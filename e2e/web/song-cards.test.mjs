@@ -50,7 +50,7 @@ await step("the home has no search box of its own, and the sidebar no scrollbar"
   await page.goto(`${WEB}/library`);
   await page.waitForLoadState("networkidle");
   if (await page.getByRole("main").getByRole("searchbox").count()) throw new Error("a search box on the home");
-  const bar = await page.locator('[data-slot="sidebar-content"]').first().evaluate((el) => ({ width: getComputedStyle(el).scrollbarWidth, y: getComputedStyle(el).overflowY }));
+  const bar = await page.getByTestId("sidebar-rail").evaluate((el) => ({ width: getComputedStyle(el).scrollbarWidth, y: getComputedStyle(el).overflowY }));
   if (bar.width !== "none" || bar.y !== "auto") throw new Error(JSON.stringify(bar));
 });
 

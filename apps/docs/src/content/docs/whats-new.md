@@ -7,6 +7,10 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ## Next version (0.10)
 
+### Finding your way
+
+- One sidebar on every page: a rail naming every part of Songverse - the sections, My calendar, the tools, Help, Review and Admin - and beside it a panel listing what's in the section you're in, one level deep, with a back button that says where it goes. On a phone, the menu holds both; on a short or very narrow screen, the rail shows its icons alone. The app switcher is now Songverse's logo, with a small arrow on its corner (see [Finding your way around](/getting-started/#finding-your-way-around)).
+
 ### Settings
 
 - One **Settings** page, the same in every app: **Account** and **Notifications** for every app, then each app's own (**Songverse**, **Oneverse Plan**). Your name in two parts, light or dark kept on your account, a password you can change, and notifications in sections you turn on at once or one by one (see [Your account](/account/)).

@@ -1651,6 +1651,12 @@ const fr: typeof en = {
     itemCount_other: "{{count}} éléments",
     new: "Nouveau",
     panel: "Liste : {{section}}",
+    rail: "Applications et rubriques",
+    libraryHome: "Aperçu",
+    allSets: "Toutes les listes",
+    kindSet: "Liste de chants",
+    kindSongbook: "Recueil",
+    backTo: "Retour : {{list}}",
   },
   dashboard: {
     weekStart: "Premier jour de la semaine",

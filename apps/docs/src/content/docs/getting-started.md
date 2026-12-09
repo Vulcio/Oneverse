@@ -65,28 +65,32 @@ Oneverse is what's yours - your dates, answers, teams and account; [Oneverse Pla
 
 ## Switching apps
 
-Every app has the same **Switch app** button at the top, a grid of squares: Oneverse's home, Oneverse Plan, Songverse and Screen's console. It lists the apps you have on its home (above), the one you're in marked. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
+Every app has the same **Switch app** button at the top: in Songverse, it's Songverse's logo at the top of the sidebar, with a small arrow on its corner. It opens a list of Oneverse's home, Oneverse Plan, Songverse and Screen's console: the apps you have on its home (above), the one you're in marked. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
 
 ## Finding your way around
 
-The sidebar on the left takes you everywhere:
+The sidebar on the left is the same on every page. Down its left side, a rail names every part of Songverse:
 
 - **Library** - every song you can see: yours, your teams' and the global catalogue's. See [The library](/library/).
-- **Sets** - your song lists, with the upcoming ones listed underneath. See [Sets](/sets/).
+- **Sets** - your song lists. See [Sets](/sets/).
 - **Songbooks** - collections of songs, numbered or not. See [Songbooks](/songbooks/).
 - **Teams** - the bands and groups you're part of. See [Teams](/teams/).
 - **People** - the people you share songs with. See [People](/people/).
-- **Tools** - the **Metronome** (see [Metronome](/metronome/)), and the **Tuner** (see [Tuner](/tuner/)).
-- **Documentation**, at the bottom - these pages, opened at the one about where you are.
-- **Admin**, just above it, for reviewers and admins - **Review** and the admin **Dashboard**. See [For admins](/admin/).
+- **My calendar**, and **Organisations** on a server that has them.
+- The tools: the **Metronome** (see [Metronome](/metronome/)), the **Tuner** (see [Tuner](/tuner/)), the **Bible** when your team has it (see [Bible](/bible/)), **Screens** and the **Operator** view (see [Screens](/screens/)).
+- At the bottom: **Help** - these pages, opened at the one about where you are - then, for reviewers and admins, **Review** and **Admin** (see [For admins](/admin/)), and your picture.
 
-On a section's pages and lists (the library's home, **Songs**, **Favorites**, **Artists**, Sets, Songbooks…), the sidebar shows every section with its lists underneath: your smart lists, your upcoming sets, your songbooks, your teams. **Sets** is open, with your next five sets and **Show 5 more** below them for the next ones (its name, or **View all**, opens the whole list); the other sections are folded until you open them with the arrow beside their name, or while you are in them. Songverse remembers on this device which ones you opened or closed. A number at the right of a line says how many it holds: the songs you can see beside **Songs**, your starred songs beside **Favorites**, the artists beside **Artists**, the songs in the **Bin**, the requests waiting for you beside **Requests**, and the songs of each team, each songbook and each set (only its songs: not its texts, Bible passages or slides). Once you open one thing - a song, a set, a songbook, a team - on a computer or a tablet it becomes two parts: a rail of icons for the sections, and beside it a panel listing where you opened it from, with a **Filter…** box on top. A song opened from your **Favorites** has your favorites beside it; from **Songs**, the songs as you'd searched, filtered and sorted them; from a [smart list](/library/), that list. What you're viewing is marked, so the next one is one click away, and the list's name at the top takes you back to it. In a set, the panel lists that set's songs, in order, with the version and key each is played in: go from one to the next, or to the set itself from its name; **Sets**, at the top, lists your sets again. A songbook works the same way: its songs by number (type a number in **Filter…** to find it), and a song opened from the songbook keeps the songbook's list beside it.
+Beside the rail, a panel lists what's in the section you're in, with a **Filter…** box on top where a list can be long. **Library**'s lists its home (**Overview**), **Songs**, **Favorites**, **Artists**, **Progressions**, your smart lists, **Requests** and the **Bin**; **Sets**', your **Quick selection** and your coming sets, with **All sets** at the bottom for the past ones and the archive; **Songbooks**', **Teams**' and **People**'s, yours. A number at the right of a line says how many it holds: the songs you can see beside **Songs**, your starred songs beside **Favorites**, the artists beside **Artists**, the songs in the **Bin**, the requests waiting for you beside **Requests**. A list with none has no number. Each set says whose it is and how many songs it holds (only its songs: not its texts, Bible passages or slides).
 
-![A set's page: the rail on the left, and the panel listing your sets](../../assets/screenshots/en/set.jpg)
+The panel goes one level deeper, never more. A set or a songbook you open lists its songs in the panel, under its kind (**Set**, **Songbook**) and its name: go from one song to the next, or to the set itself from its name. In a set they're in order, with the version and key each is played in; in a songbook, by number (type a number in **Filter…** to find it), and a song opened from the songbook keeps the songbook's list beside it. A song opened from your **Favorites** has your favorites beside it; from **Songs**, the songs as you'd searched, filtered and sorted them; from a [smart list](/library/), that list, its name on top taking you back to it. What you're viewing is marked, so the next one is one click away. The button at the top, **‹ Sets** or **‹ Library**, takes the panel back to the section's lists, leaving the page where it is.
 
-The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) collapse it: the full sidebar to its icons, the panel out of the way, leaving just the rail. Clicking an icon on the rail opens it again, and Songverse remembers whether it's open. On a phone, the sidebar opens over the page from the top-left button instead: with every section and its lists on a list page, and on a song, set or songbook with the list you opened it from, full width - tap another to open it. **Menu**, at the top, switches to every section.
+![A set's page: the rail on the left, and the panel listing the set's songs](../../assets/screenshots/en/set.jpg)
 
-Your name at the bottom of the sidebar opens a menu with the **Dashboard** (your songs and teams), **Settings** (see [Your account](/account/)) and **Sign out**.
+The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) hide the panel, leaving the rail. Clicking a section on the rail opens it again, and Songverse remembers whether it's open. On a screen too short for every name (under about 600 pixels high), the rail shows its icons alone and scrolls; point at one, or hold it on a touch screen, to see its name.
+
+On a phone, the sidebar opens over the page from the top-left button: the rail on the left, the panel beside it, open on what you're in - on a song, the list you opened it from. Tapping a section on the rail changes the panel without leaving the page; tapping something in the panel opens it and closes the sidebar. On a very narrow phone, the rail shows its icons alone.
+
+Your picture at the bottom of the rail opens a menu with the **Dashboard** (your songs and teams), **Settings** (see [Your account](/account/)) and **Sign out**.
 
 ![The dashboard, with your songs and teams](../../assets/screenshots/en/dashboard.jpg)
 
@@ -110,7 +114,7 @@ The switch at the top right of every page changes Songverse's mode. Each mode ha
 - **Practice** - to learn and rehearse, alone or with the band. Green. A song's stems play here (see [Stems](/library/#stems)).
 - **Live** - on stage. Always dark, near black with blue chords, and a set's songs open full screen (see [Playing a set live](/sets/#playing-a-set-live)).
 
-Edit and Practice follow your device's light or dark setting. The moon button in your account menu (your name, at the bottom of the sidebar) makes them dark, and the sun makes them light again; choose your device's own setting and Songverse follows the device again. Live has no such button: it's always dark.
+Edit and Practice follow your device's light or dark setting. The moon button in your account menu (your picture, at the bottom of the sidebar's rail) makes them dark, and the sun makes them light again; choose your device's own setting and Songverse follows the device again. Live has no such button: it's always dark.
 
 Songverse remembers the mode on each device, so the tablet on your music stand can stay Live while your computer stays in Edit.
 

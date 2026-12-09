@@ -3,7 +3,7 @@ title: Bible
 description: Read a Bible passage in your team's sidebar, in any version and language, and add it to a set.
 ---
 
-**Bible**, in the sidebar's **Tools**, opens a Bible to read a passage and add it to a set. It's there once a team you're in turns it on, or the organisation that team is part of (see [Turning it on](#turning-it-on)).
+**Bible**, on the sidebar's rail, opens a Bible to read a passage and add it to a set. It's there once a team you're in turns it on, or the organisation that team is part of (see [Turning it on](#turning-it-on)).
 
 ## Picking a passage
 

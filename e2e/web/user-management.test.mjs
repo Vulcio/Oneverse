@@ -206,7 +206,7 @@ await step("user renames themselves and the sidebar updates", async () => {
   await userPage.getByTestId("save-name").click();
   await userPage.getByText("Saved.").waitFor();
   // The account menu, at the bottom of the sidebar's rail, is named after them (#80).
-  await userPage.locator('[data-slot="sidebar-footer"]').getByRole("button", { name: "Renamed Claimant" }).waitFor();
+  await userPage.getByTestId("account-menu").and(userPage.getByRole("button", { name: "Renamed Claimant" })).waitFor();
 });
 
 await step("user uploads an avatar and it shows in the sidebar", async () => {

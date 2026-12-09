@@ -11,7 +11,7 @@ A **screen** shows a set on a big screen: the lyrics for the audience, two lines
 
    ![A screen showing its code](../../assets/screenshots/en/screen-code.jpg)
 
-2. On your phone or tablet, scan the QR code, or open **Screens** - under **Tools** in the sidebar, or from the Sync menu in Live (**Screens…**) - and type the code.
+2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync menu in Live (**Screens…**) - and type the code.
 3. Give the screen a **Name** ("Church TV"), pick the **Set** it shows - one of yours, or **The day's set (automatic)** (see [below](/screens/#the-days-set)) **Paired for** says how long it stays paired: **Unlimited**, or **12 hours**, **1 day** or **1 week** for a guest speaker's laptop or a rented venue's screen (see [For a while, or for several](/screens/#for-a-while-or-for-several)). **Used for** picks the templates it starts with, for songs and for Bible passages: **Audience** (Classic and Scripture), **Stage** (Stage display and Stage scripture), **Stream** (Stream and Stream scripture) or **Band** (Band chart and Stage scripture); change them later in its **Settings**. Then **Pair screen**. What it shows - the lyrics or the band's chart - comes from its [template](/screens/#templates).
 
    ![Pairing a screen](../../assets/screenshots/en/screens-pair.jpg)
@@ -316,7 +316,7 @@ Every screen using the template shows its widgets, each in its cells. Widgets th
 
 ## The media operator
 
-Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, in the sidebar's tools, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync menu, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
+Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, on the sidebar's rail, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync menu, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
 
 The same console is at **screen.oneverse.top/operate**, without Songverse: sign in with your Oneverse account, then pick a set under **Run the screens**. It runs the screens, their timer, messages and layers, but never the metronome or the stems.
 

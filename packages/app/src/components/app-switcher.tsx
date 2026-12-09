@@ -1,7 +1,7 @@
 import type { AppKey, AppLink } from "@oneverse/core";
 import { useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Check, House, LayoutGrid, Monitor, Music, Presentation, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Check, ChevronDown, House, LayoutGrid, Monitor, Music, Presentation, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
@@ -46,20 +46,48 @@ export function useApps(api: { listMyApps(): Promise<AppLink[]> }): AppLink[] | 
  * has one (a team, a date, a set), else at its home. The button is drawn
  * with the rest of the header, on the server too; the list comes after (a
  * spinner meanwhile). Nothing to switch to, no button.
+ *
+ * As the app's logo (`logo`, issue #668): the app's own tile, with a small
+ * chevron on its corner saying it opens; with nowhere else to go, `alone`
+ * in its place (the logo, as a link home).
  */
-export function AppSwitcher({ current, api, className }: { current: AppKey; api: { listMyApps(): Promise<AppLink[]> }; className?: string }) {
+export function AppSwitcher({
+  current,
+  api,
+  className,
+  logo,
+  alone = null,
+}: {
+  current: AppKey;
+  api: { listMyApps(): Promise<AppLink[]> };
+  className?: string;
+  logo?: boolean;
+  alone?: ReactNode;
+}) {
   const { t } = useTranslation();
   const name = useAppName();
   const apps = useApps(api);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Hidden only once the API said there's nowhere else to go.
-  if (apps && apps.filter((one) => one.app !== current).length === 0) return null;
+  if (apps && apps.filter((one) => one.app !== current).length === 0) return alone;
+  const { icon: Logo, tint: logoTint } = APP_LOOKS[current];
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("hub.switchApp")} title={t("hub.switchApp")} className={className} data-testid="app-switcher" />}>
-        <LayoutGrid />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52" data-testid="app-switcher-menu">
+      {logo ? (
+        <DropdownMenuTrigger
+          render={<button type="button" aria-label={t("hub.switchApp")} title={t("hub.switchApp")} className={cn("relative flex size-10 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5", logoTint, className)} data-testid="app-switcher" />}
+        >
+          <Logo />
+          <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border border-background bg-foreground text-background [&_svg]:size-3!" aria-hidden>
+            <ChevronDown strokeWidth={3} />
+          </span>
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("hub.switchApp")} title={t("hub.switchApp")} className={className} data-testid="app-switcher" />}>
+          <LayoutGrid />
+        </DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent align={logo ? "start" : "end"} className="min-w-52" data-testid="app-switcher-menu">
         <DropdownMenuLabel>{t("hub.apps")}</DropdownMenuLabel>
         {apps === null ? (
           <DropdownMenuItem disabled className="py-2" data-testid="app-switcher-loading">

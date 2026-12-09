@@ -685,3 +685,10 @@ body.sv-dragging {
   box-shadow: -0.375rem 0 0 color-mix(in oklab, var(--color-primary) 16%, transparent), 0.375rem 0 0 color-mix(in oklab, var(--color-primary) 16%, transparent);
   transition: background-color 150ms;
 }
+
+/* The sidebar's rail (issue #668) names its items, unless the screen is short or very narrow: then icons alone. */
+@custom-variant rail-compact {
+  @media (max-height: 600px), (max-width: 359px) {
+    @slot;
+  }
+}

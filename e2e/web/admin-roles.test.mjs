@@ -71,7 +71,7 @@ try {
 
   await step("the Help link tells the docs what they can use", async () => {
     await page.goto(`${WEB}/library`);
-    const href = await page.getByTestId("sidebar-docs").getAttribute("href");
+    const href = await page.getByTestId("rail-docs").getAttribute("href");
     if (!href?.endsWith("?view=reviewer")) throw new Error(href);
   });
 } finally {

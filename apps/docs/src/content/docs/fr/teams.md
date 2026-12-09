@@ -216,7 +216,7 @@ Les administrateurs de l'équipe y créent aussi des rôles propres à l'équipe
 
 ## Bible
 
-Sous **Bible**, les administrateurs de l'équipe cochent **Montrer la Bible dans la barre latérale** : ses membres trouvent alors une [Bible](/fr/bible/) dans les **Outils** de la barre latérale, pour lire un passage et l'ajouter à une liste. Une équipe d'une organisation qui l'a activée l'a déjà.
+Sous **Bible**, les administrateurs de l'équipe cochent **Montrer la Bible dans la barre latérale** : ses membres trouvent alors une [Bible](/fr/bible/) dans la colonne de la barre latérale, pour lire un passage et l'ajouter à une liste. Une équipe d'une organisation qui l'a activée l'a déjà.
 
 ## Chants joués souvent
 

@@ -70,7 +70,7 @@ try {
     await tablet.getByTestId("screen-paired").getByText(`Front TV is paired: it shows Sunday ${stamp}`).waitFor();
     await tablet.getByTestId("screens-list").getByTestId("screen-Front TV").waitFor();
     // Screens, under Tools (issue #267): a tile, among the team's when filtered.
-    await tablet.getByTestId("nav-screens").click();
+    await tablet.getByTestId("rail-screens").click();
     await tablet.waitForURL(`${WEB}/screens`);
     await tablet.getByTestId("screen-add").waitFor();
     await tablet.getByTestId("screens-list").getByTestId("screen-Front TV").waitFor();

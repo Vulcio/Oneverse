@@ -17,7 +17,7 @@ try {
   await signIn(page, me);
 
   await step("the sidebar's Settings opens Account: profile, language and appearance, sign-in, summaries", async () => {
-    await page.locator("[data-slot=sidebar-footer] button").first().click();
+    await page.getByTestId("account-menu").click();
     await page.getByTestId("nav-settings").click();
     await page.waitForURL(`${WEB}/settings/account`);
     await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();

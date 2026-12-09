@@ -3,7 +3,7 @@ title: Accordeur
 description: Accordez votre instrument ou votre voix avec le micro de votre appareil - la note la plus proche, l'écart en cents et les cordes de votre instrument.
 ---
 
-**Accordeur**, dans les **Outils** de la barre latérale, ouvre l'accordeur : il écoute le micro de votre appareil et montre la note la plus proche et son écart, en cents (un centième de demi-ton). Ses réglages sont gardés sur cet appareil.
+**Accordeur**, dans la colonne de la barre latérale, ouvre l'accordeur : il écoute le micro de votre appareil et montre la note la plus proche et son écart, en cents (un centième de demi-ton). Ses réglages sont gardés sur cet appareil.
 
 ![L'accordeur, à l'écoute d'une voix](../../../assets/screenshots/fr/tuner.jpg)
 

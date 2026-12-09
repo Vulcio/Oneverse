@@ -1652,6 +1652,12 @@ const en = {
     itemCount_other: "{{count}} items",
     new: "New",
     panel: "{{section}} list",
+    rail: "Apps and sections",
+    libraryHome: "Overview",
+    allSets: "All sets",
+    kindSet: "Set",
+    kindSongbook: "Songbook",
+    backTo: "Back to {{list}}",
   },
   dashboard: {
     weekStart: "First day of the week",

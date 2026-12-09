@@ -11,7 +11,7 @@ Un **écran** affiche une liste sur grand écran : les paroles pour l'assemblée
 
    ![Un écran affichant son code](../../../assets/screenshots/fr/screen-code.jpg)
 
-2. Sur votre téléphone ou votre tablette, scannez le code QR, ou ouvrez **Écrans** - sous **Outils** dans la barre latérale, ou depuis le menu Synchro de Live (**Écrans…**) - et saisissez le code.
+2. Sur votre téléphone ou votre tablette, scannez le code QR, ou ouvrez **Écrans** - dans la colonne de la barre latérale, ou depuis le menu Synchro de Live (**Écrans…**) - et saisissez le code.
 3. Donnez un **Nom** à l'écran (« Télé de l'église »), choisissez la **Liste** qu'il affiche - une des vôtres, ou **La liste du jour (automatique)** (voir [plus bas](/fr/screens/#la-liste-du-jour)) **Associé pour** dit combien de temps il le reste : **Sans limite**, ou **12 heures**, **1 jour** ou **1 semaine** pour l'ordinateur d'un intervenant ou l'écran d'une salle louée (voir [Pour un temps, ou pour plusieurs](/fr/screens/#pour-un-temps-ou-pour-plusieurs)). **Utilisé pour** choisit les modèles avec lesquels il commence, pour les chants et pour les passages bibliques : **Assemblée** (Classique et Écriture), **Scène** (Affichage de scène et Écriture sur scène), **Diffusion** (Diffusion et Écriture en diffusion) ou **Musiciens** (Grille du groupe et Écriture sur scène) ; changez-les plus tard dans ses **Réglages**. Puis **Associer l'écran**. Ce qu'il affiche - les paroles ou la grille des musiciens - vient de son [modèle](/fr/screens/#modèles).
 
    ![Associer un écran](../../../assets/screenshots/fr/screens-pair.jpg)
@@ -316,7 +316,7 @@ Chaque écran qui utilise le modèle affiche ses widgets, chacun dans ses cases.
 
 ## L'opérateur média
 
-Qui pilote les écrans pendant le culte - l'opérateur média - a sa propre vue : **Opérateur**, dans les outils de la barre latérale, l'ouvre pour la liste du jour ou la suivante ; **Vue opérateur**, sur la page de la liste, ou dans le menu Synchro de Live, pour n'importe quelle liste (depuis Live, elle s'ouvre dans un nouvel onglet, pour que Live continue). Installée comme une app, les raccourcis de son icône ont aussi **Opérateur**. C'est une page de Live : l'application passe en mode Live. Quiconque peut modifier la liste peut l'utiliser, qu'il mène la liste ou non, ainsi que qui a un rôle qui permet de **Gérer les écrans** (voir [Rôles](/fr/admin/#rôles)), sur toutes les listes qu'il peut ouvrir ; elle ne joue ni le métronome ni les pistes.
+Qui pilote les écrans pendant le culte - l'opérateur média - a sa propre vue : **Opérateur**, dans la colonne de la barre latérale, l'ouvre pour la liste du jour ou la suivante ; **Vue opérateur**, sur la page de la liste, ou dans le menu Synchro de Live, pour n'importe quelle liste (depuis Live, elle s'ouvre dans un nouvel onglet, pour que Live continue). Installée comme une app, les raccourcis de son icône ont aussi **Opérateur**. C'est une page de Live : l'application passe en mode Live. Quiconque peut modifier la liste peut l'utiliser, qu'il mène la liste ou non, ainsi que qui a un rôle qui permet de **Gérer les écrans** (voir [Rôles](/fr/admin/#rôles)), sur toutes les listes qu'il peut ouvrir ; elle ne joue ni le métronome ni les pistes.
 
 La même console est sur **screen.oneverse.top/operate**, sans Songverse : connectez-vous avec votre compte Oneverse, puis choisissez une liste sous **Gérer les écrans**. Elle pilote les écrans, leur minuteur, leurs messages et leurs calques, mais jamais le métronome ni les pistes.
 

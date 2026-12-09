@@ -51,7 +51,7 @@ await step("offline: the app opens, signed in, with its sidebar and the banner",
   await page.getByTestId("offline-banner").waitFor();
   await page.getByText("You're offline.").waitFor();
   // Whose it is (the account menu, on the sidebar's rail), still on the dashboard.
-  await page.locator('[data-slot="sidebar-footer"]').getByRole("button", { name: "Offline player" }).waitFor();
+  await page.getByTestId("account-menu").and(page.getByRole("button", { name: "Offline player" })).waitFor();
   if (new URL(page.url()).pathname !== "/dashboard") throw new Error(`sent to ${page.url()}`);
   // The sidebar's sets, from the kept lists.
   await (await sidebarEntry(page, "Sets", `Offline gig ${stamp}`)).waitFor();

@@ -3,7 +3,7 @@ title: Bible
 description: Lisez un passage de la Bible depuis la barre latérale de votre équipe, dans n'importe quelle version et langue, et ajoutez-le à une liste.
 ---
 
-**Bible**, dans les **Outils** de la barre latérale, ouvre une Bible pour lire un passage et l'ajouter à une liste. Elle y est dès qu'une de vos équipes l'active, ou l'organisation dont cette équipe fait partie (voir [L'activer](#lactiver)).
+**Bible**, dans la colonne de la barre latérale, ouvre une Bible pour lire un passage et l'ajouter à une liste. Elle y est dès qu'une de vos équipes l'active, ou l'organisation dont cette équipe fait partie (voir [L'activer](#lactiver)).
 
 ## Choisir un passage
 

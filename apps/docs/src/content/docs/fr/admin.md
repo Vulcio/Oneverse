@@ -25,7 +25,7 @@ La page **Relecture** liste aussi les **Modifications proposées** pour les chan
 
 ## Administrateurs globaux
 
-Les administrateurs globaux gèrent tout le serveur depuis **Tableau de bord**, dans la section **Administration** de la barre latérale (les relecteurs y trouvent **Relecture**).
+Les administrateurs globaux gèrent tout le serveur depuis **Administration**, dans la colonne de la barre latérale : son panneau s'ouvre sur le **Tableau de bord** (les relecteurs trouvent **Relecture** dans la colonne).
 
 Les administrateurs globaux voient et modifient le catalogue global, et les chants qui y sont envoyés en relecture. Les chants personnels et ceux des équipes restent à leurs propriétaires : un administrateur global n'en voit un que comme n'importe qui (partagé avec lui, ou dans une de ses équipes ou listes de chants), dans les listes comme par son lien.
 

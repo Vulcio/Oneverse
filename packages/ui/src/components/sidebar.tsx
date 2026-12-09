@@ -108,8 +108,8 @@ function Sidebar({ className, children, ...props }: ComponentProps<"div">) {
           data-sidebar="sidebar"
           data-slot="sidebar"
           side="left"
-          className="w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as CSSProperties}
+          className={cn("w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden", className)}
+          style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE, ...props.style } as CSSProperties}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>

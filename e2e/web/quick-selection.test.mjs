@@ -1,6 +1,6 @@
 // The Quick selection (issue #334): filled from a library row, a song's Add to set and by dragging; then added to a set, or made a new set.
 import { chromium } from "playwright";
-import { api, finish, signIn, stepper, tag, user, WEB } from "../lib/harness.mjs";
+import { api, finish, sidebarEntry, signIn, stepper, tag, user, WEB } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -15,14 +15,15 @@ const selection = async () => (await api(me, "GET", "/quick-selection")).songs.m
 const browser = await chromium.launch();
 page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 const row = (title) => page.getByTestId("library-song-row").filter({ hasText: title });
-const sidebarEntry = () => page.locator('[data-slot="sidebar"]').getByRole("link", { name: /Quick selection/ });
+// In the Sets panel (issue #668).
+const quickEntry = () => sidebarEntry(page, "Sets", /Quick selection/);
 
 await step("a library row's button puts the song in the Quick selection; the sidebar shows it", async () => {
   await signIn(page, me);
   await page.goto(`${WEB}/library/songs?q=${encodeURIComponent(`Quick One ${tag}`)}`);
   await row(`Quick One ${tag}`).getByTestId("quick-select-toggle").click();
   await row(`Quick One ${tag}`).locator('[data-testid="quick-select-toggle"][aria-pressed="true"]').waitFor();
-  await sidebarEntry().getByTestId("sidebar-count").filter({ hasText: /^1$/ }).waitFor();
+  await (await quickEntry()).getByTestId("sidebar-count").filter({ hasText: /^1$/ }).waitFor();
   if (page.url().includes(`/library/${one.id}`)) throw new Error("the song was opened");
   if ((await selection()).join() !== one.id) throw new Error("not kept");
 });
@@ -50,7 +51,7 @@ await step("a song dragged onto Quick selection in the sidebar", async () => {
 });
 
 await step("its page: a song taken out, the rest added to a set", async () => {
-  await sidebarEntry().click();
+  await (await quickEntry()).click();
   await page.waitForURL("**/quick-selection");
   const songs = page.getByTestId("quick-selection-songs");
   await songs.getByText(`Quick Three ${tag}`).waitFor();

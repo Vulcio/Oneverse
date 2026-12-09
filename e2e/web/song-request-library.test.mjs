@@ -30,7 +30,7 @@ try {
 
   await step("Library > Requests: a member asks for a song, the right one picked with its cover", async () => {
     await page.goto(`${WEB}/library`);
-    await page.locator('[data-section="library"]').getByRole("link", { name: "Requests" }).click();
+    await page.getByTestId("library-sections").getByRole("link", { name: /^Requests/ }).click();
     await page.waitForURL("**/library/requests");
     await page.getByTestId("song-requests-new").click();
     const dialog = page.getByTestId("song-request-new-dialog");
