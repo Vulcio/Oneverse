@@ -31,6 +31,7 @@
 "api/fold": 2,
 "api/group-admins": 3,
 "api/organization-songbooks": 3,
+"api/songbook-readers": 3,
 "api/song-requests": 3,
 "api/song-request-library": 5,
 "api/songverse-access": 3,
@@ -356,5 +357,6 @@
 "api/registrations": 5,
 "api/team-joining": 3,
 "web/registrations": 30,
-"web/team-joining": 10
+"web/team-joining": 10,
+"web/songbook-readers": 21
 }

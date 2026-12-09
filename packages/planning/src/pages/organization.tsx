@@ -14,6 +14,7 @@ import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
 import { ScreenRequestsCard } from "../components/screen-requests";
+import { OrganizationSongbooksCard } from "../components/organization-songbooks";
 import { OrganizationSetupCard } from "../components/organization-setup";
 import { OrganizationComingUp } from "../components/organization-coming-up";
 import { OrganizationEventTypesButton } from "../components/organization-event-types";
@@ -250,6 +251,9 @@ export function OrganizationPage({
               </ul>
             </CardContent>
           </Card>
+
+          {/* Its songbooks: who reads each, and teams asking for one (issue #665). */}
+          <OrganizationSongbooksCard organizationId={organization.id} />
 
           {/* Its series: themes its events share (issue #612). */}
           <SeriesCard owner={{ organizationId: organization.id }} />

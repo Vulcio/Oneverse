@@ -324,6 +324,8 @@ function SongbookDetail() {
                   : t("songbooks.personal"),
             // The teams that edit an organisation's songbook (issue #620).
             songbook.editorTeams?.length ? t("songbooks.editedBy", { teams: songbook.editorTeams.map((team) => team.name).join(", ") }) : null,
+            // Limited to some teams (issue #665); its organisation's admins change it on the organisation's page.
+            songbook.ownerScope === "ORGANIZATION" && songbook.readers === "TEAMS" ? t("songbooks.readByTeams") : null,
             isNumbered ? t("songbooks.kindNumbered") : t("songbooks.kindSimple"),
             t("songbooks.entriesCount", { count: songbook.entries.length }),
             songbook.publisher,

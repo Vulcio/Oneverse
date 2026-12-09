@@ -159,6 +159,14 @@ enum TeamJoining {
   HIDDEN
 }
 
+// Who reads an organisation's songbook (issue #665): everyone in it, as
+// before, or only its admins, its editing teams and the teams given it - and
+// then the organisation's songs in it too, unless an open songbook has them.
+enum SongbookReaders {
+  ORGANIZATION
+  TEAMS
+}
+
 enum TeamJoinRequestStatus {
   PENDING
   DECLINED
@@ -342,6 +350,8 @@ model User {
   teamMemberships           TeamMembership[]
   teamJoinRequests          TeamJoinRequest[]        @relation("TeamJoinRequestsMade")
   answeredTeamJoinRequests  TeamJoinRequest[]        @relation("TeamJoinRequestsAnswered")
+  songbookAccessRequests    SongbookAccessRequest[]  @relation("SongbookAccessRequestsMade")
+  answeredSongbookRequests  SongbookAccessRequest[]  @relation("SongbookAccessRequestsAnswered")
   announcementsWritten      Announcement[]           @relation("AnnouncementsWritten")
   organizationMemberships   OrganizationMembership[]
   hostedOrganizationEvents  OrganizationEvent[]      @relation("OrganizationEventHost")
@@ -729,99 +739,101 @@ model Team {
   updatedAt        DateTime @updatedAt
 
   // Relations
-  memberships          TeamMembership[]
-  inviteLinks          TeamInviteLink[]
-  ownedVersions        SongVersion[]          @relation("VersionOwnerTeam")
-  ownedArrangements    Arrangement[]          @relation("ArrangementOwnerTeam")
-  notes                Note[]
-  accessGrants         AccessGrant[]
-  ownedTags            Tag[]
-  ownedSongbooks       Songbook[]             @relation("SongbookOwnerTeam")
+  memberships            TeamMembership[]
+  inviteLinks            TeamInviteLink[]
+  ownedVersions          SongVersion[]           @relation("VersionOwnerTeam")
+  ownedArrangements      Arrangement[]           @relation("ArrangementOwnerTeam")
+  notes                  Note[]
+  accessGrants           AccessGrant[]
+  ownedTags              Tag[]
+  ownedSongbooks         Songbook[]              @relation("SongbookOwnerTeam")
   // Its decks of slides (issue #646).
-  ownedDecks           Deck[]                 @relation("DeckOwnerTeam")
-  songbookShares       SongbookShare[]        @relation("SongbookShareTeam")
+  ownedDecks             Deck[]                  @relation("DeckOwnerTeam")
+  songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
   // Organisations' songbooks it edits (issue #620).
-  editedSongbooks      SongbookEditorTeam[]   @relation("SongbookEditorTeams")
-  ownedSetlists        Setlist[]              @relation("SetlistOwnerTeam")
-  ownershipRequests    SongOwnershipRequest[]
-  visibleAttachments   Attachment[]           @relation("AttachmentVisibleToTeam")
-  visibleSongLinks     SongLink[]             @relation("SongLinkVisibleToTeam")
-  contributedVersions  SongVersion[]          @relation("VersionContributedByTeam")
+  editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
+  ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
+  ownershipRequests      SongOwnershipRequest[]
+  visibleAttachments     Attachment[]            @relation("AttachmentVisibleToTeam")
+  visibleSongLinks       SongLink[]              @relation("SongLinkVisibleToTeam")
+  contributedVersions    SongVersion[]           @relation("VersionContributedByTeam")
   // What its members may do (issue #160), and its storage pool's limit.
-  roleAssignments      RoleAssignment[]
-  scopedRoles          RoleAssignment[]       @relation("RoleScopeTeam")
-  ownRoles             Role[]                 @relation("TeamOwnRoles")
+  roleAssignments        RoleAssignment[]
+  scopedRoles            RoleAssignment[]        @relation("RoleScopeTeam")
+  ownRoles               Role[]                  @relation("TeamOwnRoles")
   // Its screens' looks (issue #194), for every member to pick.
-  screenThemes         ScreenTheme[]
-  screenParts          ScreenPart[]
+  screenThemes           ScreenTheme[]
+  screenParts            ScreenPart[]
   // Its screens (issue #222), which outlive whoever paired them.
-  screens              Screen[]
+  screens                Screen[]
   // Its calendar (issue #235), and how many weeks ahead each date's set is made (1-52).
-  events               TeamEvent[]
-  eventTypes           TeamEventType[]
+  events                 TeamEvent[]
+  eventTypes             TeamEventType[]
   // Its own series (issue #612), and the ones asked for, waiting for its admins.
-  series               EventSeries[]
-  seriesRequests       EventSeriesRequest[]
-  calendarFeed         CalendarFeed?
-  answerRequests       TeamAnswerRequest[]
-  setsAheadWeeks       Int                    @default(4)
+  series                 EventSeries[]
+  seriesRequests         EventSeriesRequest[]
+  calendarFeed           CalendarFeed?
+  answerRequests         TeamAnswerRequest[]
+  setsAheadWeeks         Int                     @default(4)
   // Whether it rehearses (issue #635): its dates' leaders plan rehearsals, shown on its calendars.
   // Off, its rehearsals are kept but neither shown nor planned.
-  rehearsals           Boolean                @default(false)
+  rehearsals             Boolean                 @default(false)
   // The organisation it's part of (issue #241), or none: a team of its own,
   // as in Songverse alone. Its members are the organisation's members too.
-  organizationId       String?
-  organization         Organization?          @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organizationId         String?
+  organization           Organization?           @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   // A group of an organisation (issue #241): whether it's a Songverse team -
   // songs, songbooks, sets - or only plans (a welcome team, a cleaning rota);
   // the group it's under, in the same organisation; the positions of its own
   // its members cover ("Greeter", "Coffee"), besides instruments and roles.
-  usesSongverse        Boolean                @default(true)
+  usesSongverse          Boolean                 @default(true)
   // The apps it uses besides (issue #622: "This team uses: Songverse, Plan"):
   // off, Plan doesn't show it - its calendar, its dates, its page.
-  usesPlan             Boolean                @default(true)
+  usesPlan               Boolean                 @default(true)
   // Its members' offers to fill a position wait for an admin of the event's team
   // or organisation to confirm them (issue #559); otherwise they're on at once.
   // Leading has its own choice, event by event (TeamEvent.leadSupervised, issue #605).
-  confirmOffers        Boolean                @default(false)
+  confirmOffers          Boolean                 @default(false)
   // How its organisation's members join it (issue #664), and those asking.
-  joining              TeamJoining            @default(INVITE)
-  joinRequests         TeamJoinRequest[]
-  parentId             String?
-  parent               Team?                  @relation("Subgroups", fields: [parentId], references: [id], onDelete: SetNull)
+  joining                TeamJoining             @default(INVITE)
+  joinRequests           TeamJoinRequest[]
+  // Organisation songbooks it asked for (issue #665).
+  songbookAccessRequests SongbookAccessRequest[] @relation("SongbookAccessRequests")
+  parentId               String?
+  parent                 Team?                   @relation("Subgroups", fields: [parentId], references: [id], onDelete: SetNull)
   // News its admins sent its members (issue #536).
-  announcements        Announcement[]
-  subgroups            Team[]                 @relation("Subgroups")
-  positions            TeamPosition[]
-  screenWidgetDefaults ScreenWidgetDefault[]
-  brands               Brand[]
+  announcements          Announcement[]
+  subgroups              Team[]                  @relation("Subgroups")
+  positions              TeamPosition[]
+  screenWidgetDefaults   ScreenWidgetDefault[]
+  brands                 Brand[]
   // Where its events take place (issue #320).
-  locations            Location[]
+  locations              Location[]
   // What its events book besides rooms (issue #564): the van, the PA.
-  resources            Resource[]
-  songRequests         SongRequest[]
+  resources              Resource[]
+  songRequests           SongRequest[]
   // Rooms and resources whose bookings its admins approve (issue #565): a Facilities team.
-  managedRooms         Room[]                 @relation("RoomManagers")
+  managedRooms           Room[]                  @relation("RoomManagers")
   // An organisation's screens it may use, and approves others' requests for (issue #623).
-  allowedScreens       Screen[]               @relation("ScreenAllowedTeams")
-  approvedScreens      Screen[]               @relation("ScreenApprovers")
-  screenRequests       ScreenRequest[]
-  managedResources     Resource[]             @relation("ResourceManagers")
+  allowedScreens         Screen[]                @relation("ScreenAllowedTeams")
+  approvedScreens        Screen[]                @relation("ScreenApprovers")
+  screenRequests         ScreenRequest[]
+  managedResources       Resource[]              @relation("ResourceManagers")
   // Its own Songverse Sonic server for its songs' stems (issue #300).
-  sonicServer          SonicServer?
+  sonicServer            SonicServer?
   // A Bible in its members' sidebar (issue #310), turned on by its admins.
-  bible                Boolean                @default(false)
+  bible                  Boolean                 @default(false)
   // Songs played often (issue #335): how far back a song's plays in its sets
   // are counted, and from how many it's flagged when it goes in a set (null: never).
-  repeatWeeks          Int                    @default(6)
-  repeatLimit          Int?
+  repeatWeeks            Int                     @default(6)
+  repeatLimit            Int?
   // What the operator's console keeps at hand for its sets (issue #358):
   // {timers?: [{name, kind, duration}], messages?: string[]}; null or a list
   // left out: the built-in ones.
-  operatorPresets      Json?
+  operatorPresets        Json?
   // Archives of the team's songs, songbooks and sets (issue #351).
-  contentArchives      ContentArchive[]       @relation("ContentArchiveTeam")
-  archiveSchedule      ArchiveSchedule?       @relation("ArchiveScheduleTeam")
+  contentArchives        ContentArchive[]        @relation("ContentArchiveTeam")
+  archiveSchedule        ArchiveSchedule?        @relation("ArchiveScheduleTeam")
 
   @@index([slug])
   @@index([organizationId])
@@ -2401,10 +2413,13 @@ model Songbook {
   // the teams they name (editorTeams); its members read it.
   ownerOrganizationId String?
 
-  ownerUser         User?                @relation("SongbookOwnerUser", fields: [ownerUserId], references: [id])
-  ownerTeam         Team?                @relation("SongbookOwnerTeam", fields: [ownerTeamId], references: [id])
-  ownerOrganization Organization?        @relation("SongbookOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  ownerUser         User?                   @relation("SongbookOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?                   @relation("SongbookOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?           @relation("SongbookOwnerOrganization", fields: [ownerOrganizationId], references: [id])
   editorTeams       SongbookEditorTeam[]
+  // An organisation's songbook (issue #665): read by everyone in it, or only by the teams given it.
+  readers           SongbookReaders         @default(ORGANIZATION)
+  accessRequests    SongbookAccessRequest[]
 
   // Set when this songbook was created via "import from catalog" - entries
   // are materialized lazily (see docs/songbooks-and-catalog.md §6), so a
@@ -2460,6 +2475,33 @@ model SongbookShare {
 
 // A team that edits an organisation's songbook (issue #620): its members add,
 // change, number and remove its songs, as its organisation's admins do.
+// A team asking for an organisation's songbook (issue #665): to read it, or to
+// read and edit it. Its organisation's admins answer: accepted, the team gets
+// a share (to read) or edits it, and the row goes; declined, it stays with why
+// until asked again.
+model SongbookAccessRequest {
+  id            String                @id @default(cuid())
+  songbookId    String
+  teamId        String
+  canEdit       Boolean               @default(false)
+  askedById     String?
+  message       String?
+  status        TeamJoinRequestStatus @default(PENDING)
+  declineReason String?
+  answeredById  String?
+  answeredAt    DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  songbook   Songbook @relation(fields: [songbookId], references: [id], onDelete: Cascade)
+  team       Team     @relation("SongbookAccessRequests", fields: [teamId], references: [id], onDelete: Cascade)
+  askedBy    User?    @relation("SongbookAccessRequestsMade", fields: [askedById], references: [id], onDelete: SetNull)
+  answeredBy User?    @relation("SongbookAccessRequestsAnswered", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@unique([songbookId, teamId])
+  @@index([songbookId, status])
+}
+
 model SongbookEditorTeam {
   songbookId String
   teamId     String

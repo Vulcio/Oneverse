@@ -105,7 +105,7 @@ From a team's page, the organisation's admins do what its admins do: its name an
 
 ## Songbooks
 
-An organisation can have songbooks and songs of its own, which everyone in it reads, whatever their team: its admins make them in Songverse and name the teams that edit them. People and teams can also share their songbooks with it, to view, or give them to it. See [An organisation's songbooks](/songbooks/#an-organisations-songbooks).
+An organisation can have songbooks and songs of its own, which everyone in it reads, whatever their team: its admins make them in Songverse and name the teams that edit them. People and teams can also share their songbooks with it, to view, or give them to it. See [An organisation's songbooks](/songbooks/#an-organisations-songbooks). Its admins can keep a songbook to some teams, and teams' admins ask for one, under **Songbooks** on its page ([Only some teams read it](/songbooks/#only-some-teams-read-it)).
 
 Those who plan a set without playing it can ask for a song they can't find from its running order ([Requesting a song](/sets/#requesting-a-song)). **Song requests per set**, under **Song requests** on the organisation's page, limits how many one set asks for: empty for no limit, 0 to turn them off.
 

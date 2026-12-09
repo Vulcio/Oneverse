@@ -53,11 +53,17 @@ Quand un recueil que vous avez commencé doit être celui de votre équipe, ouvr
 
 ## Les recueils d'une organisation
 
-Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs listes. Il porte le nom de l'organisation dans vos recueils.
+Dans une [organisation](/fr/organizations/), un recueil peut appartenir à l'organisation elle-même : tout le monde dedans, quelle que soit son équipe, l'ouvre (sauf s'il est [réservé à certaines équipes](/fr/songbooks/#seules-certaines-équipes-le-lisent)) et lit ses chants, grilles et paroles comprises, et ses équipes les mettent dans leurs listes. Il porte le nom de l'organisation dans vos recueils.
 
 - **En créer un** - un administrateur de l'organisation la choisit comme propriétaire dans **Créer un recueil**.
 - **Équipes qui le modifient** - ses administrateurs ouvrent **Partager** et cochent les équipes sous **Équipes qui le modifient**. Les administrateurs de ces équipes ajoutent, retirent et renumérotent ses chants, changent ses détails et modifient les grilles des chants de l'organisation qu'il contient ; ils ne le suppriment pas et ne le partagent pas. Les autres membres de l'organisation le lisent.
 - **Ses chants** - les chants donnés à l'organisation sont à elle : ses administrateurs les modifient, les suppriment et les partagent, et les administrateurs d'une équipe qui modifie un recueil où ils sont modifient leurs grilles. Ils apparaissent comme **Organisation** dans la Bibliothèque.
+
+### Seules certaines équipes le lisent
+
+Par défaut, tout le monde dans l'organisation lit ses recueils. Ses administrateurs peuvent en réserver un à certaines équipes : sur la page de l'organisation, sous **Recueils**, choisissez **Seulement les équipes à qui il est donné** dans **Qui le lit**. Alors seuls les administrateurs de l'organisation, les équipes qui le modifient et les équipes à qui il est donné le voient - ainsi que les chants de l'organisation qu'il contient, sauf s'ils sont aussi dans un recueil que tout le monde lit. La page du recueil indique **Lu seulement par les équipes à qui il est donné**.
+
+L'administrateur d'une équipe demande un tel recueil au même endroit : **Le demander**, avec un mot s'il le souhaite, pour le lire, ou, pour une équipe qui utilise Songverse, **Pour le lire et le modifier** (une équipe qui lit déjà un recueil peut demander à le modifier aussi). Les administrateurs de l'organisation sont prévenus et répondent sous **Recueils** : **Le donner** le partage avec l'équipe, en lecture, ou en fait une des équipes qui le modifient ; **Refuser** peut dire pourquoi. Celui qui a demandé est prévenu dans les deux cas, et peut redemander.
 
 ### Partager ou donner un recueil à une organisation
 

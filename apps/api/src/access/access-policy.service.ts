@@ -21,6 +21,9 @@ export interface OwnedRecord {
 
 type OwnedSong = OwnedRecord & { publicationState: string };
 
+/** An organisation's songbook only some teams read (issue #665). */
+const LIMITED_SONGBOOK = { ownerScope: "ORGANIZATION", readers: "TEAMS" } as const satisfies Prisma.SongbookWhereInput;
+
 /** A submission to the global catalogue that's still waiting on someone. */
 export const OPEN_SUBMISSION_STATES = ["SUBMITTED", "UNDER_REVIEW", "NEEDS_CHANGES"] as const;
 
@@ -167,7 +170,7 @@ export class AccessPolicyService {
         viewer.isGlobalAdmin ? { ownerScope: "GLOBAL" } : { ownerScope: "GLOBAL", publicationState: "APPROVED" },
         { ownerScope: "USER", ownerUserId: viewer.id },
         { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
-        { ownerScope: "ORGANIZATION", ownerOrganization: this.memberOf(viewer.id) },
+        this.organizationSongReadable(viewer.id, teamIds),
         { ownerScope: { not: "GLOBAL" }, accessGrants: { some: this.grantTo(viewer.id, teamIds) } },
         // In a songbook shared with them, their teams or organisations (issue #211), or one of their organisations' (#620).
         { ownerScope: { not: "GLOBAL" }, songbookEntries: { some: { songbook: this.songbookOpenTo(viewer.id, teamIds) } } },
@@ -205,9 +208,66 @@ export class AccessPolicyService {
     return { memberships: { some: { userId } } };
   }
 
-  /** A songbook whose songs the user reads without owning them: shared with them (#211), or one of their organisations' (#620). */
+  /** A songbook whose songs the user reads without owning them: shared with them (#211), or one of their organisations' they read (#620, #665). */
   private songbookOpenTo(userId: string, teamIds: string[]): Prisma.SongbookWhereInput {
-    return { OR: [{ shares: { some: this.shareTo(userId, teamIds) } }, { ownerScope: "ORGANIZATION", ownerOrganization: this.memberOf(userId) }] };
+    return { OR: [{ shares: { some: this.shareTo(userId, teamIds) } }, this.organizationSongbookReadable(userId, teamIds)] };
+  }
+
+  /** An organisation the user is an admin of. */
+  private adminOf(userId: string): Prisma.OrganizationWhereInput {
+    return { memberships: { some: { userId, role: "ADMIN" } } };
+  }
+
+  /**
+   * One of the user's organisations' songbooks they read (issue #665): one
+   * open to everyone in it, or, limited to some teams, one they're an admin
+   * of the organisation for, or in a team that edits it or was given it.
+   */
+  organizationSongbookReadable(userId: string, teamIds: string[]): Prisma.SongbookWhereInput {
+    return {
+      ownerScope: "ORGANIZATION",
+      ownerOrganization: this.memberOf(userId),
+      OR: [
+        { readers: "ORGANIZATION" },
+        { ownerOrganization: this.adminOf(userId) },
+        ...(teamIds.length > 0 ? [{ editorTeams: { some: { teamId: { in: teamIds } } } }, { shares: { some: { teamId: { in: teamIds } } } }] : []),
+      ],
+    };
+  }
+
+  /**
+   * One of the user's organisations' own songs they read (issues #620, #665):
+   * every one for its admins; for its other members, one that's in no
+   * songbook limited to some teams, or in a songbook they read.
+   */
+  organizationSongReadable(userId: string, teamIds: string[]): Prisma.SongVersionWhereInput {
+    return {
+      ownerScope: "ORGANIZATION",
+      ownerOrganization: this.memberOf(userId),
+      OR: [
+        { ownerOrganization: this.adminOf(userId) },
+        { songbookEntries: { none: { songbook: LIMITED_SONGBOOK } } },
+        { songbookEntries: { some: { songbook: this.organizationSongbookReadable(userId, teamIds) } } },
+      ],
+    };
+  }
+
+  /**
+   * The same for a team (issue #665), for what its sets may hold: the
+   * organisation's songs in no limited songbook, or in one open to everyone
+   * or that the team edits or was given.
+   */
+  organizationSongReadableByTeam(teamId: string, organizationId: string): Prisma.SongVersionWhereInput {
+    return {
+      ownerScope: "ORGANIZATION",
+      ownerOrganizationId: organizationId,
+      OR: [{ songbookEntries: { none: { songbook: LIMITED_SONGBOOK } } }, { songbookEntries: { some: { songbook: this.organizationSongbookReadableByTeam(teamId, organizationId) } } }],
+    };
+  }
+
+  /** An organisation's songbook a team of it reads (issue #665). */
+  organizationSongbookReadableByTeam(teamId: string, organizationId: string): Prisma.SongbookWhereInput {
+    return { ownerScope: "ORGANIZATION", ownerOrganizationId: organizationId, OR: [{ readers: "ORGANIZATION" }, { editorTeams: { some: { teamId } } }, { shares: { some: { teamId } } }] };
   }
 
   /** The organisations the user is in, with their role in each (issue #620). */
@@ -274,7 +334,7 @@ export class AccessPolicyService {
       }),
       organizations.size === 0
         ? Promise.resolve([])
-        : this.prisma.client.songVersion.findMany({ where: { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: [...organizations.keys()] }, deletedAt: null }, select: { id: true, ownerOrganizationId: true } }),
+        : this.prisma.client.songVersion.findMany({ where: { ...this.organizationSongReadable(userId, teamIds), deletedAt: null }, select: { id: true, ownerOrganizationId: true } }),
     ]);
     const shared = new Map<string, { canEdit: boolean }>(owned.map((song) => [song.id, { canEdit: adminOrganizations.includes(song.ownerOrganizationId!) }]));
     for (const entry of entries) {
@@ -297,9 +357,11 @@ export class AccessPolicyService {
   async canSeeSong(viewer: Viewer, song: OwnedSong & { id?: string; deletedAt?: Date | null }): Promise<boolean> {
     if (song.deletedAt) return false;
     if (song.ownerScope === "GLOBAL") return viewer.isGlobalAdmin || song.publicationState === "APPROVED";
-    if (await this.ownsOrBelongsTo(viewer, song)) return true;
+    // An organisation's song (issue #665): not to all its members when it's only in songbooks limited to some teams.
+    if (song.ownerScope !== "ORGANIZATION" && (await this.ownsOrBelongsTo(viewer, song))) return true;
     if (!song.id) return false;
     const teamIds = await this.teamIds(viewer.id);
+    if (song.ownerScope === "ORGANIZATION" && (await this.prisma.client.songVersion.count({ where: { id: song.id, ...this.organizationSongReadable(viewer.id, teamIds) } })) > 0) return true;
     if ((await this.prisma.client.accessGrant.count({ where: { songVersionId: song.id, ...this.grantTo(viewer.id, teamIds) } })) > 0) return true;
     if ((await this.prisma.client.songbookEntry.count({ where: { songVersionId: song.id, songbook: this.songbookOpenTo(viewer.id, teamIds) } })) > 0) return true;
     return (!!viewer.isReviewer || viewer.isGlobalAdmin) && (await this.isAwaitingReview(song.id));
@@ -365,7 +427,11 @@ export class AccessPolicyService {
   }
 
   async canSeeSongbook(viewer: Viewer, songbook: OwnedRecord & { id?: string }): Promise<boolean> {
-    if (songbook.ownerScope === "GLOBAL" || (await this.ownsOrBelongsTo(viewer, songbook))) return true;
+    if (songbook.ownerScope === "GLOBAL") return true;
+    // An organisation's (issue #665): to everyone in it, or only the teams given it.
+    if (songbook.ownerScope === "ORGANIZATION") {
+      if (songbook.id && (await this.prisma.client.songbook.count({ where: { id: songbook.id, ...this.organizationSongbookReadable(viewer.id, await this.teamIds(viewer.id)) } })) > 0) return true;
+    } else if (await this.ownsOrBelongsTo(viewer, songbook)) return true;
     return !!songbook.id && (await this.songbookShareOf(viewer, songbook.id)) !== null;
   }
 

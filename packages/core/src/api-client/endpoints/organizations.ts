@@ -3,9 +3,10 @@ import type { z } from "zod";
 import type { UpdateTeamRequest } from "../../requests/accounts.js";
 import type { AskToJoinTeamRequest, CreateGroupRequest, DeclineTeamJoinRequestRequest, CreateOrganizationRequest, RequestOrganizationRequest, SaveOwnStorageRequest, OwnStorageLimitsRequest, UpdateGroupRequest, UpdateOrganizationRequest } from "../../requests/organizations.js";
 import type { OrganizationDateEditorsRequest } from "../../requests/events.js";
+import type { AskSongbookAccessRequest, DeclineSongbookAccessRequest, SongbookReaders } from "../../requests/songbooks.js";
 import type { AssignRolesRequest, CreateOwnRoleRequest, UpdateOwnRoleRequest } from "../../requests/roles.js";
 import type { CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
-import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSummary, OwnRole, TeamJoinRequestView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
+import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSongbookAccess, OrganizationSummary, OwnRole, TeamJoinRequestView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
 import { ownerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -54,6 +55,14 @@ export function organizationsEndpoints({ request }: EndpointContext) {
     acceptTeamJoinRequest: (teamId: string, requestId: string) => request<void>(`/teams/${teamId}/join-requests/${requestId}/accept`, { method: "POST" }),
     declineTeamJoinRequest: (teamId: string, requestId: string, data: DeclineTeamJoinRequestRequest = {}) =>
       request<void>(`/teams/${teamId}/join-requests/${requestId}/decline`, { method: "POST", body: JSON.stringify(data) }),
+    /** An organisation's songbooks: who reads each and the asks waiting (its admins), what their teams have (its teams' admins) - issue #665. */
+    getOrganizationSongbookAccess: (organizationId: string) => request<OrganizationSongbookAccess>(`/organizations/${encodeURIComponent(organizationId)}/songbook-access`),
+    setSongbookReaders: (songbookId: string, readers: SongbookReaders) => request<void>(`/songbooks/${songbookId}/readers`, { method: "PUT", body: JSON.stringify({ readers }) }),
+    askSongbookAccess: (songbookId: string, data: AskSongbookAccessRequest) => request<void>(`/songbooks/${songbookId}/access-requests`, { method: "POST", body: JSON.stringify(data) }),
+    cancelSongbookAccessRequest: (songbookId: string, teamId: string) => request<void>(`/songbooks/${songbookId}/access-requests/teams/${teamId}`, { method: "DELETE" }),
+    acceptSongbookAccessRequest: (songbookId: string, requestId: string) => request<void>(`/songbooks/${songbookId}/access-requests/${requestId}/accept`, { method: "POST" }),
+    declineSongbookAccessRequest: (songbookId: string, requestId: string, data: DeclineSongbookAccessRequest = {}) =>
+      request<void>(`/songbooks/${songbookId}/access-requests/${requestId}/decline`, { method: "POST", body: JSON.stringify(data) }),
     listTeamInviteLinks: (teamId: string) => request<TeamInviteLink[]>(`/teams/${teamId}/invite-links`),
     createTeamInviteLink: (teamId: string, data: CreateInviteLinkInput) =>
       request<TeamInviteLink>(`/teams/${teamId}/invite-links`, { method: "POST", body: JSON.stringify(data) }),

@@ -85,7 +85,7 @@ import type {
   UpdateCatalogSchema,
   UpdateUserByAdminSchema,
 } from "../requests/index.js";
-import type { CreateSongbookRequest, UpdateSongbookRequest } from "../requests/songbooks.js";
+import type { CreateSongbookRequest, SongbookReaders, UpdateSongbookRequest } from "../requests/songbooks.js";
 import type { CreateSongVersionRequest, SongSort, UpdateSongVersionRequest } from "../requests/songs.js";
 import type { SongChange, SongSnapshot } from "../song-history/index.js";
 import type { SongProviderHook } from "../song-provider/index.js";
@@ -1934,6 +1934,36 @@ export interface OrganizationTeam {
 }
 
 /** Someone asking to join a team (issue #664), as its admins see them. */
+/** An organisation's songbooks as its page shows them (issue #665). */
+export interface OrganizationSongbookAccess {
+  /** The viewer is one of its admins: they say who reads each, and answer the asks. */
+  manages: boolean;
+  songbooks: {
+    id: string;
+    name: string;
+    readers: SongbookReaders;
+    /** The teams of it the viewer runs: what each has of it, and its ask. */
+    teams: {
+      teamId: string;
+      teamName: string;
+      usesSongverse: boolean;
+      has: "edit" | "read" | null;
+      request: { canEdit: boolean; status: "PENDING" | "DECLINED"; declineReason: string | null } | null;
+    }[];
+    /** The asks waiting, for its admins. */
+    requests: {
+      id: string;
+      canEdit: boolean;
+      message: string | null;
+      status: "PENDING";
+      declineReason: null;
+      createdAt: string;
+      team: { id: string; name: string };
+      askedBy: { id: string; displayName: string } | null;
+    }[];
+  }[];
+}
+
 export interface TeamJoinRequestView {
   id: string;
   user: { id: string; displayName: string; avatarUrl: string | null };
@@ -2714,6 +2744,8 @@ export interface SongbookSummary {
   ownerTeamId: string | null;
   /** An organisation's songbook (issue #620). Left out by an older API. */
   ownerOrganizationId?: string | null;
+  /** An organisation's songbook read by everyone in it, or only by the teams given it (issue #665). Left out by an older API. */
+  readers?: SongbookReaders;
   sourceCatalogId?: string | null;
   /** Its colour and picture (issue #161). */
   color: string | null;

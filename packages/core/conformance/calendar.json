@@ -1279,6 +1279,18 @@
               "email": true,
               "push": true
             },
+            "SONGBOOK_ACCESS_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SONGBOOK_ACCESS_GRANTED": {
+              "email": true,
+              "push": true
+            },
+            "SONGBOOK_ACCESS_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "SONG_OFFERED": {
               "email": true,
               "push": true
@@ -1577,6 +1589,18 @@
               "push": true
             },
             "SONGBOOK_SHARED": {
+              "email": true,
+              "push": true
+            },
+            "SONGBOOK_ACCESS_REQUESTED": {
+              "email": true,
+              "push": true
+            },
+            "SONGBOOK_ACCESS_GRANTED": {
+              "email": true,
+              "push": true
+            },
+            "SONGBOOK_ACCESS_DECLINED": {
               "email": true,
               "push": true
             },
@@ -1886,6 +1910,18 @@
                 "push": true
               },
               "SONGBOOK_SHARED": {
+                "email": true,
+                "push": true
+              },
+              "SONGBOOK_ACCESS_REQUESTED": {
+                "email": true,
+                "push": true
+              },
+              "SONGBOOK_ACCESS_GRANTED": {
+                "email": true,
+                "push": true
+              },
+              "SONGBOOK_ACCESS_DECLINED": {
                 "email": true,
                 "push": true
               },

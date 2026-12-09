@@ -59,6 +59,30 @@ export const SetSongbookEditorTeamsSchema = z.strictObject({
 });
 export type SetSongbookEditorTeamsRequest = z.input<typeof SetSongbookEditorTeamsSchema>;
 
+/** Who reads an organisation's songbook (issue #665): everyone in it, or only its admins, editing teams and the teams given it. */
+export const SONGBOOK_READERS = ["ORGANIZATION", "TEAMS"] as const;
+export type SongbookReaders = (typeof SONGBOOK_READERS)[number];
+
+/** PUT /songbooks/:id/readers, for the organisation's admins. */
+export const SetSongbookReadersSchema = z.strictObject({
+  readers: z.enum(SONGBOOK_READERS).describe("ORGANIZATION: everyone in it reads it (the default); TEAMS: its admins, its editing teams and the teams given it - and the organisation's songs only in such songbooks too"),
+});
+export type SetSongbookReadersRequest = z.input<typeof SetSongbookReadersSchema>;
+
+/** POST /songbooks/:id/access-requests (issue #665): an admin of a team of the organisation asks for it, to read or to read and edit. */
+export const AskSongbookAccessSchema = z.strictObject({
+  teamId: z.string().min(1).max(40),
+  canEdit: z.boolean().optional().describe("To read and edit it (a team that uses Songverse); left out, to read it"),
+  message: optional(z.string().trim().max(500)),
+});
+export type AskSongbookAccessRequest = z.input<typeof AskSongbookAccessSchema>;
+
+/** POST /songbooks/:id/access-requests/:requestId/decline: why, if they say. */
+export const DeclineSongbookAccessSchema = z.strictObject({
+  reason: optional(z.string().trim().max(500)),
+});
+export type DeclineSongbookAccessRequest = z.input<typeof DeclineSongbookAccessSchema>;
+
 /** Giving a songbook to an organisation (issue #620), for one of its admins who owns the songbook. */
 export const GiveSongbookToOrganizationSchema = z.strictObject({
   organizationId: z.string().min(1).max(40),

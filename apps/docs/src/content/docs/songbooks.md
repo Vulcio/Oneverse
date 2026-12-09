@@ -53,11 +53,17 @@ When a songbook you started should be your team's, open **Share** and, under **G
 
 ## An organisation's songbooks
 
-In an [organisation](/organizations/), a songbook can belong to the organisation itself: everyone in it, whatever their team, opens it and reads its songs, charts and words included, and its teams put them in their sets. It is marked with the organisation's name in your songbooks.
+In an [organisation](/organizations/), a songbook can belong to the organisation itself: everyone in it, whatever their team, opens it (unless it's [kept to some teams](/songbooks/#only-some-teams-read-it)) and reads its songs, charts and words included, and its teams put them in their sets. It is marked with the organisation's name in your songbooks.
 
 - **Making one** - an admin of the organisation chooses it as the owner in **Create songbook**.
 - **Teams that edit it** - its admins open **Share** and tick the teams under **Teams that edit it**. Those teams' admins add, remove and renumber its songs, change its details and edit the charts of the organisation's songs in it; they don't delete it or share it. Everyone else in the organisation reads it.
 - **Its songs** - songs given to the organisation are its own: its admins change, delete and share them, and the admins of a team that edits a songbook they're in edit their charts. They show as **Organisation** in the Library.
+
+### Only some teams read it
+
+By default everyone in the organisation reads its songbooks. Its admins can keep one to some teams: on the organisation's page, under **Songbooks**, set **Who reads it** to **Only the teams given it**. Then only the organisation's admins, the teams that edit it and the teams given it see it - and the organisation's songs in it too, unless they're also in a songbook everyone reads. The songbook's page says **Read only by the teams given it**.
+
+A team's admin asks for such a songbook from the same place: **Ask for it**, with a word if they like, to read it, or, for a team that uses Songverse, **To read and edit it** (a team that already reads a songbook can ask to edit it too). The organisation's admins are told, and answer under **Songbooks**: **Give it** shares it with the team, to read, or makes the team one of those that edit it; **Decline** can say why. Whoever asked is told either way, and can ask again.
 
 ### Sharing or giving a songbook to an organisation
 

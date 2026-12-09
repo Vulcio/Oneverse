@@ -124,7 +124,9 @@ export class SongbookSharesService {
   async shareWithTeam(user: AuthenticatedUser, songbookId: string, teamId: string, canEdit: boolean) {
     const songbook = await this.assertManages(user, songbookId);
     if (songbook.ownerTeamId === teamId) throw new BadRequestException("It's already the team's");
-    if (!user.isGlobalAdmin && !(await this.access.teamRole(user.id, teamId))) throw new ForbiddenException("Share with a team you're in");
+    // An organisation's songbook (issue #665): its admins give it to any team of the organisation, in it or not.
+    const ofItsOrganization = !!songbook.ownerOrganizationId && (await this.prisma.client.team.count({ where: { id: teamId, organizationId: songbook.ownerOrganizationId } })) > 0;
+    if (!user.isGlobalAdmin && !ofItsOrganization && !(await this.access.teamRole(user.id, teamId))) throw new ForbiddenException("Share with a team you're in");
     if (!(await this.prisma.client.team.count({ where: { id: teamId } }))) throw new NotFoundException("Team not found");
     await this.prisma.client.songbookShare.upsert({
       where: { songbookId_teamId: { songbookId, teamId } },

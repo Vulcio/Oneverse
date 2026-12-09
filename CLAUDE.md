@@ -113,7 +113,8 @@ members - add people to a team's organisation with `joinTeamOrganization()`
 wherever they join a team. Sets, arrangements, tags and files stay owned by
 people and teams; an organisation owns only songbooks and the songs given to
 them (issue #620, ADR 0014: `OwnershipScope.ORGANIZATION`, read by all its
-members, changed by its admins and its songbooks' editing teams' admins,
+members - or, for a songbook its admins keep to some teams (`Songbook.readers`, issue #665, ADR 0016),
+by those teams, with its songs in no songbook everyone reads - changed by its admins and its songbooks' editing teams' admins,
 decided in `AccessPolicyService`). Select `ownerOrganizationId` wherever you
 select a song's or songbook's owner, or its admins can't change it.
 An organisation's groups are teams too: one that only plans

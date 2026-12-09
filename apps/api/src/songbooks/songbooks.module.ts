@@ -6,13 +6,15 @@ import { SongbooksService } from "./songbooks.service.js";
 import { SongbookSongInfoController } from "./songbook-song-info.controller.js";
 import { SongbookGiveController, SongbookSharesController } from "./songbook-shares.controller.js";
 import { SongbookSharesService } from "./songbook-shares.service.js";
+import { SongbookAccessController } from "./songbook-access.controller.js";
+import { SongbookAccessService } from "./songbook-access.service.js";
 import { SongOwnershipService } from "../setlists/song-ownership.service.js";
 
 @Module({
   imports: [SongVersionsModule, StorageModule],
-  controllers: [SongbooksController, SongbookEntriesController, SongbookSharesController, SongbookGiveController, SongbookSongInfoController],
+  controllers: [SongbooksController, SongbookEntriesController, SongbookSharesController, SongbookGiveController, SongbookSongInfoController, SongbookAccessController],
   // SongOwnershipService: one's own song shared with or moved to the team whose songbook it goes in (issue #340).
-  providers: [SongbooksService, SongbookSharesService, SongOwnershipService],
+  providers: [SongbooksService, SongbookSharesService, SongOwnershipService, SongbookAccessService],
   exports: [SongbooksService],
 })
 export class SongbooksModule {}
