@@ -9,7 +9,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Se repérer
 
-- Une seule barre latérale sur chaque page : une colonne qui nomme chaque partie de Songverse - les sections, Mon calendrier, les outils, l'Aide, la Relecture et l'Administration - et à côté un panneau qui liste ce que contient la section où vous êtes, sur un niveau, avec un bouton retour qui dit où il mène. Sur téléphone, le menu contient les deux ; sur un écran bas ou très étroit, la colonne ne montre que ses icônes. Le bouton pour changer d'application est maintenant le logo de Songverse, avec une petite flèche dans son coin (voir [Se repérer](/fr/getting-started/#se-repérer)).
+- Une seule barre latérale sur chaque page : une colonne qui nomme chaque partie de Songverse - les sections, Mon calendrier, les outils, l'Aide, la Relecture et l'Administration - et à côté un panneau qui liste ce que contient la section où vous êtes, sur un niveau, avec un bouton retour qui dit où il mène. Sur téléphone, le menu contient les deux ; quand ses noms ne tiennent pas, la colonne ne montre que ses icônes, et elle ne défile jamais. Le bouton pour changer d'application est maintenant le logo de Songverse, avec une petite flèche dans son coin (voir [Se repérer](/fr/getting-started/#se-repérer)).
 
 ### Paramètres
 

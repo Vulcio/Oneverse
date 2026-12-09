@@ -686,9 +686,12 @@ body.sv-dragging {
   transition: background-color 150ms;
 }
 
-/* The sidebar's rail (issue #668) names its items, unless the screen is short or very narrow: then icons alone. */
+/* The sidebar's rail (issue #668) names its items, unless they don't all fit (data-rail-compact, set by the rail) or the screen is very narrow: then icons alone. */
 @custom-variant rail-compact {
-  @media (max-height: 600px), (max-width: 359px) {
+  @media (max-width: 359px) {
+    @slot;
+  }
+  &:where([data-rail-compact], [data-rail-compact] *) {
     @slot;
   }
 }

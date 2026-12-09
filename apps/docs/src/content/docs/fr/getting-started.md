@@ -86,7 +86,7 @@ Le panneau va un niveau plus loin, jamais plus. Une liste de chants ou un recuei
 
 ![La page d'une liste de chants : la colonne à gauche, et le panneau qui liste ses chants](../../../assets/screenshots/fr/set.jpg)
 
-Le bouton en haut à gauche, le bord de la barre latérale ou **Ctrl B** (**⌘ B** sur Mac) cachent le panneau et laissent la colonne. Un clic sur une section de la colonne le rouvre, et Songverse retient s'il est ouvert. Sur un écran trop bas pour tous les noms (moins de 600 pixels de haut environ), la colonne ne montre que ses icônes et défile ; pointez-en une, ou gardez le doigt dessus sur un écran tactile, pour voir son nom.
+Le bouton en haut à gauche, le bord de la barre latérale ou **Ctrl B** (**⌘ B** sur Mac) cachent le panneau et laissent la colonne. Un clic sur une section de la colonne le rouvre, et Songverse retient s'il est ouvert. La colonne ne défile jamais : quand tous ses noms ne tiennent pas dans la hauteur de l'écran, elle ne montre que ses icônes, plus serrées ; pointez-en une, ou gardez le doigt dessus sur un écran tactile, pour voir son nom. Votre photo reste en bas.
 
 Sur téléphone, la barre latérale s'ouvre par-dessus la page depuis le bouton en haut à gauche : la colonne à gauche, le panneau à côté, ouvert sur ce où vous êtes - sur un chant, la liste d'où vous l'avez ouvert. Toucher une section de la colonne change le panneau sans quitter la page ; toucher quelque chose dans le panneau l'ouvre et ferme la barre latérale. Sur un téléphone très étroit, la colonne ne montre que ses icônes.
 

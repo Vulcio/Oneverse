@@ -86,7 +86,7 @@ The panel goes one level deeper, never more. A set or a songbook you open lists 
 
 ![A set's page: the rail on the left, and the panel listing the set's songs](../../assets/screenshots/en/set.jpg)
 
-The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) hide the panel, leaving the rail. Clicking a section on the rail opens it again, and Songverse remembers whether it's open. On a screen too short for every name (under about 600 pixels high), the rail shows its icons alone and scrolls; point at one, or hold it on a touch screen, to see its name.
+The button at the top left, the sidebar's edge, or **Ctrl B** (**⌘ B** on a Mac) hide the panel, leaving the rail. Clicking a section on the rail opens it again, and Songverse remembers whether it's open. The rail never scrolls: when its names don't all fit the screen's height, it shows its icons alone, closer together; point at one, or hold it on a touch screen, to see its name. Your picture stays at its foot.
 
 On a phone, the sidebar opens over the page from the top-left button: the rail on the left, the panel beside it, open on what you're in - on a song, the list you opened it from. Tapping a section on the rail changes the panel without leaving the page; tapping something in the panel opens it and closes the sidebar. On a very narrow phone, the rail shows its icons alone.
 

@@ -155,7 +155,8 @@ export function NestedSidebar({
       <Sidebar className="w-[min(24rem,92vw)]">
         <div className="flex h-full min-h-0">
           {rail}
-          {content}
+          {/* Clear of a phone's home bar and rounded corners. */}
+          <div className="flex min-w-0 flex-1 flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))]">{content}</div>
         </div>
       </Sidebar>
     );
@@ -189,7 +190,7 @@ function useSectionTitles(): Record<Section, string> {
 /** A rail item's look: its icon over its name - the name left out when the screen is short or very narrow (rail-compact). */
 const railItemClass = (active: boolean) =>
   cn(
-    "flex w-full shrink-0 flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 text-center text-[0.625rem] leading-tight text-sidebar-foreground/80 outline-none select-none [-webkit-touch-callout:none] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring rail-compact:size-9 rail-compact:justify-center rail-compact:p-0 [&>svg]:size-5 rail-compact:[&>svg]:size-4",
+    "flex w-full shrink-0 flex-col items-center gap-0.5 rounded-md px-0.5 py-1 text-center text-[0.625rem] leading-tight text-sidebar-foreground/80 outline-none select-none [-webkit-touch-callout:none] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring rail-compact:size-[2.125rem] rail-compact:justify-center rail-compact:p-0 [&>svg]:size-5 rail-compact:[&>svg]:size-4",
     active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
   );
 
@@ -253,6 +254,27 @@ function Rail({ session, teams, panel, pathname, phone, onPick }: { session: App
   const titles = useSectionTitles();
   const organizations = useMyOrganizations();
   const canReview = session.isGlobalAdmin || session.isReviewer;
+  // Never scrolled (issue #668): named while every item fits, else icons alone. The height the names need is
+  // kept, to bring them back once the screen has room again.
+  const items = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const needed = useRef(0);
+  useEffect(() => {
+    const el = items.current;
+    if (!el) return;
+    const fit = () => {
+      if (!compact) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+          needed.current = el.scrollHeight;
+          setCompact(true);
+        }
+      } else if (needed.current && el.clientHeight >= needed.current) setCompact(false);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact]);
   const icons: Record<Section, ReactNode> = {
     library: <Music2 />,
     sets: <ListMusic />,
@@ -279,34 +301,39 @@ function Rail({ session, teams, panel, pathname, phone, onPick }: { session: App
     </Link>
   );
   return (
-    <nav
-      className="flex h-full w-[4.75rem] shrink-0 flex-col items-center gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain border-r px-1 py-2 [scrollbar-width:none] rail-compact:w-12"
-      aria-label={t("nav.rail")}
-      data-testid="sidebar-rail"
-    >
+    <nav className="flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
       {/* The other apps (issue #552): the app's logo opens them (issue #668). */}
-      <div className="mb-2 flex shrink-0 justify-center pt-1">
+      <div className="flex shrink-0 justify-center pt-3 pb-2 rail-compact:pt-2 rail-compact:pb-1">
         <AppSwitcher current="songverse" api={apiClient} logo alone={logo} className="rail-compact:size-9" />
       </div>
-      {(["library", "sets", "songbooks", "teams", "people"] as const).map(sectionItem)}
-      {/* My calendar (issue #235): the dates of all one's teams, a page of its own. */}
-      <RailItem label={t("nav.calendar")} icon={<CalendarDays />} active={pathname === "/calendar"} element={<Link to="/calendar" />} />
-      {/* The organisations one's in (issue #241), when the server has them: a page of its own. */}
-      {hasOrganizations ? <RailItem label={t("nav.organizations")} icon={<Building2 />} active={page("/organizations")} element={<Link to="/organizations" data-testid="sidebar-organizations" />} /> : null}
-      <div className="my-1 h-px w-8 shrink-0 bg-sidebar-border" role="separator" />
-      {/* The tools (issues #2, #147, #310, #222, #358): pages of their own, no panel. */}
-      <RailItem label={t("nav.metronome")} icon={<Metronome />} active={pathname === "/metronome"} element={<Link to="/metronome" data-testid="rail-metronome" />} />
-      <RailItem label={t("nav.tuner")} icon={<Gauge />} active={pathname === "/tuner"} element={<Link to="/tuner" data-testid="rail-tuner" />} />
-      {bibleTurnedOn(teams, organizations) ? <RailItem label={t("nav.bible")} icon={<BookText />} active={pathname === "/bible"} element={<Link to="/bible" data-testid="sidebar-bible" />} /> : null}
-      <RailItem label={t("nav.screens")} icon={<Monitor />} active={page("/screens")} element={<Link to="/screens" data-testid="rail-screens" />} />
-      <RailItem label={t("nav.operator")} icon={<MonitorPlay />} active={pathname.endsWith("/operate")} element={<Link to="/sets/current" search={{ to: "operate" }} data-testid="rail-operator" />} />
-      <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-0.5 pt-2">
-        {/* The documentation, for everyone, above Review and Admin (issue #147). */}
-        <RailItem label={t("nav.help")} icon={<HelpCircle />} active={false} element={<a href={docsUrl(pathname, i18n.language, docsView(session))} target="_blank" rel="noopener" data-testid="rail-docs" />} />
-        {canReview ? sectionItem("review") : null}
-        {session.isGlobalAdmin ? sectionItem("admin") : null}
+      <div
+        ref={items}
+        className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-hidden px-1 rail-compact:gap-0"
+        data-testid="sidebar-rail-items"
+      >
+        {(["library", "sets", "songbooks", "teams", "people"] as const).map(sectionItem)}
+        {/* My calendar (issue #235): the dates of all one's teams, a page of its own. */}
+        <RailItem label={t("nav.calendar")} icon={<CalendarDays />} active={pathname === "/calendar"} element={<Link to="/calendar" />} />
+        {/* The organisations one's in (issue #241), when the server has them: a page of its own. */}
+        {hasOrganizations ? <RailItem label={t("nav.organizations")} icon={<Building2 />} active={page("/organizations")} element={<Link to="/organizations" data-testid="sidebar-organizations" />} /> : null}
+        <div className="my-1 h-px w-8 shrink-0 bg-sidebar-border rail-compact:my-0.5" role="separator" />
+        {/* The tools (issues #2, #147, #310, #222, #358): pages of their own, no panel. */}
+        <RailItem label={t("nav.metronome")} icon={<Metronome />} active={pathname === "/metronome"} element={<Link to="/metronome" data-testid="rail-metronome" />} />
+        <RailItem label={t("nav.tuner")} icon={<Gauge />} active={pathname === "/tuner"} element={<Link to="/tuner" data-testid="rail-tuner" />} />
+        {bibleTurnedOn(teams, organizations) ? <RailItem label={t("nav.bible")} icon={<BookText />} active={pathname === "/bible"} element={<Link to="/bible" data-testid="sidebar-bible" />} /> : null}
+        <RailItem label={t("nav.screens")} icon={<Monitor />} active={page("/screens")} element={<Link to="/screens" data-testid="rail-screens" />} />
+        <RailItem label={t("nav.operator")} icon={<MonitorPlay />} active={pathname.endsWith("/operate")} element={<Link to="/sets/current" search={{ to: "operate" }} data-testid="rail-operator" />} />
+        <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-0.5 pt-2 pb-1 rail-compact:gap-0 rail-compact:pt-1">
+          {/* The documentation, for everyone, above Review and Admin (issue #147). */}
+          <RailItem label={t("nav.help")} icon={<HelpCircle />} active={false} element={<a href={docsUrl(pathname, i18n.language, docsView(session))} target="_blank" rel="noopener" data-testid="rail-docs" />} />
+          {canReview ? sectionItem("review") : null}
+          {session.isGlobalAdmin ? sectionItem("admin") : null}
+        </div>
+      </div>
+      {/* One's account, always in sight at the foot, clear of a phone's home bar and rounded corners. */}
+      <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rail-compact:pt-1.5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
         <DropdownMenu>
-          <DropdownMenuTrigger render={<button type="button" className="mt-1 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="account-menu" aria-label={session.displayName} />}>
+          <DropdownMenuTrigger render={<button type="button" className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="account-menu" aria-label={session.displayName} />}>
             <Avatar className="size-8">
               {session.avatarUrl ? <AvatarImage src={sizedAvatarUrl(session.avatarUrl, 32)} alt="" /> : null}
               <AvatarFallback className="text-xs">{initials(session.displayName)}</AvatarFallback>

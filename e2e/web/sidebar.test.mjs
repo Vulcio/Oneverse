@@ -190,10 +190,14 @@ await step("the tools are on the rail, pages of their own; the documentation is 
   if (!(await rail.getByTestId("rail-docs").getAttribute("href")).startsWith("https://docs.oneverse.top/")) throw new Error("not the docs");
 });
 
-await step("a short screen: the rail's names left out, icons alone, named when pointed at", async () => {
+await step("a short screen: the rail never scrolls; its names left out, icons alone, named when pointed at", async () => {
   await page.setViewportSize({ width: 1280, height: 560 });
   const rail = page.getByTestId("sidebar-rail");
   await page.waitForFunction(() => document.querySelector('[data-testid="sidebar-rail"]').getBoundingClientRect().width <= 48);
+  // Every item in sight, the account too.
+  const items = page.getByTestId("sidebar-rail-items");
+  if (await items.evaluate((el) => el.scrollHeight > el.clientHeight + 1)) throw new Error("the rail overflows");
+  await page.getByTestId("account-menu").waitFor();
   if ((await rail.getByText("Songbooks", { exact: true }).boundingBox()).width > 2) throw new Error("names on a short screen");
   await railLink(page, "Songbooks").hover();
   await page.getByRole("tooltip").or(page.locator('[data-slot="tooltip-content"]')).getByText("Songbooks").first().waitFor();
