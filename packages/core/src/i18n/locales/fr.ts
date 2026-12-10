@@ -4019,7 +4019,7 @@ const fr: typeof en = {
         elements: "Des éléments que les diapositives ne savent pas contenir.",
         shapes: "Les diapositives ne savent pas les dessiner : chacune est montrée comme son cadre.",
         text: "Trop long pour une zone de texte : la fin a été coupée.",
-        animations: "Slides ne joue pas encore les animations.",
+        animations: "Des effets dont Slides n'a pas d'équivalent (changements de couleur, effets lancés par un clic sur une forme, sons) : le reste est arrivé.",
         transitions: "Slides ne joue pas encore les transitions.",
       },
       markSpots: "Marquer les emplacements",

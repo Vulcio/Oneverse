@@ -4017,7 +4017,7 @@ const en = {
         elements: "Parts the slides can't hold.",
         shapes: "The slides can't draw them: each is shown as its box.",
         text: "Too long for a text box: the end was cut.",
-        animations: "Slides doesn't play animations yet.",
+        animations: "Effects Slides has nothing close to (colour changes, effects a click on a shape starts, sounds): the rest came in.",
         transitions: "Slides doesn't play transitions yet.",
       },
       markSpots: "Mark the spots",

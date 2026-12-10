@@ -3,7 +3,7 @@ import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
-import { motionOf, pptxMotion, preparePptx } from "./pptx-prepare.js";
+import { pptxMotion, preparePptx } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
 const span = (style: string, text: string) => `<span style="${style}">${text}</span>`;
@@ -244,16 +244,8 @@ describe("A PowerPoint made ready to read (#647)", () => {
   });
 });
 
-describe("a PowerPoint's animations and transitions (issue #683)", () => {
-  const timing = (...classes: string[]) => `<p:timing><p:tnLst><p:par><p:cTn id="1">${classes.map((one, index) => `<p:cTn id="${index + 2}" presetID="10" presetClass="${one}" nodeType="clickEffect"/>`).join("")}</p:cTn></p:par></p:tnLst></p:timing>`;
-
-  it("counts a slide's effects and whether its transition has one", () => {
-    expect(motionOf(`<p:sld><p:cSld/>${timing("entr", "emph", "exit", "path", "mediacall")}</p:sld>`)).toEqual({ animations: 4, transition: false });
-    expect(motionOf('<p:sld><p:transition spd="med"><p:fade/></p:transition></p:sld>')).toEqual({ animations: 0, transition: true });
-    // Timed only, or a sound only: no effect.
-    expect(motionOf('<p:sld><p:transition advTm="3000"/></p:sld>')).toEqual({ animations: 0, transition: false });
-    expect(motionOf('<p:sld><p:transition><p:sndAc><p:stSnd><p:snd r:embed="rId2"/></p:stSnd></p:sndAc></p:transition></p:sld>')).toEqual({ animations: 0, transition: false });
-  });
+describe("a PowerPoint's animations and transitions (issue #652)", () => {
+  const fade = (spid: string) => `<p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst><p:seq><p:cTn id="2" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3"><p:childTnLst><p:par><p:cTn id="4" presetID="10" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="5" dur="500"/><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
 
   it("reads them slide by slide in the PowerPoint's order", async () => {
     const zip = new JSZip();
@@ -262,11 +254,29 @@ describe("a PowerPoint's animations and transitions (issue #683)", () => {
       "ppt/_rels/presentation.xml.rels",
       '<Relationships><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>',
     );
-    zip.file("ppt/slides/slide1.xml", `<p:sld>${timing("entr")}</p:sld>`);
+    zip.file("ppt/slides/slide1.xml", `<p:sld>${fade("4")}</p:sld>`);
     zip.file("ppt/slides/slide2.xml", '<p:sld><mc:AlternateContent><mc:Choice><p:transition><p14:vortex/></p:transition></mc:Choice><mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>');
-    expect(await pptxMotion(await zip.generateAsync({ type: "arraybuffer" }))).toEqual([
-      { animations: 0, transition: true },
-      { animations: 1, transition: false },
+    const motion = await pptxMotion(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(motion.map((one) => [one.transition?.effect ?? null, one.effects.map((effect) => `${effect.target.spid} ${effect.effect}`)])).toEqual([
+      ["fade", []],
+      [null, ["4 fade"]],
     ]);
+  });
+
+  it("says which elements each of the slide's own shapes became", () => {
+    const shapes = new Map<string, string[]>();
+    const slide = slideFromPptx(
+      { fill: null, layoutElements: [shape({ id: "4", content: "<p>Layout</p>" })], elements: [shape({ id: "4", content: "<p>Hello</p>", fill: { type: "color", value: "#FF0000" } }), { type: "group", id: "7", left: 0, top: 0, width: 100, height: 100, rotate: 0, isFlipH: false, isFlipV: false, order: 2, elements: [shape({ id: "8", fill: { type: "color", value: "#123456" } })] }], note: "" } as unknown as PptxSlide,
+      place,
+      files,
+      { name: "a.pptx", page: 1 },
+      {},
+      [],
+      shapes,
+    );
+    // A filled box and its words; a group, and the shape in it. The layout's shapes aren't the slide's.
+    expect(shapes.get("4")).toEqual(slide.elements.slice(1, 3).map((element) => element.id));
+    expect(shapes.get("7")).toEqual([slide.elements[3]!.id]);
+    expect(shapes.get("8")).toEqual([slide.elements[3]!.id]);
   });
 });

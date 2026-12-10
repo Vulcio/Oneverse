@@ -52,7 +52,7 @@ export function pptxPictures(slide: PptxSlide): string[] {
  * One PowerPoint slide as a deck's: `fileOf` gives the deck's file for a
  * picture's data address (stored already), or nothing when it couldn't be.
  */
-export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (dataUrl: string) => string | undefined, source: { name: string; page: number }, leftOut: PptxLeftOut = {}, places: DeckLeftOutPlace[] = []): DeckSlide {
+export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (dataUrl: string) => string | undefined, source: { name: string; page: number }, leftOut: PptxLeftOut = {}, places: DeckLeftOutPlace[] = [], shapes?: Map<string, string[]>): DeckSlide {
   const spots: Omit<DeckLeftOutPlace, "slideId">[] = [];
   /** Counted, and where when it had a box (issue #683). */
   const count = (kind: keyof PptxLeftOut, by = 1, at?: { x: number; y: number; w: number; h: number }) => {
@@ -89,86 +89,94 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
     elements.push(textBox(paragraphs, at, extra));
   };
 
-  const walk = (list: PptxElement[], frame: Frame) => {
+  const walk = (list: PptxElement[], frame: Frame, own = false) => {
     // In the order they're stacked on the slide (pptxtojson lists pictures apart from the rest).
     const stacked = list.every((element) => typeof (element as { order?: unknown }).order === "number") ? [...list].sort((a, b) => (a as { order: number }).order - (b as { order: number }).order) : list;
     for (const element of stacked) {
-      switch (element.type) {
-        case "group":
-        case "diagram":
-          // A group's (and a diagram's) parts are placed in it.
-          walk(element.elements, inGroup(frame, element));
-          break;
-        case "image": {
-          const file = fileOf(element.base64);
-          const shaped = element.geom === "ellipse" ? { round: true } : element.geom === "roundRect" ? { radius: Math.round(Math.min(element.width, element.height) * place.scale * 0.1667) } : {};
-          const crop = cropOf(element.rect);
-          if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "fill", ...shaped, ...(crop ? { crop } : {}) });
-          else count("pictures", 1, box(element, frame));
-          break;
+      const from = elements.length;
+      one(element, frame, own);
+      // The elements a slide's own shape became, for its animations (issue #652).
+      const id = (element as { id?: unknown }).id;
+      if (own && shapes && typeof id === "string" && id && elements.length > from) shapes.set(id, [...(shapes.get(id) ?? []), ...elements.slice(from).map((made) => made.id)]);
+    }
+  };
+
+  const one = (element: PptxElement, frame: Frame, own: boolean) => {
+    switch (element.type) {
+      case "group":
+      case "diagram":
+        // A group's (and a diagram's) parts are placed in it.
+        walk(element.elements, inGroup(frame, element), own);
+        break;
+      case "image": {
+        const file = fileOf(element.base64);
+        const shaped = element.geom === "ellipse" ? { round: true } : element.geom === "roundRect" ? { radius: Math.round(Math.min(element.width, element.height) * place.scale * 0.1667) } : {};
+        const crop = cropOf(element.rect);
+        if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "fill", ...shaped, ...(crop ? { crop } : {}) });
+        else count("pictures", 1, box(element, frame));
+        break;
+      }
+      case "math": {
+        const file = element.picBase64 ? fileOf(element.picBase64) : undefined;
+        if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "contain" });
+        else if (element.text) elements.push(textBox([{ runs: [{ text: element.text }] }], box(element, frame), {}));
+        else count("elements", 1, box(element, frame));
+        break;
+      }
+      case "table":
+        table(element, frame);
+        break;
+      case "chart":
+        count("charts", 1, box(element, frame));
+        break;
+      case "video":
+      case "audio":
+        count("media", 1, box(element, frame));
+        break;
+      case "shape":
+      case "text": {
+        const at = box(element, frame);
+        const words = box(element, frame, false);
+        const inset = element.textInset;
+        const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : words;
+        const geometry = element.type === "shape" ? element.shapType : "rect";
+        const fill = fillColor(element.fill);
+        const see = fillOpacity(element.fill);
+        const picture = element.fill?.type === "image" ? fileOf(element.fill.value.base64) : undefined;
+        const dash = element.borderType === "dashed" ? ("dash" as const) : element.borderType === "dotted" ? ("dot" as const) : undefined;
+        const stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" } = element.borderWidth > 0 && hex(element.borderColor) ? { stroke: hex(element.borderColor)!, strokeWidth: Math.max(1, Math.round(u(element.borderWidth))), ...(dash ? { dash } : {}) } : {};
+        const hasText = !!element.content && /\S/.test(htmlText(element.content));
+        const valign = element.vAlign === "mid" ? "middle" : element.vAlign === "down" ? "bottom" : "top";
+        const drawn = element.type === "shape" ? pathOf(element) : undefined;
+        if (picture) {
+          // A shape filled with a picture: the picture stretched over its box, cut to its outline.
+          const cut = geometry === "ellipse" ? { round: true } : geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : geometry !== "rect" && drawn ? drawn : {};
+          // A picture made a shape before reading (pptx-prepare.ts) carries its crop in its name.
+          const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(element.name ?? "") : null;
+          const crop = marked ? cropOf({ l: Number(marked[1]) / 1000, t: Number(marked[2]) / 1000, r: Number(marked[3]) / 1000, b: Number(marked[4]) / 1000 }) : undefined;
+          elements.push({ ...at, kind: "picture", file: picture, fit: "fill", ...cut, ...(crop ? { crop } : {}) });
         }
-        case "math": {
-          const file = element.picBase64 ? fileOf(element.picBase64) : undefined;
-          if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "contain" });
-          else if (element.text) elements.push(textBox([{ runs: [{ text: element.text }] }], box(element, frame), {}));
-          else count("elements", 1, box(element, frame));
-          break;
-        }
-        case "table":
-          table(element, frame);
-          break;
-        case "chart":
-          count("charts", 1, box(element, frame));
-          break;
-        case "video":
-        case "audio":
-          count("media", 1, box(element, frame));
-          break;
-        case "shape":
-        case "text": {
-          const at = box(element, frame);
-          const words = box(element, frame, false);
-          const inset = element.textInset;
-          const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : words;
-          const geometry = element.type === "shape" ? element.shapType : "rect";
-          const fill = fillColor(element.fill);
-          const see = fillOpacity(element.fill);
-          const picture = element.fill?.type === "image" ? fileOf(element.fill.value.base64) : undefined;
-          const dash = element.borderType === "dashed" ? ("dash" as const) : element.borderType === "dotted" ? ("dot" as const) : undefined;
-          const stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" } = element.borderWidth > 0 && hex(element.borderColor) ? { stroke: hex(element.borderColor)!, strokeWidth: Math.max(1, Math.round(u(element.borderWidth))), ...(dash ? { dash } : {}) } : {};
-          const hasText = !!element.content && /\S/.test(htmlText(element.content));
-          const valign = element.vAlign === "mid" ? "middle" : element.vAlign === "down" ? "bottom" : "top";
-          const drawn = element.type === "shape" ? pathOf(element) : undefined;
-          if (picture) {
-            // A shape filled with a picture: the picture stretched over its box, cut to its outline.
-            const cut = geometry === "ellipse" ? { round: true } : geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : geometry !== "rect" && drawn ? drawn : {};
-            // A picture made a shape before reading (pptx-prepare.ts) carries its crop in its name.
-            const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(element.name ?? "") : null;
-            const crop = marked ? cropOf({ l: Number(marked[1]) / 1000, t: Number(marked[2]) / 1000, r: Number(marked[3]) / 1000, b: Number(marked[4]) / 1000 }) : undefined;
-            elements.push({ ...at, kind: "picture", file: picture, fit: "fill", ...cut, ...(crop ? { crop } : {}) });
+        const shape = drawn && geometry !== "rect" && geometry !== "ellipse" && shapeKind(geometry) !== "line" ? null : shapeKind(geometry);
+        const solid = element.type === "shape" && element.strokeOnly ? undefined : fill;
+        const ends = element.type === "shape" ? { start: lineEnd(element.headEnd), end: lineEnd(element.tailEnd) } : {};
+        if (stroke.stroke && /^(bent|curved)Connector[2-5]$/.test(geometry)) {
+          // An elbow connector, drawn as its straight parts.
+          const parts = elbow(at, element.type === "shape" ? (element.keypoints?.adj1 ?? 1) / 2 : 0.5);
+          parts.forEach((part, index) => elements.push({ ...part, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "line", ...stroke, ...(index === 0 && ends.start ? { start: ends.start } : {}), ...(index === parts.length - 1 && ends.end ? { end: ends.end } : {}) }));
+        } else if (fill || stroke.stroke) {
+          if (shape === "line") elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...stroke, stroke: stroke.stroke ?? fill, strokeWidth: stroke.strokeWidth ?? 2, ...(ends.start ? { start: ends.start } : {}), ...(ends.end ? { end: ends.end } : {}) });
+          else if (shape) for (const look of looks(fill, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...look, ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
+          else if (drawn) {
+            // Any other shape (an arrow, a star, a rounded box, a drawn one): its outline as PowerPoint draws it.
+            for (const look of looks(solid, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "path", ...drawn, ...look });
+          } else {
+            // A shape the deck can't draw: its box, so its colour and words stay.
+            elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
+            count("shapes", 1, at);
           }
-          const shape = drawn && geometry !== "rect" && geometry !== "ellipse" && shapeKind(geometry) !== "line" ? null : shapeKind(geometry);
-          const solid = element.type === "shape" && element.strokeOnly ? undefined : fill;
-          const ends = element.type === "shape" ? { start: lineEnd(element.headEnd), end: lineEnd(element.tailEnd) } : {};
-          if (stroke.stroke && /^(bent|curved)Connector[2-5]$/.test(geometry)) {
-            // An elbow connector, drawn as its straight parts.
-            const parts = elbow(at, element.type === "shape" ? (element.keypoints?.adj1 ?? 1) / 2 : 0.5);
-            parts.forEach((part, index) => elements.push({ ...part, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "line", ...stroke, ...(index === 0 && ends.start ? { start: ends.start } : {}), ...(index === parts.length - 1 && ends.end ? { end: ends.end } : {}) }));
-          } else if (fill || stroke.stroke) {
-            if (shape === "line") elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...stroke, stroke: stroke.stroke ?? fill, strokeWidth: stroke.strokeWidth ?? 2, ...(ends.start ? { start: ends.start } : {}), ...(ends.end ? { end: ends.end } : {}) });
-            else if (shape) for (const look of looks(fill, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...look, ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
-            else if (drawn) {
-              // Any other shape (an arrow, a star, a rounded box, a drawn one): its outline as PowerPoint draws it.
-              for (const look of looks(solid, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "path", ...drawn, ...look });
-            } else {
-              // A shape the deck can't draw: its box, so its colour and words stay.
-              elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
-              count("shapes", 1, at);
-            }
-          }
-          if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
-          break;
         }
+        if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
+        break;
       }
     }
   };
@@ -216,7 +224,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
   };
 
   walk(slide.layoutElements ?? [], SLIDE_FRAME);
-  walk(slide.elements ?? [], SLIDE_FRAME);
+  walk(slide.elements ?? [], SLIDE_FRAME, true);
   const kept = elements.slice(0, DECK_LIMITS.elements);
   if (elements.length > kept.length) count("elements", elements.length - kept.length);
 

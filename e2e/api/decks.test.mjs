@@ -4,6 +4,7 @@
 // Worker, one per page with its words; a deck in a set shown to everyone who opens the set, and cut into
 // slides by Live's cues.
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
@@ -143,7 +144,20 @@ one.addImage({ data: `image/png;base64,${Buffer.from(await png.arrayBuffer()).to
 one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: "Service" }]], { x: 1, y: 6, w: 4 });
 one.addShape(pptx.ShapeType.line, { x: 7, y: 4, w: 3, h: 0, line: { color: "000000", width: 2, endArrowType: "triangle" } });
 one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 7, y: 5, w: 3, h: 2 });
-const pptxBytes = new Blob([await pptx.write({ outputType: "nodebuffer" })], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+// Its first slide given what PowerPoint writes for animations and a transition (issue #652): the title flies in
+// from the left on a click, the list comes in a point a click, and the slide pushes in from the bottom.
+const files = unzipSync(new Uint8Array(await pptx.write({ outputType: "nodebuffer" })));
+const first = strFromU8(files["ppt/slides/slide1.xml"]);
+const idOf = (words) => new RegExp(`<p:cNvPr id="(\\d+)"[^>]*>(?:(?!<p:cNvPr).)*?${words}`, "s").exec(first)?.[1];
+const effectXml = (id, spid, preset, subtype, paragraph) => {
+  const target = `<p:tgtEl><p:spTgt spid="${spid}">${paragraph === undefined ? "" : `<p:txEl><p:pRg st="${paragraph}" end="${paragraph}"/></p:txEl>`}</p:spTgt></p:tgtEl>`;
+  return `<p:par><p:cTn id="${id}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="${id + 2}" presetID="${preset}" presetClass="entr" presetSubtype="${subtype}" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${id + 3}" dur="1" fill="hold"/>${target}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="${id + 4}" dur="750" fill="hold"/>${target}<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst></p:cBhvr></p:anim></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+};
+const titleId = idOf("Welcome home");
+const listId = idOf("First point");
+const timingXml = `<p:transition spd="med"><p:push dir="u"/></p:transition><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${effectXml(10, titleId, 2, 8)}${effectXml(20, listId, 2, 4, 0)}${effectXml(30, listId, 2, 4, 1)}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="${listId}" grpId="0" build="p"/></p:bldLst></p:timing>`;
+files["ppt/slides/slide1.xml"] = strToU8(first.replace("</p:clrMapOvr>", `</p:clrMapOvr>${timingXml}`));
+const pptxBytes = new Blob([zipSync(files)], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
 check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
 const talk = await api(lead, "POST", "/decks", { name: `Talk ${stamp}` });
@@ -165,6 +179,13 @@ check("…a line's arrowhead", agenda?.elements.some((element) => element.kind =
 check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");
 check("…and where: the chart's slide and box on the canvas (issue #683)", chartPlace?.slideId === agenda?.id && chartPlace.w > 0 && chartPlace.h > 0 && chartPlace.x > 960, JSON.stringify(fromPptx?.importing));
+const flying = welcome?.animations?.find((animation) => animation.target === title?.id);
+const list = welcome?.elements.find((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "First point");
+const points = welcome?.animations?.find((animation) => animation.target === list?.id);
+check("…its animations on the elements they move (issue #652): the title flies in from the left", welcome?.animations?.length === 2 && flying?.kind === "entrance" && flying.effect === "fly" && flying.direction === "left" && flying.start === "click" && flying.duration === 0.75, JSON.stringify(welcome?.animations));
+check("…the list a point a click", points?.effect === "fly" && points.byParagraph === true && !points.direction, JSON.stringify(points));
+check("…the slide's transition: pushed in from below", welcome?.transition?.effect === "push" && welcome.transition.direction === "down" && welcome.transition.duration === 0.75 && !agenda?.transition, JSON.stringify(welcome?.transition));
+check("…none left out but the chart", !fromPptx?.importing?.leftOut?.animations && !fromPptx?.importing?.leftOut?.transitions, JSON.stringify(fromPptx?.importing?.leftOut));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set

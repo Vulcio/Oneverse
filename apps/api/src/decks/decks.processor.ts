@@ -6,6 +6,7 @@ import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
+import { withMotion } from "./pptx-motion.js";
 import { pptxMotion, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
@@ -121,6 +122,7 @@ export class DecksProcessor extends WorkerHost {
     if (!page?.width || !page.height) throw new UnrecoverableError("This PowerPoint has no slide size");
     made.page = canvas ? null : { width: DECK_DEFAULT_SIZE.width, height: Math.max(16, Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width)) };
     const place = pptxPlacement(page, canvas ?? made.page!);
+    const size = { width: page.width * place.scale, height: page.height * place.scale };
     const pictures = new Map<string, string | null>();
     const slides = read.slides.slice(0, room);
     const leftOut: PptxLeftOut = {};
@@ -129,17 +131,15 @@ export class DecksProcessor extends WorkerHost {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
       }
-      const one = checkedSlide(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut, places), leftOut);
+      const shapes = new Map<string, string[]>();
+      const read = slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut, places, shapes);
+      // Its transition and animations (issue #652), on the elements its shapes became; the effects we have nothing close to counted.
+      const moved = withMotion(read, motion[index], shapes, size);
+      const one = checkedSlide(moved.slide, leftOut);
       made.slides.push(one);
-      // Its animations and transition, for #652 (issue #683).
-      const moves = motion[index];
-      if (moves?.animations) {
-        leftOut.animations = (leftOut.animations ?? 0) + moves.animations;
+      if (moved.left) {
+        leftOut.animations = (leftOut.animations ?? 0) + moved.left;
         places.push({ kind: "animations", slideId: one.id });
-      }
-      if (moves?.transition) {
-        leftOut.transitions = (leftOut.transitions ?? 0) + 1;
-        places.push({ kind: "transitions", slideId: one.id });
       }
       await progress(index + 1, slides.length);
     }
@@ -178,8 +178,12 @@ const LEFT_OUT_PLACES = 200;
 function checkedSlide(slide: DeckSlide, leftOut: PptxLeftOut): DeckSlide {
   const checked = DeckSlideSchema.safeParse(slide);
   if (checked.success) return checked.data;
-  const wrong = new Set(checked.error.issues.filter((issue) => issue.path[0] === "elements" && typeof issue.path[1] === "number").map((issue) => issue.path[1] as number));
+  const wrongIn = (part: string) => new Set(checked.error.issues.filter((issue) => issue.path[0] === part && typeof issue.path[1] === "number").map((issue) => issue.path[1] as number));
+  const wrong = wrongIn("elements");
+  const moves = wrongIn("animations");
   leftOut.elements = (leftOut.elements ?? 0) + wrong.size;
-  const kept = DeckSlideSchema.safeParse({ ...slide, elements: slide.elements.filter((_, index) => !wrong.has(index)) });
+  if (moves.size) leftOut.animations = (leftOut.animations ?? 0) + moves.size;
+  const animations = slide.animations?.filter((_, index) => !moves.has(index));
+  const kept = DeckSlideSchema.safeParse({ ...slide, elements: slide.elements.filter((_, index) => !wrong.has(index)), animations: animations?.length ? animations : undefined });
   return kept.success ? kept.data : { ...newDeckSlide({ source: slide.source, notes: slide.notes }), id: slide.id };
 }
