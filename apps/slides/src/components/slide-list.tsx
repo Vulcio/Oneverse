@@ -1,5 +1,5 @@
-import { copyDeckSlide, deckAddSection, deckInsertSlides, deckMoveSection, deckMoveSlides, deckRemoveSection, deckRenameSection, deckSectionRuns, deckTidySections, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckPassages, type DeckSectionRun } from "@oneverse/core";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, Pencil, SquareSplitVertical, Trash2 } from "lucide-react";
+import { copyDeckSlide, deckAddSection, deckInsertSlides, deckMoveSection, deckMoveSlides, deckRemoveSection, deckRenameSection, deckSectionRuns, deckTidySections, deckSlideSteps, type DeckBrandView, type DeckSlide, type DeckDocument, type DeckFileView, type DeckPassages, type DeckSectionRun } from "@oneverse/core";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, Pencil, Sparkles, SquareSplitVertical, Trash2 } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -155,7 +155,10 @@ export function SlideList({ document, files, brand, passages, selected, editable
                       data-slide-id={slide.id}
                     >
                       <span className="w-4 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{index + 1}</span>
-                      <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} className={cn("flex-1", here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
+                      <span className="relative flex-1">
+                        <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} className={cn(here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
+                        <MotionMarks slide={slide} />
+                      </span>
                     </button>
                     {here && editable ? (
                       <div className="flex flex-wrap justify-end gap-0.5 pl-5">
@@ -224,5 +227,28 @@ function Tool({ label, disabled, onClick, testId, children }: { label: string; d
     <Button variant="ghost" size="icon" className="size-7" disabled={disabled} onClick={onClick} aria-label={label} title={label} data-testid={testId}>
       {children}
     </Button>
+  );
+}
+
+/** A slide's clicks and its transition (issue #652), small on its thumbnail. */
+function MotionMarks({ slide }: { slide: DeckSlide }) {
+  const { t } = useTranslation();
+  const clicks = slide.animations?.length ? deckSlideSteps(slide) - 1 : 0;
+  const transition = slide.transition && slide.transition.effect !== "none" ? slide.transition.effect : null;
+  if (!clicks && !transition && !slide.animations?.length) return null;
+  return (
+    <span className="pointer-events-none absolute right-1 bottom-1 flex gap-0.5" data-testid="slide-motion">
+      {slide.animations?.length ? (
+        <span className="flex items-center gap-0.5 rounded bg-black/75 px-1 text-[9px] font-semibold text-white [&_svg]:size-2.5" data-testid="slide-motion-clicks">
+          <Sparkles />
+          {clicks ? t("slidesApp.animate.list.clicks", { count: clicks }) : t("slidesApp.animate.list.auto")}
+        </span>
+      ) : null}
+      {transition ? (
+        <span className="rounded bg-black/75 px-1 text-[9px] font-semibold text-white" data-testid="slide-motion-transition">
+          {t(`slidesApp.animate.transition.effects.${transition}`)}
+        </span>
+      ) : null}
+    </span>
   );
 }

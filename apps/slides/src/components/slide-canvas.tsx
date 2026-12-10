@@ -25,6 +25,8 @@ export function SlideCanvas({
   onEdit,
   onChange,
   editor,
+  badges,
+  overlay,
 }: {
   deck: Pick<DeckDocument, "size">;
   slide: DeckSlide;
@@ -37,6 +39,10 @@ export function SlideCanvas({
   /** A change to the slide; `gesture` names a drag, so its steps are undone as one. */
   onChange: (edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => void;
   editor: (element: Extract<DeckElement, { kind: "text" }>) => ReactNode;
+  /** Animated elements' clicks (issue #652), a badge at each one's corner. */
+  badges?: { id: string; x: number; y: number; label: string }[];
+  /** Over the slide, for a while: Animate's preview. */
+  overlay?: ReactNode;
 }) {
   const { t } = useTranslation();
   const stage = useRef<HTMLDivElement>(null);
@@ -351,8 +357,20 @@ export function SlideCanvas({
             <div key={`y${y}`} className="pointer-events-none absolute left-0 bg-pink-500" style={{ top: y - px(0.5), height: px(1), width }} data-testid="snap-guide" />
           ))}
           {marquee ? <div className="pointer-events-none absolute border-primary bg-primary/10" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h, borderWidth: px(1) }} /> : null}
+          {badges?.map((badge) => (
+            <span
+              key={badge.id}
+              className="pointer-events-none absolute flex items-center justify-center bg-foreground font-bold text-background tabular-nums"
+              style={{ left: badge.x - px(11), top: badge.y - px(11), minWidth: px(22), height: px(22), borderRadius: px(11), padding: `0 ${px(5)}px`, fontSize: px(11), boxShadow: `0 0 0 ${px(2)}px white` }}
+              data-testid="stage-anim-badge"
+              data-element-id={badge.id}
+            >
+              {badge.label}
+            </span>
+          ))}
         </div>
       ) : null}
+      {overlay}
     </div>
   );
 }

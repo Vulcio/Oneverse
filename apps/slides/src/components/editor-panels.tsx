@@ -55,7 +55,7 @@ export function PanelModeSwitch() {
 const KIND_ICONS: Record<string, ReactNode> = { text: <Type />, rect: <Square />, ellipse: <Circle />, line: <Minus />, path: <Shapes />, picture: <ImagePlus />, video: <Film />, passage: <BookOpen /> };
 
 /** A layer's name: a text's first words, else what it is. */
-function layerName(element: DeckElement, kind: (key: string) => string): string {
+export function layerName(element: DeckElement, kind: (key: string) => string): string {
   if (element.kind === "text") return textBoxText(element.paragraphs).split("\n").find((line) => line.trim())?.slice(0, 40) || element.placeholder || kind("text");
   if (element.kind === "passage") return element.reference;
   return kind(element.kind === "shape" ? (element.holds ?? element.shape) : element.kind);

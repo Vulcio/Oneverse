@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, Video, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
@@ -22,6 +22,7 @@ import { DeckPlayer } from "#/components/deck-player";
 import { ImportSummary } from "#/components/import-summary";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
+import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
 import { SlideList } from "#/components/slide-list";
 import { SlideGrid } from "#/components/slide-grid";
 import { BrandPanel, EditorPanel, LayersPanel, MediaPanel, PanelModeSwitch, usePanelMode } from "#/components/editor-panels";
@@ -56,6 +57,9 @@ function DeckPage() {
   // The left panel shown (none: the stage wider), one slide or the whole deck, and the right panel's mode.
   const [panel, setPanel] = useState<EditorPanelKind | null>("slides");
   const [view, setView] = useState<"single" | "grid">("single");
+  // The right panel's tab (issue #652): Design, or Animate; and what Animate plays on the stage.
+  const [tab, setTab] = useState<"design" | "animate">("design");
+  const [preview, setPreview] = useState<DeckPreview | null>(null);
   const mode = usePanelMode();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -306,6 +310,8 @@ function DeckPage() {
   const chosenContrast = slide && chosenText && doc ? deckTextContrast(slide, chosenText, doc.size, brandColors, sampler) : null;
   const contrastIssues = useMemo(() => (contrastOpen && doc ? deckContrastIssues(doc, brandColors, sampler) : []), [contrastOpen, doc, brandColors, sampler]);
   const slideId = selected;
+  // A preview is of the slide it was started on.
+  useEffect(() => setPreview(null), [selected]);
   const changeElements = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture?: string) => {
     if (!slideId) return;
     changeSlide(slideId, (current) => ({ ...current, elements: current.elements.map((element) => (ids.has(element.id) ? edit(element) : element)) }), gesture);
@@ -318,9 +324,23 @@ function DeckPage() {
   };
   const removeElements = (ids: ReadonlySet<string>) => {
     if (!slideId || !ids.size) return;
-    changeSlide(slideId, (current) => ({ ...current, elements: current.elements.filter((element) => !ids.has(element.id)) }));
+    // Their animations go with them (issue #652).
+    changeSlide(slideId, (current) => deckTidyAnimations({ ...current, elements: current.elements.filter((element) => !ids.has(element.id)) }));
     setSelection([]);
     setEditing(null);
+  };
+  /** Every slide comes in as this one does (issue #652). */
+  const allSlidesTransition = (transition: DeckTransition | undefined) => {
+    change((document) => ({
+      ...document,
+      slides: document.slides.map((one) => {
+        const next = { ...one };
+        if (transition) next.transition = { ...transition };
+        else delete next.transition;
+        return next;
+      }),
+    }));
+    toast.success(t("slidesApp.animate.transition.allDone"));
   };
   const chosenElements = () => {
     const current = latest.current?.slides.find((one) => one.id === slideId);
@@ -907,6 +927,8 @@ function DeckPage() {
                     onSelect={setSelection}
                     onEdit={edit}
                     onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
+                    badges={tab === "animate" ? animationBadges(slide) : undefined}
+                    overlay={preview ? <AnimationPreview deck={doc} preview={preview} look={look} onDone={() => setPreview(null)} /> : null}
                     editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
                   />
                   <p className="text-xs text-muted-foreground" data-testid="stage-caption">
@@ -937,10 +959,41 @@ function DeckPage() {
       {slide && view === "single" ? (
         <aside className="flex w-72 shrink-0 flex-col border-l bg-background max-lg:w-64" data-testid="design-panel">
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
-            <h2 className="text-sm font-semibold">{t("slidesApp.panel.design")}</h2>
+            <div className="flex gap-0.5" role="tablist">
+              {(["design", "animate"] as const).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === one}
+                  onClick={() => {
+                    setTab(one);
+                    setPreview(null);
+                  }}
+                  className={cn("rounded-md px-2 py-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", tab === one && "bg-muted text-foreground")}
+                  data-testid={`panel-tab-${one}`}
+                >
+                  {t(one === "design" ? "slidesApp.panel.design" : "slidesApp.animate.tab")}
+                </button>
+              ))}
+            </div>
             {editable ? <PanelModeSwitch /> : null}
           </div>
-          {selection.length && editable ? (
+          {tab === "animate" ? (
+            <AnimatePanel
+              key={slide.id}
+              deck={doc}
+              slide={slide}
+              selection={selection}
+              advanced={advanced}
+              editable={editable}
+              onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
+              onAllSlides={(transition) => allSlidesTransition(transition)}
+              onSelect={setSelection}
+              onPreview={setPreview}
+              className="flex-1"
+            />
+          ) : selection.length && editable ? (
             <ElementPanel
               elements={slide.elements.filter((element) => selection.includes(element.id))}
               brand={deck.brand}

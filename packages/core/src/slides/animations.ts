@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ID_PREFIXES } from "../ids/index.js";
+import { generateId, ID_PREFIXES } from "../ids/index.js";
 import type { DeckElement, DeckSlide } from "./index.js";
 
 /**
@@ -185,4 +185,47 @@ export function deckBuildStates(build: DeckBuild, step: number, played: boolean)
     for (const key of keysOf(one)) states.set(key, deckAnimationApplied(states.get(key)!, one));
   }
   return states;
+}
+
+/** An animation's defaults when it's added in the editor: on a click, half a second. */
+export function deckNewAnimation(target: string, kind: DeckAnimationKind, effect: DeckEffect): DeckAnimation {
+  return DeckAnimationSchema.parse({ id: generateId(ID_PREFIXES.deckAnimation), target, kind, effect, ...(kind === "path" ? { to: [200, 0] } : {}) });
+}
+
+/** A slide with an animation added at the end of its order. */
+export function deckAddAnimation<T extends Pick<DeckSlide, "animations">>(slide: T, animation: DeckAnimation): T {
+  return { ...slide, animations: [...(slide.animations ?? []), animation] };
+}
+
+/** A slide with one of its animations changed; an effect of another kind changes the kind too, and a direction an effect has no use for goes. */
+export function deckChangeAnimation<T extends Pick<DeckSlide, "animations">>(slide: T, id: string, edit: (animation: DeckAnimation) => DeckAnimation): T {
+  return { ...slide, animations: (slide.animations ?? []).map((animation) => (animation.id === id ? edit(animation) : animation)) };
+}
+
+/** A slide without one of its animations; none left, none at all. */
+export function deckRemoveAnimation<T extends Pick<DeckSlide, "animations">>(slide: T, id: string): T {
+  const animations = (slide.animations ?? []).filter((animation) => animation.id !== id);
+  const next = { ...slide, animations };
+  if (animations.length === 0) delete (next as { animations?: unknown }).animations;
+  return next;
+}
+
+/** A slide with an animation moved before another (null: to the end). */
+export function deckMoveAnimation<T extends Pick<DeckSlide, "animations">>(slide: T, id: string, beforeId: string | null): T {
+  const all = slide.animations ?? [];
+  const moving = all.find((animation) => animation.id === id);
+  if (!moving || id === beforeId) return slide;
+  const rest = all.filter((animation) => animation.id !== id);
+  const at = beforeId ? rest.findIndex((animation) => animation.id === beforeId) : -1;
+  return { ...slide, animations: at < 0 ? [...rest, moving] : [...rest.slice(0, at), moving, ...rest.slice(at)] };
+}
+
+/** A slide without the animations of elements and groups it no longer has (one deleted, a group taken apart). */
+export function deckTidyAnimations<T extends Pick<DeckSlide, "animations" | "elements">>(slide: T): T {
+  if (!slide.animations) return slide;
+  const kept = slide.animations.filter((animation) => deckAnimationElements(slide, animation.target).length > 0);
+  if (kept.length === slide.animations.length) return slide;
+  const next = { ...slide, animations: kept };
+  if (kept.length === 0) delete (next as { animations?: unknown }).animations;
+  return next;
 }

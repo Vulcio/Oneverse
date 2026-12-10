@@ -131,6 +131,16 @@ La présentation ne garde que les versets que montre chaque diapositive, jamais 
 
 Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes ou organisations : **Marque**, sur le rail, la choisit, ou **Aucune marque**, et montre ses couleurs, polices et logos. Une nouvelle présentation d'une équipe ou d'une organisation commence avec sa marque par défaut. Ses couleurs apparaissent en pastilles rondes sous chaque couleur du panneau, et ses polices de titres et de texte en haut de **Police** : ce qui y est choisi suit la marque, et une diapositive change quand la marque change. Un nouveau titre est dans la police de titres de la marque, un nouveau texte dans sa police de texte. **Un logo de la marque**, dans la barre d'outils, ou un logo cliqué dans **Marque**, met l'un de ses logos sur la diapositive, gardé avec la présentation.
 
+### Animations et transitions
+
+**Animer**, à côté de **Apparence** en haut du panneau, est l'endroit où les éléments d'une diapositive bougent et où se règle son arrivée.
+
+- **Transition vers cette diapositive** : **Aucune**, **Fondu**, **Poussée**, **Balayage**, **Recouvrir**, **Découvrir** ou **Zoom**, avec d'où elle vient (**Depuis**) pour celles qui bougent, et sa **Vitesse** (**Lente**, **Moyenne**, **Rapide** ; en **Avancé**, sa durée en secondes). **Toutes les diapositives** donne la même à toute la présentation. **Morphose** viendra plus tard.
+- **Animations de cette diapositive** : choisissez un élément ou un groupe sur la diapositive, puis **Ajouter** : le menu donne les effets d'**Entrée**, d'**Accentuation**, de **Sortie** et de **Trajectoire**, et pointer l'un d'eux le joue sur la diapositive. Une animation **Démarre** **Au clic**, **Avec la précédente** ou **Après la précédente** ; elle a une **Vitesse** (en **Avancé**, un **Délai** et une **Durée** en secondes), une direction pour celles qui bougent et, pour un texte, **Un paragraphe à la fois**. **Supprimer l'animation** la retire.
+- Sans rien de choisi, le panneau liste les animations de la diapositive dans l'ordre où elles se jouent, les clics numérotés : faites-en glisser une pour changer l'ordre. Les mêmes numéros apparaissent sur la diapositive, et ses clics et sa transition sous sa vignette.
+
+**Aperçu** joue la diapositive sur la scène comme elle sera montrée, clics compris ; un clic l'arrête. Supprimer un élément supprime ses animations.
+
 ### Après l'import d'un PowerPoint
 
 Une fois un PowerPoint arrivé, **N points à vérifier**, sur la ligne sous le haut, ouvre ce qui n'est pas arrivé tel quel :

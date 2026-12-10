@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
+import { copyDeckSlide, deckAddAnimation, deckChangeAnimation, deckMoveAnimation, deckNewAnimation, deckRemoveAnimation, deckTidyAnimations, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
 
 const box = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, ...extra });
 const text = (id: string, paragraphs: string[]) => ({ id, kind: "text", x: 0, y: 0, w: 800, h: 400, paragraphs: paragraphs.map((words) => ({ runs: [{ text: words }] })) });
@@ -75,5 +75,24 @@ describe("a slide's animations (issue #652)", () => {
     expect(copy.animations![0]!.target).toBe(copy.elements[0]!.id);
     expect(copy.animations![0]!.id).not.toBe("anm_a");
     expect(copy.animations![1]!.target).toBe("grp_g");
+  });
+});
+
+describe("editing a slide's animations (issue #652)", () => {
+  it("adds, changes, moves and removes them, and drops those of elements that went", () => {
+    let one = slide([box("el_a"), box("el_b")], []);
+    const a = deckNewAnimation("el_a", "entrance", "fade");
+    const b = deckNewAnimation("el_b", "path", "line");
+    expect(a).toMatchObject({ start: "click", duration: 0.5, delay: 0 });
+    expect(b.to).toEqual([200, 0]);
+    one = deckAddAnimation(deckAddAnimation(one, a), b);
+    one = deckMoveAnimation(one, b.id, a.id);
+    expect(one.animations!.map((x) => x.target)).toEqual(["el_b", "el_a"]);
+    one = deckChangeAnimation(one, a.id, (x) => ({ ...x, start: "after" }));
+    expect(one.animations![1]!.start).toBe("after");
+    one = deckTidyAnimations({ ...one, elements: one.elements.filter((element) => element.id !== "el_b") });
+    expect(one.animations!.map((x) => x.id)).toEqual([a.id]);
+    one = deckRemoveAnimation(one, a.id);
+    expect("animations" in one).toBe(false);
   });
 });

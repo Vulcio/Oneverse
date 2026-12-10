@@ -131,6 +131,16 @@ The deck keeps only which verses each slide shows, never their text: it's read f
 
 A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand**, on the rail, picks it, or **No brand**, and shows its colours, fonts and logos. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the toolbar, or a logo clicked in **Brand**, puts one of its logos on the slide, kept with the deck.
 
+### Animations and transitions
+
+**Animate**, beside **Design** at the top of the panel, is where a slide's elements move and how the slide comes in.
+
+- **Transition into this slide**: **None**, **Fade**, **Push**, **Wipe**, **Cover**, **Uncover** or **Zoom**, with where it comes **From** for those that move, and its **Speed** (**Slow**, **Medium**, **Fast**; in **Advanced**, its duration in seconds). **All slides** gives every slide of the deck the same one. **Morph** is coming later.
+- **Animations on this slide**: choose an element or a group on the slide, then **Add**: the menu lists the **Entrance**, **Emphasis**, **Exit** and **Motion path** effects, and pointing at one plays it on the slide. An animation **Starts** **On click**, **With previous** or **After previous**; it has a **Speed** (in **Advanced**, a **Delay** and a **Duration** in seconds), a direction for those that move, and, for a text, **A paragraph at a time**. **Remove the animation** takes it off.
+- With nothing chosen, the panel lists the slide's animations in the order they play, the clicks they take numbered: drag one to change the order. The same numbers show on the slide, and the slide's clicks and transition under its thumbnail.
+
+**Preview** plays the slide on the stage as it will be shown, clicks included; a click stops it. Deleting an element deletes its animations.
+
 ### After importing a PowerPoint
 
 Once a PowerPoint has come in, **N things to check**, on the line under the top, opens what didn't come in as it was:
