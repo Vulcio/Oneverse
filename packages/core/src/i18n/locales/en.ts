@@ -3811,6 +3811,16 @@ const en = {
   },
   // Oneverse Slides (issue #646): decks of slides for the screens.
   slidesApp: {
+    contrast: {
+      menu: "Check contrast",
+      low: "Hard to read: {{ratio}} against what's under it, where words need {{needs}}.",
+      try: "Try",
+      use: "Use {{color}}",
+      found_one: "{{count}} text is hard to read against what's under it.",
+      found_other: "{{count}} texts are hard to read against what's under them.",
+      allGood: "Every text stands out enough from what's under it.",
+      ratio: "{{ratio}}, needs {{needs}}",
+    },
     summary: {
       fontsTitle: "Fonts in this deck that screens draw with another.",
       fontsMenu: "Fonts",

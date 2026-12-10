@@ -4,6 +4,7 @@ import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.j
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
 export * from "./fonts.js";
+export * from "./contrast.js";
 export * from "./text-doc.js";
 export * from "./edit.js";
 export * from "./passages.js";

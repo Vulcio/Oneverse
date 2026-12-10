@@ -1,7 +1,7 @@
-import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Check, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Contrast, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -19,6 +19,7 @@ import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { DeckPlayer } from "#/components/deck-player";
 import { ImportSummary } from "#/components/import-summary";
+import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
@@ -52,6 +53,9 @@ function DeckPage() {
   const [dirty, setDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [fontsOpen, setFontsOpen] = useState(false);
+  const [contrastOpen, setContrastOpen] = useState(false);
+  /** What's chosen once another slide shows (a text gone to from Check contrast). */
+  const chooseOnSlide = useRef<string[] | null>(null);
   // The document as last changed here, and whether it's changed since it was sent.
   const latest = useRef<DeckDocument | null>(null);
   const changedSince = useRef(false);
@@ -210,9 +214,10 @@ function DeckPage() {
     [commit],
   );
 
-  // Another slide: nothing on it chosen yet.
+  // Another slide: nothing on it chosen yet, unless it was gone to for one of its elements.
   useEffect(() => {
-    setSelection([]);
+    setSelection(chooseOnSlide.current ?? []);
+    chooseOnSlide.current = null;
     setEditing(null);
   }, [selected]);
 
@@ -272,6 +277,11 @@ function DeckPage() {
   const files = deck?.files;
   const brand = deck?.brand ?? null;
   const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, placeholders: true }), [files, brand, passages]));
+  const { sampler } = usePictureSampler(useMemo(() => files ?? [], [files]));
+  const brandColors = useMemo(() => look.brandColors ?? {}, [look.brandColors]);
+  const chosenText = slide && selection.length === 1 ? (slide.elements.find((element) => element.id === selection[0] && (element.kind === "text" || element.kind === "passage")) ?? null) : null;
+  const chosenContrast = slide && chosenText && doc ? deckTextContrast(slide, chosenText, doc.size, brandColors, sampler) : null;
+  const contrastIssues = useMemo(() => (contrastOpen && doc ? deckContrastIssues(doc, brandColors, sampler) : []), [contrastOpen, doc, brandColors, sampler]);
   const slideId = selected;
   const changeElements = (ids: ReadonlySet<string>, edit: (element: DeckElement) => DeckElement, gesture?: string) => {
     if (!slideId) return;
@@ -715,6 +725,10 @@ function DeckPage() {
                   <FileUp />
                   {t("slidesApp.importFile")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setContrastOpen(true)} data-testid="deck-contrast">
+                  <Contrast />
+                  {t("slidesApp.contrast.menu")}
+                </DropdownMenuItem>
                 <DropdownMenuItem disabled={!!deck.importing} onClick={() => setFontsOpen(true)} data-testid="deck-fonts">
                   <Type />
                   {t("slidesApp.summary.fontsMenu")}
@@ -768,6 +782,19 @@ function DeckPage() {
         />
       ) : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
+      {contrastOpen ? (
+        <ContrastCheck
+          issues={contrastIssues}
+          onGoTo={(slideId, elementId) => {
+            if (slideId === selected) setSelection([elementId]);
+            else {
+              chooseOnSlide.current = [elementId];
+              setSelected(slideId);
+            }
+          }}
+          onClose={() => setContrastOpen(false)}
+        />
+      ) : null}
       {deck.importing || fontsOpen ? (
         <ImportSummary
           importing={deck.importing}
@@ -830,6 +857,7 @@ function DeckPage() {
             onArrange={arrange}
             onDuplicate={duplicate}
             onDelete={() => removeElements(new Set(selection))}
+            notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
             className="col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l"
           />
         ) : slide ? (

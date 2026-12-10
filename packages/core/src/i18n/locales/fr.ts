@@ -3813,6 +3813,16 @@ const fr: typeof en = {
   },
   // Oneverse Slides (issue #646) : des présentations pour les écrans.
   slidesApp: {
+    contrast: {
+      menu: "Vérifier le contraste",
+      low: "Difficile à lire : {{ratio}} par rapport à ce qu'il y a dessous, là où le texte demande {{needs}}.",
+      try: "Essayer",
+      use: "Utiliser {{color}}",
+      found_one: "{{count}} texte est difficile à lire sur ce qu'il y a dessous.",
+      found_other: "{{count}} textes sont difficiles à lire sur ce qu'il y a dessous.",
+      allGood: "Chaque texte se détache assez de ce qu'il y a dessous.",
+      ratio: "{{ratio}}, demande {{needs}}",
+    },
     summary: {
       fontsTitle: "Polices de cette présentation que les écrans dessinent avec une autre.",
       fontsMenu: "Polices",

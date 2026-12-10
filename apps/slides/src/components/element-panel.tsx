@@ -40,6 +40,7 @@ export function ElementPanel({
   onCrop,
   onDuplicate,
   onDelete,
+  notice,
   className,
 }: {
   elements: DeckElement[];
@@ -57,6 +58,8 @@ export function ElementPanel({
   onCrop: (id: string) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** Something to say about what's chosen (a text that's hard to read, issue #686). */
+  notice?: ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -70,6 +73,8 @@ export function ElementPanel({
     <BrandContext.Provider value={brand}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel">
       <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
+
+      {notice}
 
       {single ? <Placement element={single} onChange={onChange} /> : null}
 

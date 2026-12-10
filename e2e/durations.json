@@ -219,6 +219,7 @@
 "web/series": 5,
 "web/set-availability": 6,
 "web/set-editing": 8,
+"web/slide-contrast": 10,
 "web/slides": 20,
 "web/slides-editor": 25,
 "web/free-pictures": 15,

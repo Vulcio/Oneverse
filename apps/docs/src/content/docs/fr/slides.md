@@ -29,6 +29,7 @@ En haut :
 - ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, l'une des **Images libres** ou un **Passage biblique** (voir plus bas), au milieu, et choisi ;
 - **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, ou une **Diapositive image**, remplie par une image. Une nouvelle diapositive va après celle choisie ;
 - sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées, et **N points à vérifier** ouvre ce qu'il reste à faire (voir [Après l'import d'un PowerPoint](/fr/slides/#après-limport-dun-powerpoint)) ; fermez-la avec son **×**. Un fichier à la fois ;
+  **Vérifier le contraste** (voir [Un texte lisible](/fr/slides/#un-texte-lisible)) ;
   **Polices**, qui liste les polices de la présentation que les écrans dessinent avec une autre, comme après un import ;
   et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
 
@@ -69,6 +70,12 @@ Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déj
 Les touches, quand vous n'écrivez pas : Suppr enlève ce qui est choisi, les flèches le décalent (de 10 avec Maj), Ctrl D le duplique, Ctrl C, Ctrl X et Ctrl V le copient, le coupent et le collent (sur une autre diapositive aussi), Ctrl A choisit tout, Ctrl G groupe ce qui est choisi et Ctrl Maj G le dégroupe, Ctrl ] et Ctrl [ l'avancent ou le reculent (avec Maj, jusqu'au bout), Entrée écrit dans une zone de texte choisie et Échap le lâche.
 
 Une présentation que vous pouvez voir sans la modifier s'ouvre de la même façon, en lecture seule.
+
+### Un texte lisible
+
+Une zone de texte ou un passage biblique qui ne se détache pas assez de ce qu'il y a dessous le dit en haut du panneau quand on le choisit : **Difficile à lire**, son contraste (la mesure du WCAG, de 1:1 à 21:1) et ce qu'il demande. Un texte demande 4.5:1, et un texte de la taille d'un titre (un quinzième de la hauteur de la diapositive ou plus) 3:1 : un projecteur délave les couleurs, alors les diapositives demandent plus qu'une page web pour un grand texte. Ce qu'il y a sous le texte compte tel que la diapositive le montre : le remplissage de la zone, les formes, zones et images en dessous, la couleur ou l'image de fond (lue dans les pixels de l'image sous le texte). **Essayer** propose des couleurs qui passeraient, celles de la marque d'abord, puis la couleur du texte éclaircie ou assombrie, puis le blanc ou le noir : cliquez sur l'une pour l'utiliser là où le texte ne se détache pas assez.
+
+**Vérifier le contraste**, sous **Plus** (**…**), liste chaque texte de la présentation difficile à lire, avec sa diapositive et son contraste ; cliquez sur l'un pour y aller. Le texte sur une vidéo n'est pas mesuré.
 
 ### Images libres
 

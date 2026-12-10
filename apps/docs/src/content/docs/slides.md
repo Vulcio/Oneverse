@@ -29,6 +29,7 @@ At the top:
 - what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures** or a **Bible passage** (see below), in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
 - under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **N things to check** opens what to do about the rest (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
+  **Check contrast** (see [Words that can be read](/slides/#words-that-can-be-read));
   **Fonts**, which lists the deck's fonts that screens draw with another, as after an import;
   and **Delete the deck**, after asking: sets that show it lose it.
 
@@ -69,6 +70,12 @@ On the right, for what's chosen:
 The keys, when you're not typing: Delete removes what's chosen, the arrows nudge it (by 10 with Shift), Ctrl D duplicates it, Ctrl C, Ctrl X and Ctrl V copy, cut and paste it (onto another slide too), Ctrl A chooses everything, Ctrl G groups what's chosen and Ctrl Shift G ungroups it, Ctrl ] and Ctrl [ bring it forward or send it back (with Shift, all the way), Enter types in a chosen text box and Escape lets go.
 
 A deck you can see but not change opens the same way, read only.
+
+### Words that can be read
+
+A text box or a Bible passage that doesn't stand out enough from what's under it says so at the top of the panel when it's chosen: **Hard to read**, its contrast (WCAG's measure, from 1:1 to 21:1) and what it needs. Words need 4.5:1, and words a title's size (a fifteenth of the slide's height or more) 3:1: a projector washes colours out, so the slides ask for more than a web page does for big words. What's under the words counts as the slide shows it: the box's own fill, the shapes, boxes and pictures beneath, the slide's background colour or picture (read from the picture's pixels under the words). **Try** offers colours that would pass, the brand's first, then the words' own colour made lighter or darker, then white or black: click one to use it where the words fall short.
+
+**Check contrast**, in **More** (**…**), lists every text in the deck that's hard to read, with its slide and its contrast; click one to go to it. Words over a video aren't measured.
 
 ### Free pictures
 
