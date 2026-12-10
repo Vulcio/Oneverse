@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vite-plus/test";
+import { copyDeckSlide, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
+
+const box = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, ...extra });
+const text = (id: string, paragraphs: string[]) => ({ id, kind: "text", x: 0, y: 0, w: 800, h: 400, paragraphs: paragraphs.map((words) => ({ runs: [{ text: words }] })) });
+const animation = (id: string, fields: Partial<DeckAnimationInput>) => DeckAnimationSchema.parse({ id, target: "el_a", kind: "entrance", effect: "fade", ...fields });
+
+function slide(elements: unknown[], animations: DeckAnimationInput[]): DeckSlide {
+  return newDeckSlide({ elements: elements as DeckSlide["elements"], animations: animations.map((one) => DeckAnimationSchema.parse(one)) });
+}
+const shape = (build: ReturnType<typeof deckSlideBuild>) => build.scheduled.map((one) => `${one.animation.id}${one.paragraph === undefined ? "" : `#${one.paragraph}`} s${one.step} ${one.at}-${one.end}`);
+
+describe("a slide's animations (issue #652)", () => {
+  it("cuts a slide into steps at its clicks, with and after placed in time", () => {
+    const one = slide(
+      [box("el_a"), box("el_b"), box("el_c")],
+      [
+        animation("anm_auto", { start: "after", duration: 1 }),
+        animation("anm_one", { target: "el_b", start: "click", duration: 0.5 }),
+        animation("anm_with", { target: "el_c", start: "with", delay: 0.25, duration: 1 }),
+        animation("anm_after", { target: "el_a", kind: "exit", effect: "fade", start: "after", duration: 0.5 }),
+        animation("anm_two", { target: "el_c", kind: "emphasis", effect: "pulse", start: "click" }),
+      ],
+    );
+    const build = deckSlideBuild(one);
+    expect(build.steps).toBe(3);
+    expect(shape(build)).toEqual(["anm_auto s0 0-1", "anm_one s1 0-0.5", "anm_with s1 0.25-1.25", "anm_after s1 1.25-1.75", "anm_two s2 0-0.5"]);
+  });
+
+  it("says what's shown at each step, before and after it plays", () => {
+    const one = slide(
+      [box("el_a"), box("el_b")],
+      [animation("anm_in", { target: "el_b" }), animation("anm_out", { target: "el_a", kind: "exit", effect: "fly", start: "click" }), animation("anm_move", { target: "el_b", kind: "path", effect: "line", to: [50, -20], start: "click" })],
+    );
+    const build = deckSlideBuild(one);
+    const shown = (step: number, played: boolean) => {
+      const states = deckBuildStates(build, step, played);
+      return `a:${states.get("el_a")!.shown} b:${states.get("el_b")!.shown} moved:${states.get("el_b")!.dx},${states.get("el_b")!.dy}`;
+    };
+    expect(shown(0, true)).toBe("a:true b:false moved:0,0");
+    expect(shown(1, false)).toBe("a:true b:false moved:0,0");
+    expect(shown(1, true)).toBe("a:true b:true moved:0,0");
+    expect(shown(2, true)).toBe("a:false b:true moved:0,0");
+    expect(shown(3, true)).toBe("a:false b:true moved:50,-20");
+  });
+
+  it("animates a text box by paragraph, empty ones skipped, each its own click", () => {
+    const one = slide([text("el_a", ["One", "", "Two", "Three"])], [animation("anm_list", { byParagraph: true })]);
+    const build = deckSlideBuild(one);
+    expect(shape(build)).toEqual(["anm_list#0 s1 0-0.5", "anm_list#2 s2 0-0.5", "anm_list#3 s3 0-0.5"]);
+    expect([...deckBuildStates(build, 2, true)].map(([key, state]) => `${key}:${state.shown}`)).toEqual(["el_a#0:true", "el_a#2:true", "el_a#3:false"]);
+    // Started with the one before: each paragraph after the one before it, all in the same step.
+    const after = deckSlideBuild(slide([text("el_a", ["One", "Two"])], [animation("anm_list", { byParagraph: true, start: "with" })]));
+    expect(shape(after)).toEqual(["anm_list#0 s0 0-0.5", "anm_list#1 s0 0.5-1"]);
+  });
+
+  it("moves a group as one, about its middle, and skips a target the slide no longer has", () => {
+    const one = slide([box("el_a", { group: "grp_g", x: 0, y: 0, w: 100, h: 100 }), box("el_b", { group: "grp_g", x: 300, y: 100, w: 100, h: 100 })], [animation("anm_g", { target: "grp_g", kind: "emphasis", effect: "spin" }), animation("anm_gone", { target: "el_gone" })]);
+    const build = deckSlideBuild(one);
+    expect(build.scheduled).toHaveLength(1);
+    expect(build.scheduled[0]).toMatchObject({ elements: ["el_a", "el_b"], box: { x: 0, y: 0, w: 400, h: 200 } });
+  });
+
+  it("is a screen slide a step, and refuses an effect of another kind", () => {
+    const document = { ...emptyDeckDocument(), slides: [newDeckSlide(), slide([box("el_a")], [animation("anm_one", {}), animation("anm_two", { kind: "exit", effect: "fade" })]), newDeckSlide({ hidden: true })] };
+    const read = readDeckDocument(JSON.parse(JSON.stringify(document)));
+    expect(deckSlides(read).map((one) => `${one.passIndex}.${one.part}${one.deck?.step === undefined ? "" : `/${one.deck.step}`}`)).toEqual(["0.0", "1.0/0", "1.1/1", "1.2/2"]);
+    expect(DeckAnimationSchema.safeParse({ id: "anm_x", target: "el_a", kind: "entrance", effect: "spin" }).success).toBe(false);
+    expect(() => readDeckDocument({ ...document, slides: [slide([box("el_a")], [animation("anm_x", {}), animation("anm_x", {})])] })).toThrow(/anm_x is used twice/);
+  });
+
+  it("copies a slide's animations with its elements' new ids", () => {
+    const one = slide([box("el_a"), box("el_b", { group: "grp_g" })], [animation("anm_a", {}), animation("anm_g", { target: "grp_g" })]);
+    const copy = copyDeckSlide(one);
+    expect(copy.animations![0]!.target).toBe(copy.elements[0]!.id);
+    expect(copy.animations![0]!.id).not.toBe("anm_a");
+    expect(copy.animations![1]!.target).toBe("grp_g");
+  });
+});

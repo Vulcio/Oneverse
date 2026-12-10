@@ -1,5 +1,6 @@
-import { deckColor, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
-import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { deckColor, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { deckAnimatedBoxes, useDeckBuild, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
@@ -26,8 +27,38 @@ const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
  * around it when the shapes differ - the same on a TV, Pulse, a preview or
  * the editor. Plain DOM: text stays sharp at any size, and a video plays.
  */
-export function DeckSlideView({ deck, slide, look: given, className, phase, children }: { deck: Pick<DeckDocument, "size">; slide: DeckSlide; look: DeckLook; className?: string; /** On a stage: coming in, going out, or still. */ phase?: "in" | "out" | "still"; children?: ReactNode }) {
+export function DeckSlideView({
+  deck,
+  slide,
+  look: given,
+  className,
+  phase,
+  step,
+  animate = false,
+  wait = 0,
+  transition,
+  children,
+}: {
+  deck: Pick<DeckDocument, "size">;
+  slide: DeckSlide;
+  look: DeckLook;
+  className?: string;
+  /** On a stage: coming in, going out, or still. */
+  phase?: "in" | "out" | "still";
+  /** Its build's step (issue #652): what its animations have shown, moved or taken away by then. Left out: drawn as made, everything shown (the editor, a thumbnail). */
+  step?: number;
+  /** Play the step's animations when it's the next one, rather than only show where they end. */
+  animate?: boolean;
+  /** How long its first animations wait as it arrives (its transition's length), in ms. */
+  wait?: number;
+  /** The transition it comes in with, or (going out) the one the slide after it comes in with: the slide's own, not the template's. */
+  transition?: DeckTransition | null;
+  children?: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const build = useMemo(() => (step !== undefined && slide.animations?.length ? deckSlideBuild(slide) : null), [slide, step !== undefined]);
+  const animated = useMemo(() => deckAnimatedBoxes(build), [build]);
   const [scale, setScale] = useState(0);
   const look = useDeckLook(given);
   useDeckFonts(slide);
@@ -42,12 +73,15 @@ export function DeckSlideView({ deck, slide, look: given, className, phase, chil
     observer.observe(element);
     return () => observer.disconnect();
   }, [width, height]);
+  useDeckBuild(canvas, build, step, deck.size, animate, wait);
+  useDeckTransition(box, phase, transition);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
   const background = file(slide.background.file);
   const color = (value: string | undefined, fallback: string | null = null) => deckColor(value, look.brandColors) ?? fallback;
   return (
-    <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden" }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase}>
+    <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden" }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
       <div
+        ref={canvas}
         style={{
           position: "absolute",
           left: "50%",
@@ -62,12 +96,23 @@ export function DeckSlideView({ deck, slide, look: given, className, phase, chil
         }}
       >
         {background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null}
-        {slide.elements.map((element) => (
-          <Fragment key={element.id}>
-            <Element element={element} look={look} file={file} />
-            {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
-          </Fragment>
-        ))}
+        {slide.elements.map((element) => {
+          const drawn = (
+            <>
+              <Element element={element} look={look} file={file} />
+              {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
+            </>
+          );
+          // An animated element in a box the size of what its animations move (issue #652), the slide placed back around it.
+          const at = animated.get(element.id);
+          return at ? (
+            <div key={element.id} data-anim={element.id} style={{ position: "absolute", left: at.x, top: at.y, width: at.w, height: at.h }}>
+              <div style={{ position: "absolute", left: -at.x, top: -at.y, width, height }}>{drawn}</div>
+            </div>
+          ) : (
+            <Fragment key={element.id}>{drawn}</Fragment>
+          );
+        })}
         {children}
       </div>
     </div>

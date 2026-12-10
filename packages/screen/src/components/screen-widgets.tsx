@@ -156,7 +156,8 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
           <div className="absolute inset-0 flex flex-col px-[2cqw] py-[2cqh]" data-testid={`widget-${widget.kind}`} data-slide-id={deckSlide.id}>
             {label ? <p className="mb-[2cqh] shrink-0 text-[8cqh] leading-none font-semibold tracking-wide uppercase opacity-70" data-testid="widget-label">{label}</p> : null}
             <div className="relative min-h-0 flex-1">
-              <DeckSlideView deck={deck.document} slide={deckSlide} look={deck.look} />
+              {/* At its step (issue #652): the current one plays it, the next shows where it ends. */}
+              <DeckSlideView key={deckSlide.id} deck={deck.document} slide={deckSlide} look={deck.look} step={slide!.deck!.step ?? 0} animate={widget.kind === "current-slide"} />
             </div>
           </div>
         );

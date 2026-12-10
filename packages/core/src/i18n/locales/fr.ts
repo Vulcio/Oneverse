@@ -705,6 +705,7 @@ const fr: typeof en = {
       live: "À l'écran",
       slideCount_one: "{{count}} diapositive",
       slideCount_other: "{{count}} diapositives",
+      buildStep: "Clic {{step}}",
       putUp: "Afficher sa première diapositive",
       putUpItem: "Afficher {{title}}",
       sections: "Sections",

@@ -169,7 +169,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
                   <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={view.deck ?? null} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
                   {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
                   {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
-                  {notesShown && slide.deck ? <DeckNotes deck={view.deck ?? null} slideId={slide.deck.slideId} /> : null}
+                  {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={view.deck ?? null} slideId={slide.deck.slideId} /> : null}
                 </li>
                 </Fragment>
               );
@@ -235,7 +235,13 @@ function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend 
       {deckSlide && deck ? (
         // A deck's slide (issue #646), drawn as the screens show it.
         <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
-          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages }} />
+          {/* A slide's build (issue #652): a tile a click, each as it ends. */}
+          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages }} step={slide.deck?.step ?? 0} />
+          {slide.deck?.step ? (
+            <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step">
+              {t("screens.operator.buildStep", { step: slide.deck.step })}
+            </span>
+          ) : null}
         </span>
       ) : (
       <span className={cn("flex flex-1 flex-col gap-0.5 px-2 pt-1 pb-2", TEXT_SIZE[display.size], display.uppercase && "uppercase")} style={{ fontFamily: FONT_FAMILY[display.font] }}>

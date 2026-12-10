@@ -1176,7 +1176,8 @@
 .sv-deck[data-phase="in"] {
   animation: sv-deck-in var(--t) var(--ease) both;
 }
-.sv-stage[data-transition="cut"] .sv-deck[data-phase="in"] {
+.sv-stage[data-transition="cut"] .sv-deck[data-phase="in"],
+.sv-deck[data-own-transition] {
   animation: none;
 }
 @keyframes sv-deck-in {

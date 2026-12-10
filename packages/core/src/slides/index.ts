@@ -3,6 +3,7 @@ import { generateId, ID_PREFIXES } from "../ids/index.js";
 import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
+import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./text-doc.js";
@@ -11,6 +12,7 @@ export * from "./passages.js";
 export * from "./from-text.js";
 export * from "./templates.js";
 export * from "./sections.js";
+export * from "./animations.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -223,6 +225,10 @@ export const DeckSlideSchema = z.strictObject({
   section: id(ID_PREFIXES.deckSection).optional(),
   /** The page template it was made from (issue #680), so it's laid out again when the deck changes size. */
   layout: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+  /** How it comes in (issue #652); left out, as the screen's template says. */
+  transition: DeckTransitionSchema.optional(),
+  /** Its elements' animations, in the order they play (issue #652): its clicks are its steps. */
+  animations: z.array(DeckAnimationSchema).max(DECK_LIMITS.elements).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
   source: z
     .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
@@ -274,7 +280,7 @@ export function deckDocumentProblem(document: Pick<DeckDocument, "slides" | "sec
     ids.add(section.id);
   }
   for (const slide of document.slides) {
-    for (const one of [slide.id, ...slide.elements.map((element) => element.id)]) {
+    for (const one of [slide.id, ...slide.elements.map((element) => element.id), ...(slide.animations ?? []).map((animation) => animation.id)]) {
       if (ids.has(one)) return `The id ${one} is used twice in the deck`;
       ids.add(one);
     }
@@ -294,7 +300,11 @@ export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckS
 
 /** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
 export function copyDeckSlide(slide: DeckSlide): DeckSlide {
-  return { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement) })) };
+  const ids = new Map(slide.elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
+  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)! })) };
+  // Its animations follow its elements' new ids (issue #652); a group keeps its id, which is only the slide's.
+  if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target }));
+  return copy;
 }
 
 /** A text box's words as plain text, a line per paragraph: what a plain editor shows. */
@@ -346,13 +356,20 @@ export function deckSlideName(slide: Pick<DeckSlide, "name" | "elements" | "word
 
 /**
  * A deck as the screens cut it (Oneverse Slides, #646): one slide each,
- * hidden ones skipped, in order. `lines` are the slide's words, so
+ * hidden ones skipped, in order, and one a step for a slide whose
+ * animations wait for clicks (issue #652). `lines` are the slide's words, so
  * `slideKey` changes when they do; `passId` is the slide's id, which a screen
  * draws with `DeckSlide`, and `deck` says which of the document's slides it is.
  */
 export function deckSlides(document: Pick<DeckDocument, "slides">): ScreenSlide[] {
   const shown = document.slides.filter((slide) => !slide.hidden);
-  return shown.map((slide, index) => ({ passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide), part: 0, deck: { slideId: slide.id } }));
+  return shown.flatMap((slide, index) => {
+    const one = { passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide) };
+    // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
+    const steps = deckSlideSteps(slide);
+    if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id } }];
+    return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step } }));
+  });
 }
 
 /** A colour as a screen draws it: a brand's from `brandColors` (by id), else as written; an unknown brand colour is null. */

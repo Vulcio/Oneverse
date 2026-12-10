@@ -1,6 +1,6 @@
 import "@fontsource-variable/inter";
 import "../screen-stage.css";
-import { SCREEN_PACE_EASING, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, type ScreenSectionKind, type ScreenTransition, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
+import { SCREEN_PACE_EASING, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, type ScreenSectionKind, type ScreenTransition, type DeckTransition, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
 import { Video } from "lucide-react";
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -86,7 +86,7 @@ export function ScreenStage({
   const text = useStageText(stageRef, viewKey, theme, current?.lines ?? []);
 
   // The slide going out while the next comes in; a new song takes twice as long.
-  const [outgoing, setOutgoing] = useState<{ key: string; song: StageSong | null; index: number; songChange: boolean; transition: ScreenTransition } | null>(null);
+  const [outgoing, setOutgoing] = useState<{ key: string; song: StageSong | null; index: number; songChange: boolean; transition: ScreenTransition; deck?: DeckTransition } | null>(null);
   const shown = useRef<{ key: string; song: StageSong | null; index: number }>({ key: viewKey, song, index });
   const songChange = outgoing?.songChange ?? false;
   // The change's own transition (issue #395): a chorus may come in, and change within, its own way.
@@ -98,7 +98,18 @@ export function ScreenStage({
     shown.current = { key: viewKey, song, index };
     const changed = before.song?.key !== song?.key;
     const into = changed ? theme.motion.transition : slideTransition(theme, kindOf(before.song, before.index), kindOf(song, index));
-    if (before.key === viewKey || into === "cut") return setOutgoing(null);
+    // A deck's slide stepping through its animations (issue #652) stays: only what moves on it changes.
+    const was = deckSlideAt(before.song, before.index);
+    if (before.key === viewKey || (!changed && was && was === deckSlideAt(song, index))) return setOutgoing(null);
+    // A deck's slide with a transition of its own comes in with it, over a slide of the same deck.
+    const own = !changed && was ? deckTransitionAt(song, index) : undefined;
+    if (own) {
+      if (own.effect === "none" || own.duration === 0) return setOutgoing(null);
+      setOutgoing({ ...before, songChange: false, transition: into, deck: own });
+      const timer = setTimeout(() => setOutgoing(null), own.duration * 1000 + 50);
+      return () => clearTimeout(timer);
+    }
+    if (into === "cut") return setOutgoing(null);
     setOutgoing({ ...before, songChange: changed, transition: into });
     const timer = setTimeout(() => setOutgoing(null), theme.motion.duration * (changed ? 2 : 1) + 50);
     return () => clearTimeout(timer);
@@ -138,8 +149,9 @@ export function ScreenStage({
     ) : song.deck && current.deck ? (
       // A deck's slide (issue #646): drawn as it was made, the one before fading out over it.
       <>
-        {outgoing?.song?.deck && outgoing.song.slides[outgoing.index]?.deck ? <DeckSlides key={`${outgoing.key}-out`} song={outgoing.song} index={outgoing.index} phase="out" /> : null}
-        <DeckSlides key={viewKey} song={song} index={index} phase={outgoing ? "in" : "still"} />
+        {outgoing?.song?.deck && outgoing.song.slides[outgoing.index]?.deck ? <DeckSlides key={`${outgoing.key}-out`} song={outgoing.song} index={outgoing.index} phase="out" transition={outgoing.deck} wait={0} /> : null}
+        {/* Keyed by the deck's slide, not its step: its build plays on it (issue #652). */}
+        <DeckSlides key={`${song.key}:${current.deck.slideId}`} song={song} index={index} phase={outgoing ? "in" : "still"} transition={outgoing?.deck} wait={outgoing ? (outgoing.deck ? outgoing.deck.duration * 1000 : duration) : 0} />
       </>
     ) : mode === "CHART" && song.chart ? (
       // Charts (issue #398): a section at a time; a new one comes in as the template's slides do.
@@ -281,10 +293,21 @@ export function ScreenStage({
 const DECK_GRID_WIDGETS = new Set(["current-slide", "next-slide", "notes"]);
 
 /** A deck's slide on the stage (issue #646), coming in or going out as the template's transition says (a fade, or a cut). */
-function DeckSlides({ song, index, phase }: { song: StageSong; index: number; phase: "in" | "out" | "still" }) {
+function DeckSlides({ song, index, phase, transition, wait }: { song: StageSong; index: number; phase: "in" | "out" | "still"; transition?: DeckTransition; wait: number }) {
   const deck = song.deck!;
-  const slide = deck.document.slides.find((one) => one.id === song.slides[index]?.deck?.slideId);
-  return slide ? <DeckSlideView deck={deck.document} slide={slide} look={deck.look} className="sv-deck" phase={phase} /> : null;
+  const at = song.slides[index]?.deck;
+  const slide = deck.document.slides.find((one) => one.id === at?.slideId);
+  // Its step (issue #652): played as it comes, still as it goes.
+  return slide ? <DeckSlideView deck={deck.document} slide={slide} look={deck.look} className="sv-deck" phase={phase} step={at?.step ?? 0} animate={phase !== "out"} wait={wait} transition={transition} /> : null;
+}
+
+/** The deck's slide a stage slide draws, by its id; undefined for a song's. */
+const deckSlideAt = (song: StageSong | null | undefined, index: number) => (song?.deck ? song.slides[index]?.deck?.slideId : undefined);
+
+/** The transition of its own a deck's slide comes in with (issue #652), if it has one. */
+function deckTransitionAt(song: StageSong | null | undefined, index: number): DeckTransition | undefined {
+  const id = deckSlideAt(song, index);
+  return id ? song!.deck!.document.slides.find((one) => one.id === id)?.transition : undefined;
 }
 
 /** A mask's shape as an SVG path, on a 100 by 100 screen; inverted, everything but the shape (even-odd). */

@@ -25,6 +25,8 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
       "section": "dsec_…",             // the section it's in (issue #690), left out when none
       "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise
+      "transition": { "effect": "push", "direction": "right", "duration": 0.7 },   // how it comes in (issue #652); left out, the template's
+      "animations": [ /* its elements' animations, in the order they play (issue #652); left out when none */ ],
       "source": { "kind": "pdf", "name": "Notices.pdf", "page": 2 }   // where it came from, when imported; null if made here
     }
   ],
@@ -36,6 +38,37 @@ A section (issue #690) is a name over a run of slides: each slide says which one
 names. Its slides stay together (`deckSectionRuns()` reads them in runs; one moved among another section's slides
 joins it, `deckMoveSlides()`), a slide naming a section the deck doesn't have is in none, and a section no slide is in
 is dropped (`deckTidySections()`). They're only for the people making and presenting the deck: screens never show them.
+
+## Animations and transitions
+
+A slide's `transition` (issue #652) is how it comes in over the one before: `fade`, `push`, `wipe`, `cover`,
+`uncover`, `zoom` or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
+`duration` seconds. Left out, the screen's template decides, as for a song.
+
+Its `animations` play in order, each on an element or a group (`target`, an `el_` or `grp_` id; one the slide no
+longer has is skipped):
+
+```jsonc
+{
+  "id": "anm_…",
+  "target": "el_…",                  // or a group's grp_ id: its elements move as one, about the group's middle
+  "kind": "entrance",                // entrance, emphasis, exit or path
+  "effect": "fly",                   // entrance: appear fade fly float wipe zoom grow; emphasis: pulse spin grow teeter;
+                                     // exit: disappear fade fly float wipe zoom shrink; path: line
+  "start": "click",                  // click (the next step), with (the one before) or after (the one before ends)
+  "delay": 0, "duration": 0.5,       // seconds
+  "direction": "left",               // fly, float, wipe: where it comes from or goes to
+  "byParagraph": true,               // a text box a paragraph at a time, each its own click when it starts on one
+  "amount": 360,                     // spin: degrees; grow: how much bigger
+  "to": [400, 0]                     // path: where it ends, from where it is, in canvas units
+}
+```
+
+A slide's clicks are its **steps**: step 0 is the slide as it arrives, with what plays by itself then (what comes in on
+a click is hidden until it does), each click the next step (`deckSlideBuild()`, `deckBuildStates()`). `deckSlides()`
+makes a screen slide a step (`part` and `deck.step`), so Next in Live and in Play goes through a slide's steps before
+the next slide; a screen keeps the slide drawn while its steps play, and one joining or going back shows the step as it
+ends. Animations are played with the Web Animations API (`packages/screen/src/lib/deck-motion.ts`).
 
 ## Elements
 
@@ -97,7 +130,8 @@ a slide still shows can't be deleted. `deckFileIds()` lists those the document u
 
 ## On the screens
 
-`deckSlides()` cuts a deck into the screens' slides: one per shown slide, its `passId` the slide's id, its `lines`
+`deckSlides()` cuts a deck into the screens' slides: one per shown slide (one a step for a slide whose animations wait
+for clicks), its `passId` the slide's id, its `lines`
 its words (text boxes top to bottom, a passage by its reference, then `words`), which the stage screen and the operator read. `DeckSlideView` in
 `@oneverse/screen` draws a slide: plain DOM in canvas units, scaled to fit, so text stays sharp at any size.
 

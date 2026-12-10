@@ -1,0 +1,185 @@
+import { deckAnimationApplied, deckBuildStates, deckStateKey, type DeckBuild, type DeckElementState, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+
+/**
+ * A deck's motion on screens (issue #652): its slides' transitions and their
+ * elements' animations, played with the Web Animations API - no library, the
+ * same on a TV, Pulse, the stage view and Play. Each animated element is drawn
+ * in a box the size of what it animates (`data-anim`, its element's or its
+ * group's), so it grows and turns about its middle and wipes across itself.
+ */
+
+const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const canAnimate = () => typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
+
+/** A state as a keyframe: shown or not, moved, grown and turned. */
+function frame(state: DeckElementState, extra: { opacity?: number; dx?: number; dy?: number; scale?: number; rotate?: number; clip?: string } = {}): Keyframe {
+  const one: Keyframe = {
+    opacity: extra.opacity ?? (state.shown ? 1 : 0),
+    translate: `${state.dx + (extra.dx ?? 0)}px ${state.dy + (extra.dy ?? 0)}px`,
+    scale: `${state.scale * (extra.scale ?? 1)}`,
+    rotate: `${state.rotate + (extra.rotate ?? 0)}deg`,
+  };
+  if (extra.clip) one.clipPath = extra.clip;
+  return one;
+}
+
+/** Where a fly starts (entrance) or ends (exit): just off the slide, on the side it comes from or goes to. */
+function offSlide(one: DeckScheduledAnimation, size: { width: number; height: number }) {
+  const { x, y, w, h } = one.box;
+  const direction = one.animation.direction ?? "down";
+  if (direction === "left") return { dx: -(x + w), dy: 0 };
+  if (direction === "right") return { dx: size.width - x, dy: 0 };
+  if (direction === "up") return { dx: 0, dy: -(y + h) };
+  return { dx: 0, dy: size.height - y };
+}
+
+/** A wipe's hidden end: the box cut to nothing from the side it comes from (a little wider, for a turned element). */
+const CLIP_OPEN = "inset(-25% -25% -25% -25%)";
+function clipShut(direction: string | undefined): string {
+  if (direction === "right") return "inset(-25% -25% -25% 125%)";
+  if (direction === "up") return "inset(-25% -25% 125% -25%)";
+  if (direction === "down") return "inset(125% -25% -25% -25%)";
+  return "inset(-25% 125% -25% -25%)";
+}
+
+/** An animation's keyframes, from the state before it to the state after. */
+export function deckAnimationKeyframes(one: DeckScheduledAnimation, before: DeckElementState, size: { width: number; height: number }): { frames: Keyframe[]; easing: string } {
+  const after = deckAnimationApplied(before, one);
+  const { animation } = one;
+  const float = Math.max(40, size.height * 0.06) * (animation.direction === "down" ? -1 : 1);
+  if (animation.kind === "entrance" || animation.kind === "exit") {
+    const entering = animation.kind === "entrance";
+    const visible = entering ? after : before;
+    const hidden = (extra: Parameters<typeof frame>[1]) => frame(visible, { opacity: 0, ...extra });
+    let from: Keyframe;
+    let to: Keyframe = frame(visible, { opacity: 1 });
+    let easing = entering ? "cubic-bezier(0.2, 0.7, 0.3, 1)" : "cubic-bezier(0.5, 0, 0.8, 0.4)";
+    switch (animation.effect) {
+      case "appear":
+      case "disappear":
+        from = hidden({});
+        easing = "steps(1, jump-start)";
+        break;
+      case "fly":
+        from = frame(visible, { opacity: 1, ...offSlide(one, size) });
+        break;
+      case "float":
+        from = hidden({ dy: entering ? float : -float });
+        break;
+      case "wipe":
+        from = frame(visible, { opacity: 1, clip: clipShut(animation.direction) });
+        to = frame(visible, { opacity: 1, clip: CLIP_OPEN });
+        easing = "linear";
+        break;
+      case "zoom":
+        from = hidden({ scale: 0.3 });
+        break;
+      case "grow":
+      case "shrink":
+        from = frame(visible, { opacity: 1, scale: 0 });
+        break;
+      default:
+        from = hidden({});
+    }
+    // An exit is the same, played backwards: it ends gone (faded, off the slide, wiped or shrunk away).
+    return { frames: entering ? [from, to] : [to, from], easing };
+  }
+  if (animation.kind === "path") return { frames: [frame(before), frame(after)], easing: "ease-in-out" };
+  if (animation.effect === "pulse") return { frames: [frame(before), frame(before, { scale: 1.1 }), frame(before)], easing: "ease-in-out" };
+  if (animation.effect === "teeter") return { frames: [0, 6, -6, 6, -6, 0].map((rotate) => frame(before, { rotate })), easing: "ease-in-out" };
+  if (animation.effect === "spin") return { frames: [frame(before), frame(before, { rotate: animation.amount ?? 360 })], easing: "ease-in-out" };
+  return { frames: [frame(before), frame(after)], easing: "ease-in-out" };
+}
+
+/** The boxes an animated element is drawn in: what its first animation moves (its own, or its group's). */
+export function deckAnimatedBoxes(build: DeckBuild | null): Map<string, DeckScheduledAnimation["box"]> {
+  const boxes = new Map<string, DeckScheduledAnimation["box"]>();
+  for (const one of build?.scheduled ?? []) for (const element of one.elements) if (!boxes.has(element)) boxes.set(element, one.box);
+  return boxes;
+}
+
+/** The nodes a state's key names: an element's box, or one of its paragraphs. */
+function nodesOf(canvas: HTMLElement, key: string): HTMLElement[] {
+  const [element, paragraph] = key.split("#");
+  const box = canvas.querySelector<HTMLElement>(`[data-anim="${element}"]`);
+  if (!box) return [];
+  if (paragraph === undefined) return [box];
+  const node = box.querySelectorAll<HTMLElement>('[data-element="text"] > p')[Number(paragraph)];
+  return node ? [node] : [];
+}
+
+/**
+ * A slide's build at a step: what's shown, and - when `animate` and the
+ * step is the next one (or the slide just arrived at its first) - its
+ * animations playing, after `wait` ms (the slide's transition). Going back,
+ * or a screen joining mid-slide, shows the step as it ends without playing it.
+ */
+export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, wait: number) {
+  const last = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const root = canvas.current;
+    const before = last.current;
+    last.current = step;
+    if (!root || !build || step === undefined || !canAnimate()) return;
+    const playing = animate && !reduced() && (before === undefined ? step === 0 : step === before + 1);
+    const running: Animation[] = [];
+    const states = deckBuildStates(build, step, !playing);
+    // What's there as the step starts (or ends), held until something moves it.
+    for (const [key, state] of states) for (const node of nodesOf(root, key)) running.push(node.animate([frame(state)], { duration: 0, fill: "forwards" }));
+    if (playing) {
+      const offset = before === undefined ? wait : 0;
+      for (const one of build.scheduled) {
+        if (one.step !== step) continue;
+        for (const element of one.elements) {
+          const key = deckStateKey(element, one.paragraph);
+          const state = states.get(key);
+          if (!state) continue;
+          const { frames, easing } = deckAnimationKeyframes(one, state, size);
+          // Forwards only: an animation waiting for its turn leaves the one before it (or the hold) showing.
+          for (const node of nodesOf(root, key)) running.push(node.animate(frames, { delay: offset + one.at * 1000, duration: Math.max(1, one.animation.duration * 1000), easing, fill: "forwards" }));
+          states.set(key, deckAnimationApplied(state, one));
+        }
+      }
+    }
+    return () => running.forEach((animation) => animation.cancel());
+  }, [build, step, animate]);
+}
+
+/** A slide's own transition (issue #652), on its whole box: the one coming in, and the one it replaces going out. */
+export function useDeckTransition(root: RefObject<HTMLElement | null>, phase: "in" | "out" | "still" | undefined, transition: DeckTransition | null | undefined) {
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node || !transition || (phase !== "in" && phase !== "out") || !canAnimate() || reduced()) return;
+    const frames = deckTransitionKeyframes(transition, phase);
+    if (!frames) return;
+    const animation = node.animate(frames, { duration: transition.duration * 1000, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "both" });
+    return () => animation.cancel();
+  }, [phase]);
+}
+
+/** A transition's keyframes for the slide coming in or the one going out; null when that one doesn't move. */
+export function deckTransitionKeyframes(transition: DeckTransition, phase: "in" | "out"): Keyframe[] | null {
+  const direction = transition.direction ?? "right";
+  // Where the new slide comes from, as a translate of the whole slide.
+  const from = { left: "-100% 0", right: "100% 0", up: "0 -100%", down: "0 100%" }[direction];
+  const away = { left: "100% 0", right: "-100% 0", up: "0 100%", down: "0 -100%" }[direction];
+  switch (transition.effect) {
+    case "fade":
+      return phase === "in" ? [{ opacity: 0 }, { opacity: 1 }] : null;
+    case "push":
+      return phase === "in" ? [{ translate: from }, { translate: "0 0" }] : [{ translate: "0 0" }, { translate: away }];
+    case "cover":
+      return phase === "in" ? [{ translate: from }, { translate: "0 0" }] : null;
+    case "uncover":
+      return phase === "out" ? [{ translate: "0 0", zIndex: 1 }, { translate: away, zIndex: 1 }] : null;
+    case "wipe": {
+      const shut = { left: "inset(0 100% 0 0)", right: "inset(0 0 0 100%)", up: "inset(0 0 100% 0)", down: "inset(100% 0 0 0)" }[direction];
+      return phase === "in" ? [{ clipPath: shut }, { clipPath: "inset(0 0 0 0)" }] : null;
+    }
+    case "zoom":
+      return phase === "in" ? [{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }] : [{ opacity: 1 }, { opacity: 0 }];
+    default:
+      return null;
+  }
+}

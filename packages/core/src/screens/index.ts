@@ -44,7 +44,7 @@ export interface ScreenSlide {
   /** A passage's verse numbers in its lines (issue #485), by line and characters: a screen draws them in the template's look. */
   numbers?: { line: number; from: number; to: number }[];
   /** A deck's slide (Oneverse Slides, #646): which of the deck's slides a screen draws, by its id. */
-  deck?: { slideId: string };
+  deck?: { slideId: string; /** Its build's step (issue #652), for a slide whose animations wait for clicks. */ step?: number };
 }
 
 /**

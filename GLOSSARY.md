@@ -283,6 +283,13 @@ _Avoid_: template (a screen's), page template, slide master
 A named run of a deck's slides (welcome, message, closing), over them in the slide list, the grid of all slides and Live; a slide says which one it's in (`DeckSlide.section`, `DeckDocument.sections`, issue #690). "Section" in French too. Not a song's section.
 _Avoid_: chapter, group of slides
 
+**Animation** (on a slide):
+An element coming in, standing out, going out or moving along a path, on a click, with the one before or after it (`DeckSlide.animations`, issue #652). A slide's clicks are its **steps**: Next plays the next one before the next slide. "Animation" and "étape" in French.
+_Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)
+
+**Transition** (of a slide):
+How a deck's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
+
 **Operator**:
 Whoever is in charge of a live session's screens, from the operator console or Live; there is always one, and they can take the screens over at any moment.
 _Avoid_: tech, media person

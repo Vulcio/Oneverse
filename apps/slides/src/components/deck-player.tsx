@@ -1,8 +1,8 @@
-import { composeBuiltInTemplate, deckSlides, type DeckDocument } from "@oneverse/core";
+import { composeBuiltInTemplate, deckSlides, type DeckDocument, type DeckSlide, type DeckTransition } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
 import { ChevronLeft, ChevronRight, MonitorPlay, PanelRight, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 
@@ -13,8 +13,9 @@ const SWIPE_PX = 50;
 
 /**
  * A deck played full screen from the editor (issue #679), as the screens
- * draw it: from the chosen slide, hidden ones skipped. Arrows, space, Page
- * Up/Down, a click or a swipe move on; Home and End go to the first and last;
+ * draw it: from the chosen slide, hidden ones skipped, each slide's
+ * animations a click at a time and its transition as it comes (issue #652).
+ * Arrows, space, Page Up/Down, a click or a swipe move on; Home and End go to the first and last;
  * B blacks the screen; Escape stops, back on the slide it stopped at. The
  * presenter's view is the built-in Presenter screen template (issue #682):
  * the slide, the next one, its notes, the clock and the time, as a stage
@@ -25,26 +26,31 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
   const look = useMemo(() => ({ ...editorLook, placeholders: false }), [editorLook]);
   const { t } = useTranslation();
   const shown = document.slides.filter((slide) => !slide.hidden);
+  // The deck as screens cut it: a slide a step of its animations (issue #652).
+  const cut = useMemo(() => deckSlides(document), [document]);
   const [index, setIndex] = useState(() => {
     const all = document.slides.findIndex((slide) => slide.id === startSlideId);
     // A hidden slide chosen: the next one shown.
     const at = shown.findIndex((slide) => document.slides.indexOf(slide) >= all);
-    return Math.max(0, at);
+    return Math.max(0, cut.findIndex((one) => one.passIndex === Math.max(0, at)));
   });
   const [presenter, setPresenter] = useState(false);
   const [black, setBlack] = useState(false);
   const [controls, setControls] = useState(true);
   const [started] = useState(() => Date.now());
   const presenterTheme = useMemo(() => composeBuiltInTemplate("presenter")!, []);
-  const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: deckSlides(document), deck: { document, look } }), [document, look]);
+  const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
   const live = useMemo(() => ({ itemStartedAt: started }), [started]);
   const box = useRef<HTMLDivElement>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   // A swipe isn't also a click.
   const swiped = useRef(false);
-  const current = shown[index] ?? null;
-  const last = shown.length - 1;
+  const at = cut[index];
+  const current = at ? (shown[at.passIndex] ?? null) : null;
+  const last = cut.length - 1;
+  // The next slide, past the rest of this one's steps.
+  const nextSlide = cut.findIndex((one, i) => i > index && one.passIndex !== at?.passIndex);
 
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
   const go = useCallback((to: number) => {
@@ -131,9 +137,10 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
       data-testid="deck-player-stage"
       data-index={index}
       data-slide-id={current?.id}
+      data-step={at?.deck?.step}
       data-black={black || undefined}
     >
-      {current && !black ? <DeckSlideView key={current.id} deck={document} slide={current} look={look} /> : null}
+      {current && !black ? <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} /> : null}
     </div>
   );
   return (
@@ -150,8 +157,8 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
         <Control label={t("slidesApp.playPrevious")} onClick={() => go(index - 1)} disabled={index === 0} testId="deck-player-previous">
           <ChevronLeft />
         </Control>
-        <span className="px-2 tabular-nums">{t("slidesApp.playCount", { n: index + 1, count: shown.length })}</span>
-        <Control label={t("slidesApp.playNextSlide")} onClick={() => go(index + 1)} disabled={index >= last} testId="deck-player-next-slide">
+        <span className="px-2 tabular-nums">{t("slidesApp.playCount", { n: (at?.passIndex ?? 0) + 1, count: shown.length })}</span>
+        <Control label={t("slidesApp.playNextSlide")} onClick={() => go(nextSlide < 0 ? last : nextSlide)} disabled={index >= last} testId="deck-player-next-slide">
           <ChevronRight />
         </Control>
         <span className="mx-1 h-5 w-px bg-white/20" />
@@ -183,5 +190,34 @@ function Control({ label, onClick, disabled, pressed, testId, children }: { labe
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * The slide being played: at its step, its animations playing as they come,
+ * and over the slide before it with its transition when it has one (issue
+ * #652); otherwise a cut, as before.
+ */
+function PlayedSlide({ document, slide, step, look }: { document: DeckDocument; slide: DeckSlide; step: number | undefined; look: DeckLook }) {
+  const [leaving, setLeaving] = useState<{ slide: DeckSlide; step: number | undefined; transition: DeckTransition } | null>(null);
+  const was = useRef({ slide, step });
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = { slide, step };
+    if (before.slide.id === slide.id) return;
+    const transition = slide.transition;
+    if (!transition || transition.effect === "none" || transition.duration === 0) return setLeaving(null);
+    setLeaving({ slide: before.slide, step: before.step, transition });
+    const timer = setTimeout(() => setLeaving(null), transition.duration * 1000 + 50);
+    return () => clearTimeout(timer);
+  }, [slide.id]);
+  useLayoutEffect(() => {
+    was.current.step = step;
+  }, [step]);
+  return (
+    <>
+      {leaving ? <DeckSlideView key={`${leaving.slide.id}-out`} deck={document} slide={leaving.slide} look={look} phase="out" step={leaving.step} transition={leaving.transition} /> : null}
+      <DeckSlideView key={slide.id} deck={document} slide={slide} look={look} phase={leaving ? "in" : "still"} step={step} animate wait={leaving ? leaving.transition.duration * 1000 : 0} transition={leaving?.transition} />
+    </>
   );
 }

@@ -706,6 +706,7 @@ const en = {
       live: "On screens",
       slideCount_one: "{{count}} slide",
       slideCount_other: "{{count}} slides",
+      buildStep: "Click {{step}}",
       putUp: "Put up its first slide",
       putUpItem: "Put up {{title}}",
       sections: "Sections",

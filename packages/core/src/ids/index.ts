@@ -33,6 +33,8 @@ export const ID_PREFIXES = {
   slideGroup: "grp_",
   /** A named run of a deck's slides (issue #690). */
   deckSection: "dsec_",
+  /** An element's animation on a slide (issue #652). */
+  deckAnimation: "anm_",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];
