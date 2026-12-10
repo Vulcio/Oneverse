@@ -1,7 +1,8 @@
-import { deckSlideName, type DeckDocument } from "@oneverse/core";
+import { composeBuiltInTemplate, deckSlides, type DeckDocument } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
+import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
 import { ChevronLeft, ChevronRight, MonitorPlay, PanelRight, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 
@@ -14,8 +15,10 @@ const SWIPE_PX = 50;
  * A deck played full screen from the editor (issue #679), as the screens
  * draw it: from the chosen slide, hidden ones skipped. Arrows, space, Page
  * Up/Down, a click or a swipe move on; Home and End go to the first and last;
- * B blacks the screen; Escape stops, back on the slide it stopped at. With
- * the presenter's view, the next slide, the notes and the time are beside it.
+ * B blacks the screen; Escape stops, back on the slide it stopped at. The
+ * presenter's view is the built-in Presenter screen template (issue #682):
+ * the slide, the next one, its notes, the clock and the time, as a stage
+ * screen shows them.
  */
 export function DeckPlayer({ document, look, startSlideId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; onClose: (slideId: string | null) => void }) {
   const { t } = useTranslation();
@@ -30,14 +33,15 @@ export function DeckPlayer({ document, look, startSlideId, onClose }: { document
   const [black, setBlack] = useState(false);
   const [controls, setControls] = useState(true);
   const [started] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
+  const presenterTheme = useMemo(() => composeBuiltInTemplate("presenter")!, []);
+  const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: deckSlides(document), deck: { document, look } }), [document, look]);
+  const live = useMemo(() => ({ itemStartedAt: started }), [started]);
   const box = useRef<HTMLDivElement>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   // A swipe isn't also a click.
   const swiped = useRef(false);
   const current = shown[index] ?? null;
-  const next = shown[index + 1] ?? null;
   const last = shown.length - 1;
 
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
@@ -90,13 +94,6 @@ export function DeckPlayer({ document, look, startSlideId, onClose }: { document
     return () => window.removeEventListener("keydown", keys, true);
   }, [go, index, last, close]);
 
-  // The presenter's clock.
-  useEffect(() => {
-    if (!presenter) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
-  }, [presenter]);
-
   const moved = () => {
     setControls(true);
     if (hide.current) clearTimeout(hide.current);
@@ -137,31 +134,12 @@ export function DeckPlayer({ document, look, startSlideId, onClose }: { document
       {current && !black ? <DeckSlideView key={current.id} deck={document} slide={current} look={look} /> : null}
     </div>
   );
-  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
-  const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
-
   return (
     <div ref={box} className="fixed inset-0 z-50 flex bg-black text-white" onPointerMove={moved} role="dialog" aria-modal aria-label={t("slidesApp.playing")} data-testid="deck-player" data-presenter={presenter || undefined}>
       {presenter ? (
-        <div className="grid h-full w-full grid-cols-[1fr_22rem] gap-4 p-4">
-          <div className="relative min-h-0 overflow-hidden rounded-md border border-white/10">{stage}</div>
-          <aside className="flex min-h-0 flex-col gap-3" data-testid="deck-player-presenter">
-            <div className="flex items-baseline justify-between text-sm text-white/70">
-              <span data-testid="deck-player-count">{t("slidesApp.playCount", { n: index + 1, count: shown.length })}</span>
-              <span className="font-mono text-2xl text-white tabular-nums" data-testid="deck-player-clock">
-                {clock}
-              </span>
-            </div>
-            <p className="text-xs tracking-wide text-white/50 uppercase">{t("slidesApp.playNext")}</p>
-            <div className="relative aspect-video overflow-hidden rounded border border-white/10 bg-black" data-testid="deck-player-next">
-              {next ? <DeckSlideView deck={document} slide={next} look={look} /> : <span className="absolute inset-0 grid place-items-center text-sm text-white/50">{t("slidesApp.playEnd")}</span>}
-            </div>
-            {next ? <p className="truncate text-xs text-white/60">{deckSlideName(next, t("slidesApp.slide", { n: index + 2 }))}</p> : null}
-            <p className="text-xs tracking-wide text-white/50 uppercase">{t("slidesApp.notes")}</p>
-            <div className="min-h-0 flex-1 overflow-y-auto text-lg leading-relaxed whitespace-pre-line" data-testid="deck-player-notes">
-              {current?.notes || <span className="text-white/40">{t("slidesApp.playNoNotes")}</span>}
-            </div>
-          </aside>
+        // The Presenter template (issue #682), as a stage screen draws it; a click on it moves on too.
+        <div className="relative h-full w-full cursor-pointer" onClick={() => go(index + 1)} data-testid="deck-player-presenter" data-index={index} data-slide-id={current?.id}>
+          <ScreenStage className="absolute inset-0" theme={presenterTheme} song={song} slide={index} black={black} live={live} />
         </div>
       ) : (
         stage

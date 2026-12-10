@@ -181,6 +181,7 @@ export function ScreenStage({
         black={dark && grid.black === "words"}
         live={song && current ? { ...live, songCredits: { title: song.title, credits: song.attribution ?? (song.credits ? [song.credits.writers.join(", "), song.credits.copyright, song.credits.ccli ? t("screens.ccliSong", { number: song.credits.ccli }) : null].filter(Boolean).join(" · ") : ""), attribution: !!song.attribution } } : live}
         words={words({ ...theme, layout: { ...theme.layout, margin: 2 } })}
+        deck={song?.deck ?? null}
       />
     ) : null;
   };
@@ -240,8 +241,8 @@ export function ScreenStage({
       ) : null}
       {visible.content ? (
         <div className="sv-layer" data-layer="content">
-          {/* A deck's slide fills the stage whatever the template's grid: the template only frames it (issue #646). */}
-          {grid && !(song?.deck && current?.deck) ? widgets("content") : words(theme)}
+          {/* A deck's slide fills the stage, the template only framing it (issue #646), unless its grid lays out slides for whoever presents (issue #682). */}
+          {grid && !(song?.deck && current?.deck && !grid.widgets.some((widget) => DECK_GRID_WIDGETS.has(widget.kind))) ? widgets("content") : words(theme)}
         </div>
       ) : null}
       {visible.overlays ? (
@@ -275,6 +276,9 @@ export function ScreenStage({
     </StageSide.Provider>
   );
 }
+
+/** The widgets that lay a deck's slides out in a template's grid (issue #682): without one, a deck's slide fills the stage. */
+const DECK_GRID_WIDGETS = new Set(["current-slide", "next-slide", "notes"]);
 
 /** A deck's slide on the stage (issue #646), coming in or going out as the template's transition says (a fade, or a cut). */
 function DeckSlides({ song, index, phase }: { song: StageSong; index: number; phase: "in" | "out" | "still" }) {

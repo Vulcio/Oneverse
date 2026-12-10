@@ -2,6 +2,7 @@ import {
   DEFAULT_SCREEN_THEME,
   newScreenWidget,
   SCREEN_WIDGET_KINDS,
+  SCREEN_WIDGETS_FOR,
   ScreenThemeSchema,
   type ScreenTheme,
   type ScreenWidget,
@@ -37,6 +38,7 @@ const PREVIEW_SHAPE: Partial<Record<ScreenWidgetKind, [number, number]>> = {
   date: [10, 4],
   "slide-count": [8, 4],
   "qr-code": [6, 9],
+  notes: [8, 8],
 };
 
 /** A widget alone on a screen, with the sample song, a ticking clock and a running countdown (issue #273). */
@@ -50,7 +52,8 @@ export function WidgetPreview({ widget, className }: { widget: ScreenWidget; cla
     const y = Math.floor((rows - h) / 2);
     return ScreenThemeSchema.parse({ ...DEFAULT_SCREEN_THEME, title: { show: false }, credits: { show: false }, layout: { margin: 4 }, grid: { columns, rows, gap: 0, black: "all", widgets: [{ ...widget, x, y, w, h }] } });
   }, [widget]);
-  return <ScreenThemePreview theme={theme} slide={1} className={className} />;
+  // A deck's widget (issue #682) on the sample deck, the rest on the sample song.
+  return <ScreenThemePreview theme={theme} slide={1} sample={SCREEN_WIDGETS_FOR[widget.kind] === "slides" ? "slides" : "songs"} className={className} />;
 }
 
 /**

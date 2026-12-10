@@ -305,19 +305,19 @@ function themeValue(screen: Pick<ScreenSummary, "themeId" | "themeTemplate">): s
 
 /**
  * A template for a screen: built-in ones, then saved ones. For Bible
- * passages (issue #402), "" is its look for songs, and the templates for
- * scripture come first.
+ * passages (issue #402) or decks (issue #682), "" is its look for songs, and
+ * the templates made for them come first.
  */
-function ThemeSelect({ id, value, themes, onChange, scripture = false }: { id: string; value: string; themes: ScreenThemeSummary[]; onChange: (value: string) => void; scripture?: boolean }) {
+function ThemeSelect({ id, value, themes, onChange, kind }: { id: string; value: string; themes: ScreenThemeSummary[]; onChange: (value: string) => void; kind?: "scripture" | "slides" }) {
   const { t } = useTranslation();
   const first = <T,>(list: T[], template: (one: T) => { tags: readonly string[]; madeFor?: readonly string[] }) =>
-    scripture ? [...list.filter((one) => screenTemplateFor(template(one), "scripture")), ...list.filter((one) => !screenTemplateFor(template(one), "scripture"))] : list;
+    kind ? [...list.filter((one) => screenTemplateFor(template(one), kind)), ...list.filter((one) => !screenTemplateFor(template(one), kind))] : list;
   return (
-    <NativeSelect id={id} value={value} onChange={(event) => onChange(event.target.value)} data-testid={scripture ? "screen-scripture-theme" : undefined}>
-      <option value="">{scripture ? t("screens.themeSameAsSongs") : t("screens.themeDefault")}</option>
+    <NativeSelect id={id} value={value} onChange={(event) => onChange(event.target.value)} data-testid={kind ? `screen-${kind}-theme` : undefined}>
+      <option value="">{kind ? t("screens.themeSameAsSongs") : t("screens.themeDefault")}</option>
       <optgroup label={t("screens.builtIn")}>
         {first(
-          SCREEN_TEMPLATES.filter((one) => scripture || one.id !== "classic"),
+          SCREEN_TEMPLATES.filter((one) => kind || one.id !== "classic"),
           (one) => one.template,
         ).map((one) => (
           <option key={one.id} value={`t:${one.id}`}>
@@ -489,7 +489,7 @@ function PairForm({
     setError(null);
     try {
       const shown = setChange(set);
-      await onPaired(await apiClient.confirmScreenPairing(normalized, { owner: ownerFrom(owner), name: name.trim() || t("screens.defaultName"), ...(lasts !== "unlimited" && { lasts }), ...(SCREEN_ROLES[role].songs && { themeTemplate: SCREEN_ROLES[role].songs }), scriptureThemeTemplate: SCREEN_ROLES[role].scripture, blackOut: SCREEN_ROLES[role].blackOut, ...(shown.setMode === "FIXED" ? { setlistId: shown.setlistId ?? undefined } : shown) }));
+      await onPaired(await apiClient.confirmScreenPairing(normalized, { owner: ownerFrom(owner), name: name.trim() || t("screens.defaultName"), ...(lasts !== "unlimited" && { lasts }), ...(SCREEN_ROLES[role].songs && { themeTemplate: SCREEN_ROLES[role].songs }), scriptureThemeTemplate: SCREEN_ROLES[role].scripture, ...(SCREEN_ROLES[role].slides && { slidesThemeTemplate: SCREEN_ROLES[role].slides }), blackOut: SCREEN_ROLES[role].blackOut, ...(shown.setMode === "FIXED" ? { setlistId: shown.setlistId ?? undefined } : shown) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -543,7 +543,7 @@ function PairForm({
               <span className="text-sm font-medium">{t("screens.role")}</span>
               <Choices value={role} options={Object.keys(SCREEN_ROLES) as ScreenRole[]} label={(one) => t(`screens.roles.${one}`)} onChange={setRole} className="max-w-md" />
               <p className="text-xs text-muted-foreground">
-                {t("screens.roleHint", { songs: t(`screens.templates.${SCREEN_ROLES[role].songs ?? "classic"}.name`), scripture: t(`screens.templates.${SCREEN_ROLES[role].scripture}.name`) })}
+                {t("screens.roleHint", { songs: t(`screens.templates.${SCREEN_ROLES[role].songs ?? "classic"}.name`), scripture: t(`screens.templates.${SCREEN_ROLES[role].scripture}.name`), slides: SCREEN_ROLES[role].slides ? t(`screens.templates.${SCREEN_ROLES[role].slides}.name`) : t("screens.themeSameAsSongs") })}
               </p>
               <ScreenThemePreview className="max-w-md" theme={composeBuiltInTemplate(SCREEN_ROLES[role].songs ?? "classic")!} />
             </div>
@@ -865,7 +865,7 @@ function ScreenSettingsDialog({ screen, sets, themes, owners, onChanged, onClose
               <Label htmlFor={`screen-scripture-theme-${screen.id}`}>{t("screens.themeScripture")}</Label>
               <ThemeSelect
                 id={`screen-scripture-theme-${screen.id}`}
-                scripture
+                kind="scripture"
                 value={themeValue({ themeId: screen.scriptureThemeId ?? null, themeTemplate: screen.scriptureThemeTemplate ?? null })}
                 themes={themes}
                 onChange={(value) =>
@@ -875,6 +875,19 @@ function ScreenSettingsDialog({ screen, sets, themes, owners, onChanged, onClose
                 }
               />
               <p className="text-xs text-muted-foreground">{t("screens.themeScriptureHint")}</p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`screen-slides-theme-${screen.id}`}>{t("screens.themeSlides")}</Label>
+              <ThemeSelect
+                id={`screen-slides-theme-${screen.id}`}
+                kind="slides"
+                value={themeValue({ themeId: screen.slidesThemeId ?? null, themeTemplate: screen.slidesThemeTemplate ?? null })}
+                themes={themes}
+                onChange={(value) =>
+                  void change(value.startsWith("s:") ? { slidesThemeId: value.slice(2) } : value.startsWith("t:") ? { slidesThemeTemplate: value.slice(2) } : { slidesThemeId: null, slidesThemeTemplate: null })
+                }
+              />
+              <p className="text-xs text-muted-foreground">{t("screens.themeSlidesHint")}</p>
             </div>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 size-4 accent-primary" checked={screen.effects !== false} onChange={(event) => void change({ effects: event.target.checked })} data-testid="screen-effects" />

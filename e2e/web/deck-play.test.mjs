@@ -1,7 +1,7 @@
 // Playing a deck full screen from Oneverse Slides' editor (issue #679): from the chosen slide, hidden
 // ones skipped; arrows, keys, a click and the controls move on and back; B blacks the screen; the
-// presenter's view shows the next slide, the notes and a clock; Escape stops, back on the slide it
-// stopped at; no page errors.
+// presenter's view is the Presenter screen template (issue #682) - the slide, the next one, its notes,
+// the clock, how far through; Escape stops, back on the slide it stopped at; no page errors.
 import { chromium } from "playwright";
 import { ONEVERSE, SLIDES, api, call, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -82,17 +82,24 @@ try {
     await stage.getByText("Second slide").waitFor();
   });
 
-  await step("the presenter's view: the slide, the next one, the notes, the clock", async () => {
+  await step("the presenter's view, the Presenter template: the slide, the next one, the notes, the clock", async () => {
     await page.mouse.move(700, 800);
     await page.getByTestId("deck-player-presenter-toggle").click();
-    await page.getByTestId("deck-player-presenter").waitFor();
-    await page.getByTestId("deck-player-next").getByText("Third slide").waitFor();
-    await page.getByTestId("deck-player-notes").getByText("No notes", { exact: false }).waitFor();
+    const presenter = page.getByTestId("deck-player-presenter");
+    await presenter.waitFor();
+    await presenter.locator('[data-testid="widget-current-slide"][data-slide-id="sld_second"]').getByText("Second slide").waitFor();
+    await presenter.locator('[data-testid="widget-next-slide"][data-slide-id="sld_third"]').getByText("Third slide").waitFor();
+    if ((await presenter.getByTestId("widget-notes").count()) !== 0) throw new Error("notes shown for a slide without");
     await page.keyboard.press("ArrowRight");
-    await page.getByTestId("deck-player-notes").getByText("The end").waitFor();
-    await page.getByTestId("deck-player-next").getByText("End of the deck").waitFor();
-    const clock = await page.getByTestId("deck-player-clock").textContent();
-    if (!/^\d+:\d\d$/.test(clock ?? "")) throw new Error(`clock ${clock}`);
+    await presenter.getByTestId("widget-notes").getByText("The end").waitFor();
+    await presenter.getByTestId("widget-next-slide").getByText("End of the deck").waitFor();
+    const clock = await presenter.getByTestId("widget-clock").textContent();
+    if (!/\d:\d\d/.test(clock ?? "")) throw new Error(`clock ${clock}`);
+    const count = presenter.getByTestId("widget-slide-count");
+    if ((await count.getAttribute("data-position")) !== "3" || (await count.getAttribute("data-count")) !== "3") throw new Error("slide count");
+    await page.keyboard.press("ArrowLeft");
+    await presenter.locator('[data-testid="widget-current-slide"][data-slide-id="sld_second"]').waitFor();
+    await page.keyboard.press("ArrowRight");
   });
 
   await step("Escape stops, back in the editor on the slide it stopped at", async () => {

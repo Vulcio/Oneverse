@@ -52,6 +52,8 @@ const SCREEN_SELECT = {
   themeTemplate: true,
   scriptureThemeId: true,
   scriptureThemeTemplate: true,
+  slidesThemeId: true,
+  slidesThemeTemplate: true,
   hiddenLayers: true,
   effects: true,
   remoteKeys: true,
@@ -116,6 +118,18 @@ function scriptureLookChange(change: { scriptureThemeId?: string | null; scriptu
   return { ...(change.scriptureThemeId === null && { scriptureThemeId: null }), ...(change.scriptureThemeTemplate === null && { scriptureThemeTemplate: null }) };
 }
 
+/** A screen's template for decks of slides (issue #682), the same way. */
+function slidesLookChange(change: { slidesThemeId?: string | null; slidesThemeTemplate?: string | null }) {
+  if (change.slidesThemeId) return { slidesThemeId: change.slidesThemeId, slidesThemeTemplate: null };
+  if (change.slidesThemeTemplate) return { slidesThemeId: null, slidesThemeTemplate: change.slidesThemeTemplate };
+  return { ...(change.slidesThemeId === null && { slidesThemeId: null }), ...(change.slidesThemeTemplate === null && { slidesThemeTemplate: null }) };
+}
+
+/** A screen's own look for passages or decks: its saved template, else a built-in one; null, its look for songs. */
+function kindLook(saved: Parameters<typeof templateLook>[0] | null, builtIn: string | null, effects: boolean) {
+  return saved ? templateLook(saved, { effects }) : builtIn ? { theme: composeBuiltInTemplate(builtIn, { effects }) ?? null, assets: [] } : null;
+}
+
 /**
  * Screens (issue #186). A screen asks for a pairing code (no sign-in); someone
  * who leads a set confirms it from their phone, choosing the set and what's
@@ -160,11 +174,12 @@ export class ScreensService {
    * or (issue #222) a team's or an organisation's they run - its token
    * waiting for it to claim.
    */
-  async confirm(user: AuthenticatedUser, input: string, change: { owner?: ScreenOwnerRequest; name: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string; locationId?: string; roomId?: string; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; lasts?: ScreenPairingLength; blackOut?: boolean }) {
+  async confirm(user: AuthenticatedUser, input: string, change: { owner?: ScreenOwnerRequest; name: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string; locationId?: string; roomId?: string; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; slidesThemeId?: string | null; slidesThemeTemplate?: string | null; lasts?: ScreenPairingLength; blackOut?: boolean }) {
     const { code, pairingId, pairing } = await this.waiting(input);
     if (change.setlistId) await this.assertCanPresent(user, change.setlistId);
     if (change.themeId) await this.themes.assertCanUse(user, change.themeId);
     if (change.scriptureThemeId) await this.themes.assertCanUse(user, change.scriptureThemeId);
+    if (change.slidesThemeId) await this.themes.assertCanUse(user, change.slidesThemeId);
     const owner = await this.ownerFor(user, change.owner, true);
     // Following a location (issue #320): one its owner's events can take.
     const locationId = change.setMode === "LOCATION" ? await this.assertLocation(owner, change.locationId) : null;
@@ -172,7 +187,7 @@ export class ScreensService {
     const roomId = locationId && change.roomId ? await this.assertRoom(locationId, change.roomId) : null;
     const token = `scr_${randomBytes(32).toString("base64url")}`;
     let screen = await this.prisma.client.screen.create({
-      data: { name: change.name, kind: pairing.kind ?? "SCREEN", mode: change.mode ?? "LYRICS", setMode: change.setMode ?? "FIXED", setlistId: locationId ? null : (change.setlistId ?? null), locationId, roomId, setByUserId: user.id, ...owner, tokenHash: hash(token), expiresAt: screenPairingEnds(change.lasts ?? "unlimited"), blackOut: change.blackOut ?? true, ...lookChange(change), ...scriptureLookChange(change) },
+      data: { name: change.name, kind: pairing.kind ?? "SCREEN", mode: change.mode ?? "LYRICS", setMode: change.setMode ?? "FIXED", setlistId: locationId ? null : (change.setlistId ?? null), locationId, roomId, setByUserId: user.id, ...owner, tokenHash: hash(token), expiresAt: screenPairingEnds(change.lasts ?? "unlimited"), blackOut: change.blackOut ?? true, ...lookChange(change), ...scriptureLookChange(change), ...slidesLookChange(change) },
       select: SCREEN_SELECT,
     });
     if (locationId) screen = await this.followLocation(screen);
@@ -218,7 +233,7 @@ export class ScreensService {
     const shown = await this.prisma.client.screen.update({
       where: { id: screen.id },
       data: { lastSeenAt: new Date() },
-      select: { mode: true, effects: true, theme: { select: TEMPLATE_PARTS_SELECT }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT } },
+      select: { mode: true, effects: true, theme: { select: TEMPLATE_PARTS_SELECT }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT }, slidesTheme: { select: TEMPLATE_PARTS_SELECT } },
     });
     let set = null;
     if (screen.setlistId) {
@@ -237,15 +252,13 @@ export class ScreensService {
     // Its template's pictures, videos and fonts (issues #194, #281), at addresses a screen can load without a session.
     const look = screenLook({ themeTemplate: screen.themeTemplate, ...shown });
     // Its look for passages (issue #402), when it has one: a saved template, or a built-in one.
-    const scripture = shown.scriptureTheme
-      ? templateLook(shown.scriptureTheme, { effects: shown.effects })
-      : screen.scriptureThemeTemplate
-        ? { theme: composeBuiltInTemplate(screen.scriptureThemeTemplate, { effects: shown.effects }) ?? null, assets: [] }
-        : null;
-    // Its passages' own templates (issue #310), by item, else its look for passages: what it shows while one of them is presented.
-    const items = await this.itemLooks(set?.songs ?? [], { effects: shown.effects, scripture: scripture?.theme ?? null });
+    const scripture = kindLook(shown.scriptureTheme, screen.scriptureThemeTemplate, shown.effects);
+    // ...and for decks (issue #682).
+    const slides = kindLook(shown.slidesTheme, screen.slidesThemeTemplate, shown.effects);
+    // Its passages' own templates (issue #310), by item, else its look for passages or decks: what it shows while one of them is presented.
+    const items = await this.itemLooks(set?.songs ?? [], { effects: shown.effects, scripture: scripture?.theme ?? null, slides: slides?.theme ?? null });
     const assets = [...look.assets];
-    for (const asset of [...(scripture?.assets ?? []), ...items.assets]) if (!assets.some((one) => one.id === asset.id)) assets.push(asset);
+    for (const asset of [...(scripture?.assets ?? []), ...(slides?.assets ?? []), ...items.assets]) if (!assets.some((one) => one.id === asset.id)) assets.push(asset);
     return { screen: present(screen), theme: look.theme, assets, itemThemes: items.themes, set };
   }
 
@@ -259,7 +272,7 @@ export class ScreensService {
     await this.assertCanWatch(user, setlistId);
     const screens = await this.prisma.client.screen.findMany({
       where: { setlistId, kind: "SCREEN", ...notEnded() },
-      select: { id: true, mode: true, effects: true, hiddenLayers: true, blackOut: true, themeTemplate: true, scriptureThemeTemplate: true, theme: { select: { ...TEMPLATE_PARTS_SELECT, name: true } }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT } },
+      select: { id: true, mode: true, effects: true, hiddenLayers: true, blackOut: true, themeTemplate: true, scriptureThemeTemplate: true, slidesThemeTemplate: true, theme: { select: { ...TEMPLATE_PARTS_SELECT, name: true } }, scriptureTheme: { select: TEMPLATE_PARTS_SELECT }, slidesTheme: { select: TEMPLATE_PARTS_SELECT } },
       orderBy: { createdAt: "asc" },
     });
     // Only the items' templates and the songs' credits are needed: not the passages' verses (issue #485).
@@ -271,14 +284,12 @@ export class ScreensService {
     const looks: SetScreenLooks["screens"] = [];
     for (const screen of screens) {
       const look = screenLook(screen);
-      const scripture = screen.scriptureTheme
-        ? templateLook(screen.scriptureTheme, { effects: screen.effects })
-        : screen.scriptureThemeTemplate
-          ? { theme: composeBuiltInTemplate(screen.scriptureThemeTemplate, { effects: screen.effects }) ?? null, assets: [] }
-          : null;
-      const items = await this.itemLooks(copy.songs, { effects: screen.effects, scripture: scripture?.theme ?? null });
+      const scripture = kindLook(screen.scriptureTheme, screen.scriptureThemeTemplate, screen.effects);
+      const slides = kindLook(screen.slidesTheme, screen.slidesThemeTemplate, screen.effects);
+      const items = await this.itemLooks(copy.songs, { effects: screen.effects, scripture: scripture?.theme ?? null, slides: slides?.theme ?? null });
       keep(look.assets);
       keep(scripture?.assets ?? []);
+      keep(slides?.assets ?? []);
       keep(items.assets);
       looks.push({ id: screen.id, theme: look.theme, template: { name: screen.theme?.name ?? null, builtIn: screen.theme ? null : (screen.themeTemplate ?? "classic") }, effects: screen.effects, itemThemes: items.themes, hiddenLayers: screen.hiddenLayers.filter((layer): layer is ScreenSwitchableLayer => (SCREEN_SWITCHABLE_LAYERS as readonly string[]).includes(layer)), blackOut: screen.blackOut });
     }
@@ -286,7 +297,7 @@ export class ScreensService {
   }
 
   /** The looks of a set's items that have a template of their own (issue #310), and the files they refer to. */
-  private async itemLooks(views: { item: { id: string }; passage: SetItemPassage | null }[], options: { effects: boolean; scripture: ScreenTheme | null }) {
+  private async itemLooks(views: { item: { id: string }; passage: SetItemPassage | null; deck?: unknown }[], options: { effects: boolean; scripture: ScreenTheme | null; slides: ScreenTheme | null }) {
     const themes: Record<string, ScreenTheme> = {};
     const assets: ReturnType<typeof templateLook>["assets"] = [];
     const saved = new Map<string, ReturnType<typeof templateLook> | null>();
@@ -306,6 +317,9 @@ export class ScreensService {
         if (look) themes[view.item.id] = look.theme;
       } else if (view.passage && options.scripture) {
         themes[view.item.id] = options.scripture;
+      } else if (view.deck && options.slides) {
+        // A deck in the screen's look for decks (issue #682).
+        themes[view.item.id] = options.slides;
       }
     }
     return { themes, assets };
@@ -356,12 +370,14 @@ export class ScreensService {
       themeTemplate: screen.themeTemplate,
       scriptureThemeId: screen.scriptureThemeId,
       scriptureThemeTemplate: screen.scriptureThemeTemplate,
+      slidesThemeId: screen.slidesThemeId,
+      slidesThemeTemplate: screen.slidesThemeTemplate,
       themes: themes.map((one) => ({ id: one.id, name: one.name, teamName: one.team?.name ?? null, tags: templateLayout(one).tags, madeFor: templateLayout(one).madeFor })),
     };
   }
 
   /** A theme picked on the screen (issue #276): kept on it, as if set from Screens. */
-  async pickTheme(token: string, pick: { themeId: string | null; themeTemplate: string | null; for?: "songs" | "scripture" }) {
+  async pickTheme(token: string, pick: { themeId: string | null; themeTemplate: string | null; for?: "songs" | "scripture" | "slides" }) {
     const screen = await this.byToken(token);
     if (!screen) throw new NotFoundException("This screen was disconnected");
     if (pick.themeId && !(await this.ownerThemes(screen)).some((one) => one.id === pick.themeId)) throw new NotFoundException("Theme not found");
@@ -369,7 +385,9 @@ export class ScreensService {
     const data =
       pick.for === "scripture"
         ? scriptureLookChange(pick.themeId ? { scriptureThemeId: pick.themeId } : { scriptureThemeId: null, scriptureThemeTemplate: pick.themeTemplate })
-        : lookChange(pick.themeId ? { themeId: pick.themeId } : { themeId: null, themeTemplate: pick.themeTemplate });
+        : pick.for === "slides"
+          ? slidesLookChange(pick.themeId ? { slidesThemeId: pick.themeId } : { slidesThemeId: null, slidesThemeTemplate: pick.themeTemplate })
+          : lookChange(pick.themeId ? { themeId: pick.themeId } : { themeId: null, themeTemplate: pick.themeTemplate });
     const updated = await this.prisma.client.screen.update({
       where: { id: screen.id },
       data,
@@ -379,14 +397,14 @@ export class ScreensService {
     return present(updated);
   }
 
-  private async ownerThemes(screen: { themeId: string | null; scriptureThemeId: string | null } & Owned) {
+  private async ownerThemes(screen: { themeId: string | null; scriptureThemeId: string | null; slidesThemeId: string | null } & Owned) {
     const owners = screen.ownerTeamId
       ? [{ ownerTeamId: screen.ownerTeamId }]
       : screen.ownerOrganizationId
         ? [{ team: { organizationId: screen.ownerOrganizationId } }]
         : [{ ownerUserId: screen.ownerUserId ?? "-" }];
     return this.prisma.client.screenTheme.findMany({
-      where: { OR: [...owners, ...(screen.themeId ? [{ id: screen.themeId }] : []), ...(screen.scriptureThemeId ? [{ id: screen.scriptureThemeId }] : [])] },
+      where: { OR: [...owners, ...(screen.themeId ? [{ id: screen.themeId }] : []), ...(screen.scriptureThemeId ? [{ id: screen.scriptureThemeId }] : []), ...(screen.slidesThemeId ? [{ id: screen.slidesThemeId }] : [])] },
       select: { id: true, name: true, document: true, team: { select: { name: true } } },
       orderBy: { name: "asc" },
       take: 100,
@@ -581,13 +599,14 @@ export class ScreensService {
    * leads the set it shows, gives it another set (one they can edit) - it
    * then reads that set as them.
    */
-  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; blackOut?: boolean; lasts?: ScreenPairingLength; allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
+  async update(user: AuthenticatedUser, screenId: string, change: { owner?: ScreenOwnerRequest; name?: string; mode?: ScreenMode; setMode?: SetMode; setlistId?: string | null; locationId?: string | null; roomId?: string | null; resourceId?: string | null; themeId?: string | null; themeTemplate?: string | null; scriptureThemeId?: string | null; scriptureThemeTemplate?: string | null; slidesThemeId?: string | null; slidesThemeTemplate?: string | null; hiddenLayers?: string[]; effects?: boolean; remoteKeys?: boolean; blackOut?: boolean; lasts?: ScreenPairingLength; allowedTeamIds?: string[]; approvingTeamId?: string | null }) {
     const { screen, canManage } = await this.changeable(user, screenId);
     const onlySet = Object.entries(change).every(([key, value]) => value === undefined || key === "setlistId" || key === "setMode" || key === "locationId" || key === "roomId");
     if (!canManage && !onlySet) throw new ForbiddenException("Only whoever manages this screen changes more than its set");
     if (change.setlistId) await this.assertCanPresent(user, change.setlistId);
     if (change.themeId) await this.themes.assertCanUse(user, change.themeId);
     if (change.scriptureThemeId) await this.themes.assertCanUse(user, change.scriptureThemeId);
+    if (change.slidesThemeId) await this.themes.assertCanUse(user, change.slidesThemeId);
     // Who owns it is its owners' to change, not someone who manages it by a role (issue #322).
     if (change.owner && !manages(user, { ...(await this.scopeOf(user)), managedTeams: new Set(), managedOrganizations: new Set() }, screen)) throw new ForbiddenException("Only the screen's owners give it to someone else");
     const owner = change.owner ? await this.ownerFor(user, change.owner) : null;
@@ -628,6 +647,7 @@ export class ScreensService {
         ...((change.setlistId !== undefined || change.setMode !== undefined || change.locationId !== undefined || change.roomId !== undefined) && NOT_BORROWED),
         ...lookChange(change),
         ...scriptureLookChange(change),
+        ...slidesLookChange(change),
         ...teams,
       },
       select: SCREEN_SELECT,
@@ -918,6 +938,8 @@ function present(
     themeTemplate: string | null;
     scriptureThemeId: string | null;
     scriptureThemeTemplate: string | null;
+    slidesThemeId?: string | null;
+    slidesThemeTemplate?: string | null;
     hiddenLayers: string[];
     effects: boolean;
     remoteKeys?: boolean;
@@ -966,6 +988,8 @@ function present(
     themeTemplate: screen.themeTemplate,
     scriptureThemeId: screen.scriptureThemeId,
     scriptureThemeTemplate: screen.scriptureThemeTemplate,
+    slidesThemeId: screen.slidesThemeId ?? null,
+    slidesThemeTemplate: screen.slidesThemeTemplate ?? null,
     hiddenLayers: SCREEN_SWITCHABLE_LAYERS.filter((layer) => screen.hiddenLayers.includes(layer)),
     effects: screen.effects,
     remoteKeys: !!screen.remoteKeys,

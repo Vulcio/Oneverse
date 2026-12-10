@@ -257,6 +257,7 @@ export const SCREEN_WIDGET_KINDS = [
   "qr-code",
   "song-title",
   "credits",
+  "notes",
 ] as const;
 export type ScreenWidgetKind = (typeof SCREEN_WIDGET_KINDS)[number];
 /** Where a timer's time comes from: the media operator (issue #269), a length from when the set item came on, a time of day, the song on screen. */
@@ -264,7 +265,8 @@ export const SCREEN_TIMER_SOURCES = ["operator", "duration", "until", "song"] as
 /** How the Date widget writes the day (issue #289): "Sunday 20 October", "20 Oct 2026", "20/10/2026", "2026-10-20", or the weekday alone. */
 export const SCREEN_DATE_FORMATS = ["long", "medium", "short", "iso", "weekday"] as const;
 /** The widgets that only mean something for one kind of content (issue #402): a song's sections, structure, key and tempo. The rest work for anything. */
-export const SCREEN_WIDGETS_FOR: Partial<Record<(typeof SCREEN_WIDGET_KINDS)[number], "songs" | "scripture">> = {
+export const SCREEN_WIDGETS_FOR: Partial<Record<(typeof SCREEN_WIDGET_KINDS)[number], "songs" | "scripture" | "slides">> = {
+  notes: "slides",
   "current-section": "songs",
   "next-section": "songs",
   "song-structure": "songs",

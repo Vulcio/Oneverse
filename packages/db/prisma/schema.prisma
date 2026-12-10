@@ -3914,6 +3914,9 @@ model Screen {
   // a saved template, or a built-in one by its id; neither, its look above.
   scriptureThemeId       String?
   scriptureThemeTemplate String?
+  // Its look for a deck of slides (issue #682), the same way; neither, its look above.
+  slidesThemeId          String?
+  slidesThemeTemplate    String?
   // The layers it never shows (issue #287), whatever the operator does: a
   // stage monitor without the background, a lobby TV without the words.
   hiddenLayers           String[]      @default([])
@@ -3954,6 +3957,7 @@ model Screen {
   setlist           Setlist?        @relation(fields: [setlistId], references: [id], onDelete: SetNull)
   theme             ScreenTheme?    @relation("ScreenLook", fields: [themeId], references: [id], onDelete: SetNull)
   scriptureTheme    ScreenTheme?    @relation("ScreenScriptureLook", fields: [scriptureThemeId], references: [id], onDelete: SetNull)
+  slidesTheme       ScreenTheme?    @relation("ScreenSlidesLook", fields: [slidesThemeId], references: [id], onDelete: SetNull)
   location          Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
   room              Room?           @relation(fields: [roomId], references: [id], onDelete: SetNull)
   resource          Resource?       @relation(fields: [resourceId], references: [id], onDelete: SetNull)
@@ -3964,6 +3968,7 @@ model Screen {
   @@index([setlistId])
   @@index([themeId])
   @@index([scriptureThemeId])
+  @@index([slidesThemeId])
   @@index([locationId])
   @@index([borrowedUntil])
 }
@@ -3999,6 +4004,7 @@ model ScreenTheme {
   effectsPart    ScreenPart?        @relation("TemplateEffects", fields: [effectsPartId], references: [id], onDelete: SetNull)
   screens        Screen[]           @relation("ScreenLook")
   scriptureOn    Screen[]           @relation("ScreenScriptureLook")
+  slidesOn       Screen[]           @relation("ScreenSlidesLook")
   assets         ScreenThemeAsset[]
 
   @@index([ownerUserId])

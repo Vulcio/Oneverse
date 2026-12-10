@@ -59,6 +59,8 @@ export const ConfirmScreenPairingSchema = z
   themeTemplate: screenFields.themeTemplate.optional(),
   scriptureThemeId: screenFields.themeId.optional().describe("Its template for a Bible passage without one of its own (issue #402)"),
   scriptureThemeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id"),
+  slidesThemeId: screenFields.themeId.optional().describe("Its template for a deck of slides (issue #682)"),
+  slidesThemeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id"),
   lasts: optional(screenFields.lasts).describe("How long it stays paired (issue #284); left out: unlimited"),
   blackOut: optional(screenFields.blackOut).describe("Black covers it (issue #637); left out: yes. Off for a stage display or the band's chart"),
   })
@@ -90,6 +92,8 @@ export const UpdateScreenSchema = z.strictObject({
   themeTemplate: screenFields.themeTemplate.optional(),
   scriptureThemeId: screenFields.themeId.optional().describe("Its template for a Bible passage without one of its own (issue #402); null: its look for songs"),
   scriptureThemeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id; null: its look for songs"),
+  slidesThemeId: screenFields.themeId.optional().describe("Its template for a deck of slides (issue #682); null: its look for songs"),
+  slidesThemeTemplate: screenFields.themeTemplate.optional().describe("...or a built-in one by its id; null: its look for songs"),
   hiddenLayers: optional(screenFields.hiddenLayers),
   effects: optional(screenFields.effects),
   remoteKeys: optional(screenFields.remoteKeys),
@@ -202,7 +206,7 @@ export const PickScreenThemeSchema = z
   .strictObject({
     themeId: screenFields.themeId,
     themeTemplate: screenFields.themeTemplate,
-    for: optional(z.enum(["songs", "scripture"])).describe("Which of its templates (issue #402): for songs (left out), or for Bible passages - both null: the same as songs"),
+    for: optional(z.enum(["songs", "scripture", "slides"])).describe("Which of its templates (issue #402): for songs (left out), for Bible passages or for decks of slides (issue #682) - both null: the same as songs"),
   })
   .refine((pick) => !(pick.themeId && pick.themeTemplate), "Pick a saved theme or a built-in one, not both");
 export type PickScreenThemeRequest = z.input<typeof PickScreenThemeSchema>;

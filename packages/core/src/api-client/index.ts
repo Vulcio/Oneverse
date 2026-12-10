@@ -1082,6 +1082,9 @@ export interface ScreenSummary {
   /** Its look for a Bible passage without a template of its own (issue #402): a saved template, or a built-in one; neither, its look above. Left out by an older API. */
   scriptureThemeId?: string | null;
   scriptureThemeTemplate?: string | null;
+  /** Its look for a deck of slides (issue #682), the same way; left out by an older API. */
+  slidesThemeId?: string | null;
+  slidesThemeTemplate?: string | null;
   /** The layers it never shows (issue #287); left out by an older API. */
   hiddenLayers?: ScreenSwitchableLayer[];
   /** Effects shown (issue #281), or off on a screen that can't keep up; left out by an older API. */

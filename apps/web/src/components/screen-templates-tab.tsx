@@ -60,7 +60,8 @@ function partPreview(kind: ScreenPartKind, document: unknown) {
  * they're an admin of) or deleted.
  */
 /** What a template's card plays (issue #402): a passage for one made for scripture alone, else the sample song. */
-const sampleFor = (template: { madeFor?: readonly string[] }) => (template.madeFor?.length === 1 && template.madeFor[0] === "scripture" ? "scripture" : "songs");
+/** What a template is previewed with: a passage or a deck (issue #682) for one made for that alone, else a song. */
+const sampleFor = (template: { madeFor?: readonly string[] }) => (template.madeFor?.length === 1 && (template.madeFor[0] === "scripture" || template.madeFor[0] === "slides") ? template.madeFor[0] : "songs");
 
 export function TemplatesTab({
   themes,
@@ -356,23 +357,27 @@ function PartsList({ kind, parts, onOpen, onChanged }: { kind: ScreenPartKind; p
 
 /**
  * A template put on a screen in one tap (issue #357): the screens one can
- * change, its template for songs - or for Bible passages, for a template
- * made for them alone - set to this one.
+ * change, its template for songs - or for Bible passages or decks
+ * (issue #682), for a template made for them alone - set to this one.
  */
 function UseOn({ screens, template, madeFor, onChanged }: { screens: ScreenSummary[]; template: { builtIn: string } | { id: string }; madeFor?: readonly string[]; onChanged: () => Promise<void> | void }) {
   const { t } = useTranslation();
   const mine = screens.filter((one) => one.canManage);
   if (mine.length === 0) return null;
-  const scripture = madeFor?.length === 1 && madeFor[0] === "scripture";
+  const only = madeFor?.length === 1 ? madeFor[0] : null;
   async function use(screen: ScreenSummary) {
     const data =
       "builtIn" in template
-        ? scripture
+        ? only === "scripture"
           ? { scriptureThemeTemplate: template.builtIn }
-          : { themeTemplate: template.builtIn }
-        : scripture
+          : only === "slides"
+            ? { slidesThemeTemplate: template.builtIn }
+            : { themeTemplate: template.builtIn }
+        : only === "scripture"
           ? { scriptureThemeId: template.id }
-          : { themeId: template.id };
+          : only === "slides"
+            ? { slidesThemeId: template.id }
+            : { themeId: template.id };
     try {
       await apiClient.updateScreen(screen.id, data);
       toast.success(t("screens.usedOn", { name: screen.name }));

@@ -87,7 +87,7 @@ A deck can use one of your teams' or organisations' [brand kits](/brands/): **Br
 
 ## Playing it
 
-**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes and a clock beside it - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
+**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
 
 To show it on the room's screens, with a stage screen and several people moving the slides, put it in a set instead (below).
 

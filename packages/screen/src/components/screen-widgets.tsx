@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { renderSVG } from "uqr";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
+import { DeckSlideView } from "./deck-slide";
+import type { StageSong } from "./screen-text";
 
 /**
  * What a screen's widgets read besides its song (issue #268): the set's next
@@ -51,9 +53,12 @@ export function ScreenGrid({
   black,
   live,
   words,
+  deck = null,
 }: {
   theme: ScreenTheme;
   grid: Grid;
+  /** The deck on screen (issue #679): the Current and Next slide widgets draw its slides, and Notes shows their notes. */
+  deck?: StageSong["deck"];
   /** The song on screen's slides, and the one shown; none when nothing's presented. */
   slides: ScreenSlide[] | null;
   index: number;
@@ -77,11 +82,13 @@ export function ScreenGrid({
       data-testid="screen-grid"
     >
       {grid.widgets.map((widget) => {
+        // A message's panel only while there's a message (issue #682): no red bar waiting on a stage screen.
+        if (widget.kind === "message" && !live.message?.trim() && !live.preview) return null;
         const place = placeScreenWidget(widget, grid);
-        const wordsKind = ["stage", "current-slide", "next-slide", "current-section", "next-section", "song-title", "credits"].includes(widget.kind);
+        const wordsKind = ["stage", "current-slide", "next-slide", "current-section", "next-section", "song-title", "credits", "notes"].includes(widget.kind);
         return (
           <WidgetCell key={widget.id} widget={widget} theme={theme} place={place} data-kind={widget.kind}>
-            {black && wordsKind ? null : <WidgetBody widget={widget} theme={theme} slides={slides} index={index} live={live} now={now} words={words} />}
+            {black && wordsKind ? null : <WidgetBody widget={widget} theme={theme} slides={slides} index={index} live={live} now={now} words={words} deck={deck} />}
           </WidgetCell>
         );
       })}
@@ -118,7 +125,7 @@ function fit(widget: ScreenWidget, chars: number, lines = 1, most = 70): string 
   return `min(${most / lines}cqh, ${140 / Math.max(4, chars)}cqw)`;
 }
 
-function WidgetBody({ widget, theme, slides, index, live, now, words }: { widget: ScreenWidget; theme: ScreenTheme; slides: ScreenSlide[] | null; index: number; live: StageLive; now: number | null; words: ReactNode }) {
+function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { widget: ScreenWidget; theme: ScreenTheme; slides: ScreenSlide[] | null; index: number; live: StageLive; now: number | null; words: ReactNode; deck: StageSong["deck"] }) {
   const { t, i18n } = useTranslation();
   const { options } = widget;
   const label = options.label.trim();
@@ -142,6 +149,21 @@ function WidgetBody({ widget, theme, slides, index, live, now, words }: { widget
     case "current-slide":
     case "next-slide": {
       const slide = widget.kind === "current-slide" ? slides?.[index] : slides && index + 1 < slides.length ? slides[index + 1] : live.nextSong?.slides[0];
+      // A deck's slide (issue #679): drawn as it was made, in the cell, under its label.
+      const deckSlide = slide?.deck && deck && slide !== live.nextSong?.slides[0] ? deck.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
+      if (deckSlide && deck) {
+        return (
+          <div className="absolute inset-0 flex flex-col px-[2cqw] py-[2cqh]" data-testid={`widget-${widget.kind}`} data-slide-id={deckSlide.id}>
+            {label ? <p className="mb-[2cqh] shrink-0 text-[8cqh] leading-none font-semibold tracking-wide uppercase opacity-70" data-testid="widget-label">{label}</p> : null}
+            <div className="relative min-h-0 flex-1">
+              <DeckSlideView deck={deck.document} slide={deckSlide} look={deck.look} />
+            </div>
+          </div>
+        );
+      }
+      if (widget.kind === "next-slide" && slides?.[index]?.deck && index + 1 >= slides.length && !live.nextSong) {
+        return box(<p className="opacity-60">{t("screens.widgetSample.endOfDeck")}</p>, `widget-${widget.kind}`, 16);
+      }
       const lines = slide?.lines ?? [];
       if (lines.length === 0) return null;
       const longest = Math.max(...lines.map((line) => line.length));
@@ -199,6 +221,20 @@ function WidgetBody({ widget, theme, slides, index, live, now, words }: { widget
             { color: colors?.color ?? undefined },
           )}
         </>
+      );
+    }
+    case "notes": {
+      // The slide's notes for whoever presents (issue #679): a deck's; a song has none.
+      const id = slides?.[index]?.deck?.slideId;
+      const notes = (id && deck ? deck.document.slides.find((one) => one.id === id)?.notes : "")?.trim() || (live.preview ? t("screens.widgetSample.notes") : "");
+      if (!notes) return null;
+      return (
+        <div className={cn("absolute inset-0 flex flex-col overflow-hidden px-[4cqw] py-[3cqh]", justify)} data-testid="widget-notes">
+          {label ? <p className="mb-[2cqh] shrink-0 text-[8cqh] leading-none font-semibold tracking-wide uppercase opacity-70" data-testid="widget-label">{label}</p> : null}
+          <p className="w-full leading-snug whitespace-pre-line" style={{ fontSize: widget.style.size === "auto" ? "6cqh" : `${widget.style.size}cqh`, fontWeight: 400 }}>
+            {notes}
+          </p>
+        </div>
       );
     }
     case "message": {

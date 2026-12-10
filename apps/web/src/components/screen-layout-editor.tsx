@@ -64,6 +64,7 @@ const SIZES: Record<ScreenWidgetKind, [number, number]> = {
   "qr-code": [2, 4],
   "song-title": [12, 1],
   credits: [12, 1],
+  notes: [4, 6],
 };
 
 /** A new Song title shows on a song's first slide, new Credits on its first and last (issue #398), as the content theme's did. */

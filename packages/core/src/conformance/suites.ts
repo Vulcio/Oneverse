@@ -2316,7 +2316,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "three verses a slide, for scripture", args: [{ tags: ["scripture"], versesPerSlide: 3 }] },
           { name: "verses a slide that can't be: one", args: [{ versesPerSlide: 40 }] },
           { name: "its title and credits as widgets (issue #398), kept", args: [{ titleWidgets: true }] },
-          { name: "made for scripture (issue #402); a kind from a later version left out", args: [{ madeFor: ["scripture", "slides", "scripture"] }] },
+          { name: "made for scripture (issue #402); a kind from a later version left out", args: [{ madeFor: ["scripture", "lobby", "scripture"] }] },
+          { name: "made for decks of slides (issue #682)", args: [{ madeFor: ["slides"] }] },
         ],
       },
       filterScreenTemplates: {

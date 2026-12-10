@@ -1,4 +1,4 @@
-import { chartBars, lyricSlides, passageSlides, renderChart, screenLayers, songDocumentFromText, type PassageLayout, type ScreenContentKind, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
+import { chartBars, deckSlides, DeckDocumentSchema, lyricSlides, passageSlides, renderChart, screenLayers, songDocumentFromText, type PassageLayout, type ScreenContentKind, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
@@ -52,7 +52,7 @@ export function ScreenThemePreview({
   assets?: ScreenThemeAsset[];
   /** Layers a screen never shows (issue #287), left out of the preview too. */
   hiddenLayers?: readonly string[];
-  /** What it plays (issue #402): the sample song, or a sample Bible passage. */
+  /** What it plays (issue #402): the sample song, a sample Bible passage, or a sample deck (issue #682). */
   sample?: ScreenContentKind;
   /** The passage's verses on a slide. */
   versesPerSlide?: number;
@@ -65,7 +65,8 @@ export function ScreenThemePreview({
   const { t } = useTranslation();
   const songs = useSampleSong(t("screens.sampleTitle"), t("screens.sampleWriters"));
   const passage = useSamplePassage(versesPerSlide, passages);
-  const song = kind === "scripture" ? passage : songs;
+  const deck = useSampleDeck();
+  const song = kind === "scripture" ? passage : kind === "slides" ? deck : songs;
   const [slide, setSlide] = useState(0);
   const sample = useSampleLive(song);
   const live = useMemo(() => (hiddenLayers?.length ? { ...sample, layers: screenLayers(null, null, { id: "preview", hidden: hiddenLayers }) } : sample), [sample, hiddenLayers]);
@@ -113,6 +114,24 @@ export function useSamplePassage(versesPerSlide = 1, passages?: PassageLayout): 
     const slides = passageSlides({ bookName: book, chapters: [{ book: 43, chapter: 3, verses }], projection: true, template: { id: null, builtIn: null, name: null, versesPerSlide, passages: cut } });
     return { key: `sample-passage-${versesPerSlide}-${layout}`, title: `${book} 3:16-18`, slides, attribution: t("screens.samplePassage.credit") };
   }, [t, versesPerSlide, layout]);
+}
+
+/** A sample deck of slides (issue #682): a welcome, the notices and a thank-you, each with its notes, as a set's deck would be on a screen. */
+export function useSampleDeck(): StageSong {
+  const { t } = useTranslation();
+  return useMemo(() => {
+    const words = (id: string, text: string, y: number, size: number, bold = false) => ({ id, kind: "text", x: 160, y, w: 1600, h: Math.round(size * 1.6), size, paragraphs: [{ align: "center", runs: [{ text, ...(bold && { bold: true }) }] }] });
+    const document = DeckDocumentSchema.parse({
+      $schema: "deck-document/v1",
+      revision: 0,
+      slides: [
+        { id: "sld_sample1", background: { color: "#1e3a5f" }, elements: [words("el_sample1", t("screens.sampleDeck.welcome"), 380, 120, true), words("el_sample2", t("screens.sampleDeck.welcomeLine"), 640, 56)], notes: t("screens.sampleDeck.welcomeNotes") },
+        { id: "sld_sample2", background: { color: "#3b1e5f" }, elements: [words("el_sample3", t("screens.sampleDeck.notices"), 200, 96, true), words("el_sample4", t("screens.sampleDeck.noticesLine"), 460, 56)], notes: t("screens.sampleDeck.noticesNotes") },
+        { id: "sld_sample3", background: { color: "#5f3b1e" }, elements: [words("el_sample5", t("screens.sampleDeck.thanks"), 440, 120, true)], notes: t("screens.sampleDeck.thanksNotes") },
+      ],
+    });
+    return { key: "sample-deck", title: t("screens.sampleDeck.title"), slides: deckSlides(document), deck: { document, look: { files: [] } } };
+  }, [t]);
 }
 
 /** What a template's widgets show in a preview (issue #268): a next song, a running countdown, a message. */

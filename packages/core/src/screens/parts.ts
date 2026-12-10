@@ -34,7 +34,7 @@ export const SCREEN_TEMPLATE_SCHEMA = "screen-template/v1";
 /** What a template is for, to find it (issue #281); its names are in the locale files (`screens.tags.<tag>`). */
 export const SCREEN_TEMPLATE_TAGS = ["audience", "stage", "presentation", "lyrics", "chords", "signage", "scripture"] as const;
 /** What a template is made for (issue #402): what the editor offers and previews with, and which templates come first where one is picked. None: anything. */
-export const SCREEN_CONTENT_KINDS = ["songs", "scripture"] as const;
+export const SCREEN_CONTENT_KINDS = ["songs", "scripture", "slides"] as const;
 export type ScreenContentKind = (typeof SCREEN_CONTENT_KINDS)[number];
 /** How many verses of a passage a template puts on a slide (issue #310), at most. */
 export const SCREEN_VERSES_PER_SLIDE_MAX = 10;
@@ -511,6 +511,29 @@ export const SCREEN_TEMPLATES: ScreenBuiltInTemplate[] = [
       },
     }),
   },
+  // For whoever presents a deck (issue #679): its slide, the next one, its notes, the time and how far through.
+  {
+    id: "presenter",
+    content: "stage-display",
+    background: "classic",
+    effects: null,
+    template: ScreenTemplateSchema.parse({
+      tags: ["stage", "presentation"],
+      madeFor: ["slides"],
+      grid: {
+        black: "words",
+        widgets: [
+          { id: "current", kind: "current-slide", x: 0, y: 0, w: 8, h: 9, style: { background: "#262626", opacity: 1 } },
+          { id: "next", kind: "next-slide", x: 8, y: 0, w: 4, h: 3, style: { color: "#a3a3a3", background: "#262626", opacity: 1 } },
+          { id: "notes", kind: "notes", x: 8, y: 3, w: 4, h: 7, style: { size: 7, align: "left" } },
+          { id: "clock", kind: "clock", x: 0, y: 9, w: 3, h: 1 },
+          { id: "count-up", kind: "count-up", x: 3, y: 9, w: 3, h: 1, options: { source: "song" }, style: { color: "#a3a3a3" } },
+          { id: "count", kind: "slide-count", x: 6, y: 9, w: 2, h: 1 },
+          { id: "message", kind: "message", x: 0, y: 10, w: 12, h: 2, style: { background: "#b91c1c", opacity: 0.9, color: "#ffffff" } },
+        ],
+      },
+    }),
+  },
   // For a passage over a stream (issue #402): the stream's lower third, its reference under it.
   {
     id: "stream-scripture",
@@ -536,7 +559,7 @@ export const SCREEN_TEMPLATES: ScreenBuiltInTemplate[] = [
  * each use, so a team picks without wading through them all; the rest are
  * under "More templates".
  */
-export const SCREEN_TEMPLATES_FIRST = ["classic", "chapel", "drift", "sunrise", "minimal", "stream", "stage-display", "stage-monitor", "band-chart", "scripture", "stage-scripture", "stream-scripture"] as const;
+export const SCREEN_TEMPLATES_FIRST = ["classic", "chapel", "drift", "sunrise", "minimal", "stream", "stage-display", "stage-monitor", "presenter", "band-chart", "scripture", "stage-scripture", "stream-scripture"] as const;
 
 /** Built-in templates in the order they're offered (issue #431): those shown first, then the rest; `more` marks the rest. */
 export function orderScreenTemplates<T extends { id: string }>(templates: readonly T[]): (T & { more: boolean })[] {
@@ -548,10 +571,12 @@ export function orderScreenTemplates<T extends { id: string }>(templates: readon
 /**
  * Whether a template is made for a kind of content (issue #402): what it
  * says it's made for, else (a template from before) its Scripture tag for
- * passages; one made for nothing in particular is for anything.
+ * passages, and none for decks (issue #682); one made for nothing in
+ * particular is for anything.
  */
 export function screenTemplateFor(template: { tags?: readonly string[]; madeFor?: readonly string[] }, kind: ScreenContentKind): boolean {
   if (template.madeFor?.length) return template.madeFor.includes(kind);
+  if (kind === "slides") return false;
   return kind === "scripture" ? !!template.tags?.includes("scripture") : !template.tags?.includes("scripture");
 }
 
@@ -562,11 +587,11 @@ export function screenTemplateFor(template: { tags?: readonly string[]; madeFor?
  * or the band's). Changed afterwards in its settings.
  */
 export const SCREEN_ROLES = {
-  audience: { songs: null, scripture: "scripture", blackOut: true },
-  stage: { songs: "stage-display", scripture: "stage-scripture", blackOut: false },
-  stream: { songs: "stream", scripture: "stream-scripture", blackOut: true },
-  band: { songs: "band-chart", scripture: "stage-scripture", blackOut: false },
-} as const satisfies Record<string, { songs: string | null; scripture: string; blackOut: boolean }>;
+  audience: { songs: null, scripture: "scripture", slides: null, blackOut: true },
+  stage: { songs: "stage-display", scripture: "stage-scripture", slides: "presenter", blackOut: false },
+  stream: { songs: "stream", scripture: "stream-scripture", slides: null, blackOut: true },
+  band: { songs: "band-chart", scripture: "stage-scripture", slides: "presenter", blackOut: false },
+} as const satisfies Record<string, { songs: string | null; scripture: string; slides: string | null; blackOut: boolean }>;
 export type ScreenRole = keyof typeof SCREEN_ROLES;
 
 export function screenBuiltInPart(kind: "content", id: string | null | undefined): ScreenContentTheme | undefined;

@@ -20,6 +20,7 @@
 "api/catalog": 2,
 "api/chart-reading": 7,
 "api/deck-passages": 3,
+"api/deck-templates": 3,
 "api/decks": 4,
 "api/free-pictures": 3,
 "api/event-date-page": 4,

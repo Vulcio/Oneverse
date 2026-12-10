@@ -6802,7 +6802,7 @@
             {
               "madeFor": [
                 "scripture",
-                "slides",
+                "lobby",
                 "scripture"
               ]
             }
@@ -6824,6 +6824,37 @@
             "titleWidgets": false,
             "madeFor": [
               "scripture"
+            ],
+            "tweaks": {},
+            "look": {}
+          }
+        },
+        {
+          "name": "made for decks of slides (issue #682)",
+          "args": [
+            {
+              "madeFor": [
+                "slides"
+              ]
+            }
+          ],
+          "expected": {
+            "$schema": "screen-template/v1",
+            "tags": [],
+            "grid": null,
+            "masks": [],
+            "versesPerSlide": 1,
+            "passages": {
+              "split": "verses",
+              "lines": null,
+              "lineLength": 44,
+              "verseLines": false,
+              "sentences": false,
+              "numbers": "several"
+            },
+            "titleWidgets": false,
+            "madeFor": [
+              "slides"
             ],
             "tweaks": {},
             "look": {}
