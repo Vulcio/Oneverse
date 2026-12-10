@@ -76,6 +76,27 @@ const set = (await call(owner, "POST", "/setlists", { name: `Archive set ${stamp
 await call(owner, "POST", `/setlists/${set.id}/items`, { songVersionId: song.id });
 await call(owner, "POST", `/setlists/${set.id}/items`, { text: { title: "Welcome", body: "Good morning" } });
 await call(owner, "POST", "/notes", { songVersionId: song.id, content: "Breathe before the chorus", place: "ME" });
+// A deck of slides (issue #679) in the set, showing a picture twice; another picture it doesn't show.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const pngSha = createHash("sha256").update(png).digest("hex");
+async function deckFile(who, deckId, bytes, name) {
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: "image/png" }), name);
+  const res = await fetch(`${API}/decks/${deckId}/files?kind=picture`, { method: "POST", headers: { Authorization: `Bearer ${who.bearer}` }, body: form });
+  return res.json();
+}
+const deckName = `Archive deck ${stamp}`;
+const deck = (await call(owner, "POST", "/decks", { name: deckName })).body;
+const picture = await deckFile(owner, deck.id, png, "photo.png");
+const unused = await deckFile(owner, deck.id, Buffer.concat([png, Buffer.from("x")]), "unused.png");
+check("(the deck has its pictures)", !!picture.id && !!unused.id, JSON.stringify([picture, unused]).slice(0, 300));
+const slides = [
+  { id: "sld_one", background: { color: "#102030", file: picture.id, kind: "picture" }, elements: [{ id: "el_photo", kind: "picture", file: picture.id, x: 100, y: 100, w: 400, h: 300 }], notes: "Say hello" },
+  { id: "sld_two", elements: [{ id: "el_words", kind: "text", x: 100, y: 100, w: 800, h: 200, paragraphs: [{ runs: [{ text: "Welcome" }] }] }] },
+];
+const savedDeck = await call(owner, "PATCH", `/decks/${deck.id}`, { document: { ...deck.document, slides } });
+check("(the deck's slides saved)", savedDeck.status === 200, JSON.stringify(savedDeck.body).slice(0, 300));
+await call(owner, "POST", `/setlists/${set.id}/items`, { deckId: deck.id });
 // Someone else's song, private: never in the owner's archive.
 const secret = await api(other, "POST", "/song-versions", { title: `Not yours ${stamp}`, language: "en", artists: ["X"] });
 
@@ -86,7 +107,7 @@ const again = await call(owner, "POST", "/archives", { scope: "user" });
 check("asked again while it's being made: the same one", again.body.id === r.body.id || again.body.status === "DONE", JSON.stringify(again.body));
 const made = await waitFor(owner, r.body);
 check("the Worker makes it", made.status === "DONE", JSON.stringify(made));
-check("what it holds", made.summary.songs === 1 && made.summary.arrangements === 1 && made.summary.songbooks === 1 && made.summary.sets === 1 && made.summary.notes === 1 && made.summary.files === 1, JSON.stringify(made.summary));
+check("what it holds", made.summary.songs === 1 && made.summary.arrangements === 1 && made.summary.songbooks === 1 && made.summary.sets === 1 && made.summary.decks === 1 && made.summary.notes === 1 && made.summary.files === 2, JSON.stringify(made.summary));
 check("it can be downloaded for two weeks", !!made.downloadPath && new Date(made.expiresAt).getTime() - Date.now() > 13 * 86400_000, JSON.stringify(made));
 
 const got = await download(made.downloadPath);
@@ -94,13 +115,17 @@ check("downloaded without a token, by its signed link, as a download", got.statu
 const entries = unzipSync(new Uint8Array(got.bytes));
 const read = (name) => JSON.parse(Buffer.from(entries[name]).toString("utf8"));
 const manifest = read("manifest.json");
-check("a Oneverse archive, format 1, of the owner", manifest.format === "oneverse-archive" && manifest.version === 1 && manifest.scope.kind === "USER" && manifest.scope.id === owner.id, JSON.stringify(manifest));
+check("a Oneverse archive, format 2, of the owner", manifest.format === "oneverse-archive" && manifest.version === 2 && manifest.scope.kind === "USER" && manifest.scope.id === owner.id, JSON.stringify(manifest));
 const songs = read("songs.json");
 check("the song, its credits and its file", songs.length === 1 && songs[0].title === title && songs[0].credits.some((credit) => credit.source === "Archive Artist") && songs[0].attachments[0].sha256 === fileSha, JSON.stringify(songs).slice(0, 300));
 check("the file's bytes, by their hash", Buffer.from(entries[`files/${fileSha}`] ?? []).equals(fileBytes));
 check("each song as ChordPro too", Object.keys(entries).some((name) => name.startsWith("chordpro/") && Buffer.from(entries[name]).toString().includes("[G]Amazing")));
 check("nobody else's song", !JSON.stringify(songs).includes(secret.id));
-check("the set, its text item too", read("sets.json")[0].items.length === 2 && read("sets.json")[0].items[1].text.title === "Welcome");
+check("the set, its text item too", read("sets.json")[0].items.length === 3 && read("sets.json")[0].items[1].text.title === "Welcome");
+check("…and its deck, by id", read("sets.json")[0].items[2].kind === "DECK" && read("sets.json")[0].items[2].deckId === deck.id);
+const decks = read("decks.json");
+check("the deck, its slides and the picture they show, not the one they don't", decks.length === 1 && decks[0].name === deckName && decks[0].document.slides.length === 2 && decks[0].files.length === 1 && decks[0].files[0].sha256 === pngSha, JSON.stringify(decks).slice(0, 400));
+check("the picture's bytes, by their hash", Buffer.from(entries[`files/${pngSha}`] ?? []).equals(png) && !Object.keys(entries).some((name) => name.startsWith("files/") && name !== `files/${pngSha}` && name !== `files/${fileSha}`));
 
 const tampered = made.downloadPath.replace(/signature=[^&]+/, "signature=forged");
 check("a link that isn't signed is refused", (await download(tampered)).status === 403);
@@ -111,34 +136,44 @@ check("nor list the owner's", JSON.stringify((await api(other, "GET", "/archives
 const before = { songs: count("SongVersion", `"ownerUserId"='${other.id}'`) };
 const imported = await importZip(other, "user", got.bytes);
 check("imported", imported.status === "DONE", JSON.stringify(imported));
-check("what it brought in", imported.summary.created.songs === 1 && imported.summary.created.songbooks === 1 && imported.summary.created.sets === 1 && imported.summary.created.arrangements === 1 && imported.summary.created.notes === 1 && imported.summary.created.files === 1, JSON.stringify(imported.summary));
+check("what it brought in", imported.summary.created.songs === 1 && imported.summary.created.songbooks === 1 && imported.summary.created.sets === 1 && imported.summary.created.arrangements === 1 && imported.summary.created.notes === 1 && imported.summary.created.decks === 1 && imported.summary.created.files === 2, JSON.stringify(imported.summary));
 const theirs = sql(`select id from "SongVersion" where "ownerUserId"='${other.id}' and title='${title}'`);
 check("a song of their own, with a new ID", !!theirs && theirs !== song.id && count("SongVersion", `"ownerUserId"='${other.id}'`) === before.songs + 1);
 check("its file, the same bytes", count("Attachment", `"songVersionId"='${theirs}' and "storageKey"='${fileSha}' and "uploadedByUserId"='${other.id}'`) === 1);
 check("its chart", (await api(other, "GET", `/song-versions/${theirs}`)).lyricsText?.includes("Amazing") ?? JSON.stringify(await api(other, "GET", `/song-versions/${theirs}`)).includes("Amazing"));
 check("in their songbook and their set", count("SongbookEntry", `"songVersionId"='${theirs}'`) === 1 && count("SetlistItem", `"songVersionId"='${theirs}'`) === 1);
+const theirDeck = sql(`select id from "Deck" where "ownerUserId"='${other.id}' and name='${deckName}'`);
+const theirDeckFile = sql(`select id from "DeckFile" where "deckId"='${theirDeck}' and "storageKey"='${pngSha}'`);
+const opened = await api(other, "GET", `/decks/${theirDeck}`);
+check("a deck of their own, with a new ID and its picture as a new file of it", !!theirDeck && theirDeck !== deck.id && !!theirDeckFile && theirDeckFile !== picture.id && count("DeckFile", `"deckId"='${theirDeck}'`) === 1);
+check("its slides show the new file, notes kept", opened.document.slides[0].background.file === theirDeckFile && opened.document.slides[0].elements[0].file === theirDeckFile && opened.document.slides[0].notes === "Say hello" && opened.document.slides[1].elements[0].paragraphs[0].runs[0].text === "Welcome", JSON.stringify(opened.document).slice(0, 400));
+check("…and it's in their set", count("SetlistItem", `"deckId"='${theirDeck}' and kind='DECK'`) === 1);
 check("the note is theirs now", count("Note", `"songVersionId"='${theirs}' and "authorUserId"='${other.id}' and place='ME'`) === 1);
 check("the uploaded archive isn't kept", sql(`select coalesce("storageKey", 'none') from "ContentArchive" where id='${imported.id}'`) === "none");
 check("the owner's things are untouched", count("SongVersion", `id='${song.id}' and "ownerUserId"='${owner.id}'`) === 1 && count("Note", `"songVersionId"='${song.id}'`) === 1);
 
 const twice = await importZip(other, "user", got.bytes);
-check("imported twice: nothing new, what's there kept as it is", twice.status === "DONE" && twice.summary.created.songs === 0 && twice.summary.kept.songs === 1 && twice.summary.kept.songbooks === 1 && twice.summary.kept.sets === 1 && twice.summary.created.notes === 0, JSON.stringify(twice.summary));
+check("imported twice: nothing new, what's there kept as it is", twice.status === "DONE" && twice.summary.created.songs === 0 && twice.summary.kept.songs === 1 && twice.summary.kept.songbooks === 1 && twice.summary.kept.sets === 1 && twice.summary.kept.decks === 1 && twice.summary.created.decks === 0 && twice.summary.created.notes === 0, JSON.stringify(twice.summary));
 check("(still one of each)", count("SongVersion", `"ownerUserId"='${other.id}' and title='${title}'`) === 1 && count("Songbook", `"ownerUserId"='${other.id}'`) === 1);
 
 const updatedAt = sql(`select "updatedAt" from "SongVersion" where id='${song.id}'`);
 const back = await importZip(owner, "user", got.bytes);
-check("back into the owner's own: all already there, nothing changed", back.status === "DONE" && back.summary.kept.songs === 1 && back.summary.created.songs === 0 && sql(`select "updatedAt" from "SongVersion" where id='${song.id}'`) === updatedAt, JSON.stringify(back.summary));
+check("back into the owner's own: all already there, nothing changed", back.status === "DONE" && back.summary.kept.songs === 1 && back.summary.created.songs === 0 && back.summary.kept.decks === 1 && back.summary.kept.sets === 1 && sql(`select "updatedAt" from "SongVersion" where id='${song.id}'`) === updatedAt, JSON.stringify(back.summary));
 
 // An archive anyone could have made: names a file it doesn't hold, and a song it can't show.
 const forged = await zip({
   "manifest.json": JSON.stringify({ format: "oneverse-archive", version: 1, createdAt: new Date().toISOString(), scope: { kind: "USER", id: "x", name: "Forger" } }),
   "songs.json": JSON.stringify([{ id: "s1", title: `Forged ${stamp}`, language: "en", documentJson: songs[0].documentJson, attachments: [{ ...songs[0].attachments[0], id: "a1" }] }]),
-  "sets.json": JSON.stringify([{ id: "set1", name: `Forged set ${stamp}`, items: [{ id: "i1", kind: "SONG", songId: secret.id, songTitle: "Not yours", position: 0 }] }]),
+  "sets.json": JSON.stringify([{ id: "set1", name: `Forged set ${stamp}`, items: [{ id: "i1", kind: "SONG", songId: secret.id, songTitle: "Not yours", position: 0 }, { id: "i2", kind: "DECK", deckId: deck.id, deckName: "Someone's deck", position: 1 }] }]),
+  "decks.json": JSON.stringify([{ id: "d1", name: `Forged deck ${stamp}`, document: decks[0].document, files: [{ ...decks[0].files[0], sha256: "a".repeat(64), filename: "named.png" }] }]),
 });
 const stranger = await user("Archives stranger");
 const fake = await importZip(stranger, "user", forged);
 check("a forged archive comes in as far as it can", fake.status === "DONE" && fake.summary.created.songs === 1, JSON.stringify(fake));
 check("a file it only names isn't made someone's", count("Attachment", `"uploadedByUserId"='${stranger.id}'`) === 0 && fake.summary.leftOut.some((line) => line.includes("sheet.txt")), JSON.stringify(fake.summary));
+const forgedDeck = sql(`select id from "Deck" where "ownerUserId"='${stranger.id}'`);
+check("a deck whose picture it only names: the deck, without the picture", !!forgedDeck && count("DeckFile", `"deckId"='${forgedDeck}'`) === 0 && fake.summary.leftOut.some((line) => line.includes("named.png")) && !JSON.stringify((await api(stranger, "GET", `/decks/${forgedDeck}`)).document).includes(picture.id), JSON.stringify(fake.summary));
+check("nor someone else's deck put in their set by its id", count("SetlistItem", `"deckId"='${deck.id}'`) === 1 && fake.summary.leftOut.some((line) => line.includes("Someone's deck")), JSON.stringify(fake.summary));
 check("nor a song they can't see put in their set", count("SetlistItem", `"songVersionId"='${secret.id}'`) === 0 && fake.summary.leftOut.some((line) => line.includes("Not yours")), JSON.stringify(fake.summary));
 const notZip = await importZip(stranger, "user", Buffer.from("not a zip at all"));
 check("what isn't an archive fails, saying why", notZip.status === "FAILED" && /zip|archive/i.test(notZip.error ?? ""), JSON.stringify(notZip));

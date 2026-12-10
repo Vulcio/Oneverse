@@ -1,4 +1,4 @@
-import { readSongDocument, songToChordPro } from "@oneverse/core";
+import { deckFileIds, readDeckDocument, readSongDocument, songToChordPro } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { join } from "node:path";
 import { serverVersion } from "../common/version.js";
@@ -11,6 +11,7 @@ import {
   archiveFilePath,
   type ArchiveArrangement,
   type ArchiveAttachment,
+  type ArchiveDeck,
   type ArchiveManifest,
   type ArchiveNote,
   type ArchiveSet,
@@ -34,8 +35,8 @@ const iso = (value: Date | null | undefined) => (value ? value.toISOString() : n
 
 /**
  * Everything `owner` owns, as an archive file in `folder` (issue #351): songs
- * with their credits, tags, links and files, arrangements, songbooks, sets
- * and notes. What it holds:
+ * with their credits, tags, links and files, arrangements, songbooks, sets,
+ * decks of slides with the files they show (issue #679) and notes. What it holds:
  * - a person's: their own songs, arrangements, songbooks and sets, the notes
  *   they wrote for themselves, and the notes on their songbooks and sets;
  * - a team's: the team's, and its team notes;
@@ -142,7 +143,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   }));
 
   const ownedBy = userId ? { ownerUserId: userId } : { ownerTeamId: { in: teamIds } };
-  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } } } } } });
+  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } } } } } });
   const sets: ArchiveSet[] = setRows.map((set) => ({
     id: set.id,
     teamId: set.ownerTeamId,
@@ -150,12 +151,14 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     description: set.description,
     eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null,
     // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived.
-    // Nor a deck of slides yet (issue #646): archives don't hold decks.
-    items: set.items.flatMap((item) => (item.kind === "REQUEST" || item.kind === "DECK" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
+    items: set.items.flatMap((item) => (item.kind === "REQUEST" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
       id: item.id,
       kind: item.kind,
       songId: item.songVersionId,
       songTitle: item.songVersion?.title ?? null,
+      // A deck someone else owns (an organisation's) isn't in the archive: the import says so.
+      deckId: item.deckId,
+      deckName: item.deck?.name ?? null,
       text: item.text ?? undefined,
       // A passage is its Bible and reference only; its text is read from the Bible.
       passage: item.passage ?? undefined,
@@ -216,6 +219,41 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     entries: songbook.entries.filter((entry) => !entry.songVersion.deletedAt).map((entry) => ({ songId: entry.songVersionId, songTitle: entry.songVersion.title, entryCode: entry.entryCode })),
   }));
 
+  // Decks of slides (issue #679), with the files their slides show; not one still being made from a PDF.
+  const deckRows = await db.deck.findMany({
+    where: userId ? { ownerScope: "USER", ownerUserId: userId } : { ownerScope: "TEAM", ownerTeamId: { in: teamIds } },
+    orderBy: { createdAt: "asc" },
+    include: { files: { orderBy: { createdAt: "asc" } } },
+  });
+  const decks: ArchiveDeck[] = deckRows.flatMap((deck) => {
+    let shown: Set<string>;
+    try {
+      shown = new Set(deckFileIds(readDeckDocument(deck.document)));
+    } catch {
+      return [];
+    }
+    return [
+      {
+        id: deck.id,
+        teamId: deck.ownerTeamId,
+        name: deck.name,
+        document: deck.document,
+        files: deck.files
+          .filter((file) => shown.has(file.id) && (file.kind === "picture" || file.kind === "video"))
+          .map((file) => ({
+            id: file.id,
+            kind: file.kind as "picture" | "video",
+            sha256: keep(file.storageKey, file.mimeType)!,
+            mimeType: file.mimeType,
+            filename: file.filename,
+            sizeBytes: file.sizeBytes,
+            width: file.width,
+            height: file.height,
+          })),
+      },
+    ];
+  });
+
   const songIds = songRows.map((song) => song.id);
   const noteWhere: Prisma.NoteWhereInput = {
     OR: [
@@ -247,7 +285,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     replies: note.replies.map((reply) => ({ authorName: reply.author.displayName, content: reply.content, createdAt: iso(reply.createdAt) })),
   }));
 
-  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, notes: notes.length, files: files.size };
+  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, decks: decks.length, notes: notes.length, files: files.size };
   const manifest: ArchiveManifest = {
     format: ARCHIVE_FORMAT,
     version: ARCHIVE_FORMAT_VERSION,
@@ -267,6 +305,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     await writer.addJson(ARCHIVE_FILES.songbooks, songbooks);
     await writer.addJson(ARCHIVE_FILES.sets, sets);
     await writer.addJson(ARCHIVE_FILES.notes, notes);
+    await writer.addJson(ARCHIVE_FILES.decks, decks);
     await writer.addText("README.txt", readme(manifest));
     // Each song as ChordPro too, to read without Oneverse (never read back).
     for (const song of songRows) {
@@ -333,9 +372,9 @@ function readme(manifest: ArchiveManifest): string {
     "Import it back in Songverse: Backups, in your dashboard's settings, or on the team's or organisation's page.",
     "nothing already there is changed, and everything it holds gets new IDs.",
     "",
-    "songs.json, arrangements.json, songbooks.json, sets.json, notes.json: the content.",
+    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, notes.json: the content.",
     "chordpro/: each song as ChordPro, to read anywhere.",
-    "files/: the songs' files, named by the SHA-256 of their bytes (songs.json gives their names).",
+    "files/: the songs' and decks' files, named by the SHA-256 of their bytes (songs.json and decks.json give their names).",
     "",
   ].join("\n");
 }

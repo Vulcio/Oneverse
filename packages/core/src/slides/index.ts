@@ -343,6 +343,27 @@ export function deckFileIds(document: Pick<DeckDocument, "slides">): string[] {
   return [...ids];
 }
 
+/**
+ * The deck with its files' ids changed (a copy's, an archive's import): each
+ * file is `rename`d, and a picture or video whose file has no new id is taken
+ * off its slide (a background keeps its colour).
+ */
+export function renameDeckFiles(document: DeckDocument, rename: (fileId: string) => string | null | undefined): DeckDocument {
+  return {
+    ...document,
+    slides: document.slides.map((slide) => {
+      const file = slide.background.file ? rename(slide.background.file) : undefined;
+      const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
+      const elements = slide.elements.flatMap((element): DeckElement[] => {
+        if (element.kind !== "picture" && element.kind !== "video") return [element];
+        const renamed = rename(element.file);
+        return renamed ? [{ ...element, file: renamed }] : [];
+      });
+      return { ...slide, background, elements };
+    }),
+  };
+}
+
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;

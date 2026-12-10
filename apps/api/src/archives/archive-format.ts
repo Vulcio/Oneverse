@@ -3,14 +3,15 @@ import { z } from "zod";
 /**
  * What's in an archive (issue #351): one zip with `manifest.json` first, the
  * content as JSON, each song as ChordPro too (for people, never read back),
- * and the stored files as `files/<sha256>`. Format 1.
+ * and the stored files as `files/<sha256>`. Format 2 added decks of slides
+ * (`decks.json`, issue #679): a server that reads format 1 can't read its sets.
  *
  * An archive comes back from anyone, so everything read from one is checked
  * here: an import trusts nothing in it - not its IDs, not its owners, not
  * the people it names - and only stores a file whose bytes it was given.
  */
 export const ARCHIVE_FORMAT = "oneverse-archive";
-export const ARCHIVE_FORMAT_VERSION = 1;
+export const ARCHIVE_FORMAT_VERSION = 2;
 
 export const ARCHIVE_FILES = {
   manifest: "manifest.json",
@@ -19,6 +20,7 @@ export const ARCHIVE_FILES = {
   songbooks: "songbooks.json",
   sets: "sets.json",
   notes: "notes.json",
+  decks: "decks.json",
 } as const;
 
 /** Where a stored file is in the archive. */
@@ -184,8 +186,11 @@ export type ArchiveSongbook = z.infer<typeof ArchiveSongbookSchema>;
 
 const ArchiveSetItemSchema = z.object({
   id,
-  kind: z.enum(["SONG", "TEXT", "PASSAGE"]),
+  kind: z.enum(["SONG", "TEXT", "PASSAGE", "DECK"]),
   songId: id.nullish(),
+  /** A deck's, in decks.json (issue #679). */
+  deckId: id.nullish(),
+  deckName: optionalText(300),
   songTitle: optionalText(500),
   text: json.optional(),
   passage: json.optional(),
@@ -230,12 +235,35 @@ export const ArchiveNoteSchema = SongRefSchema.extend({
 });
 export type ArchiveNote = z.infer<typeof ArchiveNoteSchema>;
 
+/** A deck's file: the bytes are `files/<sha256>`; the document names it by `id`. */
+const ArchiveDeckFileSchema = z.object({
+  id: z.string().min(1).max(40),
+  kind: z.enum(["picture", "video"]),
+  sha256: z.string().regex(SHA256),
+  mimeType: text(100),
+  filename: text(300),
+  sizeBytes: z.number().int().min(0),
+  width: optionalInt,
+  height: optionalInt,
+});
+
+/** A deck of slides (issue #679): its DeckDocument, checked by the importer, and the files it shows. */
+export const ArchiveDeckSchema = z.object({
+  id,
+  teamId: id.nullish(),
+  name: text(300),
+  document: json,
+  files: z.array(ArchiveDeckFileSchema).max(2000).default([]),
+});
+export type ArchiveDeck = z.infer<typeof ArchiveDeckSchema>;
+
 export const ArchiveContentSchemas = {
   songs: z.array(ArchiveSongSchema).max(100_000),
   arrangements: z.array(ArchiveArrangementSchema).max(200_000),
   songbooks: z.array(ArchiveSongbookSchema).max(10_000),
   sets: z.array(ArchiveSetSchema).max(50_000),
   notes: z.array(ArchiveNoteSchema).max(200_000),
+  decks: z.array(ArchiveDeckSchema).max(50_000),
 };
 
 export interface ArchiveContent {
@@ -245,13 +273,14 @@ export interface ArchiveContent {
   songbooks: ArchiveSongbook[];
   sets: ArchiveSet[];
   notes: ArchiveNote[];
+  decks: ArchiveDeck[];
 }
 
 /** What an import did, for the person who brought it in. */
 export interface ArchiveImportSummary {
-  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "notes" | "files" | "teams", number>;
+  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "notes" | "files" | "teams", number>;
   /** Already there, the same: used as it is, never changed. */
-  kept: Record<"songs" | "arrangements" | "songbooks" | "sets", number>;
+  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks", number>;
   /** What couldn't come in, and why (the first 100). */
   leftOut: string[];
   leftOutCount: number;

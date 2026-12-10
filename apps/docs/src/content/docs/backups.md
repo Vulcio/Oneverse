@@ -11,6 +11,7 @@ Songverse keeps your songs safe on its server, and its admins back the server up
 
 - your own songs, with their charts, details, credits, tags, links and files (attachments, recordings, stems, artwork);
 - your arrangements, your songbooks and your sets (their text and passage items too: a passage is its reference, never the Bible's text);
+- your [decks of slides](/slides/), with the pictures and videos their slides show (a deck in a set comes back in it; an organisation's deck isn't in a person's or a team's archive, nor a deck's [brand kit](/brands/): imported, its colours and fonts are the defaults until you pick one);
 - the notes you wrote for yourself, and the notes on your songbooks and sets;
 - each song as ChordPro as well, to read anywhere.
 
@@ -20,7 +21,7 @@ Tick **Make one every week** and a new one is made each week; the last two weekl
 
 ## A team's, an organisation's
 
-A team's admins find **Backups** on the team's page: the archive holds what the team owns - its songs, arrangements, songbooks, sets and team notes. An organisation's admins find it on the organisation's page: everything its teams own, team by team.
+A team's admins find **Backups** on the team's page: the archive holds what the team owns - its songs, arrangements, songbooks, sets, decks and team notes. An organisation's admins find it on the organisation's page: everything its teams own, team by team.
 
 ## Importing one back
 

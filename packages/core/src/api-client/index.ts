@@ -192,8 +192,8 @@ export interface ContentArchive {
 
 /** What an archive's import did. */
 export interface ArchiveImportSummary {
-  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "notes" | "files" | "teams", number>;
-  kept: Record<"songs" | "arrangements" | "songbooks" | "sets", number>;
+  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "notes" | "files" | "teams", number>;
+  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks", number>;
   leftOut: string[];
   leftOutCount: number;
 }

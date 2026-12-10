@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@onev
 import { apiClient } from "#/lib/api-client";
 import { FieldError } from "@oneverse/ui/components/field";
 
-const KINDS = ["songs", "arrangements", "songbooks", "sets", "notes", "files"] as const;
+const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "notes", "files"] as const;
 
 function megabytes(bytes: number | null): string {
   if (!bytes) return "";

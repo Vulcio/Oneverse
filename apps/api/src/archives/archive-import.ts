@@ -1,4 +1,4 @@
-import { NoteAnchorSchema, readItemPassage, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { DECK_LIMITS, NoteAnchorSchema, readDeckDocument, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -99,6 +99,7 @@ export async function readArchiveContent(
     songbooks: part(ARCHIVE_FILES.songbooks, ArchiveContentSchemas.songbooks, []),
     sets: part(ARCHIVE_FILES.sets, ArchiveContentSchemas.sets, []),
     notes: part(ARCHIVE_FILES.notes, ArchiveContentSchemas.notes, []),
+    decks: part(ARCHIVE_FILES.decks, ArchiveContentSchemas.decks, []),
   };
 }
 
@@ -151,10 +152,12 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
         arrangementIds: new Map(),
         songbookIds: new Map(),
         setIds: new Map(),
+        deckIds: new Map(),
       };
       await importSongs(run);
       await importArrangements(run);
       await importSongbooks(run);
+      await importDecks(run);
       await importSets(run);
       await pointMultitracksAtSets(run);
       await importNotes(run);
@@ -189,6 +192,7 @@ interface ImportRun {
   arrangementIds: Map<string, string>;
   songbookIds: Map<string, string>;
   setIds: Map<string, string>;
+  deckIds: Map<string, string>;
 }
 
 /** Refuses an import whose files don't fit where they go (a team made by the import has nothing to count yet). */
@@ -197,6 +201,10 @@ async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: 
   for (const song of content.songs) {
     const key = teamMap.ownerOf(song.teamId).ownerTeamId ?? "me";
     for (const file of song.attachments) if (present.has(file.sha256)) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + file.sizeBytes);
+  }
+  for (const deck of content.decks) {
+    const key = teamMap.ownerOf(deck.teamId).ownerTeamId ?? "me";
+    for (const file of deck.files) if (present.has(file.sha256)) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + file.sizeBytes);
   }
   for (const [key, bytes] of bytesByOwner) {
     if (key === "me") await deps.quota.assertCanStore(importerId, bytes);
@@ -428,9 +436,9 @@ async function importSets(run: ImportRun) {
     const eventDate = setEventDate(set.eventDate);
     const sameName = await tx.setlist.findMany({
       where: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, eventDate },
-      select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true } } },
+      select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true, deckId: true } } },
     });
-    const mine = setFingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage })));
+    const mine = setFingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage, deckId: data.deck?.connect?.id })));
     const same = sameName.find((one) => setFingerprint(one.items) === mine);
     if (same) {
       run.setIds.set(set.id, same.id);
@@ -458,7 +466,7 @@ async function importSets(run: ImportRun) {
   }
 }
 
-/** A set's items in order, as rows: a song the importer can't have, or a text or passage that can't be read, left out. */
+/** A set's items in order, as rows: a song the importer can't have, a text or passage that can't be read, or a deck the archive doesn't hold, left out. */
 async function setItems(run: ImportRun, set: ArchiveSet) {
   const items: { archive: ArchiveSet["items"][number]; data: Prisma.SetlistItemCreateWithoutSetlistInput }[] = [];
   for (const item of [...set.items].sort((a, b) => a.position - b.position)) {
@@ -475,6 +483,13 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
       const text = readItemText(item.text);
       if (!text) continue;
       items.push({ archive: item, data: { kind: "TEXT", position: items.length, ...common, text } });
+    } else if (item.kind === "DECK") {
+      const deckId = item.deckId ? run.deckIds.get(item.deckId) : undefined;
+      if (!deckId) {
+        run.summary.leave(`Deck "${item.deckName ?? item.deckId}" in set "${set.name ?? set.eventDate ?? ""}": not in the archive`);
+        continue;
+      }
+      items.push({ archive: item, data: { kind: "DECK", position: items.length, ...common, deck: { connect: { id: deckId } } } });
     } else {
       const passage = readItemPassage(item.passage);
       if (!passage) continue;
@@ -483,6 +498,73 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
     }
   }
   return items;
+}
+
+/**
+ * Decks of slides (issue #679), with the files they show: each file gets a new
+ * id, and a picture whose bytes the archive didn't hold is taken off its
+ * slide. One already there the same (owner, name and slides, its files by
+ * their bytes) is kept. Its brand kit isn't in archives: its colours and fonts
+ * fall back to their defaults.
+ */
+async function importDecks(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const deck of run.content.decks) {
+    let document;
+    try {
+      document = readDeckDocument(deck.document);
+    } catch {
+      summary.leave(`Deck "${deck.name}": it can't be read`);
+      continue;
+    }
+    const files = new Map(deck.files.filter((file) => run.present.has(file.sha256)).map((file) => [file.id, file]));
+    for (const file of deck.files) if (!files.has(file.id)) summary.leave(`File "${file.filename}" of deck "${deck.name}": not in the archive`);
+    const owner = run.teamMap.ownerOf(deck.teamId);
+    const byBytes = JSON.stringify(renameDeckFiles(document, (id) => files.get(id)?.sha256));
+    const sameName = await tx.deck.findMany({
+      where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: deck.name.slice(0, DECK_LIMITS.name) },
+      select: { id: true, document: true, files: { select: { id: true, storageKey: true } } },
+    });
+    const same = sameName.find((one) => {
+      try {
+        const keys = new Map(one.files.map((file) => [file.id, file.storageKey]));
+        return JSON.stringify(renameDeckFiles(readDeckDocument(one.document), (id) => keys.get(id))) === byBytes;
+      } catch {
+        return false;
+      }
+    });
+    if (same) {
+      run.deckIds.set(deck.id, same.id);
+      summary.result.kept.decks += 1;
+      continue;
+    }
+    const made = await tx.deck.create({
+      data: { ...owner, name: deck.name.slice(0, DECK_LIMITS.name), document: deck.document as object },
+      select: { id: true },
+    });
+    const ids = new Map<string, string>();
+    for (const file of files.values()) {
+      const created = await tx.deckFile.create({
+        data: {
+          deckId: made.id,
+          kind: file.kind,
+          storageKey: file.sha256,
+          mimeType: file.mimeType,
+          filename: file.filename.slice(0, 200),
+          sizeBytes: file.sizeBytes,
+          width: file.width ?? null,
+          height: file.height ?? null,
+          uploadedByUserId: run.importerId,
+        },
+        select: { id: true },
+      });
+      ids.set(file.id, created.id);
+      summary.result.created.files += 1;
+    }
+    await tx.deck.update({ where: { id: made.id }, data: { document: renameDeckFiles(document, (id) => ids.get(id)) as object } });
+    run.deckIds.set(deck.id, made.id);
+    summary.result.created.decks += 1;
+  }
 }
 
 /** A multitrack's files belong to a set: pointed at the new one. */
@@ -543,7 +625,7 @@ async function planTeams(deps: ImportDeps, content: ArchiveContent, destination:
   const teams = await db.team.findMany({ where: { organizationId: destination.organizationId, usesSongverse: true }, select: { id: true, name: true } });
   const names = new Map(content.manifest.teams.map((team) => [team.id, team.name]));
   const wanted = new Set<string>();
-  for (const item of [...content.songs, ...content.arrangements, ...content.songbooks, ...content.sets, ...content.notes]) wanted.add(item.teamId ?? "");
+  for (const item of [...content.songs, ...content.arrangements, ...content.songbooks, ...content.sets, ...content.decks, ...content.notes]) wanted.add(item.teamId ?? "");
   const map = new Map<string, string>();
   const toCreate = new Map<string, string>();
   for (const key of wanted) {

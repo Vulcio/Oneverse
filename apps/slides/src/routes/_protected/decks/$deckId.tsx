@@ -1,7 +1,7 @@
 import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckLeftOut, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Check, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -17,6 +17,7 @@ import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
+import { DeckPlayer } from "#/components/deck-player";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
@@ -76,6 +77,8 @@ function DeckPage() {
   // Its Bible passages' verses (issue #648), as it was opened and as passages are put in; and whether their dialog is open.
   const [passages, setPassages] = useState<DeckPassages>({});
   const [passageDialog, setPassageDialog] = useState(false);
+  // The deck played full screen (issue #679).
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     apiClient
       .freePictureProviders()
@@ -442,6 +445,7 @@ function DeckPage() {
   // The editor's keys (issue #648), unless something else is being typed in.
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keys.current = (event) => {
+    if (playing) return;
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     const mod = event.ctrlKey || event.metaKey;
@@ -645,6 +649,12 @@ function DeckPage() {
             />
           </div>
         ) : null}
+        {doc.slides.some((one) => !one.hidden) ? (
+          <Button size="sm" variant="outline" onClick={() => setPlaying(true)} title={t("slidesApp.playHint")} data-testid="deck-play">
+            <Play />
+            {t("slidesApp.play")}
+          </Button>
+        ) : null}
         {editable ? (
           <>
             <DropdownMenu>
@@ -733,6 +743,20 @@ function DeckPage() {
         ) : null}
       </div>
       {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={setFreePictures} onPick={(added, _picture, fill) => placeFreePicture(added, fill)} /> : null}
+      {playing ? (
+        <DeckPlayer
+          document={doc}
+          look={look}
+          startSlideId={selected}
+          onClose={(slideId) => {
+            setPlaying(false);
+            if (slideId && slideId !== selected) {
+              setSelected(slideId);
+              setSelection([]);
+            }
+          }}
+        />
+      ) : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
       {deck.importing ? (
         <ImportLine

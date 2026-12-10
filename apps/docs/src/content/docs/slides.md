@@ -85,6 +85,12 @@ The deck keeps only which verses each slide shows, never their text: it's read f
 
 A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand** at the top picks it, or **No brand**. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the bar of what can be put on the slide, puts one of its logos on the slide, kept with the deck.
 
+## Playing it
+
+**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes and a clock beside it - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
+
+To show it on the room's screens, with a stage screen and several people moving the slides, put it in a set instead (below).
+
 ## On the screens
 
 Put the deck in a set with **Add a deck** (see [Sets](/sets/#decks-of-slides)). A text already in a set becomes a deck with **Turn into slides** on its page (see [Sets](/sets/#text-for-the-screens)): a slide a paragraph, its title above, ready to dress up here. In Live and the operator's console, its slides are the set's slides for that item, each with its notes; presenting one shows it on the set's screens, as it was made, filling the screen whatever the screen's template, its widgets (a clock, a logo) on top. Screens keep the deck's pictures for when the connection drops (see [Offline](/offline/)).

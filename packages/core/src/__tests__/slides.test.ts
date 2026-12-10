@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckFont, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
+import { copyDeckSlide, deckFont, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -98,5 +98,31 @@ describe("a text box's words in the editor and back (#648)", () => {
   });
   it("joins text the editor split with the same look", () => {
     expect(deckTextParagraphs({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "bold" }] }, { type: "text", text: "b", marks: [{ type: "bold" }] }] }] })).toEqual([{ runs: [{ text: "ab", bold: true }] }]);
+  });
+});
+
+describe("renameDeckFiles", () => {
+  it("renames each file and takes off what has no new one", () => {
+    const document = readDeckDocument({
+      ...emptyDeckDocument(),
+      slides: [
+        {
+          id: "sld_a",
+          background: { color: "#112233", file: "old1", kind: "picture" },
+          elements: [
+            { id: "el_a", kind: "picture", file: "old2", x: 0, y: 0, w: 10, h: 10 },
+            { id: "el_b", kind: "video", file: "gone", x: 0, y: 0, w: 10, h: 10 },
+            { id: "el_c", kind: "shape", shape: "rect", x: 0, y: 0, w: 10, h: 10 },
+          ],
+        },
+        { id: "sld_b", background: { color: "#000000", file: "gone" }, elements: [] },
+      ],
+    });
+    const renamed = renameDeckFiles(document, (id) => ({ old1: "new1", old2: "new2" })[id]);
+    expect(renamed.slides[0]!.background).toMatchObject({ color: "#112233", file: "new1", kind: "picture" });
+    expect(renamed.slides[0]!.elements.map((element) => element.id)).toEqual(["el_a", "el_c"]);
+    expect(renamed.slides[0]!.elements[0]).toMatchObject({ file: "new2" });
+    expect(renamed.slides[1]!.background).toEqual({ color: "#000000", fit: "cover" });
+    expect(document.slides[0]!.background.file).toBe("old1");
   });
 });
