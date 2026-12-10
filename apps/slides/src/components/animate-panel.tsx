@@ -133,7 +133,7 @@ function Chip({ label, on, disabled, title, onClick, onPoint, testId }: { label:
       onClick={onClick}
       onPointerEnter={() => onPoint?.(true)}
       onPointerLeave={() => onPoint?.(false)}
-      className={cn("rounded-md bg-muted/60 px-1.5 py-2 text-xs font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", on && "bg-primary/10 text-foreground ring-1 ring-primary")}
+      className={cn("truncate rounded-md bg-muted/60 px-1 py-2 text-[11px] font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", on && "bg-primary/10 text-foreground ring-1 ring-primary")}
       data-testid={testId}
     >
       {label}
@@ -245,9 +245,16 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }:
 }
 
 /** The badge an animation shows in a list: its click's number, or how it follows the one before. */
-function StartBadge({ animation, step }: { animation: DeckAnimation; step: number | undefined }) {
+/** The click each animation plays on, "1–3" for one a paragraph at a time. */
+function clicksOf(build: ReturnType<typeof deckSlideBuild>): Map<string, string> {
+  const steps = new Map<string, number[]>();
+  for (const one of build.scheduled) steps.set(one.animation.id, [...(steps.get(one.animation.id) ?? []), one.step]);
+  return new Map([...steps].map(([id, all]) => [id, Math.min(...all) === Math.max(...all) ? String(all[0]) : `${Math.min(...all)}–${Math.max(...all)}`]));
+}
+
+function StartBadge({ animation, step }: { animation: DeckAnimation; step: string | undefined }) {
   const { t } = useTranslation();
-  if (animation.start === "click") return <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{step}</span>;
+  if (animation.start === "click") return <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">{step}</span>;
   return (
     <span className="grid size-5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5" title={t(`slidesApp.animate.starts.${animation.start}`)}>
       {animation.start === "with" ? <Equal /> : <Clock />}
@@ -261,7 +268,7 @@ function OrderSection({ slide, editable, onChange, onSelect, onPreview }: { slid
   const tidy = deckTidyAnimations(slide);
   const animations = tidy.animations ?? [];
   const build = useMemo(() => deckSlideBuild(tidy), [tidy]);
-  const stepOf = new Map(build.scheduled.map((one) => [one.animation.id, one.step]));
+  const stepOf = clicksOf(build);
   const [over, setOver] = useState<string | null>(null);
   const drop = (event: DragEvent, before: string | null) => {
     const id = event.dataTransfer.getData(ANIMATION_DRAG);
@@ -341,7 +348,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
   const [menu, setMenu] = useState(false);
   const animation = own.find((one) => one.id === current) ?? own[0];
   const build = useMemo(() => deckSlideBuild(slide), [slide]);
-  const stepOf = new Map(build.scheduled.map((one) => [one.animation.id, one.step]));
+  const stepOf = clicksOf(build);
   const elements = deckAnimationElements(slide, target);
   const text = elements.length === 1 && elements[0]!.kind === "text" ? (elements[0] as Extract<DeckElement, { kind: "text" }>) : null;
   const paragraphs = text ? text.paragraphs.filter((paragraph) => paragraph.runs.some((run) => run.text.trim())).length : 0;

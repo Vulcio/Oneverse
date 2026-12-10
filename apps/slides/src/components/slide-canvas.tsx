@@ -361,7 +361,7 @@ export function SlideCanvas({
             <span
               key={badge.id}
               className="pointer-events-none absolute flex items-center justify-center bg-foreground font-bold text-background tabular-nums"
-              style={{ left: badge.x - px(11), top: badge.y - px(11), minWidth: px(22), height: px(22), borderRadius: px(11), padding: `0 ${px(5)}px`, fontSize: px(11), boxShadow: `0 0 0 ${px(2)}px white` }}
+              style={{ left: badge.x - px(6), top: badge.y, transform: "translateX(-100%)", minWidth: px(22), height: px(22), borderRadius: px(11), padding: `0 ${px(5)}px`, fontSize: px(11), boxShadow: `0 0 0 ${px(2)}px white` }}
               data-testid="stage-anim-badge"
               data-element-id={badge.id}
             >
