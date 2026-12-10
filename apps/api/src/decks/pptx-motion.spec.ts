@@ -1,6 +1,6 @@
 import { deckSlideBuild, newDeckSlide, type DeckElement } from "@oneverse/core";
 import { describe, expect, it } from "vite-plus/test";
-import { motionOf, pathEnd, readXml, withMotion } from "./pptx-motion.js";
+import { motionOf, pathEnds, readXml, withMotion } from "./pptx-motion.js";
 
 // A slide's timing as PowerPoint writes it: the main sequence, a group a click, each effect with its behaviours.
 interface Effect {
@@ -85,8 +85,27 @@ describe("a PowerPoint slide's animations (issue #652)", () => {
       ["entrance", "zoom", "click", 0, 0.5, null],
       ["entrance", "float", "click", 0, 0.5, null],
       ["exit", "float", "click", 0, 0.5, "down"],
-      ["exit", "disappear", "click", 0, 0.5, null],
+      // Appear and disappear take no time.
+      ["exit", "disappear", "click", 0, 0, null],
       ["exit", "shrink", "click", 0, 0.5, null],
+    ]);
+  });
+
+  it("plays a click's effects when PowerPoint did: its delays are from where their run starts", () => {
+    // One click: a run at once (a shape appears, then each 50 ms another blinks), then a run 1 s after it starts.
+    const run = (delay: number, list: Effect[]) => `<p:par><p:cTn id="${200 + delay}" fill="hold"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>${list.map(effect).join("")}</p:childTnLst></p:cTn></p:par>`;
+    const click = `<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>${run(0, [
+      { id: 10, cls: "entr", node: "withEffect", body: FADE },
+      { id: 1, cls: "entr", node: "withEffect", delay: 100, spid: "5" },
+      { id: 1, cls: "exit", node: "withEffect", delay: 50, spid: "6" },
+    ])}${run(1000, [{ id: 1, cls: "exit", node: "afterEffect", spid: "5" }])}</p:childTnLst></p:cTn></p:par>`;
+    const read = motionOf(slideXml(`<p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst><p:seq><p:cTn id="2" nodeType="mainSeq"><p:childTnLst>${click}</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`));
+    expect(read.effects.map(({ target, effect, start, delay, duration }) => [target.spid, effect, start, delay, duration])).toEqual([
+      ["4", "fade", "with", 0, 0.75],
+      ["6", "disappear", "with", 0.05, 0],
+      ["5", "appear", "after", 0.05, 0],
+      // At 1 s: 0.9 s after the effect before it (whose own end is what ours wait for).
+      ["5", "disappear", "after", 0.9, 0],
     ]);
   });
 
@@ -131,11 +150,13 @@ describe("a PowerPoint slide's animations (issue #652)", () => {
     expect(read.skipped).toBe(1);
   });
 
-  it("finds a motion path's end", () => {
-    expect(pathEnd("M 0 0 L 0.25 0 E")).toEqual([0.25, 0]);
-    expect(pathEnd("M 0 0 C 0.1 0.2 0.3 0.4 0.5 -0.6 E")).toEqual([0.5, -0.6]);
-    expect(pathEnd("M 0 0 L 1.5e-2 3E-1 E")).toEqual([0.015, 0.3]);
-    expect(pathEnd("E")).toBeNull();
+  it("finds a motion path's end, and its start when it isn't where the shape is", () => {
+    expect(pathEnds("M 0 0 L 0.25 0 E")).toEqual({ to: [0.25, 0] });
+    expect(pathEnds("M 0 0 C 0.1 0.2 0.3 0.4 0.5 -0.6 E")).toEqual({ to: [0.5, -0.6] });
+    expect(pathEnds("M 0 0 L 1.5e-2 3E-1 E")).toEqual({ to: [0.015, 0.3] });
+    // Comes up into place from below, as PowerPoint writes it.
+    expect(pathEnds("M -4.16667E-6 0.45787 L -4.16667E-6 -0.00139 ")).toEqual({ to: [0, -0.0014], from: [0, 0.4579] });
+    expect(pathEnds("E")).toBeNull();
   });
 });
 
@@ -155,7 +176,7 @@ describe("a PowerPoint slide's motion put on its elements (issue #652)", () => {
         transition: { effect: "push", duration: 0.5 },
         effects: [
           { target: { spid: "4" }, kind: "entrance", effect: "fade", start: "click", delay: 0, duration: 0.5 },
-          { target: { spid: "5" }, kind: "path", effect: "line", start: "with", delay: 0.5, duration: 1, to: [0.25, -0.1] },
+          { target: { spid: "5" }, kind: "path", effect: "line", start: "with", delay: 0.5, duration: 1, to: [0.25, -0.1], from: [0, 0.5] },
           { target: { spid: "9" }, kind: "entrance", effect: "fade", start: "click", delay: 0, duration: 0.5 },
         ],
         skipped: 2,
@@ -173,6 +194,7 @@ describe("a PowerPoint slide's motion put on its elements (issue #652)", () => {
       [group, "fade", "click", 0, null],
       ["el_alone", "line", "with", 0.5, [480, -108]],
     ]);
+    expect(moved.animations![1]!.from).toEqual([0, 540]);
   });
 
   it("makes paragraphs played one at a time one animation by paragraph, on the words alone", () => {

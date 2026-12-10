@@ -61,6 +61,7 @@ longer has is skipped):
   "byParagraph": true,               // a text box a paragraph at a time, each its own click when it starts on one
   "amount": 360,                     // spin: degrees; grow: how much bigger
   "to": [400, 0]                     // path: where it ends, from where it is, in canvas units
+  "from": [0, 300]                   // path: where it starts (left out: where it is); a PowerPoint's path may start elsewhere
 }
 ```
 

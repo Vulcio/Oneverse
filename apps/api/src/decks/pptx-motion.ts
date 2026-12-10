@@ -81,8 +81,9 @@ export interface PptxEffect {
   duration: number;
   direction?: DeckDirection;
   amount?: number;
-  /** A motion path's end, as a share of the slide's width and height. */
+  /** A motion path's end, and its start when it isn't where the shape is, as shares of the slide's width and height. */
   to?: [number, number];
+  from?: [number, number];
 }
 
 /** A slide's transition and effects, and how many effects it has that ours can't play. */
@@ -137,30 +138,69 @@ function sideOf(subtype: number): DeckDirection | undefined {
   return undefined;
 }
 
-/** The main sequence's effects, in order; the others (triggers, sounds, media) counted. */
+/**
+ * The main sequence's effects, in order; the others (triggers, sounds, media)
+ * counted. PowerPoint times a click's effects from the click: its "with"
+ * effects each wait their own delay from where their run starts, not from
+ * the effect before as ours do. So each effect's time from its click is
+ * worked out, and the click's effects are put in that order, each "with" or
+ * "after" the one before by what's left between them: they play when they
+ * did in PowerPoint.
+ */
 function effectsOf(root: XmlNode): { effects: PptxEffect[]; skipped: number } {
   const timing = first(root, "p:timing");
   if (!timing) return { effects: [], skipped: 0 };
-  const effects: PptxEffect[] = [];
+  const clicks: { effect: PptxEffect; at: number; order: number }[][] = [];
   let skipped = 0;
-  const visit = (node: XmlNode, main: boolean) => {
+  let order = 0;
+  /** `click`: the main sequence's run it's in (-1 outside it); `at`: its runs' delays added up, in ms. */
+  const visit = (node: XmlNode, click: number, at: number, depth: number) => {
     for (const one of node.children) {
-      if (one.name === "p:cTn") {
-        const inMain = main || one.attrs.nodeType === "mainSeq";
-        const kind = CLASSES[one.attrs.presetClass ?? ""];
-        if (kind && STARTS[one.attrs.nodeType ?? ""]) {
-          const read = inMain ? effectOf(one, kind) : null;
-          if (read) effects.push(read);
-          else skipped += 1;
-          continue;
+      if (one.name !== "p:cTn") {
+        visit(one, click, at, depth);
+        continue;
+      }
+      if (one.attrs.nodeType === "mainSeq") {
+        // Its runs: each a click (or one starting by itself after the one before).
+        for (const run of child(one, "p:childTnLst")?.children ?? []) {
+          clicks.push([]);
+          visit(run, clicks.length - 1, 0, 0);
         }
-        visit(one, inMain);
-      } else visit(one, main);
+        continue;
+      }
+      const kind = CLASSES[one.attrs.presetClass ?? ""];
+      if (kind && STARTS[one.attrs.nodeType ?? ""]) {
+        const read = click >= 0 ? effectOf(one, kind) : null;
+        if (read) clicks[click]!.push({ effect: read, at: at + read.delay * 1000, order: order++ });
+        else skipped += 1;
+        continue;
+      }
+      // A run inside a click starts after its own delay; the click itself waits for one.
+      const wait = depth > 0 ? ms(child(child(one, "p:stCondLst"), "p:cond")?.attrs.delay) : 0;
+      visit(one, click, at + wait, depth + 1);
     }
   };
-  visit(timing, false);
+  visit(timing, -1, 0, 0);
+
+  const effects: PptxEffect[] = [];
+  for (const run of clicks) {
+    const timed = [...run].sort((a, b) => a.at - b.at || a.order - b.order);
+    timed.forEach(({ effect, at }, index) => {
+      if (index === 0) {
+        // How the click starts: by a click, or by itself with or after the one before.
+        const how = run.reduce((earliest, one) => (one.order < earliest.order ? one : earliest)).effect.start;
+        effects.push({ ...effect, start: how, delay: seconds(at) });
+        return;
+      }
+      const before = timed[index - 1]!;
+      const end = before.at + before.effect.duration * 1000;
+      effects.push(at >= end ? { ...effect, start: "after", delay: seconds(at - end) } : { ...effect, start: "with", delay: seconds(at - before.at) });
+    });
+  }
   return { effects, skipped };
 }
+
+const seconds = (value: number) => Math.min(60, Math.round(value / 10) / 100);
 
 /** One effect, or null when nothing of ours is close to it. */
 function effectOf(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
@@ -186,11 +226,13 @@ function effectOf(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
   const scale = behaviours.find((one) => one.name === "p:animScale");
   const turn = behaviours.find((one) => one.name === "p:animRot");
   const motion = behaviours.find((one) => one.name === "p:animMotion");
-  const base = { target, start: STARTS[node.attrs.nodeType ?? ""]!, delay: Math.min(60, delay), duration: Math.min(60, Math.round((duration || 500) / 10) / 100) };
+  // Appear and disappear take no time; the others half a second when PowerPoint doesn't say.
+  const instant = (kind === "entrance" || kind === "exit") && [1].includes(id) && duration === 0;
+  const base = { target, start: STARTS[node.attrs.nodeType ?? ""]!, delay: Math.min(60, delay), duration: instant ? 0 : seconds(duration || 500) };
 
   if (kind === "path") {
-    const to = motion ? pathEnd(motion.attrs.path ?? "") : null;
-    return to ? { ...base, kind, effect: "line", to } : null;
+    const ends = motion ? pathEnds(motion.attrs.path ?? "") : null;
+    return ends ? { ...base, kind, effect: "line", ...ends } : null;
   }
   if (kind === "emphasis") {
     if (turn) {
@@ -247,13 +289,14 @@ function presetEffect(id: number, entering: boolean): DeckEffect | undefined {
   }
 }
 
-/** Where a motion path ends, as shares of the slide (PowerPoint writes "M 0 0 L 0.25 0 E"). */
-export function pathEnd(path: string): [number, number] | null {
+/** Where a motion path ends, and starts when it isn't where the shape is, as shares of the slide (PowerPoint writes "M 0 0 L 0.25 0 E"). */
+export function pathEnds(path: string): { to: [number, number]; from?: [number, number] } | null {
   const numbers = path.match(/-?\d*\.?\d+(?:e-?\d+)?/gi)?.map(Number) ?? [];
-  if (numbers.length < 2) return null;
-  const x = numbers.at(-2)!;
-  const y = numbers.at(-1)!;
-  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+  if (numbers.length < 4 || !numbers.every(Number.isFinite)) return null;
+  const round = (value: number) => Math.round(value * 10000) / 10000 || 0;
+  const to: [number, number] = [round(numbers.at(-2)!), round(numbers.at(-1)!)];
+  const from: [number, number] = [round(numbers[0]!), round(numbers[1]!)];
+  return Math.abs(from[0]) < 0.001 && Math.abs(from[1]) < 0.001 ? { to } : { to, from };
 }
 
 // Onto the slide -----------------------------------------------------------
@@ -325,6 +368,7 @@ export function withMotion(slide: DeckSlide, motion: PptxMotion | undefined, sha
       ...(effect.direction ? { direction: effect.direction } : {}),
       ...(effect.amount !== undefined ? { amount: effect.amount } : {}),
       ...(effect.to ? { to: [Math.round(effect.to[0] * size.width), Math.round(effect.to[1] * size.height)] } : {}),
+      ...(effect.from ? { from: [Math.round(effect.from[0] * size.width), Math.round(effect.from[1] * size.height)] } : {}),
       ...(byParagraph ? { byParagraph } : {}),
     });
     if (animation.success) animations.push(animation.data);

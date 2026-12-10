@@ -85,7 +85,7 @@ export function deckAnimationKeyframes(one: DeckScheduledAnimation, before: Deck
     // An exit is the same, played backwards: it ends gone (faded, off the slide, wiped or shrunk away).
     return { frames: entering ? [from, to] : [to, from], easing };
   }
-  if (animation.kind === "path") return { frames: [frame(before), frame(after)], easing: "ease-in-out" };
+  if (animation.kind === "path") return { frames: [frame(before, { dx: animation.from?.[0] ?? 0, dy: animation.from?.[1] ?? 0 }), frame(after)], easing: "ease-in-out" };
   if (animation.effect === "pulse") return { frames: [frame(before), frame(before, { scale: 1.1 }), frame(before)], easing: "ease-in-out" };
   if (animation.effect === "teeter") return { frames: [0, 6, -6, 6, -6, 0].map((rotate) => frame(before, { rotate })), easing: "ease-in-out" };
   if (animation.effect === "spin") return { frames: [frame(before), frame(before, { rotate: animation.amount ?? 360 })], easing: "ease-in-out" };

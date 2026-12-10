@@ -62,6 +62,8 @@ export const DeckAnimationSchema = z
     amount: z.number().min(-3600).max(3600).optional(),
     /** A motion path's end, from where it is, in the deck's canvas units. */
     to: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]).optional(),
+    /** Where a motion path starts, from where it is (left out: where it is), as PowerPoint's may (issue #652). */
+    from: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]).optional(),
   })
   .refine((animation) => (DECK_EFFECTS[animation.kind] as readonly string[]).includes(animation.effect), { message: "an animation's effect must be one of its kind's", path: ["effect"] });
 export type DeckAnimation = z.infer<typeof DeckAnimationSchema>;
