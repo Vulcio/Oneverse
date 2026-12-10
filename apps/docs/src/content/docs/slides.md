@@ -13,7 +13,7 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 **Decks** lists the decks you can open: your own, your teams' and your organisations'. Each card shows the deck's first slide, how many slides it has and, for a team's or an organisation's, whose it is.
 
-- **New deck** makes an empty one: give it a **Name**, and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
+- **New deck** makes an empty one: give it a **Name**, its **Slide size** - **Wide (16:9)**, the default, **Standard (4:3)** for older projectors, or **Custom**, any width and height, started from 16:10, 21:9 or 32:9 for an LED wall, 9:16 for a portrait screen, or 1:1 - and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import PowerPoint or PDF** makes a deck from a file:
   - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its line and paragraph spacing; its shapes (arrows, stars, icons, lines with their arrowheads), pictures (cropped, and cut to rounded or other frames) and backgrounds, turned and in the same order; a table's cells and lines; each slide's notes. Charts, video and sound aren't brought in yet, nor animations and transitions such as Morph: the deck says where they were (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)). Fonts keep their names; screens show them with a free font of the same width (Carlito for Calibri, Arimo for Arial, Tinos for Times New Roman) or the same font when it's free (Lato, Montserrat, Roboto), so words wrap where they did. A font that has no such match is shown with the nearest one: the import's summary lists it, to keep or replace. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
   - a **PDF**: each page becomes a slide, shown whole as a picture, its words kept for the stage screen and search. A PDF keeps exactly how the slides looked, but they can't be edited.
@@ -27,8 +27,9 @@ At the top:
 - the deck's **Name**, changed where it's written;
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
 - what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures** or a **Bible passage** (see below), in its middle and chosen;
-- **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
+- **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen;
 - under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **N things to check** opens what to do about the rest (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
+  **Slide size**, to change the deck's: **Lay out again** draws the slides made from a layout again for the new size (their columns stacked on a slide taller than wide), with what you typed and put in them, and scales the others to fit, centred; **Scale to fit** keeps every slide as it is, smaller or larger, with bands of its background colour;
   **Check contrast** (see [Words that can be read](/slides/#words-that-can-be-read));
   **Fonts**, which lists the deck's fonts that screens draw with another, as after an import;
   and **Delete the deck**, after asking: sets that show it lose it.
@@ -40,6 +41,12 @@ On the right, for the chosen slide when nothing on it is chosen:
 - **Name**: what the list and the operator call it; left empty, its first words.
 - **Background**: its colour, and **Choose a picture** to fill it with one (**Remove the picture** takes it away).
 - **Notes**: for the presenter and the stage screen, never on the audience's.
+
+### Layouts
+
+**Add a slide** shows layouts for the slides people make most, by group: **Basics** (title, section break, title and text, two columns), **Pictures** (picture and words, full picture, full video, picture grid, quote), **Facts and plans** (big number, three points, timeline, agenda), **Gatherings** (welcome, announcement, speaker, Scripture), **Giving and closing** (giving, countdown, contact, thank you), **Steps** (process, staircase, cycle, roadmap, funnel, numbered steps, before and after, step by step), **Shapes** and **Strips**. Each is drawn as it will be added: in the deck's size, and in its brand kit's colours and fonts when it has one (navy, gold and Montserrat when it hasn't).
+
+A layout is made of the slide's own text boxes and shapes, so everything on it can be changed, moved or deleted. Its empty boxes say what goes in them, faded; type over them. Its places for a picture or a video show a picture's or a film's mark: choose one with a double click, or **Choose a picture** (**Choose a video**) or **Free pictures** on the right, and it fills the place, cut to its shape (a circle, an arch). An empty box or place isn't shown when the deck plays or on the screens. **Step by step** adds a slide for each of its four steps, the bar at the top lit up to it. The countdown's clock is words for now: type the time.
 
 ### On the slide
 

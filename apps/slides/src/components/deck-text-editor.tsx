@@ -1,6 +1,6 @@
 import { deckTextDoc, deckTextParagraphs, type DeckElement, type DeckParagraph } from "@oneverse/core";
 import { Mark, Node, type Editor } from "@tiptap/core";
-import { UndoRedo } from "@tiptap/extensions";
+import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { deckParagraphStyle, deckRunStyle, deckTextBoxStyle, type DeckLook } from "@oneverse/screen/components/deck-slide";
@@ -18,7 +18,7 @@ export function DeckTextEditor({ element, look, onChange, onDone, onReady }: { e
   handlers.current = { onChange, onDone };
   // Made once: the editor lives as long as this box is typed in, and the words come from it from then on.
   const [options] = useState(() => ({
-    extensions: deckTextExtensions(look, () => handlers.current.onDone()),
+    extensions: [...deckTextExtensions(look, () => handlers.current.onDone()), ...(element.placeholder ? [Placeholder.configure({ placeholder: element.placeholder })] : [])],
     content: deckTextDoc(element.paragraphs),
     immediatelyRender: false,
     autofocus: "end" as const,

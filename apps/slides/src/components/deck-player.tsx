@@ -20,7 +20,9 @@ const SWIPE_PX = 50;
  * the slide, the next one, its notes, the clock and the time, as a stage
  * screen shows them.
  */
-export function DeckPlayer({ document, look, startSlideId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; onClose: (slideId: string | null) => void }) {
+export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; onClose: (slideId: string | null) => void }) {
+  // As screens draw it: an empty box or place for a picture (a page template's, issue #680) not drawn.
+  const look = useMemo(() => ({ ...editorLook, placeholders: false }), [editorLook]);
   const { t } = useTranslation();
   const shown = document.slides.filter((slide) => !slide.hidden);
   const [index, setIndex] = useState(() => {

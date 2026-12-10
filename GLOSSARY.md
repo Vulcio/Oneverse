@@ -275,6 +275,10 @@ _Avoid_: presentation (in English UI and code; "présentation" in French), slide
 One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)
 
+**Layout** (of a slide):
+A ready-made slide to start from (title, picture and words, steps…), drawn in the deck's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the deck changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.
+_Avoid_: template (a screen's), page template, slide master
+
 **Operator**:
 Whoever is in charge of a live session's screens, from the operator console or Live; there is always one, and they can take the screens over at any moment.
 _Avoid_: tech, media person

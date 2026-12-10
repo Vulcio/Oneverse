@@ -22,7 +22,8 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "elements": [ /* text, picture, video, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
-      "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
+      "seconds": null,
+      "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise                 // how long it stays when the deck plays by itself (later, #651)
       "source": { "kind": "pdf", "name": "Notices.pdf", "page": 2 }   // where it came from, when imported; null if made here
     }
   ]
@@ -33,14 +34,18 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
 
 Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally `rotate` (degrees), `opacity` and
 `flip` (`h`, `v` or `hv`: mirrored before it's turned, as in PowerPoint). Elements sharing a `group` (a `grp_` id) are chosen, moved and
-lined up as one in the editor; screens draw them as any others, and they sit together in the stack.
+lined up as one in the editor; screens draw them as any others, and they sit together in the stack. An element made
+by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `deckFitSlides()` draws the layout again and
+moves each slot's element to its new place, keeping its words, picture and look.
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
   bullet). The box sets what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight` (1.2, about PowerPoint's
   single spacing), `valign`, `fill`, and `nowrap` for lines that run on past its edge. This is our own small model,
-  close to PowerPoint's runs, so an import keeps its looks without carrying an editor's format.
+  close to PowerPoint's runs, so an import keeps its looks without carrying an editor's format. A box may be `bold` and
+  set a `letterSpacing` for all its words, and carry a `placeholder`: what goes in it, shown faded in the editor while
+  it's empty. An empty box isn't drawn on screens.
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
   `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
@@ -49,7 +54,9 @@ lined up as one in the editor; screens draw them as any others, and they sit tog
   way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
   arrow, a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
   and `end` may carry a mark (`kind`: `arrow`, `triangle`, `stealth`, `diamond` or `oval`; `width` and `length`:
-  `small`, `medium` or `large`, against the line's width), its tip at the line's end.
+  `small`, `medium` or `large`, against the line's width), its tip at the line's end. A shape that `holds` `picture` or
+  `video` is a layout's place for one: the editor shows it with a mark and puts the one chosen there, in its place and
+  outline (`deckFillHolder()`); screens don't draw it.
 - **passage** (issue #648): verses of a Bible by reference, never their text. `bible` is an imported Bible
   (`{ "bibleId" }`) or a YouVersion version (`{ "youversionId" }`), `reference` the verses as that Bible names the
   book ("John 3:16-17"). The verses are read whenever the deck is (`DeckDetail.passages`, `SetItemDeck.passages`,

@@ -303,7 +303,8 @@ export function SlideCanvas({
   };
 
   return (
-    <div ref={stage} className="relative w-full max-w-5xl rounded-md bg-black shadow-lg select-none" style={{ aspectRatio: `${width} / ${height}` }} data-testid="deck-stage">
+    // As wide as it can be, and no taller than the window leaves room for (a portrait deck, issue #680).
+    <div ref={stage} className="relative max-w-5xl rounded-md bg-black shadow-lg select-none" style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, calc((100dvh - 11rem) * ${width / height}))` }} data-testid="deck-stage">
       <div className="absolute inset-0 overflow-hidden rounded-md">
         <DeckSlideView deck={deck} slide={shown} look={look} />
       </div>
@@ -316,7 +317,7 @@ export function SlideCanvas({
                 style={hitBox(element, px(16))}
                 className={editable ? "cursor-move" : "cursor-pointer"}
                 onPointerDown={(event) => startMove(event, element)}
-                onDoubleClick={() => editable && (element.kind === "text" || (element.kind === "picture" && !element.path)) && onEdit(element.id)}
+                onDoubleClick={() => editable && (element.kind === "text" || (element.kind === "picture" && !element.path) || (element.kind === "shape" && element.holds)) && onEdit(element.id)}
                 data-testid="slide-element"
                 data-element-id={element.id}
                 data-kind={element.kind === "shape" ? element.shape : element.kind}

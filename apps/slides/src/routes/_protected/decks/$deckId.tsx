@@ -1,7 +1,7 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Check, Contrast, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Video, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -22,6 +22,8 @@ import { ImportSummary } from "#/components/import-summary";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
+import { SlideSizeDialog } from "#/components/slide-size";
+import { TemplatePicker } from "#/components/template-picker";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { apiClient } from "#/lib/api-client";
 
@@ -54,6 +56,7 @@ function DeckPage() {
   const [importing, setImporting] = useState(false);
   const [fontsOpen, setFontsOpen] = useState(false);
   const [contrastOpen, setContrastOpen] = useState(false);
+  const [sizeOpen, setSizeOpen] = useState(false);
   /** What's chosen once another slide shows (a text gone to from Check contrast). */
   const chooseOnSlide = useRef<string[] | null>(null);
   // The document as last changed here, and whether it's changed since it was sent.
@@ -63,6 +66,10 @@ function DeckPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
   const elementPicture = useRef<HTMLInputElement>(null);
+  const holderInput = useRef<HTMLInputElement>(null);
+  // The template's place a picture or video is being chosen for (issue #680).
+  const filling = useRef<string | null>(null);
+  const [freeFor, setFreeFor] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
@@ -249,14 +256,17 @@ function DeckPage() {
     return () => clearInterval(poll);
   }, [deckId, importState, deck?.importing?.done, opened]);
 
-  const addSlide = (slide: DeckSlide) => {
+  const addSlide = (slide: DeckSlide) => addSlides([slide]);
+  /** Slides added after the chosen one (a template's, issue #680), the first of them chosen. */
+  const addSlides = (added: DeckSlide[]) => {
+    if (!added.length) return;
     change((document) => {
       const at = document.slides.findIndex((one) => one.id === selected);
       const slides = [...document.slides];
-      slides.splice(at < 0 ? slides.length : at + 1, 0, slide);
+      slides.splice(at < 0 ? slides.length : at + 1, 0, ...added);
       return { ...document, slides };
     });
-    setSelected(slide.id);
+    setSelected(added[0]!.id);
   };
 
   const addPicture = async (file: File, slideId?: string) => {
@@ -280,6 +290,8 @@ function DeckPage() {
   const { sampler } = usePictureSampler(useMemo(() => files ?? [], [files]));
   const brandColors = useMemo(() => look.brandColors ?? {}, [look.brandColors]);
   const chosenText = slide && selection.length === 1 ? (slide.elements.find((element) => element.id === selection[0] && (element.kind === "text" || element.kind === "passage")) ?? null) : null;
+  const chosenHolder = slide && selection.length === 1 ? slide.elements.find((element) => element.id === selection[0]) : undefined;
+  const holder = chosenHolder?.kind === "shape" && chosenHolder.holds ? chosenHolder : null;
   const chosenContrast = slide && chosenText && doc ? deckTextContrast(slide, chosenText, doc.size, brandColors, sampler) : null;
   const contrastIssues = useMemo(() => (contrastOpen && doc ? deckContrastIssues(doc, brandColors, sampler) : []), [contrastOpen, doc, brandColors, sampler]);
   const slideId = selected;
@@ -318,11 +330,36 @@ function DeckPage() {
   /** Typing into a text box, or cropping a picture: shown whole and stretched to its part first, looking the same. */
   const edit = (id: string | null) => {
     const element = id ? chosenOn(id) : undefined;
+    // A template's place for a picture or a video: one chosen for it.
+    if (element?.kind === "shape" && element.holds) return chooseFor(element.id);
     if (element?.kind === "picture" && element.fit !== "fill") {
       const file = deck?.files.find((one) => one.id === element.file);
       changeElements(new Set([element.id]), (current) => (current.kind === "picture" ? deckPictureForCrop(current, { width: file?.width ?? 0, height: file?.height ?? 0 }) : current), `crop-${element.id}`);
     }
     setEditing(id);
+  };
+  /** A picture or a video put in a template's place for one (issue #680), in its place and outline. */
+  const fillHolder = (id: string, file: DeckFileView, credit?: string) => {
+    setDeck((current) => (current ? { ...current, files: [...current.files, file] } : current));
+    changeElements(new Set([id]), (element) => (element.kind === "shape" && element.holds ? { ...deckFillHolder(element, { id: file.id, kind: element.holds }), ...(credit && element.holds === "picture" ? { credit } : {}) } : element));
+  };
+  const chooseFor = (id: string) => {
+    const element = chosenOn(id);
+    const input = holderInput.current;
+    if (!input || element?.kind !== "shape" || !element.holds) return;
+    filling.current = id;
+    input.accept = element.holds === "video" ? "video/*" : "image/*";
+    input.click();
+  };
+  const uploadForHolder = async (file: File) => {
+    const id = filling.current;
+    const element = id ? chosenOn(id) : undefined;
+    if (!id || element?.kind !== "shape" || !element.holds) return;
+    try {
+      fillHolder(id, await apiClient.uploadDeckFile(deckId, element.holds, file, file.name));
+    } catch (err) {
+      toast.error(message(err));
+    }
   };
   const chosenOn = (id: string) => latest.current?.slides.find((one) => one.id === slideId)?.elements.find((element) => element.id === id);
   const duplicate = () => addElements(deckCopies(chosenElements(), 20));
@@ -663,6 +700,18 @@ function DeckPage() {
               }}
               data-testid="insert-picture-file"
             />
+            <input
+              ref={holderInput}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadForHolder(file);
+              }}
+              data-testid="holder-file"
+            />
           </div>
         ) : null}
         {doc.slides.some((one) => !one.hidden) ? (
@@ -673,23 +722,13 @@ function DeckPage() {
         ) : null}
         {editable ? (
           <>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" data-testid="add-slide" />}>
-                <Plus />
-                {t("slidesApp.addSlide")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => addSlide(newDeckSlide())} data-testid="add-blank-slide">
-                  {t("slidesApp.blankSlide")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck.brand?.fonts.heading ? { font: "brand:heading" } : {})] }))} data-testid="add-title-slide">
-                  {t("slidesApp.titleSlide")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => pictureInput.current?.click()} data-testid="add-picture-slide">
-                  {t("slidesApp.pictureSlide")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <TemplatePicker
+              size={doc.size}
+              brand={deck.brand ?? null}
+              onAdd={addSlides}
+              onTitle={() => addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck.brand?.fonts.heading ? { font: "brand:heading" } : {})] }))}
+              onPicture={() => pictureInput.current?.click()}
+            />
             {/* Outside the menu, which closes as it opens the picker. */}
             <input
               ref={pictureInput}
@@ -724,6 +763,10 @@ function DeckPage() {
                 <DropdownMenuItem disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")} onClick={() => importInput.current?.click()} data-testid="deck-import">
                   <FileUp />
                   {t("slidesApp.importFile")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSizeOpen(true)} data-testid="deck-size">
+                  <Ratio />
+                  {t("slidesApp.size.menu")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setContrastOpen(true)} data-testid="deck-contrast">
                   <Contrast />
@@ -766,7 +809,10 @@ function DeckPage() {
           </>
         ) : null}
       </div>
-      {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={setFreePictures} onPick={(added, _picture, fill) => placeFreePicture(added, fill)} /> : null}
+      {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={(open) => {
+            setFreePictures(open);
+            if (!open) setFreeFor(null);
+          }} onPick={(added, _picture, fill) => (freeFor ? fillHolder(freeFor, added.file, added.credit) : placeFreePicture(added, fill))} /> : null}
       {playing ? (
         <DeckPlayer
           document={doc}
@@ -782,6 +828,18 @@ function DeckPage() {
         />
       ) : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
+      {sizeOpen ? (
+        <SlideSizeDialog
+          open
+          size={doc.size}
+          slides={doc.slides.length}
+          onClose={() => setSizeOpen(false)}
+          onChange={(size, mode) => {
+            change((document) => ({ ...document, size, slides: deckFitSlides(document.slides, document.size, size, mode) }));
+            setSizeOpen(false);
+          }}
+        />
+      ) : null}
       {contrastOpen ? (
         <ContrastCheck
           issues={contrastIssues}
@@ -857,6 +915,21 @@ function DeckPage() {
             onArrange={arrange}
             onDuplicate={duplicate}
             onDelete={() => removeElements(new Set(selection))}
+            fill={holder ? (
+              <div className="flex flex-col gap-2" data-testid="holder-fill">
+                <p className="text-xs text-muted-foreground">{t(holder.holds === "video" ? "slidesApp.templates.videoPlace" : "slidesApp.templates.picturePlace")}</p>
+                <Button size="sm" variant="outline" onClick={() => chooseFor(holder.id)} data-testid="holder-choose">
+                  {holder.holds === "video" ? <Video /> : <ImagePlus />}
+                  {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
+                </Button>
+                {holder.holds === "picture" && freeProviders && (freeProviders.pexels || freeProviders.pixabay) ? (
+                  <Button size="sm" variant="outline" onClick={() => { setFreeFor(holder.id); setFreePictures(true); }} data-testid="holder-free">
+                    <Images />
+                    {t("slidesApp.freePictures")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
             className="col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l"
           />

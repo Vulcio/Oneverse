@@ -9,6 +9,7 @@ export * from "./text-doc.js";
 export * from "./edit.js";
 export * from "./passages.js";
 export * from "./from-text.js";
+export * from "./templates.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -94,6 +95,8 @@ const placed = {
   flip: z.enum(["h", "v", "hv"]).optional(),
   /** Elements with the same group are chosen, moved and lined up as one (issue #648). */
   group: id(ID_PREFIXES.slideGroup).optional(),
+  /** Its part in the page template its slide was made from (issue #680): "title", "picture-2"; the slide laid out again for another size keeps it there. */
+  slot: z.string().regex(/^[a-z0-9-]{1,40}$/, "a slot is lower-case letters, digits and dashes").optional(),
 };
 
 export const DeckElementSchema = z.discriminatedUnion("kind", [
@@ -110,6 +113,11 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     fill: DeckColorSchema.optional(),
     /** Its lines run on rather than wrapping at the box's edge. */
     nowrap: z.boolean().optional(),
+    /** All its words bold, and the room between their letters, where its runs don't say (a page template's heading, issue #680). */
+    bold: z.boolean().optional(),
+    letterSpacing: z.number().min(-100).max(200).optional(),
+    /** What goes in it, shown faded in the editor while it's empty; an empty box isn't drawn on screens. */
+    placeholder: z.string().max(200).optional(),
   }),
   z.strictObject({
     ...placed,
@@ -151,6 +159,8 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     start: DeckLineEndSchema.optional(),
     end: DeckLineEndSchema.optional(),
     radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
+    /** A place for a picture or a video (a page template's, issue #680): the editor puts one there in its place and outline; not drawn on screens. */
+    holds: z.enum(["picture", "video"]).optional(),
   }),
   z.strictObject({
     ...placed,
@@ -208,6 +218,8 @@ export const DeckSlideSchema = z.strictObject({
   words: z.string().max(DECK_LIMITS.text).default(""),
   /** How long it stays when the deck plays by itself (a lobby loop, #651); null: until the next click. */
   seconds: z.number().min(1).max(3600).nullable().default(null),
+  /** The page template it was made from (issue #680), so it's laid out again when the deck changes size. */
+  layout: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
   source: z
     .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })

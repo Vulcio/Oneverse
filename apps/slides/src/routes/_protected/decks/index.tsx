@@ -1,4 +1,4 @@
-import { ApiError, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
+import { ApiError, DECK_SIZES, emptyDeckDocument, type DeckDocument, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileUp, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -9,6 +9,7 @@ import { Field, FieldError, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
+import { SlideSizeFields, usableSize } from "#/components/slide-size";
 import { SlideThumb } from "#/components/slide-thumb";
 import { apiClient } from "#/lib/api-client";
 
@@ -75,6 +76,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [size, setSize] = useState<DeckDocument["size"]>({ ...DECK_SIZES.wide });
   const [owners, setOwners] = useState<{ teams: TeamSummary[]; organizations: MyOrganizations["organizations"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +97,8 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
       const deck = await apiClient.createDeck({
         name: name.trim() || file?.name.replace(/\.(pdf|pptx|ppsx|potx)$/i, "") || t("slidesApp.untitled"),
         ...(scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {}),
+        // Its slide size (issue #680); an imported file brings its own.
+        ...(making === "blank" ? { document: emptyDeckDocument(size) } : {}),
       });
       if (file) await apiClient.importIntoDeck(deck.id, file, file.name);
       await navigate({ to: "/decks/$deckId", params: { deckId: deck.id } });
@@ -134,9 +138,15 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
               </NativeSelect>
             </Field>
           ) : null}
+          {making === "blank" ? (
+            <Field>
+              <FieldLabel>{t("slidesApp.size.title")}</FieldLabel>
+              <SlideSizeFields value={size} onChange={setSize} />
+            </Field>
+          ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
           <DialogFooter>
-            <Button type="submit" disabled={busy || (making === "import" && !file)} data-testid="new-deck-create">
+            <Button type="submit" disabled={busy || (making === "import" && !file) || (making === "blank" && !usableSize(size))} data-testid="new-deck-create">
               {busy ? <Spinner /> : null}
               {t("slidesApp.create")}
             </Button>

@@ -41,6 +41,7 @@ export function ElementPanel({
   onDuplicate,
   onDelete,
   notice,
+  fill,
   className,
 }: {
   elements: DeckElement[];
@@ -60,6 +61,8 @@ export function ElementPanel({
   onDelete: () => void;
   /** Something to say about what's chosen (a text that's hard to read, issue #686). */
   notice?: ReactNode;
+  /** What puts a picture or a video in a template's place for one (issue #680). */
+  fill?: ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -75,6 +78,7 @@ export function ElementPanel({
       <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
 
       {notice}
+      {fill}
 
       {single ? <Placement element={single} onChange={onChange} /> : null}
 

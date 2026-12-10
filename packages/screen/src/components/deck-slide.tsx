@@ -104,11 +104,25 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
   const color = (value: string | undefined) => deckColor(value, look.brandColors) ?? undefined;
   const clipId = `deck-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (element.kind === "text") {
+    // An empty box (a page template's, issue #680) says what goes in it in the editor, and isn't drawn on screens.
+    if (element.placeholder && deckTextIsEmpty(element)) {
+      if (!look.placeholders) return null;
+      return (
+        <div style={{ ...place, ...deckTextBoxStyle(element, look) }} data-element="text" data-empty="">
+          <p style={{ ...deckParagraphStyle(element.paragraphs[0] ?? { runs: [] }, true, false), opacity: 0.45 }}>{element.placeholder}</p>
+        </div>
+      );
+    }
     return (
       <div style={{ ...place, ...deckTextBoxStyle(element, look) }} data-element="text">
         <Paragraphs paragraphs={element.paragraphs} look={look} />
       </div>
     );
+  }
+  if (element.kind === "shape" && element.holds) {
+    // A place for a picture or a video (issue #680): shown in the editor, waiting for one; nothing on screens.
+    if (!look.placeholders) return null;
+    return <Holder element={element} place={place} color={color} />;
   }
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
@@ -325,6 +339,8 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
     justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
     fontFamily: fontOf(element.font, look),
     ...faceOf(element.font),
+    ...(element.bold ? { fontWeight: 700 } : {}),
+    letterSpacing: element.letterSpacing,
     fontSize: element.size,
     color: deckColor(element.color, look.brandColors) ?? undefined,
     lineHeight: element.lineHeight ?? 1.2,
@@ -332,6 +348,46 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
     overflowWrap: element.nowrap ? undefined : "break-word",
     whiteSpace: element.nowrap ? "pre" : undefined,
   };
+}
+
+/** A text box with no words in it. */
+export function deckTextIsEmpty(element: Pick<Extract<DeckElement, { kind: "text" }>, "paragraphs">): boolean {
+  return element.paragraphs.every((paragraph) => paragraph.runs.every((run) => !run.text));
+}
+
+/**
+ * A place for a picture or a video (a page template's, issue #680), in the
+ * editor: its outline, tinted, a picture's or a film's mark in the middle.
+ */
+function Holder({ element, place, color }: { element: Extract<DeckElement, { kind: "shape" }>; place: CSSProperties; color: (value: string | undefined) => string | undefined }) {
+  const mark = Math.max(24, Math.min(element.w, element.h) * 0.22);
+  const fill = color(element.fill) ?? "#c9cfdc";
+  const outline = element.shape === "path" && element.path && element.pathBox ? element.path : null;
+  return (
+    <div style={{ ...place, display: "flex", alignItems: "center", justifyContent: "center" }} data-element="holder" data-holds={element.holds}>
+      {outline ? (
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} viewBox={`0 0 ${element.pathBox![0]} ${element.pathBox![1]}`} preserveAspectRatio="none" aria-hidden>
+          <path d={outline} fill={fill} />
+        </svg>
+      ) : (
+        <div style={{ position: "absolute", inset: 0, background: fill, borderRadius: element.shape === "ellipse" ? "50%" : element.radius }} />
+      )}
+      <svg width={mark} height={mark} viewBox="0 0 24 24" fill="none" stroke="rgba(29, 43, 79, 0.55)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" style={{ position: "relative" }} aria-hidden>
+        {element.holds === "video" ? (
+          <>
+            <rect x="2" y="5" width="15" height="14" rx="2" />
+            <path d="m17 10 5-3v10l-5-3" />
+          </>
+        ) : (
+          <>
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
 }
 
 /** A paragraph's look: its spacing, alignment and room for a list's marker. */

@@ -59,3 +59,13 @@
 .deck-text-editor p[data-list="number"]::before {
   content: counter(deck-number) ".";
 }
+
+/* An empty box of a page template's (issue #680): what goes in it, faded, until something is typed. */
+.deck-text-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  width: auto;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
