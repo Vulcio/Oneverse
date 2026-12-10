@@ -1,4 +1,4 @@
-import { DECK_LIMITS, newDeckSlide, type DeckColor, type DeckElement, type DeckLeftOut, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, newDeckSlide, type DeckColor, type DeckElement, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
@@ -52,9 +52,12 @@ export function pptxPictures(slide: PptxSlide): string[] {
  * One PowerPoint slide as a deck's: `fileOf` gives the deck's file for a
  * picture's data address (stored already), or nothing when it couldn't be.
  */
-export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (dataUrl: string) => string | undefined, source: { name: string; page: number }, leftOut: PptxLeftOut = {}): DeckSlide {
-  const count = (kind: keyof PptxLeftOut, by = 1) => {
+export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (dataUrl: string) => string | undefined, source: { name: string; page: number }, leftOut: PptxLeftOut = {}, places: DeckLeftOutPlace[] = []): DeckSlide {
+  const spots: Omit<DeckLeftOutPlace, "slideId">[] = [];
+  /** Counted, and where when it had a box (issue #683). */
+  const count = (kind: keyof PptxLeftOut, by = 1, at?: { x: number; y: number; w: number; h: number }) => {
     leftOut[kind] = (leftOut[kind] ?? 0) + by;
+    spots.push(at ? { kind, x: at.x, y: at.y, w: at.w, h: at.h } : { kind });
   };
   const elements: DeckElement[] = [];
   const u = (points: number) => Math.round(points * place.scale * 100) / 100;
@@ -81,7 +84,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
 
   /** Words as a text box; `defaults` the look its runs take where they don't say (a table cell's). */
   const text = (html: string, at: ReturnType<typeof box>, extra: Partial<Extract<DeckElement, { kind: "text" }>> = {}, defaults: { color?: DeckColor; bold?: boolean } = {}) => {
-    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text")).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
+    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text", 1, at)).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
     if (!paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim()))) return;
     elements.push(textBox(paragraphs, at, extra));
   };
@@ -101,25 +104,25 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
           const shaped = element.geom === "ellipse" ? { round: true } : element.geom === "roundRect" ? { radius: Math.round(Math.min(element.width, element.height) * place.scale * 0.1667) } : {};
           const crop = cropOf(element.rect);
           if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "fill", ...shaped, ...(crop ? { crop } : {}) });
-          else count("pictures");
+          else count("pictures", 1, box(element, frame));
           break;
         }
         case "math": {
           const file = element.picBase64 ? fileOf(element.picBase64) : undefined;
           if (file) elements.push({ ...box(element, frame), kind: "picture", file, fit: "contain" });
           else if (element.text) elements.push(textBox([{ runs: [{ text: element.text }] }], box(element, frame), {}));
-          else count("elements");
+          else count("elements", 1, box(element, frame));
           break;
         }
         case "table":
           table(element, frame);
           break;
         case "chart":
-          count("charts");
+          count("charts", 1, box(element, frame));
           break;
         case "video":
         case "audio":
-          count("media");
+          count("media", 1, box(element, frame));
           break;
         case "shape":
         case "text": {
@@ -160,7 +163,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
             } else {
               // A shape the deck can't draw: its box, so its colour and words stay.
               elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
-              count("shapes");
+              count("shapes", 1, at);
             }
           }
           if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
@@ -218,12 +221,14 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
   if (elements.length > kept.length) count("elements", elements.length - kept.length);
 
   const background = slide.fill?.type === "image" ? fileOf(slide.fill.value.base64) : undefined;
-  return newDeckSlide({
+  const made = newDeckSlide({
     background: { color: fillColor(slide.fill) ?? (background ? "#000000" : "#ffffff"), fit: "cover", ...(background ? { file: background, kind: "picture" as const } : {}) },
     elements: kept,
     notes: htmlText(slide.note ?? "").slice(0, DECK_LIMITS.notes),
     source: { kind: "pptx", name: source.name.slice(0, 200), page: source.page },
   });
+  places.push(...spots.map((spot) => ({ ...spot, slideId: made.id })));
+  return made;
 }
 
 function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: number; w: number; h: number; rotate?: number }, extra: Partial<Extract<DeckElement, { kind: "text" }>>): DeckElement {

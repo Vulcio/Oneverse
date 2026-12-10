@@ -1,4 +1,5 @@
-import { SCREEN_FONT_FAMILIES, type ScreenFont } from "../screens/theme.js";
+import { SCREEN_FONT_FAMILIES, SCREEN_FONT_KIND, SCREEN_FONT_KINDS, type ScreenFont } from "../screens/theme.js";
+import type { DeckDocument, DeckElement, DeckTextRun } from "./index.js";
 
 /**
  * Fonts a deck names, as screens draw them (issue #647). A deck keeps the
@@ -184,7 +185,15 @@ export interface DeckFont {
   italic?: boolean;
   /** How narrow to draw it (CSS `font-stretch`): a narrow cut drawn by a stand-in that narrows. */
   stretch?: "condensed" | "extra-condensed";
+  /** The stand-in's name, to say what draws it ("Carlito"). */
+  drawnWith: string;
+  /** How close the stand-in is (issue #683): the font itself, a font made to its widths, or a look-alike. */
+  match: DeckFontMatch;
+  /** Its kind: sans serif, serif, display, script or mono. */
+  kind: DeckFontKind;
 }
+export type DeckFontMatch = "itself" | "widths" | "look-alike";
+export type DeckFontKind = (typeof SCREEN_FONT_KINDS)[number];
 
 /** How a deck's font name is drawn on screens: `name` as written, a bundled stand-in, and the weight its name says. */
 export function deckFont(name: string): DeckFont {
@@ -219,15 +228,50 @@ export function deckFont(name: string): DeckFont {
   // A narrow cut of a font whose stand-in has none: a font that narrows (Noto Serif's width axis), or a condensed sans.
   const standIn = condensed && !NARROW_STAND_INS.has(found) ? (SERIF_STAND_INS.has(found) ? "noto-serif" : "roboto-condensed") : found;
   const families = DECK_STAND_IN_FAMILIES[standIn as DeckStandIn] ?? SCREEN_FONT_FAMILIES[standIn as ScreenFont];
+  const drawnWith = /^"([^"]+)"/.exec(families)?.[1]?.replace(/ Variable$/, "") ?? "Inter";
+  const match: DeckFontMatch = drawnWith.toLowerCase() === family ? "itself" : SAME_WIDTHS.has(family) && !condensed ? "widths" : "look-alike";
   return {
     css: `"${written}", ${families}, ${SCREEN_FONT_FAMILIES.sans}`,
     standIn,
+    drawnWith,
+    match,
+    kind: (SCREEN_FONT_KIND as Record<string, DeckFontKind>)[standIn] ?? STAND_IN_KIND[standIn as DeckStandIn],
     ...(weight ? { weight } : {}),
     ...(italic ? { italic } : {}),
     // A condensed serif (Bodoni MT Condensed) is narrower than a condensed sans.
     ...(condensed ? { stretch: standIn === "noto-serif" ? ("extra-condensed" as const) : ("condensed" as const) } : {}),
   };
 }
+
+/** Fonts whose stand-in is made to the same widths, so words wrap where they did. */
+const SAME_WIDTHS = new Set(["calibri", "cambria", "arial", "helvetica", "liberation sans", "times new roman", "times", "liberation serif", "courier new", "courier", "georgia"]);
+
+const STAND_IN_KIND: Record<DeckStandIn, DeckFontKind> = {
+  carlito: "sans",
+  caladea: "serif",
+  arimo: "sans",
+  tinos: "serif",
+  cousine: "mono",
+  gelasio: "serif",
+  lato: "sans",
+  roboto: "sans",
+  "roboto-condensed": "display",
+  "roboto-slab": "serif",
+  "nunito-sans": "sans",
+  "noto-sans": "sans",
+  "noto-serif": "serif",
+  "bodoni-moda": "serif",
+  "libre-franklin": "sans",
+  mulish: "sans",
+  figtree: "sans",
+  barlow: "sans",
+  "pt-sans": "sans",
+  ubuntu: "sans",
+  questrial: "sans",
+  "fira-sans": "sans",
+  archivo: "sans",
+  jost: "sans",
+};
 
 /** Stand-ins that are narrow already, or narrow with `font-stretch`. */
 const NARROW_STAND_INS = new Set<DeckFontSource>(["roboto-condensed", "condensed", "display", "anton", "noto-serif", "noto-sans"]);
@@ -286,3 +330,61 @@ export const DECK_FONT_CHOICES = [
   "Caveat",
   "JetBrains Mono",
 ] as const;
+
+/**
+ * A few of the editor's fonts by kind (issue #683): what the import summary
+ * offers in place of a font that isn't drawn as itself, its own kind first.
+ */
+export const DECK_FONT_SWAPS: Record<DeckFontKind, readonly (typeof DECK_FONT_CHOICES)[number][]> = {
+  sans: ["Inter", "Lato", "Open Sans", "Montserrat", "Poppins", "Figtree"],
+  serif: ["Lora", "Merriweather", "Playfair Display", "EB Garamond", "Libre Baskerville"],
+  display: ["Oswald", "Bebas Neue", "Anton", "Abril Fatface"],
+  script: ["Dancing Script", "Caveat"],
+  mono: ["JetBrains Mono"],
+};
+
+/** A font a deck names, where it's used (issue #683). */
+export interface DeckFontUse {
+  /** As the deck writes it (the first way it's written, when it's written several ways). */
+  name: string;
+  /** How many text boxes, passages and runs name it. */
+  uses: number;
+  /** The slides it's on, by id, in order. */
+  slideIds: string[];
+}
+
+const fontKey = (name: string) => name.trim().toLowerCase();
+
+/** The fonts a deck names, the most used first; a brand's (`brand:…`) left out, as they're the brand kit's. */
+export function deckFontsUsed(document: Pick<DeckDocument, "slides">): DeckFontUse[] {
+  const found = new Map<string, DeckFontUse>();
+  const add = (name: string | undefined, slideId: string) => {
+    if (!name || name.startsWith("brand:")) return;
+    const key = fontKey(name);
+    const use = found.get(key) ?? { name: name.trim(), uses: 0, slideIds: [] };
+    use.uses += 1;
+    if (use.slideIds[use.slideIds.length - 1] !== slideId) use.slideIds.push(slideId);
+    found.set(key, use);
+  };
+  for (const slide of document.slides) {
+    for (const element of slide.elements) {
+      if (element.kind === "passage") add(element.font, slide.id);
+      if (element.kind !== "text") continue;
+      add(element.font, slide.id);
+      for (const paragraph of element.paragraphs) for (const run of paragraph.runs) add(run.font, slide.id);
+    }
+  }
+  return [...found.values()].sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
+}
+
+/** The deck with every text box, passage and run that names `from` (in any case) naming `to` instead. */
+export function deckReplaceFont<T extends Pick<DeckDocument, "slides">>(document: T, from: string, to: string): T {
+  const key = fontKey(from);
+  const swap = <V extends { font?: string }>(value: V): V => (value.font !== undefined && fontKey(value.font) === key ? { ...value, font: to } : value);
+  const element = (one: DeckElement): DeckElement => {
+    if (one.kind === "passage") return swap(one);
+    if (one.kind !== "text") return one;
+    return { ...swap(one), paragraphs: one.paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run: DeckTextRun) => swap(run)) })) };
+  };
+  return { ...document, slides: document.slides.map((slide) => ({ ...slide, elements: slide.elements.map(element) })) };
+}

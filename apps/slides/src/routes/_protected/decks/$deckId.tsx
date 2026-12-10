@@ -1,7 +1,7 @@
-import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckLeftOut, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Check, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Plus, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -18,6 +18,7 @@ import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { DeckPlayer } from "#/components/deck-player";
+import { ImportSummary } from "#/components/import-summary";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
@@ -50,6 +51,7 @@ function DeckPage() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [fontsOpen, setFontsOpen] = useState(false);
   // The document as last changed here, and whether it's changed since it was sent.
   const latest = useRef<DeckDocument | null>(null);
   const changedSince = useRef(false);
@@ -196,8 +198,12 @@ function DeckPage() {
       setHistory({ undo: past.current.length > 0, redo: future.current.length > 0 });
       setEditing(null);
       // The slide changed shows, if it's still there.
-      const now = latest.current.slides;
-      const changed = target.slides.find((one) => !now.includes(one));
+      // By what it holds: a save's answer gives the same slides as new objects.
+      const now = new Map(latest.current.slides.map((one) => [one.id, one]));
+      const changed = target.slides.find((one) => {
+        const was = now.get(one.id);
+        return was !== one && JSON.stringify(was) !== JSON.stringify(one);
+      });
       commit({ ...target, revision: latest.current.revision });
       if (changed) setSelected(changed.id);
     },
@@ -709,6 +715,10 @@ function DeckPage() {
                   <FileUp />
                   {t("slidesApp.importFile")}
                 </DropdownMenuItem>
+                <DropdownMenuItem disabled={!!deck.importing} onClick={() => setFontsOpen(true)} data-testid="deck-fonts">
+                  <Type />
+                  {t("slidesApp.summary.fontsMenu")}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
                   <Trash2 />
@@ -758,10 +768,15 @@ function DeckPage() {
         />
       ) : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
-      {deck.importing ? (
-        <ImportLine
+      {deck.importing || fontsOpen ? (
+        <ImportSummary
           importing={deck.importing}
+          document={doc}
+          onGoTo={setSelected}
+          onChange={(edit) => change(edit)}
           onClose={() => {
+            setFontsOpen(false);
+            if (!deck.importing) return;
             setDeck((current) => (current ? { ...current, importing: null } : current));
             apiClient.closeDeckImport(deckId).catch(() => undefined);
           }}
@@ -850,39 +865,4 @@ function ToolButton({ label, disabled, onClick, testId, children }: { label: str
       {children}
     </Button>
   );
-}
-
-/** How far a file got on its way into slides; then how many came in and what didn't, or why it failed. */
-function ImportLine({ importing, onClose }: { importing: NonNullable<DeckDetail["importing"]>; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const { name, done, pages, state, error, leftOut } = importing;
-  const finished = state === "done" || state === "failed";
-  const missing = leftOutList(leftOut, t);
-  return (
-    <div className={state === "failed" ? "flex items-start gap-2 border-b bg-destructive/10 px-4 py-2 text-sm text-destructive" : "flex items-start gap-2 border-b bg-accent px-4 py-2 text-sm text-accent-foreground"} data-testid="deck-importing" data-state={state}>
-      {finished ? null : <Spinner />}
-      <div className="min-w-0 flex-1">
-        <p>{state === "failed" ? t("slidesApp.importFailed", { name, error: error ?? "" }) : state === "done" ? t("slidesApp.importDone", { name, count: done }) : state === "waiting" ? t("slidesApp.importWaiting", { name }) : t("slidesApp.importWorking", { name, done, pages })}</p>
-        {state === "done" && missing.left.length ? <p data-testid="deck-import-left-out">{t("slidesApp.importLeftOut", { list: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(missing.left) })}</p> : null}
-        {state === "done" && missing.boxes ? <p>{t("slidesApp.importBoxes", { count: missing.boxes })}</p> : null}
-      </div>
-      {finished ? (
-        <Button size="icon" variant="ghost" className="-my-1.5 size-8" aria-label={t("slidesApp.closeImport")} onClick={onClose} data-testid="deck-import-close">
-          <X />
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-/** What an import left out, worded: each kind counted, and the shapes drawn as their box apart. */
-function leftOutList(leftOut: DeckLeftOut | undefined, t: (key: string, options: { count: number }) => string) {
-  const kinds = [
-    ["charts", "slidesApp.leftOutCharts"],
-    ["media", "slidesApp.leftOutMedia"],
-    ["pictures", "slidesApp.leftOutPictures"],
-    ["elements", "slidesApp.leftOutElements"],
-    ["text", "slidesApp.leftOutText"],
-  ] as const;
-  return { left: kinds.filter(([kind]) => leftOut?.[kind]).map(([kind, key]) => t(key, { count: leftOut![kind]! })), boxes: leftOut?.shapes ?? 0 };
 }

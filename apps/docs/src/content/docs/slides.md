@@ -15,7 +15,7 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 - **New deck** makes an empty one: give it a **Name**, and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import PowerPoint or PDF** makes a deck from a file:
-  - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its line and paragraph spacing; its shapes (arrows, stars, icons, lines with their arrowheads), pictures (cropped, and cut to rounded or other frames) and backgrounds, turned and in the same order; a table's cells and lines; each slide's notes. Charts, video and sound aren't brought in yet, nor transitions such as Morph. Fonts keep their names; screens show them with a free font of the same width (Carlito for Calibri, Arimo for Arial, Tinos for Times New Roman) or the same font when it's free (Lato, Montserrat, Roboto), so words wrap where they did. A font that has no such match is shown with the nearest one, so check its slides after importing. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
+  - a **PowerPoint** (.pptx) comes in editable: its text boxes with their words, fonts, sizes, colours, bold and italics, lists and alignment; its line and paragraph spacing; its shapes (arrows, stars, icons, lines with their arrowheads), pictures (cropped, and cut to rounded or other frames) and backgrounds, turned and in the same order; a table's cells and lines; each slide's notes. Charts, video and sound aren't brought in yet, nor animations and transitions such as Morph: the deck says where they were (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)). Fonts keep their names; screens show them with a free font of the same width (Carlito for Calibri, Arimo for Arial, Tinos for Times New Roman) or the same font when it's free (Lato, Montserrat, Roboto), so words wrap where they did. A font that has no such match is shown with the nearest one: the import's summary lists it, to keep or replace. An older .ppt, or a Keynote or OpenDocument presentation, is saved as .pptx (or PDF) first.
   - a **PDF**: each page becomes a slide, shown whole as a picture, its words kept for the stage screen and search. A PDF keeps exactly how the slides looked, but they can't be edited.
 
 ## A deck
@@ -28,7 +28,8 @@ At the top:
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
 - what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures** or a **Bible passage** (see below), in its middle and chosen;
 - **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, or a **Picture slide**, a picture filling it. A new slide goes after the one chosen;
-- under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in and, for a PowerPoint, what wasn't brought in (charts, videos, a picture that couldn't be read); close it with its **×**. One file at a time;
+- under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **N things to check** opens what to do about the rest (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
+  **Fonts**, which lists the deck's fonts that screens draw with another, as after an import;
   and **Delete the deck**, after asking: sets that show it lose it.
 
 Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back) and **Delete**.
@@ -84,6 +85,15 @@ The deck keeps only which verses each slide shows, never their text: it's read f
 ### The brand kit
 
 A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand** at the top picks it, or **No brand**. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the bar of what can be put on the slide, puts one of its logos on the slide, kept with the deck.
+
+### After importing a PowerPoint
+
+Once a PowerPoint has come in, **N things to check**, on the line under the top, opens what didn't come in as it was:
+
+- **Fonts**: each font the screens draw with another, and which: one made to the same widths, or one that looks like it. The numbers after it are the slides it's on: click one to go there. **Replace** draws it with one of the editor's fonts everywhere in the deck, from a short list by kind (**Sans serif**, **Serif**, **Display**, **Script**, **Mono**), its own kind first; **Keep** leaves it as it is.
+- **Not brought in**: charts, videos and sounds, pictures in a kind screens can't show (EMF, WMF), shapes shown as their box, texts cut for length, animations and transitions, each with the slides it was on. **Mark the spots** puts a dashed box where each chart, video or picture was, with what was there, to put a picture in. The **×** at the end of a row takes it off the list.
+
+**Replace** and **Mark the spots** are undone like any other change.
 
 ## Playing it
 

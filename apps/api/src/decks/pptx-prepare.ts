@@ -172,3 +172,42 @@ function relTarget(rels: string | null, kind: string, from: string): string | nu
   }
   return target.startsWith("/") ? target.slice(1) : parts.join("/");
 }
+
+/** A slide's animations and transition, which slides don't hold yet (issue #683, brought in with #652). */
+export interface PptxMotion {
+  /** Its effects: things that come in, go out, stand out or move. */
+  animations: number;
+  /** It changes to the next one with an effect. */
+  transition: boolean;
+}
+
+/** Each slide's animations and transition, in the PowerPoint's order (as pptxtojson reads its slides). */
+export async function pptxMotion(bytes: ArrayBuffer): Promise<PptxMotion[]> {
+  const zip = await JSZip.loadAsync(bytes);
+  const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
+  const presentation = (await read("ppt/presentation.xml")) ?? "";
+  const rels = (await read("ppt/_rels/presentation.xml.rels")) ?? "";
+  const targets = new Map<string, string>();
+  for (const [rel] of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = /\bId="([^"]+)"/.exec(rel)?.[1];
+    const target = /\bTarget="([^"]+)"/.exec(rel)?.[1];
+    if (id && target && /Type="[^"]*\/slide"/.test(rel)) targets.set(id, target.startsWith("/") ? target.slice(1) : `ppt/${target.replace(/^\.\//, "")}`);
+  }
+  const list = /<p:sldIdLst\b[^>]*>([\s\S]*?)<\/p:sldIdLst>/.exec(presentation)?.[1] ?? "";
+  const motions: PptxMotion[] = [];
+  for (const [entry] of list.matchAll(/<p:sldId\b[^>]*>/g)) {
+    const id = /\br:id="([^"]+)"/.exec(entry)?.[1];
+    const name = id ? targets.get(id) : undefined;
+    const xml = name ? ((await read(name)) ?? "") : "";
+    motions.push(motionOf(xml));
+  }
+  return motions;
+}
+
+/** A slide's effects counted from its timing, and whether its transition has one (a bare `<p:transition>` only times it). */
+export function motionOf(xml: string): PptxMotion {
+  const timing = /<p:timing\b[\s\S]*?<\/p:timing>/.exec(xml)?.[0] ?? "";
+  const animations = (timing.match(/\bpresetClass="(entr|exit|emph|path)"/g) ?? []).length;
+  const transitions = [...xml.matchAll(/<p:transition\b[^>]*>([\s\S]*?)<\/p:transition>/g)].map((match) => match[1]!.replace(/<p:sndAc\b[\s\S]*?<\/p:sndAc>/g, ""));
+  return { animations, transition: transitions.some((inner) => /<\w+:\w+/.test(inner)) };
+}

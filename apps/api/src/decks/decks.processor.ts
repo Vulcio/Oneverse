@@ -1,12 +1,12 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, newDeckSlide, readDeckDocument, type DeckImporting, type DeckSlide } from "@oneverse/core";
+import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
-import { preparePptx } from "./pptx-prepare.js";
+import { pptxMotion, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE } from "./deck-files.js";
@@ -70,7 +70,7 @@ export class DecksProcessor extends WorkerHost {
         made.files.push({ id: file.id, storageKey: stored.hash });
         return file.id;
       };
-      const leftOut = pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), {});
+      const { leftOut, places } = pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
       await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now.
         const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
@@ -79,7 +79,7 @@ export class DecksProcessor extends WorkerHost {
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
         await saveDeckDocument(tx, deckId, { ...now, size, slides }, userId);
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
-        const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}) };
+        const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
       });
       return { slides: made.slides.length };
@@ -116,6 +116,7 @@ export class DecksProcessor extends WorkerHost {
   private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
     const ready = await preparePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
     const read = await parsePptx(ready, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    const motion = await pptxMotion(ready).catch(() => []);
     const page = read.size;
     if (!page?.width || !page.height) throw new UnrecoverableError("This PowerPoint has no slide size");
     made.page = canvas ? null : { width: DECK_DEFAULT_SIZE.width, height: Math.max(16, Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width)) };
@@ -123,15 +124,27 @@ export class DecksProcessor extends WorkerHost {
     const pictures = new Map<string, string | null>();
     const slides = read.slides.slice(0, room);
     const leftOut: PptxLeftOut = {};
+    const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
       }
-      made.slides.push(checkedSlide(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut), leftOut));
+      const one = checkedSlide(slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut, places), leftOut);
+      made.slides.push(one);
+      // Its animations and transition, for #652 (issue #683).
+      const moves = motion[index];
+      if (moves?.animations) {
+        leftOut.animations = (leftOut.animations ?? 0) + moves.animations;
+        places.push({ kind: "animations", slideId: one.id });
+      }
+      if (moves?.transition) {
+        leftOut.transitions = (leftOut.transitions ?? 0) + 1;
+        places.push({ kind: "transitions", slideId: one.id });
+      }
       await progress(index + 1, slides.length);
     }
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
-    return leftOut;
+    return { leftOut, places: places.slice(0, LEFT_OUT_PLACES) };
   }
 
   /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
@@ -158,6 +171,9 @@ export class DecksProcessor extends WorkerHost {
   }
 }
 
+/** How many places of what was left out a deck's import keeps (issue #683). */
+const LEFT_OUT_PLACES = 200;
+
 /** A slide made from a PowerPoint as a deck holds it: a part it can't hold is left out (and counted), never the whole import. */
 function checkedSlide(slide: DeckSlide, leftOut: PptxLeftOut): DeckSlide {
   const checked = DeckSlideSchema.safeParse(slide);
@@ -165,5 +181,5 @@ function checkedSlide(slide: DeckSlide, leftOut: PptxLeftOut): DeckSlide {
   const wrong = new Set(checked.error.issues.filter((issue) => issue.path[0] === "elements" && typeof issue.path[1] === "number").map((issue) => issue.path[1] as number));
   leftOut.elements = (leftOut.elements ?? 0) + wrong.size;
   const kept = DeckSlideSchema.safeParse({ ...slide, elements: slide.elements.filter((_, index) => !wrong.has(index)) });
-  return kept.success ? kept.data : newDeckSlide({ source: slide.source, notes: slide.notes });
+  return kept.success ? kept.data : { ...newDeckSlide({ source: slide.source, notes: slide.notes }), id: slide.id };
 }

@@ -163,6 +163,8 @@ const pictureOnSlide = agenda?.elements.find((element) => element.kind === "pict
 check("…its shapes, its pictures as the deck's own, a table's cells", agenda?.elements.some((element) => element.kind === "shape" && element.fill === "#ff0000") && fromPptx.files.some((file) => file.id === pictureOnSlide?.file && file.mimeType === "image/png") && agenda.elements.some((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Service"), JSON.stringify(agenda?.elements));
 check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
 check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
+const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");
+check("…and where: the chart's slide and box on the canvas (issue #683)", chartPlace?.slideId === agenda?.id && chartPlace.w > 0 && chartPlace.h > 0 && chartPlace.x > 960, JSON.stringify(fromPptx?.importing));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set

@@ -1,9 +1,9 @@
-import { DeckSlideSchema, readDeckDocument, emptyDeckDocument } from "@oneverse/core";
+import { DeckSlideSchema, readDeckDocument, emptyDeckDocument, type DeckLeftOutPlace } from "@oneverse/core";
 import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
-import { preparePptx } from "./pptx-prepare.js";
+import { motionOf, pptxMotion, preparePptx } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
 const span = (style: string, text: string) => `<span style="${style}">${text}</span>`;
@@ -58,7 +58,8 @@ describe("PowerPoint slides into a deck's (#647)", () => {
 
   it("brings in lists, shapes, pictures, groups and tables, and counts what it leaves out", () => {
     const leftOut: PptxLeftOut = {};
-    const slide = slideFromPptx(slides[1]!, place, files, { name: "Notices.pptx", page: 2 }, leftOut);
+    const places: DeckLeftOutPlace[] = [];
+    const slide = slideFromPptx(slides[1]!, place, files, { name: "Notices.pptx", page: 2 }, leftOut, places);
     const kinds = slide.elements.map((element) => (element.kind === "shape" ? element.shape : element.kind));
     expect(kinds).toEqual(["picture", "text", "rect", "ellipse", "rect", "rect", "rect", "text", "text", "text", "text"]);
     expect(slide.elements[0]).toMatchObject({ kind: "picture", file: "file_png", x: 1800, y: 20, w: 100, h: 40 });
@@ -68,6 +69,12 @@ describe("PowerPoint slides into a deck's (#647)", () => {
     expect(slide.elements[5]).toMatchObject({ fill: "#123456", x: 220, y: 820, w: 100, h: 40 });
     expect(slide.elements[6]).toMatchObject({ shape: "rect", fill: "#eeeeee", x: 144, y: 936, w: 288, h: 72 });
     expect(leftOut).toEqual({ shapes: 1, charts: 1, media: 1 });
+    // And where, on the deck's canvas (issue #683).
+    expect(places).toEqual([
+      { kind: "shapes", slideId: slide.id, x: 0, y: 0, w: 100, h: 100 },
+      { kind: "charts", slideId: slide.id, x: 0, y: 0, w: 20, h: 20 },
+      { kind: "media", slideId: slide.id, x: 0, y: 0, w: 20, h: 20 },
+    ]);
     expect(() => readDeckDocument({ ...emptyDeckDocument(), slides: [slide] })).not.toThrow();
   });
 
@@ -234,5 +241,32 @@ describe("A PowerPoint made ready to read (#647)", () => {
     // An oval: pptxtojson reads it from the picture, given it here.
     expect(slide).toContain('<a:ext cx="3" cy="4"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr></p:pic>');
     expect(slide.match(/<p:pic>/g)).toHaveLength(2);
+  });
+});
+
+describe("a PowerPoint's animations and transitions (issue #683)", () => {
+  const timing = (...classes: string[]) => `<p:timing><p:tnLst><p:par><p:cTn id="1">${classes.map((one, index) => `<p:cTn id="${index + 2}" presetID="10" presetClass="${one}" nodeType="clickEffect"/>`).join("")}</p:cTn></p:par></p:tnLst></p:timing>`;
+
+  it("counts a slide's effects and whether its transition has one", () => {
+    expect(motionOf(`<p:sld><p:cSld/>${timing("entr", "emph", "exit", "path", "mediacall")}</p:sld>`)).toEqual({ animations: 4, transition: false });
+    expect(motionOf('<p:sld><p:transition spd="med"><p:fade/></p:transition></p:sld>')).toEqual({ animations: 0, transition: true });
+    // Timed only, or a sound only: no effect.
+    expect(motionOf('<p:sld><p:transition advTm="3000"/></p:sld>')).toEqual({ animations: 0, transition: false });
+    expect(motionOf('<p:sld><p:transition><p:sndAc><p:stSnd><p:snd r:embed="rId2"/></p:stSnd></p:sndAc></p:transition></p:sld>')).toEqual({ animations: 0, transition: false });
+  });
+
+  it("reads them slide by slide in the PowerPoint's order", async () => {
+    const zip = new JSZip();
+    zip.file("ppt/presentation.xml", '<p:presentation><p:sldIdLst><p:sldId id="257" r:id="rId3"/><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>');
+    zip.file(
+      "ppt/_rels/presentation.xml.rels",
+      '<Relationships><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>',
+    );
+    zip.file("ppt/slides/slide1.xml", `<p:sld>${timing("entr")}</p:sld>`);
+    zip.file("ppt/slides/slide2.xml", '<p:sld><mc:AlternateContent><mc:Choice><p:transition><p14:vortex/></p:transition></mc:Choice><mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>');
+    expect(await pptxMotion(await zip.generateAsync({ type: "arraybuffer" }))).toEqual([
+      { animations: 0, transition: true },
+      { animations: 1, transition: false },
+    ]);
   });
 });

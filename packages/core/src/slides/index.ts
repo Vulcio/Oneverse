@@ -386,10 +386,23 @@ export interface DeckImporting {
   error?: string;
   /** Once done (a PowerPoint): what it held that the slides don't, counted by kind. */
   leftOut?: DeckLeftOut;
+  /** And where (issue #683): the slide, and the box it took when it has one. The first 200. */
+  leftOutAt?: DeckLeftOutPlace[];
 }
 
-/** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length. */
-export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text", number>>;
+/** Where a PowerPoint held something its slides don't (issue #683). */
+export interface DeckLeftOutPlace {
+  kind: keyof DeckLeftOut;
+  slideId: string;
+  /** Its box on the slide, in canvas units. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}
+
+/** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length; animations and slides' transitions. */
+export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions", number>>;
 
 interface DeckOwner {
   ownerScope: "USER" | "TEAM" | "ORGANIZATION";
@@ -501,4 +514,31 @@ export interface SetItemDeck {
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`, where their Bibles allow; older servers leave it out. */
   passages?: DeckPassages;
+}
+
+/**
+ * The deck with a placeholder where each of `places` was (issue #683): a
+ * dashed box and its `label` ("Chart"), grouped, on its slide, to put a
+ * picture in. A place with no box, or whose slide is gone, is skipped.
+ */
+export function deckMarkLeftOut<T extends Pick<DeckDocument, "slides">>(document: T, places: DeckLeftOutPlace[], label: (kind: DeckLeftOutPlace["kind"]) => string): T {
+  const bySlide = new Map<string, DeckLeftOutPlace[]>();
+  for (const place of places) if (place.w && place.h) bySlide.set(place.slideId, [...(bySlide.get(place.slideId) ?? []), place]);
+  return {
+    ...document,
+    slides: document.slides.map((slide) => {
+      const marks = bySlide.get(slide.id);
+      if (!marks) return slide;
+      const added = marks.flatMap((place): DeckElement[] => {
+        const box = { x: place.x ?? 0, y: place.y ?? 0, w: place.w!, h: place.h! };
+        const group = generateId(ID_PREFIXES.slideGroup);
+        const size = Math.max(12, Math.min(48, Math.round(box.h / 6)));
+        return [
+          { ...box, id: generateId(ID_PREFIXES.slideElement), group, kind: "shape", shape: "rect", stroke: "#808080", strokeWidth: 3, dash: "dash" },
+          { ...box, id: generateId(ID_PREFIXES.slideElement), group, kind: "text", paragraphs: [{ runs: [{ text: label(place.kind) }], align: "center" }], size, color: "#808080", valign: "middle" },
+        ];
+      });
+      return { ...slide, elements: [...slide.elements, ...added].slice(0, DECK_LIMITS.elements) };
+    }),
+  };
 }
