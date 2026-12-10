@@ -6,7 +6,9 @@ import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
 import { AppToaster } from "@oneverse/app/components/app-toaster";
 import { useAccountTheme } from "@oneverse/app/components/account-cards";
-import { AppHeader } from "#/components/app-header";
+import { Presentation } from "lucide-react";
+import { Rail } from "#/components/rail";
+import { Link } from "@tanstack/react-router";
 
 /** Every signed-in page (issue #646): signed out, back to signing in. */
 export const Route = createFileRoute("/_protected")({
@@ -29,8 +31,7 @@ function ProtectedLayout() {
   useAccountTheme(session.theme);
   return (
     <I18nextProvider i18n={i18n}>
-      <AppHeader session={session} />
-      {/* Not for everyone yet (Admin > Features): who it isn't open to is told so. */}
+      {/* Not for everyone yet (Admin > Features): who it isn't open to is told so. Each page has the rail, its items its own (issue #690). */}
       {session.features?.includes("slides") ? <Outlet /> : <NotOpen />}
       <AppToaster />
     </I18nextProvider>
@@ -39,10 +40,14 @@ function ProtectedLayout() {
 
 function NotOpen() {
   const { t } = useTranslation();
+  const { session } = Route.useRouteContext();
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-2 px-4 py-16 text-center" data-testid="slides-not-open">
-      <h1 className="text-2xl font-semibold">{t("slidesApp.notOpenTitle")}</h1>
-      <p className="text-muted-foreground">{t("slidesApp.notOpen")}</p>
-    </main>
+    <div className="flex h-dvh">
+      <Rail session={session} items={[{ id: "decks", label: t("slidesApp.decks"), icon: <Presentation />, active: true, element: <Link to="/decks" /> }]} />
+      <main className="mx-auto flex max-w-xl flex-col gap-2 px-4 py-16 text-center" data-testid="slides-not-open">
+        <h1 className="text-2xl font-semibold">{t("slidesApp.notOpenTitle")}</h1>
+        <p className="text-muted-foreground">{t("slidesApp.notOpen")}</p>
+      </main>
+    </div>
   );
 }

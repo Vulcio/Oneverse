@@ -7,11 +7,11 @@ Oneverse Slides is where decks of slides are made for the [screens](/screens/): 
 
 ## Signing in
 
-It's your Oneverse account, as in every app: Oneverse Slides sends you to Oneverse to sign in (see [Signing in](/getting-started/#signing-in)), and back. The menu under your picture has **Settings**, which opens your account in Oneverse, **Help**, which opens this page, and **Sign out**.
+It's your Oneverse account, as in every app: Oneverse Slides sends you to Oneverse to sign in (see [Signing in](/getting-started/#signing-in)), and back. Down the left is the rail, as in Songverse: the app's logo at the top opens your other apps, and the menu under your picture at the bottom has **Settings**, which opens your account in Oneverse, **Help**, which opens this page, and **Sign out**.
 
 ## Your decks
 
-**Decks** lists the decks you can open: your own, your teams' and your organisations'. Each card shows the deck's first slide, how many slides it has and, for a team's or an organisation's, whose it is.
+**Decks** lists the decks you can open: your own, your teams' and your organisations'. Each card shows the deck's first slide, whose it is, how many slides it has and when it was last changed. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' decks. Beside it, the panel narrows them to whose they are: **Mine**, or one team or organisation. **Search decks** finds them by name.
 
 - **New deck** makes an empty one: give it a **Name**, its **Slide size** - **Wide (16:9)**, the default, **Standard (4:3)** for older projectors, or **Custom**, any width and height, started from 16:10, 21:9 or 32:9 for an LED wall, 9:16 for a portrait screen, or 1:1 - and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's deck is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import PowerPoint or PDF** makes a deck from a file:
@@ -20,31 +20,62 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 ## A deck
 
-A deck opens with its slides down the side, the chosen one big in the middle, and what's on it on the right. Every change is saved a moment after you make it: **Saved** at the top says when it's done. If someone else saved the deck meanwhile, it's opened again with their changes, and yours from before are in its history.
+A deck opens with its slides down the side, the chosen one big in the middle, its notes under it, and what's on it on the right. Every change is saved a moment after you make it: **Saved** at the top says when it's done. If someone else saved the deck meanwhile, it's opened again with their changes, and yours from before are in its history.
+
+The rail changes while a deck is open: each item opens its panel beside it, and pressing the one open again closes it, to give the slide more room.
+
+- **Slides**: the deck's slides, in their sections (see [Sections](/slides/#sections));
+- **Layers**: what's on the chosen slide, the top first (see [Layers](/slides/#layers));
+- **Layouts**: the layouts to add a slide from (see [Layouts](/slides/#layouts));
+- **Media**: the deck's pictures, to put one on the slide again, a **Picture from a file**, and the **Free pictures**;
+- **Bible**: a Bible passage (see [Bible passages](/slides/#bible-passages));
+- **Brand**: the deck's brand kit (see [The brand kit](/slides/#the-brand-kit));
+- **All decks**, back to the list.
 
 At the top:
 
-- the deck's **Name**, changed where it's written;
+- the deck's **Name**, changed where it's written, and whose it is;
+- **One slide** or **All slides**, the whole deck at once (see [Sections](/slides/#sections));
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
-- what can be put on the chosen slide: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures** or a **Bible passage** (see below), in its middle and chosen;
-- **Add a slide**: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen;
+- **Play** (see [Playing it](/slides/#playing-it));
 - under **More** (**…**): **Import PowerPoint or PDF**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **N things to check** opens what to do about the rest (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
   **Slide size**, to change the deck's: **Lay out again** draws the slides made from a layout again for the new size (their columns stacked on a slide taller than wide), with what you typed and put in them, and scales the others to fit, centred; **Scale to fit** keeps every slide as it is, smaller or larger, with bands of its background colour;
   **Check contrast** (see [Words that can be read](/slides/#words-that-can-be-read));
   **Fonts**, which lists the deck's fonts that screens draw with another, as after an import;
   and **Delete the deck**, after asking: sets that show it lose it.
 
-Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back) and **Delete**.
+At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures**, a **Bible passage** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
 
-On the right, for the chosen slide when nothing on it is chosen:
+Under the slide, **Notes** are for the presenter and the stage screen, never on the audience's.
 
+Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back), **Start a section here** and **Delete**. Slides can also be dragged to another place in the list.
+
+On the right, **Design**, for the chosen slide when nothing on it is chosen:
+
+- **Layout**: the one it was made from, and **Layouts** to add another;
 - **Name**: what the list and the operator call it; left empty, its first words.
 - **Background**: its colour, and **Choose a picture** to fill it with one (**Remove the picture** takes it away).
-- **Notes**: for the presenter and the stage screen, never on the audience's.
+
+### Simple and Advanced
+
+**Design** shows what's chosen in one of two ways, **Simple** or **Advanced**, switched at its top; the device remembers which.
+
+- **Simple** keeps to a few choices: a text's style from the brand (**Title**, **Heading**, **Body** or **Caption**: the brand's headings or text font, at a size made for the slide), **Bold**, **Italic** and **Underline**, lists, its alignment, its size (**S**, **M**, **L** or **XL**) and **Colour**; a shape's **Fill** and **Line**; a picture's **Fit**, **Round** and **Crop**; and lining up and arranging.
+- **Advanced** shows every value, as below: where it is, its size, turn and opacity, the font and size in numbers, a line's width and style, and so on.
+
+### Sections
+
+A deck can be cut into sections, as a service is: a welcome, the songs, the message, the closing. **Start a section here**, under the chosen slide (or **Section** at the top of the list), starts one at that slide, with the slides after it up to the next section; type its name. Each section's name is over its slides in the list, folds them away when clicked, and has a menu (**…**) to **Rename** it, **Move the section up** or **down** with its slides, or **Remove the section (keep its slides)**, which join the section before. A slide dragged among another section's goes into it, and a new slide goes in the section of the one before it.
+
+**All slides**, at the top, shows the whole deck at once, a row for each section: click a slide to open it, drag one to move it (onto a section's name to put it first there), and **+** at the end of a row opens **Layouts** to add a slide to that section. Live's operator page names the sections over their slides too.
+
+### Layers
+
+**Layers** lists what's on the chosen slide, the top of the stack first: a text by its first words, a shape or picture by what it is, a group as one row that opens to its own. Click one to choose it (Shift or Ctrl to add it to what's chosen), and drag one above another to bring it in front.
 
 ### Layouts
 
-**Add a slide** shows layouts for the slides people make most, by group: **Basics** (title, section break, title and text, two columns), **Pictures** (picture and words, full picture, full video, picture grid, quote), **Facts and plans** (big number, three points, timeline, agenda), **Gatherings** (welcome, announcement, speaker, Scripture), **Giving and closing** (giving, countdown, contact, thank you), **Steps** (process, staircase, cycle, roadmap, funnel, numbered steps, before and after, step by step), **Shapes** and **Strips**. Each is drawn as it will be added: in the deck's size, and in its brand kit's colours and fonts when it has one (navy, gold and Montserrat when it hasn't).
+**Slide**, in the toolbar, and **Layouts**, on the rail, show layouts for the slides people make most, by group: **Basics** (title, section break, title and text, two columns), **Pictures** (picture and words, full picture, full video, picture grid, quote), **Facts and plans** (big number, three points, timeline, agenda), **Gatherings** (welcome, announcement, speaker, Scripture), **Giving and closing** (giving, countdown, contact, thank you), **Steps** (process, staircase, cycle, roadmap, funnel, numbered steps, before and after, step by step), **Shapes** and **Strips**. Each is drawn as it will be added: in the deck's size, and in its brand kit's colours and fonts when it has one (navy, gold and Montserrat when it hasn't).
 
 A layout is made of the slide's own text boxes and shapes, so everything on it can be changed, moved or deleted. Its empty boxes say what goes in them, faded; type over them. Its places for a picture or a video show a picture's or a film's mark: choose one with a double click, or **Choose a picture** (**Choose a video**) or **Free pictures** on the right, and it fills the place, cut to its shape (a circle, an arch). An empty box or place isn't shown when the deck plays or on the screens. **Step by step** adds a slide for each of its four steps, the bar at the top lit up to it. The countdown's clock is words for now: type the time.
 
@@ -86,19 +117,19 @@ A text box or a Bible passage that doesn't stand out enough from what's under it
 
 ### Free pictures
 
-**Free pictures**, in the bar of what can be put on the slide, searches photos from Pexels and Pixabay that are free to use. It's there once the server's admin has given them a key (Admin > **Free pictures**). Write what you're looking for and **Search**; choose where from when both are set up, and a **Shape** (**Wide** by default, **Tall**, **Square** for Pexels, or **Any shape**); **More pictures** shows the next ones. Click one to put it on the slide, or tick **Fill the slide (behind everything)** first to make it the slide's background. It's kept with the deck, so it shows offline and on every screen.
+**Free pictures**, in the toolbar under the slide or in **Media**, searches photos from Pexels and Pixabay that are free to use. It's there once the server's admin has given them a key (Admin > **Free pictures**). Write what you're looking for and **Search**; choose where from when both are set up, and a **Shape** (**Wide** by default, **Tall**, **Square** for Pexels, or **Any shape**); **More pictures** shows the next ones. Click one to put it on the slide, or tick **Fill the slide (behind everything)** first to make it the slide's background. It's kept with the deck, so it shows offline and on every screen.
 
 Who took it is shown small in its bottom right corner, as the providers ask: its **Credit**, on the right when it's chosen, can be reworded or emptied.
 
 ### Bible passages
 
-**Bible passage**, in the bar of what can be put on the slide, puts verses on slides. Pick the **Version** (a Bible imported on the server, or one of YouVersion's), write the **Verses** ("John 3:16-18") and **Read**. Then choose what goes **On each slide** (**1 verse**, **2 verses**, **3 verses** or **As many as fit**), the **Verse numbers** (**With several verses**, **Always** or **Never**) and whether to **Show the reference under the verses**: the dialog says how many slides that makes, and **Add** puts them after the chosen slide, with its background. A verse too long for one slide goes on over the next, at the end of a sentence when there is one.
+**Bible passage**, in the toolbar under the slide or **Bible** on the rail, puts verses on slides. Pick the **Version** (a Bible imported on the server, or one of YouVersion's), write the **Verses** ("John 3:16-18") and **Read**. Then choose what goes **On each slide** (**1 verse**, **2 verses**, **3 verses** or **As many as fit**), the **Verse numbers** (**With several verses**, **Always** or **Never**) and whether to **Show the reference under the verses**: the dialog says how many slides that makes, and **Add** puts them after the chosen slide, with its background. A verse too long for one slide goes on over the next, at the end of a sentence when there is one.
 
 The deck keeps only which verses each slide shows, never their text: it's read from the Bible each time the deck is shown, with the Bible's copyright under it. So a Bible the admin doesn't allow on screens shows its verses in the editor only (the dialog warns), and a YouVersion passage needs YouVersion set up (see [Admin](/admin/#bibles)). When chosen, the verses' **Size**, **Colour**, **Fill**, **Font** and alignment can be changed; to show other verses, add the passage again.
 
 ### The brand kit
 
-A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand** at the top picks it, or **No brand**. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the bar of what can be put on the slide, puts one of its logos on the slide, kept with the deck.
+A deck can use one of your teams' or organisations' [brand kits](/brands/): **Brand**, on the rail, picks it, or **No brand**, and shows its colours, fonts and logos. A team's or an organisation's new deck starts with its default brand. Its colours show as round swatches under every colour in the panel, and its headings and text fonts at the top of **Font**: what's picked from them follows the brand, so a slide changes when the brand does. A new title is in the brand's headings font, new text in its text font. **A logo of the brand**, in the toolbar, or a logo clicked in **Brand**, puts one of its logos on the slide, kept with the deck.
 
 ### After importing a PowerPoint
 

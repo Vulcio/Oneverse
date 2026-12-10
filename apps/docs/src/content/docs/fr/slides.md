@@ -7,11 +7,11 @@ Oneverse Slides est l'endroit où l'on fait des présentations pour les [écrans
 
 ## Se connecter
 
-C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vous envoie vous connecter sur Oneverse (voir [Se connecter](/fr/getting-started/#se-connecter)), puis vous ramène. Le menu sous votre photo propose **Paramètres**, qui ouvre votre compte dans Oneverse, **Aide**, qui ouvre cette page, et **Se déconnecter**.
+C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vous envoie vous connecter sur Oneverse (voir [Se connecter](/fr/getting-started/#se-connecter)), puis vous ramène. À gauche se trouve le rail, comme dans Songverse : le logo de l'application, en haut, ouvre vos autres applications, et le menu sous votre photo, en bas, propose **Paramètres**, qui ouvre votre compte dans Oneverse, **Aide**, qui ouvre cette page, et **Se déconnecter**.
 
 ## Vos présentations
 
-**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, le nombre de diapositives et, pour celle d'une équipe ou d'une organisation, à qui elle est.
+**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe ou une organisation. **Rechercher une présentation** les trouve par leur nom.
 
 - **Nouvelle présentation** en crée une vide : donnez-lui un **Nom**, sa **Taille des diapositives** - **Large (16:9)**, par défaut, **Standard (4:3)** pour les anciens projecteurs, ou **Personnalisée**, toute largeur et hauteur, à partir de 16:10, 21:9 ou 32:9 pour un mur LED, 9:16 pour un écran vertical, ou 1:1 - et, si vous administrez une équipe ou une organisation, dites **À qui** elle est - **À moi**, ou l'une d'elles. Celle d'une équipe est modifiée par ses administrateurs et vue par ses membres ; celle d'une organisation, par ses administrateurs et tous ses membres.
 - **Importer un PowerPoint ou un PDF** crée une présentation à partir d'un fichier :
@@ -20,31 +20,62 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 
 ## Une présentation
 
-Une présentation s'ouvre avec ses diapositives sur le côté, celle choisie en grand au milieu, et ce qu'elle contient à droite. Chaque modification est enregistrée un instant après : **Enregistré**, en haut, dit quand c'est fait. Si quelqu'un d'autre l'a enregistrée entre-temps, elle est rouverte avec ses modifications, et les vôtres d'avant sont dans son historique.
+Une présentation s'ouvre avec ses diapositives sur le côté, celle choisie en grand au milieu, ses notes dessous, et ce qu'elle contient à droite. Chaque modification est enregistrée un instant après : **Enregistré**, en haut, dit quand c'est fait. Si quelqu'un d'autre l'a enregistrée entre-temps, elle est rouverte avec ses modifications, et les vôtres d'avant sont dans son historique.
+
+Le rail change quand une présentation est ouverte : chaque élément ouvre son panneau à côté, et un nouvel appui sur celui qui est ouvert le ferme, pour laisser plus de place à la diapositive.
+
+- **Diapositives** : celles de la présentation, dans leurs sections (voir [Sections](/fr/slides/#sections)) ;
+- **Calques** : ce qu'il y a sur la diapositive choisie, le dessus d'abord (voir [Calques](/fr/slides/#calques)) ;
+- **Mises en page** : celles à partir desquelles ajouter une diapositive (voir [Mises en page](/fr/slides/#mises-en-page)) ;
+- **Médias** : les images de la présentation, pour en remettre une sur la diapositive, une **Image depuis un fichier** et les **Images libres** ;
+- **Bible** : un passage biblique (voir [Passages bibliques](/fr/slides/#passages-bibliques)) ;
+- **Marque** : la marque de la présentation (voir [La marque](/fr/slides/#la-marque)) ;
+- **Présentations**, pour revenir à la liste.
 
 En haut :
 
-- le **Nom** de la présentation, modifié là où il est écrit ;
+- le **Nom** de la présentation, modifié là où il est écrit, et à qui elle est ;
+- **Une diapositive** ou **Toutes les diapositives**, toute la présentation d'un coup (voir [Sections](/fr/slides/#sections)) ;
 - **Annuler** et **Rétablir** (Ctrl Z et Ctrl Maj Z, ⌘ sur un Mac), en remontant toutes les modifications depuis l'ouverture ;
-- ce qu'on peut ajouter à la diapositive choisie : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, l'une des **Images libres** ou un **Passage biblique** (voir plus bas), au milieu, et choisi ;
-- **Ajouter une diapositive** : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, une **Image depuis un fichier** qui la remplit, ou l'une des mises en page (voir [Mises en page](/fr/slides/#mises-en-page)). Une nouvelle diapositive va après celle choisie ;
+- **Lire** (voir [La lire](/fr/slides/#la-lire)) ;
 - sous **Plus** (**…**) : **Importer un PowerPoint ou un PDF** : ses diapositives vont à la fin de la présentation, pendant qu'une ligne sous le haut dit où il en est. Une fois fini, la ligne dit combien de diapositives sont arrivées, et **N points à vérifier** ouvre ce qu'il reste à faire (voir [Après l'import d'un PowerPoint](/fr/slides/#après-limport-dun-powerpoint)) ; fermez-la avec son **×**. Un fichier à la fois ;
   **Taille des diapositives**, pour changer celle de la présentation : **Remettre en page** redessine pour la nouvelle taille les diapositives faites d'une mise en page (leurs colonnes empilées sur une diapositive plus haute que large), avec ce que vous y avez écrit et mis, et met les autres à l'échelle, centrées ; **Mettre à l'échelle** garde chaque diapositive telle quelle, plus petite ou plus grande, avec des bandes de sa couleur de fond ;
   **Vérifier le contraste** (voir [Un texte lisible](/fr/slides/#un-texte-lisible)) ;
   **Polices**, qui liste les polices de la présentation que les écrans dessinent avec une autre, comme après un import ;
   et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
 
-Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupliquer**, **Masquer sur les écrans** (une diapositive masquée reste dans la présentation, estompée, et les écrans la sautent ; **Afficher sur les écrans** la remet) et **Supprimer**.
+Au pied de la diapositive, la barre d'outils a ce qu'on peut y mettre : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, l'une des **Images libres**, un **Passage biblique** ou **Un logo de la marque** (voir plus bas), au milieu, et choisi ; et **Diapositive**, pour en ajouter une : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, une **Image depuis un fichier** qui la remplit, ou l'une des mises en page (voir [Mises en page](/fr/slides/#mises-en-page)). Une nouvelle diapositive va après celle choisie, dans sa section.
 
-À droite, pour la diapositive choisie quand rien n'y est choisi :
+Sous la diapositive, les **Notes** sont pour l'intervenant et l'écran de scène ; jamais sur celui du public.
 
+Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupliquer**, **Masquer sur les écrans** (une diapositive masquée reste dans la présentation, estompée, et les écrans la sautent ; **Afficher sur les écrans** la remet), **Commencer une section ici** et **Supprimer**. On peut aussi faire glisser une diapositive à une autre place dans la liste.
+
+À droite, **Apparence**, pour la diapositive choisie quand rien n'y est choisi :
+
+- **Mise en page** : celle dont elle est faite, et **Mises en page** pour en ajouter une autre ;
 - **Nom** : comment le déroulé et l'opérateur l'appellent ; laissé vide, ses premiers mots.
 - **Fond** : sa couleur, et **Choisir une image** pour la remplir d'une image (**Retirer l'image** l'enlève).
-- **Notes** : pour l'intervenant et l'écran de scène ; jamais sur celui du public.
+
+### Simple et Avancé
+
+**Apparence** montre ce qui est choisi de deux façons, **Simple** ou **Avancé**, au choix en haut ; l'appareil se souvient du choix.
+
+- **Simple** s'en tient à quelques choix : le style d'un texte, tiré de la marque (**Titre**, **Intertitre**, **Texte** ou **Légende** : la police de titres ou de texte de la marque, à une taille faite pour la diapositive), **Gras**, **Italique** et **Souligné**, les listes, l'alignement, la taille (**S**, **M**, **L** ou **XL**) et la **Couleur** ; le **Remplissage** et le **Trait** d'une forme ; l'**Ajustement**, **Rond** et **Rogner** d'une image ; et l'alignement et la disposition.
+- **Avancé** montre toutes les valeurs, comme plus bas : la position, la taille, la rotation et l'opacité, la police et la taille en chiffres, l'épaisseur et le style d'un trait, etc.
+
+### Sections
+
+Une présentation peut être découpée en sections, comme un culte : l'accueil, les chants, le message, la fin. **Commencer une section ici**, sous la diapositive choisie (ou **Section** en haut de la liste), en commence une à cette diapositive, avec celles qui suivent jusqu'à la section suivante ; écrivez son nom. Le nom de chaque section est au-dessus de ses diapositives dans la liste, les replie quand on clique dessus, et a un menu (**…**) pour la **Renommer**, la **Monter la section** ou la **Descendre la section** avec ses diapositives, ou la **Retirer la section (garder ses diapositives)**, qui rejoignent la section d'avant. Une diapositive glissée parmi celles d'une autre section y entre, et une nouvelle diapositive va dans la section de celle d'avant.
+
+**Toutes les diapositives**, en haut, montre toute la présentation d'un coup, une ligne par section : cliquez sur une diapositive pour l'ouvrir, faites-en glisser une pour la déplacer (sur le nom d'une section pour la mettre en premier), et **+** en bout de ligne ouvre **Mises en page** pour ajouter une diapositive à cette section. La page de l'opérateur, en direct, nomme aussi les sections au-dessus de leurs diapositives.
+
+### Calques
+
+**Calques** liste ce qu'il y a sur la diapositive choisie, le dessus de la pile d'abord : un texte par ses premiers mots, une forme ou une image par ce qu'elle est, un groupe en une ligne qui s'ouvre sur ce qu'il contient. Cliquez sur l'un pour le choisir (Maj ou Ctrl pour l'ajouter à ce qui est choisi), et faites-en glisser un au-dessus d'un autre pour le mettre devant.
 
 ### Mises en page
 
-**Ajouter une diapositive** montre des mises en page pour les diapositives les plus courantes, par groupe : **Essentiels** (titre, début de partie, titre et texte, deux colonnes), **Images** (image et texte, image pleine, vidéo pleine, grille d'images, citation), **Chiffres et plans** (grand chiffre, trois points, frise, programme), **Rassemblements** (bienvenue, annonce, orateur, Écriture), **Offrande et fin** (offrande, compte à rebours, contact, merci), **Étapes** (processus, escalier, cycle, feuille de route, entonnoir, étapes numérotées, avant et après, pas à pas), **Formes** et **Bandes**. Chacune est dessinée comme elle sera ajoutée : à la taille de la présentation, et aux couleurs et polices de sa marque quand elle en a une (marine, or et Montserrat sinon).
+**Diapositive**, dans la barre d'outils, et **Mises en page**, sur le rail, montrent des mises en page pour les diapositives les plus courantes, par groupe : **Essentiels** (titre, début de partie, titre et texte, deux colonnes), **Images** (image et texte, image pleine, vidéo pleine, grille d'images, citation), **Chiffres et plans** (grand chiffre, trois points, frise, programme), **Rassemblements** (bienvenue, annonce, orateur, Écriture), **Offrande et fin** (offrande, compte à rebours, contact, merci), **Étapes** (processus, escalier, cycle, feuille de route, entonnoir, étapes numérotées, avant et après, pas à pas), **Formes** et **Bandes**. Chacune est dessinée comme elle sera ajoutée : à la taille de la présentation, et aux couleurs et polices de sa marque quand elle en a une (marine, or et Montserrat sinon).
 
 Une mise en page est faite des zones de texte et des formes de la diapositive : tout peut y être changé, déplacé ou supprimé. Ses zones vides disent ce qu'elles attendent, estompé ; écrivez par-dessus. Ses emplacements pour une image ou une vidéo montrent le signe d'une image ou d'un film : choisissez-en une par un double clic, ou avec **Choisir une image** (**Choisir une vidéo**) ou **Images libres** à droite, et elle remplit l'emplacement, découpée à sa forme (un cercle, une arche). Une zone ou un emplacement vide n'apparaît ni à la lecture ni sur les écrans. **Pas à pas** ajoute une diapositive pour chacune de ses quatre étapes, la barre du haut allumée jusqu'à elle. L'horloge du compte à rebours est du texte pour l'instant : écrivez l'heure.
 
@@ -86,19 +117,19 @@ Une zone de texte ou un passage biblique qui ne se détache pas assez de ce qu'i
 
 ### Images libres
 
-**Images libres**, dans la barre de ce qu'on peut ajouter à la diapositive, cherche des photos de Pexels et Pixabay libres d'utilisation. Elle apparaît dès que l'administrateur du serveur leur a donné une clé (Administration > **Images libres**). Écrivez ce que vous cherchez puis **Chercher** ; choisissez d'où quand les deux sont configurés, et une **Forme** (**Large** par défaut, **Haute**, **Carrée** pour Pexels, ou **Toutes formes**) ; **Plus d'images** affiche les suivantes. Cliquez sur l'une pour la mettre sur la diapositive, ou cochez d'abord **Remplir la diapositive (derrière tout)** pour en faire le fond. Elle est gardée avec la présentation : elle s'affiche hors ligne et sur tous les écrans.
+**Images libres**, dans la barre d'outils sous la diapositive ou dans **Médias**, cherche des photos de Pexels et Pixabay libres d'utilisation. Elle apparaît dès que l'administrateur du serveur leur a donné une clé (Administration > **Images libres**). Écrivez ce que vous cherchez puis **Chercher** ; choisissez d'où quand les deux sont configurés, et une **Forme** (**Large** par défaut, **Haute**, **Carrée** pour Pexels, ou **Toutes formes**) ; **Plus d'images** affiche les suivantes. Cliquez sur l'une pour la mettre sur la diapositive, ou cochez d'abord **Remplir la diapositive (derrière tout)** pour en faire le fond. Elle est gardée avec la présentation : elle s'affiche hors ligne et sur tous les écrans.
 
 Son auteur est affiché en petit dans son coin en bas à droite, comme les fournisseurs le demandent : son **Crédit**, à droite quand elle est choisie, peut être reformulé ou vidé.
 
 ### Passages bibliques
 
-**Passage biblique**, dans la barre de ce qu'on peut ajouter à la diapositive, met des versets sur des diapositives. Choisissez la **Version** (une Bible importée sur le serveur, ou l'une de YouVersion), écrivez les **Versets** (« Jean 3:16-18 ») puis **Lire**. Choisissez ensuite ce qui va **Sur chaque diapositive** (**1 verset**, **2 versets**, **3 versets** ou **Autant qu'il en tient**), les **Numéros des versets** (**Avec plusieurs versets**, **Toujours** ou **Jamais**) et s'il faut **Afficher la référence sous les versets** : la fenêtre dit combien de diapositives cela fait, et **Ajouter** les met après la diapositive choisie, avec son fond. Un verset trop long pour une diapositive continue sur la suivante, à la fin d'une phrase quand il y en a une.
+**Passage biblique**, dans la barre d'outils sous la diapositive ou **Bible** sur le rail, met des versets sur des diapositives. Choisissez la **Version** (une Bible importée sur le serveur, ou l'une de YouVersion), écrivez les **Versets** (« Jean 3:16-18 ») puis **Lire**. Choisissez ensuite ce qui va **Sur chaque diapositive** (**1 verset**, **2 versets**, **3 versets** ou **Autant qu'il en tient**), les **Numéros des versets** (**Avec plusieurs versets**, **Toujours** ou **Jamais**) et s'il faut **Afficher la référence sous les versets** : la fenêtre dit combien de diapositives cela fait, et **Ajouter** les met après la diapositive choisie, avec son fond. Un verset trop long pour une diapositive continue sur la suivante, à la fin d'une phrase quand il y en a une.
 
 La présentation ne garde que les versets que montre chaque diapositive, jamais leur texte : il est lu dans la Bible à chaque affichage de la présentation, avec le copyright de la Bible dessous. Une Bible que l'administrateur n'autorise pas sur les écrans n'affiche donc ses versets que dans l'éditeur (la fenêtre le signale), et un passage YouVersion demande que YouVersion soit configuré (voir [Administration](/fr/admin/#bibles)). Une fois choisis, la **Taille**, la **Couleur**, le **Remplissage**, la **Police** et l'alignement des versets peuvent être modifiés ; pour afficher d'autres versets, ajoutez à nouveau le passage.
 
 ### La marque
 
-Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes ou organisations : **Marque**, en haut, la choisit, ou **Aucune marque**. Une nouvelle présentation d'une équipe ou d'une organisation commence avec sa marque par défaut. Ses couleurs apparaissent en pastilles rondes sous chaque couleur du panneau, et ses polices de titres et de texte en haut de **Police** : ce qui y est choisi suit la marque, et une diapositive change quand la marque change. Un nouveau titre est dans la police de titres de la marque, un nouveau texte dans sa police de texte. **Un logo de la marque**, dans la barre de ce qu'on peut ajouter, met l'un de ses logos sur la diapositive, gardé avec la présentation.
+Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes ou organisations : **Marque**, sur le rail, la choisit, ou **Aucune marque**, et montre ses couleurs, polices et logos. Une nouvelle présentation d'une équipe ou d'une organisation commence avec sa marque par défaut. Ses couleurs apparaissent en pastilles rondes sous chaque couleur du panneau, et ses polices de titres et de texte en haut de **Police** : ce qui y est choisi suit la marque, et une diapositive change quand la marque change. Un nouveau titre est dans la police de titres de la marque, un nouveau texte dans sa police de texte. **Un logo de la marque**, dans la barre d'outils, ou un logo cliqué dans **Marque**, met l'un de ses logos sur la diapositive, gardé avec la présentation.
 
 ### Après l'import d'un PowerPoint
 

@@ -10,6 +10,7 @@ export * from "./edit.js";
 export * from "./passages.js";
 export * from "./from-text.js";
 export * from "./templates.js";
+export * from "./sections.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -218,6 +219,8 @@ export const DeckSlideSchema = z.strictObject({
   words: z.string().max(DECK_LIMITS.text).default(""),
   /** How long it stays when the deck plays by itself (a lobby loop, #651); null: until the next click. */
   seconds: z.number().min(1).max(3600).nullable().default(null),
+  /** The deck's section it's in (issue #690), by its id; left out, or one the deck no longer has, none. */
+  section: id(ID_PREFIXES.deckSection).optional(),
   /** The page template it was made from (issue #680), so it's laid out again when the deck changes size. */
   layout: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
@@ -228,6 +231,13 @@ export const DeckSlideSchema = z.strictObject({
 });
 export type DeckSlide = z.infer<typeof DeckSlideSchema>;
 
+/** A name over a run of the deck's slides (issue #690): in the slide list, the grid and Live. Its slides say they're in it. */
+export const DeckSectionSchema = z.strictObject({
+  id: id(ID_PREFIXES.deckSection),
+  name: z.string().trim().min(1).max(DECK_LIMITS.name),
+});
+export type DeckSection = z.infer<typeof DeckSectionSchema>;
+
 export const DeckDocumentSchema = z.strictObject({
   $schema: z.literal(DECK_DOCUMENT_SCHEMA),
   /** Goes up with every save: a screen showing an older one reads the deck again. */
@@ -236,6 +246,8 @@ export const DeckDocumentSchema = z.strictObject({
     .strictObject({ width: z.number().int().min(16).max(DECK_LIMITS.canvas), height: z.number().int().min(16).max(DECK_LIMITS.canvas) })
     .default({ ...DECK_DEFAULT_SIZE }),
   slides: z.array(DeckSlideSchema).max(DECK_LIMITS.slides),
+  /** Its sections' names (issue #690); which slides are in each, the slides say. */
+  sections: z.array(DeckSectionSchema).max(DECK_LIMITS.slides).optional(),
 });
 export type DeckDocument = z.infer<typeof DeckDocumentSchema>;
 /** A document as a client writes it: defaults left out. */
@@ -255,8 +267,12 @@ export function readDeckDocument(json: unknown): DeckDocument {
 }
 
 /** What's wrong with a deck that its schema can't say: an id used twice. Null when nothing. */
-export function deckDocumentProblem(document: Pick<DeckDocument, "slides">): string | null {
+export function deckDocumentProblem(document: Pick<DeckDocument, "slides" | "sections">): string | null {
   const ids = new Set<string>();
+  for (const section of document.sections ?? []) {
+    if (ids.has(section.id)) return `The id ${section.id} is used twice in the deck`;
+    ids.add(section.id);
+  }
   for (const slide of document.slides) {
     for (const one of [slide.id, ...slide.elements.map((element) => element.id)]) {
       if (ids.has(one)) return `The id ${one} is used twice in the deck`;

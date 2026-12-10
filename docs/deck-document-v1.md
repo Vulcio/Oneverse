@@ -22,13 +22,20 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "elements": [ /* text, picture, video, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
-      "seconds": null,
-      "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise                 // how long it stays when the deck plays by itself (later, #651)
+      "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
+      "section": "dsec_…",             // the section it's in (issue #690), left out when none
+      "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise
       "source": { "kind": "pdf", "name": "Notices.pdf", "page": 2 }   // where it came from, when imported; null if made here
     }
-  ]
+  ],
+  "sections": [ { "id": "dsec_…", "name": "Welcome" } ]   // the sections' names (issue #690), left out when none
 }
 ```
+
+A section (issue #690) is a name over a run of slides: each slide says which one it's in, the deck keeps their
+names. Its slides stay together (`deckSectionRuns()` reads them in runs; one moved among another section's slides
+joins it, `deckMoveSlides()`), a slide naming a section the deck doesn't have is in none, and a section no slide is in
+is dropped (`deckTidySections()`). They're only for the people making and presenting the deck: screens never show them.
 
 ## Elements
 

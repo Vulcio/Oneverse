@@ -1,7 +1,8 @@
 // Decks of slides in a set (Oneverse Slides, issue #646), in two browsers: the leader adds a deck from the
 // set's page ("Add a deck"), reads it in the set as the screens show it, each slide with its notes; a paired
 // screen draws a presented slide as it was made (its words, its picture, its colours) over the template, the
-// next coming in when it's presented; the operator's page shows the deck's slides as tiles, and their notes.
+// next coming in when it's presented; the operator's page shows the deck's slides as tiles, their sections' names
+// (issue #690) and their notes.
 // A text item turned into slides from its page shows the deck made from it.
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -25,9 +26,11 @@ await api(leader, "PATCH", `/decks/${deck.id}`, {
     revision: 0,
     slides: [
       { id: "sld_welcome", background: { color: "#123456" }, elements: [text("el_title", "Welcome home", 300), text("el_sub", "Coffee after the service", 600, 56)], notes: "Mention the new families" },
-      { id: "sld_photo", background: { color: "#000000" }, elements: [{ id: "el_photo", kind: "picture", x: 0, y: 0, w: 960, h: 1080, file: picture.id, fit: "cover" }, text("el_caption", "Youth night Friday", 440)] },
+      { id: "sld_photo", section: "dsec_notices", background: { color: "#000000" }, elements: [{ id: "el_photo", kind: "picture", x: 0, y: 0, w: 960, h: 1080, file: picture.id, fit: "cover" }, text("el_caption", "Youth night Friday", 440)] },
       { id: "sld_hidden", hidden: true, elements: [text("el_x", "Not shown", 400)] },
     ],
+    // A section from the second slide (issue #690): its name over its tiles in Live.
+    sections: [{ id: "dsec_notices", name: "This week" }],
   },
 });
 
@@ -103,6 +106,9 @@ try {
     const tiles = desk.getByTestId("operator-slides").getByTestId("operator-slide");
     await tiles.nth(0).getByTestId("operator-deck-slide").getByText("Welcome home").waitFor({ timeout: 10000 });
     if ((await tiles.count()) !== 2) throw new Error(`${await tiles.count()} tiles`);
+    // The deck's section named where it starts (issue #690), once.
+    const sections = desk.getByTestId("operator-slides").getByTestId("operator-deck-section");
+    if ((await sections.allInnerTexts()).map((one) => one.trim().toLowerCase()).join() !== "this week") throw new Error(`sections: ${await sections.allInnerTexts()}`);
     await desk.locator('[data-testid="operator-slide"][aria-current="true"]').getByText("Youth night Friday").waitFor({ timeout: 10000 });
     await desk.getByTestId("operator-notes").check();
     await desk.getByTestId("operator-deck-notes").getByText("Mention the new families").waitFor();

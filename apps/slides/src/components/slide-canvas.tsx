@@ -304,7 +304,7 @@ export function SlideCanvas({
 
   return (
     // As wide as it can be, and no taller than the window leaves room for (a portrait deck, issue #680).
-    <div ref={stage} className="relative max-w-5xl rounded-md bg-black shadow-lg select-none" style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, calc((100dvh - 11rem) * ${width / height}))` }} data-testid="deck-stage">
+    <div ref={stage} className="relative max-w-6xl rounded-md bg-black shadow-lg select-none" style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, calc((100dvh - 17rem) * ${width / height}))` }} data-testid="deck-stage">
       <div className="absolute inset-0 overflow-hidden rounded-md">
         <DeckSlideView deck={deck} slide={shown} look={look} />
       </div>

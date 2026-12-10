@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
-import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
@@ -29,11 +28,29 @@ export function titleBox(size: DeckDocument["size"], text: string, { y = 0.35, h
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
-/** The chosen slide when nothing on it is chosen (issue #646): its name, background and notes. */
-export function SlidePanel({ slide, editable, onChange, onPicture, className }: { slide: DeckSlide; editable: boolean; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onPicture: (file: File) => void; className?: string }) {
+/**
+ * The chosen slide when nothing on it is chosen (issues #646, #690): its
+ * layout, name and background (its notes are under the stage). In Simple
+ * mode, the background's colour from the brand's.
+ */
+export function SlidePanel({ slide, editable, advanced = true, layoutName, onLayouts, onChange, onPicture, className }: { slide: DeckSlide; editable: boolean; advanced?: boolean; /** The layout it was made from, named. */ layoutName?: string | null; /** Opens the layouts, to add a slide from one. */ onLayouts?: (() => void) | null; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onPicture: (file: File) => void; className?: string }) {
   const { t } = useTranslation();
   return (
-    <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="slide-panel">
+    <div className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="slide-panel" data-mode={advanced ? "advanced" : "simple"}>
+      {layoutName || onLayouts ? (
+        <Section title={t("slidesApp.panel.layout")}>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="truncate text-muted-foreground" data-testid="slide-layout">
+              {layoutName || t("slidesApp.panel.noLayout")}
+            </span>
+            {onLayouts ? (
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={onLayouts} data-testid="slide-layouts">
+                {t("slidesApp.panel.layouts")}
+              </Button>
+            ) : null}
+          </div>
+        </Section>
+      ) : null}
       <Field>
         <FieldLabel htmlFor="slide-name">{t("slidesApp.slideName")}</FieldLabel>
         <Input id="slide-name" value={slide.name ?? ""} disabled={!editable} maxLength={120} onChange={(event) => onChange((current) => ({ ...current, name: event.target.value || null }))} data-testid="slide-name" />
@@ -80,12 +97,7 @@ export function SlidePanel({ slide, editable, onChange, onPicture, className }: 
         </div>
       </Section>
 
-      <Field>
-        <FieldLabel htmlFor="slide-notes">{t("slidesApp.notes")}</FieldLabel>
-        <Textarea id="slide-notes" value={slide.notes} disabled={!editable} rows={5} maxLength={10000} onChange={(event) => onChange((current) => ({ ...current, notes: event.target.value }))} data-testid="slide-notes" />
-        <FieldDescription>{t("slidesApp.notesHint")}</FieldDescription>
-      </Field>
-    </aside>
+    </div>
   );
 }
 

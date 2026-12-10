@@ -1,6 +1,6 @@
-import { passName, slideKey, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { deckSlideSection, passName, slideKey, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, MonitorOff, PanelLeft, PanelTop, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Kbd } from "@oneverse/ui/components/kbd";
@@ -156,13 +156,22 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
               const tilePass = chart?.passes[slide.passIndex];
               const first = index === 0 || slides[index - 1]!.passIndex !== slide.passIndex;
               const passNotes = first ? notesFor(slide.passIndex) : [];
+              // A deck's section starting here (issue #690): its name across the tiles.
+              const deckSection = deckSectionAt(view.deck ?? null, slides, index);
               return (
-                <li key={index} className="flex flex-col gap-1">
+                <Fragment key={index}>
+                {deckSection ? (
+                  <li className="col-span-full pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase" data-testid="operator-deck-section">
+                    {deckSection}
+                  </li>
+                ) : null}
+                <li className="flex flex-col gap-1">
                   <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={view.deck ?? null} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
                   {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
                   {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
                   {notesShown && slide.deck ? <DeckNotes deck={view.deck ?? null} slideId={slide.deck.slideId} /> : null}
                 </li>
+                </Fragment>
               );
             })}
           </ul>
@@ -243,6 +252,18 @@ function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend 
       )}
     </button>
   );
+}
+
+/** The name of the deck's section that starts at this slide (issue #690): none when it's the same as the slide before's, or none. */
+function deckSectionAt(deck: SetItemDeck | null, slides: ScreenSlide[], index: number): string | null {
+  const id = slides[index]?.deck?.slideId;
+  if (!deck || !id) return null;
+  const sectionOf = (slideId: string | undefined) => {
+    const slide = slideId ? deck.document.slides.find((one) => one.id === slideId) : undefined;
+    return slide ? deckSlideSection(deck.document, slide) : null;
+  };
+  const here = sectionOf(id);
+  return here && here.id !== sectionOf(slides[index - 1]?.deck?.slideId)?.id ? here.name : null;
 }
 
 /** A deck's slide's notes (issue #646). */

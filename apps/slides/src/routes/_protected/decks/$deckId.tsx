@@ -1,7 +1,7 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Video, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, ImagePlus, Images, Minus, MoveRight, Palette, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Video, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
-import { NativeSelect } from "@oneverse/ui/components/native-select";
+import { Textarea } from "@oneverse/ui/components/textarea";
+import { cn } from "@oneverse/ui/lib/utils";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
 import { DeckTextEditor } from "#/components/deck-text-editor";
@@ -22,8 +23,11 @@ import { ImportSummary } from "#/components/import-summary";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { SlideList } from "#/components/slide-list";
+import { SlideGrid } from "#/components/slide-grid";
+import { BrandPanel, EditorPanel, LayersPanel, MediaPanel, PanelModeSwitch, usePanelMode } from "#/components/editor-panels";
+import { Rail, type RailItem } from "#/components/rail";
 import { SlideSizeDialog } from "#/components/slide-size";
-import { TemplatePicker } from "#/components/template-picker";
+import { TemplateChooser, TemplatePicker } from "#/components/template-picker";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { apiClient } from "#/lib/api-client";
 
@@ -43,8 +47,16 @@ const HISTORY = 200;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** The editor's left panels (issue #690), each one a rail item. */
+type EditorPanelKind = "slides" | "layers" | "layouts" | "media" | "brand";
+
 function DeckPage() {
   const { deckId } = Route.useParams();
+  const { session } = Route.useRouteContext();
+  // The left panel shown (none: the stage wider), one slide or the whole deck, and the right panel's mode.
+  const [panel, setPanel] = useState<EditorPanelKind | null>("slides");
+  const [view, setView] = useState<"single" | "grid">("single");
+  const mode = usePanelMode();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [deck, setDeck] = useState<DeckDetail | null>(null);
@@ -260,13 +272,12 @@ function DeckPage() {
   /** Slides added after the chosen one (a template's, issue #680), the first of them chosen. */
   const addSlides = (added: DeckSlide[]) => {
     if (!added.length) return;
-    change((document) => {
-      const at = document.slides.findIndex((one) => one.id === selected);
-      const slides = [...document.slides];
-      slides.splice(at < 0 ? slides.length : at + 1, 0, ...added);
-      return { ...document, slides };
-    });
+    // In the chosen one's section (issue #690).
+    change((document) => deckInsertSlides(document, selected, added));
     setSelected(added[0]!.id);
+  };
+  const addTitleSlide = () => {
+    if (doc) addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck?.brand?.fonts.heading ? { font: "brand:heading" } : {})] }));
   };
 
   const addPicture = async (file: File, slideId?: string) => {
@@ -457,12 +468,7 @@ function DeckPage() {
       return newDeckSlide({ background: { ...background }, elements: [verses, ...label] });
     });
     setPassages((current) => ({ ...current, ...Object.fromEntries(inserted.pieces.map((piece) => [deckPassageKey({ bible: inserted.bible, reference: piece.reference }), piece.passage])) }));
-    change((document) => {
-      const at = document.slides.findIndex((one) => one.id === selected);
-      const next = [...document.slides];
-      next.splice(at < 0 ? next.length : at + 1, 0, ...slides);
-      return { ...document, slides: next };
-    });
+    change((document) => deckInsertSlides(document, selected, slides));
     setSelected(slides[0]?.id ?? selected);
     setSelection([]);
     setEditing(null);
@@ -576,77 +582,57 @@ function DeckPage() {
     }
   };
 
-  if (error) {
+  // The rail's items while a deck is open (issue #690): its panels, the Bible, back to the decks.
+  const railItems = (open: EditorPanelKind | null): RailItem[] => {
+    const item = (id: EditorPanelKind, icon: ReactNode): RailItem => ({
+      id,
+      label: t(`slidesApp.rail.${id}`),
+      icon,
+      active: open === id,
+      element: <button type="button" onClick={() => setPanel((current) => (current === id ? null : id))} data-testid={`rail-${id}`} />,
+    });
+    const editable = !!deck?.canEdit;
+    return [
+      item("slides", <GalleryVerticalEnd />),
+      item("layers", <Layers />),
+      ...(editable ? [item("layouts", <LayoutTemplate />), item("media", <Images />)] : []),
+      ...(editable ? [{ id: "bible", label: t("slidesApp.rail.bible"), icon: <BookOpen />, element: <button type="button" disabled={!slide} onClick={() => setPassageDialog(true)} data-testid="rail-bible" /> }] : []),
+      ...(editable ? [item("brand", <Palette />)] : []),
+      { id: "decks", label: t("slidesApp.rail.decks"), icon: <ArrowLeft />, apart: true, element: <Link to="/decks" data-testid="rail-decks" /> },
+    ];
+  };
+
+  if (error || !deck || !doc) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10">
-        <FieldError>{error}</FieldError>
-        <Link to="/decks" className="mt-4 inline-block text-sm text-primary hover:underline">
-          {t("slidesApp.allDecks")}
-        </Link>
-      </main>
-    );
-  }
-  if (!deck || !doc) {
-    return (
-      <main className="flex justify-center py-10">
-        <Spinner label={t("common.loading")} />
-      </main>
+      <div className="flex h-dvh">
+        <Rail session={session} items={[{ id: "decks", label: t("slidesApp.rail.decks"), icon: <ArrowLeft />, element: <Link to="/decks" data-testid="rail-decks" /> }]} />
+        <main className="flex flex-1 flex-col items-center px-4 py-10">
+          {error ? (
+            <>
+              <FieldError>{error}</FieldError>
+              <Link to="/decks" className="mt-4 inline-block text-sm text-primary hover:underline">
+                {t("slidesApp.allDecks")}
+              </Link>
+            </>
+          ) : (
+            <Spinner label={t("common.loading")} />
+          )}
+        </main>
+      </div>
     );
   }
   const index = slide ? doc.slides.indexOf(slide) : -1;
   const editable = deck.canEdit;
+  const advanced = mode === "advanced";
+  const section = slide ? deckSlideSection(doc, slide) : null;
+  const freeOn = !!freeProviders && (freeProviders.pexels || freeProviders.pixabay);
 
-  return (
-    <main className="flex h-[calc(100dvh-3.5rem)] flex-col">
-      {/* The deck's bar: back, its name, whether it's saved, what can be added. */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <Button variant="ghost" size="icon" render={<Link to="/decks" />} aria-label={t("slidesApp.allDecks")} title={t("slidesApp.allDecks")}>
-          <ArrowLeft />
-        </Button>
-        <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-32 flex-1 basis-48 font-medium" aria-label={t("slidesApp.name")} data-testid="deck-name" />
-        <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saving || dirty ? "saving" : "saved"}>
-          {editable ? (
-            saving || dirty ? (
-              t("slidesApp.saving")
-            ) : (
-              <>
-                <Check className="size-3.5" />
-                <span className="max-xl:sr-only">{t("slidesApp.saved")}</span>
-              </>
-            )
-          ) : (
-            t("slidesApp.readOnly")
-          )}
-        </span>
-        {editable ? (
-          <div className="flex items-center gap-0.5">
-            <ToolButton label={t("slidesApp.undo")} disabled={!history.undo} onClick={() => step(true)} testId="undo">
-              <Undo2 />
-            </ToolButton>
-            <ToolButton label={t("slidesApp.redo")} disabled={!history.redo} onClick={() => step(false)} testId="redo">
-              <Redo2 />
-            </ToolButton>
-          </div>
-        ) : null}
-        {editable && brands && (brands.length > 0 || deck.brand) ? (
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Palette className="size-4" />
-            <span className="sr-only">{t("slidesApp.brand")}</span>
-            <NativeSelect compact className="max-w-40" value={deck.brand?.id ?? ""} onChange={(event) => void chooseBrand(event.target.value || null)} aria-label={t("slidesApp.brand")} data-testid="deck-brand">
-              <option value="">{t("slidesApp.noBrand")}</option>
-              {deck.brand && !brands.some((one) => one.id === deck.brand!.id) ? <option value={deck.brand.id}>{deck.brand.name}</option> : null}
-              {brands.map((one) => (
-                <option key={one.id} value={one.id}>
-                  {one.name} · {one.owner.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        ) : null}
-        <span className="flex-1" />
-        {editable && slide ? (
-          // What can be put on the slide (issue #648).
-          <div className="flex items-center gap-0.5 rounded-md border p-0.5" role="toolbar" aria-label={t("slidesApp.insert")} data-testid="insert-bar">
+  // What can be put on the slide, and a new slide (issues #648, #690): floating at the foot of the stage, as in Figma Slides.
+  const toolbar = editable ? (
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-2">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border bg-background p-1 shadow-lg" role="toolbar" aria-label={t("slidesApp.insert")} data-testid="insert-bar">
+        {view === "single" && slide ? (
+          <>
             <ToolButton label={t("slidesApp.kind.text")} onClick={() => insert("text")} testId="insert-text">
               <Type />
             </ToolButton>
@@ -662,10 +648,11 @@ function DeckPage() {
             <ToolButton label={t("slidesApp.kind.arrow")} onClick={() => insert("arrow")} testId="insert-arrow">
               <MoveRight />
             </ToolButton>
+            <span className="mx-1 h-6 w-px bg-border" />
             <ToolButton label={t("slidesApp.kind.picture")} onClick={() => elementPicture.current?.click()} testId="insert-picture">
               <ImagePlus />
             </ToolButton>
-            {freeProviders && (freeProviders.pexels || freeProviders.pixabay) ? (
+            {freeOn ? (
               <ToolButton label={t("slidesApp.freePictures")} onClick={() => setFreePictures(true)} testId="insert-free-picture">
                 <Images />
               </ToolButton>
@@ -678,7 +665,7 @@ function DeckPage() {
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.logo")} title={t("slidesApp.logo")} data-testid="insert-logo" />}>
                   <Stamp />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent side="top" align="center">
                   {deck.brand.logos.map((logo) => (
                     <DropdownMenuItem key={logo.id} onClick={() => void insertLogo(logo.id)} data-testid="insert-logo-item">
                       <img src={logo.url} alt="" className="h-6 w-10 rounded bg-muted object-contain" />
@@ -688,131 +675,333 @@ function DeckPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
-            <input
-              ref={elementPicture}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void insertPicture(file);
-              }}
-              data-testid="insert-picture-file"
-            />
-            <input
-              ref={holderInput}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void uploadForHolder(file);
-              }}
-              data-testid="holder-file"
-            />
-          </div>
-        ) : null}
-        {doc.slides.some((one) => !one.hidden) ? (
-          <Button size="sm" variant="outline" onClick={() => setPlaying(true)} title={t("slidesApp.playHint")} data-testid="deck-play">
-            <Play />
-            {t("slidesApp.play")}
-          </Button>
-        ) : null}
-        {editable ? (
-          <>
-            <TemplatePicker
-              size={doc.size}
-              brand={deck.brand ?? null}
-              onAdd={addSlides}
-              onTitle={() => addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck.brand?.fonts.heading ? { font: "brand:heading" } : {})] }))}
-              onPicture={() => pictureInput.current?.click()}
-            />
-            {/* Outside the menu, which closes as it opens the picker. */}
-            <input
-              ref={pictureInput}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void addPicture(file);
-              }}
-              data-testid="add-picture-slide-file"
-            />
-            <input
-              ref={importInput}
-              type="file"
-              accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void importFile(file);
-              }}
-              data-testid="deck-import-file"
-            />
-            {/* What's done to the whole deck, less often: in a menu, so the bar fits on a laptop. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.more")} title={t("slidesApp.more")} data-testid="deck-more" />}>
-                {importing ? <Spinner /> : <Ellipsis />}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")} onClick={() => importInput.current?.click()} data-testid="deck-import">
-                  <FileUp />
-                  {t("slidesApp.importFile")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSizeOpen(true)} data-testid="deck-size">
-                  <Ratio />
-                  {t("slidesApp.size.menu")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setContrastOpen(true)} data-testid="deck-contrast">
-                  <Contrast />
-                  {t("slidesApp.contrast.menu")}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!!deck.importing} onClick={() => setFontsOpen(true)} data-testid="deck-fonts">
-                  <Type />
-                  {t("slidesApp.summary.fontsMenu")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
-                  <Trash2 />
-                  {t("slidesApp.deleteDeck")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Dialog open={deleting} onOpenChange={setDeleting}>
-              <DialogContent className="sm:max-w-md" data-testid="deck-delete-dialog">
-                <DialogHeader>
-                  <DialogTitle>{t("slidesApp.deleteDeckTitle", { name: deck.name })}</DialogTitle>
-                  <DialogDescription>{t("slidesApp.deleteDeckConfirm")}</DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setDeleting(false)}>
-                    {t("common.cancel")}
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={async () => {
-                      await apiClient.deleteDeck(deckId);
-                      await navigate({ to: "/decks" });
-                    }}
-                    data-testid="deck-delete-confirm"
-                  >
-                    {t("slidesApp.delete")}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <span className="mx-1 h-6 w-px bg-border" />
           </>
         ) : null}
+        <TemplatePicker size={doc.size} brand={deck.brand ?? null} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
       </div>
-      {freeProviders && freePictures ? <FreePicturesDialog deckId={deckId} providers={freeProviders} open={freePictures} onOpenChange={(open) => {
+    </div>
+  ) : null;
+
+  return (
+    <div className="flex h-dvh">
+      <Rail session={session} items={railItems(panel)} />
+      {panel === "slides" ? (
+        <EditorPanel
+          title={t("slidesApp.rail.slides")}
+          testId="panel-slides"
+          action={
+            editable && slide ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => change((document) => deckAddSection(document, slide.id, t("slidesApp.sections.untitled")).document)}
+                title={t("slidesApp.sections.startHere")}
+                data-testid="add-section"
+              >
+                <Plus />
+                {t("slidesApp.sections.section")}
+              </Button>
+            ) : null
+          }
+        >
+          <SlideList document={doc} files={deck.files} brand={deck.brand} passages={passages} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
+        </EditorPanel>
+      ) : panel === "layers" ? (
+        <EditorPanel title={t("slidesApp.rail.layers")} testId="panel-layers">
+          {slide ? <LayersPanel slide={slide} selection={selection} editable={editable} onSelect={(ids) => { setSelection(ids); setEditing(null); }} onChange={(elements) => changeSlide(slide.id, (current) => ({ ...current, elements }))} /> : null}
+        </EditorPanel>
+      ) : panel === "layouts" && editable ? (
+        <EditorPanel title={t("slidesApp.rail.layouts")} testId="panel-layouts">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+            <TemplateChooser panel size={doc.size} brand={deck.brand ?? null} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
+          </div>
+        </EditorPanel>
+      ) : panel === "media" && editable ? (
+        <EditorPanel title={t("slidesApp.rail.media")} testId="panel-media">
+          <MediaPanel files={deck.files} onPlace={(file) => placePicture(file, 0.5, "cover")} onUpload={() => elementPicture.current?.click()} onFree={freeOn ? () => setFreePictures(true) : null} />
+        </EditorPanel>
+      ) : panel === "brand" && editable ? (
+        <EditorPanel title={t("slidesApp.rail.brand")} testId="panel-brand">
+          <BrandPanel brand={deck.brand} brands={brands} editable={editable} onChoose={(id) => void chooseBrand(id)} onLogo={(id) => void insertLogo(id)} />
+        </EditorPanel>
+      ) : null}
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        {/* The deck's bar: its name, whose it is, whether it's saved; one slide or all of them; undo, Play, the rest. */}
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+          <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-24 flex-1 basis-40 border-transparent font-medium shadow-none hover:border-input focus-visible:border-input" aria-label={t("slidesApp.name")} data-testid="deck-name" />
+          {deck.ownerName ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden">{deck.ownerName}</span> : null}
+          <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saving || dirty ? "saving" : "saved"}>
+            {editable ? (
+              saving || dirty ? (
+                t("slidesApp.saving")
+              ) : (
+                <>
+                  <Check className="size-3.5" />
+                  <span className="max-xl:sr-only">{t("slidesApp.saved")}</span>
+                </>
+              )
+            ) : (
+              t("slidesApp.readOnly")
+            )}
+          </span>
+          <div className="ml-1 flex rounded-lg bg-muted p-0.5" role="group" aria-label={t("slidesApp.view.label")}>
+            {(
+              [
+                ["single", RectangleHorizontal],
+                ["grid", LayoutGrid],
+              ] as const
+            ).map(([one, Icon]) => (
+              <button key={one} type="button" aria-pressed={view === one} onClick={() => setView(one)} className={cn("flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4", view === one && "bg-background text-foreground shadow-sm")} aria-label={t(`slidesApp.view.${one}`)} title={t(`slidesApp.view.${one}`)} data-testid={`view-${one}`}>
+                <Icon />
+              </button>
+            ))}
+          </div>
+          <span className="flex-1" />
+          {editable ? (
+            <div className="flex items-center gap-0.5">
+              <ToolButton label={t("slidesApp.undo")} disabled={!history.undo} onClick={() => step(true)} testId="undo">
+                <Undo2 />
+              </ToolButton>
+              <ToolButton label={t("slidesApp.redo")} disabled={!history.redo} onClick={() => step(false)} testId="redo">
+                <Redo2 />
+              </ToolButton>
+            </div>
+          ) : null}
+          {doc.slides.some((one) => !one.hidden) ? (
+            <Button size="sm" variant="outline" onClick={() => setPlaying(true)} title={t("slidesApp.playHint")} data-testid="deck-play">
+              <Play />
+              {t("slidesApp.play")}
+            </Button>
+          ) : null}
+          {editable ? (
+            <>
+              {/* What's done to the whole deck, less often. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-8" aria-label={t("slidesApp.more")} title={t("slidesApp.more")} data-testid="deck-more" />}>
+                  {importing ? <Spinner /> : <Ellipsis />}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={importing || (!!deck.importing && deck.importing.state !== "failed" && deck.importing.state !== "done")} onClick={() => importInput.current?.click()} data-testid="deck-import">
+                    <FileUp />
+                    {t("slidesApp.importFile")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSizeOpen(true)} data-testid="deck-size">
+                    <Ratio />
+                    {t("slidesApp.size.menu")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setContrastOpen(true)} data-testid="deck-contrast">
+                    <Contrast />
+                    {t("slidesApp.contrast.menu")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={!!deck.importing} onClick={() => setFontsOpen(true)} data-testid="deck-fonts">
+                    <Type />
+                    {t("slidesApp.summary.fontsMenu")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
+                    <Trash2 />
+                    {t("slidesApp.deleteDeck")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Dialog open={deleting} onOpenChange={setDeleting}>
+                <DialogContent className="sm:max-w-md" data-testid="deck-delete-dialog">
+                  <DialogHeader>
+                    <DialogTitle>{t("slidesApp.deleteDeckTitle", { name: deck.name })}</DialogTitle>
+                    <DialogDescription>{t("slidesApp.deleteDeckConfirm")}</DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setDeleting(false)}>
+                      {t("common.cancel")}
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={async () => {
+                        await apiClient.deleteDeck(deckId);
+                        await navigate({ to: "/decks" });
+                      }}
+                      data-testid="deck-delete-confirm"
+                    >
+                      {t("slidesApp.delete")}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              {/* The file inputs the toolbar, the panels and the menu open: outside menus, which close as they open them. */}
+              <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
+              <input ref={importInput} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
+              <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
+              <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />
+            </>
+          ) : null}
+        </div>
+
+        {/* What to check: the import's summary, the deck's contrast; under the bar, over the slides. */}
+          {contrastOpen ? (
+            <ContrastCheck
+              issues={contrastIssues}
+              onGoTo={(slideId, elementId) => {
+                setView("single");
+                if (slideId === selected) setSelection([elementId]);
+                else {
+                  chooseOnSlide.current = [elementId];
+                  setSelected(slideId);
+                }
+              }}
+              onClose={() => setContrastOpen(false)}
+            />
+          ) : null}
+          {deck.importing || fontsOpen ? (
+            <ImportSummary
+              importing={deck.importing}
+              document={doc}
+              onGoTo={(slideId) => {
+                setView("single");
+                setSelected(slideId);
+              }}
+              onChange={(edit) => change(edit)}
+              onClose={() => {
+                setFontsOpen(false);
+                if (!deck.importing) return;
+                setDeck((current) => (current ? { ...current, importing: null } : current));
+                apiClient.closeDeckImport(deckId).catch(() => undefined);
+              }}
+            />
+          ) : null}
+        {view === "grid" ? (
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <SlideGrid
+            document={doc}
+            files={deck.files}
+            brand={deck.brand}
+            passages={passages}
+            selected={selected}
+            editable={editable}
+            onOpen={(id) => {
+              setSelected(id);
+              setView("single");
+            }}
+            onAdd={(after) => {
+              setSelected(after);
+              setPanel("layouts");
+            }}
+            onChange={change}
+          />
+          {toolbar}
+          </div>
+        ) : (
+          <>
+            <section className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-auto bg-muted/40 px-4 pt-4 pb-20 md:px-8">
+              {slide ? (
+                <>
+                  <SlideCanvas
+                    deck={doc}
+                    slide={slide}
+                    look={look}
+                    editable={editable}
+                    selection={selection}
+                    editing={editing}
+                    onSelect={setSelection}
+                    onEdit={edit}
+                    onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
+                    editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
+                  />
+                  <p className="text-xs text-muted-foreground" data-testid="stage-caption">
+                    {[section?.name, `${t("slidesApp.slide", { n: index + 1 })} · ${deckSlideName(slide, t("slidesApp.slide", { n: index + 1 }))}`].filter(Boolean).join(" · ")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">{t("slidesApp.noSlides")}</p>
+              )}
+              {toolbar}
+            </section>
+            {/* The slide's notes (issue #690), under it as in Figma Slides: for the presenter and the stage screen. */}
+            {slide ? (
+              <div className="shrink-0 border-t bg-background px-4 py-2">
+                <label htmlFor="slide-notes" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <NotebookText className="size-3.5" />
+                  {t("slidesApp.notes")}
+                  <span className="font-normal max-md:hidden">· {t("slidesApp.notesHint")}</span>
+                </label>
+                <Textarea id="slide-notes" value={slide.notes} disabled={!editable} rows={2} maxLength={10000} onChange={(event) => changeSlide(slide.id, (current) => ({ ...current, notes: event.target.value }), `notes-${slide.id}`)} className="mt-1 min-h-0 resize-none border-0 bg-transparent px-0 py-0.5 shadow-none focus-visible:ring-0" placeholder={t("slidesApp.notesPlaceholder")} data-testid="slide-notes" />
+              </div>
+            ) : null}
+          </>
+        )}
+      </main>
+
+      {/* What's chosen, or the slide (issue #690): Simple, the brand's styles and a few choices; Advanced, every value. */}
+      {slide && view === "single" ? (
+        <aside className="flex w-72 shrink-0 flex-col border-l bg-background max-lg:w-64" data-testid="design-panel">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
+            <h2 className="text-sm font-semibold">{t("slidesApp.panel.design")}</h2>
+            {editable ? <PanelModeSwitch /> : null}
+          </div>
+          {selection.length && editable ? (
+            <ElementPanel
+              elements={slide.elements.filter((element) => selection.includes(element.id))}
+              brand={deck.brand}
+              advanced={advanced}
+              slideSize={doc.size}
+              editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
+              cropping={editing}
+              onCrop={(id) => edit(editing === id ? null : id)}
+              onAlign={align}
+              onDistribute={distribute}
+              onGroup={group}
+              onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
+              onArrange={arrange}
+              onDuplicate={duplicate}
+              onDelete={() => removeElements(new Set(selection))}
+              fill={
+                holder ? (
+                  <div className="flex flex-col gap-2" data-testid="holder-fill">
+                    <p className="text-xs text-muted-foreground">{t(holder.holds === "video" ? "slidesApp.templates.videoPlace" : "slidesApp.templates.picturePlace")}</p>
+                    <Button size="sm" variant="outline" onClick={() => chooseFor(holder.id)} data-testid="holder-choose">
+                      {holder.holds === "video" ? <Video /> : <ImagePlus />}
+                      {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
+                    </Button>
+                    {holder.holds === "picture" && freeOn ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setFreeFor(holder.id);
+                          setFreePictures(true);
+                        }}
+                        data-testid="holder-free"
+                      >
+                        <Images />
+                        {t("slidesApp.freePictures")}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null
+              }
+              notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
+              className="flex-1"
+            />
+          ) : (
+            <SlidePanel key={slide.id} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
+          )}
+        </aside>
+      ) : null}
+
+      {freeProviders && freePictures ? (
+        <FreePicturesDialog
+          deckId={deckId}
+          providers={freeProviders}
+          open={freePictures}
+          onOpenChange={(open) => {
             setFreePictures(open);
             if (!open) setFreeFor(null);
-          }} onPick={(added, _picture, fill) => (freeFor ? fillHolder(freeFor, added.file, added.credit) : placeFreePicture(added, fill))} /> : null}
+          }}
+          onPick={(added, _picture, fill) => (freeFor ? fillHolder(freeFor, added.file, added.credit) : placeFreePicture(added, fill))}
+        />
+      ) : null}
       {playing ? (
         <DeckPlayer
           document={doc}
@@ -834,117 +1023,13 @@ function DeckPage() {
           size={doc.size}
           slides={doc.slides.length}
           onClose={() => setSizeOpen(false)}
-          onChange={(size, mode) => {
-            change((document) => ({ ...document, size, slides: deckFitSlides(document.slides, document.size, size, mode) }));
+          onChange={(size, fit) => {
+            change((document) => ({ ...document, size, slides: deckFitSlides(document.slides, document.size, size, fit) }));
             setSizeOpen(false);
           }}
         />
       ) : null}
-      {contrastOpen ? (
-        <ContrastCheck
-          issues={contrastIssues}
-          onGoTo={(slideId, elementId) => {
-            if (slideId === selected) setSelection([elementId]);
-            else {
-              chooseOnSlide.current = [elementId];
-              setSelected(slideId);
-            }
-          }}
-          onClose={() => setContrastOpen(false)}
-        />
-      ) : null}
-      {deck.importing || fontsOpen ? (
-        <ImportSummary
-          importing={deck.importing}
-          document={doc}
-          onGoTo={setSelected}
-          onChange={(edit) => change(edit)}
-          onClose={() => {
-            setFontsOpen(false);
-            if (!deck.importing) return;
-            setDeck((current) => (current ? { ...current, importing: null } : current));
-            apiClient.closeDeckImport(deckId).catch(() => undefined);
-          }}
-        />
-      ) : null}
-      <div className="grid min-h-0 flex-1 grid-cols-[9rem_1fr] md:grid-cols-[12rem_1fr] lg:grid-cols-[13rem_1fr_20rem]">
-        <SlideList
-          document={doc}
-          files={deck.files}
-          brand={deck.brand}
-          passages={passages}
-          selected={selected}
-          editable={editable}
-          onSelect={setSelected}
-          onChange={change}
-        />
-        <section className="flex min-w-0 flex-col items-center justify-center gap-3 overflow-auto bg-muted/40 p-4 md:p-8">
-          {slide ? (
-            <>
-              <SlideCanvas
-                deck={doc}
-                slide={slide}
-                look={look}
-                editable={editable}
-                selection={selection}
-                editing={editing}
-                onSelect={setSelection}
-                onEdit={edit}
-                onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
-                editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("slidesApp.slide", { n: index + 1 })} · {deckSlideName(slide, t("slidesApp.slide", { n: index + 1 }))}
-              </p>
-            </>
-          ) : (
-            <p className="text-muted-foreground">{t("slidesApp.noSlides")}</p>
-          )}
-        </section>
-        {slide && selection.length && editable ? (
-          <ElementPanel
-            elements={slide.elements.filter((element) => selection.includes(element.id))}
-            brand={deck.brand}
-            editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
-            cropping={editing}
-            onCrop={(id) => edit(editing === id ? null : id)}
-            onAlign={align}
-            onDistribute={distribute}
-            onGroup={group}
-            onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
-            onArrange={arrange}
-            onDuplicate={duplicate}
-            onDelete={() => removeElements(new Set(selection))}
-            fill={holder ? (
-              <div className="flex flex-col gap-2" data-testid="holder-fill">
-                <p className="text-xs text-muted-foreground">{t(holder.holds === "video" ? "slidesApp.templates.videoPlace" : "slidesApp.templates.picturePlace")}</p>
-                <Button size="sm" variant="outline" onClick={() => chooseFor(holder.id)} data-testid="holder-choose">
-                  {holder.holds === "video" ? <Video /> : <ImagePlus />}
-                  {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
-                </Button>
-                {holder.holds === "picture" && freeProviders && (freeProviders.pexels || freeProviders.pixabay) ? (
-                  <Button size="sm" variant="outline" onClick={() => { setFreeFor(holder.id); setFreePictures(true); }} data-testid="holder-free">
-                    <Images />
-                    {t("slidesApp.freePictures")}
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-            notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
-            className="col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l"
-          />
-        ) : slide ? (
-          <SlidePanel
-            key={slide.id}
-            slide={slide}
-            editable={editable}
-            onChange={(edit) => changeSlide(slide.id, edit)}
-            onPicture={(file) => void addPicture(file, slide.id)}
-            className="col-span-2 border-t lg:col-span-1 lg:border-t-0 lg:border-l"
-          />
-        ) : null}
-      </div>
-    </main>
+    </div>
   );
 }
 

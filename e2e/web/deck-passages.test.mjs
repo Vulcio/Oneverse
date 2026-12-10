@@ -30,6 +30,8 @@ const deck = await api(admin, "POST", "/decks", { name: `Passages ${stamp}` });
 const browser = await chromium.launch();
 try {
   page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  // The panel in Advanced mode, every value shown (issue #690).
+  await page.addInitScript(() => localStorage.setItem("slides.panelMode", "advanced"));
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page, admin);

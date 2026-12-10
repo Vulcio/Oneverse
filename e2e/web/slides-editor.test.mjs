@@ -59,6 +59,8 @@ async function dragBy(locator, dx, dy, { shift = false } = {}) {
 const browser = await chromium.launch();
 try {
   page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  // The panel in Advanced mode, every value shown (issue #690).
+  await page.addInitScript(() => localStorage.setItem("slides.panelMode", "advanced"));
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let rect;
@@ -306,10 +308,13 @@ try {
     await page.getByTestId("insert-bar").waitFor();
   });
 
-  await step("the deck's bar fits on one line at laptop width; Import and Delete are under More", async () => {
+  await step("the deck's bar on one line, the toolbar at the foot of the stage; Import and Delete are under More", async () => {
     const name = await page.getByTestId("deck-name").boundingBox();
-    const add = await page.getByTestId("add-slide").boundingBox();
-    if (Math.abs(name.y + name.height / 2 - (add.y + add.height / 2)) > 4) throw new Error(`name at ${name.y}, Add a slide at ${add.y}`);
+    const play = await page.getByTestId("deck-play").boundingBox();
+    if (Math.abs(name.y + name.height / 2 - (play.y + play.height / 2)) > 4) throw new Error(`name at ${name.y}, Play at ${play.y}`);
+    const stage = await page.getByTestId("deck-stage").boundingBox();
+    const bar = await page.getByTestId("insert-bar").boundingBox();
+    if (bar.y < stage.y + stage.height) throw new Error(`toolbar at ${bar.y}, over the stage ending at ${stage.y + stage.height}`);
     await page.getByTestId("deck-more").click();
     await page.getByTestId("deck-import").waitFor();
     await page.getByTestId("deck-delete").waitFor();
@@ -323,6 +328,7 @@ try {
 
   await step("in the brand kit: a title in its headings' font, a shape in its colour, its logo", async () => {
     await page.goto(`${SLIDES}/decks/${teamDeck.id}`);
+    await page.getByTestId("rail-brand").click();
     if ((await page.getByTestId("deck-brand").inputValue()) !== brand.id) throw new Error("brand not chosen");
     await page.getByTestId("add-slide").click();
     await page.getByTestId("add-title-slide").click();

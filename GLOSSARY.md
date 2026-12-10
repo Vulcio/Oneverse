@@ -43,7 +43,7 @@ The server that splits recordings into stems and analyses them (tempo, beats, ke
 _Avoid_: Demucs server, stem server
 
 **Rail**:
-The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672).
+The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672). Oneverse Slides has one too (issue #690): Decks, Recent and Shared while browsing, a deck's panels (Slides, Layers, Layouts, Media, Bible, Brand) while one is open.
 
 **Community**:
 The rail's group holding Teams, Organisations and People ("Communauté" in French).
@@ -278,6 +278,10 @@ _Avoid_: page (except for a PDF's, before it becomes a slide)
 **Layout** (of a slide):
 A ready-made slide to start from (title, picture and words, steps…), drawn in the deck's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the deck changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.
 _Avoid_: template (a screen's), page template, slide master
+
+**Section** (of a deck):
+A named run of a deck's slides (welcome, message, closing), over them in the slide list, the grid of all slides and Live; a slide says which one it's in (`DeckSlide.section`, `DeckDocument.sections`, issue #690). "Section" in French too. Not a song's section.
+_Avoid_: chapter, group of slides
 
 **Operator**:
 Whoever is in charge of a live session's screens, from the operator console or Live; there is always one, and they can take the screens over at any moment.
