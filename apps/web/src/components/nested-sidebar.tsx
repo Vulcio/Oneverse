@@ -296,6 +296,16 @@ export function NestedSidebar({
   );
   const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} onPreview={isMobile ? undefined : setPreview} />;
 
+  const panelOpen = open || dragging;
+  // The panel hidden: one pointed at shows over the page.
+  const overlay = !isMobile && !panelOpen && preview !== null;
+  // Leaving the overlay, the hidden panel is already closed: no width to slide back from, or the page jumps (issue #674).
+  const wasOverlay = useRef(false);
+  const fromOverlay = wasOverlay.current && !overlay;
+  useEffect(() => {
+    wasOverlay.current = overlay;
+  });
+
   if (isMobile) {
     return (
       <Sidebar className="w-[min(24rem,92vw)]">
@@ -307,20 +317,17 @@ export function NestedSidebar({
       </Sidebar>
     );
   }
-  const panelOpen = open || dragging;
-  // The panel hidden: one pointed at shows over the page.
-  const overlay = !panelOpen && preview !== null;
   return (
     <div
       data-slot="sidebar"
       data-state={state}
       ref={box}
       // Over the page while a panel shows over it.
-      className={cn("group/sidebar sticky top-0 relative hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
+      className={cn("group/sidebar sticky top-0 hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
     >
       {rail}
       <div
-        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-sidebar shadow-lg" : "overflow-hidden transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-sidebar shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
         aria-hidden={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
       >

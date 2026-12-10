@@ -244,11 +244,41 @@ await step("pointing at a rail item shows its panel: over the page when hidden, 
   await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 4 });
   await page.waitForTimeout(500);
   await page.getByTestId("sidebar-overlay").getByTestId("panel-metronome").waitFor();
+  // The page stays put as the overlay goes (issue #674): where it starts, every frame for a while.
+  await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const lefts = [];
+    window.__pageLefts = lefts;
+    const start = performance.now();
+    const sample = () => {
+      lefts.push(Math.round(main.getBoundingClientRect().left));
+      if (performance.now() - start < 1200) requestAnimationFrame(sample);
+    };
+    sample();
+  });
   await page.mouse.move(1100, 450);
   await page.getByTestId("sidebar-overlay").waitFor({ state: "detached" });
+  await page.waitForTimeout(1300);
+  const lefts = [...new Set(await page.evaluate(() => window.__pageLefts))];
+  if (lefts.length !== 1) throw new Error(`the page moved: ${lefts.join(", ")}`);
   if ((await state()) !== "collapsed") throw new Error(await state());
   await page.keyboard.press("Control+b");
   await until("expanded");
+});
+
+await step("the sidebar stays put while the page scrolls (issue #676)", async () => {
+  await page.goto(`${WEB}/library`);
+  await page.waitForLoadState("networkidle");
+  // A long page, whatever the library holds.
+  await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.height = "3000px";
+    document.querySelector("main").append(tall);
+    window.scrollTo(0, 1500);
+  });
+  await page.waitForFunction(() => window.scrollY > 0);
+  const top = await page.getByTestId("sidebar-rail").evaluate((rail) => Math.round(rail.getBoundingClientRect().top));
+  if (top !== 0) throw new Error(`the sidebar scrolled away: its top at ${top}`);
 });
 
 await step("a short screen: the rail never scrolls; its names left out, icons alone, named when pointed at", async () => {
