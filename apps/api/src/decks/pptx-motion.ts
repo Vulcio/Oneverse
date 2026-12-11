@@ -104,7 +104,7 @@ export function motionOf(xml: string): PptxMotion {
 
 /** PowerPoint's side (the way the slide moves) as ours (the side it comes from). */
 const COMES_FROM: Record<string, DeckDirection> = { l: "right", r: "left", u: "down", d: "up" };
-const TRANSITIONS: Record<string, DeckTransition["effect"]> = { fade: "fade", cut: "none", push: "push", wipe: "wipe", cover: "cover", pull: "uncover", zoom: "zoom" };
+const TRANSITIONS: Record<string, DeckTransition["effect"]> = { fade: "fade", cut: "none", push: "push", wipe: "wipe", cover: "cover", pull: "uncover", zoom: "zoom", dissolve: "dissolve" };
 const SPEEDS: Record<string, number> = { slow: 1, med: 0.75, fast: 0.5 };
 
 /**
