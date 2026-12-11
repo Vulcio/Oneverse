@@ -3,7 +3,7 @@ import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, gradientOf, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
-import { outlines, pptxMotion, preparePptx } from "./pptx-prepare.js";
+import { outlines, pptxMotion, preparePptx, unpaintedLines } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
 const span = (style: string, text: string) => `<span style="${style}">${text}</span>`;
@@ -290,6 +290,27 @@ describe("a PowerPoint's gradients (issue #652's scoring)", () => {
   it("draws a path gradient from its middle, and leaves one colour alone", () => {
     expect(gradientOf({ type: "gradient", value: { rot: 0, path: "circle", colors: [{ pos: "0%", color: "rgba(255, 0, 0, 0.5)" }, { pos: "100%", color: "#000000" }] } } as never)).toMatchObject({ kind: "radial", stops: [{ color: "#ff0000", alpha: 0.5 }, { color: "#000000" }] });
     expect(gradientOf({ type: "color", value: "#ff0000" } as never)).toBeUndefined();
+  });
+});
+
+describe("outlines with a width and no colour (a Keynote export)", () => {
+  const box = (ln: string, extra = "") => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr>${extra}</p:nvPr></p:nvSpPr><p:spPr><a:prstGeom prst="rect"/>${ln}</p:spPr></p:sp>`;
+
+  it("isn't drawn: given no fill", () => {
+    expect(unpaintedLines(box('<a:ln w="12700"><a:miter lim="400000"/></a:ln>'), false)).toBe(box('<a:ln w="12700"><a:noFill/><a:miter lim="400000"/></a:ln>'));
+    expect(unpaintedLines(box('<a:ln w="12700"/>'), false)).toBe(box('<a:ln w="12700"><a:noFill/></a:ln>'));
+    const pic = '<p:pic><p:nvPicPr><p:cNvPr id="3" name="bg.jpg"/></p:nvPicPr><p:spPr><a:ln w="12700"><a:miter lim="400000"/></a:ln></p:spPr></p:pic>';
+    expect(unpaintedLines(pic, false)).toContain("<a:noFill/><a:miter");
+  });
+
+  it("keeps a coloured outline, a theme style's, and a slide placeholder's (it may take its colour from the layout)", () => {
+    const red = box('<a:ln w="12700"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln>');
+    expect(unpaintedLines(red, false)).toBe(red);
+    const styled = box('<a:ln w="12700"/>').replace("</p:sp>", '<p:style><a:lnRef idx="1"><a:schemeClr val="accent1"/></a:lnRef></p:style></p:sp>');
+    expect(unpaintedLines(styled, false)).toBe(styled);
+    const ph = box('<a:ln w="12700"/>', '<p:ph type="title"/>');
+    expect(unpaintedLines(ph, false)).toBe(ph);
+    expect(unpaintedLines(ph, true)).toContain("<a:noFill/>");
   });
 });
 
