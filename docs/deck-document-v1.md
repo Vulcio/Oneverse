@@ -45,6 +45,13 @@ A slide's `transition` (issue #652) is how it comes in over the one before: `fad
 `uncover`, `zoom` or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
 `duration` seconds. Left out, the screen's template decides, as for a song.
 
+`morph` (PowerPoint's Morph) moves each element the slide shares with the one before from its old box to its new one
+(moved, turned, resized, the two looks cross-fading) while the rest fades. `deckMorphPairs()` in core pairs them, in
+this order: the same `morph` key starting with `!!`; the same element, or one copied from it (an element's optional
+`morph` names the element it was copied from, set by `copyDeckSlide`); the same words; the same picture; for shapes,
+the same `morph` key (PowerPoint's name for the shape, kept when a deck is imported) or the same path. An element an
+animation brings in isn't paired: it comes in by its animation, after the Morph.
+
 Its `animations` play in order, each on an element or a group (`target`, an `el_` or `grp_` id; one the slide no
 longer has is skipped):
 

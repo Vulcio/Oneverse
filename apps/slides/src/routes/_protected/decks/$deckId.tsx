@@ -928,7 +928,7 @@ function DeckPage() {
                     onEdit={edit}
                     onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)}
                     badges={tab === "animate" ? animationBadges(slide) : undefined}
-                    overlay={preview ? <AnimationPreview deck={doc} preview={preview} look={look} onDone={() => setPreview(null)} /> : null}
+                    overlay={preview ? <AnimationPreview deck={doc} preview={preview} before={doc.slides[doc.slides.findIndex((one) => one.id === slide.id) - 1] ?? null} look={look} onDone={() => setPreview(null)} /> : null}
                     editor={(element) => <DeckTextEditor key={element.id} element={element} look={look} onReady={setTextEditor} onDone={() => setEditing(null)} onChange={(paragraphs) => changeElements(new Set([element.id]), (current) => (current.kind === "text" ? { ...current, paragraphs } : current), `text-${element.id}`)} />}
                   />
                   <p className="text-xs text-muted-foreground" data-testid="stage-caption">

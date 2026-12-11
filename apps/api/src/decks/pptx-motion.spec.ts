@@ -50,7 +50,7 @@ describe("a PowerPoint slide's transition (issue #652)", () => {
   it("falls back to PowerPoint's own fallback, else a fade", () => {
     expect(transition('<mc:AlternateContent><mc:Choice Requires="p14"><p:transition p14:dur="2000"><p14:vortex dir="r"/></p:transition></mc:Choice><mc:Fallback><p:transition><p:push dir="d"/></p:transition></mc:Fallback></mc:AlternateContent>')).toEqual({ effect: "push", duration: 0.5, direction: "up" });
     expect(transition('<p:transition spd="slow"><p:dissolve/></p:transition>')).toEqual({ effect: "fade", duration: 1 });
-    expect(transition('<mc:AlternateContent><mc:Choice Requires="p159"><p:transition spd="slow" p14:dur="2000"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>')).toEqual({ effect: "fade", duration: 1 });
+    expect(transition('<mc:AlternateContent><mc:Choice Requires="p159"><p:transition spd="slow" p14:dur="2000"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>')).toEqual({ effect: "morph", duration: 2 });
   });
 
   it("has none when the slide only times itself or plays a sound", () => {

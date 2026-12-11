@@ -34,7 +34,7 @@ import { layerName } from "./editor-panels";
  * speed, Advanced the seconds.
  */
 
-const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom"] as const;
+const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "morph"] as const;
 const DIRECTED_TRANSITIONS = new Set(["push", "wipe", "cover", "uncover"]);
 const DIRECTED_EFFECTS = new Set<DeckEffect>(["fly", "float", "wipe"]);
 /** Simple's speeds, in seconds: an animation's, and a transition's. */
@@ -229,9 +229,12 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }:
         {TRANSITIONS.map((one) => (
           <Chip key={one} label={t(`slidesApp.animate.transition.effects.${one}`)} on={effect === one} disabled={!editable} onClick={() => set(one === "none" ? null : { effect: one })} testId={`transition-${one}`} />
         ))}
-        {/* Morph (part 4 of #652): shown, not yet there. */}
-        <Chip label={t("slidesApp.animate.transition.effects.morph")} on={false} disabled title={t("slidesApp.animate.transition.later")} onClick={() => undefined} testId="transition-morph" />
       </div>
+      {transition?.effect === "morph" ? (
+        <p className="text-xs text-muted-foreground" data-testid="morph-hint">
+          {t("slidesApp.animate.transition.morphHint")}
+        </p>
+      ) : null}
       {transition && DIRECTED_TRANSITIONS.has(transition.effect) ? <Directions label={t("slidesApp.animate.from")} value={transition.direction ?? "right"} disabled={!editable} onChange={(direction) => set({ direction })} testId="transition-from" /> : null}
       {transition && transition.effect !== "none" ? (
         advanced ? (
@@ -507,7 +510,7 @@ function clean<T extends object>(value: T): T {
  * after the one before has played; or one animation as it comes in. Gone
  * once it ends, or on a click.
  */
-export function AnimationPreview({ deck, preview, look, onDone }: { deck: Pick<DeckDocument, "size">; preview: DeckPreview; look: DeckLook; onDone: () => void }) {
+export function AnimationPreview({ deck, preview, before, look, onDone }: { deck: Pick<DeckDocument, "size">; preview: DeckPreview; before?: DeckSlide | null; look: DeckLook; onDone: () => void }) {
   const { t } = useTranslation();
   const build = useMemo(() => deckSlideBuild(preview.slide), [preview.slide]);
   const [step, setStep] = useState(0);
@@ -519,10 +522,20 @@ export function AnimationPreview({ deck, preview, look, onDone }: { deck: Pick<D
     const timer = setTimeout(() => (step + 1 < build.steps ? setStep(step + 1) : onDone()), (coming + ends) * 1000 + (step + 1 < build.steps ? 500 : 1200));
     return () => clearTimeout(timer);
   }, [step, build, preview]);
+  // A Morph plays from the slide before, going out under it (issue #652).
+  const morph = preview.slide.transition?.effect === "morph" && before ? before : null;
+  const [leaving, setLeaving] = useState(!!morph);
+  useEffect(() => {
+    setLeaving(!!morph);
+    if (!morph) return;
+    const timer = setTimeout(() => setLeaving(false), (preview.slide.transition?.duration ?? 0) * 1000 + 50);
+    return () => clearTimeout(timer);
+  }, [preview, morph]);
   const key = `${preview.only ?? "slide"}-${preview.slide.animations?.[0]?.effect ?? ""}-${preview.slide.animations?.[0]?.direction ?? ""}`;
   return (
     <button type="button" className="absolute inset-0 z-10 cursor-pointer overflow-hidden rounded-md bg-black" onClick={onDone} aria-label={t("slidesApp.animate.stop")} data-testid="animate-preview-stage" data-step={step}>
-      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} step={step} animate wait={preview.slide.transition ? preview.slide.transition.duration * 1000 : 0} />
+      {morph && leaving ? <DeckSlideView key={`${key}-out`} deck={deck} slide={morph} look={look} phase="out" transition={preview.slide.transition} morphWith={preview.slide} /> : null}
+      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} morphWith={morph} step={step} animate wait={preview.slide.transition ? preview.slide.transition.duration * 1000 : 0} />
       <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
         <Square className="size-3" />
         {t("slidesApp.animate.stop")}

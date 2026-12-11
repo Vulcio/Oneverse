@@ -13,6 +13,7 @@ export * from "./from-text.js";
 export * from "./templates.js";
 export * from "./sections.js";
 export * from "./animations.js";
+export * from "./morph.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -132,6 +133,8 @@ const placed = {
   flip: z.enum(["h", "v", "hv"]).optional(),
   /** Elements with the same group are chosen, moved and lined up as one (issue #648). */
   group: id(ID_PREFIXES.slideGroup).optional(),
+  /** What pairs it with an element of the slide before or after for a Morph (issue #652): PowerPoint's name for it, or the element it was copied from. */
+  morph: z.string().trim().min(1).max(DECK_LIMITS.name).optional(),
   /** Its part in the page template its slide was made from (issue #680): "title", "picture-2"; the slide laid out again for another size keeps it there. */
   slot: z.string().regex(/^[a-z0-9-]{1,40}$/, "a slot is lower-case letters, digits and dashes").optional(),
 };
@@ -338,8 +341,8 @@ export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckS
 /** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
 export function copyDeckSlide(slide: DeckSlide): DeckSlide {
   const ids = new Map(slide.elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
-  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)! })) };
-  // Its animations follow its elements' new ids (issue #652); a group keeps its id, which is only the slide's.
+  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
+  // Its elements name the ones they copy, so a Morph pairs them; its animations follow their new ids (issue #652); a group keeps its id, which is only the slide's.
   if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target }));
   return copy;
 }

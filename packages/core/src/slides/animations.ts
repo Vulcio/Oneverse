@@ -18,7 +18,8 @@ export type DeckDirection = z.infer<typeof DeckDirectionSchema>;
 
 /** How a slide comes in. Left out: as the screen's template says (a fade, or a cut). */
 export const DeckTransitionSchema = z.strictObject({
-  effect: z.enum(["none", "fade", "push", "wipe", "cover", "uncover", "zoom"]),
+  /** `morph`: what's on both slides moves, turns and changes size from one to the other, the rest fades (PowerPoint's Morph, see morph.ts). */
+  effect: z.enum(["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "morph"]),
   /** Where it comes in from (push, wipe, cover, uncover); left out, from the right. */
   direction: DeckDirectionSchema.optional(),
   duration: z.number().min(0).max(10).default(0.7),

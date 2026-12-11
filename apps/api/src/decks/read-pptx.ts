@@ -98,6 +98,9 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
       // The elements a slide's own shape became, for its animations (issue #652).
       const id = (element as { id?: unknown }).id;
       if (own && shapes && typeof id === "string" && id && elements.length > from) shapes.set(id, [...(shapes.get(id) ?? []), ...elements.slice(from).map((made) => made.id)]);
+      // What pairs them with the slide before's in a Morph (issue #652): a shape's name, or any "!!" one PowerPoint forces a pair with.
+      const name = (element as { name?: unknown }).name;
+      if (typeof name === "string" && name.trim()) for (const made of elements.slice(from)) if (!made.morph && (made.kind === "shape" || name.startsWith("!!"))) made.morph = name.trim().slice(0, DECK_LIMITS.name);
     }
   };
 

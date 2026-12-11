@@ -59,7 +59,6 @@ try {
     await page.getByTestId("panel-tab-animate").click();
     await page.getByTestId("transition-section").waitFor();
     await page.getByTestId("animation-order").getByText("Nothing moves on this slide yet").waitFor();
-    if (!(await page.getByTestId("transition-morph").isDisabled())) throw new Error("Morph isn't there yet");
   });
 
   await step("a transition: Push from the left, fast, then given to every slide", async () => {

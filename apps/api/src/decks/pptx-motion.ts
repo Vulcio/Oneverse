@@ -110,15 +110,17 @@ const SPEEDS: Record<string, number> = { slow: 1, med: 0.75, fast: 0.5 };
 /**
  * A slide's transition: the first of its own we have (PowerPoint writes newer
  * ones with an older one to fall back on), else a fade for one we don't.
- * Morph, for now, is its fade (#652 part 4). None for a transition that only
+ * Morph is ours (deckMorphPairs pairs its elements). None for a transition that only
  * times the slide or plays a sound.
  */
 function transitionOf(root: XmlNode): DeckTransition | null {
   const candidates = all(root, "p:transition").flatMap((transition) => transition.children.filter((one) => !["p:sndAc", "p:extLst"].includes(one.name) && !one.name.endsWith(":sndAc")).map((effect) => ({ transition, effect })));
   if (candidates.length === 0) return null;
-  const known = candidates.find(({ effect }) => effect.name.startsWith("p:") && TRANSITIONS[local(effect)]);
+  // Morph (PowerPoint 2019's p159:morph) before the fade it falls back to elsewhere.
+  const morph = candidates.find(({ effect }) => local(effect) === "morph");
+  const known = morph ?? candidates.find(({ effect }) => effect.name.startsWith("p:") && TRANSITIONS[local(effect)]);
   const { transition, effect } = known ?? candidates[0]!;
-  const kind = known ? TRANSITIONS[local(effect)]! : "fade";
+  const kind = morph ? "morph" : known ? TRANSITIONS[local(effect)]! : "fade";
   const speed = Object.entries(transition.attrs).find(([key]) => key.endsWith(":dur"))?.[1];
   const duration = Math.min(10, speed ? ms(speed) / 1000 : (SPEEDS[transition.attrs.spd ?? "fast"] ?? 0.5));
   const direction = ["push", "wipe", "cover", "uncover"].includes(kind) ? COMES_FROM[(effect.attrs.dir ?? "l").charAt(0)] : undefined;

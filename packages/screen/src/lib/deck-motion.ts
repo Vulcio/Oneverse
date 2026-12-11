@@ -116,11 +116,12 @@ function nodesOf(canvas: HTMLElement, key: string): HTMLElement[] {
  * or a screen joining mid-slide, shows the step as it ends without playing it.
  */
 export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, wait: number) {
-  const last = useRef<number | undefined>(undefined);
+  // The step shown before this one; kept when only the wait changes (a transition found after the slide was first drawn).
+  const last = useRef<{ step: number | undefined; before: number | undefined; seen: boolean }>({ step: undefined, before: undefined, seen: false });
   useLayoutEffect(() => {
     const root = canvas.current;
-    const before = last.current;
-    last.current = step;
+    if (!last.current.seen || last.current.step !== step) last.current = { step, before: last.current.step, seen: true };
+    const before = last.current.before;
     if (!root || !build || step === undefined || !canAnimate()) return;
     const playing = animate && !reduced() && (before === undefined ? step === 0 : step === before + 1);
     const running: Animation[] = [];
@@ -143,7 +144,7 @@ export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckB
       }
     }
     return () => running.forEach((animation) => animation.cancel());
-  }, [build, step, animate]);
+  }, [build, step, animate, wait]);
 }
 
 /** A slide's own transition (issue #652), on its whole box: the one coming in, and the one it replaces going out. */
@@ -182,4 +183,59 @@ export function deckTransitionKeyframes(transition: DeckTransition, phase: "in" 
     default:
       return null;
   }
+}
+
+type Box = { x: number; y: number; w: number; h: number; rotate?: number };
+
+/**
+ * A Morph's move for one element (issue #652), as a transform of its full-slide
+ * box about the element's middle: from `other` to where it is (coming in), or
+ * from where it is to `other` (going out).
+ */
+export function deckMorphTransform(own: Box, other: Box): string {
+  const dx = other.x + other.w / 2 - (own.x + own.w / 2);
+  const dy = other.y + other.h / 2 - (own.y + own.h / 2);
+  const sx = own.w > 0 && other.w > 0 ? other.w / own.w : 1;
+  const sy = own.h > 0 && other.h > 0 ? other.h / own.h : 1;
+  const turn = (other.rotate ?? 0) - (own.rotate ?? 0);
+  return `translate(${round(dx)}px, ${round(dy)}px) rotate(${round(turn)}deg) scale(${round(sx, 4)}, ${round(sy, 4)})`;
+}
+
+const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
+
+/**
+ * A Morph on screens (issue #652). The slide going stays on top of the one
+ * coming, its background fading out (at once when both slides have the same).
+ * Each element on both moves from its place on the old slide to its place on
+ * the new one: the new one under, showing in the first half; the old one over
+ * it, going along and fading in the second half, so their looks blend. The rest of the old slide
+ * fades out in the first half, the rest of the new one in, in the second -
+ * as PowerPoint does. `plan` gives each element drawn (in a `data-morph` box)
+ * its place on the other slide, or null.
+ */
+export function useDeckMorph(canvas: RefObject<HTMLElement | null>, phase: "in" | "out" | "still" | undefined, transition: DeckTransition | null | undefined, plan: Map<string, { own: Box; other: Box | null }> | null) {
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!node || !plan || transition?.effect !== "morph" || (phase !== "in" && phase !== "out") || !canAnimate() || reduced()) return;
+    const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "cubic-bezier(0.45, 0, 0.55, 1)", fill: "both" };
+    const running: Animation[] = [];
+    const ground = node.querySelector<HTMLElement>("[data-morph-bg]");
+    if (ground && phase === "out") running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: 0 }], timing));
+    for (const box of node.querySelectorAll<HTMLElement>("[data-morph]")) {
+      const place = plan.get(box.dataset.morph ?? "");
+      if (!place) continue;
+      box.style.transformOrigin = `${place.own.x + place.own.w / 2}px ${place.own.y + place.own.h / 2}px`;
+      const moved = place.other ? deckMorphTransform(place.own, place.other) : null;
+      const frames: Keyframe[] =
+        phase === "in"
+          ? moved
+            ? [{ transform: moved, opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "none", opacity: 1 }]
+            : [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }]
+          : moved
+            ? [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: moved, opacity: 0 }]
+            : [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }];
+      running.push(box.animate(frames, timing));
+    }
+    return () => running.forEach((animation) => animation.cancel());
+  }, [phase, plan]);
 }

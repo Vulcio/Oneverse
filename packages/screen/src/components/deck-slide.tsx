@@ -1,6 +1,6 @@
-import { deckColor, deckGradientCss, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckGradientCss, deckMorphPairs, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { deckAnimatedBoxes, useDeckBuild, useDeckTransition } from "../lib/deck-motion.js";
+import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
 
@@ -37,6 +37,7 @@ export function DeckSlideView({
   animate = false,
   wait = 0,
   transition,
+  morphWith,
   children,
 }: {
   deck: Pick<DeckDocument, "size">;
@@ -53,6 +54,8 @@ export function DeckSlideView({
   wait?: number;
   /** The transition it comes in with, or (going out) the one the slide after it comes in with: the slide's own, not the template's. */
   transition?: DeckTransition | null;
+  /** With a Morph (issue #652): the slide going out (coming in), or the one coming in (going out). */
+  morphWith?: DeckSlide | null;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -75,11 +78,22 @@ export function DeckSlideView({
   }, [width, height]);
   useDeckBuild(canvas, build, step, deck.size, animate, wait);
   useDeckTransition(box, phase, transition);
+  // A Morph: each element's place here and on the other slide (null: only on this one).
+  const morphing = transition?.effect === "morph" && !!morphWith && (phase === "in" || phase === "out");
+  const plan = useMemo(() => {
+    if (!morphing || !morphWith) return null;
+    const pairs = phase === "in" ? deckMorphPairs(morphWith, slide) : new Map([...deckMorphPairs(slide, morphWith)].map(([to, from]) => [from, to]));
+    const others = new Map(morphWith.elements.map((element) => [element.id, element]));
+    return new Map(slide.elements.map((element) => [element.id, { own: element, other: others.get(pairs.get(element.id) ?? "") ?? null }]));
+  }, [morphing, morphWith, slide, phase]);
+  useDeckMorph(canvas, phase, transition, plan);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
   const background = file(slide.background.file);
   const color = (value: string | undefined, fallback: string | null = null) => deckColor(value, look.brandColors) ?? fallback;
+  const ground = [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", ");
+  const backdrop = background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null;
   return (
-    <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden" }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
+    <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
       <div
         ref={canvas}
         style={{
@@ -90,12 +104,19 @@ export function DeckSlideView({
           height,
           transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: "center",
-          background: [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", "),
+          background: morphing && phase === "out" ? undefined : ground,
           overflow: "hidden",
           visibility: scale > 0 ? "visible" : "hidden",
         }}
       >
-        {background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null}
+        {morphing && phase === "out" ? (
+          // Going with a Morph, on top of the slide coming: its background fades out (useDeckMorph), at once when they're the same.
+          <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: JSON.stringify(slide.background) === JSON.stringify(morphWith?.background) ? 0 : undefined }}>
+            {backdrop}
+          </div>
+        ) : (
+          backdrop
+        )}
         {slide.elements.map((element) => {
           const drawn = (
             <>
@@ -105,12 +126,20 @@ export function DeckSlideView({
           );
           // An animated element in a box the size of what its animations move (issue #652), the slide placed back around it.
           const at = animated.get(element.id);
-          return at ? (
+          const placed = at ? (
             <div key={element.id} data-anim={element.id} style={{ position: "absolute", left: at.x, top: at.y, width: at.w, height: at.h }}>
               <div style={{ position: "absolute", left: -at.x, top: -at.y, width, height }}>{drawn}</div>
             </div>
           ) : (
             <Fragment key={element.id}>{drawn}</Fragment>
+          );
+          // In a Morph, each element in a box of the slide's size that useDeckMorph moves.
+          return plan ? (
+            <div key={element.id} data-morph={element.id} style={{ position: "absolute", inset: 0 }}>
+              {placed}
+            </div>
+          ) : (
+            placed
           );
         })}
         {children}

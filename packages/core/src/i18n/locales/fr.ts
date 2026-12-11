@@ -4081,7 +4081,7 @@ const fr: typeof en = {
         all: "Toutes les diapositives",
         allDone: "Toutes les diapositives arrivent maintenant ainsi",
         effects: { none: "Aucune", fade: "Fondu", push: "Poussée", wipe: "Balayage", cover: "Recouvrir", uncover: "Découvrir", zoom: "Zoom", morph: "Morphose" },
-        later: "Bientôt",
+        morphHint: "Ce qui est sur cette diapositive et la précédente se déplace, tourne et change de taille jusqu'à sa place ; le reste apparaît en fondu. Les mêmes mots, image ou forme vont ensemble ; pour en associer d'autres, copiez la diapositive et modifiez la copie.",
       },
       from: "Depuis",
       to: "Vers",

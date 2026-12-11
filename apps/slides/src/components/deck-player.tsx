@@ -216,8 +216,8 @@ function PlayedSlide({ document, slide, step, look }: { document: DeckDocument; 
   }, [step]);
   return (
     <>
-      {leaving ? <DeckSlideView key={`${leaving.slide.id}-out`} deck={document} slide={leaving.slide} look={look} phase="out" step={leaving.step} transition={leaving.transition} /> : null}
-      <DeckSlideView key={slide.id} deck={document} slide={slide} look={look} phase={leaving ? "in" : "still"} step={step} animate wait={leaving ? leaving.transition.duration * 1000 : 0} transition={leaving?.transition} />
+      {leaving ? <DeckSlideView key={`${leaving.slide.id}-out`} deck={document} slide={leaving.slide} look={look} phase="out" step={leaving.step} transition={leaving.transition} morphWith={slide} /> : null}
+      <DeckSlideView key={slide.id} deck={document} slide={slide} look={look} phase={leaving ? "in" : "still"} step={step} animate wait={leaving ? leaving.transition.duration * 1000 : 0} transition={leaving?.transition} morphWith={leaving?.slide} />
     </>
   );
 }
