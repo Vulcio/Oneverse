@@ -17,7 +17,7 @@ export interface DeckTextNode {
 }
 
 const PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter"] as const;
-const STYLE_ATTRS = ["color", "size", "font", "letterSpacing"] as const;
+const STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline"] as const;
 
 export function deckTextDoc(paragraphs: DeckParagraph[]): DeckTextNode {
   const list = paragraphs.length ? paragraphs : [{ runs: [] }];

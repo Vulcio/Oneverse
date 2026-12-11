@@ -43,7 +43,7 @@ function cssText(style: CSSProperties): string {
 }
 
 const PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter"] as const;
-const STYLE_ATTRS = ["color", "size", "font", "letterSpacing"] as const;
+const STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline"] as const;
 const plain = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, { default: null, rendered: false }])) as Record<K, { default: null; rendered: false }>;
 const defined = (attrs: Record<string, unknown>) => Object.fromEntries(Object.entries(attrs).filter(([, value]) => value !== null && value !== undefined));
 

@@ -3,7 +3,7 @@ import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, gradientOf, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
-import { pptxMotion, preparePptx } from "./pptx-prepare.js";
+import { outlines, pptxMotion, preparePptx } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
 const span = (style: string, text: string) => `<span style="${style}">${text}</span>`;
@@ -290,5 +290,20 @@ describe("a PowerPoint's gradients (issue #652's scoring)", () => {
   it("draws a path gradient from its middle, and leaves one colour alone", () => {
     expect(gradientOf({ type: "gradient", value: { rot: 0, path: "circle", colors: [{ pos: "0%", color: "rgba(255, 0, 0, 0.5)" }, { pos: "100%", color: "#000000" }] } } as never)).toMatchObject({ kind: "radial", stops: [{ color: "#ff0000", alpha: 0.5 }, { color: "#000000" }] });
     expect(gradientOf({ type: "color", value: "#ff0000" } as never)).toBeUndefined();
+  });
+});
+
+describe("outlined words (Tennis deck)", () => {
+  it("makes a run with an outline and no fill all but see-through in the outline's colour", () => {
+    const run = '<a:rPr sz="13800"><a:ln><a:solidFill><a:srgbClr val="DCFC62"/></a:solidFill></a:ln><a:noFill/><a:latin typeface="Poppins"/></a:rPr>';
+    expect(outlines(run)).toBe('<a:rPr sz="13800"><a:ln><a:solidFill><a:srgbClr val="DCFC62"/></a:solidFill></a:ln><a:solidFill><a:srgbClr val="DCFC62"><a:alpha val="1"/></a:srgbClr></a:solidFill><a:latin typeface="Poppins"/></a:rPr>');
+    const filled = '<a:rPr><a:ln><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr>';
+    expect(outlines(filled)).toBe(filled);
+  });
+
+  it("reads that colour as the words' outline", () => {
+    const [paragraph] = paragraphsFromHtml('<p><span style="color: #dcfc6200;font-size: 20pt;">DEUCE</span></p>', 1);
+    expect(paragraph!.runs[0]).toMatchObject({ text: "DEUCE", outline: "#dcfc62" });
+    expect(paragraph!.runs[0]!.color).toBeUndefined();
   });
 });

@@ -394,7 +394,7 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
     lineHeight: element.lineHeight ?? 1.2,
     background: deckGradientCss(element.gradient, look.brandColors) ?? deckColor(element.fill, look.brandColors) ?? undefined,
     overflowWrap: element.nowrap ? undefined : "break-word",
-    whiteSpace: element.nowrap ? "pre" : undefined,
+    whiteSpace: element.nowrap ? "pre" : "pre-wrap",
   };
 }
 
@@ -451,7 +451,8 @@ export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, mar
     minHeight: "1em",
     // Words that overflow their box run past it, never over one another.
     flexShrink: 0,
-    whiteSpace: "pre-wrap",
+    // Kept on its line when its box says so (a box PowerPoint doesn't wrap), else wrapped with its spaces kept.
+    whiteSpace: "inherit",
   };
 }
 
@@ -462,7 +463,9 @@ export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CS
     fontWeight: run.bold ? 700 : run.font ? faceOf(run.font).fontWeight : undefined,
     fontStyle: run.italic ? "italic" : run.font ? faceOf(run.font).fontStyle : undefined,
     textDecoration: run.underline || run.link ? "underline" : undefined,
-    color: deckColor(run.color, look.brandColors) ?? undefined,
+    color: run.outline ? "transparent" : (deckColor(run.color, look.brandColors) ?? undefined),
+    // PowerPoint's outline is 0.75 pt wide by default: 1.5 canvas units on a 1920-wide slide.
+    WebkitTextStroke: run.outline ? `1.5px ${deckColor(run.outline, look.brandColors) ?? "#000000"}` : undefined,
     fontSize: run.size,
     fontFamily: run.font ? fontOf(run.font, look) : undefined,
     letterSpacing: run.letterSpacing,

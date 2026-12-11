@@ -58,7 +58,7 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
       }
       return capitals(next, from?.caps ?? false);
     });
-    const capped = changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false)));
+    const capped = outlines(changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false))));
     const shaped = capped.replace(PICTURE, (block) => {
       const own = geometryOf(block);
       const ph = placeholder(block);
@@ -92,6 +92,22 @@ interface Placeholders {
 
 const SHAPE = /<p:sp\b[^>]*>[\s\S]*?<\/p:sp>/g;
 const shapes = (xml: string) => xml.match(SHAPE) ?? [];
+
+/**
+ * Outlined words with no fill (a run's `a:ln` with `a:noFill` for its fill): pptxtojson draws them in black. Their
+ * fill becomes the outline's colour, all but see-through, which read-pptx takes for an outline.
+ */
+export function outlines(xml: string): string {
+  return xml.replace(/<a:rPr\b[^>]*[^/]>[\s\S]*?<\/a:rPr>/g, (rPr) => {
+    const ln = /<a:ln\b[^>]*>([\s\S]*?)<\/a:ln>/.exec(rPr);
+    const fill = ln ? /<a:solidFill>([\s\S]*?)<\/a:solidFill>/.exec(ln[1]!) : null;
+    if (!ln || !fill) return rPr;
+    const rest = rPr.replace(ln[0], "\u0000");
+    if (!/<a:noFill\s*\/>/.test(rest)) return rPr;
+    const color = /\/>\s*$/.test(fill[1]!) ? fill[1]!.replace(/<a:(\w+Clr)\b([^>]*?)\s*\/>\s*$/, '<a:$1$2><a:alpha val="1"/></a:$1>') : fill[1]!.replace(/<a:(\w+Clr)\b([^>]*)>/, '<a:$1$2><a:alpha val="1"/>');
+    return rest.replace(/<a:noFill\s*\/>/, `<a:solidFill>${color}</a:solidFill>`).replace("\u0000", ln[0]);
+  });
+}
 
 function placeholder(block: string): Placeholder | null {
   const ph = /<p:ph\b([^>]*)\/?>/.exec(block);

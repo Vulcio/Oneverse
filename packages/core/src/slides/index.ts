@@ -99,6 +99,8 @@ export const DeckTextRunSchema = z.strictObject({
   link: z.string().max(500).optional(),
   /** Extra room between letters, in canvas units (negative tighter). */
   letterSpacing: z.number().min(-100).max(200).optional(),
+  /** Words drawn as their outline in this colour, hollow inside (PowerPoint's outlined text with no fill). */
+  outline: DeckColorSchema.optional(),
 });
 export type DeckTextRun = z.infer<typeof DeckTextRunSchema>;
 

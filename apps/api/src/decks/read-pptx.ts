@@ -506,6 +506,9 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       if (tag === "u" || /underline/.test(css["text-decoration"] ?? css["text-decoration-line"] ?? "")) next.underline = true;
       const color = hex(css.color);
       if (color) next.color = color;
+      // Outlined words with no fill: marked as all but see-through by preparePptx (outlines()).
+      const outline = alphaOf(css.color) === 0 ? hex(opaque(css.color)) : undefined;
+      if (outline) next.outline = outline;
       const size = /^([\d.]+)pt$/.exec(css["font-size"] ?? "");
       if (size) next.size = Math.max(1, Math.min(1000, Math.round(parseFloat(size[1]!) * scale * 10) / 10));
       const font = css["font-family"]?.split(",")[0]?.replace(/["']/g, "").trim();
@@ -555,6 +558,6 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
 }
 
 const isElement = (node: HtmlNode): node is HTMLElement => node.nodeType === 1;
-const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link && a.letterSpacing === b.letterSpacing;
+const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link && a.letterSpacing === b.letterSpacing && a.outline === b.outline;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decode = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => (code[0] === "#" ? String.fromCodePoint(code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)) : (ENTITIES[code.toLowerCase()] ?? whole)));

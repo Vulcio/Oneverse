@@ -80,7 +80,7 @@ by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `de
 moves each slot's element to its new place, keeping its words, picture and look.
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
-  `font`, `link`, `letterSpacing`); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
+  `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
   bullet). The box sets what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight` (1.2, about PowerPoint's
   single spacing), `valign`, `fill`, and `nowrap` for lines that run on past its edge. This is our own small model,

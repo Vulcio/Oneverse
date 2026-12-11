@@ -21,11 +21,16 @@ const LOADERS: Record<ScreenFont, (() => Promise<unknown>)[]> = {
   manrope: [() => import("@fontsource-variable/manrope/wght.css")],
   outfit: [() => import("@fontsource-variable/outfit/wght.css")],
   poppins: [
+    // The light and black weights too, for decks brought in from PowerPoint (Poppins ExtraLight, Poppins Black).
+    () => import("@fontsource/poppins/100.css"),
+    () => import("@fontsource/poppins/200.css"),
+    () => import("@fontsource/poppins/300.css"),
     () => import("@fontsource/poppins/400.css"),
     () => import("@fontsource/poppins/500.css"),
     () => import("@fontsource/poppins/600.css"),
     () => import("@fontsource/poppins/700.css"),
     () => import("@fontsource/poppins/800.css"),
+    () => import("@fontsource/poppins/900.css"),
     () => import("@fontsource/poppins/400-italic.css"),
     () => import("@fontsource/poppins/700-italic.css"),
   ],
