@@ -14,6 +14,7 @@ export * from "./templates.js";
 export * from "./sections.js";
 export * from "./animations.js";
 export * from "./morph.js";
+export * from "./youtube.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -183,6 +184,18 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     fit: z.enum(["cover", "contain", "fill"]).default("cover"),
     loop: z.boolean().default(false),
     muted: z.boolean().default(true),
+  }),
+  z.strictObject({
+    ...placed,
+    /** A YouTube video (issue #688), played in YouTube's own player on screens that are online; never downloaded. */
+    kind: z.literal("youtube"),
+    /** Its ID on YouTube. */
+    video: z.string().regex(/^[\w-]{6,20}$/, "video must be a YouTube video's ID"),
+    /** Where it starts and stops, in seconds from its beginning. */
+    start: z.number().int().min(0).max(86400).optional(),
+    end: z.number().int().min(1).max(86400).optional(),
+    loop: z.boolean().default(false),
+    muted: z.boolean().default(false),
   }),
   z.strictObject({
     ...placed,

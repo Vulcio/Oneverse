@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { cn } from "@oneverse/ui/lib/utils";
 import { ScreenStage } from "@oneverse/screen/components/screen-stage";
+import { DeckPlaysOnline } from "@oneverse/screen/components/deck-slide";
 import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
@@ -176,7 +177,9 @@ function ScreenTile({ copy, screen, look, looks, send, picture, onGivenBack }: {
       {picture ? (
         <div className={cn("relative overflow-hidden rounded-md bg-black ring-1 ring-border [container-type:size]", !screen.connected && "opacity-50")} style={{ aspectRatio: "16/9" }}>
           {screen.connected ? (
-            <ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} />
+            <DeckPlaysOnline.Provider value={false}>
+              <ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} />
+            </DeckPlaysOnline.Provider>
           ) : (
             <div className="flex size-full items-center justify-center text-neutral-500" data-testid="operator-screen-missing">
               <MonitorOff className="size-5" aria-label={lastSeen} />

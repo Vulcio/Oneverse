@@ -152,7 +152,7 @@ export function deckTextContrast(slide: Pick<DeckSlide, "elements" | "background
       const region = aspect ? pictureRegion(below, area, below.fit, aspect, below.crop) : null;
       mine = region ? pictures!.colors(below.file, region) : aspect ? [] : null;
       whole = below.fit !== "contain" && !below.round && !below.path && !below.rotate && covers(below, area);
-    } else if (below.kind === "video") {
+    } else if (below.kind === "video" || below.kind === "youtube") {
       mine = null;
       whole = covers(below, area);
     }

@@ -58,6 +58,9 @@ r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck
 check("…a colour that isn't one too", r.status === 400 && r.body.message.some((m) => m.includes("#rrggbb")), JSON.stringify(r.body));
 r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [{ id: "sld_x", background: { color: "#000000", file: "someone-elses", kind: "picture" } }] } });
 check("…and a file that isn't the deck's", r.status === 400, JSON.stringify(r.body));
+const video = { id: "el_video", kind: "youtube", x: 480, y: 270, w: 960, h: 540, video: "dQw4w9WgXcQ", start: 42 };
+r = await call(lead, "PATCH", `/decks/${teams.id}`, { document: { $schema: "deck-document/v1", revision: 1, slides: [{ ...slide, elements: [...slide.elements, { ...video, video: "<script>" }] }] } });
+check("a YouTube video that isn't one's ID is refused (issue #688)", r.status === 400 && r.body.message.some((m) => m.includes("YouTube")), JSON.stringify(r.body));
 r = await call(member, "PATCH", `/decks/${teams.id}`, { name: "Mine now" });
 check("a member can't change the team's deck", r.status === 403, String(r.status));
 r = await call(lead, "PATCH", `/decks/${teams.id}`, { name: `Youth night (Dec) ${stamp}` });
@@ -143,6 +146,8 @@ one.addShape(pptx.ShapeType.rect, { x: 7, y: 1, w: 3, h: 2, fill: { color: "FF00
 one.addImage({ data: `image/png;base64,${Buffer.from(await png.arrayBuffer()).toString("base64")}`, x: 1, y: 4, w: 4, h: 2 });
 one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: "Service" }]], { x: 1, y: 6, w: 4 });
 one.addShape(pptx.ShapeType.line, { x: 7, y: 4, w: 3, h: 0, line: { color: "000000", width: 2, endArrowType: "triangle" } });
+// A YouTube video put in as PowerPoint's Insert > Online Video does (issue #688).
+one.addMedia({ type: "online", link: "https://www.youtube.com/embed/dQw4w9WgXcQ?start=30", x: 9, y: 0.5, w: 3.2, h: 1.8 });
 one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 7, y: 5, w: 3, h: 2 });
 // Its first slide given what PowerPoint writes for animations and a transition (issue #652): the title flies in
 // from the left on a click, the list comes in a point a click, and the slide pushes in from the bottom.
@@ -186,6 +191,8 @@ check("…its shapes, its pictures as the deck's own, a table's cells", agenda?.
 const gradientBox = agenda?.elements.find((element) => element.kind === "shape" && element.gradient);
 check("…a gradient, each stop with its transparency, its angle as the screen's", gradientBox?.fill === "#ff0000" && gradientBox.gradient.kind === "linear" && gradientBox.gradient.angle === 90 && gradientBox.gradient.stops.length === 2 && gradientBox.gradient.stops[1].color === "#0000ff" && gradientBox.gradient.stops[1].alpha === 0.5 && gradientBox.gradient.stops[1].at === 1, JSON.stringify(gradientBox));
 check("…and on the slide's background, top to bottom", agenda?.background.gradient?.angle === 180 && agenda.background.gradient.stops[0].color === "#102030", JSON.stringify(agenda?.background));
+const youtube = agenda?.elements.find((element) => element.kind === "youtube");
+check("…a YouTube video as one that plays from YouTube, where it starts (issue #688)", youtube?.video === "dQw4w9WgXcQ" && youtube.start === 30 && youtube.w > 0, JSON.stringify(agenda?.elements.map((element) => element.kind)));
 check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
 check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");

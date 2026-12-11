@@ -19,7 +19,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "name": null,                    // null: its first words name it
       "hidden": false,                 // skipped on the screens
       "background": { "color": "#000000", "file": "<DeckFile id>", "kind": "picture", "fit": "cover" },
-      "elements": [ /* text, picture, video, shape, passage - drawn in order, the last on top */ ],
+      "elements": [ /* text, picture, video, youtube, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
       "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
@@ -98,6 +98,11 @@ moves each slot's element to its new place, keeping its words, picture and look.
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
   `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
   `loop` and `muted`.
+- **youtube** (issue #688): a YouTube video by its ID (`video`, never an address), with where it starts and ends in
+  seconds (`start`, `end`), `loop` and `muted`. Screens that are online play it in YouTube's privacy-enhanced player
+  (`deckYouTubeEmbed()`), as YouTube's terms ask, while its slide is shown; offline, in the editor and in previews it's
+  drawn as its picture (`deckYouTubePicture()`). It's never downloaded, so Pulse and screens without the internet
+  show the picture only.
 - **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, mirrored by `flip` to run another
   way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
   arrow, a star, an icon), with `fill`, `gradient` (see below), `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
@@ -157,7 +162,8 @@ outline PowerPoint draws as a `path`; an elbow connector as its straight lines),
 placed, turned and mirrored as they are, a table's cells as text boxes on their colours with their lines, notes as
 `notes`, everything in the order it's stacked. Pictures keep their crop and the outline they're cut to, lines their
 arrowheads; a see-through fill under a solid line becomes two shapes (an element's `opacity` is the whole of it); long
-paths are rounded to a two-thousandth of their box. Charts, video and sound are left out and counted.
+paths are rounded to a two-thousandth of their box. A YouTube video put in as an online video becomes a `youtube`
+element; charts, other video and sound are left out and counted.
 
 Once done, the deck's `importing` says so until it's closed (`DELETE /decks/:id/import`) or another file comes in:
 `state: "done"`, how many slides came in (`done`), and for a PowerPoint what didn't (`leftOut`: `charts`, `media`,

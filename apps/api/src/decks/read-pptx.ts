@@ -1,4 +1,4 @@
-import { DECK_LIMITS, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
@@ -132,7 +132,13 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
       case "chart":
         count("charts", 1, box(element, frame));
         break;
-      case "video":
+      case "video": {
+        // An online video (PowerPoint's Insert > Online Video): a YouTube one plays from YouTube (issue #688); others are counted.
+        const online = element.ref ? deckYouTubeLink(element.ref) : null;
+        if (online) elements.push({ ...box(element, frame), kind: "youtube", video: online.video, ...(online.start ? { start: online.start } : {}), loop: false, muted: false });
+        else count("media", 1, box(element, frame));
+        break;
+      }
       case "audio":
         count("media", 1, box(element, frame));
         break;

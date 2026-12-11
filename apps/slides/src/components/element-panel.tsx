@@ -1,8 +1,8 @@
-import { DECK_FONT_CHOICES, type DeckAlign, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
+import { DECK_FONT_CHOICES, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
-import { createContext, useContext, type ReactNode } from "react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, ExternalLink, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
@@ -14,6 +14,8 @@ type TextBox = Extract<DeckElement, { kind: "text" }>;
 type Shape = Extract<DeckElement, { kind: "shape" }>;
 type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Passage = Extract<DeckElement, { kind: "passage" }>;
+type Video = Extract<DeckElement, { kind: "video" }>;
+type YouTube = Extract<DeckElement, { kind: "youtube" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
 
@@ -107,6 +109,7 @@ export function ElementPanel({
 
       {only === "text" ? <TextLook boxes={elements as TextBox[]} editor={editor} onChange={onChange} /> : null}
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
+      {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
 
@@ -451,6 +454,100 @@ function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Pictu
       </div>
       {cropping ? <p className="text-xs text-muted-foreground">{t("slidesApp.cropHint")}</p> : null}
     </Group>
+  );
+}
+
+/**
+ * A video's sound and loop, and a YouTube one's video, start and end (issue #688), which plays only on screens
+ * that are online.
+ */
+function VideoLook({ videos, onChange }: { videos: (Video | YouTube)[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = videos[0]!;
+  const youtube = first.kind === "youtube" ? first : null;
+  const onVideo = (edit: (video: Video | YouTube) => Video | YouTube, field?: string) => onChange((element) => (element.kind === "video" || element.kind === "youtube" ? clean(edit(element)) : element), field);
+  const onYouTube = (edit: (video: YouTube) => YouTube) => onChange((element) => (element.kind === "youtube" ? clean(edit(element)) : element));
+  return (
+    <Group title={t(youtube ? "slidesApp.kind.youtube" : "slidesApp.kind.video")}>
+      <div className="grid grid-cols-2 gap-2">
+        {youtube && videos.length === 1 ? (
+          <>
+            <CommittedField
+              className="col-span-2"
+              label={t("slidesApp.youtube.link")}
+              value={deckYouTubeAddress(youtube)}
+              read={(text) => {
+                const link = deckYouTubeLink(text);
+                return link ? { video: link.video, start: link.start } : null;
+              }}
+              onCommit={(link) => onYouTube((video) => ({ ...video, video: link.video, start: link.start }))}
+              testId="youtube-video"
+            />
+            <CommittedField label={t("slidesApp.youtube.start")} value={youtube.start ? deckVideoTime(youtube.start) : ""} placeholder="0:00" read={(text) => readTime(text)} onCommit={(start) => onYouTube((video) => ({ ...video, start: start || undefined }))} testId="youtube-start" />
+            <CommittedField label={t("slidesApp.youtube.end")} value={youtube.end ? deckVideoTime(youtube.end) : ""} placeholder={t("slidesApp.youtube.toTheEnd")} read={(text) => readTime(text)} onCommit={(end) => onYouTube((video) => ({ ...video, end: end && end > (video.start ?? 0) ? end : undefined }))} testId="youtube-end" />
+          </>
+        ) : null}
+        <label className="col-span-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={!first.muted} onChange={(event) => onVideo((video) => ({ ...video, muted: !event.target.checked }))} data-testid="video-sound" />
+          {t("slidesApp.youtube.sound")}
+        </label>
+        <label className="col-span-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={first.loop} onChange={(event) => onVideo((video) => ({ ...video, loop: event.target.checked }))} data-testid="video-loop" />
+          {t("slidesApp.youtube.loop")}
+        </label>
+        {youtube ? (
+          <>
+            <p className="col-span-2 text-xs text-muted-foreground" data-testid="youtube-online-only">
+              {t("slidesApp.youtube.onlineOnly")}
+            </p>
+            {videos.length === 1 ? (
+              <Button size="sm" variant="ghost" className="col-span-2 justify-start" render={<a href={deckYouTubeAddress(youtube)} target="_blank" rel="noreferrer noopener" />}>
+                <ExternalLink />
+                {t("slidesApp.youtube.open")}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </Group>
+  );
+}
+
+/** A time typed in a video, or nothing (0); null when it can't be read. */
+function readTime(text: string): number | null {
+  const seconds = deckReadVideoTime(text);
+  if (seconds === undefined) return 0;
+  return seconds === null || seconds > 86400 ? null : seconds;
+}
+
+/** A field changed as it's typed in but kept when it's left or Enter is pressed, and only if it reads: a link, a time. */
+function CommittedField<T>({ label, value, placeholder, read, onCommit, testId, className }: { label: string; value: string; placeholder?: string; read: (text: string) => T | null; onCommit: (value: T) => void; testId: string; className?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? value;
+  const wrong = text !== null && read(text) === null;
+  const commit = () => {
+    if (text === null) return;
+    const result = read(text);
+    if (result !== null) onCommit(result);
+    setText(null);
+  };
+  return (
+    <label className={cn("flex flex-col gap-1 text-xs text-muted-foreground", className)}>
+      {label}
+      <Input
+        className="h-8"
+        value={shown}
+        placeholder={placeholder}
+        aria-invalid={wrong || undefined}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
+          if (event.key === "Escape") setText(null);
+        }}
+        data-testid={testId}
+      />
+    </label>
   );
 }
 

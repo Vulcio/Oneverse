@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { renderSVG } from "uqr";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
-import { DeckSlideView } from "./deck-slide";
+import { DeckPlaysOnline, DeckSlideView } from "./deck-slide";
 import type { StageSong } from "./screen-text";
 
 /**
@@ -157,7 +157,10 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
             {label ? <p className="mb-[2cqh] shrink-0 text-[8cqh] leading-none font-semibold tracking-wide uppercase opacity-70" data-testid="widget-label">{label}</p> : null}
             <div className="relative min-h-0 flex-1">
               {/* At its step (issue #652): the current one plays it, the next shows where it ends. */}
-              <DeckSlideView key={deckSlide.id} deck={deck.document} slide={deckSlide} look={deck.look} step={slide!.deck!.step ?? 0} animate={widget.kind === "current-slide"} />
+              <DeckPlaysOnline.Provider value={false}>
+                {/* A presenter's slides: a YouTube video plays on the screens people watch, not here too (issue #688). */}
+                <DeckSlideView key={deckSlide.id} deck={deck.document} slide={deckSlide} look={deck.look} step={slide!.deck!.step ?? 0} animate={widget.kind === "current-slide"} />
+              </DeckPlaysOnline.Provider>
             </div>
           </div>
         );

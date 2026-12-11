@@ -933,15 +933,18 @@ export function deckTemplateSlides(id: string, input: DeckTemplateInput = {}): D
 
 type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
+type YouTube = Extract<DeckElement, { kind: "youtube" }>;
 
 /**
  * A picture or a video put in a template's place for one (issue #680): where
  * it was, cut to its outline (round, an arch), keeping its id and slot so the
- * slide can still be laid out again.
+ * slide can still be laid out again. A video's place also takes a YouTube
+ * video (issue #688).
  */
-export function deckFillHolder(holder: Shape, file: { id: string; kind: "picture" | "video" }): Picture | Video {
+export function deckFillHolder(holder: Shape, file: { id: string; kind: "picture" | "video" } | { youtube: string; start?: number }): Picture | Video | YouTube {
   const { id, x, y, w, h, rotate, opacity, flip, group, slot } = holder;
   const placed = { id, x, y, w, h, ...(rotate ? { rotate } : {}), ...(opacity !== undefined ? { opacity } : {}), ...(flip ? { flip } : {}), ...(group ? { group } : {}), ...(slot ? { slot } : {}) };
+  if ("youtube" in file) return { ...placed, kind: "youtube", video: file.youtube, ...(file.start ? { start: file.start } : {}), loop: false, muted: false };
   if (file.kind === "video") return { ...placed, kind: "video", file: file.id, fit: "cover", loop: false, muted: false };
   return {
     ...placed,

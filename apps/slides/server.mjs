@@ -4,4 +4,5 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serveWebApp } from "@oneverse/app/server";
 
-await serveWebApp({ dir: dirname(fileURLToPath(import.meta.url)), name: "Oneverse Slides" });
+// A slide's YouTube video (issue #688) plays in YouTube's privacy-enhanced player.
+await serveWebApp({ dir: dirname(fileURLToPath(import.meta.url)), name: "Oneverse Slides", frameSources: ["https://www.youtube-nocookie.com"] });

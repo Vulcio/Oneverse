@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Video, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Video, SquarePlay, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -18,6 +18,7 @@ import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
+import { YouTubeDialog, type YouTubeChosen } from "#/components/youtube-dialog";
 import { DeckPlayer } from "#/components/deck-player";
 import { ImportSummary } from "#/components/import-summary";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
@@ -86,6 +87,8 @@ function DeckPage() {
   // The template's place a picture or video is being chosen for (issue #680).
   const filling = useRef<string | null>(null);
   const [freeFor, setFreeFor] = useState<string | null>(null);
+  // A YouTube video being chosen (issue #688): for the slide (true), or for a template's video place (its id).
+  const [youtubeFor, setYouTubeFor] = useState<string | true | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
@@ -373,6 +376,18 @@ function DeckPage() {
   const fillHolder = (id: string, file: DeckFileView, credit?: string) => {
     setDeck((current) => (current ? { ...current, files: [...current.files, file] } : current));
     changeElements(new Set([id]), (element) => (element.kind === "shape" && element.holds ? { ...deckFillHolder(element, { id: file.id, kind: element.holds }), ...(credit && element.holds === "picture" ? { credit } : {}) } : element));
+  };
+  /** A YouTube video (issue #688): in a template's video place, or in the middle of the slide at 16:9, half its width. */
+  const placeYouTube = (chosen: YouTubeChosen, holderId: string | null) => {
+    if (holderId) {
+      changeElements(new Set([holderId]), (element) => (element.kind === "shape" && element.holds === "video" ? deckFillHolder(element, { youtube: chosen.video, start: chosen.start }) : element));
+      return;
+    }
+    if (!doc) return;
+    const { width, height } = doc.size;
+    const w = Math.round(Math.min(width * 0.6, ((height * 0.6) * 16) / 9));
+    const h = Math.round((w * 9) / 16);
+    addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "youtube", x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w, h, video: chosen.video, ...(chosen.start ? { start: chosen.start } : {}), loop: false, muted: false }]);
   };
   const chooseFor = (id: string) => {
     const element = chosenOn(id);
@@ -677,6 +692,9 @@ function DeckPage() {
                 <Images />
               </ToolButton>
             ) : null}
+            <ToolButton label={t("slidesApp.kind.youtube")} onClick={() => setYouTubeFor(true)} testId="insert-youtube">
+              <SquarePlay />
+            </ToolButton>
             <ToolButton label={t("slidesApp.passage")} onClick={() => setPassageDialog(true)} testId="insert-passage">
               <BookOpen />
             </ToolButton>
@@ -1017,6 +1035,12 @@ function DeckPage() {
                       {holder.holds === "video" ? <Video /> : <ImagePlus />}
                       {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
                     </Button>
+                    {holder.holds === "video" ? (
+                      <Button size="sm" variant="outline" onClick={() => setYouTubeFor(holder.id)} data-testid="holder-youtube">
+                        <SquarePlay />
+                        {t("slidesApp.kind.youtube")}
+                      </Button>
+                    ) : null}
                     {holder.holds === "picture" && freeOn ? (
                       <Button
                         size="sm"
@@ -1069,6 +1093,7 @@ function DeckPage() {
           }}
         />
       ) : null}
+      {youtubeFor ? <YouTubeDialog open onOpenChange={(open) => !open && setYouTubeFor(null)} onChoose={(chosen) => placeYouTube(chosen, youtubeFor === true ? null : youtubeFor)} /> : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
       {sizeOpen ? (
         <SlideSizeDialog

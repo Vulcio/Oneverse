@@ -1,5 +1,5 @@
-import { deckColor, deckGradientCss, deckMorphPairs, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
-import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
@@ -18,6 +18,13 @@ export interface DeckLook {
   /** A passage without its verses shows its reference, faded (the editor), rather than nothing (a screen). */
   placeholders?: boolean;
 }
+
+/**
+ * Whether the slides drawn inside play what plays online (a YouTube video, issue #688): yes on a screen and in
+ * Play; an operator's previews and a presenter's screen say no, so the video plays (and sounds) once, on the
+ * screen people watch. Left out: yes.
+ */
+export const DeckPlaysOnline = createContext(true);
 
 const FALLBACK_FONT = '"Inter Variable", Inter, system-ui, sans-serif';
 
@@ -88,6 +95,8 @@ export function DeckSlideView({
   }, [morphing, morphWith, slide, phase]);
   useDeckMorph(canvas, phase, transition, plan);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
+  // A YouTube video plays on a slide that's shown and playing its step, not in the editor, a thumbnail or a preview.
+  const plays = useContext(DeckPlaysOnline) && animate && !look.placeholders && phase !== "out";
   const background = file(slide.background.file);
   const color = (value: string | undefined, fallback: string | null = null) => deckColor(value, look.brandColors) ?? fallback;
   const ground = [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", ");
@@ -120,7 +129,7 @@ export function DeckSlideView({
         {slide.elements.map((element) => {
           const drawn = (
             <>
-              <Element element={element} look={look} file={file} />
+              <Element element={element} look={look} file={file} plays={plays} />
               {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
             </>
           );
@@ -165,7 +174,7 @@ function Credit({ element }: { element: Extract<DeckElement, { kind: "picture" }
   );
 }
 
-function Element({ element, look, file }: { element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined }) {
+function Element({ element, look, file, plays }: { element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean }) {
   const place: CSSProperties = {
     position: "absolute",
     left: element.x,
@@ -228,6 +237,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
       <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} />
     ) : null;
   }
+  if (element.kind === "youtube") return <YouTube element={element} place={place} plays={plays} />;
   if (element.shape === "line") {
     // A level or upright line has no height or width: its drawing gets one, the line staying where it is.
     const w = Math.max(element.w, 1);
@@ -401,6 +411,60 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
       })}
     </>
   );
+}
+
+/**
+ * A YouTube video (issue #688), in YouTube's own player as its terms ask, while the slide plays and the device is
+ * online; otherwise its picture with a play mark (offline, it says the video needs the internet).
+ */
+function YouTube({ element, place, plays }: { element: Extract<DeckElement, { kind: "youtube" }>; place: CSSProperties; plays: boolean }) {
+  const online = useOnline();
+  const [pictureFailed, setPictureFailed] = useState(false);
+  if (plays && online) {
+    return (
+      <iframe
+        src={deckYouTubeEmbed(element)}
+        style={{ ...place, border: 0, background: "#000" }}
+        allow="autoplay; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        title="YouTube"
+        tabIndex={-1}
+        data-element="youtube"
+        data-video={element.video}
+      />
+    );
+  }
+  const mark = Math.max(24, Math.min(element.w, element.h) * 0.2);
+  return (
+    <div style={{ ...place, background: "#000", overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: mark * 0.25 }} data-element="youtube" data-video={element.video} data-still="">
+      {pictureFailed ? null : <img src={deckYouTubePicture(element.video)} alt="" draggable={false} onError={() => setPictureFailed(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", maxWidth: "none" }} />}
+      <svg width={mark * 1.4} height={mark} viewBox="0 0 28 20" style={{ position: "relative" }} aria-hidden>
+        <rect width="28" height="20" rx="5" fill="#ff0033" />
+        <path d="M11 5.5 L19 10 L11 14.5 Z" fill="#ffffff" />
+      </svg>
+      {plays && !online ? (
+        // Offline: no words to translate on a screen, the network crossed out under the mark.
+        <svg width={mark * 0.6} height={mark * 0.6} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" style={{ position: "relative" }} data-testid="youtube-offline" aria-hidden>
+          <path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.7M16.8 11.1a10 10 0 0 1 2.2 1.8M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20" />
+        </svg>
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether the device is online now, followed as it changes. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine !== false);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
 }
 
 function Media({ url, video, fit, loop, muted, style }: { url: string; video: boolean; fit: "cover" | "contain" | "fill"; loop: boolean; muted: boolean; style: CSSProperties }) {
