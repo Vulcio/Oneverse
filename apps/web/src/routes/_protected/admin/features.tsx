@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_protected/admin/features")({
 
 const NAMES: Record<FeatureKey, { name: string; hint: string }> = {
   slides: { name: "admin.featureSlides", hint: "admin.featureSlidesHint" },
+  quizzes: { name: "admin.featureQuizzes", hint: "admin.featureQuizzesHint" },
 };
 
 /**

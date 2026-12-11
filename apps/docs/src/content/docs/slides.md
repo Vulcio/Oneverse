@@ -159,6 +159,18 @@ Once a PowerPoint has come in, **N things to check**, on the line under the top,
 
 **Replace** and **Mark the spots** are undone like any other change.
 
+## Quizzes and polls
+
+While they're being built, quizzes are for the server's admins only, until an admin opens them in **Admin > Features**. People can't answer from their phones yet: for now a quiz is made and shown, with sample results.
+
+**Quizzes**, on the rail of your decks, lists the quizzes and polls you can open: your own, and your teams' and organisations'. A quiz has right answers; a poll has none and asks what people think. **New quiz** makes one, your own or one for a team or an organisation you run, and opens it.
+
+Each question is a card. Pick its kind: **One answer**, **Several answers**, **True or false** or **In words**. Then write the question and its answers, two to six, each with its letter and colour. The tick beside an answer marks it as right: a question with one answer has only one right answer, and choosing another moves the tick. Leave every tick off for a poll question. **Time** is how long people get to answer (or **No limit**), and **Points** gives a right answer none, the usual number, or double. **Anonymous answers** keeps no names with its answers. The arrows move a question up and down. **Add a question** adds one at the end. Every change is saved as you make it, and kept in the quiz's history.
+
+**Results on the screens** says when the results show: **After each question**, **At the end only** or **Never**. **Preview**, beside the questions, shows the question you're editing as its slide will look, asked or with its **Results**: a bar for each answer, the right ones ticked and the others faded. Until people answer, the results are samples.
+
+To show a quiz, put it in a deck: **Quiz**, beside **Add a slide** in the bar under the slide, picks one of your quizzes or makes a new one. A Quiz slide is added after the slide you're on, laid out in the deck's look: the question at the top, its time and how to join beside it, the answers below. Each of these is an element like any other, so you can move it, resize it and change its colour, size or font. What they show comes from the quiz. The slide's panel names its quiz, with **Edit the questions** and **Another quiz**. In **Play**, a Quiz slide shows its questions one at a time, each followed by its results when they show after each question.
+
 ## Playing it
 
 **Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.

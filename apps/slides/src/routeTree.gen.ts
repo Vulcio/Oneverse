@@ -16,6 +16,8 @@ import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignOutRouteImport } from './routes/auth.sign-out'
 import { Route as ProtectedDecksIndexRouteImport } from './routes/_protected/decks/index'
 import { Route as ProtectedDecksDeckIdRouteImport } from './routes/_protected/decks/$deckId'
+import { Route as ProtectedQuizzesIndexRouteImport } from './routes/_protected/quizzes/index'
+import { Route as ProtectedQuizzesQuizIdRouteImport } from './routes/_protected/quizzes/$quizId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -51,6 +53,16 @@ const ProtectedDecksDeckIdRoute = ProtectedDecksDeckIdRouteImport.update({
   path: '/decks/$deckId',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedQuizzesIndexRoute = ProtectedQuizzesIndexRouteImport.update({
+  id: '/quizzes/',
+  path: '/quizzes/',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedQuizzesQuizIdRoute = ProtectedQuizzesQuizIdRouteImport.update({
+  id: '/quizzes/$quizId',
+  path: '/quizzes/$quizId',
+  getParentRoute: () => ProtectedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -58,7 +70,9 @@ export interface FileRoutesByFullPath {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/decks/$deckId': typeof ProtectedDecksDeckIdRoute
+  '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks/': typeof ProtectedDecksIndexRoute
+  '/quizzes/': typeof ProtectedQuizzesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -66,7 +80,9 @@ export interface FileRoutesByTo {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/decks/$deckId': typeof ProtectedDecksDeckIdRoute
+  '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks': typeof ProtectedDecksIndexRoute
+  '/quizzes': typeof ProtectedQuizzesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -76,7 +92,9 @@ export interface FileRoutesById {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/_protected/decks/$deckId': typeof ProtectedDecksDeckIdRoute
+  '/_protected/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/_protected/decks/': typeof ProtectedDecksIndexRoute
+  '/_protected/quizzes/': typeof ProtectedQuizzesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -86,7 +104,9 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/decks/$deckId'
+    | '/quizzes/$quizId'
     | '/decks/'
+    | '/quizzes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -94,7 +114,9 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/decks/$deckId'
+    | '/quizzes/$quizId'
     | '/decks'
+    | '/quizzes'
   id:
     | '__root__'
     | '/'
@@ -103,7 +125,9 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/_protected/decks/$deckId'
+    | '/_protected/quizzes/$quizId'
     | '/_protected/decks/'
+    | '/_protected/quizzes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -165,17 +189,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedDecksDeckIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/quizzes/': {
+      id: '/_protected/quizzes/'
+      path: '/quizzes'
+      fullPath: '/quizzes/'
+      preLoaderRoute: typeof ProtectedQuizzesIndexRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/quizzes/$quizId': {
+      id: '/_protected/quizzes/$quizId'
+      path: '/quizzes/$quizId'
+      fullPath: '/quizzes/$quizId'
+      preLoaderRoute: typeof ProtectedQuizzesQuizIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
   }
 }
 
 interface ProtectedRouteChildren {
   ProtectedDecksDeckIdRoute: typeof ProtectedDecksDeckIdRoute
+  ProtectedQuizzesQuizIdRoute: typeof ProtectedQuizzesQuizIdRoute
   ProtectedDecksIndexRoute: typeof ProtectedDecksIndexRoute
+  ProtectedQuizzesIndexRoute: typeof ProtectedQuizzesIndexRoute
 }
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedDecksDeckIdRoute: ProtectedDecksDeckIdRoute,
+  ProtectedQuizzesQuizIdRoute: ProtectedQuizzesQuizIdRoute,
   ProtectedDecksIndexRoute: ProtectedDecksIndexRoute,
+  ProtectedQuizzesIndexRoute: ProtectedQuizzesIndexRoute,
 }
 
 const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(

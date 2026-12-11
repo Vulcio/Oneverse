@@ -1057,3 +1057,28 @@ export const DECK_SIZE_RATIOS: { label: string; width: number; height: number }[
   { label: "9:16", width: 1080, height: 1920 },
   { label: "1:1", width: 1080, height: 1080 },
 ];
+
+/**
+ * A Quiz slide (issue #649): the quiz it shows, laid out with its parts -
+ * the question across the top, its time and how to join beside it, the
+ * choices below - in the deck's look. Each part is an element like any
+ * other, moved, resized and coloured in the editor; what they show comes
+ * from the quiz, a question a step.
+ */
+export function deckQuizSlide(quizId: string, input: Pick<DeckTemplateInput, "size" | "look"> = {}): DeckSlide {
+  const { width: W, height: H } = input.size ?? DECK_DEFAULT_SIZE;
+  const look = input.look ?? DECK_TEMPLATE_DEFAULT_LOOK;
+  const tall = H > W;
+  const u = Math.min(W / 1920, H / 1080);
+  const at = (x: number, y: number, w: number, h: number) => ({ id: generateId(ID_PREFIXES.slideElement), x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+  const side = 170 * u;
+  const join = tall ? { w: W * 0.36, h: W * 0.42 } : { w: 260 * u, h: 300 * u };
+  const top = tall ? H * 0.04 : H * 0.06;
+  const elements = [
+    { ...at(W * 0.05, top, tall ? W * 0.9 : W * 0.9 - join.w - side - 80 * u, tall ? H * 0.2 : H * 0.28), kind: "question", font: look.fonts.heading, size: Math.round(64 * u), color: look.colors.onDark, align: "left", valign: "middle", bold: true },
+    { ...at(tall ? W * 0.05 : W * 0.95 - join.w - side - 40 * u, tall ? top + H * 0.22 : top + (join.h - side) / 2, side, side), kind: "countdown", font: look.fonts.heading, size: Math.round(64 * u), color: look.colors.onDark, fill: look.colors.mid },
+    { ...at(W * 0.95 - join.w, tall ? top + H * 0.22 : top, join.w, join.h), kind: "join", color: look.colors.onDark, fill: look.colors.mid },
+    { ...at(W * 0.05, tall ? H * 0.5 : H * 0.4, W * 0.9, tall ? H * 0.46 : H * 0.54), kind: "choices", font: look.fonts.body, size: Math.round(44 * u), color: "#ffffff", radius: Math.round(16 * u), gap: Math.round(24 * u) },
+  ] as unknown as DeckElement[];
+  return newDeckSlide({ background: { color: look.colors.dark, fit: "cover" }, elements, quiz: { quizId } });
+}

@@ -1,8 +1,9 @@
-import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckFonts } from "../lib/deck-fonts.js";
+import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
 export interface DeckLook {
@@ -15,6 +16,8 @@ export interface DeckLook {
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses, by `deckPassageKey` (issue #648): never in the deck, read with it as their Bibles allow. */
   passages?: DeckPassages;
+  /** Its Quiz slides' quizzes (issue #649), by id: sent with the deck, as its viewer may see them. */
+  quizzes?: DeckQuizzes;
   /** A passage without its verses shows its reference, faded (the editor), rather than nothing (a screen). */
   placeholders?: boolean;
 }
@@ -67,11 +70,13 @@ export function DeckSlideView({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const build = useMemo(() => (step !== undefined && slide.animations?.length ? deckSlideBuild(slide) : null), [slide, step !== undefined]);
+  // A Quiz slide's step is its quiz's (issue #649), not its animations'.
+  const build = useMemo(() => (step !== undefined && slide.animations?.length && !slide.quiz ? deckSlideBuild(slide) : null), [slide, step !== undefined]);
   const animated = useMemo(() => deckAnimatedBoxes(build), [build]);
   const [scale, setScale] = useState(0);
   const look = useDeckLook(given);
   useDeckFonts(slide);
+  const quiz = useQuizShown(slide, look.quizzes, step);
   const { width, height } = deck.size;
   useLayoutEffect(() => {
     const element = box.current;
@@ -102,58 +107,60 @@ export function DeckSlideView({
   const ground = [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", ");
   const backdrop = background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null;
   return (
-    <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
-      <div
-        ref={canvas}
-        style={{
-          position: "absolute",
-          left: "50%",
-          top: "50%",
-          width,
-          height,
-          transform: `translate(-50%, -50%) scale(${scale})`,
-          transformOrigin: "center",
-          background: morphing && phase === "out" ? undefined : ground,
-          overflow: "hidden",
-          visibility: scale > 0 ? "visible" : "hidden",
-        }}
-      >
-        {morphing && phase === "out" ? (
-          // Going with a Morph, on top of the slide coming: its background fades out (useDeckMorph), at once when they're the same.
-          <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: JSON.stringify(slide.background) === JSON.stringify(morphWith?.background) ? 0 : undefined }}>
-            {backdrop}
-          </div>
-        ) : (
-          backdrop
-        )}
-        {slide.elements.map((element) => {
-          const drawn = (
-            <>
-              <Element element={element} look={look} file={file} plays={plays} />
-              {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
-            </>
-          );
-          // An animated element in a box the size of what its animations move (issue #652), the slide placed back around it.
-          const at = animated.get(element.id);
-          const placed = at ? (
-            <div key={element.id} data-anim={element.id} style={{ position: "absolute", left: at.x, top: at.y, width: at.w, height: at.h }}>
-              <div style={{ position: "absolute", left: -at.x, top: -at.y, width, height }}>{drawn}</div>
+    <QuizHere.Provider value={quiz}>
+      <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
+        <div
+          ref={canvas}
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: "50%",
+            width,
+            height,
+            transform: `translate(-50%, -50%) scale(${scale})`,
+            transformOrigin: "center",
+            background: morphing && phase === "out" ? undefined : ground,
+            overflow: "hidden",
+            visibility: scale > 0 ? "visible" : "hidden",
+          }}
+        >
+          {morphing && phase === "out" ? (
+            // Going with a Morph, on top of the slide coming: its background fades out (useDeckMorph), at once when they're the same.
+            <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: JSON.stringify(slide.background) === JSON.stringify(morphWith?.background) ? 0 : undefined }}>
+              {backdrop}
             </div>
           ) : (
-            <Fragment key={element.id}>{drawn}</Fragment>
-          );
-          // In a Morph, each element in a box of the slide's size that useDeckMorph moves.
-          return plan ? (
-            <div key={element.id} data-morph={element.id} style={{ position: "absolute", inset: 0 }}>
-              {placed}
-            </div>
-          ) : (
-            placed
-          );
-        })}
-        {children}
+            backdrop
+          )}
+          {slide.elements.map((element) => {
+            const drawn = (
+              <>
+                <Element element={element} look={look} file={file} plays={plays} />
+                {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
+              </>
+            );
+            // An animated element in a box the size of what its animations move (issue #652), the slide placed back around it.
+            const at = animated.get(element.id);
+            const placed = at ? (
+              <div key={element.id} data-anim={element.id} style={{ position: "absolute", left: at.x, top: at.y, width: at.w, height: at.h }}>
+                <div style={{ position: "absolute", left: -at.x, top: -at.y, width, height }}>{drawn}</div>
+              </div>
+            ) : (
+              <Fragment key={element.id}>{drawn}</Fragment>
+            );
+            // In a Morph, each element in a box of the slide's size that useDeckMorph moves.
+            return plan ? (
+              <div key={element.id} data-morph={element.id} style={{ position: "absolute", inset: 0 }}>
+                {placed}
+              </div>
+            ) : (
+              placed
+            );
+          })}
+          {children}
+        </div>
       </div>
-    </div>
+    </QuizHere.Provider>
   );
 }
 
@@ -209,6 +216,8 @@ function Element({ element, look, file, plays }: { element: DeckElement; look: D
     return <Holder element={element} place={place} color={color} />;
   }
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
+  if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown")
+    return <DeckQuizElement element={element} place={place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} />;
   if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
     // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it, wider than
     // it when cropped at the sides (an app's base styles keep a picture within its box: not this one).

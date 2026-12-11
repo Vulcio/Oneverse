@@ -27,7 +27,8 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
   const { t } = useTranslation();
   const shown = document.slides.filter((slide) => !slide.hidden);
   // The deck as screens cut it: a slide a step of its animations (issue #652).
-  const cut = useMemo(() => deckSlides(document), [document]);
+  // A Quiz slide is a slide a step of its quiz (issue #649).
+  const cut = useMemo(() => deckSlides({ ...document, quizzes: look.quizzes }), [document, look.quizzes]);
   const [index, setIndex] = useState(() => {
     const all = document.slides.findIndex((slide) => slide.id === startSlideId);
     // A hidden slide chosen: the next one shown.

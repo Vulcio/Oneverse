@@ -9,6 +9,8 @@ import { z } from "zod";
 export const FEATURES = {
   /** Oneverse Slides (issue #646): decks of slides, their app and decks in sets. */
   slides: { audience: "admins" },
+  /** Quizzes and polls in Oneverse Slides (issue #649): quizzes, their editor, and Quiz slides in decks. */
+  quizzes: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
 
 export type FeatureKey = keyof typeof FEATURES;

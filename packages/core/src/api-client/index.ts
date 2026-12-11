@@ -10,6 +10,7 @@ import { setsEndpoints } from "./endpoints/sets.js";
 import { screensEndpoints } from "./endpoints/screens.js";
 import { songRequestsEndpoints } from "./endpoints/song-requests.js";
 import { decksEndpoints } from "./endpoints/decks.js";
+import { quizzesEndpoints } from "./endpoints/quizzes.js";
 import type { EndpointContext } from "./endpoints/context.js";
 import type {
   CapoDisplayModeValue,
@@ -3833,6 +3834,7 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
     ...screensEndpoints(endpoints),
     ...songRequestsEndpoints(endpoints),
     ...decksEndpoints(endpoints),
+    ...quizzesEndpoints(endpoints),
   };
 }
 

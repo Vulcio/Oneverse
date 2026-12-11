@@ -16,6 +16,7 @@ type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Passage = Extract<DeckElement, { kind: "passage" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
 type YouTube = Extract<DeckElement, { kind: "youtube" }>;
+type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
 
@@ -111,6 +112,7 @@ export function ElementPanel({
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
       {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
+      {only === "question" || only === "choices" || only === "join" || only === "countdown" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
 
       <Group title={units > 1 ? t("slidesApp.lineUp") : t("slidesApp.alignOnSlide")}>
@@ -366,6 +368,24 @@ function PassageLook({ passages, onChange }: { passages: Passage[]; onChange: Ch
       ) : (
         <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPassage((passage) => ({ ...passage, color: value ?? passage.color }), "color")} testId="passage-color" />
       )}
+    </Group>
+  );
+}
+
+/** A Quiz slide's part (issue #649): its words' size, colour and font, and a fill behind the time and the join code. What it shows comes from the quiz. */
+function QuizPartLook({ parts, onChange }: { parts: QuizPart[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const first = parts[0]!;
+  const onPart = (edit: (part: QuizPart) => QuizPart, field?: string) => onChange((element) => (element.kind === first.kind ? clean(edit(element as QuizPart)) : element), field);
+  return (
+    <Group title={t("slidesApp.textLook")}>
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizPartHint")}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {"size" in first ? <NumberField label={t("slidesApp.textSize")} value={first.size} min={8} max={400} onChange={(value) => onPart((part) => ("size" in part ? { ...part, size: value } : part), "size")} testId="quiz-part-size" /> : null}
+        <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPart((part) => ({ ...part, color: value ?? part.color }), "color")} testId="quiz-part-color" />
+        {first.kind === "join" || first.kind === "countdown" ? <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onPart((part) => (part.kind === "join" || part.kind === "countdown" ? { ...part, fill: value ?? undefined } : part), "fill")} testId="quiz-part-fill" /> : null}
+        {first.kind !== "join" ? <FontField value={first.font} onChange={(value) => onPart((part) => (part.kind !== "join" ? { ...part, font: value ?? undefined } : part))} /> : null}
+      </div>
     </Group>
   );
 }

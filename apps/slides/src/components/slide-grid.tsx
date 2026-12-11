@@ -1,4 +1,4 @@
-import { deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckPassages } from "@oneverse/core";
+import { deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckPassages, type DeckQuizzes } from "@oneverse/core";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -10,7 +10,7 @@ import { SlideThumb } from "#/components/slide-thumb";
  * Figma Slides zooms out. A slide opened goes back to it alone; dragged, it
  * moves, into another section too; a section's "+" adds a slide at its end.
  */
-export function SlideGrid({ document, files, brand, passages, selected, editable, onOpen, onAdd, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; selected: string | null; editable: boolean; onOpen: (slideId: string) => void; onAdd: (afterSlideId: string) => void; onChange: (edit: (document: DeckDocument) => DeckDocument) => void }) {
+export function SlideGrid({ document, files, brand, passages, quizzes, selected, editable, onOpen, onAdd, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; quizzes?: DeckQuizzes; selected: string | null; editable: boolean; onOpen: (slideId: string) => void; onAdd: (afterSlideId: string) => void; onChange: (edit: (document: DeckDocument) => DeckDocument) => void }) {
   const { t } = useTranslation();
   const drag = useSlideDrag(editable, onChange);
   const runs = deckSectionRuns(document);
@@ -39,7 +39,7 @@ export function SlideGrid({ document, files, brand, passages, selected, editable
                   data-testid="grid-slide"
                   data-slide-id={slide.id}
                 >
-                  <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} className={cn("w-full", slide.id === selected && "ring-2 ring-primary", slide.hidden && "opacity-40")} />
+                  <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn("w-full", slide.id === selected && "ring-2 ring-primary", slide.hidden && "opacity-40")} />
                   <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
                 </button>
               </li>

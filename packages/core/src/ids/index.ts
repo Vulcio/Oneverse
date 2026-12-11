@@ -35,6 +35,9 @@ export const ID_PREFIXES = {
   deckSection: "dsec_",
   /** An element's animation on a slide (issue #652). */
   deckAnimation: "anm_",
+  /** A quiz's question and a question's choice (issue #649). */
+  quizQuestion: "qst_",
+  quizChoice: "qch_",
 } as const;
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];

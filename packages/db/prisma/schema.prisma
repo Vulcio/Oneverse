@@ -385,6 +385,8 @@ model User {
   // Their decks of slides (issue #646), what they changed in them and the files they added.
   ownedDecks                Deck[]                   @relation("DeckOwnerUser")
   deckRevisions             DeckRevision[]
+  ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
+  quizRevisions             QuizRevision[]
   deckFiles                 DeckFile[]
   songbookShares            SongbookShare[]          @relation("SongbookShareUser")
   songbooksShared           SongbookShare[]          @relation("SongbookShareBy")
@@ -749,6 +751,7 @@ model Team {
   ownedSongbooks         Songbook[]              @relation("SongbookOwnerTeam")
   // Its decks of slides (issue #646).
   ownedDecks             Deck[]                  @relation("DeckOwnerTeam")
+  ownedQuizzes           Quiz[]                  @relation("QuizOwnerTeam")
   songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
@@ -919,6 +922,7 @@ model Organization {
   ownedSongbooks  Songbook[]               @relation("SongbookOwnerOrganization")
   // Its decks of slides (issue #646).
   ownedDecks      Deck[]                   @relation("DeckOwnerOrganization")
+  ownedQuizzes    Quiz[]                   @relation("QuizOwnerOrganization")
   ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
   songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
   // Archives of its teams' songs, songbooks and sets (issue #351).
@@ -4814,4 +4818,44 @@ model DeckFile {
   @@index([deckId])
   @@index([storageKey])
   @@index([uploadedByUserId])
+}
+
+/// A quiz or a poll (issue #649): its own thing, owned as a deck is, holding
+/// its questions (`document`, a QuizDocument v1). Decks show it from a Quiz
+/// slide, by reference.
+model Quiz {
+  id                  String         @id @default(cuid())
+  name                String
+  document            Json
+  ownerScope          OwnershipScope @default(USER)
+  ownerUserId         String?
+  ownerTeamId         String?
+  ownerOrganizationId String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  ownerUser         User?          @relation("QuizOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?          @relation("QuizOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?  @relation("QuizOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  revisions         QuizRevision[]
+
+  @@index([ownerUserId])
+  @@index([ownerTeamId])
+  @@index([ownerOrganizationId])
+}
+
+/// A quiz as it was before a save (issue #649), as a deck's history keeps.
+model QuizRevision {
+  id        String   @id @default(cuid())
+  quizId    String
+  revision  Int
+  name      String
+  document  Json
+  userId    String?
+  createdAt DateTime @default(now())
+
+  quiz Quiz  @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([quizId, revision])
 }

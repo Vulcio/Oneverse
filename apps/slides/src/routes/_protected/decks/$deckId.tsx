@@ -1,7 +1,7 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, Video, SquarePlay, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -31,6 +31,7 @@ import { Rail, type RailItem } from "#/components/rail";
 import { SlideSizeDialog } from "#/components/slide-size";
 import { TemplateChooser, TemplatePicker } from "#/components/template-picker";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
+import { QuizDialog } from "#/components/quiz-dialog";
 import { apiClient } from "#/lib/api-client";
 
 /** A deck (issue #646): its slides down the side, the one chosen big, what's on it beside. */
@@ -109,6 +110,9 @@ function DeckPage() {
   // Its Bible passages' verses (issue #648), as it was opened and as passages are put in; and whether their dialog is open.
   const [passages, setPassages] = useState<DeckPassages>({});
   const [passageDialog, setPassageDialog] = useState(false);
+  // Its Quiz slides' quizzes (issue #649), as it was opened and as they're put in; and whether their dialog is open (for a new slide, or the chosen one's).
+  const [quizzes, setQuizzes] = useState<DeckQuizzes>({});
+  const [quizDialog, setQuizDialog] = useState<"new" | "change" | null>(null);
   // The deck played full screen (issue #679).
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -127,6 +131,7 @@ function DeckPage() {
   const opened = useCallback((next: DeckDetail) => {
     setDeck(next);
     if (next.passages) setPassages(next.passages);
+    if (next.quizzes) setQuizzes(next.quizzes);
     setDoc(next.document);
     latest.current = next.document;
     changedSince.current = false;
@@ -304,7 +309,7 @@ function DeckPage() {
   // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
   const files = deck?.files;
   const brand = deck?.brand ?? null;
-  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, placeholders: true }), [files, brand, passages]));
+  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, quizzes, placeholders: true }), [files, brand, passages, quizzes]));
   const { sampler } = usePictureSampler(useMemo(() => files ?? [], [files]));
   const brandColors = useMemo(() => look.brandColors ?? {}, [look.brandColors]);
   const chosenText = slide && selection.length === 1 ? (slide.elements.find((element) => element.id === selection[0] && (element.kind === "text" || element.kind === "passage")) ?? null) : null;
@@ -470,6 +475,14 @@ function DeckPage() {
    * was cut into, after the chosen one and with its background, its verses
    * filling the slide and their reference under them.
    */
+  /** A quiz put in (issue #649): a new Quiz slide after the chosen one, laid out in the deck's look, or the chosen Quiz slide showing it instead. */
+  const placeQuiz = (quiz: QuizDetail) => {
+    if (!doc) return;
+    setQuizzes((current) => ({ ...current, [quiz.id]: { name: quiz.name, document: quiz.document } }));
+    if (quizDialog === "change" && slide?.quiz) changeSlide(slide.id, (current) => ({ ...current, quiz: { quizId: quiz.id } }));
+    else addSlides([deckQuizSlide(quiz.id, { size: doc.size, look: deckTemplateLook(deck?.brand ?? null) })]);
+  };
+
   const insertPassage = (inserted: PassageInserted) => {
     if (!doc) return;
     const { width, height } = doc.size;
@@ -716,6 +729,12 @@ function DeckPage() {
             <span className="mx-1 h-6 w-px bg-border" />
           </>
         ) : null}
+        {/* A Quiz slide (issue #649), a new slide like a layout's; not for everyone yet: Admin > Features opens quizzes. */}
+        {session.features?.includes("quizzes") ? (
+          <ToolButton label={t("slidesApp.quizzes.insert")} onClick={() => setQuizDialog("new")} testId="insert-quiz">
+            <ListChecks />
+          </ToolButton>
+        ) : null}
         <TemplatePicker size={doc.size} brand={deck.brand ?? null} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
       </div>
     </div>
@@ -744,7 +763,7 @@ function DeckPage() {
             ) : null
           }
         >
-          <SlideList document={doc} files={deck.files} brand={deck.brand} passages={passages} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
+          <SlideList document={doc} files={deck.files} brand={deck.brand} passages={passages} quizzes={quizzes} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
         </EditorPanel>
       ) : panel === "layers" ? (
         <EditorPanel title={t("slidesApp.rail.layers")} testId="panel-layers">
@@ -916,6 +935,7 @@ function DeckPage() {
             files={deck.files}
             brand={deck.brand}
             passages={passages}
+            quizzes={quizzes}
             selected={selected}
             editable={editable}
             onOpen={(id) => {
@@ -1062,7 +1082,7 @@ function DeckPage() {
               className="flex-1"
             />
           ) : (
-            <SlidePanel key={slide.id} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
+            <SlidePanel key={slide.id} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
           )}
         </aside>
       ) : null}
@@ -1094,6 +1114,7 @@ function DeckPage() {
         />
       ) : null}
       {youtubeFor ? <YouTubeDialog open onOpenChange={(open) => !open && setYouTubeFor(null)} onChoose={(chosen) => placeYouTube(chosen, youtubeFor === true ? null : youtubeFor)} /> : null}
+      {quizDialog ? <QuizDialog open onOpenChange={(open) => !open && setQuizDialog(null)} onChoose={placeQuiz} /> : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}
       {sizeOpen ? (
         <SlideSizeDialog

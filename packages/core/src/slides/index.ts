@@ -4,6 +4,7 @@ import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.j
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
+import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./text-doc.js";
@@ -247,6 +248,47 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     valign: z.enum(["top", "middle", "bottom"]).default("middle"),
     fill: DeckColorSchema.optional(),
   }),
+  /*
+   * A Quiz slide's parts (issue #649), drawn from the question its step
+   * shows: its words, its choices (their results in the results step), how
+   * to join from a phone, and the time left. On any other slide they're
+   * drawn as samples.
+   */
+  z.strictObject({
+    ...placed,
+    kind: z.literal("question"),
+    font: font.optional(),
+    size: z.number().min(1).max(1000).default(72),
+    color: DeckColorSchema.default("#ffffff"),
+    align: z.enum(["left", "center", "right"]).default("center"),
+    valign: z.enum(["top", "middle", "bottom"]).default("middle"),
+    bold: z.boolean().optional(),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("choices"),
+    font: font.optional(),
+    size: z.number().min(1).max(1000).default(40),
+    /** Its words' colour, on tiles of the quiz's colours. */
+    color: DeckColorSchema.default("#ffffff"),
+    /** Its tiles' corners, and the room between them. */
+    radius: z.number().min(0).max(500).default(16),
+    gap: z.number().min(0).max(500).default(24),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("join"),
+    color: DeckColorSchema.default("#ffffff"),
+    fill: DeckColorSchema.optional(),
+  }),
+  z.strictObject({
+    ...placed,
+    kind: z.literal("countdown"),
+    font: font.optional(),
+    size: z.number().min(1).max(1000).default(64),
+    color: DeckColorSchema.default("#ffffff"),
+    fill: DeckColorSchema.optional(),
+  }),
 ]);
 export type DeckElement = z.infer<typeof DeckElementSchema>;
 
@@ -282,6 +324,8 @@ export const DeckSlideSchema = z.strictObject({
   transition: DeckTransitionSchema.optional(),
   /** Its elements' animations, in the order they play (issue #652): its clicks are its steps. */
   animations: z.array(DeckAnimationSchema).max(DECK_LIMITS.elements).optional(),
+  /** A Quiz slide (issue #649): the quiz it shows, drawn with its elements once per question. */
+  quiz: z.strictObject({ quizId: z.string().min(1).max(40) }).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
   source: z
     .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
@@ -414,10 +458,18 @@ export function deckSlideName(slide: Pick<DeckSlide, "name" | "elements" | "word
  * `slideKey` changes when they do; `passId` is the slide's id, which a screen
  * draws with `DeckSlide`, and `deck` says which of the document's slides it is.
  */
-export function deckSlides(document: Pick<DeckDocument, "slides">): ScreenSlide[] {
+export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: DeckQuizzes }): ScreenSlide[] {
   const shown = document.slides.filter((slide) => !slide.hidden);
   return shown.flatMap((slide, index) => {
     const one = { passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide) };
+    // A Quiz slide is a screen slide a step of its quiz (issue #649): each question asked, then its results.
+    const quiz = slide.quiz ? document.quizzes?.[slide.quiz.quizId] : null;
+    if (quiz && quiz.document.questions.length) {
+      return Array.from({ length: quizSteps(quiz.document) }, (_, step) => {
+        const { question } = quizStep(quiz.document, step)!;
+        return { ...one, lines: [question.prompt, ...question.choices.map((choice) => choice.text)].filter(Boolean), part: step, deck: { slideId: slide.id, step } };
+      });
+    }
     // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
     const steps = deckSlideSteps(slide);
     if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id } }];
@@ -430,6 +482,11 @@ export function deckColor(color: DeckColor | undefined, brandColors: Record<stri
   if (!color) return null;
   if (color.startsWith("brand:")) return brandColors[color.slice(6)] ?? null;
   return color;
+}
+
+/** The quizzes a deck's Quiz slides show (issue #649), each once, in the order they come. */
+export function deckQuizIds(document: Pick<DeckDocument, "slides">): string[] {
+  return [...new Set(document.slides.flatMap((slide) => (slide.quiz ? [slide.quiz.quizId] : [])))];
 }
 
 /** The files a deck uses, each once: what's kept with it offline and copied with it. */
@@ -588,6 +645,8 @@ export interface DeckDetail extends DeckOwner {
   importing: DeckImporting | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
   passages?: DeckPassages;
+  /** Its Quiz slides' quizzes (issue #649), by id: when it's opened, not with a save's answer. */
+  quizzes?: DeckQuizzes;
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;

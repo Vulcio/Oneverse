@@ -74,6 +74,8 @@ export class UserDeletionService {
       // Their decks of slides (issue #646), and the files they added to anyone's.
       await tx.deck.updateMany({ where: byOwner, data: toOwner });
       await tx.deckFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
+      // Their quizzes and polls (issue #649).
+      await tx.quiz.updateMany({ where: byOwner, data: toOwner });
       await tx.tag.updateMany({ where: byOwner, data: toOwner });
       await tx.setlist.updateMany({ where: byOwner, data: toOwner });
       // Their songs shared into team sets stay shared, now by the new owner.
@@ -173,6 +175,8 @@ export class UserDeletionService {
     // Their decks of slides (issue #646) and their files (revisions cascade; a set's item showing one goes with it).
     const deckFiles = await tx.deckFile.findMany({ where: { deck: { ownerUserId: userId } }, select: { storageKey: true } });
     await tx.deck.deleteMany({ where: { ownerUserId: userId } });
+    // Their quizzes and polls (issue #649; revisions cascade).
+    await tx.quiz.deleteMany({ where: { ownerUserId: userId } });
     await tx.tag.deleteMany({ where: { ownerUserId: userId } });
     await tx.setlist.deleteMany({ where: { ownerUserId: userId } });
 

@@ -1,4 +1,4 @@
-import { copyDeckSlide, deckAddSection, deckInsertSlides, deckMoveSection, deckMoveSlides, deckRemoveSection, deckRenameSection, deckSectionRuns, deckTidySections, deckSlideSteps, type DeckBrandView, type DeckSlide, type DeckDocument, type DeckFileView, type DeckPassages, type DeckSectionRun } from "@oneverse/core";
+import { copyDeckSlide, deckAddSection, deckInsertSlides, deckMoveSection, deckMoveSlides, deckRemoveSection, deckRenameSection, deckSectionRuns, deckTidySections, deckSlideSteps, type DeckBrandView, type DeckSlide, type DeckDocument, type DeckFileView, type DeckPassages, type DeckQuizzes, type DeckSectionRun } from "@oneverse/core";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, Pencil, Sparkles, SquareSplitVertical, Trash2 } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,7 +55,7 @@ export function useSlideDrag(editable: boolean, onChange: Change) {
  * folding away; the chosen one's tools under it; dragged to move them, into
  * another section too.
  */
-export function SlideList({ document, files, brand, passages, selected, editable, onSelect, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; selected: string | null; editable: boolean; onSelect: (slideId: string | null) => void; onChange: Change }) {
+export function SlideList({ document, files, brand, passages, quizzes, selected, editable, onSelect, onChange }: { document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; quizzes?: DeckQuizzes; selected: string | null; editable: boolean; onSelect: (slideId: string | null) => void; onChange: Change }) {
   const { t } = useTranslation();
   const slides = document.slides;
   const runs = deckSectionRuns(document);
@@ -156,7 +156,7 @@ export function SlideList({ document, files, brand, passages, selected, editable
                     >
                       <span className="w-4 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{index + 1}</span>
                       <span className="relative flex-1">
-                        <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} className={cn(here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
+                        <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn(here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
                         <MotionMarks slide={slide} />
                       </span>
                     </button>

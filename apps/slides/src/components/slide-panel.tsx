@@ -1,6 +1,7 @@
 import { generateId, ID_PREFIXES, type DeckDocument, type DeckElement, type DeckSlide } from "@oneverse/core";
 import { ImageUp } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@oneverse/ui/components/field";
@@ -34,10 +35,31 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
  * layout, name and background (its notes are under the stage). In Simple
  * mode, the background's colour from the brand's.
  */
-export function SlidePanel({ slide, editable, advanced = true, layoutName, onLayouts, onChange, onPicture, className }: { slide: DeckSlide; editable: boolean; advanced?: boolean; /** The layout it was made from, named. */ layoutName?: string | null; /** Opens the layouts, to add a slide from one. */ onLayouts?: (() => void) | null; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onPicture: (file: File) => void; className?: string }) {
+export function SlidePanel({ slide, editable, advanced = true, layoutName, onLayouts, quizName, onQuiz, onChange, onPicture, className }: { slide: DeckSlide; editable: boolean; advanced?: boolean; /** A Quiz slide's quiz (issue #649): its name, null when it's gone or can't be seen. */ quizName?: string | null; /** Chooses another quiz for it. */ onQuiz?: (() => void) | null; /** The layout it was made from, named. */ layoutName?: string | null; /** Opens the layouts, to add a slide from one. */ onLayouts?: (() => void) | null; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onPicture: (file: File) => void; className?: string }) {
   const { t } = useTranslation();
   return (
     <div className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="slide-panel" data-mode={advanced ? "advanced" : "simple"}>
+      {slide.quiz ? (
+        <Section title={t("slidesApp.quizzes.slide")}>
+          <div className="flex flex-col gap-1.5 text-sm" data-testid="slide-quiz">
+            <span className={cn("truncate", !quizName && "text-muted-foreground")} data-testid="slide-quiz-name">
+              {quizName ?? t("slidesApp.quizzes.gone")}
+            </span>
+            <div className="flex flex-wrap gap-x-3">
+              {quizName ? (
+                <Link to="/quizzes/$quizId" params={{ quizId: slide.quiz.quizId }} className="text-primary hover:underline" data-testid="slide-quiz-edit">
+                  {t("slidesApp.quizzes.edit")}
+                </Link>
+              ) : null}
+              {editable && onQuiz ? (
+                <Button variant="link" size="sm" className="h-auto p-0" onClick={onQuiz} data-testid="slide-quiz-change">
+                  {t("slidesApp.quizzes.change")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </Section>
+      ) : null}
       {layoutName || onLayouts ? (
         <Section title={t("slidesApp.panel.layout")}>
           <div className="flex items-center justify-between gap-2 text-sm">

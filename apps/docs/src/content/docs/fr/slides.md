@@ -159,6 +159,18 @@ Une fois un PowerPoint arrivé, **N points à vérifier**, sur la ligne sous le 
 
 **Remplacer** et **Marquer les emplacements** s'annulent comme tout autre changement.
 
+## Quiz et sondages
+
+Tant qu'ils sont en construction, les quiz sont réservés aux administrateurs du serveur, jusqu'à ce qu'un administrateur les ouvre dans **Admin > Fonctionnalités**. On ne peut pas encore répondre depuis son téléphone : pour l'instant, un quiz se prépare et s'affiche, avec des résultats d'exemple.
+
+**Quiz**, dans le rail de vos présentations, liste les quiz et sondages que vous pouvez ouvrir : les vôtres, et ceux de vos équipes et organisations. Un quiz a des bonnes réponses ; un sondage n'en a pas et demande l'avis de chacun. **Nouveau quiz** en crée un, à vous ou à une équipe ou organisation que vous gérez, et l'ouvre.
+
+Chaque question est une carte. Choisissez son type : **Une réponse**, **Plusieurs réponses**, **Vrai ou faux** ou **En mots**. Écrivez ensuite la question et ses réponses, de deux à six, chacune avec sa lettre et sa couleur. La coche à côté d'une réponse la marque comme bonne : une question à une réponse n'a qu'une bonne réponse, et en cocher une autre déplace la coche. Ne cochez rien pour une question de sondage. **Temps** est le temps laissé pour répondre (ou **Sans limite**), et **Points** donne à une bonne réponse aucun point, le nombre habituel, ou le double. **Réponses anonymes** ne garde aucun nom avec ses réponses. Les flèches montent ou descendent une question. **Ajouter une question** en ajoute une à la fin. Chaque changement est enregistré aussitôt, et gardé dans l'historique du quiz.
+
+**Résultats sur les écrans** dit quand les résultats s'affichent : **Après chaque question**, **À la fin seulement** ou **Jamais**. **Aperçu**, à côté des questions, montre la question en cours telle que sa diapositive l'affichera, posée ou avec ses **Résultats** : une barre par réponse, les bonnes cochées et les autres estompées. Tant que personne n'a répondu, ce sont des résultats d'exemple.
+
+Pour montrer un quiz, mettez-le dans une présentation : **Quiz**, à côté d'**Ajouter une diapositive** dans la barre sous la diapositive, en choisit un parmi vos quiz ou en crée un nouveau. Une diapositive Quiz s'ajoute après celle où vous êtes, dans le style de la présentation : la question en haut, son temps et comment participer à côté, les réponses en dessous. Chacun est un élément comme un autre : vous pouvez le déplacer, le redimensionner et changer sa couleur, sa taille ou sa police. Ce qu'ils affichent vient du quiz. Le panneau de la diapositive nomme son quiz, avec **Modifier les questions** et **Un autre quiz**. Dans **Lire**, une diapositive Quiz montre ses questions une à une, chacune suivie de ses résultats quand ils s'affichent après chaque question.
+
 ## La lire
 
 **Lire**, en haut, affiche la présentation en plein écran à partir de la diapositive où vous êtes, comme les écrans la montreront (une diapositive masquée est sautée), pour répéter ou présenter depuis cet ordinateur. Les flèches, la barre d'espace, Page précédente et Page suivante (ce qu'envoie une télécommande de présentation) ou un clic avancent et reculent ; sur un écran tactile, un glissement du doigt. **Début** et **Fin** vont à la première et à la dernière diapositive ; **B** met l'écran au noir, et à nouveau le rallume. Les commandes en bas apparaissent quand vous bougez le pointeur : précédente et suivante, **Mode présentateur** - la diapositive avec la suivante, ses notes, une horloge et le temps écoulé, disposés par le modèle d'écran [Présentateur](/fr/screens/#les-modèles-et-leurs-tags) - et **Arrêter (Échap)**. **Échap** arrête aussi, de retour dans l'éditeur sur la diapositive où vous vous êtes arrêté.

@@ -2,7 +2,7 @@ import type { AppSession } from "@oneverse/app/session";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { APP_LOOKS, AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { Link } from "@tanstack/react-router";
-import { HelpCircle, LogOut, UserRound } from "lucide-react";
+import { Clock, HelpCircle, ListChecks, LogOut, Presentation, UserRound, UsersRound } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
@@ -21,6 +21,22 @@ export interface RailItem {
   element: ReactElement<Record<string, unknown>>;
   /** Apart, at the foot of the items. */
   apart?: boolean;
+}
+
+/** Where the browsing rail leads (issue #690): the decks, the last changed, the shared ones, and the quizzes (issue #649) when they're open to them. */
+export type BrowseRailItem = "all" | "recent" | "shared" | "quizzes";
+
+export function browseRailItems(t: (key: string) => string, active: BrowseRailItem | null, session: AppSession): RailItem[] {
+  const decks = (["all", "recent", "shared"] as const).map((one) => ({
+    id: one,
+    label: t(`slidesApp.browse.rail.${one}`),
+    icon: one === "all" ? <Presentation /> : one === "recent" ? <Clock /> : <UsersRound />,
+    active: active === one,
+    element: <Link to="/decks" search={one === "all" ? {} : { view: one }} data-testid={`rail-${one}`} />,
+  }));
+  // Not for everyone yet: Admin > Features opens them.
+  if (!session.features?.includes("quizzes")) return decks;
+  return [...decks, { id: "quizzes", label: t("slidesApp.quizzes.rail"), icon: <ListChecks />, active: active === "quizzes", element: <Link to="/quizzes" data-testid="rail-quizzes" /> }];
 }
 
 /**

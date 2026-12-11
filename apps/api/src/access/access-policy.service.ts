@@ -491,6 +491,15 @@ export class AccessPolicyService {
     return deck.ownerScope !== "GLOBAL" && (await this.ownsOrBelongsTo(viewer, deck));
   }
 
+  /** Quizzes and polls (issue #649) `viewer` sees: as decks are, their own, their teams' and their organisations'. */
+  async quizzesVisibleTo(viewer: Viewer): Promise<Prisma.QuizWhereInput> {
+    return (await this.decksVisibleTo(viewer)) as Prisma.QuizWhereInput;
+  }
+
+  async canSeeQuiz(viewer: Viewer, quiz: OwnedRecord): Promise<boolean> {
+    return this.canSeeDeck(viewer, quiz);
+  }
+
   /** Tags `viewer` can use. */
   async tagsVisibleTo(viewer: Pick<Viewer, "id">): Promise<Prisma.TagWhereInput> {
     return {

@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -18,6 +18,7 @@ import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
+import { QuizzesService } from "../quizzes/quizzes.service.js";
 
 const DECK_SELECT = {
   id: true,
@@ -72,6 +73,7 @@ export class DecksService {
     private readonly brands: BrandsService,
     private readonly freePictures: FreePicturesService,
     private readonly bibles: BiblesService,
+    private readonly quizzes: QuizzesService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -84,10 +86,11 @@ export class DecksService {
     return decks.map((deck) => summary(deck, canEdit(deck)));
   }
 
-  /** A deck as it's opened, with its Bible passages' verses (issue #648) as its reader may read them. */
+  /** A deck as it's opened, with its Bible passages' verses (issue #648) and its Quiz slides' quizzes (issue #649) as its reader may see them. */
   async get(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
     const detail = await this.saved(user, deckId);
-    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read") };
+    const quizIds = deckQuizIds(detail.document);
+    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), ...(quizIds.length > 0 && { quizzes: await this.quizzes.forDeck(user, quizIds) }) };
   }
 
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */

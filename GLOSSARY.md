@@ -271,6 +271,10 @@ One level of what a screen shows (background, words, widgets, messages), that ca
 An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`).
 _Avoid_: presentation (in English UI and code; "présentation" in French), slideshow
 
+**Quiz**:
+An owned set of questions (a person's, a team's or an organisation's), made in Oneverse Slides and shown in a deck by a **Quiz slide**, a question a step, then its results (`Quiz`, `DeckSlide.quiz`, issue #649). One with no right answers is a **poll** ("sondage" in French); "quiz" in French too.
+_Avoid_: survey, test, game
+
 **Slide** (of a deck):
 One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)

@@ -1,6 +1,6 @@
 import { ApiError, DECK_SIZES, emptyDeckDocument, type DeckDocument, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Building2, Clock, FileUp, Plus, Presentation, Search, UserRound, UsersRound } from "lucide-react";
+import { Building2, FileUp, Plus, Presentation, Search, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -11,7 +11,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { SlideSizeFields, usableSize } from "#/components/slide-size";
 import { SlideThumb } from "#/components/slide-thumb";
-import { Rail } from "#/components/rail";
+import { browseRailItems, Rail } from "#/components/rail";
 import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 
@@ -65,16 +65,7 @@ function DecksPage() {
   const title = owner ? (owners.find((one) => one.key === owner)?.name ?? t("slidesApp.decks")) : t(`slidesApp.browse.${view}`);
   return (
     <div className="flex h-dvh">
-      <Rail
-        session={session}
-        items={(["all", "recent", "shared"] as const).map((one) => ({
-          id: one,
-          label: t(`slidesApp.browse.rail.${one}`),
-          icon: one === "all" ? <Presentation /> : one === "recent" ? <Clock /> : <UsersRound />,
-          active: view === one,
-          element: <Link to="/decks" search={one === "all" ? {} : { view: one }} data-testid={`rail-${one}`} />,
-        }))}
-      />
+      <Rail session={session} items={browseRailItems(t, view, session)} />
       {/* Whose decks: all, one's own, each team's and organisation's. */}
       <aside className="flex w-60 shrink-0 flex-col border-r max-md:hidden" data-testid="decks-panel">
         <div className="flex h-14 shrink-0 items-center border-b px-4">

@@ -140,6 +140,18 @@ Gelasio for Georgia), else the nearest look-alike (Nunito Sans for Avenir, Jost 
 at, else Inter. Weight and width words in the name are read ("Light" is 300, "Condensed" narrows a stand-in that can).
 `useDeckFonts()` in `@oneverse/screen` loads a slide's stand-ins when it's shown.
 
+## Quiz slides
+
+A slide with `quiz: { quizId }` is a Quiz slide (issue #649): it shows a quiz - its own owned document, a
+QuizDocument v1 ([quiz-document-v1.md](quiz-document-v1.md)) - and never copies its questions. Its elements are laid
+out like any others (`deckQuizSlide()` makes one), and four kinds draw from the question its step shows:
+**question** (`font`, `size`, `color`, `align`, `valign`, `bold`: the question's words), **choices** (`font`, `size`,
+`color`, `radius`, `gap`: a tile an answer while it's asked, a bar an answer with the right ones ticked for its
+results), **join** (`color`, `fill`: the address's QR code and the code to join with) and **countdown** (`font`,
+`size`, `color`, `fill`: its time). On another slide, or without its quiz, they show nothing on screens and say what
+goes there in the editor. A deck is sent its quizzes when it's opened (`DeckDetail.quizzes`, by id, `null` for one
+gone or not the viewer's to see); `deckQuizIds()` lists them.
+
 ## Files
 
 A deck's pictures, videos and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
@@ -149,7 +161,8 @@ a slide still shows can't be deleted. `deckFileIds()` lists those the document u
 ## On the screens
 
 `deckSlides()` cuts a deck into the screens' slides: one per shown slide (one a step for a slide whose animations wait
-for clicks), its `passId` the slide's id, its `lines`
+for clicks, one a step of its quiz for a Quiz slide - each question asked, then its results when they show after each
+one), its `passId` the slide's id, its `lines`
 its words (text boxes top to bottom, a passage by its reference, then `words`), which the stage screen and the operator read. `DeckSlideView` in
 `@oneverse/screen` draws a slide: plain DOM in canvas units, scaled to fit, so text stays sharp at any size.
 
