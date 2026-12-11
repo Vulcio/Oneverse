@@ -306,7 +306,8 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
           testId="text-box-size"
         />
         <ColorField label={t("slidesApp.textColor")} value={onWords && look.color ? look.color : first.color} onChange={(value) => (onWords ? setTextStyle(editor, { color: value }) : onText((box) => ({ ...box, color: value ?? box.color }), "color"))} testId="text-box-color" />
-        <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onText((box) => clean({ ...box, fill: value ?? undefined }), "fill")} testId="text-box-fill" />
+        <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onText((box) => clean({ ...box, fill: value ?? undefined, gradient: undefined }), "fill")} testId="text-box-fill" />
+        {first.gradient ? <GradientNote onRemove={() => onText((box) => clean({ ...box, gradient: undefined }))} /> : null}
         <FontField value={(onWords ? look.font : null) ?? first.font} onChange={(value) => (onWords ? setTextStyle(editor, { font: value }) : onText((box) => clean({ ...box, font: value ?? undefined })))} />
       </div>
       ) : (
@@ -389,8 +390,9 @@ function ShapeLook({ shapes, line, onChange }: { shapes: Shape[]; line: boolean;
   return (
     <Group title={line ? t("slidesApp.kind.line") : t("slidesApp.shapeLook")}>
       <div className="grid grid-cols-2 gap-2">
-        {line ? null : <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onShape((shape) => ({ ...shape, fill: value ?? undefined }), "fill")} testId="shape-fill" />}
+        {line ? null : <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onShape((shape) => ({ ...shape, fill: value ?? undefined, gradient: undefined }), "fill")} testId="shape-fill" />}
         <ColorField label={t("slidesApp.stroke")} value={first.stroke} optional={!line} onChange={(value) => onShape((shape) => ({ ...shape, stroke: value ?? undefined }), "stroke")} testId="shape-stroke" />
+        {!line && first.gradient ? <GradientNote onRemove={() => onShape((shape) => ({ ...shape, gradient: undefined }))} /> : null}
         {advanced ? (
           <>
         <NumberField label={t("slidesApp.strokeWidth")} value={first.strokeWidth ?? (first.stroke ? 1 : 0)} min={0} max={200} onChange={(value) => onShape((shape) => ({ ...shape, strokeWidth: value || undefined }), "strokeWidth")} testId="shape-stroke-width" />
@@ -473,6 +475,19 @@ function NumberField({ label, value, min, max, onChange, testId }: { label: stri
 }
 
 /** A colour: picked, or for an optional one also none. A brand's colour shows by name until another is picked. */
+/** A gradient fill (brought in from PowerPoint): said, and taken off for the fill's one colour. Picking a fill also takes it off. */
+export function GradientNote({ onRemove }: { onRemove: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <span className="col-span-2 flex items-center gap-1 text-xs text-muted-foreground" data-testid="gradient-note">
+      {t("slidesApp.gradient")}
+      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onRemove} data-testid="gradient-remove">
+        {t("slidesApp.removeGradient")}
+      </Button>
+    </span>
+  );
+}
+
 function ColorField({ label, value, optional, onChange, testId }: { label: string; value: string | undefined; optional?: boolean; onChange: (value: string | null) => void; testId: string }) {
   const { t } = useTranslation();
   const brand = useContext(BrandContext);

@@ -1,4 +1,4 @@
-import { DECK_LIMITS, newDeckSlide, type DeckColor, type DeckElement, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
@@ -140,8 +140,9 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         const inset = element.textInset;
         const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : words;
         const geometry = element.type === "shape" ? element.shapType : "rect";
-        const fill = fillColor(element.fill);
-        const see = fillOpacity(element.fill);
+        const gradient = gradientOf(element.fill);
+        const fill = gradient ? gradientColor(gradient) : fillColor(element.fill);
+        const see = gradient ? 1 : fillOpacity(element.fill);
         const picture = element.fill?.type === "image" ? fileOf(element.fill.value.base64) : undefined;
         const dash = element.borderType === "dashed" ? ("dash" as const) : element.borderType === "dotted" ? ("dot" as const) : undefined;
         const stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" } = element.borderWidth > 0 && hex(element.borderColor) ? { stroke: hex(element.borderColor)!, strokeWidth: Math.max(1, Math.round(u(element.borderWidth))), ...(dash ? { dash } : {}) } : {};
@@ -165,13 +166,13 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
           parts.forEach((part, index) => elements.push({ ...part, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "line", ...stroke, ...(index === 0 && ends.start ? { start: ends.start } : {}), ...(index === parts.length - 1 && ends.end ? { end: ends.end } : {}) }));
         } else if (fill || stroke.stroke) {
           if (shape === "line") elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...stroke, stroke: stroke.stroke ?? fill, strokeWidth: stroke.strokeWidth ?? 2, ...(ends.start ? { start: ends.start } : {}), ...(ends.end ? { end: ends.end } : {}) });
-          else if (shape) for (const look of looks(fill, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...look, ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
+          else if (shape) for (const look of looks(fill, see, stroke, gradient)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape, ...look, ...(geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : {}) });
           else if (drawn) {
             // Any other shape (an arrow, a star, a rounded box, a drawn one): its outline as PowerPoint draws it.
-            for (const look of looks(solid, see, stroke)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "path", ...drawn, ...look });
+            for (const look of looks(solid, see, stroke, solid ? gradient : undefined)) elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "path", ...drawn, ...look });
           } else {
             // A shape the deck can't draw: its box, so its colour and words stay.
-            elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
+            elements.push({ ...at, id: generateId(ID_PREFIXES.slideElement), kind: "shape", shape: "rect", ...(fill ? { fill } : {}), ...(gradient ? { gradient } : {}), ...(see < 1 && !stroke.stroke ? { opacity: see } : {}), ...stroke });
             count("shapes", 1, at);
           }
         }
@@ -230,7 +231,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
 
   const background = slide.fill?.type === "image" ? fileOf(slide.fill.value.base64) : undefined;
   const made = newDeckSlide({
-    background: { color: fillColor(slide.fill) ?? (background ? "#000000" : "#ffffff"), fit: "cover", ...(background ? { file: background, kind: "picture" as const } : {}) },
+    background: { color: fillColor(slide.fill) ?? (background ? "#000000" : "#ffffff"), ...(gradientOf(slide.fill) ? { gradient: gradientOf(slide.fill) } : {}), fit: "cover", ...(background ? { file: background, kind: "picture" as const } : {}) },
     elements: kept,
     notes: htmlText(slide.note ?? "").slice(0, DECK_LIMITS.notes),
     source: { kind: "pptx", name: source.name.slice(0, 200), page: source.page },
@@ -340,8 +341,8 @@ export function elbow(at: Placed, bend: number): Placed[] {
 }
 
 /** A shape's fill and line: one drawing, or a see-through fill under a solid line as two (a deck's opacity is the whole element's). */
-function looks(fill: DeckColor | undefined, see: number, stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" }) {
-  if (see >= 1) return [{ ...(fill ? { fill } : {}), ...stroke }];
+function looks(fill: DeckColor | undefined, see: number, stroke: { stroke?: DeckColor; strokeWidth?: number; dash?: "dash" | "dot" }, gradient?: DeckGradient) {
+  if (see >= 1) return [{ ...(fill ? { fill } : {}), ...(fill && gradient ? { gradient } : {}), ...stroke }];
   if (!stroke.stroke) return [{ ...(fill ? { fill, opacity: see } : {}) }];
   return [...(fill ? [{ fill, opacity: see }] : []), stroke];
 }
@@ -395,6 +396,37 @@ function fillColor(fill: Fill | null | undefined): DeckColor | undefined {
   if (fill.type === "gradient") return hex(fill.value.colors[0]?.color);
   if (fill.type === "pattern") return hex(fill.value.foregroundColor);
   return undefined;
+}
+
+/** A gradient fill as the deck's: PowerPoint's angle (90 = top to bottom) as CSS's, each stop with its own transparency. */
+export function gradientOf(fill: Fill | null | undefined): DeckGradient | undefined {
+  if (fill?.type !== "gradient") return undefined;
+  const stops = fill.value.colors
+    .map((stop) => {
+      const color = hex(opaque(stop.color));
+      const alpha = alphaOf(stop.color);
+      const at = Math.max(0, Math.min(1, (parseFloat(String(stop.pos)) || 0) / 100));
+      return color ? { at: Math.round(at * 1000) / 1000, color, ...(alpha < 1 ? { alpha } : {}) } : undefined;
+    })
+    .filter((stop) => stop !== undefined)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 10);
+  if (stops.length < 2) return undefined;
+  const radial = fill.value.path && fill.value.path !== "line";
+  const angle = ((((fill.value.rot ?? 0) + 90) % 360) + 360) % 360;
+  return radial ? { kind: "radial", angle: 180, stops } : { kind: "linear", angle, stops };
+}
+
+/** The colour standing for a gradient where one colour is needed (the editor's swatch): its first stop that shows. */
+function gradientColor(gradient: DeckGradient): DeckColor {
+  return (gradient.stops.find((stop) => (stop.alpha ?? 1) > 0) ?? gradient.stops[0]!).color;
+}
+
+/** A CSS colour without its alpha, so a see-through stop keeps its colour. */
+function opaque(value: string | undefined): string | undefined {
+  const long = /^(#[0-9a-f]{6})[0-9a-f]{2}$/i.exec(value?.trim() ?? "");
+  if (long) return long[1];
+  return value?.replace(/^rgba\((\s*\d+[\s,]+\d+[\s,]+\d+)[\s,/]+[\d.]+%?\s*\)$/i, "rgb($1)");
 }
 
 /** A CSS colour as #rrggbb: #rgb, #rrggbb, #rrggbbaa (fully transparent: none), rgb()/rgba(). Null for anything else. */

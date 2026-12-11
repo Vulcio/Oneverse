@@ -100,7 +100,7 @@ On the right, for what's chosen:
 
 - where it is (**X**, **Y**), its **Width** and **Height**, its **Turn** and its **Opacity**;
 - a text box's **Text style**: **Bold**, **Italic**, **Underline**, **Bullets** and **Numbers**, its alignment and **Vertical position**, its **Size** and **Colour**, and a **Fill** behind it. While you type, they change the words chosen, or the paragraph the caret is in;
-- a shape's **Fill**, **Line**, **Line width**, **Line style** and, for a rectangle, rounded **Corners**; a line's **Start** and **End** (an arrow, a dot…);
+- a shape's **Fill**, **Line**, **Line width**, **Line style** and, for a rectangle, rounded **Corners**. A fill brought in from PowerPoint as a **Gradient** says so under it: **Use one colour**, or choosing a **Fill**, takes the gradient off (the slide's background works the same way); a line's **Start** and **End** (an arrow, a dot…);
 - a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, **Round**, and **Crop**;
 - **Line up**: the left sides, middles or right sides, the tops, middles or bottoms of what's chosen, on the box round them all (one thing alone, or one group, is lined up on the slide: **Line up on the slide**); with three or more, **Spread evenly across** or **down**, the outer ones staying;
 - **Arrange**: **Bring to front**, **Bring forward**, **Send backward**, **Send to back**, **Group** or **Ungroup**, **Duplicate** and **Delete**.

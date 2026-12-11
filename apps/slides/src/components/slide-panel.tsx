@@ -6,6 +6,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { cn } from "@oneverse/ui/lib/utils";
+import { GradientNote } from "#/components/element-panel";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 
@@ -64,7 +65,7 @@ export function SlidePanel({ slide, editable, advanced = true, layoutName, onLay
               type="color"
               value={slide.background.color}
               disabled={!editable}
-              onChange={(event) => onChange((current) => ({ ...current, background: { ...current.background, color: event.target.value } }))}
+              onChange={(event) => onChange((current) => ({ ...current, background: { ...current.background, color: event.target.value, gradient: undefined } }))}
               className="h-8 w-10 cursor-pointer rounded border bg-transparent"
               aria-label={t("slidesApp.background")}
               data-testid="slide-background-color"
@@ -90,11 +91,12 @@ export function SlidePanel({ slide, editable, advanced = true, layoutName, onLay
             </Button>
           ) : null}
           {editable && slide.background.file ? (
-            <Button variant="ghost" size="sm" onClick={() => onChange((current) => ({ ...current, background: { color: current.background.color, fit: current.background.fit } }))} data-testid="slide-background-remove">
+            <Button variant="ghost" size="sm" onClick={() => onChange((current) => ({ ...current, background: { color: current.background.color, fit: current.background.fit, ...(current.background.gradient ? { gradient: current.background.gradient } : {}) } }))} data-testid="slide-background-remove">
               {t("slidesApp.removePicture")}
             </Button>
           ) : null}
         </div>
+        {slide.background.gradient ? <GradientNote onRemove={() => onChange((current) => ({ ...current, background: { ...current.background, gradient: undefined } }))} /> : null}
       </Section>
 
     </div>

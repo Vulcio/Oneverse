@@ -100,7 +100,7 @@ Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déj
 
 - où il est (**X**, **Y**), sa **Largeur** et sa **Hauteur**, sa **Rotation** et son **Opacité** ;
 - le **Style du texte** d'une zone de texte : **Gras**, **Italique**, **Souligné**, **Puces** et **Numéros**, son alignement et sa **Position verticale**, sa **Taille** et sa **Couleur**, et un **Remplissage** derrière. Pendant que vous écrivez, ils changent les mots choisis, ou le paragraphe où se trouve le curseur ;
-- le **Remplissage**, le **Trait**, l'**Épaisseur du trait**, le **Style du trait** d'une forme et, pour un rectangle, ses **Coins** arrondis ; le **Début** et la **Fin** d'une ligne (une flèche, un point…) ;
+- le **Remplissage**, le **Trait**, l'**Épaisseur du trait**, le **Style du trait** d'une forme et, pour un rectangle, ses **Coins** arrondis. Un remplissage venu de PowerPoint en **Dégradé** l'indique dessous : **Une seule couleur**, ou choisir un **Remplissage**, retire le dégradé (de même pour le fond de la diapositive) ; le **Début** et la **Fin** d'une ligne (une flèche, un point…) ;
 - l'**Ajustement** d'une image dans sa zone (**Remplir la zone**, **Image entière** ou **Étirer**), ses **Coins**, **Rond**, et **Rogner** ;
 - **Aligner** : les côtés gauches, les centres ou les côtés droits, les hauts, les centres ou les bas de ce qui est choisi, sur le cadre qui les entoure tous (un seul élément, ou un seul groupe, s'aligne sur la diapositive : **Aligner sur la diapositive**) ; à partir de trois, **Répartir en largeur** ou **en hauteur**, ceux des bords restant en place ;
 - **Disposition** : **Mettre au premier plan**, **Avancer**, **Reculer**, **Mettre à l'arrière-plan**, **Grouper** ou **Dégrouper**, **Dupliquer** et **Supprimer**.

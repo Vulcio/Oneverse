@@ -4283,6 +4283,8 @@ const en = {
     valignMiddle: "Middle",
     valignBottom: "Bottom",
     fill: "Fill",
+    gradient: "Gradient",
+    removeGradient: "Use one colour",
     stroke: "Line",
     strokeWidth: "Line width",
     dash: "Line style",

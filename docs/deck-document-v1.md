@@ -93,7 +93,7 @@ moves each slot's element to its new place, keeping its words, picture and look.
   `loop` and `muted`.
 - **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, mirrored by `flip` to run another
   way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
-  arrow, a star, an icon), with `fill`, `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
+  arrow, a star, an icon), with `fill`, `gradient` (see below), `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
   and `end` may carry a mark (`kind`: `arrow`, `triangle`, `stealth`, `diamond` or `oval`; `width` and `length`:
   `small`, `medium` or `large`, against the line's width), its tip at the line's end. A shape that `holds` `picture` or
   `video` is a layout's place for one: the editor shows it with a mark and puts the one chosen there, in its place and
@@ -114,6 +114,11 @@ A colour is `#rrggbb`, or a brand's colour by id (`brand:primary`), which follow
 or a brand's font by role (`brand:heading`). They come from the deck's brand kit (`Deck.brandId`, issue #648): a
 colour drawn with its dark side, as screens draw a brand's colours; with no brand, or one without that colour or
 font, the default (no fill, Inter).
+
+A shape, a text box and a slide's background may also carry a `gradient` over their `fill` (or `color`): `kind`
+(`linear`, `radial` from the middle), `angle` (a linear one's direction in CSS degrees: 180 runs top to bottom) and two
+to ten `stops`, each `at` (0 to 1 along it), a `color` and an optional `alpha`. The `fill` stays as the one colour that
+stands for it where only one can be shown, and choosing a fill in the editor takes the gradient off.
 
 A family name is kept as written ("Calibri", "Lato Light"), and `deckFont()` in core says how screens draw it: the name
 first, so a device that has the font uses it, then a free font bundled with the app (never fetched from Google). That's

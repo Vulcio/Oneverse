@@ -4285,6 +4285,8 @@ const fr: typeof en = {
     valignMiddle: "Au milieu",
     valignBottom: "En bas",
     fill: "Remplissage",
+    gradient: "Dégradé",
+    removeGradient: "Une seule couleur",
     stroke: "Trait",
     strokeWidth: "Épaisseur du trait",
     dash: "Style du trait",

@@ -1,4 +1,4 @@
-import { deckColor, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckGradientCss, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
@@ -90,7 +90,7 @@ export function DeckSlideView({
           height,
           transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: "center",
-          background: color(slide.background.color, "#000000")!,
+          background: [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", "),
           overflow: "hidden",
           visibility: scale > 0 ? "visible" : "hidden",
         }}
@@ -148,6 +148,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
   };
   const color = (value: string | undefined) => deckColor(value, look.brandColors) ?? undefined;
   const clipId = `deck-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const gradientId = `${clipId}-fill`;
   if (element.kind === "text") {
     // An empty box (a page template's, issue #680) says what goes in it in the editor, and isn't drawn on screens.
     if (element.placeholder && deckTextIsEmpty(element)) {
@@ -216,9 +217,10 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     const [w, h] = element.pathBox;
     return (
       <svg style={{ ...place, overflow: "visible" }} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+        {element.gradient ? <SvgGradient id={gradientId} gradient={element.gradient} brandColors={look.brandColors ?? {}} /> : null}
         <path
           d={element.path}
-          fill={color(element.fill) ?? "none"}
+          fill={element.gradient && gradientId ? `url(#${gradientId})` : (color(element.fill) ?? "none")}
           stroke={color(element.stroke) ?? "none"}
           strokeWidth={element.stroke ? (element.strokeWidth ?? 4) : undefined}
           strokeDasharray={element.stroke ? dashOf(element.dash, element.strokeWidth ?? 4) : undefined}
@@ -231,7 +233,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
     <div
       style={{
         ...place,
-        background: color(element.fill),
+        background: deckGradientCss(element.gradient, look.brandColors) ?? color(element.fill),
         border: element.stroke ? `${element.strokeWidth ?? 4}px ${element.dash === "dot" ? "dotted" : element.dash === "dash" ? "dashed" : "solid"} ${color(element.stroke)}` : undefined,
         borderRadius: element.shape === "ellipse" ? "50%" : element.radius,
         boxSizing: "border-box",
@@ -390,7 +392,7 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
     fontSize: element.size,
     color: deckColor(element.color, look.brandColors) ?? undefined,
     lineHeight: element.lineHeight ?? 1.2,
-    background: deckColor(element.fill, look.brandColors) ?? undefined,
+    background: deckGradientCss(element.gradient, look.brandColors) ?? deckColor(element.fill, look.brandColors) ?? undefined,
     overflowWrap: element.nowrap ? undefined : "break-word",
     whiteSpace: element.nowrap ? "pre" : undefined,
   };
@@ -479,4 +481,21 @@ function faceOf(font: string | undefined): CSSProperties {
   if (!font || font.startsWith("brand:")) return {};
   const face = deckFont(font);
   return { fontWeight: face.weight, fontStyle: face.italic ? "italic" : undefined, fontStretch: face.stretch };
+}
+
+/** A gradient for a drawn shape (issue #652): the same as CSS's, along the shape's box. */
+function SvgGradient({ id, gradient, brandColors }: { id: string; gradient: NonNullable<Extract<DeckElement, { kind: "shape" }>["gradient"]>; brandColors: Record<string, string> }) {
+  const stops = gradient.stops.map((stop, index) => <stop key={index} offset={stop.at} stopColor={deckColor(stop.color, brandColors) ?? "#000000"} stopOpacity={stop.alpha ?? 1} />);
+  if (gradient.kind === "radial") return <defs><radialGradient id={id}>{stops}</radialGradient></defs>;
+  // CSS's angle: 0 upward, 90 to the right.
+  const radians = (gradient.angle * Math.PI) / 180;
+  const dx = Math.sin(radians) / 2;
+  const dy = -Math.cos(radians) / 2;
+  return (
+    <defs>
+      <linearGradient id={id} x1={0.5 - dx} y1={0.5 - dy} x2={0.5 + dx} y2={0.5 + dy}>
+        {stops}
+      </linearGradient>
+    </defs>
+  );
 }

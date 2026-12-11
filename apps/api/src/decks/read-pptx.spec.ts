@@ -2,7 +2,7 @@ import { DeckSlideSchema, readDeckDocument, emptyDeckDocument, type DeckLeftOutP
 import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
-import { alphaOf, compactPath, cropOf, elbow, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
+import { alphaOf, compactPath, cropOf, elbow, gradientOf, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
 import { pptxMotion, preparePptx } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
@@ -278,5 +278,17 @@ describe("a PowerPoint's animations and transitions (issue #652)", () => {
     expect(shapes.get("4")).toEqual(slide.elements.slice(1, 3).map((element) => element.id));
     expect(shapes.get("7")).toEqual([slide.elements[3]!.id]);
     expect(shapes.get("8")).toEqual([slide.elements[3]!.id]);
+  });
+});
+
+describe("a PowerPoint's gradients (issue #652's scoring)", () => {
+  it("keeps each stop's colour and transparency, turning PowerPoint's angle into the screen's", () => {
+    const fill = { type: "gradient", value: { rot: 90, path: "line", colors: [{ pos: "100%", color: "#ffffff" }, { pos: "20%", color: "#342c7900" }] } } as never;
+    expect(gradientOf(fill)).toEqual({ kind: "linear", angle: 180, stops: [{ at: 0.2, color: "#342c79", alpha: 0 }, { at: 1, color: "#ffffff" }] });
+  });
+
+  it("draws a path gradient from its middle, and leaves one colour alone", () => {
+    expect(gradientOf({ type: "gradient", value: { rot: 0, path: "circle", colors: [{ pos: "0%", color: "rgba(255, 0, 0, 0.5)" }, { pos: "100%", color: "#000000" }] } } as never)).toMatchObject({ kind: "radial", stops: [{ color: "#ff0000", alpha: 0.5 }, { color: "#000000" }] });
+    expect(gradientOf({ type: "color", value: "#ff0000" } as never)).toBeUndefined();
   });
 });

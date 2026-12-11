@@ -157,6 +157,14 @@ const titleId = idOf("Welcome home");
 const listId = idOf("First point");
 const timingXml = `<p:transition spd="med"><p:push dir="u"/></p:transition><p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${effectXml(10, titleId, 2, 8)}${effectXml(20, listId, 2, 4, 0)}${effectXml(30, listId, 2, 4, 1)}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="${listId}" grpId="0" build="p"/></p:bldLst></p:timing>`;
 files["ppt/slides/slide1.xml"] = strToU8(first.replace("</p:clrMapOvr>", `</p:clrMapOvr>${timingXml}`));
+// The second slide's red box and background given gradients (issue #652's scoring): red to half see-through blue left to
+// right, and a background from dark at the top to light at the bottom.
+const gradientXml = (stops, angle) => `<a:gradFill><a:gsLst>${stops.map(([at, color, alpha]) => `<a:gs pos="${at * 1000}"><a:srgbClr val="${color}">${alpha === undefined ? "" : `<a:alpha val="${alpha * 1000}"/>`}</a:srgbClr></a:gs>`).join("")}</a:gsLst><a:lin ang="${angle * 60000}" scaled="0"/></a:gradFill>`;
+files["ppt/slides/slide2.xml"] = strToU8(
+  strFromU8(files["ppt/slides/slide2.xml"])
+    .replace('<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>', gradientXml([[0, "FF0000"], [100, "0000FF", 50]], 0))
+    .replace(/(<p:cSld[^>]*>)/, `$1<p:bg><p:bgPr>${gradientXml([[0, "102030"], [100, "E0E0F0"]], 90)}<a:effectLst/></p:bgPr></p:bg>`),
+);
 const pptxBytes = new Blob([zipSync(files)], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
 check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
@@ -175,6 +183,9 @@ check("each slide editable: its text, its looks and its place, its background an
 check("…a list as a list", welcome?.elements.some((element) => element.kind === "text" && element.paragraphs.length === 2 && element.paragraphs.every((paragraph) => paragraph.list === "bullet") && element.color === "#ffcc00"), JSON.stringify(welcome?.elements));
 const pictureOnSlide = agenda?.elements.find((element) => element.kind === "picture");
 check("…its shapes, its pictures as the deck's own, a table's cells", agenda?.elements.some((element) => element.kind === "shape" && element.fill === "#ff0000") && fromPptx.files.some((file) => file.id === pictureOnSlide?.file && file.mimeType === "image/png") && agenda.elements.some((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Service"), JSON.stringify(agenda?.elements));
+const gradientBox = agenda?.elements.find((element) => element.kind === "shape" && element.gradient);
+check("…a gradient, each stop with its transparency, its angle as the screen's", gradientBox?.fill === "#ff0000" && gradientBox.gradient.kind === "linear" && gradientBox.gradient.angle === 90 && gradientBox.gradient.stops.length === 2 && gradientBox.gradient.stops[1].color === "#0000ff" && gradientBox.gradient.stops[1].alpha === 0.5 && gradientBox.gradient.stops[1].at === 1, JSON.stringify(gradientBox));
+check("…and on the slide's background, top to bottom", agenda?.background.gradient?.angle === 180 && agenda.background.gradient.stops[0].color === "#102030", JSON.stringify(agenda?.background));
 check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
 check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");

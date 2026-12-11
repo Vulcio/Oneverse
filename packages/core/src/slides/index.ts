@@ -39,6 +39,38 @@ const fileId = z.string().min(1).max(40);
 /** A colour as written: `#rrggbb`, or a brand's colour by its id. */
 export const DeckColorSchema = z.string().regex(/^(#[0-9a-fA-F]{6}|brand:[a-z0-9-]{1,40})$/, "a colour is written #rrggbb or brand:<colour id>");
 export type DeckColor = z.infer<typeof DeckColorSchema>;
+
+/**
+ * A fill that runs from colour to colour (issue #652, as PowerPoint's): along
+ * a line at `angle` (degrees, as CSS: 0 upward, 90 to the right, 180 down),
+ * or out from the middle. Each stop at a share of the way, with how much of
+ * it shows. Drawn over the element's `fill`, which stands in where a
+ * gradient can't be drawn.
+ */
+export const DeckGradientSchema = z.strictObject({
+  kind: z.enum(["linear", "radial"]).default("linear"),
+  angle: z.number().min(-360).max(360).default(180),
+  stops: z
+    .array(z.strictObject({ at: z.number().min(0).max(1), color: DeckColorSchema, alpha: z.number().min(0).max(1).optional() }))
+    .min(2)
+    .max(10),
+});
+export type DeckGradient = z.infer<typeof DeckGradientSchema>;
+
+/** A gradient as CSS, its brand colours looked up; null when none of its colours can be. */
+export function deckGradientCss(gradient: DeckGradient | undefined, brandColors: Record<string, string> = {}): string | null {
+  if (!gradient) return null;
+  const stops = gradient.stops.flatMap((stop) => {
+    const color = deckColor(stop.color, brandColors);
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return [];
+    const alpha = Math.round((stop.alpha ?? 1) * 255)
+      .toString(16)
+      .padStart(2, "0");
+    return [`${color}${alpha} ${Math.round(stop.at * 1000) / 10}%`];
+  });
+  if (stops.length < 2) return null;
+  return gradient.kind === "radial" ? `radial-gradient(closest-side, ${stops.join(", ")})` : `linear-gradient(${gradient.angle}deg, ${stops.join(", ")})`;
+}
 /** A font: a family by name, or a brand's font by its role (`brand:heading`). */
 const font = z.string().trim().min(1).max(80);
 
@@ -114,6 +146,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     lineHeight: z.number().min(0.5).max(4).optional(),
     valign: z.enum(["top", "middle", "bottom"]).default("top"),
     fill: DeckColorSchema.optional(),
+    gradient: DeckGradientSchema.optional(),
     /** Its lines run on rather than wrapping at the box's edge. */
     nowrap: z.boolean().optional(),
     /** All its words bold, and the room between their letters, where its runs don't say (a page template's heading, issue #680). */
@@ -154,6 +187,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     path: pathData.optional(),
     pathBox: pathBox.optional(),
     fill: DeckColorSchema.optional(),
+    gradient: DeckGradientSchema.optional(),
     stroke: DeckColorSchema.optional(),
     strokeWidth: z.number().min(0).max(200).optional(),
     /** A broken line rather than a solid one. */
@@ -201,6 +235,7 @@ export type DeckElement = z.infer<typeof DeckElementSchema>;
 /** A slide's background: a colour, or one of the deck's pictures or videos over it. */
 export const DeckBackgroundSchema = z.strictObject({
   color: DeckColorSchema.default("#000000"),
+  gradient: DeckGradientSchema.optional(),
   file: fileId.optional(),
   kind: z.enum(["picture", "video"]).optional(),
   fit: z.enum(["cover", "contain"]).default("cover"),
