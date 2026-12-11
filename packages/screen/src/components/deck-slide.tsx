@@ -171,7 +171,8 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
   }
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
-    // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it.
+    // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it, wider than
+    // it when cropped at the sides (an app's base styles keep a picture within its box: not this one).
     const media = file(element.file);
     if (!media) return null;
     const { l = 0, t = 0, r = 0, b = 0 } = element.crop ?? {};
@@ -187,7 +188,7 @@ function Element({ element, look, file }: { element: DeckElement; look: DeckLook
             </clipPath>
           </svg>
         ) : null}
-        <Media url={media.url} video={false} fit={element.fit} loop={false} muted style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%` }} />
+        <Media url={media.url} video={false} fit={element.fit} loop={false} muted style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
       </div>
     );
   }

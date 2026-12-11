@@ -249,6 +249,9 @@ try {
     await page.getByTestId("crop-view").waitFor({ state: "detached" });
     const after = (await saved()).elements.at(-1);
     if (after.fit !== "fill" || Math.abs(after.crop.l - 0.25) > 0.02 || after.crop.r !== 0 || Math.abs(after.x - (before.x + before.w / 4)) > 3 || Math.abs(after.x + after.w - (before.x + before.w)) > 1) throw new Error(JSON.stringify(after));
+    // Drawn wider than its box, its left quarter outside it: not squeezed into the box by the app's base styles.
+    const drawn = await page.getByTestId("deck-stage").evaluate((stage) => [...stage.querySelectorAll("img")].filter((img) => img.style.left.startsWith("-")).map((img) => img.getBoundingClientRect().width / img.parentElement.getBoundingClientRect().width));
+    if (!drawn.length || drawn.some((ratio) => Math.abs(ratio - 4 / 3) > 0.05)) throw new Error(`drawn ${JSON.stringify(drawn)}`);
   });
 
   await step("everything grouped: a click chooses the whole group, lined up on the slide as one, then ungrouped", async () => {
