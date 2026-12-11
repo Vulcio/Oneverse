@@ -16,13 +16,23 @@ export const QUIZ_LIMITS = {
   name: 200,
   questions: 100,
   prompt: 300,
+  text: 600,
+  zones: 6,
   choice: 120,
   choices: 6,
 } as const;
 
-/** What a question asks for: one choice, several, true or false, or words. */
-export const QUIZ_QUESTION_KINDS = ["single", "multiple", "truefalse", "text"] as const;
+/**
+ * What a question asks for: one choice, several, true or false, or words;
+ * the choices put in order (a Puzzle), a number on a scale (a Slider) or a
+ * spot on a picture (a Pin answer, issue #702). A `slide` asks nothing: it
+ * tells the quiz's story between its questions (issue #704).
+ */
+export const QUIZ_QUESTION_KINDS = ["single", "multiple", "truefalse", "text", "order", "slider", "pin", "slide"] as const;
 export type QuizQuestionKind = (typeof QUIZ_QUESTION_KINDS)[number];
+
+/** The kinds answered by choosing among the choices (the others have none, or order them). */
+export const QUIZ_CHOICE_KINDS: readonly QuizQuestionKind[] = ["single", "multiple", "truefalse"];
 
 /**
  * Each choice's colour, on screens and on phones (issue #649), in its order;
@@ -57,11 +67,34 @@ export const QuizMediaSchema = z.strictObject({
 });
 export type QuizMedia = z.infer<typeof QuizMediaSchema>;
 
+/** A Slider's scale and its answer (issue #702): `margin` either side still counts as right. */
+export const QuizSliderSchema = z
+  .strictObject({
+    min: z.number().finite(),
+    max: z.number().finite(),
+    step: z.number().positive().finite().default(1),
+    unit: z.string().trim().max(20).optional(),
+    answer: z.number().finite(),
+    margin: z.number().min(0).finite().default(0),
+  })
+  .refine((slider) => slider.max > slider.min, { message: "slider max must be more than its min" })
+  .refine((slider) => slider.answer >= slider.min && slider.answer <= slider.max, { message: "slider answer must be on its scale" });
+export type QuizSlider = z.infer<typeof QuizSliderSchema>;
+
+/** A Pin answer's right place on its picture (issue #702): a box, in fractions of the picture (0 to 1). */
+export const QuizZoneSchema = z.strictObject({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0.01).max(1),
+  h: z.number().min(0.01).max(1),
+});
+export type QuizZone = z.infer<typeof QuizZoneSchema>;
+
 export const QuizQuestionSchema = z.strictObject({
   id: id(ID_PREFIXES.quizQuestion),
   kind: z.enum(QUIZ_QUESTION_KINDS),
   prompt: z.string().trim().max(QUIZ_LIMITS.prompt),
-  /** Its choices, 2 to 6 (true or false: 2); none for words. */
+  /** Its choices, 2 to 6 (true or false: 2); none for words, a slider, a pin or a slide. A Puzzle's tiles, in their right order. */
   choices: z.array(QuizChoiceSchema).max(QUIZ_LIMITS.choices).default([]),
   /** How long it may be answered; left out, until the presenter moves on. */
   seconds: z.number().int().min(5).max(300).optional(),
@@ -71,6 +104,12 @@ export const QuizQuestionSchema = z.strictObject({
   anonymous: z.boolean().optional(),
   /** A picture, a sound or a video it shows while it's asked (issue #700). */
   media: QuizMediaSchema.optional(),
+  /** A slide's words under its title (issue #704). */
+  text: z.string().trim().max(QUIZ_LIMITS.text).optional(),
+  /** A Slider's scale and answer (issue #702). */
+  slider: QuizSliderSchema.optional(),
+  /** A Pin answer's right places on its picture (issue #702). */
+  zones: z.array(QuizZoneSchema).max(QUIZ_LIMITS.zones).optional(),
 });
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
@@ -114,6 +153,10 @@ export function quizDocumentProblem(document: Pick<QuizDocument, "questions">): 
       ids.add(one);
     }
     if (question.kind === "text" && question.choices.length) return `${at} asks for words, so it has no choices`;
+    if ((question.kind === "slider" || question.kind === "pin" || question.kind === "slide") && question.choices.length) return `${at} has no choices`;
+    if (question.kind === "order" && question.choices.length < 2) return `${at} needs at least 2 tiles`;
+    if (question.kind === "order" && question.choices.some((choice) => choice.correct)) return `${at} is a puzzle: its tiles' order is the answer`;
+    if (question.kind === "slider" && !question.slider) return `${at} is a slider, so it needs its scale`;
     if (question.kind === "truefalse" && question.choices.length !== 2) return `${at} is true or false, so it has 2 choices`;
     if ((question.kind === "single" || question.kind === "multiple") && question.choices.length < 2) return `${at} needs at least 2 choices`;
     if ((question.kind === "single" || question.kind === "truefalse") && question.choices.filter((choice) => choice.correct).length > 1) return `${at} takes one answer, so only one choice is right`;
@@ -128,8 +171,24 @@ export function emptyQuizDocument(): QuizDocument {
 /** A new question of a kind, with its words for true and false (`words`) and empty choices to fill. */
 export function newQuizQuestion(kind: QuizQuestionKind, words: { true: string; false: string } = { true: "True", false: "False" }): QuizQuestion {
   const choice = (text = ""): QuizChoice => ({ id: generateId(ID_PREFIXES.quizChoice), text });
-  const choices = kind === "text" ? [] : kind === "truefalse" ? [{ ...choice(words.true), correct: true as const }, choice(words.false)] : [choice(), choice(), choice(), choice()];
-  return { id: generateId(ID_PREFIXES.quizQuestion), kind, prompt: "", choices, seconds: 20, points: kind === "text" ? "none" : "standard" };
+  const base = { id: generateId(ID_PREFIXES.quizQuestion), kind, prompt: "", choices: [] as QuizChoice[], seconds: 20, points: "standard" as const };
+  if (kind === "slide") return { id: base.id, kind, prompt: "", choices: [], points: "none" };
+  if (kind === "text") return { ...base, points: "none" };
+  if (kind === "slider") return { ...base, seconds: 30, slider: { min: 0, max: 100, step: 1, answer: 50, margin: 0 } };
+  if (kind === "pin") return { ...base, seconds: 30, zones: [{ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }] };
+  if (kind === "truefalse") return { ...base, choices: [{ ...choice(words.true), correct: true as const }, choice(words.false)] };
+  return { ...base, seconds: kind === "order" ? 30 : 20, choices: [choice(), choice(), choice(), choice()] };
+}
+
+/** A question that asks something: anything but a slide (issue #704). */
+export function quizAsks(question: Pick<QuizQuestion, "kind">): boolean {
+  return question.kind !== "slide";
+}
+
+/** A question's number among the quiz's questions (its slides not counted), from 1; and how many there are. */
+export function quizQuestionNumber(document: Pick<QuizDocument, "questions">, index: number): { number: number; of: number } {
+  const asks = document.questions.filter(quizAsks);
+  return { number: document.questions.slice(0, index + 1).filter(quizAsks).length, of: asks.length };
 }
 
 /**
@@ -140,12 +199,25 @@ export function newQuizQuestion(kind: QuizQuestionKind, words: { true: string; f
 export function changeQuizQuestionKind(question: QuizQuestion, kind: QuizQuestionKind, words?: { true: string; false: string }): QuizQuestion {
   if (kind === question.kind) return question;
   const fresh = newQuizQuestion(kind, words);
-  let choices = kind === "text" ? [] : kind === "truefalse" ? fresh.choices : question.choices.length >= 2 ? question.choices : fresh.choices;
+  const hasChoices = kind === "single" || kind === "multiple" || kind === "order";
+  let choices = !hasChoices ? fresh.choices : question.choices.length >= 2 ? question.choices : fresh.choices;
   if (kind === "single") {
     const right = choices.findIndex((choice) => choice.correct);
     choices = choices.map((choice, index) => (index === right ? choice : { id: choice.id, text: choice.text }));
   }
-  return { ...question, kind, choices, points: kind === "text" ? "none" : question.points === "none" ? "standard" : question.points };
+  if (kind === "order") choices = choices.map((choice) => ({ id: choice.id, text: choice.text }));
+  const rest = { ...question };
+  delete rest.slider;
+  delete rest.zones;
+  delete rest.text;
+  const changed: QuizQuestion = { ...rest, kind, choices, seconds: question.seconds ?? fresh.seconds, points: fresh.points === "none" ? "none" : question.points === "none" ? "standard" : question.points };
+  if (fresh.slider) changed.slider = fresh.slider;
+  if (fresh.zones) changed.zones = fresh.zones;
+  if (kind === "slide") {
+    delete changed.seconds;
+    if (question.text) changed.text = question.text;
+  }
+  return changed;
 }
 
 /** A quiz is scored (has a right answer somewhere); otherwise it's a poll. */
@@ -160,21 +232,33 @@ export function quizWithoutMissingFiles(document: QuizDocument, files: ReadonlyS
 }
 
 export function quizIsScored(document: Pick<QuizDocument, "questions">): boolean {
-  return document.questions.some((question) => question.choices.some((choice) => choice.correct));
+  return document.questions.some(quizQuestionIsScored);
+}
+
+/** A question with a right answer: right choices, a Puzzle's order, a Slider's value, a Pin's place. */
+export function quizQuestionIsScored(question: Pick<QuizQuestion, "kind" | "choices" | "zones" | "slider">): boolean {
+  if (question.kind === "order" || question.kind === "slider") return true;
+  if (question.kind === "pin") return !!question.zones?.length;
+  return question.choices.some((choice) => choice.correct);
 }
 
 /**
- * How many steps a quiz is on a deck's slide: first a step to join (its code
- * and QR code shown while people come in, issue #700), then each question
- * asked, then its results when they're shown after each one. No questions:
- * one, the slide itself.
+ * A quiz's steps on a deck's slide: first a step to join (its code and QR
+ * code shown while people come in, issue #700), then each question asked,
+ * then its results when they're shown after each one; a slide (issue #704)
+ * is one step. No questions: one, the slide itself.
  */
-export function quizSteps(document: Pick<QuizDocument, "questions" | "settings">): number {
-  if (!document.questions.length) return 1;
-  return 1 + document.questions.length * (document.settings.results === "after" ? 2 : 1);
+function quizStepList(document: Pick<QuizDocument, "questions" | "settings">): { index: number; phase: QuizStepPhase }[] {
+  const after = document.settings.results === "after";
+  return [{ index: 0, phase: "join" }, ...document.questions.flatMap((question, index) => (!quizAsks(question) ? [{ index, phase: "asking" as const }] : after ? [{ index, phase: "asking" as const }, { index, phase: "results" as const }] : [{ index, phase: "asking" as const }]))];
 }
 
-/** Where a quiz's slide is at a step: people joining, a question asked, or its results. */
+export function quizSteps(document: Pick<QuizDocument, "questions" | "settings">): number {
+  if (!document.questions.length) return 1;
+  return quizStepList(document).length;
+}
+
+/** Where a quiz's slide is at a step: people joining, a question asked (a slide shown), or its results. */
 export type QuizStepPhase = "join" | "asking" | "results";
 
 /**
@@ -184,17 +268,16 @@ export type QuizStepPhase = "join" | "asking" | "results";
  */
 export function quizStep(document: Pick<QuizDocument, "questions" | "settings">, step: number): { question: QuizQuestion; index: number; phase: QuizStepPhase } | null {
   if (!document.questions.length) return null;
-  if (step <= 0) return { question: document.questions[0]!, index: 0, phase: "join" };
-  const per = document.settings.results === "after" ? 2 : 1;
-  const index = Math.max(0, Math.min(document.questions.length - 1, Math.floor((step - 1) / per)));
-  const question = document.questions[index]!;
-  return { question, index, phase: per === 2 && (step - 1) % per === 1 ? "results" : "asking" };
+  const list = quizStepList(document);
+  const at = list[Math.max(0, Math.min(list.length - 1, Math.floor(step)))]!;
+  return { question: document.questions[at.index]!, ...at };
 }
 
 /** The step a quiz's slide shows a question at: asked, or with its results (`quizStep`'s other way). */
-export function quizStepOf(document: Pick<QuizDocument, "settings">, index: number, phase: "asking" | "results"): number {
-  const per = document.settings.results === "after" ? 2 : 1;
-  return 1 + index * per + (per === 2 && phase === "results" ? 1 : 0);
+export function quizStepOf(document: Pick<QuizDocument, "questions" | "settings">, index: number, phase: "asking" | "results"): number {
+  const list = quizStepList(document);
+  const exact = list.findIndex((one) => one.index === index && one.phase === phase);
+  return exact >= 0 ? exact : Math.max(1, list.findIndex((one) => one.index === index));
 }
 
 /**
@@ -209,6 +292,32 @@ export function quizSampleCounts(question: Pick<QuizQuestion, "id" | "choices">)
     seed = (seed * 1103515245 + 12345) >>> 0;
     return (choice.correct ? 12 : 3) + ((seed >>> 8) % 9) + (index % 2);
   });
+}
+
+/**
+ * A Slider's numbers and a Pin answer's spots to show where there are none
+ * yet (issue #702), around the right answer, the same every time; and how
+ * many of the samples got it right.
+ */
+export function quizSampleAnswers(question: Pick<QuizQuestion, "id" | "kind" | "choices" | "slider" | "zones">): { values: number[]; pins: { x: number; y: number }[]; right: number } {
+  let seed = 0;
+  for (const char of question.id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return ((seed >>> 8) % 10000) / 10000;
+  };
+  const near = () => (random() + random() + random()) / 3 - 0.5;
+  if (question.kind === "slider" && question.slider) {
+    const { min, max, step, answer } = question.slider;
+    const values = Array.from({ length: 24 }, () => Math.min(max, Math.max(min, Math.round((answer + near() * (max - min) * 0.6) / step) * step)));
+    return { values, pins: [], right: values.filter((value) => Math.abs(value - answer) <= question.slider!.margin).length };
+  }
+  if (question.kind === "pin") {
+    const zone = question.zones?.[0] ?? { x: 0.4, y: 0.4, w: 0.2, h: 0.2 };
+    const pins = Array.from({ length: 24 }, () => ({ x: Math.min(1, Math.max(0, zone.x + zone.w / 2 + near() * 0.5)), y: Math.min(1, Math.max(0, zone.y + zone.h / 2 + near() * 0.5)) }));
+    return { values: [], pins, right: pins.filter((pin) => (question.zones ?? []).some((one) => pin.x >= one.x && pin.x <= one.x + one.w && pin.y >= one.y && pin.y <= one.y + one.h)).length };
+  }
+  return { values: [], pins: [], right: 8 + Math.floor(random() * 9) };
 }
 
 /** Who owns a quiz, as lists and pages show it. */

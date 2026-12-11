@@ -4948,6 +4948,10 @@ model QuizAnswer {
   questionId    String
   choiceIds     String[]
   text          String?
+  // A Slider's number, a Pin answer's spot in fractions of its picture (issue #702).
+  value         Float?
+  pinX          Float?
+  pinY          Float?
   correct       Boolean?
   points        Int      @default(0)
   ms            Int

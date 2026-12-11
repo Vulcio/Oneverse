@@ -1,9 +1,9 @@
-import { ApiError, normalizeQuizRunCode, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_RUN_LIMITS, SYNC_PATH, type QuizRunView } from "@oneverse/core";
+import { ApiError, normalizeQuizRunCode, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_RUN_LIMITS, quizQuestionIsScored, SYNC_PATH, type QuizAnswerRequest, type QuizRunView } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { cn } from "@oneverse/ui/lib/utils";
-import { Check, Loader2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Loader2, MapPin, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
@@ -267,21 +267,30 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
   const left = useSecondsLeft(run);
   const [picked, setPicked] = useState<string[]>([]);
   const [words, setWords] = useState("");
+  // A Puzzle's tiles as put so far, a Slider's number, a Pin's spot (issue #702).
+  const [order, setOrder] = useState<string[]>(() => question.choices.map((choice) => choice.id));
+  const [value, setValue] = useState<number>(() => sliderStart(question.slider));
+  const [pin, setPin] = useState<{ x: number; y: number } | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setPicked([]);
     setWords("");
+    setOrder(question.choices.map((choice) => choice.id));
+    setValue(sliderStart(question.slider));
+    setPin(null);
     setError(null);
+    // A question's id names it: its choices and scale come with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question.id]);
   const answer = run.you?.answer;
   const media = question.media ? run.files.find((file) => file.id === question.media!.file) : undefined;
 
-  const send = async (choiceIds: string[], text?: string) => {
+  const send = async (choiceIds: string[], text?: string, more: Pick<QuizAnswerRequest, "value" | "pin"> = {}) => {
     setSending(true);
     setError(null);
     try {
-      onRun(await apiClient.answerQuizRun(run.id, token, { questionId: question.id, choiceIds, ...(text ? { text } : {}) }));
+      onRun(await apiClient.answerQuizRun(run.id, token, { questionId: question.id, choiceIds, ...(text ? { text } : {}), ...more }));
     } catch (err) {
       if (err instanceof ApiError && (err.code === "QUIZ_ANSWERED" || err.code === "QUIZ_ANSWER_CLOSED")) onRun(await apiClient.getQuizRun(run.id, token));
       setError(err instanceof ApiError && err.code === "QUIZ_ANSWER_CLOSED" ? t("screens.quizPhone.tooLate") : err instanceof Error ? err.message : String(err));
@@ -292,7 +301,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
 
   const header = (
     <div className="flex items-center justify-between text-sm text-white/70">
-      <span>{t("screens.quizPhone.question", { index: (run.index ?? 0) + 1, total: run.total })}</span>
+      <span>{run.number ? t("screens.quizPhone.question", { index: run.number, total: run.of }) : null}</span>
       {left !== null ? (
         <span className={cn("tabular-nums", left <= 5 && "text-amber-300")} data-testid="quiz-phone-left">
           {t("screens.quizPhone.secondsLeft", { count: left })}
@@ -301,6 +310,15 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
     </div>
   );
 
+  // A slide between the questions (issue #704): nothing to answer.
+  if (question.kind === "slide") {
+    return (
+      <Centered>
+        <p className="text-sm uppercase tracking-wide text-white/60" data-testid="quiz-phone-look">{t("screens.quizPhone.lookUp")}</p>
+        <p className="text-2xl font-semibold" data-testid="quiz-phone-slide">{question.prompt}</p>
+      </Centered>
+    );
+  }
   if (answer) {
     return (
       <div className="flex flex-1 flex-col gap-4">
@@ -318,12 +336,66 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
     <div className="flex flex-1 flex-col gap-4">
       {header}
       <h2 className="text-xl font-semibold" data-testid="quiz-phone-prompt">{question.prompt}</h2>
-      {media?.kind === "picture" ? (
+      {question.kind === "pin" && media?.kind === "picture" ? (
+        <>
+          <p className="text-sm text-white/70">{t("screens.quizPhone.pinHint")}</p>
+          <PinPicker url={media.url} ratio={media.width && media.height ? media.width / media.height : 16 / 9} pin={pin} disabled={sending || closed} onPin={setPin} />
+          <Button size="lg" className="mt-auto h-14 w-full text-lg" disabled={sending || closed || !pin} onClick={() => pin && void send([], undefined, { pin })} data-testid="quiz-phone-send">
+            {t("screens.quizPhone.send")}
+          </Button>
+        </>
+      ) : media?.kind === "picture" ? (
         <img src={media.url} alt="" className="max-h-[30vh] w-full rounded-xl object-contain" data-testid="quiz-phone-picture" />
       ) : media ? (
         <p className="text-sm text-white/70">{t("screens.quizPhone.onScreen")}</p>
       ) : null}
-      {question.kind === "text" ? (
+      {question.kind === "pin" ? null : question.kind === "order" ? (
+        <>
+          <p className="text-sm text-white/70">{t("screens.quizPhone.orderHint")}</p>
+          <ol className="mt-auto flex flex-col gap-2" data-testid="quiz-phone-tiles">
+            {order.map((id, at) => {
+              const index = question.choices.findIndex((choice) => choice.id === id);
+              const choice = question.choices[index]!;
+              const move = (by: -1 | 1) => setOrder((all) => {
+                const next = [...all];
+                [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+                return next;
+              });
+              return (
+                <li key={id} className="flex items-center gap-2 rounded-2xl p-2 pl-3 text-white" style={{ backgroundColor: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length] }} data-testid="quiz-phone-tile" data-letter={QUIZ_CHOICE_LETTERS[index]}>
+                  <span className="w-6 text-lg font-bold tabular-nums">{at + 1}</span>
+                  <span className="flex-1 text-base font-medium leading-tight">{choice.text}</span>
+                  <Button variant="secondary" size="icon" className="size-11" disabled={at === 0 || sending || closed} onClick={() => move(-1)} aria-label={t("screens.quizPhone.moveUp")} data-testid="quiz-phone-tile-up">
+                    <ArrowUp />
+                  </Button>
+                  <Button variant="secondary" size="icon" className="size-11" disabled={at === order.length - 1 || sending || closed} onClick={() => move(1)} aria-label={t("screens.quizPhone.moveDown")} data-testid="quiz-phone-tile-down">
+                    <ArrowDown />
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
+          <Button size="lg" className="h-14 w-full text-lg" disabled={sending || closed} onClick={() => void send(order)} data-testid="quiz-phone-send">
+            {t("screens.quizPhone.send")}
+          </Button>
+        </>
+      ) : question.kind === "slider" && question.slider ? (
+        <div className="mt-auto space-y-4">
+          <p className="text-center text-5xl font-bold tabular-nums" data-testid="quiz-phone-value">
+            {value.toLocaleString()}
+            {question.slider.unit ? <span className="ml-2 text-2xl font-medium text-white/70">{question.slider.unit}</span> : null}
+          </p>
+          <input type="range" min={question.slider.min} max={question.slider.max} step={question.slider.step} value={value} disabled={sending || closed} onChange={(event) => setValue(Number(event.target.value))} className="h-10 w-full accent-sky-500" aria-label={t("screens.quizPhone.sliderValue")} data-testid="quiz-phone-slider" />
+          <div className="flex justify-between text-sm text-white/60">
+            <span>{question.slider.min.toLocaleString()}</span>
+            <span>{question.slider.max.toLocaleString()}</span>
+          </div>
+          <Input type="number" inputMode="decimal" value={String(value)} min={question.slider.min} max={question.slider.max} step={question.slider.step} disabled={sending || closed} onChange={(event) => { const next = Number(event.target.value); if (Number.isFinite(next)) setValue(Math.min(question.slider!.max, Math.max(question.slider!.min, next))); }} className="h-12 text-center text-lg" aria-label={t("screens.quizPhone.sliderValue")} data-testid="quiz-phone-number" />
+          <Button size="lg" className="h-14 w-full text-lg" disabled={sending || closed} onClick={() => void send([], undefined, { value })} data-testid="quiz-phone-send">
+            {t("screens.quizPhone.send")}
+          </Button>
+        </div>
+      ) : question.kind === "text" ? (
         <form
           className="mt-auto space-y-3"
           onSubmit={(event) => {
@@ -375,7 +447,8 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
 function Results({ run }: { run: QuizRunView }) {
   const { t } = useTranslation();
   const answer = run.you?.answer ?? null;
-  const scored = run.question!.kind !== "text" && run.question!.choices.some((choice) => choice.correct);
+  const scored = run.question!.kind !== "text" && quizQuestionIsScored(run.question!);
+  const slider = run.question!.kind === "slider" ? run.question!.slider : undefined;
   return (
     <Centered>
       {!scored ? (
@@ -394,6 +467,7 @@ function Results({ run }: { run: QuizRunView }) {
           <p className="text-3xl font-bold" data-testid="quiz-phone-result" data-result={answer ? "wrong" : "none"}>{answer ? t("screens.quizPhone.wrong") : t("screens.quizPhone.noAnswer")}</p>
         </>
       )}
+      {slider ? <p className="text-white/80" data-testid="quiz-phone-answer-was">{t("screens.quizPhone.answerWas", { value: `${slider.answer.toLocaleString()}${slider.unit ? ` ${slider.unit}` : ""}` })}</p> : null}
       <p className="text-white/80">{t("screens.quizPhone.score", { count: run.you?.score ?? 0 })}</p>
       <Place run={run} />
     </Centered>
@@ -431,4 +505,29 @@ function Place({ run }: { run: QuizRunView }) {
   const { t } = useTranslation();
   const at = run.standings?.findIndex((one) => one.you) ?? -1;
   return at >= 0 ? <p className="text-white/70" data-testid="quiz-phone-place">{t("screens.quizPhone.place", { place: at + 1 })}</p> : null;
+}
+
+/** Where a Slider starts: the middle of its scale, on a step. */
+function sliderStart(slider: { min: number; max: number; step: number } | undefined): number {
+  if (!slider) return 0;
+  return Math.round((slider.min + (slider.max - slider.min) / 2 - slider.min) / slider.step) * slider.step + slider.min;
+}
+
+/** A Pin answer's picture (issue #702): a tap puts the pin, another moves it. */
+function PinPicker({ url, ratio, pin, disabled, onPin }: { url: string; ratio: number; pin: { x: number; y: number } | null; disabled: boolean; onPin: (pin: { x: number; y: number }) => void }) {
+  return (
+    <div
+      className="relative w-full touch-none overflow-hidden rounded-xl bg-black"
+      style={{ aspectRatio: String(ratio) }}
+      onPointerDown={(event) => {
+        if (disabled) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        onPin({ x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) });
+      }}
+      data-testid="quiz-phone-pin-picture"
+    >
+      <img src={url} alt="" draggable={false} className="pointer-events-none size-full object-fill" />
+      {pin ? <MapPin className="pointer-events-none absolute size-9 -translate-x-1/2 -translate-y-full fill-red-500 text-white drop-shadow" style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }} data-testid="quiz-phone-pin" /> : null}
+    </div>
+  );
 }

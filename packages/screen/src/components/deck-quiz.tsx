@@ -1,4 +1,4 @@
-import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleCounts, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
+import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleAnswers, quizSampleCounts, quizShuffled, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { renderSVG } from "uqr";
@@ -19,6 +19,10 @@ export interface QuizShown {
   run: { code: string; joinUrl: string; closesAt: number | null; offset: number; participants: number; answered: number } | null;
   /** The question's picture, sound or video (issue #700), with its address; null without one. */
   media: (QuizFileView & { fit: "contain" | "cover" }) | null;
+  /** A Slider's numbers and a Pin answer's spots answered, and how many got it right (issue #702): the run's, or samples. */
+  values: number[];
+  pins: { x: number; y: number }[];
+  right: number;
 }
 
 export const QuizHere = createContext<QuizShown | null>(null);
@@ -35,8 +39,13 @@ export function useQuizShown(slide: DeckSlide, quizzes: DeckQuizzes | undefined,
     const at = quizStep(quiz.document, step ?? 1);
     if (!at) return null;
     const file = at.question.media ? quiz.files?.find((one) => one.id === at.question.media!.file) : undefined;
-    const live = run && run.question?.id === at.question.id && run.counts ? run.counts : null;
+    const here = run && run.question?.id === at.question.id ? run : null;
+    const live = here?.counts ?? null;
+    const sample = run ? null : quizSampleAnswers(at.question);
     return {
+      values: here?.values ?? sample?.values ?? [],
+      pins: here?.pins ?? sample?.pins ?? [],
+      right: here?.right ?? sample?.right ?? 0,
       ...at,
       name: quiz.name,
       total: quiz.document.questions.length,
@@ -110,6 +119,17 @@ function Choices({ element, place, text, color, placeholders, shown }: { element
   const { t } = useTranslation();
   if (shown?.phase === "join") return null;
   const question = shown?.question;
+  if (question?.kind === "slide") {
+    if (!question.text) return null;
+    return (
+      <div style={{ ...place, ...text(element.font), fontSize: element.size, color: color(element.color), lineHeight: 1.35, whiteSpace: "pre-wrap", overflowWrap: "break-word", overflow: "hidden" }} data-element="choices" data-kind="slide">
+        {question.text}
+      </div>
+    );
+  }
+  if (question?.kind === "order") return <Puzzle element={element} place={place} text={text} color={color} shown={shown!} />;
+  if (question?.kind === "slider") return <Scale element={element} place={place} text={text} color={color} shown={shown!} />;
+  if (question?.kind === "pin") return null;
   if (question?.kind === "text") {
     if (!placeholders) return null;
     return (
@@ -161,6 +181,87 @@ function Choices({ element, place, text, color, placeholders, shown }: { element
   );
 }
 
+/**
+ * A Puzzle's tiles (issue #702): shuffled while it's asked, as the phones
+ * show them; with the results, in their right order, numbered, with how many
+ * put them so.
+ */
+function Puzzle({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t } = useTranslation();
+  const results = shown.phase === "results";
+  // Lettered as they're shuffled, the same on the phones: a letter doesn't give the order away.
+  const shuffled = quizShuffled(shown.question.choices, shown.question.id).map((choice, index) => ({ ...choice, letter: QUIZ_CHOICE_LETTERS[index], tile: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length] }));
+  const tiles = results ? shown.question.choices.map((choice) => shuffled.find((one) => one.id === choice.id)!) : shuffled;
+  return (
+    <div style={{ ...place, ...text(element.font), display: "flex", flexDirection: "column", gap: element.gap, fontSize: element.size, color: color(element.color) }} data-element="choices" data-kind="order" data-phase={shown.phase}>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, gap: element.gap }}>
+        {tiles.map((tile, index) => (
+          <div key={tile.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: element.size * 0.3, padding: element.size * 0.4, background: tile.tile, borderRadius: element.radius, minHeight: 0, overflow: "hidden", textAlign: "center", lineHeight: 1.15 }} data-tile={tile.letter}>
+            {results ? <span style={{ fontWeight: 800, fontSize: "1.3em" }}>{index + 1}</span> : <Letter letter={tile.letter} color={tile.tile} />}
+            <span style={{ overflowWrap: "break-word", minWidth: 0 }}>{tile.text}</span>
+          </div>
+        ))}
+      </div>
+      {results ? (
+        <div style={{ textAlign: "center", fontWeight: 700, fontSize: "0.8em" }} data-right={shown.right}>
+          {t("screens.quizSlide.right", { count: shown.right })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A Slider's scale (issue #702): its ends and unit while it's asked; with
+ * the results, a dot for each number answered, stacked where they meet, and
+ * the right answer marked with its margin.
+ */
+function Scale({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t } = useTranslation();
+  const slider = shown.question.slider!;
+  const results = shown.phase === "results";
+  const at = (value: number) => `${((value - slider.min) / (slider.max - slider.min)) * 100}%`;
+  const width = Number(place.width) || 1000;
+  const height = Number(place.height) || 400;
+  const dot = Math.max(8, Math.min(element.size * 0.5, height / 12));
+  // Numbers that meet stack up: a column a dot wide.
+  const columns = new Map<number, number>();
+  const dots = results
+    ? shown.values.map((value) => {
+        const column = Math.round((((value - slider.min) / (slider.max - slider.min)) * width) / dot);
+        const row = columns.get(column) ?? 0;
+        columns.set(column, row + 1);
+        return { value, left: column * dot, row };
+      })
+    : [];
+  const unit = slider.unit ? ` ${slider.unit}` : "";
+  const label = (value: number) => `${value.toLocaleString()}${unit}`;
+  const lineTop = height * 0.7;
+  return (
+    <div style={{ ...place, ...text(element.font), fontSize: element.size, color: color(element.color) }} data-element="choices" data-kind="slider" data-phase={shown.phase}>
+      {results ? (
+        <div style={{ position: "absolute", left: `calc(${at(Math.max(slider.min, slider.answer - slider.margin))})`, width: `calc(${at(Math.min(slider.max, slider.answer + slider.margin))} - ${at(Math.max(slider.min, slider.answer - slider.margin))})`, minWidth: 4, top: 0, height: lineTop, background: "rgba(47,158,91,0.35)", borderRadius: 6 }} data-answer={slider.answer} />
+      ) : null}
+      {dots.map((one, index) => (
+        <span key={index} style={{ position: "absolute", left: one.left - dot / 2, top: lineTop - dot * (one.row + 1.2), width: dot * 0.9, height: dot * 0.9, borderRadius: "50%", background: QUIZ_CHOICE_COLORS[1], border: "2px solid #ffffff" }} data-value={one.value} />
+      ))}
+      <div style={{ position: "absolute", left: 0, right: 0, top: lineTop, height: Math.max(6, element.size * 0.15), background: "rgba(255,255,255,0.85)", borderRadius: 99 }} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: lineTop + element.size * 0.5, display: "flex", justifyContent: "space-between", fontSize: "0.7em" }}>
+        <span>{label(slider.min)}</span>
+        <span>{label(slider.max)}</span>
+      </div>
+      {results ? (
+        <div style={{ position: "absolute", left: at(slider.answer), top: lineTop + element.size * 0.4, transform: "translateX(-50%)", fontWeight: 800, whiteSpace: "nowrap" }}>
+          ✓ {label(slider.answer)}
+          <div style={{ fontWeight: 600, fontSize: "0.6em", textAlign: "center" }} data-right={shown.right}>
+            {t("screens.quizSlide.right", { count: shown.right })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** A choice's letter, in a white disc of its colour: told apart without its colour. */
 function Letter({ letter, color }: { letter: string | undefined; color: string | undefined }) {
   return (
@@ -205,6 +306,7 @@ function Media({ element, place, shown, placeholders, plays }: { element: Extrac
     return <div style={{ ...place, border: "3px dashed rgba(255,255,255,0.45)", borderRadius: element.radius, opacity: 0.6 }} data-element="media" data-empty="" />;
   }
   const box: CSSProperties = { ...place, borderRadius: element.radius, overflow: "hidden" };
+  if (media.kind === "picture" && shown?.question.kind === "pin") return <PinPicture media={media} box={box} shown={shown} />;
   if (media.kind === "picture") return <img src={media.url} alt="" draggable={false} style={{ ...box, objectFit: media.fit, maxWidth: "none" }} data-element="media" data-kind="picture" />;
   if (media.kind === "video")
     return <video key={media.id} ref={(node) => void (sound.current = node)} src={media.url} muted={!plays} playsInline preload="auto" style={{ ...box, objectFit: media.fit, maxWidth: "none", background: "#000" }} data-element="media" data-kind="video" data-playing={playing || undefined} />;
@@ -217,6 +319,38 @@ function Media({ element, place, shown, placeholders, plays }: { element: Extrac
         <path d="M19 5a10 10 0 0 1 0 14" />
       </svg>
       <audio key={media.id} ref={(node) => void (sound.current = node)} src={media.url} preload="auto" />
+    </div>
+  );
+}
+
+/**
+ * A Pin answer's picture (issue #702), drawn whole so a spot on it is the
+ * same spot on every phone; with the results, the right places outlined and a
+ * dot where each phone put its pin.
+ */
+function PinPicture({ media, box, shown }: { media: QuizFileView; box: CSSProperties; shown: QuizShown }) {
+  const W = Number(box.width) || 0;
+  const H = Number(box.height) || 0;
+  const ratio = media.width && media.height ? media.width / media.height : W / Math.max(1, H);
+  const w = Math.min(W, H * ratio);
+  const h = w / ratio;
+  const results = shown.phase === "results";
+  const dot = Math.max(10, Math.min(w, h) / 30);
+  return (
+    <div style={{ ...box, overflow: "visible", borderRadius: 0 }} data-element="media" data-kind="picture" data-pin="">
+      <div style={{ position: "absolute", left: (W - w) / 2, top: (H - h) / 2, width: w, height: h, borderRadius: box.borderRadius, overflow: "hidden" }}>
+        <img src={media.url} alt="" draggable={false} style={{ width: "100%", height: "100%", maxWidth: "none", display: "block" }} />
+        {results
+          ? (shown.question.zones ?? []).map((zone, index) => (
+              <div key={`z${index}`} style={{ position: "absolute", left: `${zone.x * 100}%`, top: `${zone.y * 100}%`, width: `${zone.w * 100}%`, height: `${zone.h * 100}%`, border: "4px solid #2f9e5b", background: "rgba(47,158,91,0.25)", borderRadius: 8 }} data-zone={index} />
+            ))
+          : null}
+        {results
+          ? shown.pins.map((pin, index) => (
+              <span key={index} style={{ position: "absolute", left: `calc(${pin.x * 100}% - ${dot / 2}px)`, top: `calc(${pin.y * 100}% - ${dot / 2}px)`, width: dot, height: dot, borderRadius: "50%", background: QUIZ_CHOICE_COLORS[0], border: "2px solid #ffffff", boxShadow: "0 1px 3px rgba(0,0,0,0.5)" }} data-pin-dot="" />
+            ))
+          : null}
+      </div>
     </div>
   );
 }

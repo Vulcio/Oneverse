@@ -275,6 +275,14 @@ _Avoid_: presentation (in English UI and code; "présentation" in French), slide
 An owned set of questions (a person's, a team's or an organisation's), made in Oneverse Slides and shown in a deck by a **Quiz slide**, a question a step, then its results (`Quiz`, `DeckSlide.quiz`, issue #649). One with no right answers is a **poll** ("sondage" in French); "quiz" in French too.
 _Avoid_: survey, test, game
 
+**Puzzle**, **Slider**, **Pin answer** (question kinds):
+Questions answered by putting tiles in order, picking a number on a scale, or dropping a pin on a picture (`order`, `slider`, `pin`, issue #702). "Puzzle", "Curseur", "Épingle" in French.
+_Avoid_: ordering, range, hotspot
+
+**Slide** (of a quiz):
+A step of a quiz's story between its questions, a title and words, that asks nothing (`kind: "slide"`, issue #704); not a deck's slide.
+_Avoid_: interlude, story card
+
 **Run** (of a quiz):
 A quiz played with phones (`QuizRun`, issue #700): started from Play, joined with its six-letter **code** at the screen app's `/j`, its people **players** (`QuizParticipant`) who answer on their phones and score points. "Partie" in French.
 _Avoid_: session, game (in code), room

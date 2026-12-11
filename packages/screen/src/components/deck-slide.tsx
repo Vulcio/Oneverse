@@ -93,6 +93,8 @@ export function DeckSlideView({
       const side = Math.min(height, choices.w) * 0.94;
       return { id: join.id, box: { left: choices.x + (choices.w - side) / 2, top: top + (height - side) / 2, width: side, height: side } };
     }
+    // A Pin answer's picture takes the answers' place too: it's what's answered on.
+    if (quiz.question.kind === "pin" && media && choices && media.y < choices.y) return { id: media.id, box: { top: media.y, height: choices.y + choices.h - media.y, left: Math.min(media.x, choices.x), width: Math.max(media.x + media.w, choices.x + choices.w) - Math.min(media.x, choices.x) } };
     if (quiz.media || !media || !choices || media.y >= choices.y || media.x + media.w <= choices.x || media.x >= choices.x + choices.w) return null;
     return { id: choices.id, box: { top: media.y, height: choices.y + choices.h - media.y } };
   }, [quiz, slide.elements]);

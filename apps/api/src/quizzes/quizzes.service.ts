@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { emptyQuizDocument, quizDocumentProblem, quizFileIds, quizIsScored, quizWithoutMissingFiles, readQuizDocument, type CreateQuizRequest, type DeckQuizzes, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizSave, type QuizSummary, type QuizzesQuery, type UpdateQuizRequest } from "@oneverse/core";
+import { emptyQuizDocument, quizAsks, quizDocumentProblem, quizFileIds, quizIsScored, quizWithoutMissingFiles, readQuizDocument, type CreateQuizRequest, type DeckQuizzes, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizSave, type QuizSummary, type QuizzesQuery, type UpdateQuizRequest } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -233,7 +233,7 @@ function summary(quiz: Omit<QuizRow, "files">, canEdit: boolean): QuizSummary {
     id: quiz.id,
     name: quiz.name,
     ...owner(quiz),
-    questions: document.questions.length,
+    questions: document.questions.filter(quizAsks).length,
     firstPrompt: document.questions[0]?.prompt || null,
     scored: quizIsScored(document),
     canEdit,

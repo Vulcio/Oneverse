@@ -6,8 +6,11 @@ import {
   QUIZ_RUN_CODE_ALPHABET,
   QUIZ_RUN_CODE_LENGTH,
   QUIZ_RUN_LIMITS,
-  quizAnswerIsCorrect,
+  quizAnswerCheck,
   quizAnswerPoints,
+  quizAsks,
+  quizQuestionNumber,
+  quizQuestionIsScored,
   quizQuestionForPhones,
   readDeckDocument,
   readQuizDocument,
@@ -195,15 +198,16 @@ export class QuizRunsService {
     }
     const question = readQuizDocument(run.quiz.document).questions.find((one) => one.id === data.questionId);
     if (!question) throw new ConflictException({ code: "QUIZ_ANSWER_CLOSED", message: "This question isn't open for answers" });
+    if (question.kind === "slide") throw new ConflictException({ code: "QUIZ_ANSWER_CLOSED", message: "A slide takes no answers" });
     const choiceIds = [...new Set(data.choiceIds ?? [])];
-    const problem = answerProblem(question, choiceIds, data.text);
+    const problem = answerProblem(question, choiceIds, data);
     if (problem) throw new BadRequestException([problem]);
     const ms = Math.max(0, now - (run.openedAt?.getTime() ?? now));
-    const correct = question.kind === "text" ? null : quizAnswerIsCorrect(question, choiceIds);
-    const points = quizAnswerPoints(question, correct === true, ms);
+    const { correct, closeness } = question.kind === "text" ? { correct: null, closeness: 1 } : quizAnswerCheck(question, { choiceIds, value: data.value, pin: data.pin });
+    const points = quizAnswerPoints(question, correct === true, ms, closeness);
     try {
       await this.prisma.client.$transaction([
-        this.prisma.client.quizAnswer.create({ data: { runId, participantId: participant.id, questionId: question.id, choiceIds, text: question.kind === "text" ? (data.text ?? null) : null, correct, points, ms } }),
+        this.prisma.client.quizAnswer.create({ data: { runId, participantId: participant.id, questionId: question.id, choiceIds, text: question.kind === "text" ? (data.text ?? null) : null, value: question.kind === "slider" ? (data.value ?? null) : null, pinX: question.kind === "pin" ? (data.pin?.x ?? null) : null, pinY: question.kind === "pin" ? (data.pin?.y ?? null) : null, correct, points, ms } }),
         this.prisma.client.quizParticipant.update({ where: { id: participant.id }, data: { score: { increment: points } } }),
       ]);
     } catch (err) {
@@ -227,12 +231,16 @@ export class QuizRunsService {
     const shown = phase === "results" || phase === "ended";
     const [participants, answers, mine, best] = await Promise.all([
       this.prisma.client.quizParticipant.count({ where: { runId: run.id } }),
-      question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true } }) : Promise.resolve([]),
-      !looker.host && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: looker.participant.id, questionId: question.id } }, select: { choiceIds: true, text: true, correct: true, points: true } }) : Promise.resolve(null),
+      question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
+      !looker.host && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: looker.participant.id, questionId: question.id } }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
       shown || (looker.host && phase !== "asking") ? this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }], take: STANDINGS }) : Promise.resolve(null),
     ]);
-    const counts = question && (looker.host || shown) ? question.choices.map((choice) => answers.filter((answer) => answer.choiceIds.includes(choice.id)).length) : null;
-    const words = question?.kind === "text" && (looker.host || shown) ? answers.flatMap((answer) => (answer.text ? [answer.text] : [])) : null;
+    const sees = looker.host || shown;
+    const counts = question && sees && question.kind !== "order" ? question.choices.map((choice) => answers.filter((answer) => answer.choiceIds.includes(choice.id)).length) : null;
+    const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : [])) : null;
+    const values = question?.kind === "slider" && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
+    const pins = question?.kind === "pin" && sees ? answers.flatMap((answer) => (answer.pinX !== null && answer.pinY !== null ? [{ x: answer.pinX, y: answer.pinY }] : [])) : null;
+    const right = question && sees && quizQuestionIsScored(question) ? answers.filter((answer) => answer.correct).length : null;
     return {
       id: run.id,
       quizId: run.quizId,
@@ -243,6 +251,8 @@ export class QuizRunsService {
       question: question ? (looker.host || shown ? question : quizQuestionForPhones(question)) : null,
       index: index >= 0 ? index : null,
       total: document.questions.length,
+      number: question && quizAsks(question) ? quizQuestionNumber(document, index).number : null,
+      of: document.questions.filter(quizAsks).length,
       openedAt: run.openedAt?.getTime() ?? null,
       closesAt: run.closesAt?.getTime() ?? null,
       now: Date.now(),
@@ -250,6 +260,9 @@ export class QuizRunsService {
       answered: answers.length,
       counts,
       words,
+      values,
+      pins,
+      right,
       files: presentQuizFiles(run.quiz.files),
       host: looker.host,
       you: looker.host
@@ -259,7 +272,7 @@ export class QuizRunsService {
             name: looker.participant.name,
             // A question's points count once its results are shown: until then, not even its own phone knows.
             score: shown || !mine ? looker.participant.score : looker.participant.score - mine.points,
-            answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
+            answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, value: mine.value, pin: mine.pinX !== null && mine.pinY !== null ? { x: mine.pinX, y: mine.pinY } : null, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
           },
       standings: best ? best.map((one) => ({ name: one.name, score: one.score, ...(!looker.host && one.id === looker.participant.id ? { you: true as const } : {}) })) : null,
     };
@@ -338,9 +351,16 @@ function joinUrl(code: string): string {
 }
 
 /** What's wrong with an answer to a question, worded as a request's message; null when it's a fine one. */
-function answerProblem(question: QuizQuestion, choiceIds: string[], text: string | undefined): string | null {
-  if (question.kind === "text") return text ? null : "text is required";
+function answerProblem(question: QuizQuestion, choiceIds: string[], data: Pick<QuizAnswerRequest, "text" | "value" | "pin">): string | null {
+  if (question.kind === "text") return data.text ? null : "text is required";
+  if (question.kind === "slider") {
+    const slider = question.slider!;
+    if (typeof data.value !== "number") return "value is required";
+    return data.value >= slider.min && data.value <= slider.max ? null : `value must be between ${slider.min} and ${slider.max}`;
+  }
+  if (question.kind === "pin") return data.pin ? null : "pin is required";
   if (choiceIds.some((id) => !question.choices.some((choice) => choice.id === id))) return "choiceIds must be the question's choices";
+  if (question.kind === "order") return choiceIds.length === question.choices.length && new Set(choiceIds).size === choiceIds.length ? null : "choiceIds must hold every tile, in the order put";
   if (question.kind === "multiple") return choiceIds.length > 0 ? null : "choiceIds must hold at least one choice";
   return choiceIds.length === 1 ? null : "choiceIds must hold one choice";
 }

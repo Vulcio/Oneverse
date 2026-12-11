@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerIsCorrect, quizAnswerPoints, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
+import { changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerCheck, quizAnswerIsCorrect, quizAnswerPoints, quizAsks, quizQuestionNumber, quizSampleAnswers, quizShuffled, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
 
 // Quizzes and polls (issue #649): their own document, shown in decks by Quiz slides.
 const question = (prompt: string, kind: "single" | "multiple" | "truefalse" | "text" = "single") => ({ ...newQuizQuestion(kind), prompt });
@@ -151,5 +151,83 @@ describe("quiz runs", () => {
     const kept = quizWithoutMissingFiles(doc, new Set(["f1"]));
     expect(kept.questions.map((one) => one.media?.file ?? null)).toEqual(["f1", null, null]);
     expect("media" in kept.questions[1]!).toBe(false);
+  });
+
+  // Story slides among the questions (issue #704).
+  it("shows a slide as one step, never counted as a question nor scored", () => {
+    const slide = { ...newQuizQuestion("slide"), prompt: "Round two" };
+    const doc = quiz([question("One"), slide, question("Two")]);
+    expect(quizSteps(doc)).toBe(1 + 2 + 1 + 2);
+    expect([0, 1, 2, 3, 4, 5].map((step) => quizStep(doc, step) && [quizStep(doc, step)!.index, quizStep(doc, step)!.phase])).toEqual([
+      null,
+      [0, "asking"],
+      [0, "results"],
+      [1, "asking"],
+      [2, "asking"],
+      [2, "results"],
+    ].map((one, step) => (step === 0 ? quizStep(doc, 0) && [quizStep(doc, 0)!.index, quizStep(doc, 0)!.phase] : one)));
+    expect(quizStepOf(doc, 1, "results")).toBe(3);
+    expect(quizAsks(slide)).toBe(false);
+    expect([0, 1, 2].map((index) => quizQuestionNumber(doc, index))).toEqual([
+      { number: 1, of: 2 },
+      { number: 1, of: 2 },
+      { number: 2, of: 2 },
+    ]);
+    expect(quizIsScored({ questions: [slide] })).toBe(false);
+    expect(quizDocumentProblem({ questions: [slide] })).toBeNull();
+    expect(quizDocumentProblem({ questions: [{ ...slide, choices: question("x").choices }] })).not.toBeNull();
+  });
+
+  // Puzzle, Slider and Pin answers (issue #702).
+  it("makes the new kinds ready to fill and checks them", () => {
+    const order = newQuizQuestion("order");
+    expect(order.choices.length).toBe(4);
+    expect(order.choices.some((choice) => choice.correct)).toBe(false);
+    expect(quizIsScored({ questions: [order] })).toBe(true);
+    expect(quizDocumentProblem({ questions: [{ ...order, choices: order.choices.slice(0, 1) }] })).not.toBeNull();
+    const slider = newQuizQuestion("slider");
+    expect(slider.slider).toMatchObject({ min: 0, max: 100, answer: 50 });
+    expect(quizDocumentProblem({ questions: [slider] })).toBeNull();
+    expect(quizDocumentProblem({ questions: [{ ...slider, slider: undefined }] })).not.toBeNull();
+    const pin = newQuizQuestion("pin");
+    expect(pin.zones).toHaveLength(1);
+    expect(quizDocumentProblem({ questions: [pin] })).toBeNull();
+    expect(changeQuizQuestionKind({ ...question("Order these"), choices: question("x").choices.map((choice, index) => ({ ...choice, text: `t${index}`, ...(index === 0 && { correct: true as const }) })) }, "order").choices.every((choice) => !choice.correct)).toBe(true);
+    expect(changeQuizQuestionKind(slider, "single")).not.toHaveProperty("slider");
+  });
+
+  it("scores a Puzzle in order, a Slider by how close, a Pin inside a zone", () => {
+    const order = { ...newQuizQuestion("order"), id: "qst_order" };
+    const ids = order.choices.map((choice) => choice.id);
+    expect(quizAnswerCheck(order, { choiceIds: ids })).toEqual({ correct: true, closeness: 1 });
+    expect(quizAnswerCheck(order, { choiceIds: [ids[1]!, ids[0]!, ...ids.slice(2)] }).correct).toBe(false);
+    const slider = { ...newQuizQuestion("slider"), slider: { min: 0, max: 100, step: 1, answer: 40, margin: 10 } };
+    expect(quizAnswerCheck(slider, { choiceIds: [], value: 40 })).toEqual({ correct: true, closeness: 1 });
+    expect(quizAnswerCheck(slider, { choiceIds: [], value: 50 })).toEqual({ correct: true, closeness: 0.5 });
+    expect(quizAnswerCheck(slider, { choiceIds: [], value: 51 }).correct).toBe(false);
+    expect(quizAnswerPoints({ seconds: 20, points: "standard" }, true, 0, 0.5)).toBe(500);
+    const pin = { ...newQuizQuestion("pin"), zones: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }] };
+    expect(quizAnswerCheck(pin, { choiceIds: [], pin: { x: 0.2, y: 0.25 } }).correct).toBe(true);
+    expect(quizAnswerCheck(pin, { choiceIds: [], pin: { x: 0.5, y: 0.5 } }).correct).toBe(false);
+  });
+
+  it("never shows phones a Puzzle in its order, a Slider's answer or a Pin's zones", () => {
+    const order = { ...newQuizQuestion("order"), id: "qst_shuffle" };
+    const shown = quizQuestionForPhones(order);
+    expect(shown.choices.map((choice) => choice.id)).not.toEqual(order.choices.map((choice) => choice.id));
+    expect([...shown.choices.map((choice) => choice.id)].sort()).toEqual([...order.choices.map((choice) => choice.id)].sort());
+    expect(quizQuestionForPhones(order).choices).toEqual(shown.choices);
+    expect(quizShuffled([1, 2], "any")).toEqual([2, 1]);
+    const slider = { ...newQuizQuestion("slider"), slider: { min: 0, max: 100, step: 1, answer: 40, margin: 10, unit: "km" } };
+    expect(quizQuestionForPhones(slider).slider).toEqual({ min: 0, max: 100, step: 1, unit: "km", answer: 0, margin: 0 });
+    expect(quizQuestionForPhones(newQuizQuestion("pin"))).not.toHaveProperty("zones");
+  });
+
+  it("makes believable sample answers for the editor's preview", () => {
+    const slider = { ...newQuizQuestion("slider"), id: "qst_s" };
+    const sample = quizSampleAnswers(slider);
+    expect(sample.values.length).toBeGreaterThan(0);
+    expect(sample.values.every((value) => value >= 0 && value <= 100)).toBe(true);
+    expect(quizSampleAnswers({ ...newQuizQuestion("pin"), id: "qst_p" }).pins.length).toBeGreaterThan(0);
   });
 });

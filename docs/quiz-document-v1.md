@@ -29,6 +29,17 @@ or an organisation's) and kept in its history (`QuizRevision`, the last 100 save
 - A question's `kind` is `single` (one answer), `multiple` (several), `truefalse` (two answers) or `text` (answered
   in words, no choices). `choices` are 2 to 6, each with a `qch_` id, its `text` and `correct: true` when it's right;
   a question with one answer has one right at most. None right anywhere: it's a poll (`quizIsScored()`).
+- Issue #702 adds three kinds. `order` (a Puzzle): its `choices` are its tiles, 2 to 6, in their right order, none
+  marked `correct`; phones get them shuffled (`quizShuffled()`, seeded by the question's id, never in order) and
+  answer with every `choiceIds` in the order put. `slider`: no choices, `slider: { "min", "max", "step", "unit"?,
+  "answer", "margin" }`, answered with `value`; right within `margin`, scored by closeness (full points on the
+  answer, half at the margin's edge). `pin`: no choices, its `media` a picture and `zones: [{ "x", "y", "w", "h" }]`
+  (1 to 6, fractions of the picture), answered with `pin: { "x", "y" }` (fractions too); right inside a zone.
+  `quizAnswerCheck()` says whether an answer is right and how close.
+- A `slide` (issue #704) is a step of the story between the questions: its `prompt` is its title, `text` the words
+  under it (600 characters at most), an optional `media`; no choices, `points: "none"`. It's one step on the Quiz
+  slide (no results), takes no answers, and isn't counted among the questions (`quizAsks()`,
+  `quizQuestionNumber()`).
 - `seconds` (5 to 300) is how long it may be answered, left out for no limit; `points` is `none`, `standard` or
   `double`; `anonymous` keeps no names with its answers.
 - A question may show one of the quiz's files (issue #700): `media: { "file": "<QuizFile id>", "kind": "picture" |
@@ -57,7 +68,7 @@ reads the run again with its own rights.
   the results whether it was right, its points and the best scores (`standings`, its own place marked `you`). The
   presenter sees the answers counted as they come.
 - Answers (`QuizAnswer`) are taken once per question, while it's asked, until `closesAt` plus
-  `QUIZ_ANSWER_GRACE_MS`. Right means exactly the right choices (`quizAnswerIsCorrect()`); points are
-  `quizAnswerPoints()`: 1,000 at once down to 500 at the end of the time (30 s with none), twice for `double`.
+  `QUIZ_ANSWER_GRACE_MS`. Right means exactly the right choices (`quizAnswerIsCorrect()`), the tiles in order, a value within the margin or a pin in a zone (`quizAnswerCheck()`, stored as `QuizAnswer.value`, `pinX`, `pinY`); points are
+  `quizAnswerPoints()`: 1,000 at once down to 500 at the end of the time (30 s with none), twice for `double`; a Slider's are multiplied by its closeness. A run's view numbers its questions without the slides (`number`, `of`) and, to the presenter and with the results, gives a Slider's `values`, a Pin's `pins` and how many were `right`.
 - At most `QUIZ_RUN_LIMITS.participants` (500) people in a run. Runs, their players and answers are kept until the
   quiz is deleted.

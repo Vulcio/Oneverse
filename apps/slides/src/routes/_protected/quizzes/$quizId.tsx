@@ -1,7 +1,7 @@
-import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizStep, quizStepOf, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
+import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizQuestionIsScored, quizStep, quizStepOf, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Film, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Film, GalleryHorizontal, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -193,6 +193,7 @@ function QuizEditor() {
                   <QuestionCard
                     question={question}
                     index={index}
+                    number={doc.questions.slice(0, index + 1).filter(quizAsks).length}
                     count={doc.questions.length}
                     editable={editable}
                     focused={index === shownIndex}
@@ -212,26 +213,33 @@ function QuizEditor() {
               ))}
             </ol>
             {editable ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" className="self-start" data-testid="quiz-add" />}>
-                  <Plus />
-                  {t("slidesApp.quizzes.add")}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {QUIZ_QUESTION_KINDS.map((kind) => (
-                    <DropdownMenuItem key={kind} onClick={() => add(kind)} data-testid={`quiz-add-${kind}`}>
-                      {t(`slidesApp.quizzes.kinds.${kind}`)}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <div className="flex flex-wrap gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button variant="outline" data-testid="quiz-add" />}>
+                    <Plus />
+                    {t("slidesApp.quizzes.add")}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {QUESTION_KINDS.map((kind) => (
+                      <DropdownMenuItem key={kind} onClick={() => add(kind)} data-testid={`quiz-add-${kind}`}>
+                        {t(`slidesApp.quizzes.kinds.${kind}`)}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {/* A slide between the questions, to tell the quiz's story (issue #704). */}
+                <Button variant="outline" onClick={() => add("slide")} data-testid="quiz-add-slide">
+                  <GalleryHorizontal />
+                  {t("slidesApp.quizzes.addSlide")}
+                </Button>
+              </div>
             ) : null}
           </div>
           {/* Its Quiz slide, at the question being edited: asked, or with its results (samples until people answer). */}
           <aside className="flex shrink-0 flex-col gap-2 border-l bg-muted/30 p-4 lg:w-[26rem] max-lg:border-b max-lg:border-l-0" data-testid="quiz-preview">
             <div className="flex items-center gap-2">
               <h2 className="flex-1 text-sm font-medium">{t("slidesApp.quizzes.preview")}</h2>
-              {per === 2 ? (
+              {per === 2 && doc.questions[shownIndex] && quizAsks(doc.questions[shownIndex]) ? (
                 <div className="flex rounded-md border p-0.5 text-xs" role="group">
                   {(["asking", "results"] as const).map((one) => (
                     <button key={one} type="button" className={cn("rounded px-2 py-1", phase === one && "bg-background font-medium shadow-sm")} aria-pressed={phase === one} onClick={() => setPhase(one)} data-testid={`quiz-preview-${one}`}>
@@ -250,9 +258,13 @@ function QuizEditor() {
   );
 }
 
+/** The kinds a question can be (a slide is added on its own). */
+const QUESTION_KINDS = QUIZ_QUESTION_KINDS.filter((kind) => kind !== "slide");
+
 function QuestionCard({
   question,
   index,
+  number,
   count,
   editable,
   focused,
@@ -267,6 +279,8 @@ function QuestionCard({
 }: {
   question: QuizQuestion;
   index: number;
+  /** Its number among the questions (slides not counted). */
+  number: number;
   count: number;
   editable: boolean;
   focused: boolean;
@@ -290,18 +304,27 @@ function QuestionCard({
         return takesOne && right ? { id: choice.id, text: choice.text } : choice;
       }),
     }));
-  const scored = question.choices.some((choice) => choice.correct);
+  const scored = quizQuestionIsScored(question);
+  const isSlide = question.kind === "slide";
+  const chooses = question.kind === "single" || question.kind === "multiple" || question.kind === "truefalse";
   return (
     <section className={cn("flex flex-col gap-3 rounded-xl border bg-background p-4", focused && "border-primary ring-1 ring-primary")} onFocusCapture={onFocus} onPointerDown={onFocus} data-testid="quiz-question" data-kind={question.kind}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-full bg-muted text-sm font-semibold tabular-nums">{index + 1}</span>
-        <NativeSelect value={question.kind} disabled={!editable} onChange={(event) => onChange((current) => changeQuizQuestionKind(current, event.target.value as QuizQuestionKind, words))} aria-label={t("slidesApp.quizzes.kindLabel")} className="h-8 w-auto" data-testid="question-kind">
-          {QUIZ_QUESTION_KINDS.map((kind) => (
+        {isSlide ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold" data-testid="question-slide-badge">
+            <GalleryHorizontal className="size-3.5" />
+            {t("slidesApp.quizzes.slideBadge")}
+          </span>
+        ) : (
+          <span className="flex size-7 items-center justify-center rounded-full bg-muted text-sm font-semibold tabular-nums">{number}</span>
+        )}
+        {isSlide ? null : <NativeSelect value={question.kind} disabled={!editable} onChange={(event) => onChange((current) => changeQuizQuestionKind(current, event.target.value as QuizQuestionKind, words))} aria-label={t("slidesApp.quizzes.kindLabel")} className="h-8 w-auto" data-testid="question-kind">
+          {QUESTION_KINDS.map((kind) => (
             <option key={kind} value={kind}>
               {t(`slidesApp.quizzes.kinds.${kind}`)}
             </option>
           ))}
-        </NativeSelect>
+        </NativeSelect>}
         <span className="flex-1" />
         {editable ? (
           <>
@@ -317,9 +340,18 @@ function QuestionCard({
           </>
         ) : null}
       </div>
-      <Textarea value={question.prompt} disabled={!editable} onChange={(event) => onChange((current) => ({ ...current, prompt: event.target.value.slice(0, QUIZ_LIMITS.prompt) }))} placeholder={t("slidesApp.quizzes.promptPlaceholder")} aria-label={t("slidesApp.quizzes.prompt")} rows={2} className="resize-none text-base" data-testid="question-prompt" />
-      <QuestionMedia question={question} editable={editable} quizId={quizId} files={files} onFile={onFile} onChange={onChange} />
-      {question.kind !== "text" ? (
+      <Textarea value={question.prompt} disabled={!editable} onChange={(event) => onChange((current) => ({ ...current, prompt: event.target.value.slice(0, QUIZ_LIMITS.prompt) }))} placeholder={t(isSlide ? "slidesApp.quizzes.slideTitlePlaceholder" : "slidesApp.quizzes.promptPlaceholder")} aria-label={t(isSlide ? "slidesApp.quizzes.slideTitle" : "slidesApp.quizzes.prompt")} rows={isSlide ? 1 : 2} className="resize-none text-base" data-testid="question-prompt" />
+      {isSlide ? (
+        <>
+          <Textarea value={question.text ?? ""} disabled={!editable} onChange={(event) => onChange((current) => (event.target.value ? { ...current, text: event.target.value.slice(0, QUIZ_LIMITS.text) } : (({ text: _gone, ...rest }) => rest)(current)))} placeholder={t("slidesApp.quizzes.slideText")} aria-label={t("slidesApp.quizzes.slideText")} rows={3} className="resize-none" data-testid="slide-text" />
+          <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.slideHint")}</p>
+        </>
+      ) : null}
+      <QuestionMedia question={question} editable={editable} quizId={quizId} files={files} onFile={onFile} onChange={onChange} kinds={question.kind === "pin" ? ["picture"] : undefined} />
+      {question.kind === "pin" ? <PinZones question={question} editable={editable} files={files} onChange={onChange} /> : null}
+      {question.kind === "slider" && question.slider ? <SliderFields slider={question.slider} editable={editable} onChange={(slider) => onChange((current) => ({ ...current, slider }))} /> : null}
+      {question.kind === "order" ? <OrderTiles question={question} editable={editable} onChange={onChange} /> : null}
+      {chooses ? (
         <ul className="grid gap-2 sm:grid-cols-2">
           {question.choices.map((choice, at) => (
             <li key={choice.id} className="flex items-center gap-2 rounded-lg p-1.5 pl-2" style={{ background: `${QUIZ_CHOICE_COLORS[at % QUIZ_CHOICE_COLORS.length]}22` }} data-testid="question-choice">
@@ -347,8 +379,8 @@ function QuestionCard({
           ) : null}
         </ul>
       ) : null}
-      {question.kind !== "text" && !scored ? <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.pollHint")}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {chooses && !scored ? <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.pollHint")}</p> : null}
+      {isSlide ? null : <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <label className="flex items-center gap-2">
           {t("slidesApp.quizzes.time")}
           <NativeSelect value={question.seconds ?? ""} disabled={!editable} onChange={(event) => onChange((current) => (event.target.value ? { ...current, seconds: Number(event.target.value) } : (({ seconds: _gone, ...rest }) => rest)(current)))} className="h-8 w-auto" data-testid="question-time">
@@ -378,7 +410,7 @@ function QuestionCard({
           <input type="checkbox" className="size-4 accent-primary" checked={!!question.anonymous} disabled={!editable} onChange={(event) => onChange((current) => (event.target.checked ? { ...current, anonymous: true } : (({ anonymous: _gone, ...rest }) => rest)(current)))} data-testid="question-anonymous" />
           {t("slidesApp.quizzes.anonymous")}
         </label>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -390,7 +422,7 @@ const MEDIA_ACCEPT: Record<QuizMediaKind, string> = {
 };
 
 /** A question's picture, sound or video (issue #700): added, seen, replaced or taken off. Its file stays with the quiz. */
-function QuestionMedia({ question, editable, quizId, files, onFile, onChange }: { question: QuizQuestion; editable: boolean; quizId: string; files: QuizFileView[]; onFile: (file: QuizFileView) => void; onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void }) {
+function QuestionMedia({ question, editable, quizId, files, onFile, onChange, kinds }: { question: QuizQuestion; editable: boolean; quizId: string; files: QuizFileView[]; onFile: (file: QuizFileView) => void; onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void; /** The kinds it may be (a Pin answer: a picture). */ kinds?: QuizMediaKind[] }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<QuizMediaKind>("picture");
@@ -426,7 +458,9 @@ function QuestionMedia({ question, editable, quizId, files, onFile, onChange }: 
             ["audio", Music, "slidesApp.quizzes.addAudio"],
             ["video", Film, "slidesApp.quizzes.addVideo"],
           ] as const
-        ).map(([one, Icon, label]) => (
+        )
+          .filter(([one]) => !kinds || kinds.includes(one))
+          .map(([one, Icon, label]) => (
           <Button key={one} variant="outline" size="sm" disabled={busy} onClick={() => pick(one)} data-testid={`question-media-add-${one}`}>
             <Icon />
             {t(label)}
@@ -462,6 +496,154 @@ function QuestionMedia({ question, editable, quizId, files, onFile, onChange }: 
         </>
       ) : null}
       {picker}
+    </div>
+  );
+}
+
+/** A Puzzle's tiles (issue #702), in their right order: moved up and down, added and removed. */
+function OrderTiles({ question, editable, onChange }: { question: QuizQuestion; editable: boolean; onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void }) {
+  const { t } = useTranslation();
+  const moveTile = (at: number, by: -1 | 1) =>
+    onChange((current) => {
+      const choices = [...current.choices];
+      const [one] = choices.splice(at, 1);
+      choices.splice(at + by, 0, one!);
+      return { ...current, choices };
+    });
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.orderHint")}</p>
+      <ol className="flex flex-col gap-2">
+        {question.choices.map((choice, at) => (
+          <li key={choice.id} className="flex items-center gap-2 rounded-lg p-1.5 pl-2" style={{ background: `${QUIZ_CHOICE_COLORS[at % QUIZ_CHOICE_COLORS.length]}22` }} data-testid="question-tile">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background tabular-nums">{at + 1}</span>
+            <Input value={choice.text} disabled={!editable} onChange={(event) => onChange((current) => ({ ...current, choices: current.choices.map((one) => (one.id === choice.id ? { ...one, text: event.target.value.slice(0, QUIZ_LIMITS.choice) } : one)) }))} aria-label={t("slidesApp.quizzes.tile", { number: at + 1 })} className="h-8 flex-1 bg-background" data-testid="tile-text" />
+            {editable ? (
+              <>
+                <Button variant="ghost" size="icon" className="size-8 shrink-0" disabled={at === 0} onClick={() => moveTile(at, -1)} aria-label={t("slidesApp.quizzes.tileUp")} title={t("slidesApp.quizzes.tileUp")} data-testid="tile-up">
+                  <ArrowUp />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-8 shrink-0" disabled={at === question.choices.length - 1} onClick={() => moveTile(at, 1)} aria-label={t("slidesApp.quizzes.tileDown")} title={t("slidesApp.quizzes.tileDown")} data-testid="tile-down">
+                  <ArrowDown />
+                </Button>
+                {question.choices.length > 2 ? (
+                  <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={() => onChange((current) => ({ ...current, choices: current.choices.filter((one) => one.id !== choice.id) }))} aria-label={t("slidesApp.quizzes.removeTile")} title={t("slidesApp.quizzes.removeTile")} data-testid="tile-remove">
+                    <X />
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      {editable && question.choices.length < QUIZ_LIMITS.choices ? (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => onChange((current) => ({ ...current, choices: [...current.choices, { id: generateId(ID_PREFIXES.quizChoice), text: "" }] }))} data-testid="tile-add">
+          <Plus />
+          {t("slidesApp.quizzes.addTile")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+type Slider = NonNullable<QuizQuestion["slider"]>;
+
+/** A Slider's scale and answer (issue #702): numbers kept as typed until they make a scale. */
+function SliderFields({ slider, editable, onChange }: { slider: Slider; editable: boolean; onChange: (slider: Slider) => void }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const field = (key: "min" | "max" | "step" | "answer" | "margin", label: string) => (
+    <label className="flex flex-col gap-1 text-xs">
+      <span className="font-medium">{t(label)}</span>
+      <Input
+        type="number"
+        inputMode="decimal"
+        value={draft[key] ?? String(slider[key])}
+        disabled={!editable}
+        onChange={(event) => {
+          const text = event.target.value;
+          setDraft((all) => ({ ...all, [key]: text }));
+          const value = Number(text);
+          if (text === "" || !Number.isFinite(value)) return;
+          const next = { ...slider, [key]: value };
+          // Saved once it makes a scale: from below to above, its answer on it.
+          if (next.max > next.min && next.answer >= next.min && next.answer <= next.max && next.step > 0 && next.margin >= 0) onChange(next);
+        }}
+        onBlur={() => setDraft((all) => (({ [key]: _gone, ...rest }) => rest)(all))}
+        className="h-8 w-24"
+        data-testid={`slider-${key}`}
+      />
+    </label>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-3">
+        {field("min", "slidesApp.quizzes.sliderMin")}
+        {field("max", "slidesApp.quizzes.sliderMax")}
+        {field("step", "slidesApp.quizzes.sliderStep")}
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="font-medium">{t("slidesApp.quizzes.sliderUnit")}</span>
+          <Input value={slider.unit ?? ""} disabled={!editable} maxLength={20} onChange={(event) => onChange(event.target.value ? { ...slider, unit: event.target.value } : (({ unit: _gone, ...rest }) => rest)(slider))} className="h-8 w-24" data-testid="slider-unit" />
+        </label>
+        {field("answer", "slidesApp.quizzes.sliderAnswer")}
+        {field("margin", "slidesApp.quizzes.sliderMargin")}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.sliderHint")}</p>
+    </div>
+  );
+}
+
+/** A Pin answer's right places (issue #702): dragged across its picture as boxes, each removed with its cross. */
+function PinZones({ question, editable, files, onChange }: { question: QuizQuestion; editable: boolean; files: QuizFileView[]; onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void }) {
+  const { t } = useTranslation();
+  const file = question.media?.kind === "picture" ? files.find((one) => one.id === question.media!.file) : undefined;
+  const box = useRef<HTMLDivElement>(null);
+  const [drawing, setDrawing] = useState<{ x: number; y: number; to: { x: number; y: number } } | null>(null);
+  if (!file) return <p className="text-xs text-muted-foreground" data-testid="pin-needs-picture">{t("slidesApp.quizzes.pinNeedsPicture")}</p>;
+  const zones = question.zones ?? [];
+  const at = (event: React.PointerEvent) => {
+    const rect = box.current!.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)) };
+  };
+  const zoneOf = (one: NonNullable<typeof drawing>): QuizZone => {
+    const x = Math.min(one.x, one.to.x);
+    const y = Math.min(one.y, one.to.y);
+    return { x, y, w: Math.max(0.02, Math.abs(one.to.x - one.x)), h: Math.max(0.02, Math.abs(one.to.y - one.y)) };
+  };
+  const shown = drawing ? [...zones, zoneOf(drawing)] : zones;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.pinHint")}</p>
+      <div
+        ref={box}
+        className={cn("relative w-full max-w-md touch-none select-none overflow-hidden rounded-lg bg-black", editable && "cursor-crosshair")}
+        style={{ aspectRatio: file.width && file.height ? `${file.width} / ${file.height}` : "16 / 9" }}
+        onPointerDown={(event) => {
+          if (!editable || zones.length >= QUIZ_LIMITS.zones || (event.target as HTMLElement).closest("button")) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          const point = at(event);
+          setDrawing({ ...point, to: point });
+        }}
+        onPointerMove={(event) => drawing && setDrawing({ ...drawing, to: at(event) })}
+        onPointerUp={() => {
+          if (!drawing) return;
+          const zone = zoneOf(drawing);
+          setDrawing(null);
+          onChange((current) => ({ ...current, zones: [...(current.zones ?? []), { x: Math.min(zone.x, 1 - zone.w), y: Math.min(zone.y, 1 - zone.h), w: zone.w, h: zone.h }] }));
+        }}
+        data-testid="pin-zones"
+      >
+        <img src={file.url} alt="" draggable={false} className="pointer-events-none size-full object-fill" />
+        {shown.map((zone, index) => (
+          <div key={index} className="absolute rounded border-2 border-emerald-400 bg-emerald-400/25" style={{ left: `${zone.x * 100}%`, top: `${zone.y * 100}%`, width: `${zone.w * 100}%`, height: `${zone.h * 100}%` }} data-testid="pin-zone">
+            {editable && index < zones.length ? (
+              <button type="button" className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-background text-foreground shadow" onClick={() => onChange((current) => ({ ...current, zones: (current.zones ?? []).filter((_, at) => at !== index) }))} aria-label={t("slidesApp.quizzes.removeZone")} title={t("slidesApp.quizzes.removeZone")} data-testid="pin-zone-remove">
+                <X className="size-3" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
