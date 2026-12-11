@@ -1,7 +1,7 @@
 // Quizzes and polls in Oneverse Slides (issue #649): made from the Quizzes rail item, a question at a time -
 // its kind, words, answers and the right one, its time - saved as it changes, beside a preview of its Quiz
 // slide asked and with its results. Put in a deck from the toolbar, a Quiz slide shows the quiz's questions
-// in the editor and in Play, a step a question, then its results. No page errors.
+// in the editor and in Play: a step to join, a step a question, then its results. No page errors.
 import { chromium } from "playwright";
 import { ONEVERSE, SLIDES, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -121,7 +121,7 @@ try {
     await page.getByTestId("deck-stage").locator('[data-element="question"]', { hasText: "Jonah was swallowed" }).waitFor();
     await until(async () => {
       const slides = (await api(maker, "GET", `/decks/${deck.id}`)).document.slides;
-      return slides.length === 2 && slides[1].quiz?.quizId === quizId && slides[1].elements.map((element) => element.kind).join() === "question,countdown,join,choices";
+      return slides.length === 2 && slides[1].quiz?.quizId === quizId && slides[1].elements.map((element) => element.kind).join() === "question,countdown,join,media,choices";
     }, "the deck saved with its Quiz slide");
   });
 
@@ -133,19 +133,22 @@ try {
     await until(async () => (await api(maker, "GET", `/decks/${deck.id}`)).document.slides[1].elements[0].size === 80, "the question's size saved");
   });
 
-  await step("Play: a step a question, then its results", async () => {
+  await step("Play: a step to join with the run's code, then a step a question, then its results", async () => {
     await page.getByTestId("deck-play").click();
     await page.getByTestId("deck-player").waitFor();
     const stage = page.getByTestId("deck-player-stage");
     const shows = (text) => stage.locator('[data-element="question"]', { hasText: text }).waitFor();
     if ((await stage.getAttribute("data-slide-id")) !== (await api(maker, "GET", `/decks/${deck.id}`)).document.slides[1].id) throw new Error("starts on the Quiz slide");
+    await shows(quizName);
+    await stage.locator('[data-element="join"][data-code]').waitFor();
+    if (await stage.locator('[data-element="choices"]').count()) throw new Error("the choices show while people join");
+    await page.keyboard.press("ArrowRight");
     await shows("Jonah was swallowed");
     await page.getByTestId("deck-player-controls").getByText("2 / 2").waitFor();
     await page.keyboard.press("ArrowRight");
     await stage.locator('[data-element="choices"][data-phase="results"] [data-choice="B"][data-correct]').waitFor();
     await page.keyboard.press("ArrowRight");
     await shows("Who built the ark?");
-    if (await stage.locator('[data-element="join"]').count()) throw new Error("the join sample shows in Play");
     await page.keyboard.press("Escape");
   });
 

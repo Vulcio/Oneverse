@@ -1,9 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { emptyQuizDocument, quizDocumentProblem, quizIsScored, readQuizDocument, type CreateQuizRequest, type DeckQuizzes, type QuizDetail, type QuizDocument, type QuizSave, type QuizSummary, type QuizzesQuery, type UpdateQuizRequest } from "@oneverse/core";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { emptyQuizDocument, quizDocumentProblem, quizFileIds, quizIsScored, quizWithoutMissingFiles, readQuizDocument, type CreateQuizRequest, type DeckQuizzes, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizSave, type QuizSummary, type QuizzesQuery, type UpdateQuizRequest } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { sendFile } from "../files/send-file.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { StorageService } from "../storage/storage.service.js";
+import type { Request, Response } from "express";
+import { isValidQuizFileSignature, presentQuizFiles, QUIZ_FILE_LIMITS, QUIZ_FILE_SELECT, quizFileType } from "./quiz-files.js";
 import { saveQuizDocument } from "./quiz-history.js";
 
 const QUIZ_SELECT = {
@@ -18,6 +23,7 @@ const QUIZ_SELECT = {
   updatedAt: true,
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
+  files: { select: QUIZ_FILE_SELECT, orderBy: { createdAt: "asc" } },
 } as const satisfies Prisma.QuizSelect;
 type QuizRow = Prisma.QuizGetPayload<{ select: typeof QUIZ_SELECT }>;
 
@@ -32,13 +38,15 @@ export class QuizzesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
+    private readonly storage: StorageService,
+    private readonly quota: StorageQuotaService,
   ) {}
 
   /** The quizzes they see, newest change first: their own, their teams' and their organisations' (or one owner's). */
   async list(user: AuthenticatedUser, query: QuizzesQuery): Promise<QuizSummary[]> {
     const visible = await this.access.quizzesVisibleTo(user);
     const only: Prisma.QuizWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
-    const quizzes = await this.prisma.client.quiz.findMany({ where: { AND: [visible, only] }, select: QUIZ_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
+    const quizzes = await this.prisma.client.quiz.findMany({ where: { AND: [visible, only] }, select: { ...QUIZ_SELECT, files: false }, orderBy: { updatedAt: "desc" }, take: 500 });
     const canEdit = await this.access.editChecker(user);
     return quizzes.map((quiz) => summary(quiz, canEdit(quiz)));
   }
@@ -51,6 +59,7 @@ export class QuizzesService {
   async create(user: AuthenticatedUser, data: CreateQuizRequest): Promise<QuizDetail> {
     const owner = await this.ownerFor(user, data);
     const document = data.document ? checked({ ...(data.document as QuizDocument), revision: 0 }) : emptyQuizDocument();
+    if (quizFileIds(document).length > 0) throw new BadRequestException(["document shows files: add them to the quiz once it's made"]);
     const quiz = await this.prisma.client.quiz.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner }, select: QUIZ_SELECT });
     return present(quiz, true);
   }
@@ -60,6 +69,7 @@ export class QuizzesService {
     await this.changeable(user, quizId);
     if (data.document) {
       const document = checked(data.document as QuizDocument);
+      await this.assertOwnFiles(quizId, document);
       await this.prisma.client.$transaction(async (tx) => {
         const saved = await saveQuizDocument(tx, quizId, document, user.id, { name: data.name ?? undefined });
         if (!saved) throw new ConflictException({ code: "QUIZ_CHANGED", message: "Someone saved this quiz since you opened it: open it again to see their changes" });
@@ -72,8 +82,9 @@ export class QuizzesService {
 
   /** With its history; a deck's Quiz slide showing it then shows nothing until another is chosen. */
   async remove(user: AuthenticatedUser, quizId: string): Promise<void> {
-    await this.changeable(user, quizId);
+    const quiz = await this.changeable(user, quizId);
     await this.prisma.client.quiz.delete({ where: { id: quizId } });
+    await this.storage.deleteUnreferenced(quiz.files.map((file) => file.storageKey));
   }
 
   /** Its saves, newest first: when, by whom, how many questions. */
@@ -100,21 +111,67 @@ export class QuizzesService {
     const revision = await this.prisma.client.quizRevision.findFirst({ where: { id: revisionId, quizId }, select: { name: true, document: true } });
     if (!revision) throw new NotFoundException("This save isn't in the quiz's history");
     const current = readQuizDocument(quiz.document);
-    await this.prisma.client.$transaction((tx) => saveQuizDocument(tx, quizId, { ...readQuizDocument(revision.document), revision: current.revision }, user.id, { name: revision.name }));
+    // Media removed since is left out.
+    const old = quizWithoutMissingFiles(readQuizDocument(revision.document), new Set(quiz.files.map((file) => file.id)));
+    await this.prisma.client.$transaction((tx) => saveQuizDocument(tx, quizId, { ...old, revision: current.revision }, user.id, { name: revision.name }));
     return this.get(user, quizId);
   }
 
   /** A deck's quizzes (its Quiz slides') as its viewer may see them: null for one gone or not theirs to see. */
   async forDeck(viewer: Viewer, quizIds: readonly string[]): Promise<DeckQuizzes> {
     if (quizIds.length === 0) return {};
-    const quizzes = await this.prisma.client.quiz.findMany({ where: { id: { in: [...quizIds] } }, select: { id: true, name: true, document: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    const quizzes = await this.prisma.client.quiz.findMany({ where: { id: { in: [...quizIds] } }, select: { id: true, name: true, document: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, files: { select: QUIZ_FILE_SELECT } } });
     const found = new Map(quizzes.map((quiz) => [quiz.id, quiz]));
     const answer: DeckQuizzes = {};
     for (const id of quizIds) {
       const quiz = found.get(id);
-      answer[id] = quiz && (await this.access.canSeeQuiz(viewer, quiz)) ? { name: quiz.name, document: readQuizDocument(quiz.document) } : null;
+      answer[id] = quiz && (await this.access.canSeeQuiz(viewer, quiz)) ? { name: quiz.name, document: readQuizDocument(quiz.document), files: presentQuizFiles(quiz.files) } : null;
     }
     return answer;
+  }
+
+  /** A picture, a sound or a video for its questions (issue #700); a question then shows it by id. Counts against the quiz's team's pool, else the uploader's. */
+  async addFile(user: AuthenticatedUser, quizId: string, kind: QuizMediaKind, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }): Promise<QuizFileView> {
+    const quiz = await this.changeable(user, quizId);
+    const type = quizFileType(kind, file.mimetype);
+    if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "audio" ? "A sound is an MP3, M4A, AAC, OGG, WAV, WebM or FLAC file" : "A video is an MP4 or WebM file");
+    if (file.size > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
+    if (quiz.ownerTeamId) await this.quota.assertCanStoreForTeam(user.id, quiz.ownerTeamId, file.size);
+    else await this.quota.assertCanStore(user.id, file.size);
+    const size = kind === "picture" ? await pictureSize(file.buffer) : null;
+    const stored = await this.storage.put(file.buffer, type);
+    const created = await this.prisma.client.quizFile.create({
+      data: { quizId, kind, storageKey: stored.hash, mimeType: type, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: QUIZ_FILE_SELECT,
+    });
+    return presentQuizFiles([created])[0]!;
+  }
+
+  /** Refused while a question shows it. */
+  async removeFile(user: AuthenticatedUser, quizId: string, fileId: string): Promise<void> {
+    const quiz = await this.changeable(user, quizId);
+    const file = quiz.files.find((one) => one.id === fileId);
+    if (!file) throw new NotFoundException("File not found");
+    if (quizFileIds(readQuizDocument(quiz.document)).includes(fileId)) throw new ConflictException("A question still shows this file: take it off the question first");
+    await this.prisma.client.quizFile.delete({ where: { id: fileId } });
+    await this.storage.deleteUnreferenced([file.storageKey]);
+  }
+
+  async sendFile(fileId: string, expires: string | undefined, signature: string | undefined, req: Request, res: Response): Promise<void> {
+    const file = await this.prisma.client.quizFile.findUnique({ where: { id: fileId }, select: { storageKey: true, mimeType: true, filename: true, sizeBytes: true } });
+    if (!file || !isValidQuizFileSignature(fileId, file.storageKey, expires, signature)) throw new ForbiddenException("This address has expired");
+    await sendFile(this.storage, file, req, res, "inline");
+  }
+
+  /** A quiz's questions show only its own files. */
+  private async assertOwnFiles(quizId: string, document: QuizDocument) {
+    const ids = quizFileIds(document);
+    if (ids.length === 0) return;
+    const files = await this.prisma.client.quizFile.findMany({ where: { quizId, id: { in: ids } }, select: { id: true, kind: true } });
+    const kinds = new Map(files.map((file) => [file.id, file.kind]));
+    for (const question of document.questions) {
+      if (question.media && kinds.get(question.media.file) !== question.media.kind) throw new BadRequestException(["document shows a file that isn't one of this quiz's, or not as what it is"]);
+    }
   }
 
   private async ownerFor(user: AuthenticatedUser, data: Pick<CreateQuizRequest, "teamId" | "organizationId">): Promise<Pick<Prisma.QuizUncheckedCreateInput, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId">> {
@@ -160,7 +217,17 @@ function owner(quiz: Pick<QuizRow, "ownerScope" | "ownerUserId" | "ownerTeamId" 
   };
 }
 
-function summary(quiz: QuizRow, canEdit: boolean): QuizSummary {
+async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const { width, height } = await sharp(buffer).metadata();
+    return width && height ? { width, height } : null;
+  } catch {
+    throw new BadRequestException("This picture can't be read");
+  }
+}
+
+function summary(quiz: Omit<QuizRow, "files">, canEdit: boolean): QuizSummary {
   const document = readQuizDocument(quiz.document);
   return {
     id: quiz.id,
@@ -180,6 +247,7 @@ function present(quiz: QuizRow, canEdit: boolean): QuizDetail {
     name: quiz.name,
     ...owner(quiz),
     document: readQuizDocument(quiz.document),
+    files: presentQuizFiles(quiz.files),
     canEdit,
     createdAt: quiz.createdAt.toISOString(),
     updatedAt: quiz.updatedAt.toISOString(),

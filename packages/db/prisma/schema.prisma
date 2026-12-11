@@ -387,6 +387,9 @@ model User {
   deckRevisions             DeckRevision[]
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
+  quizFiles                 QuizFile[]               @relation("QuizFileUploader")
+  hostedQuizRuns            QuizRun[]                @relation("QuizRunHost")
+  quizParticipations        QuizParticipant[]        @relation("QuizParticipantUser")
   deckFiles                 DeckFile[]
   songbookShares            SongbookShare[]          @relation("SongbookShareUser")
   songbooksShared           SongbookShare[]          @relation("SongbookShareBy")
@@ -4838,6 +4841,8 @@ model Quiz {
   ownerTeam         Team?          @relation("QuizOwnerTeam", fields: [ownerTeamId], references: [id])
   ownerOrganization Organization?  @relation("QuizOwnerOrganization", fields: [ownerOrganizationId], references: [id])
   revisions         QuizRevision[]
+  files             QuizFile[]
+  runs              QuizRun[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -4858,4 +4863,99 @@ model QuizRevision {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([quizId, revision])
+}
+
+/// A picture, a sound or a video a quiz's questions show (issue #700), kept
+/// with the quiz as a deck's files are: content-addressed, counted against
+/// its team's pool or the uploader's, deleted with it.
+model QuizFile {
+  id               String   @id @default(cuid())
+  quizId           String
+  kind             String
+  storageKey       String
+  mimeType         String
+  filename         String
+  sizeBytes        Int
+  width            Int?
+  height           Int?
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  quiz       Quiz  @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  uploadedBy User? @relation("QuizFileUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([quizId])
+  @@index([storageKey])
+  @@index([uploadedByUserId])
+}
+
+/// A quiz played with people answering on their phones (issue #700): started
+/// from Play, joined with its code, moved through its questions by whoever
+/// started it. Where it is now is on the row (`phase`, `questionId`, when the
+/// question opened and closes), read fresh by every API instance; a change is
+/// announced on Redis for the devices watching it.
+model QuizRun {
+  id           String    @id @default(cuid())
+  quizId       String
+  code         String
+  /// Open while it isn't over: a code is used by one open run at a time.
+  open         Boolean   @default(true)
+  hostUserId   String?
+  deckId       String?
+  phase        String    @default("lobby")
+  questionId   String?
+  openedAt     DateTime?
+  closesAt     DateTime?
+  createdAt    DateTime  @default(now())
+  endedAt      DateTime?
+
+  quiz         Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  host         User?             @relation("QuizRunHost", fields: [hostUserId], references: [id], onDelete: SetNull)
+  participants QuizParticipant[]
+  answers      QuizAnswer[]
+
+  @@index([quizId])
+  @@index([code, open])
+  @@index([hostUserId])
+}
+
+/// Someone in a run (issue #700): a guest by the name they typed, or a
+/// signed-in person by theirs. Their phone holds a token; only its hash is kept.
+model QuizParticipant {
+  id        String   @id @default(cuid())
+  runId     String
+  name      String
+  userId    String?
+  tokenHash String   @unique
+  score     Int      @default(0)
+  joinedAt  DateTime @default(now())
+
+  run     QuizRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user    User?        @relation("QuizParticipantUser", fields: [userId], references: [id], onDelete: SetNull)
+  answers QuizAnswer[]
+
+  @@unique([runId, userId])
+  @@index([runId])
+  @@index([userId])
+}
+
+/// One answer to one question of a run (issue #700): once per question, with
+/// how long it took and the points it got.
+model QuizAnswer {
+  id            String   @id @default(cuid())
+  runId         String
+  participantId String
+  questionId    String
+  choiceIds     String[]
+  text          String?
+  correct       Boolean?
+  points        Int      @default(0)
+  ms            Int
+  createdAt     DateTime @default(now())
+
+  run         QuizRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  participant QuizParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, questionId])
+  @@index([runId, questionId])
 }

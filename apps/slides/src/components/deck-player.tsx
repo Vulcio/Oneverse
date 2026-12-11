@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, MonitorPlay, PanelRight, X } from "lucide-re
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
+import { useQuizRuns } from "#/components/quiz-runs";
 
 /** How long the controls stay after the pointer last moved. */
 const CONTROLS_MS = 2500;
@@ -21,14 +22,12 @@ const SWIPE_PX = 50;
  * the slide, the next one, its notes, the clock and the time, as a stage
  * screen shows them.
  */
-export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; onClose: (slideId: string | null) => void }) {
-  // As screens draw it: an empty box or place for a picture (a page template's, issue #680) not drawn.
-  const look = useMemo(() => ({ ...editorLook, placeholders: false }), [editorLook]);
+export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; /** Its deck: its editors start the quizzes it shows (issue #700). */ deckId?: string; onClose: (slideId: string | null) => void }) {
   const { t } = useTranslation();
   const shown = document.slides.filter((slide) => !slide.hidden);
   // The deck as screens cut it: a slide a step of its animations (issue #652).
   // A Quiz slide is a slide a step of its quiz (issue #649).
-  const cut = useMemo(() => deckSlides({ ...document, quizzes: look.quizzes }), [document, look.quizzes]);
+  const cut = useMemo(() => deckSlides({ ...document, quizzes: editorLook.quizzes }), [document, editorLook.quizzes]);
   const [index, setIndex] = useState(() => {
     const all = document.slides.findIndex((slide) => slide.id === startSlideId);
     // A hidden slide chosen: the next one shown.
@@ -40,7 +39,6 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
   const [controls, setControls] = useState(true);
   const [started] = useState(() => Date.now());
   const presenterTheme = useMemo(() => composeBuiltInTemplate("presenter")!, []);
-  const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
   const live = useMemo(() => ({ itemStartedAt: started }), [started]);
   const box = useRef<HTMLDivElement>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -48,6 +46,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, onClose }
   // A swipe isn't also a click.
   const swiped = useRef(false);
   const at = cut[index];
+  // Its quizzes played with phones (issue #700): a run each, moved with the slides.
+  const quizRuns = useQuizRuns(document, editorLook.quizzes, deckId, at);
+  // As screens draw it: an empty box or place for a picture (a page template's, issue #680) not drawn.
+  const look = useMemo(() => ({ ...editorLook, placeholders: false, quizRuns }), [editorLook, quizRuns]);
+  const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
   const current = at ? (shown[at.passIndex] ?? null) : null;
   const last = cut.length - 1;
   // The next slide, past the rest of this one's steps.

@@ -1,7 +1,7 @@
-import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizStep, type QuizDetail, type QuizDocument, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
+import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizStep, quizStepOf, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Film, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -148,10 +148,10 @@ function QuizEditor() {
 
   // Its Quiz slide as the deck's default look draws it, at the question chosen.
   const slide = useMemo(() => deckQuizSlide(quizId, { size: PREVIEW_SIZE, look: deckTemplateLook(null) }), [quizId]);
-  const look = useMemo(() => ({ files: [], quizzes: doc ? { [quizId]: { name: quiz?.name ?? "", document: doc } } : {}, placeholders: true }), [doc, quiz?.name, quizId]);
+  const look = useMemo(() => ({ files: [], quizzes: doc ? { [quizId]: { name: quiz?.name ?? "", document: doc, files: quiz?.files ?? [] } } : {}, placeholders: true }), [doc, quiz?.name, quiz?.files, quizId]);
   const shownIndex = doc ? Math.min(focused, Math.max(0, doc.questions.length - 1)) : 0;
   const per = doc?.settings.results === "after" ? 2 : 1;
-  const step = shownIndex * per + (per === 2 && phase === "results" ? 1 : 0);
+  const step = doc ? quizStepOf(doc, shownIndex, phase) : 1;
 
   if (error || !quiz || !doc) {
     return (
@@ -197,6 +197,9 @@ function QuizEditor() {
                     editable={editable}
                     focused={index === shownIndex}
                     words={words}
+                    quizId={quizId}
+                    files={quiz.files}
+                    onFile={(file) => setQuiz((current) => (current ? { ...current, files: [...current.files, file] } : current))}
                     onFocus={() => setFocused(index)}
                     onChange={(edit) => changeQuestion(question.id, edit)}
                     onMove={(by) => {
@@ -254,6 +257,9 @@ function QuestionCard({
   editable,
   focused,
   words,
+  quizId,
+  files,
+  onFile,
   onFocus,
   onChange,
   onMove,
@@ -265,6 +271,9 @@ function QuestionCard({
   editable: boolean;
   focused: boolean;
   words: { true: string; false: string };
+  quizId: string;
+  files: QuizFileView[];
+  onFile: (file: QuizFileView) => void;
   onFocus: () => void;
   onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void;
   onMove: (by: -1 | 1) => void;
@@ -309,6 +318,7 @@ function QuestionCard({
         ) : null}
       </div>
       <Textarea value={question.prompt} disabled={!editable} onChange={(event) => onChange((current) => ({ ...current, prompt: event.target.value.slice(0, QUIZ_LIMITS.prompt) }))} placeholder={t("slidesApp.quizzes.promptPlaceholder")} aria-label={t("slidesApp.quizzes.prompt")} rows={2} className="resize-none text-base" data-testid="question-prompt" />
+      <QuestionMedia question={question} editable={editable} quizId={quizId} files={files} onFile={onFile} onChange={onChange} />
       {question.kind !== "text" ? (
         <ul className="grid gap-2 sm:grid-cols-2">
           {question.choices.map((choice, at) => (
@@ -370,5 +380,88 @@ function QuestionCard({
         </label>
       </div>
     </section>
+  );
+}
+
+const MEDIA_ACCEPT: Record<QuizMediaKind, string> = {
+  picture: "image/jpeg,image/png,image/webp,image/avif,image/gif",
+  audio: "audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/webm,audio/flac,.mp3,.m4a,.aac,.ogg,.wav,.flac",
+  video: "video/mp4,video/webm",
+};
+
+/** A question's picture, sound or video (issue #700): added, seen, replaced or taken off. Its file stays with the quiz. */
+function QuestionMedia({ question, editable, quizId, files, onFile, onChange }: { question: QuizQuestion; editable: boolean; quizId: string; files: QuizFileView[]; onFile: (file: QuizFileView) => void; onChange: (edit: (question: QuizQuestion) => QuizQuestion) => void }) {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  const [kind, setKind] = useState<QuizMediaKind>("picture");
+  const [busy, setBusy] = useState(false);
+  const media = question.media;
+  const file = media ? files.find((one) => one.id === media.file) : undefined;
+  const pick = (next: QuizMediaKind) => {
+    setKind(next);
+    // The input's accept follows the kind before it opens.
+    requestAnimationFrame(() => input.current?.click());
+  };
+  const upload = async (chosen: File) => {
+    setBusy(true);
+    try {
+      const added = await apiClient.uploadQuizFile(quizId, kind, chosen, chosen.name);
+      onFile(added);
+      onChange((current) => ({ ...current, media: { file: added.id, kind, fit: current.media?.fit ?? "contain" } }));
+    } catch (err) {
+      toast.error(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picker = <input ref={input} type="file" accept={MEDIA_ACCEPT[kind]} className="sr-only" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void upload(chosen); }} data-testid="question-media-file" data-kind={kind} />;
+  if (!media || !file) {
+    if (!editable) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="question-media">
+        <span className="mr-1">{t("slidesApp.quizzes.media")}</span>
+        {(
+          [
+            ["picture", ImagePlus, "slidesApp.quizzes.addPicture"],
+            ["audio", Music, "slidesApp.quizzes.addAudio"],
+            ["video", Film, "slidesApp.quizzes.addVideo"],
+          ] as const
+        ).map(([one, Icon, label]) => (
+          <Button key={one} variant="outline" size="sm" disabled={busy} onClick={() => pick(one)} data-testid={`question-media-add-${one}`}>
+            <Icon />
+            {t(label)}
+          </Button>
+        ))}
+        {busy ? <Spinner label={t("slidesApp.quizzes.uploading")} /> : null}
+        {picker}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 p-2" data-testid="question-media" data-kind={media.kind}>
+      {media.kind === "picture" ? <img src={file.url} alt="" className="h-16 w-24 rounded bg-black object-contain" /> : media.kind === "video" ? <video src={file.url} muted preload="metadata" className="h-16 w-24 rounded bg-black object-contain" /> : <audio src={file.url} controls preload="none" className="h-9 max-w-56" />}
+      <span className="flex min-w-0 flex-1 flex-col text-sm">
+        <span className="truncate font-medium">{file.filename}</span>
+        <span className="text-xs text-muted-foreground">{t(`slidesApp.quizzes.mediaKinds.${media.kind}`)}</span>
+      </span>
+      {media.kind !== "audio" ? (
+        <NativeSelect value={media.fit} disabled={!editable} onChange={(event) => onChange((current) => (current.media ? { ...current, media: { ...current.media, fit: event.target.value as "contain" | "cover" } } : current))} className="h-8 w-auto" data-testid="question-media-fit">
+          <option value="contain">{t("slidesApp.quizzes.mediaFit.contain")}</option>
+          <option value="cover">{t("slidesApp.quizzes.mediaFit.cover")}</option>
+        </NativeSelect>
+      ) : null}
+      {editable ? (
+        <>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => pick(media.kind)} data-testid="question-media-replace">
+            {busy ? <Spinner /> : null}
+            {t("slidesApp.quizzes.replaceMedia")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => onChange((current) => (({ media: _gone, ...rest }) => rest)(current))} data-testid="question-media-remove">
+            {t("slidesApp.quizzes.removeMedia")}
+          </Button>
+        </>
+      ) : null}
+      {picker}
+    </div>
   );
 }

@@ -241,7 +241,7 @@ export class StorageService {
         if (files === 0 && !(await deferIfHeld(hash, location))) await this.delete(hash, location);
         continue;
       }
-      const [attachments, avatars, songImages, artistPictures, teamPictures, songbookPictures, seriesPictures, themeFiles, brandFiles, bibleFiles, archives, deckFiles] = await Promise.all([
+      const [attachments, avatars, songImages, artistPictures, teamPictures, songbookPictures, seriesPictures, themeFiles, brandFiles, bibleFiles, archives, deckFiles, quizFiles] = await Promise.all([
         // A file, or a lossless original kept beside one (issue #182).
         this.prisma.client.attachment.count({ where: { storedInOrganizationId: null, OR: [{ storageKey: hash }, { originalStorageKey: hash }] } }),
         this.prisma.client.user.count({ where: { avatarStorageKey: hash } }),
@@ -264,8 +264,10 @@ export class StorageService {
         this.prisma.client.contentArchive.count({ where: { storageKey: hash } }),
         // Decks' pictures, videos and the PDFs they came from (issue #646).
         this.prisma.client.deckFile.count({ where: { storageKey: hash } }),
+        // Quizzes' pictures, sounds and videos (issue #700).
+        this.prisma.client.quizFile.count({ where: { storageKey: hash } }),
       ]);
-      if (attachments === 0 && avatars === 0 && songImages === 0 && artistPictures === 0 && teamPictures === 0 && songbookPictures === 0 && seriesPictures === 0 && themeFiles === 0 && brandFiles === 0 && bibleFiles === 0 && archives === 0 && deckFiles === 0) {
+      if (attachments === 0 && avatars === 0 && songImages === 0 && artistPictures === 0 && teamPictures === 0 && songbookPictures === 0 && seriesPictures === 0 && themeFiles === 0 && brandFiles === 0 && bibleFiles === 0 && archives === 0 && deckFiles === 0 && quizFiles === 0) {
         if (!(await deferIfHeld(hash, null))) await this.delete(hash);
       }
     }
@@ -342,6 +344,7 @@ export class StorageService {
         UNION SELECT "storageKey" FROM "BrandAsset"
         UNION SELECT "sourceStorageKey" FROM "Bible"
         UNION SELECT "storageKey" FROM "DeckFile"
+        UNION SELECT "storageKey" FROM "QuizFile"
       ) keys WHERE key IS NOT NULL ORDER BY key`;
     return rows.map((row) => row.key);
   }

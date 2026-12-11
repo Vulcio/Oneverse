@@ -1071,14 +1071,22 @@ export function deckQuizSlide(quizId: string, input: Pick<DeckTemplateInput, "si
   const tall = H > W;
   const u = Math.min(W / 1920, H / 1080);
   const at = (x: number, y: number, w: number, h: number) => ({ id: generateId(ID_PREFIXES.slideElement), x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
-  const side = 170 * u;
-  const join = tall ? { w: W * 0.36, h: W * 0.42 } : { w: 260 * u, h: 300 * u };
-  const top = tall ? H * 0.04 : H * 0.06;
+  const side = 150 * u;
+  const join = tall ? { w: W * 0.3, h: W * 0.36 } : { w: 210 * u, h: 250 * u };
+  const top = tall ? H * 0.04 : H * 0.05;
+  // Wide: the question across the top beside its time and the join code, its media below it, the choices at the foot
+  // (they take the media's place when a question has none). Tall: the same, stacked.
+  const question = tall ? at(W * 0.05, top, W * 0.9, H * 0.16) : at(W * 0.05, top, W * 0.9 - join.w - side - 80 * u, join.h);
+  const countdown = tall ? at(W * 0.05, top + H * 0.17, side, side) : at(W * 0.95 - join.w - side - 40 * u, top + (join.h - side) / 2, side, side);
+  const joinBox = tall ? at(W * 0.95 - join.w, top + H * 0.17, join.w, join.h) : at(W * 0.95 - join.w, top, join.w, join.h);
+  const mediaTop = tall ? H * 0.38 : top + join.h + 30 * u;
+  const choicesTop = tall ? H * 0.62 : H * 0.62;
   const elements = [
-    { ...at(W * 0.05, top, tall ? W * 0.9 : W * 0.9 - join.w - side - 80 * u, tall ? H * 0.2 : H * 0.28), kind: "question", font: look.fonts.heading, size: Math.round(64 * u), color: look.colors.onDark, align: "left", valign: "middle", bold: true },
-    { ...at(tall ? W * 0.05 : W * 0.95 - join.w - side - 40 * u, tall ? top + H * 0.22 : top + (join.h - side) / 2, side, side), kind: "countdown", font: look.fonts.heading, size: Math.round(64 * u), color: look.colors.onDark, fill: look.colors.mid },
-    { ...at(W * 0.95 - join.w, tall ? top + H * 0.22 : top, join.w, join.h), kind: "join", color: look.colors.onDark, fill: look.colors.mid },
-    { ...at(W * 0.05, tall ? H * 0.5 : H * 0.4, W * 0.9, tall ? H * 0.46 : H * 0.54), kind: "choices", font: look.fonts.body, size: Math.round(44 * u), color: "#ffffff", radius: Math.round(16 * u), gap: Math.round(24 * u) },
+    { ...question, kind: "question", font: look.fonts.heading, size: Math.round(64 * u), color: look.colors.onDark, align: "left", valign: "middle", bold: true },
+    { ...countdown, kind: "countdown", font: look.fonts.heading, size: Math.round(60 * u), color: look.colors.onDark, fill: look.colors.mid },
+    { ...joinBox, kind: "join", color: look.colors.onDark, fill: look.colors.mid },
+    { ...at(W * 0.2, mediaTop, W * 0.6, choicesTop - mediaTop - 30 * u), kind: "media", radius: Math.round(16 * u) },
+    { ...at(W * 0.05, choicesTop, W * 0.9, H * 0.96 - choicesTop), kind: "choices", font: look.fonts.body, size: Math.round(44 * u), color: "#ffffff", radius: Math.round(16 * u), gap: Math.round(24 * u) },
   ] as unknown as DeckElement[];
   return newDeckSlide({ background: { color: look.colors.dark, fit: "cover" }, elements, quiz: { quizId } });
 }

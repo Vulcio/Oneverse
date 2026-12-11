@@ -10,7 +10,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
  * each use has its own key, derived from BETTER_AUTH_SECRET, so one kind
  * of address can't be passed off as another.
  */
-export type SignedPurpose = "file-links" | "song-images" | "screen-theme-assets" | "brand-assets" | "archives" | "deck-files";
+export type SignedPurpose = "file-links" | "song-images" | "screen-theme-assets" | "brand-assets" | "archives" | "deck-files" | "quiz-files";
 
 function key(purpose: SignedPurpose): Buffer {
   const secret = process.env.BETTER_AUTH_SECRET;

@@ -275,6 +275,10 @@ _Avoid_: presentation (in English UI and code; "présentation" in French), slide
 An owned set of questions (a person's, a team's or an organisation's), made in Oneverse Slides and shown in a deck by a **Quiz slide**, a question a step, then its results (`Quiz`, `DeckSlide.quiz`, issue #649). One with no right answers is a **poll** ("sondage" in French); "quiz" in French too.
 _Avoid_: survey, test, game
 
+**Run** (of a quiz):
+A quiz played with phones (`QuizRun`, issue #700): started from Play, joined with its six-letter **code** at the screen app's `/j`, its people **players** (`QuizParticipant`) who answer on their phones and score points. "Partie" in French.
+_Avoid_: session, game (in code), room
+
 **Slide** (of a deck):
 One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)

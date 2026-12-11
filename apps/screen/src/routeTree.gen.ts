@@ -14,6 +14,8 @@ import { Route as OperateRouteImport } from './routes/operate'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignOutRouteImport } from './routes/auth.sign-out'
+import { Route as JIndexRouteImport } from './routes/j.index'
+import { Route as JCodeRouteImport } from './routes/j.$code'
 import { Route as OperateIndexRouteImport } from './routes/operate.index'
 import { Route as OperateSetlistIdRouteImport } from './routes/operate.$setlistId'
 
@@ -42,6 +44,16 @@ const AuthSignOutRoute = AuthSignOutRouteImport.update({
   path: '/auth/sign-out',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JIndexRoute = JIndexRouteImport.update({
+  id: '/j/',
+  path: '/j/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JCodeRoute = JCodeRouteImport.update({
+  id: '/j/$code',
+  path: '/j/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperateIndexRoute = OperateIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -59,7 +71,9 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/j/$code': typeof JCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
+  '/j/': typeof JIndexRoute
   '/operate/': typeof OperateIndexRoute
 }
 export interface FileRoutesByTo {
@@ -67,7 +81,9 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/j/$code': typeof JCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
+  '/j': typeof JIndexRoute
   '/operate': typeof OperateIndexRoute
 }
 export interface FileRoutesById {
@@ -77,7 +93,9 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/j/$code': typeof JCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
+  '/j/': typeof JIndexRoute
   '/operate/': typeof OperateIndexRoute
 }
 export interface FileRouteTypes {
@@ -88,7 +106,9 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/j/$code'
     | '/operate/$setlistId'
+    | '/j/'
     | '/operate/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -96,7 +116,9 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/j/$code'
     | '/operate/$setlistId'
+    | '/j'
     | '/operate'
   id:
     | '__root__'
@@ -105,7 +127,9 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/j/$code'
     | '/operate/$setlistId'
+    | '/j/'
     | '/operate/'
   fileRoutesById: FileRoutesById
 }
@@ -115,6 +139,8 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignInRoute: typeof AuthSignInRoute
   AuthSignOutRoute: typeof AuthSignOutRoute
+  JCodeRoute: typeof JCodeRoute
+  JIndexRoute: typeof JIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -154,6 +180,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignOutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/j/': {
+      id: '/j/'
+      path: '/j'
+      fullPath: '/j/'
+      preLoaderRoute: typeof JIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/j/$code': {
+      id: '/j/$code'
+      path: '/j/$code'
+      fullPath: '/j/$code'
+      preLoaderRoute: typeof JCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operate/': {
       id: '/operate/'
       path: '/'
@@ -190,6 +230,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignInRoute: AuthSignInRoute,
   AuthSignOutRoute: AuthSignOutRoute,
+  JCodeRoute: JCodeRoute,
+  JIndexRoute: JIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

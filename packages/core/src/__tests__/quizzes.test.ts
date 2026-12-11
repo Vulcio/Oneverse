@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, quizDocumentProblem, quizIsScored, quizSampleCounts, quizStep, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
+import { changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerIsCorrect, quizAnswerPoints, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
 
 // Quizzes and polls (issue #649): their own document, shown in decks by Quiz slides.
 const question = (prompt: string, kind: "single" | "multiple" | "truefalse" | "text" = "single") => ({ ...newQuizQuestion(kind), prompt });
@@ -44,17 +44,20 @@ describe("quiz documents", () => {
     expect(quizIsScored({ questions: [poll, question("TF", "truefalse")] })).toBe(true);
   });
 
-  it("is a step a question, and one more for its results when they're shown after each", () => {
+  it("is a step to join, then a step a question, and one more for its results when they're shown after each", () => {
     const doc = quiz([question("One"), question("Two")]);
-    expect(quizSteps(doc)).toBe(4);
-    expect([0, 1, 2, 3].map((step) => [quizStep(doc, step)!.index, quizStep(doc, step)!.phase])).toEqual([
+    expect(quizSteps(doc)).toBe(5);
+    expect([0, 1, 2, 3, 4].map((step) => [quizStep(doc, step)!.index, quizStep(doc, step)!.phase])).toEqual([
+      [0, "join"],
       [0, "asking"],
       [0, "results"],
       [1, "asking"],
       [1, "results"],
     ]);
-    expect(quizSteps(quiz(doc.questions, "end"))).toBe(2);
-    expect(quizStep(quiz(doc.questions, "never"), 1)).toMatchObject({ index: 1, phase: "asking" });
+    expect([0, 1].flatMap((index) => (["asking", "results"] as const).map((phase) => quizStepOf(doc, index, phase)))).toEqual([1, 2, 3, 4]);
+    expect(quizSteps(quiz(doc.questions, "end"))).toBe(3);
+    expect(quizStep(quiz(doc.questions, "never"), 2)).toMatchObject({ index: 1, phase: "asking" });
+    expect(quizStepOf(quiz(doc.questions, "never"), 1, "results")).toBe(2);
     expect(quizSteps(quiz([]))).toBe(1);
     expect(quizStep(quiz([]), 0)).toBeNull();
   });
@@ -75,14 +78,15 @@ describe("Quiz slides in decks", () => {
     expect(deckQuizIds(document)).toEqual(["quiz1"]);
   });
 
-  it("is a screen slide a step of its quiz, its words the question's", () => {
+  it("is a screen slide a step of its quiz, its words the quiz's name to join, then the question's", () => {
     const first = { ...question("Capital of France?"), choices: question("x").choices.map((choice, index) => ({ ...choice, text: ["Paris", "Lyon", "", ""][index]! })) };
     const doc = quiz([first, question("Why?", "text")]);
     const slides = deckSlides({ slides: document.slides.slice(0, 2), quizzes: { quiz1: { name: "Q", document: doc } } });
-    expect(slides).toHaveLength(5);
-    expect(slides.slice(1).map((one) => one.deck)).toEqual([0, 1, 2, 3].map((step) => ({ slideId: "sld_quiz", step })));
-    expect(slides[1]!.lines).toEqual(["Capital of France?", "Paris", "Lyon"]);
-    expect(slides[3]!.lines).toEqual(["Why?"]);
+    expect(slides).toHaveLength(6);
+    expect(slides.slice(1).map((one) => one.deck)).toEqual([0, 1, 2, 3, 4].map((step) => ({ slideId: "sld_quiz", step })));
+    expect(slides[1]!.lines).toEqual(["Q"]);
+    expect(slides[2]!.lines).toEqual(["Capital of France?", "Paris", "Lyon"]);
+    expect(slides[4]!.lines).toEqual(["Why?"]);
   });
 
   it("is one slide without its quiz (not sent, gone, or not theirs to see)", () => {
@@ -92,11 +96,11 @@ describe("Quiz slides in decks", () => {
 });
 
 describe("a new Quiz slide", () => {
-  it("holds its quiz and its four parts, inside the slide, on wide and tall decks", () => {
+  it("holds its quiz and its five parts, inside the slide, on wide and tall decks", () => {
     for (const size of [{ width: 1920, height: 1080 }, { width: 1080, height: 1920 }]) {
       const slide = deckQuizSlide("quiz1", { size });
       expect(slide.quiz).toEqual({ quizId: "quiz1" });
-      expect(slide.elements.map((element) => element.kind)).toEqual(["question", "countdown", "join", "choices"]);
+      expect(slide.elements.map((element) => element.kind)).toEqual(["question", "countdown", "join", "media", "choices"]);
       for (const element of slide.elements) {
         expect(element.x).toBeGreaterThanOrEqual(0);
         expect(element.y).toBeGreaterThanOrEqual(0);
@@ -105,5 +109,47 @@ describe("a new Quiz slide", () => {
       }
       expect(() => readDeckDocument({ ...emptyDeckDocument(size), slides: [slide] })).not.toThrow();
     }
+  });
+});
+
+describe("quiz runs", () => {
+  const asked = { ...newQuizQuestion("single"), seconds: 20, points: "standard" as const };
+
+  it("scores a right answer 1,000 at once down to 500 at the end of its time, twice for double, none when wrong", () => {
+    expect(quizAnswerPoints(asked, true, 0)).toBe(1000);
+    expect(quizAnswerPoints(asked, true, 10_000)).toBe(750);
+    expect(quizAnswerPoints(asked, true, 60_000)).toBe(500);
+    expect(quizAnswerPoints({ ...asked, points: "double" }, true, 10_000)).toBe(1500);
+    expect(quizAnswerPoints({ ...asked, points: "none" }, true, 0)).toBe(0);
+    expect(quizAnswerPoints(asked, false, 0)).toBe(0);
+    expect(quizAnswerPoints({ ...asked, seconds: undefined }, true, 15_000)).toBe(750);
+  });
+
+  it("is right with exactly the right choices; a poll's and words are neither", () => {
+    const choices = [
+      { id: "qch_a", text: "A", correct: true },
+      { id: "qch_b", text: "B", correct: true },
+      { id: "qch_c", text: "C" },
+    ];
+    expect(quizAnswerIsCorrect({ kind: "multiple", choices }, ["qch_b", "qch_a"])).toBe(true);
+    expect(quizAnswerIsCorrect({ kind: "multiple", choices }, ["qch_a"])).toBe(false);
+    expect(quizAnswerIsCorrect({ kind: "multiple", choices }, ["qch_a", "qch_b", "qch_c"])).toBe(false);
+    expect(quizAnswerIsCorrect({ kind: "single", choices: choices.map(({ id, text }) => ({ id, text })) }, ["qch_a"])).toBeNull();
+    expect(quizAnswerIsCorrect({ kind: "text", choices: [] }, [])).toBeNull();
+  });
+
+  it("reads a code as typed, and shows phones a question without its right answers", () => {
+    expect(normalizeQuizRunCode(" ab3-x9k ")).toBe("AB3X9K");
+    expect(normalizeQuizRunCode("abcdefgh")).toBe("ABCDEF");
+    const question = { ...asked, choices: [{ id: "qch_a", text: "A", correct: true }, { id: "qch_b", text: "B" }] };
+    expect(quizQuestionForPhones(question).choices).toEqual([{ id: "qch_a", text: "A" }, { id: "qch_b", text: "B" }]);
+  });
+
+  it("knows the files its questions show, and drops the ones gone", () => {
+    const doc = quiz([{ ...asked, id: "qst_a", media: { file: "f1", kind: "picture", fit: "contain" } }, { ...asked, id: "qst_b", media: { file: "f2", kind: "audio", fit: "contain" } }, { ...asked, id: "qst_c" }]);
+    expect(quizFileIds(doc)).toEqual(["f1", "f2"]);
+    const kept = quizWithoutMissingFiles(doc, new Set(["f1"]));
+    expect(kept.questions.map((one) => one.media?.file ?? null)).toEqual(["f1", null, null]);
+    expect("media" in kept.questions[1]!).toBe(false);
   });
 });

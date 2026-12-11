@@ -1,4 +1,4 @@
-import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
@@ -18,6 +18,8 @@ export interface DeckLook {
   passages?: DeckPassages;
   /** Its Quiz slides' quizzes (issue #649), by id: sent with the deck, as its viewer may see them. */
   quizzes?: DeckQuizzes;
+  /** The runs its quizzes are played with (issue #700), by quiz: their code and answers on the Quiz slides. */
+  quizRuns?: Record<string, QuizRunView>;
   /** A passage without its verses shows its reference, faded (the editor), rather than nothing (a screen). */
   placeholders?: boolean;
 }
@@ -76,7 +78,24 @@ export function DeckSlideView({
   const [scale, setScale] = useState(0);
   const look = useDeckLook(given);
   useDeckFonts(slide);
-  const quiz = useQuizShown(slide, look.quizzes, step);
+  const quiz = useQuizShown(slide, look.quizzes, step, look.quizRuns);
+  // Quiz parts moved (issue #700): while people join, how to join fills the place of the media and the answers, big
+  // enough to scan from the back; a question without media gives its place to the choices, when it's above them.
+  const grow = useMemo(() => {
+    if (!quiz) return null;
+    const media = slide.elements.find((element) => element.kind === "media");
+    const choices = slide.elements.find((element) => element.kind === "choices");
+    const join = slide.elements.find((element) => element.kind === "join");
+    if (quiz.phase === "join") {
+      if (!join || !choices) return null;
+      const top = Math.min(choices.y, media?.y ?? choices.y);
+      const height = choices.y + choices.h - top;
+      const side = Math.min(height, choices.w) * 0.94;
+      return { id: join.id, box: { left: choices.x + (choices.w - side) / 2, top: top + (height - side) / 2, width: side, height: side } };
+    }
+    if (quiz.media || !media || !choices || media.y >= choices.y || media.x + media.w <= choices.x || media.x >= choices.x + choices.w) return null;
+    return { id: choices.id, box: { top: media.y, height: choices.y + choices.h - media.y } };
+  }, [quiz, slide.elements]);
   const { width, height } = deck.size;
   useLayoutEffect(() => {
     const element = box.current;
@@ -135,7 +154,7 @@ export function DeckSlideView({
           {slide.elements.map((element) => {
             const drawn = (
               <>
-                <Element element={element} look={look} file={file} plays={plays} />
+                <Element element={element} look={look} file={file} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
                 {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
               </>
             );
@@ -181,7 +200,7 @@ function Credit({ element }: { element: Extract<DeckElement, { kind: "picture" }
   );
 }
 
-function Element({ element, look, file, plays }: { element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean }) {
+function Element({ element, look, file, plays, grow }: { element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean; /** A Quiz slide's part in another place (issue #700): its choices in the media's too, how to join while people join. */ grow?: { left?: number; top: number; width?: number; height: number } | null }) {
   const place: CSSProperties = {
     position: "absolute",
     left: element.x,
@@ -216,8 +235,8 @@ function Element({ element, look, file, plays }: { element: DeckElement; look: D
     return <Holder element={element} place={place} color={color} />;
   }
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
-  if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown")
-    return <DeckQuizElement element={element} place={place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} />;
+  if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown" || element.kind === "media")
+    return <DeckQuizElement element={element} place={grow ? { ...place, ...grow } : place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} plays={plays} />;
   if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
     // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it, wider than
     // it when cropped at the sides (an app's base styles keep a picture within its box: not this one).

@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import { QUIZ_LIMITS, QuizDocumentSchema } from "../quizzes/index.js";
+import { QUIZ_LIMITS, QUIZ_MEDIA_KINDS, QuizDocumentSchema } from "../quizzes/index.js";
 import { optional, queryBoolean } from "./fields.js";
 
 const name = z.string().trim().min(1).max(QUIZ_LIMITS.name);
@@ -31,3 +31,8 @@ export const QuizzesQuerySchema = z.strictObject({
   mine: optional(queryBoolean()).describe("Only your own"),
 });
 export type QuizzesQuery = z.input<typeof QuizzesQuerySchema>;
+
+/** A file added to a quiz (issue #700): what it is. */
+export const QuizFileQuerySchema = z.strictObject({
+  kind: z.enum(QUIZ_MEDIA_KINDS),
+});

@@ -478,7 +478,7 @@ function DeckPage() {
   /** A quiz put in (issue #649): a new Quiz slide after the chosen one, laid out in the deck's look, or the chosen Quiz slide showing it instead. */
   const placeQuiz = (quiz: QuizDetail) => {
     if (!doc) return;
-    setQuizzes((current) => ({ ...current, [quiz.id]: { name: quiz.name, document: quiz.document } }));
+    setQuizzes((current) => ({ ...current, [quiz.id]: { name: quiz.name, document: quiz.document, files: quiz.files } }));
     if (quizDialog === "change" && slide?.quiz) changeSlide(slide.id, (current) => ({ ...current, quiz: { quizId: quiz.id } }));
     else addSlides([deckQuizSlide(quiz.id, { size: doc.size, look: deckTemplateLook(deck?.brand ?? null) })]);
   };
@@ -1104,6 +1104,7 @@ function DeckPage() {
           document={doc}
           look={look}
           startSlideId={selected}
+          deckId={deckId}
           onClose={(slideId) => {
             setPlaying(false);
             if (slideId && slideId !== selected) {

@@ -44,6 +44,19 @@ export const QuizChoiceSchema = z.strictObject({
 });
 export type QuizChoice = z.infer<typeof QuizChoiceSchema>;
 
+/** What a question's media is (issue #700): a picture, a sound or a video, kept with the quiz. */
+export const QUIZ_MEDIA_KINDS = ["picture", "audio", "video"] as const;
+export type QuizMediaKind = (typeof QUIZ_MEDIA_KINDS)[number];
+
+export const QuizMediaSchema = z.strictObject({
+  /** One of the quiz's files (`QuizFile`), by id. */
+  file: z.string().min(1).max(40),
+  kind: z.enum(QUIZ_MEDIA_KINDS),
+  /** A picture or a video drawn whole (contain) or filling its place (cover). */
+  fit: z.enum(["contain", "cover"]).default("contain"),
+});
+export type QuizMedia = z.infer<typeof QuizMediaSchema>;
+
 export const QuizQuestionSchema = z.strictObject({
   id: id(ID_PREFIXES.quizQuestion),
   kind: z.enum(QUIZ_QUESTION_KINDS),
@@ -56,6 +69,8 @@ export const QuizQuestionSchema = z.strictObject({
   points: z.enum(["none", "standard", "double"]).default("standard"),
   /** Names neither shown nor kept with its answers. */
   anonymous: z.boolean().optional(),
+  /** A picture, a sound or a video it shows while it's asked (issue #700). */
+  media: QuizMediaSchema.optional(),
 });
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
@@ -134,27 +149,52 @@ export function changeQuizQuestionKind(question: QuizQuestion, kind: QuizQuestio
 }
 
 /** A quiz is scored (has a right answer somewhere); otherwise it's a poll. */
+/** The files a quiz's questions show, each once: what's kept with it, offline and in its copies. */
+export function quizFileIds(document: Pick<QuizDocument, "questions">): string[] {
+  return [...new Set(document.questions.flatMap((question) => (question.media ? [question.media.file] : [])))];
+}
+
+/** A quiz without the media its files no longer hold (a save brought back after one was removed). */
+export function quizWithoutMissingFiles(document: QuizDocument, files: ReadonlySet<string>): QuizDocument {
+  return { ...document, questions: document.questions.map((question) => (question.media && !files.has(question.media.file) ? (({ media: _gone, ...rest }) => rest)(question) : question)) };
+}
+
 export function quizIsScored(document: Pick<QuizDocument, "questions">): boolean {
   return document.questions.some((question) => question.choices.some((choice) => choice.correct));
 }
 
 /**
- * How many steps a quiz is on a deck's slide: each question asked, then its
- * results when they're shown after each one. No questions: one, the slide
- * itself.
+ * How many steps a quiz is on a deck's slide: first a step to join (its code
+ * and QR code shown while people come in, issue #700), then each question
+ * asked, then its results when they're shown after each one. No questions:
+ * one, the slide itself.
  */
 export function quizSteps(document: Pick<QuizDocument, "questions" | "settings">): number {
   if (!document.questions.length) return 1;
-  return document.questions.length * (document.settings.results === "after" ? 2 : 1);
+  return 1 + document.questions.length * (document.settings.results === "after" ? 2 : 1);
 }
 
-/** Which question a step of a quiz's slide shows, and whether it's being asked or its results; null for a quiz with no questions. */
-export function quizStep(document: Pick<QuizDocument, "questions" | "settings">, step: number): { question: QuizQuestion; index: number; phase: "asking" | "results" } | null {
+/** Where a quiz's slide is at a step: people joining, a question asked, or its results. */
+export type QuizStepPhase = "join" | "asking" | "results";
+
+/**
+ * Which question a step of a quiz's slide shows, and whether people are
+ * joining (step 0: the first question, not shown yet), it's being asked or
+ * its results; null for a quiz with no questions.
+ */
+export function quizStep(document: Pick<QuizDocument, "questions" | "settings">, step: number): { question: QuizQuestion; index: number; phase: QuizStepPhase } | null {
+  if (!document.questions.length) return null;
+  if (step <= 0) return { question: document.questions[0]!, index: 0, phase: "join" };
   const per = document.settings.results === "after" ? 2 : 1;
-  const index = Math.max(0, Math.min(document.questions.length - 1, Math.floor(step / per)));
-  const question = document.questions[index];
-  if (!question) return null;
-  return { question, index, phase: per === 2 && step % per === 1 ? "results" : "asking" };
+  const index = Math.max(0, Math.min(document.questions.length - 1, Math.floor((step - 1) / per)));
+  const question = document.questions[index]!;
+  return { question, index, phase: per === 2 && (step - 1) % per === 1 ? "results" : "asking" };
+}
+
+/** The step a quiz's slide shows a question at: asked, or with its results (`quizStep`'s other way). */
+export function quizStepOf(document: Pick<QuizDocument, "settings">, index: number, phase: "asking" | "results"): number {
+  const per = document.settings.results === "after" ? 2 : 1;
+  return 1 + index * per + (per === 2 && phase === "results" ? 1 : 0);
 }
 
 /**
@@ -193,11 +233,24 @@ export interface QuizSummary extends QuizOwner {
   updatedAt: string;
 }
 
+/** One of a quiz's files (issue #700), with its signed address. */
+export interface QuizFileView {
+  id: string;
+  kind: QuizMediaKind;
+  mimeType: string;
+  filename: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  url: string;
+}
+
 /** A quiz as it's opened. */
 export interface QuizDetail extends QuizOwner {
   id: string;
   name: string;
   document: QuizDocument;
+  files: QuizFileView[];
   canEdit: boolean;
   createdAt: string;
   updatedAt: string;
@@ -214,4 +267,6 @@ export interface QuizSave {
 }
 
 /** A deck's quizzes as it's opened (issue #649), by id: its name and questions; null where it's gone or can't be seen. */
-export type DeckQuizzes = Record<string, { name: string; document: QuizDocument } | null>;
+export type DeckQuizzes = Record<string, { name: string; document: QuizDocument; files?: QuizFileView[] } | null>;
+
+export * from "./runs.js";

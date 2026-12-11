@@ -1,0 +1,72 @@
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema } from "@oneverse/core";
+import { Public } from "../common/decorators/public.decorator.js";
+import { SignedIn } from "../common/decorators/signed-in.decorator.js";
+import { Feature } from "../common/guards/feature.guard.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { zodDto } from "../common/zod-validation.js";
+import { RateLimit } from "../security/rate-limit.decorator.js";
+import { QuizRunsService } from "./quiz-runs.service.js";
+
+class MoveQuizRunDto extends zodDto(MoveQuizRunSchema) {}
+class JoinQuizRunDto extends zodDto(JoinQuizRunSchema) {}
+class QuizAnswerDto extends zodDto(QuizAnswerSchema) {}
+
+const PARTICIPANT = { name: "X-Quiz-Participant", required: false, description: "A phone's token, given when it joined" } as const;
+
+/**
+ * A quiz's runs (issue #700). Phones join and answer without an account, so
+ * these routes aren't behind the quizzes feature: whoever runs one had it.
+ * Starting one is `POST /quizzes/:quizId/runs`. A room's phones share one
+ * address on its wifi, so the per-address limit would stop them: what bounds
+ * these is the run's own (500 people, one answer each per question).
+ */
+@ApiTags("quizzes")
+@Controller("quiz-runs")
+export class QuizRunsController {
+  constructor(private readonly runs: QuizRunsService) {}
+
+  @Public()
+  @RateLimit("none")
+  @Get("code/:code")
+  @ApiOperation({ summary: "A run by its code", description: "Its quiz's name and whether it takes people, before joining." })
+  atCode(@Param("code") code: string): ReturnType<QuizRunsService["atCode"]> {
+    return this.runs.atCode(code);
+  }
+
+  @Public()
+  @RateLimit("none")
+  @Post("code/:code/join")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Joins a run", description: "Signed in (a Bearer token): under their first name, the same player from any device. Otherwise under `name`. Gives the token the phone answers with; `token` joins again as the same player." })
+  join(@Param("code") code: string, @Body() dto: JoinQuizRunDto, @Headers("authorization") bearer: string | undefined): ReturnType<QuizRunsService["join"]> {
+    return this.runs.join(code, dto, bearer);
+  }
+
+  @Public()
+  @RateLimit("none")
+  @Get(":runId")
+  @ApiHeader(PARTICIPANT)
+  @ApiOperation({ summary: "A run", description: "For a phone in it (its token): the question asked without its right answers, and its own answer. For its presenter (signed in): everything, the answers counted as they come." })
+  get(@Param("runId") runId: string, @Headers("x-quiz-participant") token: string | undefined, @Headers("authorization") bearer: string | undefined): ReturnType<QuizRunsService["get"]> {
+    return this.runs.get(runId, token, bearer);
+  }
+
+  @Public()
+  @RateLimit("none")
+  @Post(":runId/answers")
+  @ApiHeader(PARTICIPANT)
+  @ApiOperation({ summary: "Answers the question asked", description: "Once, while it's open: 409 QUIZ_ANSWER_CLOSED after its time, QUIZ_ANSWERED a second time. A right answer scores 500 to 1,000 points, more the quicker (twice for a question worth double)." })
+  answer(@Param("runId") runId: string, @Headers("x-quiz-participant") token: string | undefined, @Body() dto: QuizAnswerDto): ReturnType<QuizRunsService["answer"]> {
+    return this.runs.answer(runId, token, dto);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Patch(":runId")
+  @ApiOperation({ summary: "Moves a run", description: "Its presenter's: a question asked (`asking`, its time starts), its results (its time stops), back to waiting (`lobby`) or over (`ended`)." })
+  move(@Param("runId") runId: string, @Body() dto: MoveQuizRunDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["move"]> {
+    return this.runs.move(user, runId, dto);
+  }
+}

@@ -13,6 +13,7 @@ import { SCREEN_CHANNEL, ScreensService } from "../screens/screens.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { NOTES_CHANNEL, NotesService } from "../notes/notes.service.js";
 import { SONG_CHANNEL, type SongSaved } from "../song-versions/song-announce.js";
+import { QUIZ_CHANNEL, QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { NOTIFICATIONS_CHANNEL } from "../notifications/notifications.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { liveCoEditingEnabled } from "./collaboration-settings.js";
@@ -30,6 +31,8 @@ import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js
  */
 const MESSAGE_BURST = 60;
 const MESSAGES_PER_SECOND = 30;
+/** The quiz runs one connection follows at most (issue #700). */
+const QUIZ_RUNS_WATCHED = 20;
 
 /**
  * Sync play (issue #13): the API's WebSocket at /sync. A device signs in
@@ -74,6 +77,7 @@ export class SyncServer implements OnModuleDestroy {
     screens: ScreensService,
     notes: NotesService,
     policy: AccessPolicyService,
+    private readonly quizRuns: QuizRunsService,
   ) {
     this.sets = new SetSessions(this.hub, prisma, access, screens);
     this.songs = new SongWatch(this.hub, notes);
@@ -90,7 +94,7 @@ export class SyncServer implements OnModuleDestroy {
       this.wss!.handleUpgrade(request, socket, head, (ws) => this.connected(ws));
     });
     this.subscriber = redis().duplicate();
-    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
+    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL, QUIZ_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
     this.subscriber.on("message", (channel, id: string) => {
       if (channel === SCREEN_CHANNEL) void (id.startsWith("pair:") ? this.sets.screenPairAgain(id.slice(5)) : this.sets.screenChanged(id));
       else if (channel === NOTES_CHANNEL) this.songs.notesChanged(id);
@@ -99,6 +103,7 @@ export class SyncServer implements OnModuleDestroy {
       else if (channel === NOTIFICATIONS_CHANNEL) this.songs.notificationsChanged(id);
       else if (channel === DOC_CHANNEL) this.coEditing.docAnnounced(id);
       else if (channel === SET_CHANNEL) this.sets.setChanged(id);
+      else if (channel === QUIZ_CHANNEL) this.quizChanged(id);
       else this.sets.queueBroadcast(id);
     });
     this.presenceTimer = setInterval(() => void this.refreshPresence(), PRESENCE_MS);
@@ -116,7 +121,7 @@ export class SyncServer implements OnModuleDestroy {
     this.connections.set(connection.id, connection);
     // A device that doesn't sign in soon is dropped.
     const signIn = setTimeout(() => {
-      if (!connection.user && !connection.screen) socket.close(4001, "Sign in first");
+      if (!connection.user && !connection.screen && !connection.quizRuns?.size) socket.close(4001, "Sign in first");
     }, 10_000);
     socket.on("message", (data) => {
       const now = Date.now();
@@ -149,6 +154,25 @@ export class SyncServer implements OnModuleDestroy {
     socket.on("error", () => undefined);
   }
 
+  /**
+   * Follows a quiz run (issue #700): told each time it changes, never what
+   * changed - the device reads it again with its own token or rights. A
+   * connection follows a few at most (a deck's quizzes, played together).
+   */
+  private async watchQuiz(connection: Connection, runId: unknown) {
+    if (typeof runId !== "string" || runId.length > 40 || !(await this.quizRuns.watchable(runId))) {
+      return this.send(connection, { type: "error", code: "not-found", message: "No such quiz run" });
+    }
+    connection.quizRuns ??= new Set();
+    if (!connection.quizRuns.has(runId) && connection.quizRuns.size >= QUIZ_RUNS_WATCHED) return this.send(connection, { type: "error", code: "forbidden", message: "Following too many quiz runs" });
+    connection.quizRuns.add(runId);
+    this.send(connection, { type: "quiz", runId });
+  }
+
+  private quizChanged(runId: string) {
+    for (const connection of this.connections.values()) if (connection.quizRuns?.has(runId)) this.send(connection, { type: "quiz", runId });
+  }
+
   private send(connection: Connection, message: SyncServerMessage) {
     if (connection.socket.readyState === connection.socket.OPEN) connection.socket.send(JSON.stringify(message));
   }
@@ -165,6 +189,8 @@ export class SyncServer implements OnModuleDestroy {
     if (message.type === "hello") return this.signIn(connection, message.token);
     if (message.type === "screen") return this.sets.signInScreen(connection, message.token);
     if (message.type === "report") return this.sets.report(connection, message.report);
+    // A phone in a quiz run (issue #700) needs no account: it only hears that the run changed.
+    if (message.type === "quiz-watch") return this.watchQuiz(connection, message.runId);
     // A Pulse (issue #320) also mirrors its set's session, takes its key and hands the session back.
     if (connection.screen?.pulse && (message.type === "mirror" || message.type === "pass" || message.type === "handback")) {
       if (message.type === "mirror") return this.sets.mirror(connection, message.room);

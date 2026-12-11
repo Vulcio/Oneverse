@@ -16,7 +16,7 @@ type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Passage = Extract<DeckElement, { kind: "passage" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
 type YouTube = Extract<DeckElement, { kind: "youtube" }>;
-type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" }>;
+type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" | "media" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
 
@@ -112,7 +112,7 @@ export function ElementPanel({
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
       {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
-      {only === "question" || only === "choices" || only === "join" || only === "countdown" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
+      {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
 
       <Group title={units > 1 ? t("slidesApp.lineUp") : t("slidesApp.alignOnSlide")}>
@@ -382,9 +382,9 @@ function QuizPartLook({ parts, onChange }: { parts: QuizPart[]; onChange: Change
       <p className="text-xs text-muted-foreground">{t("slidesApp.quizPartHint")}</p>
       <div className="grid grid-cols-2 gap-2">
         {"size" in first ? <NumberField label={t("slidesApp.textSize")} value={first.size} min={8} max={400} onChange={(value) => onPart((part) => ("size" in part ? { ...part, size: value } : part), "size")} testId="quiz-part-size" /> : null}
-        <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPart((part) => ({ ...part, color: value ?? part.color }), "color")} testId="quiz-part-color" />
+        {first.kind === "media" ? <NumberField label={t("slidesApp.radius")} value={first.radius} min={0} max={500} onChange={(value) => onPart((part) => (part.kind === "media" ? { ...part, radius: value } : part), "radius")} testId="quiz-part-radius" /> : <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPart((part) => (part.kind === "media" ? part : { ...part, color: value ?? part.color }), "color")} testId="quiz-part-color" />}
         {first.kind === "join" || first.kind === "countdown" ? <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onPart((part) => (part.kind === "join" || part.kind === "countdown" ? { ...part, fill: value ?? undefined } : part), "fill")} testId="quiz-part-fill" /> : null}
-        {first.kind !== "join" ? <FontField value={first.font} onChange={(value) => onPart((part) => (part.kind !== "join" ? { ...part, font: value ?? undefined } : part))} /> : null}
+        {first.kind !== "join" && first.kind !== "media" ? <FontField value={first.font} onChange={(value) => onPart((part) => (part.kind !== "join" && part.kind !== "media" ? { ...part, font: value ?? undefined } : part))} /> : null}
       </div>
     </Group>
   );

@@ -56,6 +56,8 @@ export interface Connection {
   presence: { songVersionId: string; doing: SongActivity; noteId?: string } | null;
   /** The songs it types in with others (issue #27), with when its right to was last looked up. */
   docs: Map<string, number>;
+  /** The quiz runs it follows (issue #700): a phone in one, or their presenter, told when they change. */
+  quizRuns?: Set<string>;
 }
 
 /** The gateway, as its parts (a set's session, watched songs, co-editing) reach it: this instance's connections, and sending to one. */

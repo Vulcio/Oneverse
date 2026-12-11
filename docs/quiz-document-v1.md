@@ -31,6 +31,33 @@ or an organisation's) and kept in its history (`QuizRevision`, the last 100 save
   a question with one answer has one right at most. None right anywhere: it's a poll (`quizIsScored()`).
 - `seconds` (5 to 300) is how long it may be answered, left out for no limit; `points` is `none`, `standard` or
   `double`; `anonymous` keeps no names with its answers.
-- On a Quiz slide, `quizSteps()` is how many steps it is and `quizStep()` which question a step shows and whether
-  it's asked or its results. Each choice keeps its colour and letter (`QUIZ_CHOICE_COLORS`, `QUIZ_CHOICE_LETTERS`)
+- A question may show one of the quiz's files (issue #700): `media: { "file": "<QuizFile id>", "kind": "picture" |
+  "audio" | "video", "fit": "contain" | "cover" }`. Its files are `QuizFile` rows (`POST /quizzes/:id/files?kind=`),
+  sent with the quiz (`files`, signed addresses) and deleted with it; a question shows only its own quiz's files, as
+  what they are (`quizFileIds()`), and a save brought back drops the media whose file is gone
+  (`quizWithoutMissingFiles()`).
+- On a Quiz slide, `quizSteps()` is how many steps it is and `quizStep()` what a step shows: first people joining
+  (`join`, step 0), then each question asked, then its results (`quizStepOf()` the other way). Each choice keeps its colour and letter (`QUIZ_CHOICE_COLORS`, `QUIZ_CHOICE_LETTERS`)
   wherever it's shown. Until people answer, results are samples (`quizSampleCounts()`).
+
+## Runs
+
+A quiz played with phones (issue #700) is a `QuizRun`: started from Play by someone who can edit the quiz, or edit
+a deck showing it (`POST /quizzes/:id/runs`, the presenter's open one given back), with a six-letter `code` from
+`QUIZ_RUN_CODE_ALPHABET` (no O/0, I/1). Its state is its row - `phase` (`lobby`, `asking`, `results`, `ended`),
+`questionId`, `openedAt` and `closesAt` - moved by its presenter (`PATCH /quiz-runs/:id`) and read fresh by every API
+instance; a change is announced on Redis (`QUIZ_CHANNEL`) and `/sync` tells the connections that sent
+`{ "type": "quiz-watch", "runId" }` (no sign-in needed) with `{ "type": "quiz", "runId" }`, never what changed: each
+reads the run again with its own rights.
+
+- Phones join at the screen app's `/j/<code>` (`joinUrl`, from `SCREEN_URL`): `POST /quiz-runs/code/:code/join`,
+  signed in under their first name (the same player from any device), otherwise with `name`. They get a `token`,
+  stored hashed (`QuizParticipant.tokenHash`), sent as `X-Quiz-Participant`.
+- A phone sees the question asked without its right answers (`quizQuestionForPhones()`), its own answer, and with
+  the results whether it was right, its points and the best scores (`standings`, its own place marked `you`). The
+  presenter sees the answers counted as they come.
+- Answers (`QuizAnswer`) are taken once per question, while it's asked, until `closesAt` plus
+  `QUIZ_ANSWER_GRACE_MS`. Right means exactly the right choices (`quizAnswerIsCorrect()`); points are
+  `quizAnswerPoints()`: 1,000 at once down to 500 at the end of the time (30 s with none), twice for `double`.
+- At most `QUIZ_RUN_LIMITS.participants` (500) people in a run. Runs, their players and answers are kept until the
+  quiz is deleted.

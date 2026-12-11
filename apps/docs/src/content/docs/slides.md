@@ -161,7 +161,7 @@ Once a PowerPoint has come in, **N things to check**, on the line under the top,
 
 ## Quizzes and polls
 
-While they're being built, quizzes are for the server's admins only, until an admin opens them in **Admin > Features**. People can't answer from their phones yet: for now a quiz is made and shown, with sample results.
+While they're being built, quizzes are for the server's admins only, until an admin opens them in **Admin > Features**. People answering on their phones need no account and nothing opened for them.
 
 **Quizzes**, on the rail of your decks, lists the quizzes and polls you can open: your own, and your teams' and organisations'. A quiz has right answers; a poll has none and asks what people think. **New quiz** makes one, your own or one for a team or an organisation you run, and opens it.
 
@@ -169,7 +169,13 @@ Each question is a card. Pick its kind: **One answer**, **Several answers**, **T
 
 **Results on the screens** says when the results show: **After each question**, **At the end only** or **Never**. **Preview**, beside the questions, shows the question you're editing as its slide will look, asked or with its **Results**: a bar for each answer, the right ones ticked and the others faded. Until people answer, the results are samples.
 
-To show a quiz, put it in a deck: **Quiz**, beside **Add a slide** in the bar under the slide, picks one of your quizzes or makes a new one. A Quiz slide is added after the slide you're on, laid out in the deck's look: the question at the top, its time and how to join beside it, the answers below. Each of these is an element like any other, so you can move it, resize it and change its colour, size or font. What they show comes from the quiz. The slide's panel names its quiz, with **Edit the questions** and **Another quiz**. In **Play**, a Quiz slide shows its questions one at a time, each followed by its results when they show after each question.
+To show a quiz, put it in a deck: **Quiz**, beside **Add a slide** in the bar under the slide, picks one of your quizzes or makes a new one. A Quiz slide is added after the slide you're on, laid out in the deck's look: the question at the top, its time and how to join beside it, the answers below. Each of these is an element like any other, so you can move it, resize it and change its colour, size or font. What they show comes from the quiz. The slide's panel names its quiz, with **Edit the questions** and **Another quiz**. In **Play**, a Quiz slide first shows the quiz's name with how to join, then its questions one at a time, each followed by its results when they show after each question.
+
+### Answering on phones
+
+When you play a deck with a quiz from **Play**, the quiz starts for real: its slide's first step shows a QR code, the address to go to and a six-letter code, with how many people have joined. People scan the code, or open the screen app's **/j** page and type it. Signed in to Oneverse on their phone, they join in one tap with **Join as** and their first name; otherwise they type a name to play under. Only that name is shown, on the screen and to the others.
+
+Moving on asks the first question: the phones show it with its answers' letters and colours (and its picture), and the time runs down on the slide. Each phone answers once. Moving on again shows its results, counted from the phones' answers, and tells each phone whether it was right, its points and its place. A right answer scores between 1,000 points, at once, and 500, at the end of the time; twice that for a question worth double. A poll's question has no right answer and scores nothing. Stopping Play ends the quiz, and the phones show the final scores. The answers are kept with the quiz, until it's deleted.
 
 ## Playing it
 

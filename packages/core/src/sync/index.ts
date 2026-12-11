@@ -438,6 +438,11 @@ export function presenterChoices(members: readonly SyncMember[], me: string | nu
 
 export type SyncClientMessage =
   | { type: "hello"; token: string }
+  /**
+   * A quiz's run to hear about (issue #700), by its presenter or a phone in it (no hello needed). Answered with `quiz`
+   * each time it changes, never what changed: the device reads it again with its own token or rights.
+   */
+  | { type: "quiz-watch"; runId: string }
   /** On Oneverse Pulse's own server (issue #247), in place of hello: a pass the cloud signed (live/pass.ts). Answered with `ready`. */
   | { type: "enter"; pass: string }
   /** A screen signs in with its screen token (issue #186), in place of hello; it joins its set by itself. */
@@ -617,6 +622,8 @@ export type SyncServerMessage =
   | { type: "notifications" }
   /** A watched song's notes changed (added, edited, resolved, deleted, replied to): read them again - with one's own rights, the signal carries nothing. */
   | { type: "notes"; songVersionId: string }
+  /** A quiz's run it watches changed (issue #700): read it again (`GET /quiz-runs/:id`). Carries nothing else. */
+  | { type: "quiz"; runId: string }
   /** `stale` (issue #305): a present command based on what the screens no longer show; the session that follows has what they show now. */
   /** A command (issue #247) applied: the session's revision after it. Sent again, not applied twice, for a command sent again. */
   | { type: "ack"; id: string; rev: number }

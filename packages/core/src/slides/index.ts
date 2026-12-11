@@ -283,6 +283,12 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     ...placed,
+    /** A Quiz slide's place for its question's picture, sound or video (issue #700). */
+    kind: z.literal("media"),
+    radius: z.number().min(0).max(500).default(16),
+  }),
+  z.strictObject({
+    ...placed,
     kind: z.literal("countdown"),
     font: font.optional(),
     size: z.number().min(1).max(1000).default(64),
@@ -462,12 +468,13 @@ export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: 
   const shown = document.slides.filter((slide) => !slide.hidden);
   return shown.flatMap((slide, index) => {
     const one = { passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide) };
-    // A Quiz slide is a screen slide a step of its quiz (issue #649): each question asked, then its results.
+    // A Quiz slide is a screen slide a step of its quiz (issue #649): people joining (#700), then each question asked, then its results.
     const quiz = slide.quiz ? document.quizzes?.[slide.quiz.quizId] : null;
     if (quiz && quiz.document.questions.length) {
       return Array.from({ length: quizSteps(quiz.document) }, (_, step) => {
-        const { question } = quizStep(quiz.document, step)!;
-        return { ...one, lines: [question.prompt, ...question.choices.map((choice) => choice.text)].filter(Boolean), part: step, deck: { slideId: slide.id, step } };
+        const { question, phase } = quizStep(quiz.document, step)!;
+        const lines = phase === "join" ? [quiz.name] : [question.prompt, ...question.choices.map((choice) => choice.text)];
+        return { ...one, lines: lines.filter(Boolean), part: step, deck: { slideId: slide.id, step } };
       });
     }
     // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
