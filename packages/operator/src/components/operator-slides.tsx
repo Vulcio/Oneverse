@@ -1,8 +1,9 @@
-import { deckSlideSection, passName, slideKey, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
-import { ChevronLeft, ChevronRight, EyeOff, MonitorOff, PanelLeft, PanelTop, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
+import { deckQuizIds, deckSlideSection, passName, setItemDeck, slideKey, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { ChevronLeft, ChevronRight, EyeOff, ListChecks, MonitorOff, PanelLeft, PanelTop, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
+import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Kbd } from "@oneverse/ui/components/kbd";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
@@ -10,6 +11,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { setItemView } from "@oneverse/screen/lib/set-items";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { useLive, useOperatorHost } from "../host";
+import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
 import {
   changeOperatorDisplay,
   OPERATOR_COLUMNS,
@@ -44,15 +46,18 @@ const TILE_HEIGHT: Record<OperatorDisplay["size"], string> = { s: "min-h-16", m:
  */
 export function SlidesTab({ copy, view, item, members, positions }: { copy: SetlistOfflineCopy; view: SetlistSongView | null; item: OperatorItem | null; members: TeamMember[]; positions: TeamPosition[] }) {
   const { t } = useTranslation();
-  const { session, canPresent } = useLive();
-  const { present: presentScreens } = useOperatorHost();
+  const { session, canPresent, canOperate } = useLive();
+  const { present: presentScreens, quizRuns: quizHost } = useOperatorHost();
+  // The set's quizzes played from Live (issue #709): their codes and answers on the Quiz slides' tiles.
+  const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
   const display = useOperatorDisplay();
   const presenting = session?.presenting ?? null;
   const [notesShown, setNotesShown] = useState(false);
   const [position, setPosition] = useState("");
   // A song's chart and lyrics, a text's paragraphs (issue #305), or a passage's verses (issue #301).
   const { chart, slides } = useMemo(() => (item ? item : view ? setItemView(view) : { chart: null, slides: [] }), [item, view]);
-  if (!view || (!view.song && !view.text && !view.passage && !view.deck)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
+  const viewDeck = view ? setItemDeck(view) : null;
+  if (!view || (!view.song && !view.text && !view.passage && !viewDeck)) return <p className="text-sm text-muted-foreground">{t("screens.operator.noSong")}</p>;
   if (view.passage && slides.length === 0) return <p className="text-sm text-muted-foreground" data-testid="operator-passage-hidden">{t(view.passage.projection ? "sets.passage.missing" : "sets.passage.notProjected")}</p>;
   const itemId = view.item.id;
   const here = presenting?.itemId === itemId ? presenting.slide : null;
@@ -75,10 +80,15 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
     else if (display.grouped || !last) groups.push({ passIndex: slide.passIndex, from: index, to: index + 1 });
     else last.to = index + 1;
   });
+  // A quiz this item shows, played now (issue #709): who's in, who answered, and ending it.
+  const itemRuns = viewDeck ? deckQuizIds(viewDeck.document).flatMap((quizId) => (quizRuns[quizId] ? [quizRuns[quizId]] : [])) : [];
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
   return (
     <div className="@container flex flex-col gap-3" data-testid="operator-slides" data-grouped={display.grouped ? "" : undefined} data-section-colors={display.sectionColor} data-tiles={display.tiles}>
+      {itemRuns.map((run) => (
+        <QuizRunBar key={run.id} run={run} canEnd={canOperate && !!quizHost} onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())} />
+      ))}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="icon" variant="outline" disabled={!canPresent || here === null || here <= 0} onClick={() => here !== null && send(here - 1)} aria-label={t("screens.previousSlide")}>
           <ChevronLeft />
@@ -157,7 +167,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
               const first = index === 0 || slides[index - 1]!.passIndex !== slide.passIndex;
               const passNotes = first ? notesFor(slide.passIndex) : [];
               // A deck's section starting here (issue #690): its name across the tiles.
-              const deckSection = deckSectionAt(view.deck ?? null, slides, index);
+              const deckSection = deckSectionAt(viewDeck, slides, index);
               return (
                 <Fragment key={index}>
                 {deckSection ? (
@@ -166,10 +176,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
                   </li>
                 ) : null}
                 <li className="flex flex-col gap-1">
-                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={view.deck ?? null} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
+                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={viewDeck} quizRuns={quizRuns} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
                   {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
                   {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
-                  {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={view.deck ?? null} slideId={slide.deck.slideId} /> : null}
+                  {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={viewDeck} slideId={slide.deck.slideId} /> : null}
                 </li>
                 </Fragment>
               );
@@ -192,7 +202,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
 }
 
 /** A slide as a tile, drawn as the Display options say; pressed, it goes on the screens. */
-function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; tag: boolean; on: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
+function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; quizRuns: Record<string, QuizRunView>; tag: boolean; on: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
   const { t } = useTranslation();
   const display = useOperatorDisplay();
   const dark = display.tiles === "dark";
@@ -236,7 +246,7 @@ function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend 
         // A deck's slide (issue #646), drawn as the screens show it.
         <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
-          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages }} step={slide.deck?.step ?? 0} />
+          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
           {slide.deck?.step ? (
             <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step">
               {t("screens.operator.buildStep", { step: slide.deck.step })}
@@ -257,6 +267,42 @@ function SlideTile({ slide, index, pass, deck, tag, on, black, disabled, onSend 
       </span>
       )}
     </button>
+  );
+}
+
+/** A quiz played now (issue #709): its code, who's in and who answered the question asked, and End the quiz. */
+function QuizRunBar({ run, canEnd, onEnd }: { run: QuizRunView; canEnd: boolean; onEnd: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [ending, setEnding] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm" data-testid="operator-quiz-run" data-phase={run.phase} data-code={run.code}>
+      <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="font-medium">{run.name}</span>
+      <span className="font-mono tracking-widest">{run.code}</span>
+      <span className="text-muted-foreground" data-testid="operator-quiz-players" data-count={run.participants}>
+        {t("screens.operator.quiz.players", { count: run.participants })}
+      </span>
+      {run.phase === "asking" ? (
+        <span className="text-muted-foreground" data-testid="operator-quiz-answered" data-count={run.answered}>
+          {t("screens.operator.quiz.answered", { count: run.answered })}
+        </span>
+      ) : null}
+      {canEnd ? (
+        <div className="ml-auto" data-testid="operator-quiz-end">
+          <ConfirmButton
+            label={t("screens.operator.quiz.end")}
+            confirmLabel={t("screens.operator.quiz.endConfirm")}
+            busyLabel={t("screens.operator.quiz.ending")}
+            cancelLabel={t("screens.operator.quiz.cancel")}
+            busy={ending}
+            onConfirm={async () => {
+              setEnding(true);
+              await onEnd().finally(() => setEnding(false));
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

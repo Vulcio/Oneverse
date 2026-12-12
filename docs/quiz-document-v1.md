@@ -72,3 +72,18 @@ reads the run again with its own rights.
   `quizAnswerPoints()`: 1,000 at once down to 500 at the end of the time (30 s with none), twice for `double`; a Slider's are multiplied by its closeness. A run's view numbers its questions without the slides (`number`, `of`) and, to the presenter and with the results, gives a Slider's `values`, a Pin's `pins` and how many were `right`.
 - At most `QUIZ_RUN_LIMITS.participants` (500) people in a run. Runs, their players and answers are kept until the
   quiz is deleted.
+
+## In sets and Live
+
+A set holds a quiz on its own (issue #709) as a `QUIZ` item (`SetlistItem.quizId`): its view's `quiz` is a deck of
+one Quiz slide (`SetItemQuiz`, from `setItemQuizDocument(quizId, itemId, look)` in core, its ids fixed so every
+client cuts the same slides) in the set team's default brand; a deck in a set brings its quizzes (`SetItemDeck.quizzes`).
+Clients draw `setItemDeck(view)` and cut it with `setItemDeckCut()`. A deck may only be saved with quizzes its saver
+can open, besides those it already showed, since anyone who opens the set sees them.
+
+A run from Live has `QuizRun.setlistId`: presenting a quiz step (`SyncPresenting`) starts the set's run of that quiz,
+or moves it - the join step to `lobby`, a question's steps to `asking` and `results` - for whoever may present the set
+(its editors, `canOperateScreens`); the set's `end` op ends its runs, as does `PATCH /quiz-runs/:id` with
+`phase: "ended"`. Its changes also reach the set's connections as `{ "type": "quiz", "runId" }`, and screens read
+their set's runs with `GET /screens/current/quiz-runs`, the console with `GET /setlists/:id/quiz-runs`: counts as the
+host sees them, the question as phones see it while it's asked.

@@ -1,4 +1,4 @@
-import { readSyncLayers, SCREEN_SWITCHABLE_LAYERS, type ScreenSummary, type ScreenSwitchableLayer, type SetlistOfflineCopy, type SetScreenLooks, type SyncMember, type SyncStageCommand } from "@oneverse/core";
+import { readSyncLayers, SCREEN_SWITCHABLE_LAYERS, type QuizRunView, type ScreenSummary, type ScreenSwitchableLayer, type SetlistOfflineCopy, type SetScreenLooks, type SyncMember, type SyncStageCommand } from "@oneverse/core";
 import { ChevronDown, CornerUpLeft, Eraser, MonitorUp, Eye, EyeOff, Image, Layers2, LayoutGrid, MonitorOff, Presentation, RotateCcw, SquareDashed, TvMinimal, Type, Undo2, Video, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
 import { changeOperatorDisplay, useOperatorDisplay } from "../lib/display-options";
+import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
 import { ProgramCard } from "./operator-stage";
 import type { OperatorItem } from "./operator-rundown";
 
@@ -80,6 +81,7 @@ export function ScreensView({ copy, items, itemId, expected, send, onScreensChan
   const display = useOperatorDisplay();
   const looks = useScreenLooks();
   const screens = useSetScreens(expected);
+  const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
   const [picked, setPicked] = useState<string | null>(null);
   const one = screens.find((screen) => screen.id === picked) ?? screens.find((screen) => screen.connected) ?? screens[0] ?? null;
   const lookOf = (id: string) => looks?.screens.find((look) => look.id === id) ?? null;
@@ -129,7 +131,7 @@ export function ScreensView({ copy, items, itemId, expected, send, onScreensChan
       <ul className={cn("grid gap-3", display.previews && display.screens === "grid" ? "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "grid-cols-1")}>
         {shown.map((screen) => (
           <li key={screen.id}>
-            <ScreenTile copy={copy} screen={screen} look={lookOf(screen.id)} looks={looks} send={send} picture={display.previews} onGivenBack={onScreensChanged} />
+            <ScreenTile copy={copy} quizRuns={quizRuns} screen={screen} look={lookOf(screen.id)} looks={looks} send={send} picture={display.previews} onGivenBack={onScreensChanged} />
           </li>
         ))}
       </ul>
@@ -147,12 +149,12 @@ function IconToggle({ icon: Icon, label, on, onClick, testid, className, state }
 }
 
 /** One screen: its name and details, a picture of what it draws now (unless hidden), and its own layer bar. */
-function ScreenTile({ copy, screen, look, looks, send, picture, onGivenBack }: { copy: SetlistOfflineCopy; screen: SetScreen; look: Look | null; looks: SetScreenLooks | null; send: (command: SyncStageCommand) => void; picture: boolean; onGivenBack?: () => void }) {
+function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGivenBack }: { copy: SetlistOfflineCopy; quizRuns: Record<string, QuizRunView>; screen: SetScreen; look: Look | null; looks: SetScreenLooks | null; send: (command: SyncStageCommand) => void; picture: boolean; onGivenBack?: () => void }) {
   const { t, i18n } = useTranslation();
   const { session, stage, offset } = useLive();
   const presenting = session?.presenting ?? null;
   const own = !!readSyncLayers(stage?.layers).screens?.[screen.id];
-  const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes });
+  const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes, quizRuns });
   const details = look
     ? [
         look.template.name ?? t(`screens.templates.${look.template.builtIn}.name`, { defaultValue: look.template.builtIn ?? "" }),

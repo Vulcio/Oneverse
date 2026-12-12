@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { type DeckBrandView, BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -116,6 +116,7 @@ export class DecksService {
     const owner = await this.ownerFor(user, data);
     const document = data.document ? checked({ ...(data.document as DeckDocument), revision: 0 }) : emptyDeckDocument();
     if (data.document && deckFileIds(document).length > 0) throw new BadRequestException(["document refers to files: add them to the deck once it's made"]);
+    if (data.document) await this.assertSeenQuizzes(user, null, document);
     const brandId = data.brandId ? await this.usableBrand(user, data.brandId) : await this.defaultBrand(owner);
     const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId }, select: DECK_SELECT });
     return present(deck, true);
@@ -132,6 +133,7 @@ export class DecksService {
       // Parsed by the request's schema already: only what it can't say is checked here.
       const document = checked(data.document as DeckDocument);
       await this.assertOwnFiles(deckId, document);
+      await this.assertSeenQuizzes(user, deckId, document);
       await this.prisma.client.$transaction(async (tx) => {
         const saved = await saveDeckDocument(tx, deckId, document, user.id, { name: data.name ?? undefined });
         if (!saved) throw new ConflictException({ code: "DECK_CHANGED", message: "Someone saved this deck since you opened it: open it again to see their changes" });
@@ -144,6 +146,24 @@ export class DecksService {
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { brandId } });
     }
     return this.saved(user, deckId);
+  }
+
+  /**
+   * A Quiz slide shows only a quiz its saver can see (issue #709): a set shows
+   * its deck's quizzes to everyone it's shown to, as it does its slides, so a
+   * quiz can't be put there by someone who couldn't open it. The ones it
+   * already showed stay, whoever saves.
+   */
+  private async assertSeenQuizzes(user: AuthenticatedUser, deckId: string | null, document: DeckDocument): Promise<void> {
+    const stored = deckId ? await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { document: true } }) : null;
+    const before = new Set(stored ? deckQuizIds(readDeckDocument(stored.document)) : []);
+    const added = deckQuizIds(document).filter((id) => !before.has(id));
+    if (added.length === 0) return;
+    // One that doesn't exist shows nothing (its slide says so); one that does must be the saver's to open.
+    const existing = await this.prisma.client.quiz.findMany({ where: { id: { in: added } }, select: { id: true } });
+    if (existing.length === 0) return;
+    const seen = await this.quizzes.forDeck(user, existing.map((quiz) => quiz.id));
+    if (existing.some((quiz) => !seen[quiz.id])) throw new NotFoundException("Quiz not found");
   }
 
   async remove(user: AuthenticatedUser, deckId: string): Promise<void> {
@@ -333,6 +353,12 @@ export class DecksService {
   private async usableBrand(user: AuthenticatedUser, brandId: string): Promise<string> {
     await this.brands.get(user, brandId);
     return brandId;
+  }
+
+  /** The brand kit a team's or an organisation's slides use by default (issue #709: a quiz item in its set), as the screens draw it. */
+  async brandOf(owner: { ownerTeamId: string | null; ownerOrganizationId: string | null }): Promise<DeckBrandView | null> {
+    const id = await this.defaultBrand(owner);
+    return id ? presentDeckBrand(await this.prisma.client.brand.findUnique({ where: { id }, ...DECK_BRAND_SELECT })) : null;
   }
 
   /** A new deck's brand: its team's default, else the team's organisation's; an organisation's default; none for one's own. */

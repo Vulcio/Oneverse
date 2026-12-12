@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { SetlistsModule } from "../setlists/setlists.module.js";
+import { QuizzesModule } from "../quizzes/quizzes.module.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { ScreenPartsController } from "./screen-parts.controller.js";
 import { ScreenPartsService } from "./screen-parts.service.js";
@@ -13,7 +14,7 @@ import { ScreensService } from "./screens.service.js";
 
 /** Screens (issue #186): pairing, what a screen shows, their templates (#194) and their parts (#281); the sync server signs them in. */
 @Module({
-  imports: [SetlistsModule, StorageModule],
+  imports: [SetlistsModule, StorageModule, QuizzesModule],
   controllers: [ScreensController, ScreenThemesController, ScreenPartsController, ScreenWidgetDefaultsController],
   providers: [ScreensService, ScreenRequestsService, ScreenThemesService, ScreenPartsService, ScreenWidgetDefaultsService],
   exports: [ScreensService],

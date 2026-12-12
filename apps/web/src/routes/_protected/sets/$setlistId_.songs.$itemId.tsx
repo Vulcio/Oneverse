@@ -237,11 +237,11 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
             <PassageReading passage={view.passage} />
           </CardContent>
         </Card>
-      ) : view.deck ? (
-        // A deck of slides (issue #646), as the screens show them, with its notes.
+      ) : view.deck || view.quiz ? (
+        // A deck of slides (issue #646), as the screens show them, with its notes; or a quiz on its own (#709).
         <Card>
           <CardContent>
-            <DeckItemSlides deck={view.deck} />
+            <DeckItemSlides deck={(view.deck ?? view.quiz)!} quiz={!view.deck} />
           </CardContent>
         </Card>
       ) : null}

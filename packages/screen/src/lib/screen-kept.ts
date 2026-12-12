@@ -172,6 +172,8 @@ async function keepFiles(): Promise<void> {
     for (const kept of all) for (const asset of kept.current.assets ?? []) wanted.set(screenFileKey(asset.url), asset);
     // Its set's decks' pictures and videos (issue #646).
     for (const kept of all) for (const view of kept.current.set?.songs ?? []) for (const file of view.deck?.files ?? []) wanted.set(screenFileKey(file.url), file);
+    // And its decks' quizzes' pictures, sounds and videos (issue #709).
+    for (const kept of all) for (const view of kept.current.set?.songs ?? []) for (const quiz of Object.values({ ...view.deck?.quizzes, ...view.quiz?.quizzes })) for (const file of quiz?.files ?? []) wanted.set(screenFileKey(file.url), file);
     const cache = await caches.open(FILES);
     const have = new Set((await cache.keys()).map((req) => req.url));
     for (const key of have) if (!wanted.has(key)) await cache.delete(key);

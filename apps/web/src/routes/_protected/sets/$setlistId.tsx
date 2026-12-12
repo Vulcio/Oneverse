@@ -19,7 +19,7 @@ import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progres
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
 import { AddPassage, AddSongs, AddText } from "./-add-songs";
-import { AddDeck } from "#/components/set-deck-item";
+import { AddDeck, AddQuiz } from "#/components/set-deck-item";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -110,6 +110,12 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       }
       setError(err instanceof Error ? err.message : String(err));
     }
+  }
+
+  /** An item added: the sidebar's list of the set follows too. */
+  function added(changed: SetlistDetail) {
+    setSet(changed);
+    announceSetChanged(changed);
   }
 
   function reorder(items: SetlistItem[]) {
@@ -230,17 +236,23 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               <CardTitle className="text-sm">{t("sets.addSongs")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <AddSongs set={set} onAdded={setSet} />
+              <AddSongs set={set} onAdded={added} />
               <div className="mt-4 border-t pt-4">
-                <AddText set={set} onAdded={setSet} />
+                <AddText set={set} onAdded={added} />
               </div>
               <div className="mt-4 border-t pt-4">
-                <AddPassage set={set} onAdded={setSet} />
+                <AddPassage set={set} onAdded={added} />
               </div>
               {/* Oneverse Slides isn't for everyone yet (Admin > Features). */}
               {session.features?.includes("slides") ? (
                 <div className="mt-4 border-t pt-4">
-                  <AddDeck set={set} onAdded={setSet} />
+                  <AddDeck set={set} onAdded={added} />
+                </div>
+              ) : null}
+              {/* Quizzes aren't for everyone yet either (issue #709). */}
+              {session.features?.includes("quizzes") ? (
+                <div className="mt-4 border-t pt-4">
+                  <AddQuiz set={set} onAdded={added} />
                 </div>
               ) : null}
             </CardContent>

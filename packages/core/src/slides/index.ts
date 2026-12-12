@@ -679,6 +679,16 @@ export interface SetItemDeck {
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`, where their Bibles allow; older servers leave it out. */
   passages?: DeckPassages;
+  /** Its Quiz slides' quizzes (issue #709), by id; older servers leave it out. */
+  quizzes?: DeckQuizzes;
+}
+
+/**
+ * A quiz on its own in a set (issue #709): drawn as a deck of one Quiz slide
+ * (`setItemQuizDocument`), its `id` the quiz's. Draw `view.deck ?? view.quiz`.
+ */
+export interface SetItemQuiz extends SetItemDeck {
+  quizzes: DeckQuizzes;
 }
 
 /**

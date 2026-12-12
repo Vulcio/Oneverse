@@ -170,6 +170,12 @@ export class SetlistsController {
     return this.setlists.offlineCopy(user, setlistId, { passages: query.for === "screens" ? "screen" : "offline" });
   }
 
+  /** Its quizzes played from Live and still open (issue #709), as its console and screens show them: anyone who can open the set. */
+  @Get(":setlistId/quiz-runs")
+  quizRuns(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string) {
+    return this.setlists.quizRuns(user, setlistId);
+  }
+
   /** One song of the set, readable by anyone who can open the set (guests included), with the viewer's private note. */
   @Get(":setlistId/items/:itemId/song")
   songView(

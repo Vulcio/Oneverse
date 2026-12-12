@@ -1,0 +1,121 @@
+// Quizzes in sets and Live (issue #709): a quiz added to a set on its own ("Add a quiz"), run from the
+// operator's console - its join step starts the run, its code on the paired screen, a phone joining and
+// answering, the console counting players and answers, the results on the screen - then "End the quiz",
+// which tells the phones it's over.
+import { chromium } from "playwright";
+import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+
+let page;
+const step = stepper(() => page);
+const host = await user("Quiz leader");
+const quizName = `Live quiz ${stamp}`;
+const quiz = await api(host, "POST", "/quizzes", {
+  name: quizName,
+  document: {
+    $schema: "quiz-document/v1",
+    revision: 0,
+    questions: [{ id: "qst_sea", kind: "single", prompt: "Which sea is saltiest?", choices: [{ id: "qch_dead", text: "The Dead Sea", correct: true }, { id: "qch_north", text: "The North Sea" }], seconds: 60 }],
+  },
+});
+const set = await api(host, "POST", "/setlists", { name: `Quiz night ${stamp}` });
+
+const browser = await chromium.launch();
+try {
+  const desk = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true })).newPage();
+  page = desk;
+  const errors = [];
+  for (const [name, one] of [
+    ["desk", desk],
+    ["tv", tv],
+    ["phone", phone],
+  ])
+    one.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+
+  await step("Add a quiz: the set lists the quizzes its editor can open, and adds one", async () => {
+    await signIn(desk, host);
+    await desk.goto(`${WEB}/sets/${set.id}`);
+    await desk.waitForLoadState("networkidle");
+    await desk.getByTestId("set-add-quiz").click();
+    const choices = desk.getByTestId("set-quiz-choices");
+    await choices.getByText(quizName).waitFor();
+    await choices.getByRole("button", { name: `Add ${quizName}` }).click();
+    await desk.getByTestId("set-quiz-row").getByText(quizName).waitFor();
+    const items = (await api(host, "GET", `/setlists/${set.id}`)).items;
+    if (items.length !== 1 || items[0].kind !== "QUIZ" || items[0].quiz?.id !== quiz.id) throw new Error(`not a quiz item: ${JSON.stringify(items)}`);
+  });
+
+  await step("a screen paired to the set", async () => {
+    page = tv;
+    await tv.goto(`${SCREEN}/`);
+    const code = (await tv.getByTestId("screen-code").innerText()).replace("-", "");
+    await api(host, "POST", `/screens/pairings/${code}/confirm`, { name: `Quiz TV ${stamp}`, mode: "LYRICS", setlistId: set.id });
+    await tv.getByTestId("screen-code").waitFor({ state: "detached", timeout: 15000 });
+  });
+
+  const tiles = desk.getByTestId("operator-slide");
+  await step("the console's join step starts the quiz: its code on the console and the screen", async () => {
+    page = desk;
+    await desk.getByTestId("set-operate").click();
+    await desk.waitForURL(`${WEB}/sets/${set.id}/operate`);
+    await desk.getByTestId("operator-tab-slides").click();
+    await tiles.nth(2).waitFor();
+    await desk.getByTestId("operator-take-shared").click();
+    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await tiles.first().click();
+    await desk.locator('[data-testid="operator-quiz-run"][data-phase="lobby"]').waitFor({ timeout: 10000 });
+    page = tv;
+    await tv.locator('[data-element="join"][data-code]').waitFor({ timeout: 10000 });
+  });
+  const code = await desk.getByTestId("operator-quiz-run").getAttribute("data-code");
+  if ((await tv.locator('[data-element="join"]').getAttribute("data-code")) !== code) throw new Error("the screen shows another code");
+
+  await step("a phone joins: the console counts the player", async () => {
+    page = phone;
+    await phone.goto(`${SCREEN}/j/${code}`);
+    await phone.getByTestId("quiz-phone-nickname").fill("Ada");
+    await phone.getByTestId("quiz-phone-join").click();
+    await phone.getByTestId("quiz-phone-in").waitFor();
+    page = desk;
+    await desk.locator('[data-testid="operator-quiz-players"][data-count="1"]').waitFor({ timeout: 10000 });
+  });
+
+  await step("the question asked from the console: on the screen and the phone, the answer counted", async () => {
+    await tiles.nth(1).click();
+    await desk.locator('[data-testid="operator-quiz-run"][data-phase="asking"]').waitFor({ timeout: 10000 });
+    page = tv;
+    await tv.locator('[data-element="question"]', { hasText: "Which sea is saltiest?" }).waitFor({ timeout: 10000 });
+    page = phone;
+    await phone.getByTestId("quiz-phone-choice").filter({ hasText: "The Dead Sea" }).click();
+    await phone.getByTestId("quiz-phone-sent").waitFor();
+    page = desk;
+    await desk.locator('[data-testid="operator-quiz-answered"][data-count="1"]').waitFor({ timeout: 10000 });
+  });
+
+  await step("its results on the screen, and the phone told it was right", async () => {
+    await tiles.nth(2).click();
+    page = tv;
+    await tv.locator('[data-element="choices"][data-phase="results"] [data-choice="A"][data-correct] [data-count="1"]').waitFor({ timeout: 10000 });
+    page = phone;
+    await phone.locator('[data-testid="quiz-phone-result"][data-result="right"]').waitFor({ timeout: 10000 });
+  });
+
+  await step("End the quiz asks first, then ends it on the phones", async () => {
+    page = desk;
+    await desk.getByTestId("operator-quiz-end").getByRole("button", { name: "End the quiz" }).click();
+    await desk.getByTestId("operator-quiz-end").getByRole("button", { name: "Yes, end it" }).click();
+    await desk.getByTestId("operator-quiz-run").waitFor({ state: "detached", timeout: 10000 });
+    page = phone;
+    await phone.getByTestId("quiz-phone-over").waitFor({ timeout: 15000 });
+    if ((await fetch(`${API}/quiz-runs/code/${code}`)).status !== 404) throw new Error("the run is still open");
+  });
+
+  await step("no page errors", async () => {
+    if (errors.length) throw new Error(errors.join("\n"));
+  });
+} finally {
+  await browser.close();
+}
+
+finish();

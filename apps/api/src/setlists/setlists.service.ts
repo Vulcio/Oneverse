@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -24,6 +24,8 @@ import { setOrder } from "../common/utils/set-order.js";
 import { songSearchWhere } from "../song-versions/song-search.js";
 import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js";
 import { DecksService } from "../decks/decks.service.js";
+import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
+import { QuizzesService } from "../quizzes/quizzes.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SongRequests } from "./song-requests.js";
@@ -68,6 +70,8 @@ const ITEM_INCLUDE = {
   setArrangement: { select: { id: true, name: true } },
   // A deck of slides (issue #646): anyone who can open the set sees it, as it plays.
   deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } }, brand: DECK_BRAND_SELECT } },
+  // A quiz on its own (issue #709): the same, drawn as a Quiz slide.
+  quiz: { select: { id: true, name: true, document: true } },
 } as const;
 
 /**
@@ -96,6 +100,8 @@ export class SetlistsService {
     private readonly songRequests: SongRequests,
     private readonly requestLibrary: SongRequestLibraryService,
     private readonly decks: DecksService,
+    private readonly quizzes: QuizzesService,
+    private readonly quizRunsService: QuizRunsService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -307,7 +313,7 @@ export class SetlistsService {
       // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
       songRequests: access.canEdit ? { limit: await this.songRequests.limitOf(set), count: set.songRequestCount } : null,
       items: set.items.map((item) => {
-        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? { id: item.deck.id, name: item.deck.name, slides: readDeckDocument(item.deck.document).slides.length } : null };
+        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? { id: item.deck.id, name: item.deck.name, slides: readDeckDocument(item.deck.document).slides.length } : null, quiz: item.quiz ? { id: item.quiz.id, name: item.quiz.name, questions: readQuizDocument(item.quiz.document).questions.filter(quizAsks).length } : null };
         const song = item.songVersion;
         const shown = readable.has(item.id) || inViewersLibrary(song);
         const sharedPersonalSong = !!set.ownerTeamId && song.ownerScope === "USER" && !!song.ownerUserId;
@@ -449,6 +455,7 @@ export class SetlistsService {
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
     const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : null;
     if (dto.deckId) await this.assertDeckAddable(user, dto.deckId);
+    if (dto.quizId) await this.assertQuizAddable(user, dto.quizId);
     const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
       if (!passage) throw new BadRequestException("Only a passage item has a screen template");
@@ -472,6 +479,11 @@ export class SetlistsService {
       // A deck of slides (issue #646): shown as it is when the set plays.
       if (dto.deckId) {
         await tx.setlistItem.create({ data: { setlistId, kind: "DECK", deckId: dto.deckId, position } });
+        return;
+      }
+      // A quiz on its own (issue #709): shown as a Quiz slide.
+      if (dto.quizId) {
+        await tx.setlistItem.create({ data: { setlistId, kind: "QUIZ", quizId: dto.quizId, position } });
         return;
       }
       // Slides of text (issue #305): nothing of a song's.
@@ -703,6 +715,8 @@ export class SetlistsService {
       // A deck's (issue #646): its document, and its files' addresses for the screens.
       // Its Bible passages' verses (issue #648) as `passages` may have them, like a passage item's.
       deck: item.deck ? await this.itemDeck(item.deck, passages, held) : null,
+      // A quiz's (issue #709): a deck of one Quiz slide, in the look of the set's team's brand kit.
+      quiz: item.quiz ? await this.itemQuiz(item.id, item.quiz, set) : null,
       // What happens after it (issue #199), with the key and tempo it goes from and to.
       transition: item.transition
         ? this.transitionView({ ...item, songVersion: song }, next && hasSong(next) && (readable.has(next.id) || inViewersLibrary(next.songVersion)) ? next : null, shown)
@@ -816,7 +830,8 @@ export class SetlistsService {
   /** A deck item's deck (issue #646), with its passages' verses as `use` may have them (issue #648). */
   private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0] }, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
     const document = readDeckDocument(deck.document);
-    return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held) };
+    const quizIds = deckQuizIds(document);
+    return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
   }
 
   /**
@@ -852,6 +867,26 @@ export class SetlistsService {
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
+  }
+
+  /** Its quizzes played from Live (issue #709), for anyone who can open the set. */
+  async quizRuns(user: AuthenticatedUser, setlistId: string) {
+    await this.sets.findViewable(user, setlistId);
+    return this.quizRunsService.ofSet(setlistId);
+  }
+
+  /** A quiz item's quiz (issue #709), as a deck of one Quiz slide in the look of its set's team's brand kit (else its organisation's). */
+  private async itemQuiz(itemId: string, quiz: { id: string; name: string }, set: { ownerTeamId: string | null }): Promise<SetItemQuiz> {
+    const brand = await this.decks.brandOf({ ownerTeamId: set.ownerTeamId, ownerOrganizationId: null });
+    const quizzes = await this.quizzes.inSet([quiz.id]);
+    return { id: quiz.id, name: quiz.name, document: setItemQuizDocument(quiz.id, itemId, deckTemplateLook(brand)), files: [], brand, passages: {}, quizzes };
+  }
+
+  /** A quiz put in a set (issue #709): one the person adding it can see. Everyone who opens the set then sees it, as a deck. */
+  private async assertQuizAddable(user: AuthenticatedUser, quizId: string): Promise<void> {
+    if (!(await hasFeature(this.prisma.client, user, "quizzes"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
+    const quiz = await this.prisma.client.quiz.findUnique({ where: { id: quizId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    if (!quiz || !(await this.policy.canSeeQuiz(user, quiz))) throw new NotFoundException("Quiz not found");
   }
 
   /** A passage item's passage (issue #301), with the screen template it's shown with (issue #310). */
@@ -959,7 +994,7 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,

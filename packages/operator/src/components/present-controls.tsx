@@ -1,4 +1,4 @@
-import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemDeck, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
+import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemDeckCut, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemDeck, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
 import { AudioLines, ChevronLeft, ChevronRight, MonitorOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -84,7 +84,7 @@ export function PresentControls({
 }) {
   const { t } = useTranslation();
   const sync = useLive();
-  const slides = useMemo(() => setItemSlides({ chart, text, passage, deck: deck?.document }), [chart, text, passage, deck]);
+  const slides = useMemo(() => setItemSlides({ chart, text, passage, deck: setItemDeckCut(deck) }), [chart, text, passage, deck]);
   const { presenting, show } = usePresenting(slides);
   const steps = useMemo(() => (chart ? structureOf(chart) : []), [chart]);
   const screens = sync.ready ? sync.members.filter((member) => member.screen) : [];

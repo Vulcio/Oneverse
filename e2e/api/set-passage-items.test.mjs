@@ -30,7 +30,7 @@ check("verses the Bible lacks: 404", r.status === 404, `${r.status} ${JSON.strin
 r = await call(leader, "POST", `/setlists/${set.id}/items`, { passage: { bibleId: "nope", reference: "John 3:16" } });
 check("a Bible that isn't imported: 404", r.status === 404, `${r.status}`);
 r = await call(leader, "POST", `/setlists/${set.id}/items`, { passage: { bibleId: bible.id, reference: "John 3:16" }, text: { title: "", body: "x" } });
-check("not a passage and a text", r.status === 400 && /one of songVersionId, text, passage, request or deckId/.test(String(r.body?.message)), `${r.status} ${r.body?.message}`);
+check("not a passage and a text", r.status === 400 && /one of songVersionId, text, passage, request, deckId or quizId/.test(String(r.body?.message)), `${r.status} ${r.body?.message}`);
 
 r = await call(leader, "GET", `/setlists/${set.id}/items/${item.id}/song`);
 check(

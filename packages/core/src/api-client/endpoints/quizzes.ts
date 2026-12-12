@@ -28,6 +28,8 @@ export function quizzesEndpoints({ request }: EndpointContext) {
     startQuizRun: (quizId: string, data: StartQuizRunRequest = {}) => request<QuizRunView>(`/quizzes/${encodeURIComponent(quizId)}/runs`, { method: "POST", body: JSON.stringify(data) }),
     /** A run as its presenter or a phone in it (with its token) sees it now. */
     getQuizRun: (runId: string, token?: string) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}`, token ? { headers: { "X-Quiz-Participant": token } } : undefined),
+    /** A set's quizzes played from Live and still open (issue #709), as its console and screens show them. */
+    listSetQuizRuns: (setlistId: string) => request<QuizRunView[]>(`/setlists/${encodeURIComponent(setlistId)}/quiz-runs`),
     /** Its presenter moves it: a question asked, its results, or over. */
     moveQuizRun: (runId: string, data: MoveQuizRunRequest) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}`, { method: "PATCH", body: JSON.stringify(data) }),
     /** What a code opens, before joining. */

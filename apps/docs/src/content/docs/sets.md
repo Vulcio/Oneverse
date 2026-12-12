@@ -92,6 +92,10 @@ A set can hold Bible passages too, read from a Bible an admin imported on the se
 
 A set can show a deck of slides too - the notices, a sermon's points, a welcome - made in [Oneverse Slides](/slides/) when the server has it. **Add a deck**, beside the other things a set can hold, lists the decks you can see; pick one and it goes at the end of the set. Anyone who can open the set sees the deck in it, even if the deck isn't shared with them. Opened from the set or in Live, it shows its slides as the screens draw them, each with its notes; **Open in Oneverse Slides** goes there to change it. On the [screens](/screens/) each slide shows as it was made, filling the screen, with the template's widgets over it; the hidden ones are skipped. A change made in Oneverse Slides shows on the screens at the next slide.
 
+### Quizzes
+
+A set can hold a quiz or a poll made in [Oneverse Slides](/slides/#quizzes-and-polls) on its own, while quizzes are open to you. **Add a quiz** lists the quizzes you can open, each with how many questions it has; pick one and it goes at the end of the set, shown as a Quiz slide in the look of the set's team brand. A quiz in a deck comes with the deck. Anyone who can open the set sees its quizzes in it, even ones not shared with them. In Live and the operator's console, presenting the quiz's first slide starts it for real, and the people in the room answer on their phones (see [Oneverse Slides](/slides/#in-a-set)).
+
 ## Playing from a set
 
 Click a song in the set to open its chart, as the set plays it: its version, in the set's key.

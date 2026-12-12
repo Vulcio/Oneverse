@@ -1,5 +1,5 @@
 import { generateId, ID_PREFIXES } from "../ids/index.js";
-import { DECK_DEFAULT_SIZE, newDeckSlide, type DeckColor, type DeckElement, type DeckParagraph, type DeckSlide } from "./index.js";
+import { DECK_DEFAULT_SIZE, emptyDeckDocument, newDeckSlide, type DeckDocument, type DeckColor, type DeckElement, type DeckParagraph, type DeckSlide } from "./index.js";
 
 /**
  * Page templates (issue #680): the slides people make most, ready to fill.
@@ -1057,6 +1057,20 @@ export const DECK_SIZE_RATIOS: { label: string; width: number; height: number }[
   { label: "9:16", width: 1080, height: 1920 },
   { label: "1:1", width: 1080, height: 1080 },
 ];
+
+/**
+ * A quiz on its own in a set (issue #709), as a deck of one Quiz slide in
+ * `look`: its ids made from the item's, so every screen and the console cut
+ * it into the same slides.
+ */
+export function setItemQuizDocument(quizId: string, itemId: string, look?: DeckTemplateLook): DeckDocument {
+  const key = itemId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30) || "quiz";
+  const slide = deckQuizSlide(quizId, { size: DECK_DEFAULT_SIZE, look });
+  return {
+    ...emptyDeckDocument(),
+    slides: [{ ...slide, id: `${ID_PREFIXES.slide}${key}`, elements: slide.elements.map((element) => ({ ...element, id: `${ID_PREFIXES.slideElement}${key}_${element.kind}` })) }],
+  };
+}
 
 /**
  * A Quiz slide (issue #649): the quiz it shows, laid out with its parts -

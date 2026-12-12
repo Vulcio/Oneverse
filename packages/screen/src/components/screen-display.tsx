@@ -1,4 +1,4 @@
-import { screenShowsChart, screenStepKey, composeBuiltInTemplate, type ScreenStep, metronomePositionAt, type SyncMetronome, formatScreenCode, screenBuiltInTemplate, type ScreenCurrent, type ScreenTheme, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { screenShowsChart, screenStepKey, composeBuiltInTemplate, type ScreenStep, type QuizRunView, metronomePositionAt, type SyncMetronome, formatScreenCode, screenBuiltInTemplate, type ScreenCurrent, type ScreenTheme, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { ChevronLeft, Music2, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,7 +29,7 @@ export function ScreenDisplay({ pairUrl, pinnedTheme }: { pairUrl: string; pinne
     <div className="fixed inset-0 cursor-none overflow-hidden bg-black text-white select-none" data-testid="screen-display" data-state={state.kind}>
       {state.kind === "pairing" ? <Pairing code={state.code} pairUrl={pairUrl} adding={state.adding} /> : null}
       {state.kind === "showing" ? (
-        <Showing current={state.current} presenting={state.presenting} online={state.online} keys={state.keys} step={state.step} stage={state.stage} offset={state.offset} music={state.music} theme={(pinned && composeBuiltInTemplate(pinned, { effects: state.current.screen.effects !== false })) || state.current.theme} itemThemes={pinned ? undefined : state.current.itemThemes} />
+        <Showing current={state.current} presenting={state.presenting} online={state.online} keys={state.keys} step={state.step} stage={state.stage} offset={state.offset} music={state.music} theme={(pinned && composeBuiltInTemplate(pinned, { effects: state.current.screen.effects !== false })) || state.current.theme} itemThemes={pinned ? undefined : state.current.itemThemes} quizRuns={state.quizRuns} />
       ) : null}
     </div>
   );
@@ -90,6 +90,7 @@ function Showing({
   music,
   theme,
   itemThemes,
+  quizRuns,
 }: {
   current: ScreenCurrent;
   presenting: SyncPresenting | null;
@@ -102,10 +103,11 @@ function Showing({
   music?: { metronome: SyncMetronome | null; itemId: string | null };
   theme: ScreenTheme;
   itemThemes?: Record<string, ScreenTheme>;
+  quizRuns?: Record<string, QuizRunView>;
 }) {
   const { t, i18n } = useTranslation();
   const set = current.set;
-  const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes });
+  const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes, quizRuns });
   // Where the music is (issue #395), for a template following it: the leader's click, while it plays for the song on screen.
   const metronome = music?.metronome ?? null;
   const position = useMemo(() => {

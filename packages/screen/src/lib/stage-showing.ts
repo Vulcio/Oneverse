@@ -1,4 +1,4 @@
-import { chartBars, composeBuiltInTemplate, screenLayers, slideKey, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { chartBars, composeBuiltInTemplate, screenLayers, setItemDeck, slideKey, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
@@ -22,6 +22,7 @@ export function useStageShowing({
   screen,
   theme,
   itemThemes,
+  quizRuns,
 }: {
   set: SetlistOfflineCopy | null;
   /** The songs' credits, by song version. */
@@ -33,6 +34,8 @@ export function useStageShowing({
   screen: { id: string; hiddenLayers?: readonly ScreenSwitchableLayer[] | null };
   theme: ScreenTheme | null | undefined;
   itemThemes?: Record<string, ScreenTheme>;
+  /** Its set's quizzes played from Live (issue #709), by quiz. */
+  quizRuns?: Record<string, QuizRunView>;
 }): { look: ScreenTheme; song: StageSong | null; live: StageLive; presented: boolean } {
   const { t, i18n } = useTranslation();
   const view = presenting && set ? set.songs.find((song) => song.item.id === presenting.itemId) : undefined;
@@ -40,7 +43,8 @@ export function useStageShowing({
   // before themes (issue #194) has none: the default look.
   const look = (view && itemThemes?.[view.item.id]) || theme || composeBuiltInTemplate("classic")!;
   const song = useMemo<StageSong | null>(() => {
-    if (!view || (!view.song && !view.text && !view.passage && !view.deck)) return null;
+    const deck = view ? setItemDeck(view) : null;
+    if (!view || (!view.song && !view.text && !view.passage && !deck)) return null;
     const { chart, slides: cut } = setItemView(view);
     // Not the words the presenter's slides say (the song edited since, issue #247): no words rather than another slide's.
     const slides = presenting?.slideKey && slideKey(cut) !== presenting.slideKey ? cut.map((slide) => ({ ...slide, lines: [] })) : cut;
@@ -53,9 +57,9 @@ export function useStageShowing({
       chart,
       bars: chart && view.song ? chartBars(chart, view.song.document) : null,
       // A deck (issue #646): its slides drawn as made, with its files.
-      deck: view.deck ? { document: view.deck.document, look: { files: view.deck.files, brand: view.deck.brand ?? null, passages: view.deck.passages } } : null,
+      deck: deck ? { document: deck.document, look: { files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns } } : null,
     };
-  }, [view, credits, t, presenting?.slideKey]);
+  }, [view, credits, t, presenting?.slideKey, quizRuns]);
 
   // Each item's slides, counted once per set (issue #289): the Slide count widget's set.
   const slideCounts = useMemo(() => (set?.songs ?? []).map((one) => setItemView(one).slides.length), [set]);

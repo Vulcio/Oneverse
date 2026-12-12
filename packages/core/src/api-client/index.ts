@@ -64,7 +64,7 @@ import type { RecordingAnalysis } from "../recording/analysis-check.js";
 import type { BrandAssetKind, BrandContent } from "../brands/index.js";
 import type { z } from "zod";
 import type { SetItemPassage } from "../screens/index.js";
-import type { SetItemDeck } from "../slides/index.js";
+import type { SetItemDeck, SetItemQuiz } from "../slides/index.js";
 import type { BibleSourceFormat } from "../scriptures/bible.js";
 import type { PassageChapter } from "../scriptures/references.js";
 import type { OrganizationKind, OrganizationSize, OrganizationMode, TeamJoining } from "../requests/organizations.js";
@@ -381,6 +381,8 @@ export interface SetlistItem {
   request?: SetlistItemRequestView | null;
   /** A deck of slides (issue #646): its name and how many slides; null or left out for any other kind. */
   deck?: { id: string; name: string; slides: number } | null;
+  /** A quiz on its own (issue #709): its name and how many questions; null or left out for any other kind. */
+  quiz?: { id: string; name: string; questions: number } | null;
   position: number;
   /** Semitones relative to the song's own key. */
   transposeSteps: number;
@@ -468,6 +470,8 @@ export interface SetlistSongView {
   passage?: SetItemPassage | null;
   /** A deck item's deck (issue #646): its document and files; null or left out for any other kind. */
   deck?: SetItemDeck | null;
+  /** A quiz item's quiz (issue #709), as a deck of one Quiz slide; null or left out for any other kind. */
+  quiz?: SetItemQuiz | null;
   /** What happens after it (issue #199), with the keys and tempos either side as played; null: nothing said. */
   transition?: SetTransitionView | null;
   song:

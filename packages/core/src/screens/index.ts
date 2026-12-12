@@ -1,4 +1,5 @@
-import { deckSlides, type DeckDocument } from "../slides/index.js";
+import { deckSlides, type DeckDocument, type SetItemDeck } from "../slides/index.js";
+import type { DeckQuizzes } from "../quizzes/index.js";
 import type { RenderedChart, RenderedChord } from "../song-document/render.js";
 import { barAt, lineAtPosition, type BeatPlace, type ChartBar } from "../song-document/bars.js";
 import type { PassageChapter } from "../scriptures/references.js";
@@ -469,11 +470,11 @@ export function passageSlides(passage: Pick<SetItemPassage, "bookName" | "chapte
  * A set item's slides, whatever it is (issue #305) - the one rule every
  * client cuts an item by, so only "this item, slide N" crosses the network:
  * a song's chart by lyricSlides, a text by textSlides, a passage by
- * passageSlides, a deck by deckSlides (#646); anything else (a song the viewer can't read, a kind this
+ * passageSlides, a deck by deckSlides (#646), with its quizzes' steps (#709: `setItemDeckCut`); anything else (a song the viewer can't read, a kind this
  * client doesn't know) has none.
  */
 export function setItemSlides(
-  item: { chart?: Pick<RenderedChart, "passes"> | null; text?: { title: string; body: string } | null; passage?: Pick<SetItemPassage, "bookName" | "chapters" | "projection" | "template"> | null; deck?: Pick<DeckDocument, "slides"> | null },
+  item: { chart?: Pick<RenderedChart, "passes"> | null; text?: { title: string; body: string } | null; passage?: Pick<SetItemPassage, "bookName" | "chapters" | "projection" | "template"> | null; deck?: (Pick<DeckDocument, "slides"> & { quizzes?: DeckQuizzes }) | null },
   size: number = LYRIC_LINES_PER_SLIDE,
 ): ScreenSlide[] {
   if (item.chart) return lyricSlides(item.chart, size);
@@ -536,3 +537,16 @@ export * from "./timers.js";
 export * from "./day-set.js";
 export * from "./widgets.js";
 export * from "./step.js";
+
+/**
+ * The deck a set item draws (issue #709): a deck item's, or a quiz item's
+ * deck of one Quiz slide; null for anything else.
+ */
+export function setItemDeck(view: { deck?: SetItemDeck | null; quiz?: SetItemDeck | null }): SetItemDeck | null {
+  return view.deck ?? view.quiz ?? null;
+}
+
+/** A set item's deck as setItemSlides cuts it: its slides, with its Quiz slides' quizzes so each question is its steps (issue #709). */
+export function setItemDeckCut(deck: Pick<SetItemDeck, "document" | "quizzes"> | null | undefined): (Pick<DeckDocument, "slides"> & { quizzes?: DeckQuizzes }) | null {
+  return deck ? { slides: deck.document.slides, ...(deck.quizzes && { quizzes: deck.quizzes }) } : null;
+}

@@ -1,4 +1,4 @@
-import { SCREEN_REPORT_EVERY_MS, SYNC_PATH, slideKey, stepPresenting, type ScreenCurrent, type ScreenStep, type SyncMetronome, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
+import { SCREEN_REPORT_EVERY_MS, SYNC_PATH, slideKey, stepPresenting, type QuizRunView, type ScreenCurrent, type ScreenStep, type SyncMetronome, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
 import { useEffect, useRef, useState } from "react";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { forgetKept, heldPassages, keepPresenting, keepScreen, keptScreen, withHeld } from "./screen-kept";
@@ -58,6 +58,8 @@ export type ScreenDisplayState =
        * for everyone, as Next slide in Live.
        */
       step: (step: ScreenStep) => void;
+      /** Its set's quizzes played from Live (issue #709), by quiz: their codes and answers on its Quiz slides. */
+      quizRuns: Record<string, QuizRunView>;
     }
   | { kind: "error"; message: string };
 
@@ -345,6 +347,20 @@ export function useScreenDisplay(): ScreenDisplayState {
     let presentingRev = 0;
     /** The words last loaded again for: a key this screen still can't match isn't fetched over and over. */
     let reloadedFor: string | null = null;
+    /** Its set's quizzes played from Live (issue #709), read again when one changes or what's presented does. */
+    let quizRuns: Record<string, QuizRunView> = {};
+    let quizRunsAsked = 0;
+    const loadQuizRuns = async () => {
+      // Only a set showing quizzes has any to read.
+      if (!current?.set?.songs.some((view) => view.quiz || (view.deck?.quizzes && Object.keys(view.deck.quizzes).length))) return;
+      const asked = ++quizRunsAsked;
+      const runs = await fetch(api("/screens/current/quiz-runs"), { headers: { Authorization: `Screen ${kept}` } })
+        .then((response) => (response.ok ? (response.json() as Promise<QuizRunView[]>) : null))
+        .catch(() => null);
+      if (!runs || stopped || asked !== quizRunsAsked) return;
+      quizRuns = Object.fromEntries(runs.map((run) => [run.quizId, run]));
+      show();
+    };
 
     // Disconnected, or its pairing ended (issue #284): another profile, or a new code.
     const forget = () => {
@@ -367,7 +383,7 @@ export function useScreenDisplay(): ScreenDisplayState {
       show();
     };
     const show = () => {
-      if (current) setState({ kind: "showing", current, presenting: presenting.current, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step });
+      if (current) setState({ kind: "showing", current, presenting: presenting.current, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step, quizRuns });
     };
     async function load() {
       // Its own day and time: a screen following its owner's schedule shows the set of the day (issue #274).
@@ -386,6 +402,7 @@ export function useScreenDisplay(): ScreenDisplayState {
       current = loaded;
       nameShown(current.screen.name, current.screen.owner.name);
       show();
+      void loadQuizRuns();
       // Kept for when the network goes (issue #195), with its template's files.
       void keepScreen(kept, loaded);
     }
@@ -418,6 +435,8 @@ export function useScreenDisplay(): ScreenDisplayState {
           remoteKeys = !!message.screen.remoteKeys;
           void load();
         }
+        // One of its set's quizzes changed (issue #709): read again.
+        if (message.type === "quiz") void loadQuizRuns();
         if (message.type === "pong") {
           // Half the round trip each way: near enough for a timer's seconds.
           const was = offset.current;
@@ -430,7 +449,10 @@ export function useScreenDisplay(): ScreenDisplayState {
           const was = presenting.current;
           presenting.current = message.session?.presenting ?? null;
           presentingRev = message.session?.presentingRev ?? 0;
-          if (JSON.stringify(was) !== JSON.stringify(presenting.current)) void keepPresenting(kept, presenting.current);
+          if (JSON.stringify(was) !== JSON.stringify(presenting.current)) {
+            void keepPresenting(kept, presenting.current);
+            void loadQuizRuns();
+          }
           stage.current = message.stage ?? null;
           const metronome = message.session?.metronome ?? null;
           const open = message.session?.itemId ?? null;

@@ -7,6 +7,7 @@ import { capabilitiesIn } from "../roles/capabilities.js";
 import { setCueItems } from "./cue-items.js";
 import { endLiveSession, recordLiveOp, startLiveSession } from "./live-sessions.js";
 import { issueLivePass, livePassKey, pulseRoomAddress } from "./live-pass.js";
+import type { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import type { ScreensService } from "../screens/screens.service.js";
 import { SCREEN_ONLINE_TTL_S, SCREEN_REPORT_TTL_S, screenOnlineKey, screenReportKey } from "../screens/screen-channel.js";
 import type { SetlistAccessService } from "../setlists/setlist-access.service.js";
@@ -58,7 +59,15 @@ export class SetSessions {
     private readonly prisma: PrismaService,
     private readonly access: SetlistAccessService,
     private readonly screens: ScreensService,
+    private readonly quizRuns: QuizRunsService,
   ) {}
+
+  /** What's presented changed (issue #709): a Quiz slide's quiz runs for the set, step by step; the set's Live ending ends them. */
+  private followQuizzes(setId: string, op: LiveOp, before: SyncPresenting | null | undefined, after: SyncPresenting | null | undefined, userId: string | null) {
+    const ended = op.kind === "end";
+    if (!ended && JSON.stringify(before ?? null) === JSON.stringify(after ?? null)) return;
+    void (ended ? this.quizRuns.endForSet(setId) : this.quizRuns.followLive(setId, after, userId)).catch((err: unknown) => this.logger.warn(`Quiz of ${setId} not followed: ${String(err)}`));
+  }
 
   /** A screen signing in (issue #186): its token, then its set, joined at once. */
   async signInScreen(connection: Connection, token: string) {
@@ -277,10 +286,13 @@ export class SetSessions {
     const actor: LiveActor = { userId: `screen:${screen.id}`, name: screen.name, device: `s:${screen.id}`, canLead: false, canOperate: true };
     const op: LiveOp = { kind: "present", presenting, basedOn: basedOn as number | undefined };
     const result = await this.withSetLock(setId, async () => {
-      const applied = applyLiveOp(await this.read(setId), actor, op, Date.now());
+      const current = await this.read(setId);
+      const applied = applyLiveOp(current, actor, op, Date.now());
       if (applied.ok && applied.changed && applied.session) {
+        const before = current?.presenting;
         await this.write(setId, applied.session);
         const session = applied.session;
+        this.followQuizzes(setId, op, before, session.presenting, null);
         if (session.sessionId) await recordLiveOp({ sessionId: session.sessionId, rev: session.rev, epoch: session.epoch ?? 0, at: Date.now(), userId: null, deviceId: actor.device, origin: "cloud", op }).catch(() => undefined);
       }
       return applied;
@@ -433,6 +445,7 @@ export class SetSessions {
       if (result.code === "stale") void this.broadcastLocal(setId);
       return;
     }
+    this.followQuizzes(setId, op, previous?.presenting, result.session?.presenting, connection.user.id);
     // Another item: its own timer, if it has one, starts (issue #269).
     const itemId = result.session?.itemId;
     if (op.kind === "tempo" && itemId && itemId !== previous?.itemId) await this.itemTimer(setId, itemId).catch(() => undefined);
