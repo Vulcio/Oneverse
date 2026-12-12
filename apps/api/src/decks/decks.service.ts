@@ -159,8 +159,11 @@ export class DecksService {
     const before = new Set(stored ? deckQuizIds(readDeckDocument(stored.document)) : []);
     const added = deckQuizIds(document).filter((id) => !before.has(id));
     if (added.length === 0) return;
-    const seen = await this.quizzes.forDeck(user, added);
-    if (added.some((id) => !seen[id])) throw new NotFoundException("Quiz not found");
+    // One that doesn't exist shows nothing (its slide says so); one that does must be the saver's to open.
+    const existing = await this.prisma.client.quiz.findMany({ where: { id: { in: added } }, select: { id: true } });
+    if (existing.length === 0) return;
+    const seen = await this.quizzes.forDeck(user, existing.map((quiz) => quiz.id));
+    if (existing.some((quiz) => !seen[quiz.id])) throw new NotFoundException("Quiz not found");
   }
 
   async remove(user: AuthenticatedUser, deckId: string): Promise<void> {
