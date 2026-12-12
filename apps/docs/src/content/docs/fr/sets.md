@@ -92,6 +92,10 @@ Un déroulé peut aussi contenir des passages de la Bible, lus dans une Bible qu
 
 Un déroulé peut aussi afficher une présentation - les annonces, les points d'une prédication, un accueil - faite dans [Oneverse Slides](/fr/slides/) quand le serveur l'a. **Ajouter une présentation**, à côté des autres éléments qu'un déroulé peut contenir, liste les présentations que vous voyez ; choisissez-en une et elle va à la fin du déroulé. Quiconque peut ouvrir le déroulé voit la présentation qu'elle contient, même si elle ne lui est pas partagée. Ouverte depuis le déroulé ou en Live, elle montre ses diapositives telles que les écrans les affichent, chacune avec ses notes ; **Ouvrir dans Oneverse Slides** y mène pour la modifier. Sur les [écrans](/fr/screens/), chaque diapositive s'affiche telle qu'elle a été faite, en plein écran, avec les widgets du modèle par-dessus ; les masquées sont sautées. Une modification faite dans Oneverse Slides apparaît sur les écrans à la diapositive suivante.
 
+### Quiz
+
+Un déroulé peut contenir un quiz ou un sondage fait dans [Oneverse Slides](/fr/slides/#quiz-et-sondages) tout seul, quand les quiz vous sont ouverts. **Ajouter un quiz** liste les quiz que vous pouvez ouvrir, chacun avec son nombre de questions ; choisissez-en un et il va à la fin du déroulé, affiché comme une diapositive Quiz dans le style de la marque de l'équipe du déroulé. Un quiz dans une présentation vient avec elle. Quiconque peut ouvrir le déroulé voit ses quiz, même ceux qui ne lui sont pas partagés. En Live et dans la console de l'opérateur, présenter la première diapositive du quiz le démarre pour de vrai, et les personnes dans la salle répondent sur leur téléphone (voir [Oneverse Slides](/fr/slides/#dans-un-déroulé)).
+
 ## Jouer depuis un déroulé
 
 Cliquez sur un chant du déroulé pour ouvrir sa grille, telle que le déroulé la joue : sa version, dans la tonalité du déroulé.

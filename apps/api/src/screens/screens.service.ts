@@ -17,6 +17,7 @@ import { SCREEN_CHANNEL, screenOnlineKey, screenReportKey } from "./screen-chann
 import { giveBackScreen, NOT_BORROWED, type BorrowedFrom } from "./borrowed-screens.js";
 import { templateLayout, templateLook, TEMPLATE_PARTS_SELECT, type TemplateParts } from "./screen-templates.js";
 import { ScreenThemesService } from "./screen-themes.service.js";
+import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { grantedScreens, teamAllowed, type ScreenTeams } from "./screen-use.js";
 
 export { SCREEN_CHANNEL };
@@ -144,7 +145,15 @@ export class ScreensService {
     private readonly access: SetlistAccessService,
     private readonly setlists: SetlistsService,
     private readonly themes: ScreenThemesService,
+    private readonly quizRunsService: QuizRunsService,
   ) {}
+
+  /** The quizzes its set plays from Live (issue #709): what its Quiz slides show of them. */
+  async quizRuns(token: string) {
+    const screen = await this.byToken(token);
+    if (!screen) throw new NotFoundException("This screen was disconnected");
+    return screen.setlistId ? this.quizRunsService.ofSet(screen.setlistId) : [];
+  }
 
   /** A new code for a screen to show, and the secret it claims its token with. */
   async startPairing(kind: ScreenKind = "SCREEN"): Promise<{ pairingId: string; code: string; secret: string; expiresAt: string }> {

@@ -130,6 +130,21 @@ export class QuizzesService {
     return answer;
   }
 
+  /**
+   * The quizzes a deck in a set shows (issue #709), for everyone the set is
+   * shown to, screens included, as its slides are: whoever put a quiz in the
+   * deck could see it (`DecksService.assertSeenQuizzes`). A deleted one is null.
+   */
+  async inSet(quizIds: readonly string[]): Promise<DeckQuizzes> {
+    if (quizIds.length === 0) return {};
+    const quizzes = await this.prisma.client.quiz.findMany({ where: { id: { in: [...quizIds] } }, select: { id: true, name: true, document: true, files: { select: QUIZ_FILE_SELECT } } });
+    const found = new Map(quizzes.map((quiz) => [quiz.id, quiz]));
+    return Object.fromEntries(quizIds.map((id) => {
+      const quiz = found.get(id);
+      return [id, quiz ? { name: quiz.name, document: readQuizDocument(quiz.document), files: presentQuizFiles(quiz.files) } : null];
+    }));
+  }
+
   /** A picture, a sound or a video for its questions (issue #700); a question then shows it by id. Counts against the quiz's team's pool, else the uploader's. */
   async addFile(user: AuthenticatedUser, quizId: string, kind: QuizMediaKind, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }): Promise<QuizFileView> {
     const quiz = await this.changeable(user, quizId);

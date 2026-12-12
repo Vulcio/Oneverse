@@ -1,6 +1,6 @@
 import type { SetlistOfflineCopy } from "../api-client/index.js";
 import type { ScreenSlide } from "../screens/index.js";
-import { setItemSlides, slideKey } from "../screens/index.js";
+import { setItemDeck, setItemDeckCut, setItemSlides, slideKey } from "../screens/index.js";
 import { renderChart } from "../song-document/render.js";
 import type { SyncPresenting } from "../sync/index.js";
 
@@ -43,7 +43,8 @@ export function cueItemsOfCopy(copy: Pick<SetlistOfflineCopy, "songs">): CueItem
     .map((view) => {
       if (view.text) return cueItem(view.item.id, setItemSlides({ text: view.text }));
       // A deck (issue #646): each slide its own section.
-      if (view.deck) return cueItem(view.item.id, setItemSlides({ deck: view.deck.document }));
+      const deck = setItemDeck(view);
+      if (deck) return cueItem(view.item.id, setItemSlides({ deck: setItemDeckCut(deck) }));
       if (!view.song) return cueItem(view.item.id, null);
       return cueItem(view.item.id, setItemSlides({ chart: renderChart(view.song.document, view.arrangement?.document ?? null) }));
     });

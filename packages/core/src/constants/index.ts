@@ -176,7 +176,7 @@ export type LiveViewValue = (typeof LIVE_VIEWS)[number];
  * change, a pad under a prayer (TRANSITION, with a note).
  */
 /** What a set's item is (issue #305): a song, slides of text, a Bible passage (issue #301), a song asked for (#621), or a deck of slides (Oneverse Slides, #646). A client that doesn't know a kind shows it as a placeholder. */
-export const SETLIST_ITEM_KINDS = ["SONG", "TEXT", "PASSAGE", "REQUEST", "DECK"] as const;
+export const SETLIST_ITEM_KINDS = ["SONG", "TEXT", "PASSAGE", "REQUEST", "DECK", "QUIZ"] as const;
 export type SetlistItemKind = (typeof SETLIST_ITEM_KINDS)[number];
 
 export const SET_TRANSITIONS = ["STOP", "NEXT", "SEGUE", "TRANSITION"] as const;

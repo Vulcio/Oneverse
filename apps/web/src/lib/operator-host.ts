@@ -24,6 +24,7 @@ export function songverseOperatorHost(setId: string): OperatorHost {
       lead: leadSync,
       usePanelRoom: useSidePanelRoom,
       presets: { load: () => apiClient.getOperatorPresets(setId), save: (data) => apiClient.saveOperatorPresets(setId, data) },
+      quizRuns: { load: () => apiClient.listSetQuizRuns(setId), move: (runId, data) => apiClient.moveQuizRun(runId, data) },
       listScreens: () => apiClient.listScreens(setId),
       screenLooks: () => apiClient.getSetScreenLooks(setId),
       borrowing: {

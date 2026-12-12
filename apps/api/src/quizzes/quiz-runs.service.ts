@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import {
   deckQuizIds,
+  deckSlides,
   normalizeQuizRunCode,
   QUIZ_ANSWER_GRACE_MS,
   QUIZ_RUN_CODE_ALPHABET,
@@ -12,8 +13,11 @@ import {
   quizQuestionNumber,
   quizQuestionIsScored,
   quizQuestionForPhones,
+  quizStep,
   readDeckDocument,
   readQuizDocument,
+  setItemQuizDocument,
+  type DeckQuizzes,
   type JoinQuizRunRequest,
   type MoveQuizRunRequest,
   type QuizAnswerRequest,
@@ -23,6 +27,7 @@ import {
   type QuizRunPhase,
   type QuizRunView,
   type StartQuizRunRequest,
+  type SyncPresenting,
 } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -32,6 +37,8 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { screenUrl } from "../common/utils/web-apps.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { capabilitiesIn } from "../roles/capabilities.js";
+import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { presentQuizFiles, QUIZ_FILE_SELECT } from "./quiz-files.js";
 
 /** Where a run changing is announced (issue #700), to every API instance: SyncServer tells the devices watching it. */
@@ -49,6 +56,7 @@ const RUN_SELECT = {
   code: true,
   open: true,
   hostUserId: true,
+  setlistId: true,
   phase: true,
   questionId: true,
   openedAt: true,
@@ -70,8 +78,8 @@ type RunRow = Prisma.QuizRunGetPayload<{ select: typeof RUN_SELECT }>;
 const PARTICIPANT_SELECT = { id: true, name: true, score: true, runId: true } as const satisfies Prisma.QuizParticipantSelect;
 type ParticipantRow = Prisma.QuizParticipantGetPayload<{ select: typeof PARTICIPANT_SELECT }>;
 
-/** Who's looking at a run: its presenter, or a phone in it. */
-type Looker = { host: true } | { host: false; participant: ParticipantRow };
+/** Who's looking at a run: its presenter, a phone in it, or a set's screens and console following it in Live (issue #709). */
+type Looker = { host: true } | { host: false; participant: ParticipantRow } | { host: false; viewer: true };
 
 /**
  * A quiz's runs (issue #700): started from Play by someone who can edit the
@@ -97,13 +105,17 @@ export class QuizRunsService {
     if (!(await this.access.canEdit(user, quiz)) && !(data.deckId && (await this.editsDeckShowing(user, data.deckId, quizId)))) {
       throw new ForbiddenException("Only the quiz's editors, or the editors of a deck showing it, start it");
     }
-    const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, hostUserId: user.id, open: true }, select: { id: true }, orderBy: { createdAt: "desc" } });
+    const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, hostUserId: user.id, open: true, setlistId: null }, select: { id: true }, orderBy: { createdAt: "desc" } });
     if (open) return this.view(await this.run(open.id), { host: true });
+    return this.view(await this.run(await this.create({ quizId, hostUserId: user.id, deckId: data.deckId ?? null, setlistId: null })), { host: true });
+  }
+
+  /** A new run with a code no open run has. */
+  private async create(data: { quizId: string; hostUserId: string | null; deckId: string | null; setlistId: string | null }): Promise<string> {
     for (let attempt = 0; attempt < 20; attempt++) {
       const code = Array.from({ length: QUIZ_RUN_CODE_LENGTH }, () => QUIZ_RUN_CODE_ALPHABET[randomInt(QUIZ_RUN_CODE_ALPHABET.length)]).join("");
       if (await this.prisma.client.quizRun.findFirst({ where: { code, open: true }, select: { id: true } })) continue;
-      const run = await this.prisma.client.quizRun.create({ data: { quizId, code, hostUserId: user.id, deckId: data.deckId ?? null }, select: { id: true } });
-      return this.view(await this.run(run.id), { host: true });
+      return (await this.prisma.client.quizRun.create({ data: { ...data, code }, select: { id: true } })).id;
     }
     throw new ConflictException("No code is free: try again");
   }
@@ -112,6 +124,13 @@ export class QuizRunsService {
   async move(user: AuthenticatedUser, runId: string, data: MoveQuizRunRequest): Promise<QuizRunView> {
     const run = await this.hosted(user, runId);
     if (!run.open) throw new ConflictException({ code: "QUIZ_RUN_ENDED", message: "This run is over" });
+    await this.moveRun(run, data);
+    return this.view(await this.run(runId), { host: true });
+  }
+
+  /** A run moved, whoever moves it: its presenter, or Live following what's presented (issue #709). */
+  private async moveRun(run: RunRow, data: MoveQuizRunRequest): Promise<void> {
+    const runId = run.id;
     const now = new Date();
     let change: Prisma.QuizRunUpdateInput;
     if (data.phase === "asking" || data.phase === "results") {
@@ -129,8 +148,52 @@ export class QuizRunsService {
     } else if (data.phase === "ended") change = { phase: "ended", open: false, endedAt: now };
     else change = { phase: "lobby", questionId: null, openedAt: null, closesAt: null };
     await this.prisma.client.quizRun.update({ where: { id: runId }, data: change });
-    await this.announce(runId);
-    return this.view(await this.run(runId), { host: true });
+    await this.announce(runId, run.setlistId);
+  }
+
+  /**
+   * Live following what's presented (issue #709): a set's Quiz slide shown
+   * starts its quiz's run for the set (once: one open run per quiz and set),
+   * and each step moves it - people joining, a question asked, its results.
+   * Whoever may present the set runs its quizzes; the run's host is who
+   * first showed it (none for a screen's remote).
+   */
+  async followLive(setId: string, presenting: SyncPresenting | null | undefined, userId: string | null): Promise<void> {
+    if (!presenting || presenting.black) return;
+    const item = await this.prisma.client.setlistItem.findFirst({ where: { id: presenting.itemId, setlistId: setId }, select: { id: true, deck: { select: { id: true, document: true } }, quiz: { select: { id: true } } } });
+    const document = item?.deck ? readDeckDocument(item.deck.document) : item?.quiz ? setItemQuizDocument(item.quiz.id, item.id) : null;
+    if (!item || !document) return;
+    const quizIds = deckQuizIds(document);
+    if (quizIds.length === 0) return;
+    const rows = await this.prisma.client.quiz.findMany({ where: { id: { in: quizIds } }, select: { id: true, name: true, document: true } });
+    const quizzes: DeckQuizzes = Object.fromEntries(rows.map((row) => [row.id, { name: row.name, document: readQuizDocument(row.document), files: [] }]));
+    const shown = deckSlides({ slides: document.slides, quizzes })[presenting.slide]?.deck;
+    const quizId = shown && document.slides.find((slide) => slide.id === shown.slideId)?.quiz?.quizId;
+    const quiz = quizId ? quizzes[quizId] : null;
+    if (!quizId || !quiz) return;
+    const step = quizStep(quiz.document, shown.step ?? 0);
+    const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "desc" } });
+    const run = await this.run(open?.id ?? (await this.create({ quizId, hostUserId: userId, deckId: item.deck?.id ?? null, setlistId: setId })));
+    const target: MoveQuizRunRequest = step && step.phase !== "join" ? { phase: step.phase, questionId: step.question.id } : { phase: "lobby" };
+    // A new run is announced at once, even when it starts where it should be (the join step).
+    if (!open) await this.announce(run.id, setId);
+    // Already there (the same slide sent again, a screen reconnecting): its time keeps running.
+    if (run.phase === target.phase && (target.phase === "lobby" || run.questionId === target.questionId)) return;
+    await this.moveRun(run, target);
+  }
+
+  /** A set's quizzes played from Live and still open (issue #709), as its screens and console see them. */
+  async ofSet(setId: string): Promise<QuizRunView[]> {
+    const runs = await this.prisma.client.quizRun.findMany({ where: { setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "asc" } });
+    return Promise.all(runs.map(async (one) => this.view(await this.run(one.id), { host: false, viewer: true })));
+  }
+
+  /** A set's Live ended (issue #709): its quizzes end with it. */
+  async endForSet(setId: string): Promise<void> {
+    const runs = await this.prisma.client.quizRun.findMany({ where: { setlistId: setId, open: true }, select: { id: true } });
+    if (runs.length === 0) return;
+    await this.prisma.client.quizRun.updateMany({ where: { id: { in: runs.map((run) => run.id) } }, data: { phase: "ended", open: false, endedAt: new Date() } });
+    await Promise.all(runs.map((run) => this.announce(run.id, setId)));
   }
 
   /** A run as its presenter (signed in) or a phone in it (its token) sees it. */
@@ -183,7 +246,7 @@ export class QuizRunsService {
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ConflictException("Already joined: join again from the same device");
         throw err;
       });
-    this.announceSoon(run.id);
+    this.announceSoon(run.id, run.setlistId);
     return { token, run: await this.view(await this.run(run.id), { host: false, participant }) };
   }
 
@@ -214,7 +277,7 @@ export class QuizRunsService {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ConflictException({ code: "QUIZ_ANSWERED", message: "Already answered" });
       throw err;
     }
-    this.announceSoon(runId);
+    this.announceSoon(runId, run.setlistId);
     return this.view(run, { host: false, participant: { ...participant, score: participant.score + points } });
   }
 
@@ -224,6 +287,9 @@ export class QuizRunsService {
   }
 
   private async view(run: RunRow, looker: Looker): Promise<QuizRunView> {
+    const player = "participant" in looker ? looker.participant : null;
+    // The set's screens and console (issue #709) see the counts as they come, as its presenter does.
+    const follows = looker.host || "viewer" in looker;
     const document = readQuizDocument(run.quiz.document);
     const phase = run.phase as QuizRunPhase;
     const index = run.questionId ? document.questions.findIndex((one) => one.id === run.questionId) : -1;
@@ -232,10 +298,10 @@ export class QuizRunsService {
     const [participants, answers, mine, best] = await Promise.all([
       this.prisma.client.quizParticipant.count({ where: { runId: run.id } }),
       question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
-      !looker.host && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: looker.participant.id, questionId: question.id } }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
-      shown || (looker.host && phase !== "asking") ? this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }], take: STANDINGS }) : Promise.resolve(null),
+      player && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: player.id, questionId: question.id } }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
+      shown || (follows && phase !== "asking") ? this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }], take: STANDINGS }) : Promise.resolve(null),
     ]);
-    const sees = looker.host || shown;
+    const sees = follows || shown;
     const counts = question && sees && question.kind !== "order" ? question.choices.map((choice) => answers.filter((answer) => answer.choiceIds.includes(choice.id)).length) : null;
     const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : [])) : null;
     const values = question?.kind === "slider" && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
@@ -265,16 +331,16 @@ export class QuizRunsService {
       right,
       files: presentQuizFiles(run.quiz.files),
       host: looker.host,
-      you: looker.host
+      you: !player
         ? null
         : {
-            id: looker.participant.id,
-            name: looker.participant.name,
+            id: player.id,
+            name: player.name,
             // A question's points count once its results are shown: until then, not even its own phone knows.
-            score: shown || !mine ? looker.participant.score : looker.participant.score - mine.points,
+            score: shown || !mine ? player.score : player.score - mine.points,
             answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, value: mine.value, pin: mine.pinX !== null && mine.pinY !== null ? { x: mine.pinX, y: mine.pinY } : null, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
           },
-      standings: best ? best.map((one) => ({ name: one.name, score: one.score, ...(!looker.host && one.id === looker.participant.id ? { you: true as const } : {}) })) : null,
+      standings: best ? best.map((one) => ({ name: one.name, score: one.score, ...(player && one.id === player.id ? { you: true as const } : {}) })) : null,
     };
   }
 
@@ -291,11 +357,19 @@ export class QuizRunsService {
     return found;
   }
 
-  /** The run, for its presenter: whoever started it, or someone who can edit its quiz. */
+  /** The run, for its presenter: whoever started it, someone who can edit its quiz, or, played from Live, whoever may run the set's screens (issue #709). */
   private async hosted(user: AuthenticatedUser, runId: string): Promise<RunRow> {
     const run = await this.run(runId);
-    if (run.hostUserId !== user.id && !(await this.access.canEdit(user, run.quiz))) throw new NotFoundException("Run not found");
-    return run;
+    if (run.hostUserId === user.id || (await this.access.canEdit(user, run.quiz)) || (run.setlistId && (await this.runsScreensOf(user, run.setlistId)))) return run;
+    throw new NotFoundException("Run not found");
+  }
+
+  /** Whether they may run a set's screens: its editors, or a role's canOperateScreens on its team (as Live has it). */
+  private async runsScreensOf(user: AuthenticatedUser, setId: string): Promise<boolean> {
+    const set = await this.prisma.client.setlist.findUnique({ where: { id: setId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
+    if (!set) return false;
+    if ((await new SetlistAccessService(this.prisma, this.access).access(user, set)).canEdit) return true;
+    return (await capabilitiesIn(this.prisma.client, user.id, set.ownerTeamId)).canOperateScreens;
   }
 
   private async participant(runId: string, token: string): Promise<ParticipantRow> {
@@ -322,20 +396,21 @@ export class QuizRunsService {
     return { id: user.id, email: user.email, isGlobalAdmin: user.isGlobalAdmin, isReviewer: false, firstName };
   }
 
-  private async announce(runId: string): Promise<void> {
+  /** Told to the devices watching the run, and, played from Live, to its set's (issue #709): `runId` or `runId:setId`. */
+  private async announce(runId: string, setId?: string | null): Promise<void> {
     await redis()
-      .publish(QUIZ_CHANNEL, runId)
+      .publish(QUIZ_CHANNEL, setId ? `${runId}:${setId}` : runId)
       .catch(() => undefined);
   }
 
   /** Answers and people joining: announced together, a few times a second at most. */
-  private announceSoon(runId: string) {
+  private announceSoon(runId: string, setId?: string | null) {
     if (this.pending.has(runId)) return;
     this.pending.set(
       runId,
       setTimeout(() => {
         this.pending.delete(runId);
-        void this.announce(runId);
+        void this.announce(runId, setId);
       }, ANSWER_ANNOUNCE_MS),
     );
   }

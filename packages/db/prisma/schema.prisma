@@ -1658,6 +1658,8 @@ model Setlist {
   editRequests      SetEditRequest[]
   // Its sessions run live (issue #247).
   liveSessions      LiveSession[]
+  /// Its quizzes played from Live (issue #709).
+  quizRuns          QuizRun[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -2337,6 +2339,8 @@ model SetlistItem {
   songRequestId     String?
   /// A deck's (issue #646): the deck shown, its slides as they are when the set plays. Null for any other kind.
   deckId            String?
+  /// A quiz's (issue #709): the quiz shown on its own, as a Quiz slide. Null for any other kind.
+  quizId            String?
   arrangementId     String?
   position          Int // Sort order (0-based)
   createdAt         DateTime        @default(now())
@@ -2373,9 +2377,11 @@ model SetlistItem {
   requestedBy    User?        @relation("SetlistItemRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
   songRequest    SongRequest? @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
   deck           Deck?        @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  quiz           Quiz?        @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   @@index([setlistId, position])
   @@index([deckId])
+  @@index([quizId])
 }
 
 // ============================================================
@@ -4131,6 +4137,8 @@ enum SetlistItemKind {
   REQUEST
   // A deck of slides (Oneverse Slides, issue #646).
   DECK
+  // A quiz on its own, drawn as a Quiz slide (issue #709).
+  QUIZ
 }
 
 enum SetTransition {
@@ -4843,6 +4851,7 @@ model Quiz {
   revisions         QuizRevision[]
   files             QuizFile[]
   runs              QuizRun[]
+  setItems          SetlistItem[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -4895,28 +4904,32 @@ model QuizFile {
 /// question opened and closes), read fresh by every API instance; a change is
 /// announced on Redis for the devices watching it.
 model QuizRun {
-  id           String    @id @default(cuid())
-  quizId       String
-  code         String
+  id         String    @id @default(cuid())
+  quizId     String
+  code       String
   /// Open while it isn't over: a code is used by one open run at a time.
-  open         Boolean   @default(true)
-  hostUserId   String?
-  deckId       String?
-  phase        String    @default("lobby")
-  questionId   String?
-  openedAt     DateTime?
-  closesAt     DateTime?
-  createdAt    DateTime  @default(now())
-  endedAt      DateTime?
+  open       Boolean   @default(true)
+  hostUserId String?
+  deckId     String?
+  /// The set it's played from in Live (issue #709), its presenters moving it; null when it's played from Slides' Play.
+  setlistId  String?
+  phase      String    @default("lobby")
+  questionId String?
+  openedAt   DateTime?
+  closesAt   DateTime?
+  createdAt  DateTime  @default(now())
+  endedAt    DateTime?
 
   quiz         Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
   host         User?             @relation("QuizRunHost", fields: [hostUserId], references: [id], onDelete: SetNull)
+  setlist      Setlist?          @relation(fields: [setlistId], references: [id], onDelete: SetNull)
   participants QuizParticipant[]
   answers      QuizAnswer[]
 
   @@index([quizId])
   @@index([code, open])
   @@index([hostUserId])
+  @@index([setlistId])
 }
 
 /// Someone in a run (issue #700): a guest by the name they typed, or a

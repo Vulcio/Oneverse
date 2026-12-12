@@ -579,6 +579,16 @@ const en = {
       masks: "Masks",
     },
     operator: {
+      quiz: {
+        players_one: "{{count}} player",
+        players_other: "{{count}} players",
+        answered_one: "{{count}} answered",
+        answered_other: "{{count}} answered",
+        end: "End the quiz",
+        endConfirm: "Yes, end it",
+        ending: "Ending…",
+        cancel: "Keep playing",
+      },
       pulse: {
         onPulse: "On Pulse: the room runs the set without the internet.",
         noPass: "Open this page from Live's \"Continue on Pulse\" link: it brings your pass.",
@@ -5097,6 +5107,16 @@ const en = {
       open: "Open in Oneverse Slides",
       turnIntoSlides: "Turn into slides",
       turnIntoSlidesHint: "Makes a deck of it, a slide a paragraph, which this item then shows: add pictures and your brand in Oneverse Slides.",
+    },
+    // A quiz on its own (issue #709).
+    quiz: {
+      add: "Add a quiz",
+      addHint: "A quiz or a poll made in Oneverse Slides, shown as a Quiz slide; people answer on their phones.",
+      none: "No quiz yet: make one in Oneverse Slides.",
+      questions_one: "{{count}} question",
+      questions_other: "{{count}} questions",
+      addThis: "Add {{name}}",
+      open: "Open in Oneverse Slides",
     },
     readOnly: "You can view this team set; only the team's admins can change it.",
     scopeGlobal: "Global",

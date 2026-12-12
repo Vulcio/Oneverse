@@ -150,8 +150,9 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     name: set.name,
     description: set.description,
     eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null,
-    // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived.
-    items: set.items.flatMap((item) => (item.kind === "REQUEST" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
+    // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived;
+    // nor, yet, a quiz on its own (issue #709), whose questions an archive doesn't carry.
+    items: set.items.flatMap((item) => (item.kind === "REQUEST" || item.kind === "QUIZ" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
       id: item.id,
       kind: item.kind,
       songId: item.songVersionId,

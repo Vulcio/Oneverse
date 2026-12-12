@@ -1,4 +1,4 @@
-import type { OperatorPresets, OperatorPresetsRequest, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { MoveQuizRunRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -32,6 +32,8 @@ export interface OperatorLive {
   sending?: boolean;
   /** The set's Pulse's page with this person's pass (issue #247, core's PulseDoor): "Continue on Pulse" while the cloud's gone. */
   pulseLink?: string | null;
+  /** Goes up each time one of the set's quizzes changes (issue #709): the console reads them again. Left out: never. */
+  quizChanged?: number;
 }
 
 export interface OperatorHost {
@@ -53,6 +55,8 @@ export interface OperatorHost {
   listScreens?: () => Promise<ScreenSummary[]>;
   /** How those screens look (issue #358): the console draws each as it is; left out (offline), in the default look. */
   screenLooks?: () => Promise<SetScreenLooks>;
+  /** The set's quizzes played from Live (issue #709): read, and moved or ended; left out (offline), the Quiz slides show none. */
+  quizRuns?: { load: () => Promise<QuizRunView[]>; move: (runId: string, data: MoveQuizRunRequest) => Promise<QuizRunView> };
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
   borrowing?: {
     list: () => Promise<ScreenSummary[]>;

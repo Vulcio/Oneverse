@@ -79,7 +79,7 @@ export class SyncServer implements OnModuleDestroy {
     policy: AccessPolicyService,
     private readonly quizRuns: QuizRunsService,
   ) {
-    this.sets = new SetSessions(this.hub, prisma, access, screens);
+    this.sets = new SetSessions(this.hub, prisma, access, screens, quizRuns);
     this.songs = new SongWatch(this.hub, notes);
     this.coEditing = new CoEditing(this.hub, prisma, policy);
   }
@@ -169,8 +169,10 @@ export class SyncServer implements OnModuleDestroy {
     this.send(connection, { type: "quiz", runId });
   }
 
-  private quizChanged(runId: string) {
-    for (const connection of this.connections.values()) if (connection.quizRuns?.has(runId)) this.send(connection, { type: "quiz", runId });
+  /** A quiz run changed: the devices watching it are told, and, played from Live, the devices in its set (issue #709). */
+  private quizChanged(announced: string) {
+    const [runId, setId] = announced.split(":") as [string, string | undefined];
+    for (const connection of this.connections.values()) if (connection.quizRuns?.has(runId) || (setId && connection.setId === setId)) this.send(connection, { type: "quiz", runId });
   }
 
   private send(connection: Connection, message: SyncServerMessage) {

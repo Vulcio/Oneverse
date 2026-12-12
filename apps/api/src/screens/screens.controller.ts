@@ -93,6 +93,14 @@ export class ScreensController {
     return this.screens.pick(screenToken(authorization), dto.setlistId, dto.today);
   }
 
+  /** Its set's quizzes played from Live (issue #709): their codes, players and answers counted, as its Quiz slides show them. */
+  @Public()
+  @RateLimit("none")
+  @Get("current/quiz-runs")
+  quizRuns(@Headers("authorization") authorization: string | undefined): ReturnType<ScreensService["quizRuns"]> {
+    return this.screens.quizRuns(screenToken(authorization));
+  }
+
   /** The themes the screen offers (issue #276): its owner's saved ones, and the one it has. */
   @Public()
   @Get("current/themes")

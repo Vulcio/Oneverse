@@ -578,6 +578,16 @@ const fr: typeof en = {
       masks: "Masques",
     },
     operator: {
+      quiz: {
+        players_one: "{{count}} joueur",
+        players_other: "{{count}} joueurs",
+        answered_one: "{{count}} a répondu",
+        answered_other: "{{count}} ont répondu",
+        end: "Terminer le quiz",
+        endConfirm: "Oui, terminer",
+        ending: "Fin en cours…",
+        cancel: "Continuer",
+      },
       pulse: {
         onPulse: "Sur Pulse : la salle mène le déroulé sans Internet.",
         noPass: "Ouvrez cette page avec le lien « Continuer sur Pulse » de Live : il apporte votre laissez-passer.",
@@ -5099,6 +5109,16 @@ const fr: typeof en = {
       open: "Ouvrir dans Oneverse Slides",
       turnIntoSlides: "Transformer en diapositives",
       turnIntoSlidesHint: "En fait une présentation, une diapositive par paragraphe, que cet élément affiche ensuite : ajoutez-y des images et votre marque dans Oneverse Slides.",
+    },
+    // Un quiz seul (issue #709).
+    quiz: {
+      add: "Ajouter un quiz",
+      addHint: "Un quiz ou un sondage fait dans Oneverse Slides, affiché comme une diapositive Quiz ; on répond sur son téléphone.",
+      none: "Aucun quiz pour l'instant : créez-en un dans Oneverse Slides.",
+      questions_one: "{{count}} question",
+      questions_other: "{{count}} questions",
+      addThis: "Ajouter {{name}}",
+      open: "Ouvrir dans Oneverse Slides",
     },
     readOnly: "Vous pouvez consulter ce déroulé d'équipe ; seuls les administrateurs de l'équipe peuvent le modifier.",
     scopeGlobal: "Global",

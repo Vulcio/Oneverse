@@ -181,6 +181,10 @@ When you play a deck with a quiz from **Play**, the quiz starts for real: its sl
 
 Moving on asks the first question: the phones show it with its answers' letters and colours (and its picture), and the time runs down on the slide. Each phone answers once. Moving on again shows its results, counted from the phones' answers, and tells each phone whether it was right, its points and its place. A right answer scores between 1,000 points, at once, and 500, at the end of the time; twice that for a question worth double. A poll's question has no right answer and scores nothing. Stopping Play ends the quiz, and the phones show the final scores. The answers are kept with the quiz, until it's deleted.
 
+### In a set
+
+A quiz goes in a set too, in a deck or on its own with **Add a quiz** (see [Sets](/sets/#quizzes)). Whoever may present the set runs its quizzes from Live or the operator's console: presenting the Quiz slide's first step starts the quiz, and every screen of the set shows its code and how many have joined. Moving on asks each question and then shows its results, on every screen at once. The console shows the quiz above the slides: its code, how many players and, while a question is asked, how many have answered. **End the quiz** (it asks first) ends it, and so does the end of the set's Live; the phones then show the final scores.
+
 ## Playing it
 
 **Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.

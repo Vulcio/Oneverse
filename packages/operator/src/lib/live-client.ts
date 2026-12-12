@@ -142,6 +142,10 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
       case "ack":
         if (commands.receive(message)) emit({});
         return;
+      // One of the set's quizzes changed (issue #709).
+      case "quiz":
+        emit({ quizChanged: (state.quizChanged ?? 0) + 1 });
+        return;
       case "pass":
         if (message.setId !== setId) return;
         door.passed(message.pass, message.expiresAt);

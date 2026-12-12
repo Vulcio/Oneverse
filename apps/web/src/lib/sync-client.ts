@@ -101,6 +101,8 @@ export interface SyncState {
   sending?: boolean;
   /** The set's Pulse's page with this person's pass (issue #247, core's PulseDoor): "Continue on Pulse" while the cloud's gone. */
   pulseLink?: string | null;
+  /** Goes up each time one of the set's quizzes changes (issue #709). */
+  quizChanged?: number;
 }
 
 let state: SyncState = { setId: null, status: "off", session: null, members: [], leading: false, canLead: false, error: null, offset: null, stage: null, screensMine: false, canPresent: false, canOperate: false };
@@ -297,6 +299,10 @@ function receive(message: SyncServerMessage) {
     }
     case "set-changed":
       if (message.setId === state.setId) onSetChanged?.();
+      return;
+    // One of the set's quizzes changed (issue #709): its console and Live read them again.
+    case "quiz":
+      emit({ quizChanged: (state.quizChanged ?? 0) + 1 });
       return;
     case "ack":
       if (commands.receive(message)) emit({});
