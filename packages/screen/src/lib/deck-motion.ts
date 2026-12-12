@@ -152,7 +152,7 @@ export function useDeckTransition(root: RefObject<HTMLElement | null>, phase: "i
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !transition || (phase !== "in" && phase !== "out") || !canAnimate() || reduced()) return;
-    const frames = deckTransitionKeyframes(transition, phase);
+    const frames = deckTransitionKeyframes(transition, phase, { w: node.offsetWidth, h: node.offsetHeight });
     if (!frames) return;
     const animation = node.animate(frames, { duration: transition.duration * 1000, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "both" });
     return () => animation.cancel();
@@ -160,7 +160,7 @@ export function useDeckTransition(root: RefObject<HTMLElement | null>, phase: "i
 }
 
 /** A transition's keyframes for the slide coming in or the one going out; null when that one doesn't move. */
-export function deckTransitionKeyframes(transition: DeckTransition, phase: "in" | "out"): Keyframe[] | null {
+export function deckTransitionKeyframes(transition: DeckTransition, phase: "in" | "out", size?: { w: number; h: number }): Keyframe[] | null {
   const direction = transition.direction ?? "right";
   // Where the new slide comes from, as a translate of the whole slide.
   const from = { left: "-100% 0", right: "100% 0", up: "0 -100%", down: "0 100%" }[direction];
@@ -180,9 +180,41 @@ export function deckTransitionKeyframes(transition: DeckTransition, phase: "in" 
     }
     case "zoom":
       return phase === "in" ? [{ opacity: 0, scale: "0.6" }, { opacity: 1, scale: "1" }] : [{ opacity: 1 }, { opacity: 0 }];
+    case "dissolve":
+      return phase === "in" && size ? dissolveKeyframes(size) : null;
     default:
       return null;
   }
+}
+
+const DISSOLVE = { columns: 32, rows: 18, stages: 12 };
+
+/**
+ * PowerPoint's Dissolve: the new slide shows in small squares, at random. One
+ * clip-path holds every square, the ones not shown yet shrunk to their middle;
+ * each stage grows another twelfth of them, in an order that's the same every
+ * time so every screen plays the same. In pixels of the slide's box (`size`),
+ * as `path()` takes no percentages.
+ */
+export function dissolveKeyframes(size: { w: number; h: number }): Keyframe[] {
+  const { columns, rows, stages } = DISSOLVE;
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const stageOf = Array.from({ length: columns * rows }, () => Math.floor(random() * stages));
+  const [w, h] = [size.w / columns, size.h / rows];
+  const path = (shown: (index: number) => boolean) => {
+    const squares = stageOf.map((_, index) => {
+      const x = (index % columns) * w;
+      const y = Math.floor(index / columns) * h;
+      // A hair over, so neighbours overlap and no seam shows between them.
+      const [left, top, right, bottom] = shown(index) ? [x - 0.5, y - 0.5, x + w + 0.5, y + h + 0.5] : [x + w / 2, y + h / 2, x + w / 2, y + h / 2];
+      return `M${round(left)} ${round(top)}H${round(right)}V${round(bottom)}H${round(left)}Z`;
+    });
+    return `path("${squares.join("")}")`;
+  };
+  // All shown, then no clip at all (the same look).
+  const frames: Keyframe[] = Array.from({ length: stages + 1 }, (_, stage) => ({ offset: (stage / stages) * 0.99, clipPath: path((index) => stageOf[index]! < stage) }));
+  return [...frames, { offset: 1, clipPath: "inset(0 0 0 0)" }];
 }
 
 type Box = { x: number; y: number; w: number; h: number; rotate?: number };

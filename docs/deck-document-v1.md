@@ -42,7 +42,7 @@ is dropped (`deckTidySections()`). They're only for the people making and presen
 ## Animations and transitions
 
 A slide's `transition` (issue #652) is how it comes in over the one before: `fade`, `push`, `wipe`, `cover`,
-`uncover`, `zoom` or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
+`uncover`, `zoom`, `dissolve` (small squares at random) or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
 `duration` seconds. Left out, the screen's template decides, as for a song.
 
 `morph` (PowerPoint's Morph) moves each element the slide shares with the one before from its old box to its new one

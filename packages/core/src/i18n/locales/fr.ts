@@ -4230,7 +4230,7 @@ const fr: typeof en = {
         title: "Transition vers cette diapositive",
         all: "Toutes les diapositives",
         allDone: "Toutes les diapositives arrivent maintenant ainsi",
-        effects: { none: "Aucune", fade: "Fondu", push: "Poussée", wipe: "Balayage", cover: "Recouvrir", uncover: "Découvrir", zoom: "Zoom", morph: "Morphose" },
+        effects: { none: "Aucune", fade: "Fondu", push: "Poussée", wipe: "Balayage", cover: "Recouvrir", uncover: "Découvrir", zoom: "Zoom", dissolve: "Dissolution", morph: "Morphose" },
         morphHint: "Ce qui est sur cette diapositive et la précédente se déplace, tourne et change de taille jusqu'à sa place ; le reste apparaît en fondu. Les mêmes mots, image ou forme vont ensemble ; pour en associer d'autres, copiez la diapositive et modifiez la copie.",
       },
       from: "Depuis",

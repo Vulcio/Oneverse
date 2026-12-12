@@ -34,7 +34,7 @@ import { layerName } from "./editor-panels";
  * speed, Advanced the seconds.
  */
 
-const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "morph"] as const;
+const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "dissolve", "morph"] as const;
 const DIRECTED_TRANSITIONS = new Set(["push", "wipe", "cover", "uncover"]);
 const DIRECTED_EFFECTS = new Set<DeckEffect>(["fly", "float", "wipe"]);
 /** Simple's speeds, in seconds: an animation's, and a transition's. */

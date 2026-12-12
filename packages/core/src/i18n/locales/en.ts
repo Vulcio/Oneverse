@@ -4228,7 +4228,7 @@ const en = {
         title: "Transition into this slide",
         all: "All slides",
         allDone: "Every slide now comes in this way",
-        effects: { none: "None", fade: "Fade", push: "Push", wipe: "Wipe", cover: "Cover", uncover: "Uncover", zoom: "Zoom", morph: "Morph" },
+        effects: { none: "None", fade: "Fade", push: "Push", wipe: "Wipe", cover: "Cover", uncover: "Uncover", zoom: "Zoom", dissolve: "Dissolve", morph: "Morph" },
         morphHint: "What's on this slide and the one before moves, turns and changes size into place; the rest fades. The same words, picture or shape pair up; to pair others, copy the slide and change the copy.",
       },
       from: "From",

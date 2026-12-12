@@ -16,6 +16,10 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   frame, a drawn outline) becomes a shape filled with it, which pptxtojson
  *   draws the outline of; its crop goes in its name (`oneverse:crop l t r b`,
  *   PowerPoint's own numbers), read back by `slideFromPptx`.
+ * - a shape's outline given a width but no colour (Keynote writes every
+ *   text box so), with no theme style to take one from, isn't drawn, as in
+ *   PowerPoint (pptxtojson draws it 1 px black): given `a:noFill`, in the
+ *   masters and in shapes that inherit from nothing.
  * Everything else is left as it is.
  */
 export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
@@ -42,9 +46,16 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
     return found;
   };
 
-  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/slides\/slide\d+\.xml$/.test(one))) {
+  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/(slideMasters\/slideMaster|slideLayouts\/slideLayout)\d+\.xml$/.test(one))) {
     const xml = await read(name);
-    if (!xml) continue;
+    const fixed = xml && unpaintedLines(xml, name.includes("slideMaster"));
+    if (xml && fixed !== xml) zip.file(name, fixed!);
+  }
+
+  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/slides\/slide\d+\.xml$/.test(one))) {
+    const original = await read(name);
+    if (!original) continue;
+    const xml = unpaintedLines(original, false);
     const layout = await placeholdersOf(relTarget(await read(relsOf(name)), "slideLayout", name));
     const changed = xml.replace(SHAPE, (block) => {
       const own = placeholder(block);
@@ -70,7 +81,7 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
       if (preset === "ellipse" || preset === "roundRect") return own ? block : withSpPr(block, geometry);
       return pictureAsShape(block, geometry);
     });
-    if (shaped !== xml) zip.file(name, shaped);
+    if (shaped !== original) zip.file(name, shaped);
   }
   return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
 }
@@ -106,6 +117,21 @@ export function outlines(xml: string): string {
     if (!/<a:noFill\s*\/>/.test(rest)) return rPr;
     const color = /\/>\s*$/.test(fill[1]!) ? fill[1]!.replace(/<a:(\w+Clr)\b([^>]*?)\s*\/>\s*$/, '<a:$1$2><a:alpha val="1"/></a:$1>') : fill[1]!.replace(/<a:(\w+Clr)\b([^>]*)>/, '<a:$1$2><a:alpha val="1"/>');
     return rest.replace(/<a:noFill\s*\/>/, `<a:solidFill>${color}</a:solidFill>`).replace("\u0000", ln[0]);
+  });
+}
+
+/**
+ * A shape's (or picture's) outline with a width but no paint of its own (`<a:ln w="12700"/>`) and no theme style (`p:style`) to
+ * take one from isn't drawn. Placeholders are left alone outside the masters: theirs may come from their layout.
+ */
+export function unpaintedLines(xml: string, master: boolean): string {
+  return xml.replace(/<p:(sp|pic)\b[^>]*>[\s\S]*?<\/p:\1>/g, (block) => {
+    if (/<p:style\b/.test(block) || (!master && placeholder(block))) return block;
+    return block.replace(/<p:spPr\b[^>]*>[\s\S]*?<\/p:spPr>/, (spPr) =>
+      spPr.replace(/<a:ln\b([^>]*?)(\/>|>([\s\S]*?)<\/a:ln>)/, (ln, attrs: string, _end: string, inside: string | undefined) =>
+        /<a:(noFill|solidFill|gradFill|pattFill)\b/.test(inside ?? "") ? ln : `<a:ln${attrs}><a:noFill/>${inside ?? ""}</a:ln>`,
+      ),
+    );
   });
 }
 

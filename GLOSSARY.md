@@ -304,7 +304,7 @@ An element coming in, standing out, going out or moving along a path, on a click
 _Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)
 
 **Transition** (of a slide):
-How a deck's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom, morph; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
+How a deck's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom, dissolve, morph; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
 
 **Morph** (a transition):
 The transition that moves what two slides share from its place on one to its place on the other, the rest fading (PowerPoint's Morph; `deckMorphPairs`). "Morphose" in French, as PowerPoint says.
