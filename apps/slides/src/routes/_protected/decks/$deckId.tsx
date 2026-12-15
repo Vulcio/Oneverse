@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -14,6 +14,8 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
+import { DeckPrint } from "#/components/deck-print";
+import { downloadDeckAsPptx } from "#/lib/export-pptx";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
@@ -73,6 +75,8 @@ function DeckPage() {
   const [dirty, setDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [fontsOpen, setFontsOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [contrastOpen, setContrastOpen] = useState(false);
   const [sizeOpen, setSizeOpen] = useState(false);
   /** What's chosen once another slide shows (a text gone to from Check contrast). */
@@ -310,6 +314,19 @@ function DeckPage() {
   const files = deck?.files;
   const brand = deck?.brand ?? null;
   const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, quizzes, placeholders: true }), [files, brand, passages, quizzes]));
+  const printLook = useMemo(() => ({ ...look, placeholders: false }), [look]);
+  const exportPptx = async () => {
+    if (!deck || !doc) return;
+    setExporting(true);
+    try {
+      const { leftOut } = await downloadDeckAsPptx({ name: deck.name, document: doc, files: files ?? [], brand, passages });
+      if (leftOut) toast(t("slidesApp.export.leftOut", { count: leftOut }));
+    } catch (err) {
+      toast.error(message(err));
+    } finally {
+      setExporting(false);
+    }
+  };
   const { sampler } = usePictureSampler(useMemo(() => files ?? [], [files]));
   const brandColors = useMemo(() => look.brandColors ?? {}, [look.brandColors]);
   const chosenText = slide && selection.length === 1 ? (slide.elements.find((element) => element.id === selection[0] && (element.kind === "text" || element.kind === "passage")) ?? null) : null;
@@ -858,6 +875,15 @@ function DeckPage() {
                     {t("slidesApp.summary.fontsMenu")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={exporting} onClick={() => void exportPptx()} data-testid="deck-export-pptx">
+                    {exporting ? <Spinner /> : <FileDown />}
+                    {t("slidesApp.export.pptx")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={printing} onClick={() => setPrinting(true)} data-testid="deck-print-pdf">
+                    <Printer />
+                    {t("slidesApp.export.pdf")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
                     <Trash2 />
                     {t("slidesApp.deleteDeck")}
@@ -1115,6 +1141,7 @@ function DeckPage() {
           }}
         />
       ) : null}
+      {printing ? <DeckPrint document={doc} look={printLook} onDone={() => setPrinting(false)} /> : null}
       {youtubeFor ? <YouTubeDialog open onOpenChange={(open) => !open && setYouTubeFor(null)} onChoose={(chosen) => placeYouTube(chosen, youtubeFor === true ? null : youtubeFor)} /> : null}
       {quizDialog ? <QuizDialog open onOpenChange={(open) => !open && setQuizDialog(null)} onChoose={placeQuiz} /> : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}

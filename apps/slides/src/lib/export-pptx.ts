@@ -1,0 +1,481 @@
+import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckSlide } from "@oneverse/core";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import type PptxGenJS from "pptxgenjs";
+
+/*
+ * A deck written out as a PowerPoint file (issue #721), in the browser: its
+ * slides' backgrounds, text, shapes, pictures and videos as PowerPoint's own,
+ * so they can be changed there; its notes, sections and hidden slides kept.
+ * What PowerPoint has no part for (a Quiz slide's parts, a countdown) is left
+ * out and counted; transitions and animations aren't written.
+ */
+
+/** Canvas units in an inch: a 1920-wide deck is PowerPoint's 13.33 inches. */
+const UNITS_PER_INCH = 144;
+/** Canvas units in a point (an inch is 72 points). */
+const UNITS_PER_POINT = UNITS_PER_INCH / 72;
+/** Pictures PowerPoint opens as they are; any other is drawn into a PNG first. */
+const KEPT_PICTURES = new Set(["image/png", "image/jpeg", "image/gif", "image/svg+xml"]);
+
+export interface DeckExportInput {
+  name: string;
+  document: DeckDocument;
+  files: DeckFileView[];
+  brand?: DeckBrandView | null;
+  passages?: DeckPassages;
+}
+
+export interface DeckExportResult {
+  /** Elements PowerPoint has no part for, left out. */
+  leftOut: number;
+}
+
+type Point = { x: number; y: number; moveTo?: boolean } | { x: number; y: number; curve: { type: "cubic"; x1: number; y1: number; x2: number; y2: number } } | { close: true };
+
+const inches = (units: number) => units / UNITS_PER_INCH;
+const points = (units: number) => Math.round((units / UNITS_PER_POINT) * 10) / 10;
+const hex = (color: string | null | undefined) => (color ? color.replace(/^#/, "").toUpperCase() : undefined);
+
+/** A file name without what a file system refuses. */
+export function deckFileName(name: string): string {
+  // Control characters are among what a file name may not hold.
+  // oxlint-disable-next-line no-control-regex
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned || "Deck";
+}
+
+/**
+ * SVG path data as PowerPoint's custom geometry: its points in inches, in a
+ * box `box` wide and high stretched over `w` by `h` inches. Arcs are drawn as
+ * straight lines to their ends (PowerPoint's arcs are another kind).
+ */
+export function pathPoints(data: string, box: [number, number], w: number, h: number): Point[] {
+  const sx = w / box[0];
+  const sy = h / box[1];
+  const tokens = data.match(/[MLHVCSQTAZmlhvcsqtaz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  const out: Point[] = [];
+  let i = 0;
+  let command = "";
+  let x = 0;
+  let y = 0;
+  let startX = 0;
+  let startY = 0;
+  // The last curve's second handle, for S and T.
+  let lastCubic: [number, number] | null = null;
+  let lastQuad: [number, number] | null = null;
+  const number = () => Number(tokens[i++]);
+  const at = (px: number, py: number) => ({ x: px * sx, y: py * sy });
+  const cubic = (x1: number, y1: number, x2: number, y2: number, ex: number, ey: number) => {
+    const end = at(ex, ey);
+    const a = at(x1, y1);
+    const b = at(x2, y2);
+    out.push({ ...end, curve: { type: "cubic", x1: a.x, y1: a.y, x2: b.x, y2: b.y } });
+  };
+  while (i < tokens.length) {
+    if (/[a-zA-Z]/.test(tokens[i]!)) command = tokens[i++]!;
+    else if (!command) break;
+    const relative = command === command.toLowerCase();
+    const ox = relative ? x : 0;
+    const oy = relative ? y : 0;
+    switch (command.toUpperCase()) {
+      case "M": {
+        x = ox + number();
+        y = oy + number();
+        startX = x;
+        startY = y;
+        out.push({ ...at(x, y), moveTo: true });
+        // More pairs after a move are lines.
+        command = relative ? "l" : "L";
+        lastCubic = lastQuad = null;
+        break;
+      }
+      case "L":
+        x = ox + number();
+        y = oy + number();
+        out.push(at(x, y));
+        lastCubic = lastQuad = null;
+        break;
+      case "H":
+        x = ox + number();
+        out.push(at(x, y));
+        lastCubic = lastQuad = null;
+        break;
+      case "V":
+        y = oy + number();
+        out.push(at(x, y));
+        lastCubic = lastQuad = null;
+        break;
+      case "C": {
+        const x1 = ox + number();
+        const y1 = oy + number();
+        const x2 = ox + number();
+        const y2 = oy + number();
+        x = ox + number();
+        y = oy + number();
+        cubic(x1, y1, x2, y2, x, y);
+        lastCubic = [x2, y2];
+        lastQuad = null;
+        break;
+      }
+      case "S": {
+        const x1 = lastCubic ? 2 * x - lastCubic[0] : x;
+        const y1 = lastCubic ? 2 * y - lastCubic[1] : y;
+        const x2 = ox + number();
+        const y2 = oy + number();
+        x = ox + number();
+        y = oy + number();
+        cubic(x1, y1, x2, y2, x, y);
+        lastCubic = [x2, y2];
+        lastQuad = null;
+        break;
+      }
+      case "Q":
+      case "T": {
+        const smooth = command.toUpperCase() === "T";
+        const qx: number = smooth ? (lastQuad ? 2 * x - lastQuad[0] : x) : ox + number();
+        const qy: number = smooth ? (lastQuad ? 2 * y - lastQuad[1] : y) : oy + number();
+        const ex = ox + number();
+        const ey = oy + number();
+        // A quadratic curve is the cubic with its handles two thirds of the way to its control point.
+        cubic(x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey), ex, ey);
+        x = ex;
+        y = ey;
+        lastQuad = [qx, qy];
+        lastCubic = null;
+        break;
+      }
+      case "A": {
+        i += 5;
+        x = ox + number();
+        y = oy + number();
+        out.push(at(x, y));
+        lastCubic = lastQuad = null;
+        break;
+      }
+      case "Z":
+        out.push({ close: true });
+        x = startX;
+        y = startY;
+        lastCubic = lastQuad = null;
+        // Z takes no numbers: what follows is a new command.
+        command = "";
+        break;
+      default:
+        i++;
+    }
+    if (Number.isNaN(x) || Number.isNaN(y)) return [];
+  }
+  return out;
+}
+
+/** A gradient's colour where PowerPoint is given one: its first stop's. */
+function gradientColor(gradient: DeckGradient | undefined, brandColors: Record<string, string>): string | undefined {
+  return gradient ? hex(deckColor(gradient.stops[0]?.color, brandColors)) : undefined;
+}
+
+/** A gradient as PowerPoint writes one (`a:gradFill`); its angle as CSS's, turned back to PowerPoint's (0 is rightward there). */
+export function gradientXml(gradient: DeckGradient, brandColors: Record<string, string>): string {
+  const stops = gradient.stops
+    .map((stop) => {
+      const value = hex(deckColor(stop.color, brandColors)) ?? "000000";
+      const alpha = stop.alpha !== undefined && stop.alpha < 1 ? `<a:alpha val="${Math.round(stop.alpha * 100000)}"/>` : "";
+      return `<a:gs pos="${Math.round(stop.at * 100000)}"><a:srgbClr val="${value}">${alpha}</a:srgbClr></a:gs>`;
+    })
+    .join("");
+  const way =
+    gradient.kind === "radial"
+      ? '<a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path>'
+      : `<a:lin ang="${Math.round((((gradient.angle - 90) % 360) + 360) % 360) * 60000}" scaled="0"/>`;
+  return `<a:gradFill rotWithShape="1"><a:gsLst>${stops}</a:gsLst>${way}</a:gradFill>`;
+}
+
+/** The first solid fill in `xml` from `from` (before `before`, when it comes) as `fill`. */
+function replaceFill(xml: string, from: number, end: string, fill: string): string {
+  const stop = xml.indexOf(end, from);
+  const open = xml.indexOf("<a:solidFill>", from);
+  if (open < 0 || (stop >= 0 && open > stop)) return xml;
+  const close = xml.indexOf("</a:solidFill>", open) + "</a:solidFill>".length;
+  return xml.slice(0, open) + fill + xml.slice(close);
+}
+
+/**
+ * Gradients put into the file pptxgenjs wrote, which draws only solid fills:
+ * an element's by the name it was given (`oneverse-gradient-N`), a slide's
+ * background by the slide.
+ */
+function withGradients(file: Uint8Array, elements: string[], backgrounds: Map<number, string>): Uint8Array {
+  if (!elements.length && !backgrounds.size) return file;
+  const files = unzipSync(file);
+  for (const name of Object.keys(files)) {
+    const slide = name.match(/^ppt\/slides\/slide(\d+)\.xml$/);
+    if (!slide) continue;
+    let xml = strFromU8(files[name]!);
+    const background = backgrounds.get(Number(slide[1]));
+    if (background) {
+      const at = xml.indexOf("<p:bgPr>");
+      if (at >= 0) xml = replaceFill(xml, at, "</p:bgPr>", background);
+    }
+    for (let at = xml.indexOf('name="oneverse-gradient-'); at >= 0; at = xml.indexOf('name="oneverse-gradient-', at + 1)) {
+      const index = Number(/oneverse-gradient-(\d+)/.exec(xml.slice(at, at + 40))![1]);
+      const shapeProps = xml.indexOf("<p:spPr>", at);
+      if (shapeProps >= 0 && elements[index]) xml = replaceFill(xml, shapeProps, "<a:ln", elements[index]);
+    }
+    files[name] = strToU8(xml);
+  }
+  return zipSync(files);
+}
+
+async function dataOf(file: DeckFileView): Promise<string | null> {
+  try {
+    const response = await fetch(file.url, { credentials: "include" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (file.kind === "picture" && !KEPT_PICTURES.has(file.mimeType)) return await pngOf(blob);
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^;,]*/, `data:${file.mimeType}`));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** A picture PowerPoint can't open (WebP, AVIF) drawn into a PNG. */
+async function pngOf(blob: Blob): Promise<string | null> {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.toDataURL("image/png");
+}
+
+/** Writes the deck as a .pptx and downloads it. */
+export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckExportResult> {
+  const { default: Pptx } = await import("pptxgenjs");
+  const { document: deck, brand, passages = {} } = input;
+  const brandColors = Object.fromEntries((brand?.colors ?? []).map((color) => [color.id, color.dark]));
+  const brandFont = (name: string | undefined) => {
+    if (!name?.startsWith("brand:")) return name;
+    const font = brand?.fonts[name.slice(6) as keyof DeckBrandView["fonts"]];
+    return font && "family" in font ? font.family : (deck.theme?.fonts.body ?? undefined);
+  };
+  const color = (value: string | undefined) => hex(deckColor(value, brandColors));
+  const files = new Map(input.files.map((file) => [file.id, file]));
+  const data = new Map<string, Promise<string | null>>();
+  const fileData = (id: string) => {
+    const file = files.get(id);
+    if (!file) return Promise.resolve(null);
+    if (!data.has(id)) data.set(id, dataOf(file));
+    return data.get(id)!;
+  };
+
+  const pres = new Pptx();
+  pres.defineLayout({ name: "DECK", width: inches(deck.size.width), height: inches(deck.size.height) });
+  pres.layout = "DECK";
+  pres.title = input.name;
+  if (deck.theme?.fonts.heading) pres.theme = { headFontFace: deck.theme.fonts.heading, bodyFontFace: deck.theme.fonts.body ?? deck.theme.fonts.heading };
+  let leftOut = 0;
+  const gradients: string[] = [];
+  const backgroundGradients = new Map<number, string>();
+  /** A name that has the element's gradient put in once the file is written. */
+  const gradientName = (gradient: DeckGradient | undefined) => {
+    if (!gradient) return undefined;
+    gradients.push(gradientXml(gradient, brandColors));
+    return `oneverse-gradient-${gradients.length - 1}`;
+  };
+
+  // PowerPoint's sections hold runs of slides: one for each run of ours, and one for slides before the first.
+  const sectionOf = new Map<string, string>();
+  if (deck.sections?.length) {
+    const used = new Set<string>();
+    for (const run of deckSectionRuns(deck)) {
+      const name = run.section?.name ?? "Default Section";
+      let title = name;
+      for (let n = 2; used.has(title); n++) title = `${name} (${n})`;
+      used.add(title);
+      for (const { slide } of run.slides) sectionOf.set(slide.id, title);
+    }
+  }
+  const sectionsAdded = new Set<string>();
+  const sectionTitle = (slide: DeckSlide): string | undefined => {
+    const title = sectionOf.get(slide.id);
+    if (title && !sectionsAdded.has(title)) {
+      sectionsAdded.add(title);
+      pres.addSection({ title });
+    }
+    return title;
+  };
+
+  const runsOf = (paragraphs: DeckParagraph[], element: Extract<DeckElement, { kind: "text" }>): PptxGenJS.TextProps[] =>
+    paragraphs.flatMap((paragraph, index) => {
+      const last = index === paragraphs.length - 1;
+      const paragraphLook: PptxGenJS.TextPropsOptions = {
+        align: paragraph.align,
+        bullet: paragraph.list === "bullet" ? { indent: points(element.size) } : paragraph.list === "number" ? { type: "number", indent: points(element.size) } : false,
+        indentLevel: paragraph.level,
+        lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight,
+        paraSpaceBefore: paragraph.spaceBefore && index > 0 ? points(paragraph.spaceBefore) : undefined,
+        paraSpaceAfter: paragraph.spaceAfter ? points(paragraph.spaceAfter) : undefined,
+      };
+      const runs = paragraph.runs.length ? paragraph.runs : [{ text: "" }];
+      return runs.map((run, at) => {
+        const letterSpacing = run.letterSpacing ?? element.letterSpacing;
+        const options: PptxGenJS.TextPropsOptions = {
+          ...(at === 0 ? paragraphLook : {}),
+          bold: run.bold ?? element.bold,
+          italic: run.italic,
+          underline: run.underline ? { style: "sng" } : undefined,
+          color: color(run.color) ?? color(element.color),
+          fontSize: points(run.size ?? element.size),
+          fontFace: brandFont(run.font ?? element.font),
+          charSpacing: letterSpacing ? points(letterSpacing) : undefined,
+          outline: run.outline ? { color: color(run.outline) ?? "000000", size: 1 } : undefined,
+          // Outlined words are hollow: their fill not shown.
+          transparency: run.outline ? 100 : undefined,
+          hyperlink: run.link ? { url: run.link } : undefined,
+          breakLine: at === runs.length - 1 && !last ? true : undefined,
+        };
+        return { text: run.text, options };
+      });
+    });
+
+  for (const [index, slide] of deck.slides.entries()) {
+    const page = pres.addSlide({ sectionTitle: sectionTitle(slide) });
+    if (slide.hidden) page.hidden = true;
+    const background = slide.background;
+    const picture = background.file && background.kind !== "video" ? await fileData(background.file) : null;
+    page.background = picture ? { data: picture } : { color: gradientColor(background.gradient, brandColors) ?? color(background.color) ?? "000000" };
+    if (!picture && background.gradient) backgroundGradients.set(index + 1, gradientXml(background.gradient, brandColors));
+    if (slide.notes) page.addNotes(slide.notes);
+
+    for (const element of slide.elements) {
+      const box = {
+        x: inches(element.x),
+        y: inches(element.y),
+        w: inches(element.w),
+        h: inches(element.h),
+        rotate: element.rotate || undefined,
+        flipH: element.flip?.includes("h") || undefined,
+        flipV: element.flip?.includes("v") || undefined,
+      };
+      const transparency = element.opacity !== undefined && element.opacity < 1 ? Math.round((1 - element.opacity) * 100) : undefined;
+      switch (element.kind) {
+        case "text": {
+          const empty = element.paragraphs.every((paragraph) => paragraph.runs.every((run) => !run.text));
+          if (empty && !element.fill && !element.gradient) break;
+          const fill = gradientColor(element.gradient, brandColors) ?? color(element.fill);
+          page.addText(runsOf(element.paragraphs, element), {
+            ...box,
+            margin: 0,
+            valign: element.valign,
+            fill: fill ? { color: fill, transparency } : undefined,
+            fit: "none",
+            wrap: !element.nowrap,
+            fontFace: brandFont(element.font),
+            objectName: fill ? gradientName(element.gradient) : undefined,
+          });
+          break;
+        }
+        case "passage": {
+          const shown = deckPassageText(element, passages[deckPassageKey(element)]);
+          if (!shown) {
+            leftOut++;
+            break;
+          }
+          page.addText(shown.lines.join("\n"), {
+            ...box,
+            margin: 0,
+            align: element.align,
+            valign: element.valign,
+            color: color(element.color),
+            fontSize: points(element.size),
+            fontFace: brandFont(element.font),
+            lineSpacingMultiple: element.lineHeight,
+            fill: element.fill ? { color: color(element.fill) } : undefined,
+          });
+          break;
+        }
+        case "shape": {
+          if (element.holds) break;
+          const fill = gradientColor(element.gradient, brandColors) ?? color(element.fill);
+          const line: PptxGenJS.ShapeLineProps = element.stroke
+            ? {
+                color: color(element.stroke),
+                width: points(element.strokeWidth ?? 2),
+                dashType: element.dash === "dash" ? "dash" : element.dash === "dot" ? "sysDot" : "solid",
+                beginArrowType: element.start?.kind,
+                endArrowType: element.end?.kind,
+                transparency,
+              }
+            : { type: "none" };
+          const look = { ...box, fill: fill ? { color: fill, transparency } : { type: "none" as const }, line, objectName: gradientName(element.gradient) };
+          if (element.shape === "path") {
+            const drawn = element.path && element.pathBox ? pathPoints(element.path, element.pathBox, box.w, box.h) : [];
+            if (!drawn.length) {
+              leftOut++;
+              break;
+            }
+            page.addShape("custGeom" as PptxGenJS.ShapeType, { ...look, points: drawn as PptxGenJS.ShapeProps["points"] });
+          } else if (element.shape === "line") page.addShape(pres.ShapeType.line, { ...box, line });
+          else if (element.shape === "ellipse") page.addShape(pres.ShapeType.ellipse, look);
+          else if (element.radius) page.addShape(pres.ShapeType.roundRect, { ...look, rectRadius: Math.min(inches(element.radius), box.w / 2, box.h / 2) });
+          else page.addShape(pres.ShapeType.rect, look);
+          break;
+        }
+        case "picture": {
+          const file = files.get(element.file);
+          const picture = await fileData(element.file);
+          if (!file || !picture) {
+            leftOut++;
+            break;
+          }
+          const ratio = file.width && file.height ? file.height / file.width : element.h / Math.max(element.w, 1);
+          let sizing: PptxGenJS.ImageProps["sizing"];
+          let size = { w: box.w, h: box.h };
+          if (element.crop) {
+            const { l, t, r, b } = element.crop;
+            const full = { w: box.w / Math.max(1 - l - r, 0.01), h: box.h / Math.max(1 - t - b, 0.01) };
+            size = full;
+            sizing = { type: "crop", x: l * full.w, y: t * full.h, w: box.w, h: box.h };
+          } else if (element.fit !== "fill") {
+            size = { w: box.w, h: box.w * ratio };
+            sizing = { type: element.fit, w: box.w, h: box.h };
+          }
+          page.addImage({ ...box, ...size, data: picture, sizing, rounding: element.round || undefined, transparency, altText: element.credit });
+          break;
+        }
+        case "video": {
+          const file = files.get(element.file);
+          const video = await fileData(element.file);
+          if (!file || !video) {
+            leftOut++;
+            break;
+          }
+          page.addMedia({ ...box, type: "video", data: video, extn: file.filename.split(".").pop()?.toLowerCase() || "mp4" });
+          break;
+        }
+        case "youtube":
+          page.addMedia({ ...box, type: "online", link: `https://www.youtube.com/embed/${element.video}` });
+          break;
+        default:
+          // A Quiz slide's parts and a countdown: PowerPoint has nothing like them.
+          leftOut++;
+      }
+    }
+  }
+
+  const written = new Uint8Array((await pres.write({ outputType: "arraybuffer", compression: true })) as ArrayBuffer);
+  const file = withGradients(written, gradients, backgroundGradients);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([file as BlobPart], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }));
+  link.download = `${deckFileName(input.name)}.pptx`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  return { leftOut };
+}

@@ -210,6 +210,13 @@ Les animations d'une diapositive se jouent un clic à la fois, comme dans PowerP
 
 Pour la montrer sur les écrans de la salle, avec un écran de scène et plusieurs personnes qui font avancer les diapositives, mettez-la plutôt dans un déroulé (ci-dessous).
 
+## L'envoyer
+
+Dans le menu **…** de la présentation, en haut :
+
+- **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images et vidéos comme les siens (encore modifiables là-bas), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne. Les transitions et animations n'y sont pas, donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
+- **Imprimer ou enregistrer en PDF** ouvre la fenêtre d'impression du navigateur avec une page par diapositive affichée (les masquées laissées de côté), à la taille et au format de la diapositive ; choisissez-y **Enregistrer au format PDF** pour un PDF. Les diapositives sont imprimées telles que faites, chaque élément animé visible.
+
 ## Sur les écrans
 
 Mettez la présentation dans un déroulé avec **Ajouter une présentation** (voir [Listes](/fr/sets/#présentations)). Un texte déjà dans un déroulé devient une présentation avec **Transformer en diapositives** sur sa page (voir [Listes](/fr/sets/#du-texte-pour-les-écrans)) : une diapositive par paragraphe, son titre au-dessus, prête à être mise en forme ici. En Live et dans la console de l'opérateur, ses diapositives sont celles de cet élément du déroulé, chacune avec ses notes ; en présenter une l'affiche sur les écrans du déroulé, telle qu'elle a été faite, en plein écran quel que soit le modèle de l'écran, ses widgets (une horloge, un logo) par-dessus. Une diapositive animée a une vignette par clic (**Clic 1**, **Clic 2**…), et Suivant les joue sur tous les écrans avant la diapositive suivante. Les écrans gardent les images de la présentation pour quand la connexion tombe (voir [Hors ligne](/fr/offline/)).

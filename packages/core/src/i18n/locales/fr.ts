@@ -4433,6 +4433,12 @@ const fr: typeof en = {
     alignRight: "Droite",
     notes: "Notes",
     notesHint: "Pour l'intervenant et l'écran de scène ; jamais sur celui du public.",
+    export: {
+      pptx: "Télécharger en PowerPoint",
+      pdf: "Imprimer ou enregistrer en PDF",
+      leftOut_one: "{{count}} élément sans équivalent dans PowerPoint (une partie de quiz, un compte à rebours, un fichier manquant) a été laissé de côté.",
+      leftOut_other: "{{count}} éléments sans équivalent dans PowerPoint (parties de quiz, comptes à rebours, fichiers manquants) ont été laissés de côté.",
+    },
     deleteDeck: "Supprimer la présentation",
     deleteDeckConfirm: "La supprimer, avec ses diapositives et ses fichiers ? Les déroulés qui l'affichent la perdent.",
     deleteDeckTitle: "Supprimer {{name}} ?",

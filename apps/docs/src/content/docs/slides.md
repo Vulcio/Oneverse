@@ -208,6 +208,13 @@ A slide's animations play a click at a time, as in PowerPoint: moving on shows t
 
 To show it on the room's screens, with a stage screen and several people moving the slides, put it in a set instead (below).
 
+## Sending it out
+
+In the deck's **…** menu, at the top:
+
+- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures and videos as their own (still changed there), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos. Transitions and animations aren't in it, so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
+- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown.
+
 ## On the screens
 
 Put the deck in a set with **Add a deck** (see [Sets](/sets/#decks-of-slides)). A text already in a set becomes a deck with **Turn into slides** on its page (see [Sets](/sets/#text-for-the-screens)): a slide a paragraph, its title above, ready to dress up here. In Live and the operator's console, its slides are the set's slides for that item, each with its notes; presenting one shows it on the set's screens, as it was made, filling the screen whatever the screen's template, its widgets (a clock, a logo) on top. A slide with animations has a tile a click (**Click 1**, **Click 2**…), and Next plays them on every screen before the next slide. Screens keep the deck's pictures for when the connection drops (see [Offline](/offline/)).

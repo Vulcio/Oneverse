@@ -4431,6 +4431,12 @@ const en = {
     alignRight: "Right",
     notes: "Notes",
     notesHint: "For the presenter and the stage screen; never on the audience's.",
+    export: {
+      pptx: "Download as PowerPoint",
+      pdf: "Print or save as PDF",
+      leftOut_one: "{{count}} element PowerPoint has nothing like (a quiz's part, a countdown, a missing file) was left out.",
+      leftOut_other: "{{count}} elements PowerPoint has nothing like (a quiz's parts, countdowns, missing files) were left out.",
+    },
     deleteDeck: "Delete the deck",
     deleteDeckConfirm: "Delete it, with its slides and files? Sets showing it lose it.",
     deleteDeckTitle: "Delete {{name}}?",
