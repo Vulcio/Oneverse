@@ -150,6 +150,13 @@ export const MoveQuizRunSchema = z.strictObject({
 });
 export type MoveQuizRunRequest = z.input<typeof MoveQuizRunSchema>;
 
+/** The question asked's clock (issue #714): paused, going again, more time, or answers closed now. */
+export const QuizClockSchema = z.strictObject({
+  action: z.enum(["pause", "resume", "more", "close"]).describe("pause: answers wait, its time stops; resume; more: seconds more; close: answers stop now"),
+  seconds: z.number().int().min(1).max(300).optional().describe("For more: how many seconds (10 if left out)"),
+});
+export type QuizClockRequest = z.input<typeof QuizClockSchema>;
+
 export const JoinQuizRunSchema = z.strictObject({
   name: z.string().trim().min(1).max(QUIZ_RUN_LIMITS.name).optional().describe("The name to play under; left out when signed in, their own"),
   token: z.string().max(100).optional().describe("Joining again from the same phone: the token it was given"),
@@ -186,6 +193,10 @@ export interface QuizRunView {
   openedAt: number | null;
   closesAt: number | null;
   now: number;
+  /** Paused (issue #714): answers wait; the time it had left (ms), null with no limit. */
+  paused: { left: number | null } | null;
+  /** Whoever runs it (issue #714): who's in, to remove one; null for screens and phones. */
+  players: { id: string; name: string }[] | null;
   participants: number;
   /** How many answered the question. */
   answered: number;

@@ -4917,6 +4917,11 @@ model QuizRun {
   questionId String?
   openedAt   DateTime?
   closesAt   DateTime?
+  /// Paused by its presenter (issue #714): answers wait, its time left kept in leftMs (null: no limit).
+  pausedAt   DateTime?
+  leftMs     Int?
+  /// The question's time spent paused so far, left out of how quick an answer was.
+  pausedMs   Int       @default(0)
   createdAt  DateTime  @default(now())
   endedAt    DateTime?
 

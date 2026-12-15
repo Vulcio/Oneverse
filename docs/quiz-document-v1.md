@@ -76,6 +76,13 @@ reads the run again with its own rights.
 - Answers (`QuizAnswer`) are taken once per question, while it's asked, until `closesAt` plus
   `QUIZ_ANSWER_GRACE_MS`. Right means exactly the right choices (`quizAnswerIsCorrect()`), the tiles in order, a value within the margin or a pin in a zone (`quizAnswerCheck()`, stored as `QuizAnswer.value`, `pinX`, `pinY`); points are
   `quizAnswerPoints()`: 1,000 at once down to 500 at the end of the time (30 s with none), twice for `double`; a Slider's are multiplied by its closeness. A run's view numbers its questions without the slides (`number`, `of`) and, to the presenter and with the results, gives a Slider's `values`, a Pin's `pins` and how many were `right`.
+- Its presenter controls the clock (issue #714, `POST /quiz-runs/:id/clock`, `QuizClockSchema`): `pause` keeps the
+  time left (`pausedAt`, `leftMs`, null without a limit) and answers are refused (`QUIZ_PAUSED`) until `resume` sets
+  `closesAt` again; the time paused (`pausedMs`) doesn't count against an answer's speed. `more` adds `seconds`
+  (10 by default), `close` ends the time now; any of them outside a question asked is `QUIZ_NOT_ASKING`. Moving to
+  the results, the podium or the lobby clears a pause. The view says `paused: { left }` to everyone, and gives the
+  presenter and the set's consoles `players`; `DELETE /quiz-runs/:id/participants/:pid` takes one out, and their
+  token stops working.
 - At most `QUIZ_RUN_LIMITS.participants` (500) people in a run. Runs, their players and answers are kept until the
   quiz is deleted.
 

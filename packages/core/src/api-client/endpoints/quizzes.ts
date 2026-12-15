@@ -1,5 +1,5 @@
 import type { CreateQuizRequest, QuizzesQuery, UpdateQuizRequest } from "../../requests/quizzes.js";
-import type { HideQuizWordRequest, JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunResults, QuizRunSummary, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
+import type { HideQuizWordRequest, QuizClockRequest, JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunResults, QuizRunSummary, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
 import type { EndpointContext } from "./context.js";
 
 /** Quizzes and polls (issue #649). */
@@ -54,6 +54,10 @@ export function quizzesEndpoints({ request, baseUrl, getToken, failed }: Endpoin
     deleteQuizRun: (runId: string) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
     /** A word given to a question hidden from the screens and phones, or shown again (issue #713). */
     hideQuizWord: (runId: string, data: HideQuizWordRequest) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}/words`, { method: "POST", body: JSON.stringify(data) }),
+    /** The question asked paused, started again, given more time, or closed now (issue #714). */
+    quizRunClock: (runId: string, data: QuizClockRequest) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}/clock`, { method: "POST", body: JSON.stringify(data) }),
+    /** Someone taken out of a run (issue #714). */
+    removeQuizPlayer: (runId: string, participantId: string) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}/participants/${encodeURIComponent(participantId)}`, { method: "DELETE" }),
     restoreQuizSave: (quizId: string, revisionId: string) => request<QuizDetail>(`/quizzes/${encodeURIComponent(quizId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
   };
 }

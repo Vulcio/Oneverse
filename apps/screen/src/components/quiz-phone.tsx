@@ -3,7 +3,7 @@ import { getApiUrl } from "@oneverse/app/public-env";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { cn } from "@oneverse/ui/lib/utils";
-import { ArrowDown, ArrowUp, Check, Loader2, MapPin, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Loader2, MapPin, Pause, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
@@ -22,7 +22,7 @@ const tokenKey = (code: string) => `oneverse.quiz.${code}`;
 export function QuizPhone({ code: typed, signedInName }: { code: string; signedInName: string | null }) {
   const { t } = useTranslation();
   const code = normalizeQuizRunCode(typed);
-  const [status, setStatus] = useState<"loading" | "join" | "playing" | "missing" | "full">("loading");
+  const [status, setStatus] = useState<"loading" | "join" | "playing" | "missing" | "full" | "removed">("loading");
   const [quizName, setQuizName] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [run, setRun] = useState<QuizRunView | null>(null);
@@ -79,6 +79,8 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
 
   if (status === "loading") return <Shell><Loader2 className="mx-auto size-8 animate-spin text-white/60" /></Shell>;
   if (status === "missing") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-missing">{t("screens.quizPhone.notFound")}</p><CodeForm /></Shell>;
+  // Taken out by whoever runs it (issue #714).
+  if (status === "removed") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-removed">{t("screens.quizPhone.removed")}</p></Shell>;
   if (status === "full") return <Shell><p className="text-center text-lg">{t("screens.quizPhone.full")}</p></Shell>;
   if (status === "join") {
     return (
@@ -95,7 +97,17 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
       </Shell>
     );
   }
-  return <Playing run={run!} token={token!} onRun={setRun} />;
+  return (
+    <Playing
+      run={run!}
+      token={token!}
+      onRun={setRun}
+      onGone={() => {
+        localStorage.removeItem(tokenKey(code));
+        setStatus("removed");
+      }}
+    />
+  );
 }
 
 function NicknameForm({ busy, onJoin, code }: { busy: boolean; onJoin: (name: string) => void; code: string }) {
@@ -161,10 +173,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** Following the run: each change heard on /sync read again with the token; a slow read every few seconds in case the socket drops. */
-function useRunFollowing(runId: string, token: string, onRun: (run: QuizRunView) => void) {
+function useRunFollowing(runId: string, token: string, onRun: (run: QuizRunView) => void, onGone: () => void) {
   const [online, setOnline] = useState(true);
   const latest = useRef(onRun);
   latest.current = onRun;
+  const gone = useRef(onGone);
+  gone.current = onGone;
   useEffect(() => {
     let stopped = false;
     let socket: WebSocket | null = null;
@@ -174,7 +188,8 @@ function useRunFollowing(runId: string, token: string, onRun: (run: QuizRunView)
       void apiClient
         .getQuizRun(runId, token)
         .then((run) => !stopped && latest.current(run))
-        .catch(() => undefined);
+        // No longer in it: taken out by whoever runs it (issue #714).
+        .catch((err) => !stopped && err instanceof ApiError && (err.status === 401 || err.status === 404) && gone.current());
     const connect = () => {
       socket = new WebSocket(`${getApiUrl().replace(/^http/, "ws")}${SYNC_PATH}`);
       socket.onopen = () => {
@@ -212,19 +227,22 @@ function useSecondsLeft(run: QuizRunView): number | null {
   const offset = { current: offsets.get(run)! };
   // Redrawn a few times a second while it runs; the time read as it's drawn.
   const [, setTick] = useState(0);
+  const paused = !!run.paused;
   useEffect(() => {
-    if (run.phase !== "asking" || !run.closesAt) return;
+    if (run.phase !== "asking" || !run.closesAt || paused) return;
     const timer = setInterval(() => setTick((tick) => tick + 1), 250);
     return () => clearInterval(timer);
-  }, [run.phase, run.closesAt]);
+  }, [run.phase, run.closesAt, paused]);
   const now = Date.now();
+  // Paused (issue #714): the time it had left, standing still.
+  if (run.phase === "asking" && run.paused) return run.paused.left === null ? null : Math.ceil(run.paused.left / 1000);
   if (run.phase !== "asking" || !run.closesAt) return null;
   return Math.max(0, Math.ceil((run.closesAt - (now + offset.current)) / 1000));
 }
 
-function Playing({ run, token, onRun }: { run: QuizRunView; token: string; onRun: (run: QuizRunView) => void }) {
+function Playing({ run, token, onRun, onGone }: { run: QuizRunView; token: string; onRun: (run: QuizRunView) => void; onGone: () => void }) {
   const { t } = useTranslation();
-  const online = useRunFollowing(run.id, token, onRun);
+  const online = useRunFollowing(run.id, token, onRun, onGone);
   const you = run.you!;
   return (
     <main className="flex min-h-dvh flex-col bg-neutral-950" data-testid="quiz-phone" data-phase={run.phase}>
@@ -332,6 +350,20 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
           <Check className="mx-auto size-12 text-emerald-400" />
           <p className="text-2xl font-semibold" data-testid="quiz-phone-sent">{t("screens.quizPhone.sent")}</p>
           <p className="text-white/70">{t("screens.quizPhone.sentWait")}</p>
+        </Centered>
+      </div>
+    );
+  }
+  // Paused (issue #714): answers wait; what's typed so far stays.
+  if (run.paused) {
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        {header}
+        <h2 className="text-xl font-semibold">{question.prompt}</h2>
+        <Centered>
+          <Pause className="mx-auto size-12 rounded-full border-2 border-amber-300 p-2 text-amber-300" />
+          <p className="text-2xl font-semibold" data-testid="quiz-phone-paused">{t("screens.quizPhone.paused")}</p>
+          <p className="text-white/70">{t("screens.quizPhone.pausedWait")}</p>
         </Centered>
       </div>
     );

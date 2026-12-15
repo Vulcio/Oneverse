@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { HideQuizWordSchema, JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema } from "@oneverse/core";
+import { HideQuizWordSchema, JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema, QuizClockSchema } from "@oneverse/core";
 import { Public } from "../common/decorators/public.decorator.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -13,6 +13,7 @@ class MoveQuizRunDto extends zodDto(MoveQuizRunSchema) {}
 class JoinQuizRunDto extends zodDto(JoinQuizRunSchema) {}
 class QuizAnswerDto extends zodDto(QuizAnswerSchema) {}
 class HideQuizWordDto extends zodDto(HideQuizWordSchema) {}
+class QuizClockDto extends zodDto(QuizClockSchema) {}
 
 const PARTICIPANT = { name: "X-Quiz-Participant", required: false, description: "A phone's token, given when it joined" } as const;
 
@@ -105,5 +106,22 @@ export class QuizRunsController {
   @ApiOperation({ summary: "Hides a word, or shows it again", description: "Issue #713: every answer to the question with that word, however it's written, kept off the screens and phones. For whoever runs it, who may also show a word a bad-word list caught." })
   hideWord(@Param("runId") runId: string, @Body() dto: HideQuizWordDto, @SignedIn() user: AuthenticatedUser): Promise<void> {
     return this.runs.hideWord(user, runId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Post(":runId/clock")
+  @ApiOperation({ summary: "Pauses the question asked, starts it again, gives it more time, or closes its answers now", description: "Issue #714: for whoever runs it. Paused, answers wait (409 QUIZ_PAUSED) and its time left is kept; 409 QUIZ_NOT_ASKING when no question is asked." })
+  clock(@Param("runId") runId: string, @Body() dto: QuizClockDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["clock"]> {
+    return this.runs.clock(user, runId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Delete(":runId/participants/:participantId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Takes someone out of a run", description: "Issue #714: for whoever runs it, their answers with them (a name that can't be shown). Their phone is told it's not in the run any more." })
+  removePlayer(@Param("runId") runId: string, @Param("participantId") participantId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.runs.removePlayer(user, runId, participantId);
   }
 }

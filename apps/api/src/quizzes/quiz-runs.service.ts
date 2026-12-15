@@ -29,6 +29,7 @@ import {
   type QuizRunPhase,
   type QuizRunResults,
   type HideQuizWordRequest,
+  type QuizClockRequest,
   type QuizRunSummary,
   type QuizRunView,
   type StartQuizRunRequest,
@@ -67,6 +68,9 @@ const RUN_SELECT = {
   questionId: true,
   openedAt: true,
   closesAt: true,
+  pausedAt: true,
+  leftMs: true,
+  pausedMs: true,
   quiz: {
     select: {
       name: true,
@@ -158,21 +162,57 @@ export class QuizRunsService {
       const question = readQuizDocument(run.quiz.document).questions.find((one) => one.id === data.questionId);
       if (!question) throw new BadRequestException(["questionId must be one of the quiz's questions"]);
       if (data.phase === "asking") {
-        // Asked again (the presenter went back): its time starts again; answers given stay.
-        const same = run.phase === "asking" && run.questionId === question.id;
-        const openedAt = same && run.openedAt ? run.openedAt : now;
-        change = { phase: "asking", questionId: question.id, openedAt, closesAt: question.seconds ? new Date(openedAt.getTime() + question.seconds * 1000) : null };
+        // Already asked: as it is, paused or given more time (issue #714). Asked again later: its time starts again; answers given stay.
+        if (run.phase === "asking" && run.questionId === question.id) return;
+        change = { phase: "asking", questionId: question.id, openedAt: now, closesAt: question.seconds ? new Date(now.getTime() + question.seconds * 1000) : null, pausedAt: null, leftMs: null, pausedMs: 0 };
       } else {
         // Its results, or the leaderboard after them (issue #711): answering stops.
-        const stillOpen = run.questionId === question.id && (!run.closesAt || run.closesAt > now);
-        change = { phase: data.phase, questionId: question.id, ...(run.questionId === question.id ? { closesAt: stillOpen ? now : run.closesAt } : { openedAt: null, closesAt: null }) };
+        const stillOpen = run.questionId === question.id && (!!run.pausedAt || !run.closesAt || run.closesAt > now);
+        change = { phase: data.phase, questionId: question.id, pausedAt: null, leftMs: null, ...(run.questionId === question.id ? { closesAt: stillOpen ? now : run.closesAt } : { openedAt: null, closesAt: null }) };
       }
     } else if (data.phase === "podium") {
       // The final scores (issue #711): no question asked any more.
-      change = { phase: "podium", questionId: null, openedAt: null, closesAt: null };
+      change = { phase: "podium", questionId: null, openedAt: null, closesAt: null, pausedAt: null, leftMs: null };
     } else if (data.phase === "ended") change = { phase: "ended", open: false, endedAt: now };
-    else change = { phase: "lobby", questionId: null, openedAt: null, closesAt: null };
+    else change = { phase: "lobby", questionId: null, openedAt: null, closesAt: null, pausedAt: null, leftMs: null };
     await this.prisma.client.quizRun.update({ where: { id: runId }, data: change });
+    await this.announce(runId, run.setlistId);
+  }
+
+  /**
+   * The question asked's clock (issue #714), for whoever runs it: paused
+   * (answers wait, its time left kept), going again, more time, or answers
+   * closed now.
+   */
+  async clock(user: AuthenticatedUser, runId: string, data: QuizClockRequest): Promise<QuizRunView> {
+    const run = await this.hosted(user, runId);
+    if (!run.open || run.phase !== "asking") throw new ConflictException({ code: "QUIZ_NOT_ASKING", message: "No question is being asked" });
+    const now = new Date();
+    const left = run.closesAt ? Math.max(0, run.closesAt.getTime() - now.getTime()) : null;
+    let change: Prisma.QuizRunUpdateInput | null = null;
+    if (data.action === "pause" && !run.pausedAt) change = { pausedAt: now, leftMs: left };
+    else if (data.action === "resume" && run.pausedAt) {
+      change = { pausedAt: null, leftMs: null, pausedMs: run.pausedMs + (now.getTime() - run.pausedAt.getTime()), closesAt: run.leftMs === null ? null : new Date(now.getTime() + run.leftMs) };
+    } else if (data.action === "more") {
+      const more = (data.seconds ?? 10) * 1000;
+      // With no limit there's no time to add to.
+      if (run.pausedAt && run.leftMs !== null) change = { leftMs: run.leftMs + more };
+      else if (!run.pausedAt && left !== null) change = { closesAt: new Date(now.getTime() + left + more) };
+    } else if (data.action === "close") {
+      change = { closesAt: now, pausedAt: null, leftMs: null, ...(run.pausedAt ? { pausedMs: run.pausedMs + (now.getTime() - run.pausedAt.getTime()) } : {}) };
+    }
+    if (change) {
+      await this.prisma.client.quizRun.update({ where: { id: runId }, data: change });
+      await this.announce(runId, run.setlistId);
+    }
+    return this.view(await this.run(runId), { host: true });
+  }
+
+  /** Someone taken out of a run by whoever runs it (issue #714), their answers with them: a name that can't be shown. */
+  async removePlayer(user: AuthenticatedUser, runId: string, participantId: string): Promise<void> {
+    const run = await this.hosted(user, runId);
+    const removed = await this.prisma.client.quizParticipant.deleteMany({ where: { id: participantId, runId } });
+    if (removed.count === 0) throw new NotFoundException("Player not found");
     await this.announce(runId, run.setlistId);
   }
 
@@ -286,13 +326,15 @@ export class QuizRunsService {
     if (!run.open || run.phase !== "asking" || run.questionId !== data.questionId || (run.closesAt && now > run.closesAt.getTime() + QUIZ_ANSWER_GRACE_MS)) {
       throw new ConflictException({ code: "QUIZ_ANSWER_CLOSED", message: "This question isn't open for answers" });
     }
+    if (run.pausedAt) throw new ConflictException({ code: "QUIZ_PAUSED", message: "The quiz is paused: answer when it starts again" });
     const question = readQuizDocument(run.quiz.document).questions.find((one) => one.id === data.questionId);
     if (!question) throw new ConflictException({ code: "QUIZ_ANSWER_CLOSED", message: "This question isn't open for answers" });
     if (question.kind === "slide") throw new ConflictException({ code: "QUIZ_ANSWER_CLOSED", message: "A slide takes no answers" });
     const choiceIds = [...new Set(data.choiceIds ?? [])];
     const problem = answerProblem(question, choiceIds, data);
     if (problem) throw new BadRequestException([problem]);
-    const ms = Math.max(0, now - (run.openedAt?.getTime() ?? now));
+    // How quick, the time it was paused left out (issue #714).
+    const ms = Math.max(0, now - (run.openedAt?.getTime() ?? now) - run.pausedMs);
     const { correct, closeness } = question.kind === "text" ? { correct: null, closeness: 1 } : quizAnswerCheck(question, { choiceIds, value: data.value, pin: data.pin });
     // Words checked first (issue #713): one on a bad-word list is kept, never shown.
     const words = question.kind === "cloud" ? (data.words ?? []) : [];
@@ -462,6 +504,9 @@ export class QuizRunsService {
     const index = run.questionId ? document.questions.findIndex((one) => one.id === run.questionId) : -1;
     const question = index >= 0 ? document.questions[index]! : null;
     const shown = phase === "results" || phase === "leaderboard" || phase === "podium" || phase === "ended";
+    // Who's in (issue #714), for whoever runs it, to remove one.
+    const reviews = looker.host || ("viewer" in looker && !!looker.console);
+    const players = reviews ? await this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true }, orderBy: { joinedAt: "asc" } }) : null;
     const [participants, answers, mine, best, ahead] = await Promise.all([
       this.prisma.client.quizParticipant.count({ where: { runId: run.id } }),
       question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, words: true, hiddenWords: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
@@ -477,7 +522,6 @@ export class QuizRunsService {
     const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : []).filter(visible(answer))) : null;
     // A cloud kept for its results (issue #713) isn't drawn while it's asked, by anyone: Play's screen is its host's.
     const cloud = question?.kind === "cloud" && sees && !(question.reveal === "results" && phase === "asking") ? quizCloud(answers.flatMap((answer) => answer.words.filter(visible(answer)))) : null;
-    const reviews = looker.host || ("viewer" in looker && looker.console);
     const review = reviews && (question?.kind === "text" || question?.kind === "cloud") ? wordsReviewed(answers) : null;
     const values = (question?.kind === "slider" || question?.kind === "rating") && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
     const pins = question?.kind === "pin" && sees ? answers.flatMap((answer) => (answer.pinX !== null && answer.pinY !== null ? [{ x: answer.pinX, y: answer.pinY }] : [])) : null;
@@ -489,7 +533,8 @@ export class QuizRunsService {
       code: run.code,
       joinUrl: joinUrl(run.code),
       phase,
-      question: question ? (looker.host || shown ? question : quizQuestionForPhones(question)) : null,
+      // The console (issue #714) sees the right answers as its presenter does.
+      question: question ? (looker.host || shown || reviews ? question : quizQuestionForPhones(question)) : null,
       index: index >= 0 ? index : null,
       total: document.questions.length,
       number: question && quizAsks(question) ? quizQuestionNumber(document, index).number : null,
@@ -497,6 +542,8 @@ export class QuizRunsService {
       openedAt: run.openedAt?.getTime() ?? null,
       closesAt: run.closesAt?.getTime() ?? null,
       now: Date.now(),
+      paused: run.pausedAt && phase === "asking" ? { left: run.leftMs } : null,
+      players,
       participants,
       answered: answers.length,
       counts,

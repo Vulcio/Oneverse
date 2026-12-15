@@ -88,6 +88,15 @@ try {
     await desk.locator('[data-testid="operator-quiz-run"][data-phase="asking"]').waitFor({ timeout: 10000 });
     page = tv;
     await tv.locator('[data-element="question"]', { hasText: "Which sea is saltiest?" }).waitFor({ timeout: 10000 });
+    page = desk;
+    // Paused from the console (issue #714): the clock stands still everywhere, and answers wait.
+    await desk.getByTestId("operator-quiz-pause").click();
+    await desk.locator('[data-testid="operator-quiz-clock"][data-paused]').waitFor({ timeout: 10000 });
+    page = phone;
+    await phone.getByTestId("quiz-phone-paused").waitFor({ timeout: 10000 });
+    page = desk;
+    await desk.getByTestId("operator-quiz-resume").click();
+    await desk.locator('[data-testid="operator-quiz-clock"]:not([data-paused])').waitFor({ timeout: 10000 });
     page = phone;
     await phone.getByTestId("quiz-phone-choice").filter({ hasText: "The Dead Sea" }).click();
     await phone.getByTestId("quiz-phone-sent").waitFor();
@@ -132,6 +141,23 @@ try {
     await tv.locator('[data-kind="cloud"] [data-word="Waves"]').waitFor({ state: "detached", timeout: 10000 });
     if (await tv.locator('[data-kind="cloud"] [data-word="shit"]').count()) throw new Error("the bad word is on the screen");
     await tv.locator('[data-kind="cloud"] [data-word="Salty"]').waitFor();
+  });
+
+  await step("the console names the quiz's steps, and takes out a player whose name can't be shown", async () => {
+    page = desk;
+    const labels = await desk.locator('[data-testid="operator-slide-step"][data-quiz-step]').allInnerTexts();
+    if (labels[0] !== "Join" || labels[1] !== "1 · Asking" || labels[2] !== "1 · Results" || labels[3] !== "Leaderboard") throw new Error(`steps: ${labels.join(" | ")}`);
+    const rude = await (await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true })).newPage();
+    await rude.goto(`${SCREEN}/j/${code}`);
+    await rude.getByTestId("quiz-phone-nickname").fill("Rude name");
+    await rude.getByTestId("quiz-phone-join").click();
+    await rude.getByTestId("quiz-phone-sent").or(rude.getByTestId("quiz-phone-cloud-word").first()).waitFor({ timeout: 10000 });
+    await desk.getByTestId("operator-quiz-player-list").locator("summary").click();
+    const chip = desk.locator('[data-testid="operator-quiz-player"][data-name="Rude name"]');
+    await chip.getByTestId("operator-quiz-remove").click();
+    await chip.getByTestId("operator-quiz-remove-confirm").click();
+    await chip.waitFor({ state: "detached", timeout: 10000 });
+    await rude.getByTestId("quiz-phone-removed").waitFor({ timeout: 15000 });
   });
 
   await step("End the quiz asks first, then ends it on the phones", async () => {

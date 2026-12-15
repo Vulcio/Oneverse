@@ -16,7 +16,7 @@ export interface QuizShown {
   counts: number[];
   sample: boolean;
   /** The run it's played with (issue #700): where to join, its time, how many are in. */
-  run: { code: string; joinUrl: string; closesAt: number | null; offset: number; participants: number; answered: number } | null;
+  run: { code: string; joinUrl: string; closesAt: number | null; offset: number; participants: number; answered: number; /** Paused (issue #714): the time left, standing still. */ paused: { left: number | null } | null } | null;
   /** The question's picture, sound or video (issue #700), with its address; null without one. */
   media: (QuizFileView & { fit: "contain" | "cover" }) | null;
   /** A Slider's numbers and a Pin answer's spots answered, and how many got it right (issue #702): the run's, or samples. */
@@ -58,7 +58,7 @@ export function useQuizShown(slide: DeckSlide, quizzes: DeckQuizzes | undefined,
       counts: live ?? (run ? at.question.choices.map(() => 0) : quizSampleCounts(at.question)),
       sample: !run,
       media: file ? { ...file, fit: at.question.media!.fit } : null,
-      run: run ? { code: run.code, joinUrl: run.joinUrl, closesAt: run.question?.id === at.question.id ? run.closesAt : null, offset: clockOffset(run), participants: run.participants, answered: run.question?.id === at.question.id ? run.answered : 0 } : null,
+      run: run ? { code: run.code, joinUrl: run.joinUrl, closesAt: run.question?.id === at.question.id ? run.closesAt : null, offset: clockOffset(run), participants: run.participants, answered: run.question?.id === at.question.id ? run.answered : 0, paused: run.question?.id === at.question.id ? (run.paused ?? null) : null } : null,
     };
   }, [quiz, step, run]);
 }
@@ -104,7 +104,8 @@ export function DeckQuizElement({ element, place, text, color, placeholders, pla
 
 /** A question's time: the run's seconds left while it's asked (by the server's clock), else how long it's given. */
 function Countdown({ element, place, text, color, placeholders, shown }: { element: Extract<DeckElement, { kind: "countdown" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; placeholders: boolean; shown: QuizShown | null }) {
-  const closesAt = shown?.phase === "asking" ? (shown.run?.closesAt ?? null) : null;
+  const paused = shown?.phase === "asking" ? (shown.run?.paused ?? null) : null;
+  const closesAt = shown?.phase === "asking" && !paused ? (shown.run?.closesAt ?? null) : null;
   // Redrawn a few times a second while it runs; the time read as it's drawn.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -114,10 +115,10 @@ function Countdown({ element, place, text, color, placeholders, shown }: { eleme
   }, [closesAt]);
   const now = Date.now();
   const given = shown?.phase === "asking" ? shown.question.seconds : undefined;
-  const seconds = closesAt ? Math.max(0, Math.ceil((closesAt - (now + (shown?.run?.offset ?? 0))) / 1000)) : given;
+  const seconds = paused ? (paused.left === null ? given : Math.ceil(paused.left / 1000)) : closesAt ? Math.max(0, Math.ceil((closesAt - (now + (shown?.run?.offset ?? 0))) / 1000)) : given;
   if (seconds === undefined && !(placeholders && !shown)) return null;
   return (
-    <div style={{ ...place, ...text(element.font), display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", fontSize: element.size, fontWeight: 700, color: color(element.color), background: color(element.fill), fontVariantNumeric: "tabular-nums", opacity: seconds !== undefined ? undefined : 0.45 }} data-element="countdown" data-seconds={seconds}>
+    <div style={{ ...place, ...text(element.font), display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", fontSize: element.size, fontWeight: 700, color: color(element.color), background: color(element.fill), fontVariantNumeric: "tabular-nums", opacity: seconds === undefined ? 0.45 : paused ? 0.6 : undefined }} data-element="countdown" data-seconds={seconds} data-paused={paused ? "" : undefined}>
       {seconds ?? 20}
     </div>
   );

@@ -1,6 +1,6 @@
-import { deckQuizIds, deckSlideSection, passName, setItemDeck, slideKey, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
-import { ChevronLeft, ChevronRight, EyeOff, ListChecks, MonitorOff, PanelLeft, PanelTop, RotateCcw, SlidersHorizontal, Square } from "lucide-react";
-import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { ChevronLeft, ChevronRight, EyeOff, ListChecks, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components
 import { cn } from "@oneverse/ui/lib/utils";
 import { setItemView } from "@oneverse/screen/lib/set-items";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
-import { useLive, useOperatorHost } from "../host";
+import { useLive, useOperatorHost, type OperatorHostQuizRuns } from "../host";
 import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
 import {
   changeOperatorDisplay,
@@ -87,7 +87,16 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   return (
     <div className="@container flex flex-col gap-3" data-testid="operator-slides" data-grouped={display.grouped ? "" : undefined} data-section-colors={display.sectionColor} data-tiles={display.tiles}>
       {itemRuns.map((run) => (
-        <QuizRunBar key={run.id} run={run} canEnd={canOperate && !!quizHost} onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())} onHide={quizHost?.hide && run.question ? (word, hidden) => quizHost.hide!(run.id, { questionId: run.question!.id, word, hidden }).catch(() => undefined) : undefined} />
+        <QuizPanel
+          key={run.id}
+          run={run}
+          canRun={canOperate && !!quizHost}
+          host={quizHost ?? null}
+          nextLabel={here !== null && here < slides.length - 1 ? quizStepLabel(viewDeck, slides[here + 1], t) : null}
+          onBack={canPresent && here !== null && here > 0 ? () => send(here - 1) : null}
+          onNext={canPresent && here !== null && here < slides.length - 1 ? () => send(here + 1) : null}
+          onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())}
+        />
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="icon" variant="outline" disabled={!canPresent || here === null || here <= 0} onClick={() => here !== null && send(here - 1)} aria-label={t("screens.previousSlide")}>
@@ -210,6 +219,7 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
   const name = pass ? passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) : null;
   const header = color === "header" && pass;
   const deckSlide = slide.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
+  const quizLabel = quizStepLabel(deck, slide, t);
   return (
     <button
       type="button"
@@ -247,7 +257,12 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
         <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
           <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
-          {slide.deck?.step ? (
+          {/* A Quiz slide's steps are named (issue #714): Join, 2 · Asking, Leaderboard… */}
+          {quizLabel ? (
+            <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-quiz-step="">
+              {quizLabel}
+            </span>
+          ) : slide.deck?.step ? (
             <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step">
               {t("screens.operator.buildStep", { step: slide.deck.step })}
             </span>
@@ -270,46 +285,190 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
   );
 }
 
-/** A quiz played now (issue #709): its code, who's in and who answered the question asked, and End the quiz. */
-function QuizRunBar({ run, canEnd, onEnd, onHide }: { run: QuizRunView; canEnd: boolean; onEnd: () => Promise<void>; onHide?: (word: string, hidden: boolean) => Promise<void> }) {
+/** Someone in a quiz (issue #714), removed in two clicks: their name can't be shown. */
+function PlayerChip({ name, onRemove }: { name: string; onRemove: (() => Promise<void>) | null }) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  return (
+    <li className={cn("flex items-center gap-1 rounded-full border bg-background py-0.5 pr-0.5 pl-2.5 text-xs", asking && "border-destructive")} data-testid="operator-quiz-player" data-name={name}>
+      {name}
+      {onRemove && asking ? (
+        <>
+          <Button variant="destructive" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => void onRemove().finally(() => setAsking(false))} data-testid="operator-quiz-remove-confirm">
+            {t("screens.operator.quiz.removeConfirm")}
+          </Button>
+          <Button variant="ghost" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => setAsking(false)}>
+            {t("screens.operator.quiz.cancel")}
+          </Button>
+        </>
+      ) : onRemove ? (
+        <Button variant="ghost" size="icon" className="size-6 rounded-full" onClick={() => setAsking(true)} aria-label={t("screens.operator.quiz.remove", { name })} data-testid="operator-quiz-remove">
+          <X className="size-3" />
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+/** A Quiz slide's step as the console names it (issue #714): Join, "2 · Asking", "2 · Results", Leaderboard, Podium. */
+function quizStepLabel(deck: SetItemDeck | null, slide: ScreenSlide | undefined, t: (key: string, options?: Record<string, unknown>) => string): string | null {
+  const deckSlide = slide?.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
+  const quiz = deckSlide?.quiz ? deck?.quizzes?.[deckSlide.quiz.quizId] : undefined;
+  if (!quiz) return null;
+  const at = quizStep(quiz.document, slide!.deck!.step ?? 0);
+  if (!at) return null;
+  if (at.phase === "join" || at.phase === "leaderboard" || at.phase === "podium") return t(`screens.operator.quiz.steps.${at.phase}`);
+  if (!quizAsks(at.question)) return t("screens.operator.quiz.steps.slide");
+  return t(`screens.operator.quiz.steps.${at.phase}`, { number: quizQuestionNumber(quiz.document, at.index).number });
+}
+
+/** The question asked's time left, ticking, by the server's clock; standing still while paused. */
+function useQuizSecondsLeft(run: QuizRunView): number | null {
+  const [offset] = useState(() => run.now - Date.now());
+  const [, setTick] = useState(0);
+  const ticking = run.phase === "asking" && !!run.closesAt && !run.paused;
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setTick((tick) => tick + 1), 250);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  if (run.phase !== "asking") return null;
+  if (run.paused) return run.paused.left === null ? null : Math.ceil(run.paused.left / 1000);
+  return run.closesAt ? Math.max(0, Math.ceil((run.closesAt - (Date.now() + offset)) / 1000)) : null;
+}
+
+/**
+ * A quiz played now (issues #709, #714): its code and who's in; the question
+ * asked with its answers counted (for the console only) and its clock -
+ * Pause, Resume, +10 s, Close answers now; Back and the next step; the
+ * players, one removed if their name can't be shown; the words given, to
+ * hide or show; End the quiz.
+ */
+function QuizPanel({ run, canRun, host, nextLabel, onBack, onNext, onEnd }: { run: QuizRunView; canRun: boolean; host: NonNullable<OperatorHostQuizRuns> | null; nextLabel: string | null; onBack: (() => void) | null; onNext: (() => void) | null; onEnd: () => Promise<void> }) {
   const { t } = useTranslation();
   const [ending, setEnding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const left = useQuizSecondsLeft(run);
+  const question = run.question;
+  const asking = run.phase === "asking" && !!question;
+  const clock = (data: QuizClockRequest) => {
+    if (!host?.clock) return;
+    setBusy(true);
+    void host.clock(run.id, data).finally(() => setBusy(false));
+  };
+  const hide = canRun && host?.hide && question ? (word: string, hidden: boolean) => host.hide!(run.id, { questionId: question.id, word, hidden }).catch(() => undefined) : null;
+  const time = left === null ? null : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-muted/40 px-3 py-2 text-sm" data-testid="operator-quiz-run" data-phase={run.phase} data-code={run.code}>
-      <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="font-medium">{run.name}</span>
-      <span className="font-mono tracking-widest">{run.code}</span>
-      <span className="text-muted-foreground" data-testid="operator-quiz-players" data-count={run.participants}>
-        {t("screens.operator.quiz.players", { count: run.participants })}
-      </span>
-      {run.phase === "asking" ? (
-        <span className="text-muted-foreground" data-testid="operator-quiz-answered" data-count={run.answered}>
-          {t("screens.operator.quiz.answered", { count: run.answered })}
+    <section className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 text-sm" data-testid="operator-quiz-run" data-phase={run.phase} data-code={run.code} aria-label={t("screens.operator.quiz.panel")}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="font-medium">{run.name}</span>
+        <span className="rounded border bg-background px-1.5 font-mono tracking-widest">{run.code}</span>
+        <span className="text-muted-foreground" data-testid="operator-quiz-players" data-count={run.participants}>
+          {t("screens.operator.quiz.players", { count: run.participants })}
         </span>
-      ) : null}
-      {canEnd ? (
-        <div className="ml-auto" data-testid="operator-quiz-end">
-          <ConfirmButton
-            label={t("screens.operator.quiz.end")}
-            confirmLabel={t("screens.operator.quiz.endConfirm")}
-            busyLabel={t("screens.operator.quiz.ending")}
-            cancelLabel={t("screens.operator.quiz.cancel")}
-            busy={ending}
-            onConfirm={async () => {
-              setEnding(true);
-              await onEnd().finally(() => setEnding(false));
-            }}
-          />
+        {canRun ? (
+          <div className="ml-auto" data-testid="operator-quiz-end">
+            <ConfirmButton
+              label={t("screens.operator.quiz.end")}
+              confirmLabel={t("screens.operator.quiz.endConfirm")}
+              busyLabel={t("screens.operator.quiz.ending")}
+              cancelLabel={t("screens.operator.quiz.cancel")}
+              busy={ending}
+              onConfirm={async () => {
+                setEnding(true);
+                await onEnd().finally(() => setEnding(false));
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {question && run.phase !== "lobby" && run.phase !== "podium" ? (
+        <div className="grid gap-3 @3xl:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-2 @3xl:col-span-2" data-testid="operator-quiz-question">
+            <span className="text-xs text-muted-foreground">
+              {run.number ? t("screens.operator.quiz.questionOf", { number: run.number, of: run.of }) : null} · {t(`screens.operator.quiz.phases.${run.phase}`)}
+            </span>
+            <span className="text-base font-semibold">{question.prompt}</span>
+            {question.choices.length && question.kind !== "order" ? (
+              <ul className="grid gap-1.5 @lg:grid-cols-2">
+                {question.choices.map((choice, index) => (
+                  <li key={choice.id} className="flex items-center gap-2 rounded-md bg-background px-2 py-1.5" data-choice={QUIZ_CHOICE_LETTERS[index]} data-count={run.counts?.[index] ?? 0}>
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length] }} aria-hidden>
+                      {QUIZ_CHOICE_LETTERS[index]}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {choice.text}
+                      {choice.correct ? " ✓" : ""}
+                    </span>
+                    <span className="font-semibold tabular-nums">{run.counts?.[index] ?? 0}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          {asking ? (
+            <div className={cn("flex flex-col gap-2 rounded-md border bg-background p-3", run.paused && "border-amber-500")} data-testid="operator-quiz-clock" data-seconds={left ?? undefined} data-paused={run.paused ? "" : undefined}>
+              {run.paused ? <span className="text-xs font-bold tracking-wide text-amber-600 uppercase dark:text-amber-400">{t("screens.operator.quiz.paused")}</span> : null}
+              <span className="text-4xl font-extrabold tabular-nums">{time ?? t("screens.operator.quiz.noLimit")}</span>
+              <span className="relative h-1.5 overflow-hidden rounded-full bg-muted">
+                <span className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: `${run.participants ? (run.answered / run.participants) * 100 : 0}%` }} />
+              </span>
+              <span className="text-muted-foreground" data-testid="operator-quiz-answered" data-count={run.answered}>
+                {t("screens.operator.quiz.answeredOf", { count: run.answered, of: run.participants })}
+              </span>
+              {canRun && host?.clock ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {run.paused ? (
+                    <Button size="sm" className="flex-1" disabled={busy} onClick={() => clock({ action: "resume" })} data-testid="operator-quiz-resume">
+                      <Play />
+                      {t("screens.operator.quiz.resume")}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" className="flex-1" disabled={busy} onClick={() => clock({ action: "pause" })} data-testid="operator-quiz-pause">
+                      <Pause />
+                      {t("screens.operator.quiz.pause")}
+                    </Button>
+                  )}
+                  {left !== null ? (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => clock({ action: "more", seconds: 10 })} data-testid="operator-quiz-more">
+                      {t("screens.operator.quiz.more")}
+                    </Button>
+                  ) : null}
+                  <Button size="sm" variant="outline" className="w-full" disabled={busy || left === 0} onClick={() => clock({ action: "close" })} data-testid="operator-quiz-close">
+                    {t("screens.operator.quiz.close")}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
-      {run.review?.length && onHide ? (
+
+      {onBack || onNext ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" disabled={!onBack} onClick={() => onBack?.()} data-testid="operator-quiz-back">
+            <ChevronLeft />
+            {t("screens.operator.quiz.back")}
+          </Button>
+          {onNext && nextLabel ? (
+            <Button size="sm" onClick={onNext} data-testid="operator-quiz-next">
+              {nextLabel}
+              <ChevronRight />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {run.review?.length && hide ? (
         // The words given to the question asked (issue #713), to hide one before the screens show it.
         <ul className="flex w-full flex-wrap gap-1.5" data-testid="operator-quiz-words">
           {run.review.map((one) => (
             <li key={one.word} className={cn("flex items-center gap-1 rounded-full border bg-background py-0.5 pr-0.5 pl-2.5 text-xs", one.hidden && "text-muted-foreground")} data-testid="operator-quiz-word" data-word={one.word} data-hidden={one.hidden || undefined}>
               <span className={cn(one.hidden && "line-through")}>{one.word}</span>
               {one.count > 1 ? <span className="tabular-nums text-muted-foreground">×{one.count}</span> : null}
-              <Button variant="ghost" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => void onHide(one.word, !one.hidden)} data-testid={one.hidden ? "operator-quiz-word-show" : "operator-quiz-word-hide"}>
+              <Button variant="ghost" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => void hide(one.word, !one.hidden)} data-testid={one.hidden ? "operator-quiz-word-show" : "operator-quiz-word-hide"}>
                 {t(one.hidden ? "screens.operator.quiz.show" : "screens.operator.quiz.hide")}
               </Button>
             </li>
@@ -317,16 +476,33 @@ function QuizRunBar({ run, canEnd, onEnd, onHide }: { run: QuizRunView; canEnd: 
           {run.review.some((one) => one.hidden && !one.caught) ? (
             // Every word waiting shown at once (issue #713), never one on a bad-word list.
             <li>
-              <Button variant="outline" size="sm" className="h-7 rounded-full text-xs" onClick={async () => {
-                  for (const one of run.review!.filter((word) => word.hidden && !word.caught)) await onHide(one.word, false);
-                }} data-testid="operator-quiz-show-all">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full text-xs"
+                onClick={async () => {
+                  for (const one of run.review!.filter((word) => word.hidden && !word.caught)) await hide(one.word, false);
+                }}
+                data-testid="operator-quiz-show-all"
+              >
                 {t("screens.operator.quiz.showAll")}
               </Button>
             </li>
           ) : null}
         </ul>
       ) : null}
-    </div>
+
+      {run.players?.length ? (
+        <details className="group" data-testid="operator-quiz-player-list">
+          <summary className="cursor-pointer text-muted-foreground select-none">{t("screens.operator.quiz.playerList", { count: run.players.length })}</summary>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {run.players.map((player) => (
+              <PlayerChip key={player.id} name={player.name} onRemove={canRun && host?.removePlayer ? () => host.removePlayer!(run.id, player.id).catch(() => undefined) : null} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </section>
   );
 }
 
