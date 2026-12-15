@@ -314,6 +314,16 @@ function QuizRunBar({ run, canEnd, onEnd, onHide }: { run: QuizRunView; canEnd: 
               </Button>
             </li>
           ))}
+          {run.review.some((one) => one.hidden && !one.caught) ? (
+            // Every word waiting shown at once (issue #713), never one on a bad-word list.
+            <li>
+              <Button variant="outline" size="sm" className="h-7 rounded-full text-xs" onClick={async () => {
+                  for (const one of run.review!.filter((word) => word.hidden && !word.caught)) await onHide(one.word, false);
+                }} data-testid="operator-quiz-show-all">
+                {t("screens.operator.quiz.showAll")}
+              </Button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </div>

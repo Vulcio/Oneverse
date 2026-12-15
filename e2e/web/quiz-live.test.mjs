@@ -2,7 +2,8 @@
 // operator's console - its join step starts the run, its code on the paired screen, a phone joining and
 // answering, the console counting players and answers, the results on the screen - then "End the quiz",
 // which tells the phones it's over. A word cloud's words are on the console as they come, a bad one
-// already hidden, and one hidden by hand leaves the screen (issue #713).
+// already hidden; set to wait, they reach the screen on "Show all", the bad one left out, and one hidden by
+// hand leaves it (issue #713).
 import { chromium } from "playwright";
 import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -15,7 +16,7 @@ const quiz = await api(host, "POST", "/quizzes", {
   document: {
     $schema: "quiz-document/v1",
     revision: 0,
-    questions: [{ id: "qst_sea", kind: "single", prompt: "Which sea is saltiest?", choices: [{ id: "qch_dead", text: "The Dead Sea", correct: true }, { id: "qch_north", text: "The North Sea" }], seconds: 60 }, { id: "qst_words", kind: "cloud", prompt: "A word for the sea", choices: [], points: "none", seconds: 60 }],
+    questions: [{ id: "qst_sea", kind: "single", prompt: "Which sea is saltiest?", choices: [{ id: "qch_dead", text: "The Dead Sea", correct: true }, { id: "qch_north", text: "The North Sea" }], seconds: 60 }, { id: "qst_words", kind: "cloud", prompt: "A word for the sea", choices: [], points: "none", seconds: 60, reveal: "approved" }],
   },
 });
 const set = await api(host, "POST", "/setlists", { name: `Quiz night ${stamp}` });
@@ -114,10 +115,16 @@ try {
     await entries.nth(2).fill("shit");
     await phone.getByTestId("quiz-phone-send").click();
     await phone.getByTestId("quiz-phone-sent").waitFor();
+    page = desk;
+    const words = desk.getByTestId("operator-quiz-words");
+    await words.locator('[data-testid="operator-quiz-word"][data-word="Waves"][data-hidden]').waitFor({ timeout: 10000 });
+    page = tv;
+    if (await tv.locator('[data-kind="cloud"] [data-word]').count()) throw new Error("words on the screen before they're shown");
+    page = desk;
+    await desk.getByTestId("operator-quiz-show-all").click();
     page = tv;
     await tv.locator('[data-kind="cloud"] [data-word="Waves"]').waitFor({ timeout: 10000 });
     page = desk;
-    const words = desk.getByTestId("operator-quiz-words");
     await words.locator('[data-testid="operator-quiz-word"][data-word="shit"][data-hidden]').waitFor({ timeout: 10000 });
     await words.locator('[data-testid="operator-quiz-word"][data-word="Waves"]').getByTestId("operator-quiz-word-hide").click();
     await words.locator('[data-testid="operator-quiz-word"][data-word="Waves"][data-hidden]').waitFor({ timeout: 10000 });

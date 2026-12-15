@@ -195,7 +195,7 @@ export interface QuizRunView {
   /** A word cloud's words counted (issue #713): as they come to the screens, with the results for phones; hidden ones left out. */
   cloud: { word: string; count: number }[] | null;
   /** For whoever runs it (its presenter, the console): the words given to a question in words or a word cloud, hidden ones marked, to hide one by hand. */
-  review: { word: string; count: number; hidden: boolean }[] | null;
+  review: { word: string; count: number; hidden: boolean; /** On a bad-word list: never shown by "Show all". */ caught: boolean }[] | null;
   /** A Slider's numbers answered, and a Pin answer's spots (issue #702), with the results (the presenter: always). */
   values: number[] | null;
   pins: { x: number; y: number }[] | null;

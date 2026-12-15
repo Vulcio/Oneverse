@@ -124,6 +124,11 @@ export const QuizQuestionSchema = z.strictObject({
   zones: z.array(QuizZoneSchema).max(QUIZ_LIMITS.zones).optional(),
   /** A rating's scale (issue #713). */
   rating: QuizRatingSchema.optional(),
+  /**
+   * When a word cloud's words reach the screens (issue #713): as they're sent
+   * (left out), only with its results, or each once whoever runs it shows it.
+   */
+  reveal: z.enum(["results", "approved"]).optional(),
 });
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
@@ -232,6 +237,7 @@ export function changeQuizQuestionKind(question: QuizQuestion, kind: QuizQuestio
   delete rest.zones;
   delete rest.text;
   delete rest.rating;
+  delete rest.reveal;
   const changed: QuizQuestion = { ...rest, kind, choices, seconds: question.seconds ?? fresh.seconds, points: fresh.points === "none" ? "none" : question.points === "none" ? "standard" : question.points };
   if (fresh.slider) changed.slider = fresh.slider;
   if (fresh.zones) changed.zones = fresh.zones;

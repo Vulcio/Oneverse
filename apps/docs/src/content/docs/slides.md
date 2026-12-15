@@ -169,7 +169,7 @@ Each question is a card. Pick its kind: **One answer**, **Several answers**, **T
 
 A **Puzzle** asks to put tiles in order: write them in their right order, two to six, and use the arrows to move them. Players get them shuffled and put them back in order; only the right order scores. A **Slider** asks for a number on a scale: set **From**, **To**, its **Step** and **Unit**, the **Answer**, and **Right within**, how far from it still counts as right. An answer right on it scores full points, and one at the edge of the margin half. A **Pin answer** asks where something is on a picture: add the picture, then drag across it to mark each right place, up to six. A pin dropped inside one is right.
 
-A **Word cloud** asks for words: each phone sends up to three, a word or a short phrase each, and the screen draws them as they come, the most sent the biggest. The same word with other capitals, accents or spaces counts once. A **Rating** asks for a number: pick its **Scale**, 1 to 5 or 1 to 10, and if you like the words at its ends (**Word at 1**, **Word at the top**). Phones tap a number; with the results, the screen shows the average and how many gave each number. Neither is scored.
+A **Word cloud** asks for words: each phone sends up to three, a word or a short phrase each, and the screen draws them as they come, the most sent the biggest. The same word with other capitals, accents or spaces counts once. **Show words** says when they reach the screen: **As they come**, **With the results** (the cloud waits for the results step, so the console can hide a word first), or **Once I show them** (each word waits until it's shown from the console). A **Rating** asks for a number: pick its **Scale**, 1 to 5 or 1 to 10, and if you like the words at its ends (**Word at 1**, **Word at the top**). Phones tap a number; with the results, the screen shows the average and how many gave each number. Neither is scored.
 
 **Add a slide** adds a slide between the questions, to tell the quiz's story: a title and words under it, with a picture or a video if you like. It asks nothing and isn't numbered among the questions; the phones show its title and say to look at the screen.
 
@@ -191,7 +191,7 @@ A quiz with right answers has two more settings under **Results on the screens**
 
 ### Words checked first
 
-Answers in words (**In words** and **Word cloud**) are checked before anyone sees them: a word on a list of rude words, in English or French, is kept but never reaches the screens or the phones. Whoever runs the quiz sees every word given under its bar in the console, the hidden ones struck through, and can **Hide** any other or **Show again** one that was caught by mistake; a word hidden this way stays hidden for answers sent after. The quiz's **Results** page does the same once it's over.
+Answers in words (**In words** and **Word cloud**) are checked before anyone sees them: a word on a list of rude words, in English or French, is kept but never reaches the screens or the phones. Whoever runs the quiz sees every word given under its bar in the console, the hidden ones struck through, and can **Hide** any other or **Show again** one that was caught by mistake (for a cloud shown **Once I show them**, **Show all** shows every word waiting except those caught); a word hidden this way stays hidden for answers sent after. The quiz's **Results** page does the same once it's over.
 
 ### In a set
 

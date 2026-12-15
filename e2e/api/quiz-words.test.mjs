@@ -68,6 +68,24 @@ r = await api(lead, "PATCH", `/quiz-runs/${run.id}`, { phase: "results", questio
 r = await phone("GET", `/quiz-runs/${run.id}`, undefined, ben);
 check("phones see the cloud with the results, without the hidden words", r.body.cloud?.some((one) => one.word.toLowerCase() === "joie" && one.count === 3) && !r.body.cloud.some((one) => /fuck|merde/i.test(one.word)) && r.body.review === null, JSON.stringify(r.body.cloud));
 
+// --- when the words reach the screens: with the results, or once shown
+const saved = await api(lead, "GET", `/quizzes/${quiz.id}`);
+await api(lead, "PATCH", `/quizzes/${quiz.id}`, { document: { ...saved.document, questions: [...saved.document.questions, { ...cloud, id: "qst_w_later", reveal: "results" }, { ...cloud, id: "qst_w_approved", reveal: "approved" }] } });
+await api(lead, "PATCH", `/quiz-runs/${run.id}`, { phase: "asking", questionId: "qst_w_later" });
+check("words for later", (await answer(ann, "qst_w_later", { words: ["Sea"] })).status === 201);
+r = await api(lead, "GET", `/quiz-runs/${run.id}`);
+check("with the results: no cloud while it's asked, the words to review", r.cloud === null && r.review.some((one) => one.word === "Sea" && !one.hidden), JSON.stringify(r));
+r = await api(lead, "PATCH", `/quiz-runs/${run.id}`, { phase: "results", questionId: "qst_w_later" });
+check("the cloud with its results", r.cloud?.some((one) => one.word === "Sea"), JSON.stringify(r.cloud));
+await api(lead, "PATCH", `/quiz-runs/${run.id}`, { phase: "asking", questionId: "qst_w_approved" });
+check("words to approve", (await answer(ann, "qst_w_approved", { words: ["Sun", "shit"] })).status === 201);
+r = await api(lead, "GET", `/quiz-runs/${run.id}`);
+check("once shown: every word waits, the bad one marked caught", r.cloud?.length === 0 && r.review.every((one) => one.hidden) && r.review.find((one) => one.word === "shit")?.caught === true && r.review.find((one) => one.word === "Sun")?.caught === false, JSON.stringify(r));
+check("shown", (await call(lead, "POST", `/quiz-runs/${run.id}/words`, { questionId: "qst_w_approved", word: "Sun", hidden: false })).status === 204);
+check("the same word sent after is shown at once", (await answer(ben, "qst_w_approved", { words: ["sun", "Moon"] })).status === 201);
+r = await api(lead, "GET", `/quiz-runs/${run.id}`);
+check("Sun twice in the cloud, Moon waiting", r.cloud.length === 1 && r.cloud[0].count === 2 && r.review.find((one) => one.word === "Moon")?.hidden === true, JSON.stringify(r));
+
 // --- Rating
 await api(lead, "PATCH", `/quiz-runs/${run.id}`, { phase: "asking", questionId: rating.id });
 r = await phone("GET", `/quiz-runs/${run.id}`, undefined, ann);

@@ -293,7 +293,7 @@ function Cloud({ element, place, text, color, shown }: { element: Extract<DeckEl
           </span>
         ))
       ) : (
-        <span style={{ opacity: 0.6, fontSize: "0.7em" }}>{t("screens.quizSlide.cloudEmpty")}</span>
+        <span style={{ opacity: 0.6, fontSize: "0.7em" }}>{t(shown.question.reveal === "results" && shown.phase === "asking" ? "screens.quizSlide.cloudLater" : "screens.quizSlide.cloudEmpty")}</span>
       )}
     </div>
   );

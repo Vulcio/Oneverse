@@ -297,9 +297,10 @@ export class QuizRunsService {
     // Words checked first (issue #713): one on a bad-word list is kept, never shown.
     const words = question.kind === "cloud" ? (data.words ?? []) : [];
     const given = question.kind === "text" && data.text ? [data.text] : words;
-    // Kept off too: a word whoever runs it already hid for this question.
-    const handHidden = given.length ? await this.hiddenFor(runId, question.id) : new Set<string>();
-    const hiddenWords = [...new Set(given.filter((word) => isBadWords(word) || handHidden.has(quizWordKey(word))).map(quizWordKey))];
+    // Kept off too: a word whoever runs it already hid for this question, and, when each is shown by hand, one not shown yet.
+    const before = given.length ? await this.wordsSoFar(runId, question.id) : { hidden: new Set<string>(), shown: new Set<string>() };
+    const waits = question.kind === "cloud" && question.reveal === "approved";
+    const hiddenWords = [...new Set(given.filter((word) => isBadWords(word) || before.hidden.has(quizWordKey(word)) || (waits && !before.shown.has(quizWordKey(word)))).map(quizWordKey))];
     const points = quizAnswerPoints(question, correct === true, ms, closeness);
     try {
       await this.prisma.client.$transaction([
@@ -399,16 +400,21 @@ export class QuizRunsService {
   async hideWord(user: AuthenticatedUser, runId: string, data: HideQuizWordRequest): Promise<void> {
     const run = await this.hosted(user, runId);
     const key = quizWordKey(data.word);
-    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId: data.questionId }, select: { id: true, text: true, words: true, hiddenWords: true } });
+    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId: data.questionId }, select: { id: true, text: true, words: true } });
     const having = answers.filter((answer) => [answer.text ?? "", ...answer.words].some((word) => word && quizWordKey(word) === key));
-    await this.prisma.client.$transaction(having.map((answer) => this.prisma.client.quizAnswer.update({ where: { id: answer.id }, data: { hiddenWords: data.hidden ? [...new Set([...answer.hiddenWords, key])] : answer.hiddenWords.filter((one) => one !== key) } })));
+    // One word changed in place, so words hidden or shown at once don't undo each other.
+    const ids = having.map((answer) => answer.id);
+    if (ids.length && data.hidden) await this.prisma.client.$executeRaw`UPDATE "QuizAnswer" SET "hiddenWords" = array_append("hiddenWords", ${key}) WHERE id = ANY(${ids}) AND NOT (${key} = ANY("hiddenWords"))`;
+    else if (ids.length) await this.prisma.client.$executeRaw`UPDATE "QuizAnswer" SET "hiddenWords" = array_remove("hiddenWords", ${key}) WHERE id = ANY(${ids})`;
     await this.announce(runId, run.setlistId);
   }
 
-  /** The words hidden so far from a question's answers (issue #713), as quizWordKey has them. */
-  private async hiddenFor(runId: string, questionId: string): Promise<Set<string>> {
-    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId, NOT: { hiddenWords: { isEmpty: true } } }, select: { hiddenWords: true } });
-    return new Set(answers.flatMap((answer) => answer.hiddenWords));
+  /** The words given so far to a question (issue #713), as quizWordKey has them: those hidden, and those shown. */
+  private async wordsSoFar(runId: string, questionId: string): Promise<{ hidden: Set<string>; shown: Set<string> }> {
+    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId }, select: { text: true, words: true, hiddenWords: true } });
+    const hidden = new Set(answers.flatMap((answer) => answer.hiddenWords));
+    const shown = new Set(answers.flatMap((answer) => [...(answer.text ? [answer.text] : []), ...answer.words].map(quizWordKey).filter((key) => !answer.hiddenWords.includes(key))));
+    return { hidden, shown };
   }
 
   /** A run's results deleted (issue #711), its players and answers with it: once it's over. */
@@ -469,7 +475,8 @@ export class QuizRunsService {
     // Words (issue #713): never the hidden ones; a word cloud's come to the screens as they're given.
     const visible = (answer: { hiddenWords: string[] }) => (word: string) => !answer.hiddenWords.includes(quizWordKey(word));
     const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : []).filter(visible(answer))) : null;
-    const cloud = question?.kind === "cloud" && sees ? quizCloud(answers.flatMap((answer) => answer.words.filter(visible(answer)))) : null;
+    // A cloud kept for its results (issue #713) isn't drawn while it's asked, by anyone: Play's screen is its host's.
+    const cloud = question?.kind === "cloud" && sees && !(question.reveal === "results" && phase === "asking") ? quizCloud(answers.flatMap((answer) => answer.words.filter(visible(answer)))) : null;
     const reviews = looker.host || ("viewer" in looker && looker.console);
     const review = reviews && (question?.kind === "text" || question?.kind === "cloud") ? wordsReviewed(answers) : null;
     const values = (question?.kind === "slider" || question?.kind === "rating") && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
@@ -639,9 +646,9 @@ function csvCell(value: string | number): string {
  * written, for whoever runs it: hidden when caught by a bad-word list or
  * hidden by hand.
  */
-function wordsReviewed(answers: { text: string | null; words: string[]; hiddenWords: string[] }[]): { word: string; count: number; hidden: boolean }[] {
+function wordsReviewed(answers: { text: string | null; words: string[]; hiddenWords: string[] }[]): { word: string; count: number; hidden: boolean; caught: boolean }[] {
   const hidden = new Set(answers.flatMap((answer) => answer.hiddenWords));
-  return quizCloud(answers.flatMap((answer) => [...(answer.text ? [answer.text] : []), ...answer.words])).map((one) => ({ ...one, hidden: hidden.has(quizWordKey(one.word)) }));
+  return quizCloud(answers.flatMap((answer) => [...(answer.text ? [answer.text] : []), ...answer.words])).map((one) => ({ ...one, hidden: hidden.has(quizWordKey(one.word)), caught: isBadWords(one.word) }));
 }
 
 /** An answer's words for the spreadsheet (issue #713), each one kept off the screens marked "(hidden)". */

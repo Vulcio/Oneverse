@@ -376,7 +376,21 @@ function QuestionCard({
       {question.kind === "pin" ? <PinZones question={question} editable={editable} files={files} onChange={onChange} /> : null}
       {question.kind === "slider" && question.slider ? <SliderFields slider={question.slider} editable={editable} onChange={(slider) => onChange((current) => ({ ...current, slider }))} /> : null}
       {question.kind === "rating" && question.rating ? <RatingFields rating={question.rating} editable={editable} onChange={(rating) => onChange((current) => ({ ...current, rating }))} /> : null}
-      {question.kind === "cloud" ? <p className="text-xs text-muted-foreground" data-testid="cloud-hint">{t("slidesApp.quizzes.cloudHint")}</p> : null}
+      {question.kind === "cloud" ? (
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            {t("slidesApp.quizzes.reveal")}
+            <NativeSelect value={question.reveal ?? "live"} disabled={!editable} onChange={(event) => onChange((current) => (event.target.value === "live" ? (({ reveal: _gone, ...rest }) => rest)(current) : { ...current, reveal: event.target.value as "results" | "approved" }))} className="h-8 w-auto" data-testid="cloud-reveal">
+              {(["live", "results", "approved"] as const).map((reveal) => (
+                <option key={reveal} value={reveal}>
+                  {t(`slidesApp.quizzes.reveals.${reveal}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <p className="text-xs text-muted-foreground" data-testid="cloud-hint">{t("slidesApp.quizzes.cloudHint")} {t(`slidesApp.quizzes.revealHints.${question.reveal ?? "live"}`)}</p>
+        </div>
+      ) : null}
       {question.kind === "order" ? <OrderTiles question={question} editable={editable} onChange={onChange} /> : null}
       {chooses ? (
         <ul className="grid gap-2 sm:grid-cols-2">

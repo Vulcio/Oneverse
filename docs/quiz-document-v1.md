@@ -43,7 +43,9 @@ or an organisation's) and kept in its history (`QuizRevision`, the last 100 save
 - Issue #713 adds two kinds, neither scored (`points: "none"`, no choices). `cloud` (a Word cloud): answered with
   `words`, 1 to 3 entries of at most 30 characters; counted by `quizCloud()`, one entry a word however it's written
   (`quizWordKey()`: capitals, accents and spaces aside). `rating`: `rating: { "max": 5 | 10, "low"?, "high"? }` (the
-  words at its ends, 40 characters at most), answered with a whole `value` from 1 to `max`.
+  words at its ends, 40 characters at most), answered with a whole `value` from 1 to `max`. A cloud's `reveal` says when its words reach the screens: left
+  out as they're sent, `"results"` with its results only, `"approved"` each once whoever runs it shows it (a word
+  waits in `hiddenWords` until then; one already shown is shown at once in answers sent after).
 - `seconds` (5 to 300) is how long it may be answered, left out for no limit; `points` is `none`, `standard` or
   `double`; `anonymous` keeps no names with its answers.
 - A question may show one of the quiz's files (issue #700): `media: { "file": "<QuizFile id>", "kind": "picture" |
