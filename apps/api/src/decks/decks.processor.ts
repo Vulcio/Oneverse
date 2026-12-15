@@ -6,6 +6,7 @@ import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
+import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
 import { withMotion } from "./pptx-motion.js";
 import { pptxMotion, preparePptx } from "./pptx-prepare.js";
@@ -179,8 +180,8 @@ export class DecksProcessor extends WorkerHost {
     }
   }
 
-  /** What unpacks MicroType Express, PowerPoint's way of packing the fonts it embeds; none yet. */
-  private readonly unpack: MtxUnpack | null = null;
+  /** What unpacks MicroType Express, PowerPoint's way of packing the fonts it embeds (its XOR already undone), capped as a deck's font is. */
+  private readonly unpack: MtxUnpack = (data) => decompressMtx(data, { compressed: true, encrypted: false, maxOutputBytes: DECK_FILE_LIMITS.font });
 
   /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
   private async keepPicture(dataUrl: string, filename: string, keep: Keep): Promise<string | null> {

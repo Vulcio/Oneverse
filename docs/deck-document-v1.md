@@ -145,7 +145,8 @@ A deck may carry fonts of its own (issue #718: a PowerPoint's embedded fonts): `
 its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`, TrueType or OpenType).
 `useDeckEmbeddedFonts()` hands each to the browser as a FontFace of that family, so a run naming it is drawn with it
 before the device's own font or any stand-in. On import, each face is taken out of its Embedded OpenType
-(`apps/api/src/decks/pptx-fonts.ts`), and one whose embedding rights (fsType) are restricted or bitmap-only is left out.
+(`apps/api/src/decks/pptx-fonts.ts`; MicroType Express, how PowerPoint packs them, unpacked by `mtx-decompressor`,
+MPL-2.0), and one whose embedding rights (fsType) are restricted or bitmap-only is left out.
 
 ## Quiz slides
 
