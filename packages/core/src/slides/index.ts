@@ -35,7 +35,7 @@ export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
 export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
 
 /** Limits that keep a deck something a screen can hold and redraw at once. */
-export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000 } as const;
+export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000, fonts: 64 } as const;
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
 const fileId = z.string().min(1).max(40);
@@ -347,6 +347,19 @@ export const DeckSectionSchema = z.strictObject({
 });
 export type DeckSection = z.infer<typeof DeckSectionSchema>;
 
+/**
+ * A font that came with the deck (a PowerPoint's embedded font): one face of
+ * a family, as its text names it, drawn from the deck's file before any
+ * stand-in. Only fonts whose makers allow it are kept.
+ */
+export const DeckEmbeddedFontSchema = z.strictObject({
+  family: font,
+  weight: z.number().int().min(1).max(1000).default(400),
+  italic: z.boolean().default(false),
+  file: fileId,
+});
+export type DeckEmbeddedFont = z.infer<typeof DeckEmbeddedFontSchema>;
+
 export const DeckDocumentSchema = z.strictObject({
   $schema: z.literal(DECK_DOCUMENT_SCHEMA),
   /** Goes up with every save: a screen showing an older one reads the deck again. */
@@ -357,6 +370,8 @@ export const DeckDocumentSchema = z.strictObject({
   slides: z.array(DeckSlideSchema).max(DECK_LIMITS.slides),
   /** Its sections' names (issue #690); which slides are in each, the slides say. */
   sections: z.array(DeckSectionSchema).max(DECK_LIMITS.slides).optional(),
+  /** Fonts that came with it (a PowerPoint's embedded fonts), each face once. */
+  fonts: z.array(DeckEmbeddedFontSchema).max(DECK_LIMITS.fonts).optional(),
 });
 export type DeckDocument = z.infer<typeof DeckDocumentSchema>;
 /** A document as a client writes it: defaults left out. */
@@ -499,8 +514,9 @@ export function deckQuizIds(document: Pick<DeckDocument, "slides">): string[] {
 }
 
 /** The files a deck uses, each once: what's kept with it offline and copied with it. */
-export function deckFileIds(document: Pick<DeckDocument, "slides">): string[] {
+export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts">): string[] {
   const ids = new Set<string>();
+  for (const face of document.fonts ?? []) ids.add(face.file);
   for (const slide of document.slides) {
     if (slide.background.file) ids.add(slide.background.file);
     for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video") ids.add(element.file);
@@ -511,11 +527,16 @@ export function deckFileIds(document: Pick<DeckDocument, "slides">): string[] {
 /**
  * The deck with its files' ids changed (a copy's, an archive's import): each
  * file is `rename`d, and a picture or video whose file has no new id is taken
- * off its slide (a background keeps its colour).
+ * off its slide (a background keeps its colour), a font without one dropped.
  */
 export function renameDeckFiles(document: DeckDocument, rename: (fileId: string) => string | null | undefined): DeckDocument {
+  const fonts = document.fonts?.flatMap((face) => {
+    const file = rename(face.file);
+    return file ? [{ ...face, file }] : [];
+  });
   return {
     ...document,
+    ...(fonts ? { fonts } : {}),
     slides: document.slides.map((slide) => {
       const file = slide.background.file ? rename(slide.background.file) : undefined;
       const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
@@ -532,7 +553,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;
-  kind: "picture" | "video" | "source";
+  kind: "picture" | "video" | "source" | "font";
   mimeType: string;
   filename: string;
   sizeBytes: number;
@@ -567,7 +588,7 @@ export interface DeckLeftOutPlace {
 }
 
 /** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length; animations and slides' transitions. */
-export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions", number>>;
+export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions" | "fonts", number>>;
 
 interface DeckOwner {
   ownerScope: "USER" | "TEAM" | "ORGANIZATION";

@@ -1,4 +1,4 @@
-import { deckFont, SCREEN_FONTS, type DeckFontSource, type DeckSlide, type DeckStandIn, type ScreenFont } from "@oneverse/core";
+import { deckFont, SCREEN_FONTS, type DeckEmbeddedFont, type DeckFileView, type DeckFontSource, type DeckSlide, type DeckStandIn, type ScreenFont } from "@oneverse/core";
 import { useEffect } from "react";
 import { loadScreenFont } from "./screen-fonts.js";
 
@@ -71,4 +71,46 @@ export function useDeckFonts(slide: DeckSlide): void {
   useEffect(() => {
     for (const font of fonts.split(" ")) if (font) void loadDeckFont(font as DeckFontSource);
   }, [fonts]);
+}
+
+const embedded = new Map<string, Promise<void>>();
+
+/**
+ * A font that came with the deck (a PowerPoint's embedded one), handed to the
+ * browser once as a face of the family its text names: the CSS a run gets
+ * names that family first, so it's drawn with it before any stand-in. As a
+ * FontFace from its bytes, because the page's CSP only takes fonts as files
+ * from the app.
+ */
+function loadEmbeddedFont(face: DeckEmbeddedFont, url: string): Promise<void> {
+  let done = embedded.get(face.file);
+  if (!done) {
+    done =
+      typeof FontFace === "undefined"
+        ? Promise.resolve()
+        : fetch(url)
+            .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
+            .then((bytes) => new FontFace(face.family, bytes, { weight: String(face.weight), style: face.italic ? "italic" : "normal" }).load())
+            .then((loaded) => void document.fonts.add(loaded))
+            .catch(() => {
+              // Tried again the next time it's shown.
+              embedded.delete(face.file);
+            });
+    embedded.set(face.file, done);
+  }
+  return done;
+}
+
+/** A deck's own fonts loaded as soon as one of its slides is shown. */
+export function useDeckEmbeddedFonts(fonts: DeckEmbeddedFont[] | undefined, files: Pick<DeckFileView, "id" | "url">[]): void {
+  const wanted = (fonts ?? []).flatMap((face) => {
+    const url = files.find((file) => file.id === face.file)?.url;
+    return url ? [{ face, url }] : [];
+  });
+  const key = wanted.map((one) => one.face.file).join(" ");
+  useEffect(() => {
+    for (const { face, url } of wanted) void loadEmbeddedFont(face, url);
+    // The faces, not the lists holding them, decide what's loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }

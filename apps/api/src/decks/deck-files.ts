@@ -7,7 +7,7 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
@@ -60,5 +60,5 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
   return files.map((file) => ({ id: file.id, kind: file.kind as DeckFileKind, mimeType: file.mimeType, filename: file.filename, sizeBytes: file.sizeBytes, width: file.width, height: file.height, url: deckFileUrl(file.id, file.storageKey) }));
 }
 
-/** The files a slide shows (not the file it was made from): what a set and a card carry. */
-export const DECK_SHOWN_KINDS: string[] = ["picture", "video"];
+/** The files a slide shows (not the file it was made from): its pictures, videos and fonts, what a set and a card carry. */
+export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "font"];

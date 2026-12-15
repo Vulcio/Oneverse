@@ -17,6 +17,7 @@ const KINDS: { kind: keyof DeckLeftOut; mark: boolean }[] = [
   { kind: "text", mark: false },
   { kind: "animations", mark: false },
   { kind: "transitions", mark: false },
+  { kind: "fonts", mark: false },
 ];
 
 /**
@@ -33,7 +34,11 @@ export function ImportSummary({ importing, document, onGoTo, onChange, onClose }
   const state = importing?.state ?? "done";
   const finished = state === "done" || state === "failed";
 
-  const fonts = useMemo(() => deckFontsUsed(document).filter((use) => deckFont(use.name).match !== "itself"), [document]);
+  // A font the deck carries (a PowerPoint's embedded one) is drawn as itself.
+  const fonts = useMemo(() => {
+    const carried = new Set((document.fonts ?? []).map((face) => face.family.trim().toLowerCase()));
+    return deckFontsUsed(document).filter((use) => deckFont(use.name).match !== "itself" && !carried.has(use.name.trim().toLowerCase()));
+  }, [document]);
   const shownFonts = fonts.filter((use) => !kept.includes(use.name.toLowerCase()));
   const slideNumber = useMemo(() => new Map(document.slides.map((slide, index) => [slide.id, index + 1])), [document]);
   const leftOut = importing?.state === "done" ? importing.leftOut : undefined;

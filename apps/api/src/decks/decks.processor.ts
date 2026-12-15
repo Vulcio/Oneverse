@@ -1,11 +1,12 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, type DeckEmbeddedFont, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
+import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
 import { withMotion } from "./pptx-motion.js";
 import { pptxMotion, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -15,13 +16,14 @@ import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 
-/** What an import made so far: its pictures (removed again if it fails), its slides, and the page shape an empty deck takes. */
+/** What an import made so far: its pictures and fonts (removed again if it fails), its slides, its fonts' faces, and the page shape an empty deck takes. */
 interface Made {
   files: { id: string; storageKey: string }[];
   slides: DeckSlide[];
+  fonts: DeckEmbeddedFont[];
   page: { width: number; height: number } | null;
 }
-type Keep = (data: Buffer, mimeType: string, filename: string, width: number, height: number) => Promise<string>;
+type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "font") => Promise<string>;
 type Progress = (done: number, pages: number) => Promise<void>;
 
 /** Picture formats a screen shows as they are. */
@@ -50,7 +52,7 @@ export class DecksProcessor extends WorkerHost {
     if (!source) return { slides: 0 };
     const pptx = source.mimeType === PPTX_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
-    const made: Made = { files: [], slides: [], page: null };
+    const made: Made = { files: [], slides: [], fonts: [], page: null };
     try {
       const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
       const current = readDeckDocument(deck.document);
@@ -62,10 +64,10 @@ export class DecksProcessor extends WorkerHost {
         await state({ done, pages });
         await job.updateProgress({ page: done, pages });
       };
-      const keep = async (data: Buffer, mimeType: string, filename: string, width: number, height: number) => {
+      const keep: Keep = async (data, mimeType, filename, width, height, kind = "picture") => {
         const stored = await this.storage.put(data, mimeType);
         const file = await this.prisma.client.deckFile.create({
-          data: { deckId, kind: "picture", storageKey: stored.hash, mimeType, filename: filename.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: userId },
+          data: { deckId, kind, storageKey: stored.hash, mimeType, filename: filename.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: userId },
           select: { id: true },
         });
         made.files.push({ id: file.id, storageKey: stored.hash });
@@ -78,7 +80,11 @@ export class DecksProcessor extends WorkerHost {
         const now = readDeckDocument(row.document);
         const size = now.slides.length === 0 && made.page ? made.page : now.size;
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
-        await saveDeckDocument(tx, deckId, { ...now, size, slides }, userId);
+        // Its fonts beside the deck's: a face the deck has already keeps the one it has.
+        const faceKey = (face: DeckEmbeddedFont) => `${face.family.toLowerCase()}|${face.weight}|${face.italic}`;
+        const had = new Set((now.fonts ?? []).map(faceKey));
+        const fonts = [...(now.fonts ?? []), ...made.fonts.filter((face) => !had.has(faceKey(face)))].slice(0, DECK_LIMITS.fonts);
+        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}) }, userId);
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
         const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
@@ -143,9 +149,38 @@ export class DecksProcessor extends WorkerHost {
       }
       await progress(index + 1, slides.length);
     }
+    await this.keepFonts(ready, name, made, keep, leftOut);
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
     return { leftOut, places: places.slice(0, LEFT_OUT_PLACES) };
   }
+
+  /**
+   * The fonts a PowerPoint carries, as the deck's (its text then drawn with
+   * them, before any stand-in): each face kept once, as a TrueType or
+   * OpenType file. A face its maker doesn't allow, or that can't be read, is
+   * left out and counted; its text keeps its stand-in.
+   */
+  private async keepFonts(bytes: ArrayBuffer, name: string, made: Made, keep: Keep, leftOut: PptxLeftOut) {
+    const files = await pptxFonts(bytes).catch(() => []);
+    const seen = new Set<string>();
+    for (const file of files) {
+      const read = fontFromEot(file, this.unpack);
+      if (typeof read === "string") {
+        leftOut.fonts = (leftOut.fonts ?? 0) + 1;
+        if (read !== "compressed") this.logger.log(`${name}: font ${file.family} (${file.face}) left out: ${read}`);
+        continue;
+      }
+      const key = `${file.family.toLowerCase()}|${read.weight}|${read.italic}`;
+      if (seen.has(key) || made.fonts.length >= DECK_LIMITS.fonts || read.font.length > DECK_FILE_LIMITS.font) continue;
+      seen.add(key);
+      const extension = read.mimeType === "font/otf" ? "otf" : "ttf";
+      const id = await keep(Buffer.from(read.font), read.mimeType, `${file.family} ${read.weight}${read.italic ? " italic" : ""}.${extension}`, null, null, "font");
+      made.fonts.push({ family: file.family, weight: read.weight, italic: read.italic, file: id });
+    }
+  }
+
+  /** What unpacks MicroType Express, PowerPoint's way of packing the fonts it embeds; none yet. */
+  private readonly unpack: MtxUnpack | null = null;
 
   /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
   private async keepPicture(dataUrl: string, filename: string, keep: Keep): Promise<string | null> {

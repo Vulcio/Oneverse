@@ -7,6 +7,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+import { embedFonts, eot } from "../lib/pptx-fonts.mjs";
 
 const admin = await user("Decks global admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
@@ -175,6 +176,13 @@ files["ppt/slides/slide2.xml"] = strToU8(
     .replace(/<p:sld\b/, '<p:sld show="0"')
     .replace("</p:clrMapOvr>", '</p:clrMapOvr><p:transition advTm="4000"/>'),
 );
+// Two fonts embedded as PowerPoint does (File > Options > Save > Embed fonts), each in an Embedded OpenType: one its
+// maker lets go with the deck (scrambled with XOR, as PowerPoint may), one whose licence is restricted (left out).
+const embeddedFont = Buffer.concat([Buffer.from([0, 1, 0, 0, 0, 4, 0, 0x80, 0, 3, 0, 0x20]), Buffer.from(`Brand Sans ${stamp}`)]);
+embedFonts(files, [
+  { family: "Brand Sans", data: eot(embeddedFont, { xor: true }) },
+  { family: "Locked Sans", data: eot(embeddedFont, { fsType: 0x0002 }) },
+]);
 const pptxBytes = new Blob([zipSync(files)], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
 check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
@@ -212,7 +220,14 @@ const points = welcome?.animations?.find((animation) => animation.target === lis
 check("…its animations on the elements they move (issue #652): the title flies in from the left", welcome?.animations?.length === 2 && flying?.kind === "entrance" && flying.effect === "fly" && flying.direction === "left" && flying.start === "click" && flying.duration === 0.75, JSON.stringify(welcome?.animations));
 check("…the list a point a click", points?.effect === "fly" && points.byParagraph === true && !points.direction, JSON.stringify(points));
 check("…the slide's transition: pushed in from below", welcome?.transition?.effect === "push" && welcome.transition.direction === "down" && welcome.transition.duration === 0.75 && !agenda?.transition, JSON.stringify(welcome?.transition));
-check("…none left out but the chart", !fromPptx?.importing?.leftOut?.animations && !fromPptx?.importing?.leftOut?.transitions, JSON.stringify(fromPptx?.importing?.leftOut));
+check("…no animation or transition left out", !fromPptx?.importing?.leftOut?.animations && !fromPptx?.importing?.leftOut?.transitions, JSON.stringify(fromPptx?.importing?.leftOut));
+const brandFont = fromPptx?.document.fonts?.[0];
+const brandFontFile = fromPptx?.files.find((file) => file.id === brandFont?.file);
+check("…the font it carries, as the deck's own, drawn before any stand-in", fromPptx?.document.fonts?.length === 1 && brandFont.family === "Brand Sans" && brandFont.weight === 400 && brandFont.italic === false && brandFontFile?.kind === "font" && brandFontFile.mimeType === "font/ttf", JSON.stringify({ fonts: fromPptx?.document.fonts, files: fromPptx?.files.map((file) => [file.kind, file.mimeType]) }));
+check("…its bytes unscrambled and served", brandFontFile && Buffer.from(await (await fetch(brandFontFile.url)).arrayBuffer()).equals(embeddedFont));
+check("…the one whose licence doesn't allow it left out and counted", fromPptx?.importing?.leftOut?.fonts === 1, JSON.stringify(fromPptx?.importing?.leftOut));
+r = await call(lead, "PATCH", `/decks/${talk.id}`, { document: { ...fromPptx.document, fonts: [{ family: "Brand Sans", file: pictureOnSlide.file }] } });
+check("…a deck's font is one of its fonts, not a picture", r.status === 400, JSON.stringify(r.body));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set

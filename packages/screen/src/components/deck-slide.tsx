@@ -2,7 +2,7 @@ import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTu
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
-import { useDeckFonts } from "../lib/deck-fonts.js";
+import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -52,7 +52,8 @@ export function DeckSlideView({
   morphWith,
   children,
 }: {
-  deck: Pick<DeckDocument, "size">;
+  /** Its size, and the fonts that came with it (drawn before any stand-in). */
+  deck: Pick<DeckDocument, "size"> & Partial<Pick<DeckDocument, "fonts">>;
   slide: DeckSlide;
   look: DeckLook;
   className?: string;
@@ -78,6 +79,7 @@ export function DeckSlideView({
   const [scale, setScale] = useState(0);
   const look = useDeckLook(given);
   useDeckFonts(slide);
+  useDeckEmbeddedFonts(deck.fonts, look.files);
   const quiz = useQuizShown(slide, look.quizzes, step, look.quizRuns);
   // Quiz parts moved (issue #700): while people join, how to join fills the place of the media and the answers, big
   // enough to scan from the back; a question without media gives its place to the choices, when it's above them.

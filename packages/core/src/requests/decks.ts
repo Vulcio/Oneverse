@@ -4,8 +4,8 @@ import { DECK_LIMITS, DeckDocumentSchema } from "../slides/index.js";
 import { optional, queryBoolean, queryInt } from "./fields.js";
 import { SetlistItemPassageSchema } from "./sets.js";
 
-/** What a deck's files are (issue #646): pictures and videos its slides show, and the file they were made from. */
-export const DECK_FILE_KINDS = ["picture", "video", "source"] as const;
+/** What a deck's files are (issue #646): pictures and videos its slides show, the file they were made from, and fonts that came with it. */
+export const DECK_FILE_KINDS = ["picture", "video", "source", "font"] as const;
 export type DeckFileKind = (typeof DECK_FILE_KINDS)[number];
 
 const name = z.string().trim().min(1).max(DECK_LIMITS.name);

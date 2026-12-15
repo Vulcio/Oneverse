@@ -389,12 +389,13 @@ export class DecksService {
     else await this.quota.assertCanStore(user.id, bytes);
   }
 
-  /** A document refers only to the deck's own pictures and videos. */
+  /** A document refers only to the deck's own pictures and videos, and its fonts to its own fonts. */
   private async assertOwnFiles(deckId: string, document: DeckDocument) {
     const ids = deckFileIds(document);
     if (ids.length === 0) return;
-    const found = await this.prisma.client.deckFile.count({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video"] } } });
-    if (found !== ids.length) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures or videos"]);
+    const fonts = new Set((document.fonts ?? []).map((face) => face.file));
+    const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video", "font"] } }, select: { id: true, kind: true } });
+    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id))) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos or fonts"]);
   }
 }
 
@@ -414,6 +415,7 @@ function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDo
       background: slide.background.file && !files.has(slide.background.file) ? { color: slide.background.color, fit: slide.background.fit } : slide.background,
       elements: slide.elements.filter((element) => !("file" in element) || files.has(element.file)),
     })),
+    ...(document.fonts ? { fonts: document.fonts.filter((face) => files.has(face.file)) } : {}),
   };
 }
 

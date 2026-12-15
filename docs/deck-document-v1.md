@@ -30,7 +30,8 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "source": { "kind": "pdf", "name": "Notices.pdf", "page": 2 }   // where it came from, when imported; null if made here
     }
   ],
-  "sections": [ { "id": "dsec_…", "name": "Welcome" } ]   // the sections' names (issue #690), left out when none
+  "sections": [ { "id": "dsec_…", "name": "Welcome" } ],  // the sections' names (issue #690), left out when none
+  "fonts": [ { "family": "Raleway", "weight": 700, "italic": false, "file": "<DeckFile id>" } ]   // fonts it carries (issue #718), left out when none
 }
 ```
 
@@ -140,6 +141,12 @@ Gelasio for Georgia), else the nearest look-alike (Nunito Sans for Avenir, Jost 
 at, else Inter. Weight and width words in the name are read ("Light" is 300, "Condensed" narrows a stand-in that can).
 `useDeckFonts()` in `@oneverse/screen` loads a slide's stand-ins when it's shown.
 
+A deck may carry fonts of its own (issue #718: a PowerPoint's embedded fonts): `fonts` lists each face (the family as
+its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`, TrueType or OpenType).
+`useDeckEmbeddedFonts()` hands each to the browser as a FontFace of that family, so a run naming it is drawn with it
+before the device's own font or any stand-in. On import, each face is taken out of its Embedded OpenType
+(`apps/api/src/decks/pptx-fonts.ts`), and one whose embedding rights (fsType) are restricted or bitmap-only is left out.
+
 ## Quiz slides
 
 A slide with `quiz: { quizId }` is a Quiz slide (issue #649): it shows a quiz - its own owned document, a
@@ -154,7 +161,7 @@ gone or not the viewer's to see); `deckQuizIds()` lists them.
 
 ## Files
 
-A deck's pictures, videos and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
+A deck's pictures, videos, fonts and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
 team's pool for a team's deck and the uploader's otherwise, served at signed addresses (purpose `deck-files`). A file
 a slide still shows can't be deleted. `deckFileIds()` lists those the document uses, which screens keep offline.
 
