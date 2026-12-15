@@ -1,4 +1,4 @@
-import { DECK_TEMPLATE_GROUPS, DECK_TEMPLATES, deckTemplateLook, deckTemplateSlides, newDeckSlide, type DeckBrandView, type DeckDocument, type DeckSlide, type DeckTemplateGroup } from "@oneverse/core";
+import { DECK_TEMPLATE_GROUPS, DECK_TEMPLATES, deckSlideFromLayout, deckTemplateLook, deckTemplateSlides, newDeckSlide, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckLayout, type DeckSlide, type DeckTemplateGroup } from "@oneverse/core";
 import { ChevronDown, ImagePlus, Plus, Square, Type } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +22,7 @@ export function useTemplateSlides(size: DeckDocument["size"], brand: DeckBrandVi
  * one of the page templates, by group, each drawn in the deck's brand and
  * size as it will be added. From the toolbar's "Slide" button.
  */
-export function TemplatePicker({ size, brand, onAdd, onTitle, onPicture, className }: { size: DeckDocument["size"]; brand: DeckBrandView | null; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; className?: string }) {
+export function TemplatePicker({ size, brand, layouts, files, onAdd, onTitle, onPicture, className }: { size: DeckDocument["size"]; brand: DeckBrandView | null; layouts: DeckLayout[]; files: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; className?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pick = (run: () => void) => {
@@ -37,7 +37,7 @@ export function TemplatePicker({ size, brand, onAdd, onTitle, onPicture, classNa
         <ChevronDown className="opacity-60" />
       </PopoverTrigger>
       <PopoverContent side="top" align="center" className="flex max-h-[min(36rem,80vh)] w-[min(46rem,94vw)] flex-col gap-3 p-3" data-testid="template-picker">
-        {open ? <TemplateChooser size={size} brand={brand} onPick={pick} onAdd={onAdd} onTitle={onTitle} onPicture={onPicture} /> : null}
+        {open ? <TemplateChooser size={size} brand={brand} layouts={layouts} files={files} onPick={pick} onAdd={onAdd} onTitle={onTitle} onPicture={onPicture} /> : null}
       </PopoverContent>
     </Popover>
   );
@@ -48,9 +48,10 @@ export function TemplatePicker({ size, brand, onAdd, onTitle, onPicture, classNa
  * the page templates by group. In the toolbar's picker, or the editor's
  * Layouts panel (`panel`: narrow, the groups as a list on top).
  */
-export function TemplateChooser({ size, brand, onAdd, onTitle, onPicture, onPick = (run) => run(), panel }: { size: DeckDocument["size"]; brand: DeckBrandView | null; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; onPick?: (run: () => void) => void; panel?: boolean }) {
+export function TemplateChooser({ size, brand, layouts = [], files = [], onAdd, onTitle, onPicture, onPick = (run) => run(), panel }: { size: DeckDocument["size"]; brand: DeckBrandView | null; /** The deck's own layouts (issue #720), first. */ layouts?: DeckLayout[]; files?: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; onPick?: (run: () => void) => void; panel?: boolean }) {
   const { t } = useTranslation();
-  const [group, setGroup] = useState<DeckTemplateGroup>("basics");
+  const [group, setGroup] = useState<DeckTemplateGroup | "deck">(layouts.length ? "deck" : "basics");
+  const groups: (DeckTemplateGroup | "deck")[] = layouts.length ? ["deck", ...DECK_TEMPLATE_GROUPS] : [...DECK_TEMPLATE_GROUPS];
   const make = useTemplateSlides(size, brand);
   const shown = useMemo(() => DECK_TEMPLATES.filter((one) => one.group === group).map((one) => ({ ...one, preview: make(one.id)[0]! })), [group, make]);
   const pick = onPick;
@@ -70,7 +71,7 @@ export function TemplateChooser({ size, brand, onAdd, onTitle, onPicture, onPick
       </div>
       <div className={cn("flex min-h-0 flex-1 gap-3 border-t pt-3", panel ? "flex-col" : "max-sm:flex-col")}>
         <nav className={cn("flex shrink-0 gap-0.5", panel ? "flex-wrap" : "sm:w-40 sm:flex-col max-sm:overflow-x-auto")} aria-label={t("slidesApp.templates.choose")}>
-          {DECK_TEMPLATE_GROUPS.map((one) => (
+          {groups.map((one) => (
             <button
               key={one}
               type="button"
@@ -84,6 +85,14 @@ export function TemplateChooser({ size, brand, onAdd, onTitle, onPicture, onPick
           ))}
         </nav>
         <div className={cn("grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pr-1", panel ? "grid-cols-1" : "grid-cols-2 md:grid-cols-3")}>
+          {group === "deck"
+            ? layouts.map((layout) => (
+                <button key={layout.id} type="button" className="group flex flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => pick(() => onAdd([deckSlideFromLayout(layout)]))} data-testid="deck-layout" data-layout={layout.name}>
+                  <SlideThumb size={size} slide={{ ...newDeckSlide({ background: layout.background, elements: layout.elements }), id: layout.id.replace(/^dlay_/, "sld_") }} files={files} brand={brand} className="w-full transition-shadow group-hover:ring-2 group-hover:ring-primary" />
+                  <span className="text-xs font-medium">{layout.name}</span>
+                </button>
+              ))
+            : null}
           {shown.map((template) => (
             <button key={template.id} type="button" className="group flex flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => pick(() => onAdd(make(template.id)))} data-testid={`template-${template.id}`}>
               <SlideThumb size={size} slide={template.preview} files={[]} brand={brand} className="w-full transition-shadow group-hover:ring-2 group-hover:ring-primary" />

@@ -416,6 +416,7 @@ function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDo
       elements: slide.elements.filter((element) => !("file" in element) || files.has(element.file)),
     })),
     ...(document.fonts ? { fonts: document.fonts.filter((face) => files.has(face.file)) } : {}),
+    ...(document.layouts ? { layouts: document.layouts.map((layout) => ({ ...layout, background: layout.background.file && !files.has(layout.background.file) ? { color: layout.background.color, fit: layout.background.fit } : layout.background, elements: layout.elements.filter((element) => !("file" in element) || files.has(element.file)) })) } : {}),
   };
 }
 

@@ -3943,7 +3943,7 @@ const fr: typeof en = {
       fromFile: "Image depuis un fichier",
       slides_one: "{{count}} diapositive",
       slides_other: "{{count}} diapositives",
-      groups: { basics: "Essentiels", pictures: "Images", facts: "Chiffres et plans", gatherings: "Rassemblements", closing: "Offrande et fin", steps: "Étapes", shapes: "Formes", strips: "Bandes" },
+      groups: { deck: "Cette présentation", basics: "Essentiels", pictures: "Images", facts: "Chiffres et plans", gatherings: "Rassemblements", closing: "Offrande et fin", steps: "Étapes", shapes: "Formes", strips: "Bandes" },
       names: {
         title: "Titre",
         section: "Début de partie",
@@ -4578,6 +4578,9 @@ const fr: typeof en = {
     brand: "Marque",
     noBrand: "Aucune marque",
     brandColors: "Les couleurs de la marque",
+    themeColors: "Les couleurs de la présentation",
+    themeHeading: "Présentation : titres ({{font}})",
+    themeBody: "Présentation : texte ({{font}})",
     brandHeading: "Marque : titres",
     brandBody: "Marque : texte",
     brandFont: "Marque : {{role}}",

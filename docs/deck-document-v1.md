@@ -31,9 +31,18 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
     }
   ],
   "sections": [ { "id": "dsec_…", "name": "Welcome" } ],  // the sections' names (issue #690), left out when none
-  "fonts": [ { "family": "Raleway", "weight": 700, "italic": false, "file": "<DeckFile id>" } ]   // fonts it carries (issue #718), left out when none
+  "fonts": [ { "family": "Raleway", "weight": 700, "italic": false, "file": "<DeckFile id>" } ],  // fonts it carries (issue #718), left out when none
+  "layouts": [ { "id": "dlay_…", "name": "Title and Content", "background": { … }, "elements": [ … ] } ],   // its own layouts (issue #720)
+  "theme": { "colors": [ { "name": "Accent 1", "color": "#4472c4" } ], "fonts": { "heading": "Calibri Light", "body": "Calibri" } }   // its theme (issue #720)
 }
 ```
+
+A deck's own `layouts` (issue #720: a PowerPoint's slide layouts, read on import by `withLayoutSlides()` in
+`apps/api/src/decks/pptx-layouts.ts`, which adds them as slides at the package's end for pptxtojson to draw) are slides
+to start others from: a background and elements, a placeholder being an empty text box with its `placeholder` prompt
+or a shape that `holds` a picture. Never shown on screens; `deckSlideFromLayout()` makes a slide from one, with fresh
+ids. Its `theme` (a PowerPoint's first master's) is offered in the editor: its colours beside every colour (picked as
+they are), its fonts in the font list and for new text where there's no brand.
 
 A section (issue #690) is a name over a run of slides: each slide says which one it's in, the deck keeps their
 names. Its slides stay together (`deckSectionRuns()` reads them in runs; one moved among another section's slides

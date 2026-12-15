@@ -1,4 +1,4 @@
-import { DECK_FONT_CHOICES, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
+import { DECK_FONT_CHOICES, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckTheme, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, ExternalLink, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
@@ -24,6 +24,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** The deck's brand kit, for the colour and font pickers. */
 const BrandContext = createContext<DeckBrandView | null>(null);
+/** The deck's own theme (issue #720: a PowerPoint's): its colours and fonts offered beside the brand's. */
+const ThemeContext = createContext<DeckTheme | null>(null);
 /** Every value (Advanced), or the brand's styles and a few choices (Simple, issue #690); and the slide's size, for the styles' sizes. */
 const ModeContext = createContext<{ advanced: boolean; size: { width: number; height: number } }>({ advanced: true, size: { width: 1920, height: 1080 } });
 
@@ -50,6 +52,7 @@ const TEXT_SIZES = [
 export function ElementPanel({
   elements,
   brand,
+  theme,
   editor,
   cropping,
   onChange,
@@ -68,6 +71,8 @@ export function ElementPanel({
 }: {
   elements: DeckElement[];
   brand: DeckBrandView | null;
+  /** The deck's own theme, offered beside the brand's colours and fonts. */
+  theme?: DeckTheme | null;
   editor: Editor | null;
   /** The element being typed into or cropped. */
   cropping: string | null;
@@ -99,6 +104,7 @@ export function ElementPanel({
   const grouped = elements.some((element) => element.group);
   return (
     <BrandContext.Provider value={brand}>
+    <ThemeContext.Provider value={theme ?? null}>
     <ModeContext.Provider value={{ advanced, size: slideSize }}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel" data-mode={advanced ? "advanced" : "simple"}>
       <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
@@ -179,6 +185,7 @@ export function ElementPanel({
       </Group>
     </aside>
     </ModeContext.Provider>
+    </ThemeContext.Provider>
     </BrandContext.Provider>
   );
 }
@@ -608,6 +615,7 @@ export function GradientNote({ onRemove }: { onRemove: () => void }) {
 function ColorField({ label, value, optional, onChange, testId }: { label: string; value: string | undefined; optional?: boolean; onChange: (value: string | null) => void; testId: string }) {
   const { t } = useTranslation();
   const brand = useContext(BrandContext);
+  const theme = useContext(ThemeContext);
   const brandColor = value?.startsWith("brand:") ? brand?.colors.find((color) => `brand:${color.id}` === value) : undefined;
   return (
     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -644,6 +652,29 @@ function ColorField({ label, value, optional, onChange, testId }: { label: strin
           ))}
         </span>
       ) : null}
+      {theme?.colors.length ? (
+        // The deck's theme colours: picked as they are.
+        <span className="flex flex-wrap gap-1" role="group" aria-label={t("slidesApp.themeColors")} data-testid={`${testId}-theme`}>
+          {theme.colors.map((color) => (
+            <button
+              key={color.name}
+              type="button"
+              className={cn("size-5 rounded-sm border", value?.toLowerCase() === color.color && "ring-2 ring-primary ring-offset-1")}
+              style={{ background: color.color }}
+              title={color.name}
+              aria-label={color.name}
+              aria-pressed={value?.toLowerCase() === color.color}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => {
+                event.preventDefault();
+                onChange(color.color);
+              }}
+              data-testid={`${testId}-theme-color`}
+              data-color={color.color}
+            />
+          ))}
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -652,8 +683,11 @@ function ColorField({ label, value, optional, onChange, testId }: { label: strin
 function FontField({ value, onChange }: { value: string | null | undefined; onChange: (value: string | null) => void }) {
   const { t } = useTranslation();
   const brand = useContext(BrandContext);
+  const theme = useContext(ThemeContext);
   const roles = (["heading", "body"] as const).filter((role) => brand?.fonts[role]);
-  const known = new Set<string>([...roles.map((role) => `brand:${role}`), ...DECK_FONT_CHOICES]);
+  // The deck's theme fonts (a PowerPoint's), by name: drawn as any named font is.
+  const themed = (["heading", "body"] as const).flatMap((role) => (theme?.fonts[role] ? [{ role, font: theme.fonts[role] }] : [])).filter((one, index, all) => all.findIndex((other) => other.font === one.font) === index);
+  const known = new Set<string>([...roles.map((role) => `brand:${role}`), ...themed.map((one) => one.font), ...DECK_FONT_CHOICES]);
   return (
     <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground">
       {t("slidesApp.font")}
@@ -663,6 +697,11 @@ function FontField({ value, onChange }: { value: string | null | undefined; onCh
         {roles.map((role) => (
           <option key={role} value={`brand:${role}`}>
             {t(role === "heading" ? "slidesApp.brandHeading" : "slidesApp.brandBody")}
+          </option>
+        ))}
+        {themed.map((one) => (
+          <option key={`theme-${one.font}`} value={one.font}>
+            {t(one.role === "heading" ? "slidesApp.themeHeading" : "slidesApp.themeBody", { font: one.font })}
           </option>
         ))}
         {DECK_FONT_CHOICES.map((font) => (

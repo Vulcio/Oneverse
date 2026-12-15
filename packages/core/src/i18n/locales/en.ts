@@ -3941,7 +3941,7 @@ const en = {
       fromFile: "Picture from a file",
       slides_one: "{{count}} slide",
       slides_other: "{{count}} slides",
-      groups: { basics: "Basics", pictures: "Pictures", facts: "Facts and plans", gatherings: "Gatherings", closing: "Giving and closing", steps: "Steps", shapes: "Shapes", strips: "Strips" },
+      groups: { deck: "This deck", basics: "Basics", pictures: "Pictures", facts: "Facts and plans", gatherings: "Gatherings", closing: "Giving and closing", steps: "Steps", shapes: "Shapes", strips: "Strips" },
       names: {
         title: "Title",
         section: "Section break",
@@ -4576,6 +4576,9 @@ const en = {
     brand: "Brand",
     noBrand: "No brand",
     brandColors: "The brand's colours",
+    themeColors: "This deck's colours",
+    themeHeading: "This deck: headings ({{font}})",
+    themeBody: "This deck: text ({{font}})",
     brandHeading: "Brand: headings",
     brandBody: "Brand: text",
     brandFont: "Brand: {{role}}",

@@ -222,10 +222,10 @@ function capitals(block: string, byDefault: boolean): string {
 /** Capitals, leaving the XML's entities (&amp;…) as they are. */
 const upper = (words: string) => words.replace(/(&[a-zA-Z#0-9]+;)|([^&]+)/g, (_, entity: string | undefined, text: string | undefined) => entity ?? text!.toUpperCase());
 
-const relsOf = (name: string) => name.replace(/([^/]+)$/, "_rels/$1.rels");
+export const relsOf = (name: string) => name.replace(/([^/]+)$/, "_rels/$1.rels");
 
 /** The part a relationship of this kind points to, as a name in the package. */
-function relTarget(rels: string | null, kind: string, from: string): string | null {
+export function relTarget(rels: string | null, kind: string, from: string): string | null {
   if (!rels) return null;
   const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]).find((one) => new RegExp(`Type="[^"]*/${kind}"`).test(one));
   const target = rel ? /\bTarget="([^"]+)"/.exec(rel)?.[1] : undefined;

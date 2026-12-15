@@ -33,6 +33,8 @@ export const ID_PREFIXES = {
   slideGroup: "grp_",
   /** A named run of a deck's slides (issue #690). */
   deckSection: "dsec_",
+  /** A deck's own layout, a PowerPoint's slide layout (issue #720). */
+  deckLayout: "dlay_",
   /** An element's animation on a slide (issue #652). */
   deckAnimation: "anm_",
   /** A quiz's question and a question's choice (issue #649). */

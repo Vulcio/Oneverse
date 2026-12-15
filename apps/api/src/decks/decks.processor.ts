@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, generateId, ID_PREFIXES, type DeckEmbeddedFont, type DeckSection, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, DeckSlideSchema, generateId, ID_PREFIXES, type DeckElement, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
@@ -8,6 +8,7 @@ import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
+import { pptxTheme, withLayoutSlides, type PptxLayout } from "./pptx-layouts.js";
 import { withMotion } from "./pptx-motion.js";
 import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -24,6 +25,9 @@ interface Made {
   fonts: DeckEmbeddedFont[];
   /** Sections its slides are in (a PowerPoint's, issue #719). */
   sections: DeckSection[];
+  /** Its design (a PowerPoint's, issue #720): the slide layouts its slides use, and its theme. */
+  layouts: DeckLayout[];
+  theme: DeckTheme | null;
   page: { width: number; height: number } | null;
 }
 type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "font") => Promise<string>;
@@ -55,7 +59,7 @@ export class DecksProcessor extends WorkerHost {
     if (!source) return { slides: 0 };
     const pptx = source.mimeType === PPTX_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
-    const made: Made = { files: [], slides: [], fonts: [], sections: [], page: null };
+    const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null };
     try {
       const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
       const current = readDeckDocument(deck.document);
@@ -88,7 +92,10 @@ export class DecksProcessor extends WorkerHost {
         const had = new Set((now.fonts ?? []).map(faceKey));
         const fonts = [...(now.fonts ?? []), ...made.fonts.filter((face) => !had.has(faceKey(face)))].slice(0, DECK_LIMITS.fonts);
         const sections = [...(now.sections ?? []), ...made.sections.filter((section) => slides.some((slide) => slide.section === section.id))];
-        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}) }, userId);
+        // Its design beside the deck's: the layouts after the deck's own, the theme only where it has none.
+        const layouts = [...(now.layouts ?? []), ...made.layouts].slice(0, DECK_LIMITS.layouts);
+        const theme = now.theme ?? made.theme;
+        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}), ...(layouts.length ? { layouts } : {}), ...(theme ? { theme } : {}) }, userId);
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
         const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
@@ -126,7 +133,10 @@ export class DecksProcessor extends WorkerHost {
    */
   private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
     const ready = await preparePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-    const read = await parsePptx(ready, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    // Its slide layouts read as slides after its own (issue #720), to become the deck's layouts.
+    const design = await withLayoutSlides(ready).catch(() => ({ bytes: ready, slides: Number.MAX_SAFE_INTEGER, layouts: [] as PptxLayout[] }));
+    const read = await parsePptx(design.bytes, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    made.theme = await pptxTheme(ready).catch(() => null);
     const motion = await pptxMotion(ready).catch(() => []);
     // Its sections as the deck's (issue #719): a run of slides under one name is one section.
     const sectionNames = await pptxSections(ready).catch(() => []);
@@ -145,7 +155,7 @@ export class DecksProcessor extends WorkerHost {
     const place = pptxPlacement(page, canvas ?? made.page!);
     const size = { width: page.width * place.scale, height: page.height * place.scale };
     const pictures = new Map<string, string | null>();
-    const slides = read.slides.slice(0, room);
+    const slides = read.slides.slice(0, Math.min(room, design.slides));
     const leftOut: PptxLeftOut = {};
     const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
@@ -164,6 +174,16 @@ export class DecksProcessor extends WorkerHost {
         places.push({ kind: "animations", slideId: one.id });
       }
       await progress(index + 1, slides.length);
+    }
+    for (const layout of design.layouts) {
+      const slide = read.slides[layout.index];
+      if (!slide) continue;
+      for (const url of pptxPictures(slide)) {
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${layout.name}`, keep));
+      }
+      const one = layoutFromPptx(layout, slide, place, (url) => pictures.get(url) ?? undefined, name);
+      // A plain white page with nothing on it is the blank slide the deck already has.
+      if (one && (one.elements.length || one.background.file || one.background.gradient || one.background.color !== "#ffffff")) made.layouts.push(one);
     }
     await this.keepFonts(ready, name, made, keep, leftOut);
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
@@ -224,6 +244,47 @@ export class DecksProcessor extends WorkerHost {
 
 /** How many places of what was left out a deck's import keeps (issue #683). */
 const LEFT_OUT_PLACES = 200;
+
+/**
+ * A PowerPoint's slide layout as the deck's (issue #720): drawn as a slide
+ * is, its placeholders then emptied to show their prompt (keeping the look
+ * of their words), a picture's made a shape that holds one. Null when it
+ * can't be held.
+ */
+function layoutFromPptx(layout: PptxLayout, slide: Parameters<typeof slideFromPptx>[0], place: ReturnType<typeof pptxPlacement>, fileOf: (url: string) => string | undefined, name: string): DeckLayout | null {
+  const shapes = new Map<string, string[]>();
+  const drawn = slideFromPptx(slide, place, fileOf, { name, page: layout.index + 1 }, {}, [], shapes);
+  const holders = new Map<string, { kind: "text" | "picture"; prompt: string }>();
+  for (const [shapeId, holder] of layout.holders) for (const elementId of shapes.get(shapeId) ?? []) holders.set(elementId, holder);
+  const pictured = new Set<string>();
+  const elements = drawn.elements.flatMap((element): DeckElement[] => {
+    const holder = holders.get(element.id);
+    if (!holder) return [element];
+    if (holder.kind === "picture") {
+      // One shape holding a picture where the placeholder is (its words and fill drawn as more than one element).
+      const shapeIds = [...holders].filter(([, one]) => one === holder).map(([id]) => id);
+      if (shapeIds.some((id) => pictured.has(id))) return [];
+      pictured.add(element.id);
+      return [{ id: element.id, x: element.x, y: element.y, w: element.w, h: element.h, kind: "shape", shape: "rect", fill: "#d9d9d9", holds: "picture" } as DeckElement];
+    }
+    if (element.kind !== "text") return [element];
+    const run = element.paragraphs[0]?.runs[0];
+    const paragraph = element.paragraphs[0] ?? { runs: [] };
+    return [
+      {
+        ...element,
+        ...(run?.font ? { font: run.font } : {}),
+        ...(run?.size ? { size: run.size } : {}),
+        ...(run?.color ? { color: run.color } : {}),
+        ...(run?.bold ? { bold: true } : {}),
+        paragraphs: [{ ...paragraph, runs: [{ text: "" }] }],
+        placeholder: holder.prompt,
+      },
+    ];
+  });
+  const checked = DeckLayoutSchema.safeParse({ id: generateId(ID_PREFIXES.deckLayout), name: layout.name, background: drawn.background, elements: elements.map((element) => DeckElementSchema.safeParse(element).data).filter(Boolean) });
+  return checked.success ? checked.data : null;
+}
 
 /** A slide made from a PowerPoint as a deck holds it: a part it can't hold is left out (and counted), never the whole import. */
 function checkedSlide(slide: DeckSlide, leftOut: PptxLeftOut): DeckSlide {

@@ -35,7 +35,7 @@ export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
 export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
 
 /** Limits that keep a deck something a screen can hold and redraw at once. */
-export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000, fonts: 64 } as const;
+export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000, fonts: 64, layouts: 40 } as const;
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
 const fileId = z.string().min(1).max(40);
@@ -360,6 +360,27 @@ export const DeckEmbeddedFontSchema = z.strictObject({
 });
 export type DeckEmbeddedFont = z.infer<typeof DeckEmbeddedFontSchema>;
 
+/**
+ * A layout of the deck's own (issue #720: a PowerPoint's slide layouts): a
+ * slide to start others from, its design's shapes and pictures with its
+ * placeholders (text boxes showing what goes in them, shapes holding a
+ * picture). Never shown on screens.
+ */
+export const DeckLayoutSchema = z.strictObject({
+  id: id(ID_PREFIXES.deckLayout),
+  name: z.string().trim().min(1).max(DECK_LIMITS.name),
+  background: DeckBackgroundSchema.prefault({}),
+  elements: z.array(DeckElementSchema).max(DECK_LIMITS.elements).default([]),
+});
+export type DeckLayout = z.infer<typeof DeckLayoutSchema>;
+
+/** A deck's theme (issue #720: a PowerPoint's): colours offered beside every colour, and fonts for headings and body text. */
+export const DeckThemeSchema = z.strictObject({
+  colors: z.array(z.strictObject({ name: z.string().trim().min(1).max(40), color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "a theme colour is written #rrggbb") })).max(12).default([]),
+  fonts: z.strictObject({ heading: font.optional(), body: font.optional() }).default({}),
+});
+export type DeckTheme = z.infer<typeof DeckThemeSchema>;
+
 export const DeckDocumentSchema = z.strictObject({
   $schema: z.literal(DECK_DOCUMENT_SCHEMA),
   /** Goes up with every save: a screen showing an older one reads the deck again. */
@@ -372,6 +393,10 @@ export const DeckDocumentSchema = z.strictObject({
   sections: z.array(DeckSectionSchema).max(DECK_LIMITS.slides).optional(),
   /** Fonts that came with it (a PowerPoint's embedded fonts), each face once. */
   fonts: z.array(DeckEmbeddedFontSchema).max(DECK_LIMITS.fonts).optional(),
+  /** Its own layouts (issue #720), offered first when adding a slide. */
+  layouts: z.array(DeckLayoutSchema).max(DECK_LIMITS.layouts).optional(),
+  /** Its theme's colours and fonts (issue #720). */
+  theme: DeckThemeSchema.optional(),
 });
 export type DeckDocument = z.infer<typeof DeckDocumentSchema>;
 /** A document as a client writes it: defaults left out. */
@@ -391,8 +416,14 @@ export function readDeckDocument(json: unknown): DeckDocument {
 }
 
 /** What's wrong with a deck that its schema can't say: an id used twice. Null when nothing. */
-export function deckDocumentProblem(document: Pick<DeckDocument, "slides" | "sections">): string | null {
+export function deckDocumentProblem(document: Pick<DeckDocument, "slides" | "sections" | "layouts">): string | null {
   const ids = new Set<string>();
+  for (const layout of document.layouts ?? []) {
+    for (const one of [layout.id, ...layout.elements.map((element) => element.id)]) {
+      if (ids.has(one)) return `The id ${one} is used twice in the deck`;
+      ids.add(one);
+    }
+  }
   for (const section of document.sections ?? []) {
     if (ids.has(section.id)) return `The id ${section.id} is used twice in the deck`;
     ids.add(section.id);
@@ -414,6 +445,17 @@ export function emptyDeckDocument(size: { width: number; height: number } = DECK
 /** A new slide, with a fresh id: a picture's, a video's or a PDF page's fills it, else a plain colour. */
 export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckSlide {
   return DeckSlideSchema.parse({ id: generateId(ID_PREFIXES.slide), ...fields });
+}
+
+/** A new slide from one of the deck's own layouts (issue #720): its background and elements, with fresh ids, its placeholders to fill in. */
+export function deckSlideFromLayout(layout: DeckLayout): DeckSlide {
+  const groups = new Map<string, string>();
+  const elements = layout.elements.map((element) => {
+    const copy = { ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement) };
+    if (element.group) copy.group = groups.get(element.group) ?? groups.set(element.group, generateId(ID_PREFIXES.slideGroup)).get(element.group)!;
+    return copy;
+  });
+  return newDeckSlide({ background: structuredClone(layout.background), elements });
 }
 
 /** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
@@ -514,10 +556,10 @@ export function deckQuizIds(document: Pick<DeckDocument, "slides">): string[] {
 }
 
 /** The files a deck uses, each once: what's kept with it offline and copied with it. */
-export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts">): string[] {
+export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "layouts">): string[] {
   const ids = new Set<string>();
   for (const face of document.fonts ?? []) ids.add(face.file);
-  for (const slide of document.slides) {
+  for (const slide of [...document.slides, ...(document.layouts ?? [])]) {
     if (slide.background.file) ids.add(slide.background.file);
     for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video") ids.add(element.file);
   }
@@ -534,19 +576,21 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     const file = rename(face.file);
     return file ? [{ ...face, file }] : [];
   });
+  const renamed = <T extends Pick<DeckSlide, "background" | "elements">>(slide: T): T => {
+    const file = slide.background.file ? rename(slide.background.file) : undefined;
+    const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
+    const elements = slide.elements.flatMap((element): DeckElement[] => {
+      if (element.kind !== "picture" && element.kind !== "video") return [element];
+      const name = rename(element.file);
+      return name ? [{ ...element, file: name }] : [];
+    });
+    return { ...slide, background, elements };
+  };
   return {
     ...document,
     ...(fonts ? { fonts } : {}),
-    slides: document.slides.map((slide) => {
-      const file = slide.background.file ? rename(slide.background.file) : undefined;
-      const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
-      const elements = slide.elements.flatMap((element): DeckElement[] => {
-        if (element.kind !== "picture" && element.kind !== "video") return [element];
-        const renamed = rename(element.file);
-        return renamed ? [{ ...element, file: renamed }] : [];
-      });
-      return { ...slide, background, elements };
-    }),
+    ...(document.layouts ? { layouts: document.layouts.map(renamed) } : {}),
+    slides: document.slides.map(renamed),
   };
 }
 

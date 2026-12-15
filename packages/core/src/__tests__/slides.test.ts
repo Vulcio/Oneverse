@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckFont, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
+import { copyDeckSlide, deckFileIds, deckFont, deckSlideFromLayout, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -132,5 +132,36 @@ describe("renameDeckFiles", () => {
     expect(renamed.slides[0]!.elements[0]).toMatchObject({ file: "new2" });
     expect(renamed.slides[1]!.background).toEqual({ color: "#000000", fit: "cover" });
     expect(document.slides[0]!.background.file).toBe("old1");
+  });
+});
+
+describe("a deck's own layouts (issue #720)", () => {
+  const layout = {
+    id: "dlay_notices",
+    name: "Notices",
+    background: { color: "#1f3a5f", fit: "cover" as const, file: "bg1", kind: "picture" as const },
+    elements: [
+      { id: "el_band", kind: "shape" as const, shape: "rect" as const, x: 0, y: 900, w: 1920, h: 180, fill: "#ffcc00", group: "grp_a" },
+      { id: "el_logo", kind: "picture" as const, file: "logo1", fit: "contain" as const, x: 40, y: 940, w: 100, h: 100, group: "grp_a" },
+      { id: "el_text", kind: "text" as const, x: 100, y: 100, w: 1720, h: 600, paragraphs: [{ runs: [{ text: "" }] }], size: 64, color: "#ffffff", valign: "top" as const, placeholder: "Write the notice" },
+    ],
+  };
+
+  it("makes a slide from one with fresh ids, its groups kept together", () => {
+    const slide = deckSlideFromLayout(layout);
+    expect(slide.background).toEqual(layout.background);
+    expect(slide.elements.map((element) => element.id)).not.toContain("el_band");
+    expect(slide.elements[0]!.group).toBe(slide.elements[1]!.group);
+    expect(slide.elements[0]!.group).not.toBe("grp_a");
+    expect(slide.elements[2]).toMatchObject({ kind: "text", placeholder: "Write the notice" });
+  });
+
+  it("keeps their files with the deck's, renamed with them, and checks their ids", () => {
+    const document = { ...emptyDeckDocument(), layouts: [layout] };
+    expect(deckFileIds(document).sort()).toEqual(["bg1", "logo1"]);
+    const renamed = renameDeckFiles(readDeckDocument(document), (id) => ({ bg1: "bg2" })[id]);
+    expect(renamed.layouts![0]!.background.file).toBe("bg2");
+    expect(renamed.layouts![0]!.elements.map((element) => element.id)).toEqual(["el_band", "el_text"]);
+    expect(() => readDeckDocument({ ...document, slides: [{ ...newDeckSlide(), elements: [layout.elements[0]] }] })).toThrow(/el_band is used twice/);
   });
 });

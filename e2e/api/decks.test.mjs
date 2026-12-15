@@ -242,6 +242,29 @@ const [welcomeSection, noticesSection] = fromPptx?.document.sections ?? [];
 check("…its sections as the deck's, each slide in its own (issue #719)", fromPptx?.document.sections?.length === 2 && welcomeSection.name === "Welcome & intro" && noticesSection.name === "Notices" && welcome?.section === welcomeSection.id && agenda?.section === noticesSection.id, JSON.stringify({ sections: fromPptx?.document.sections, slides: fromPptx?.document.slides.map((slide) => slide.section) }));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
+// --- a PowerPoint's design (issue #720): its theme, and the slide layouts its slides use as the deck's layouts
+const designed = new PptxGenJS();
+designed.layout = "LAYOUT_WIDE";
+designed.defineSlideMaster({
+  title: "Notices master",
+  background: { color: "1F3A5F" },
+  objects: [{ rect: { x: 0, y: 6.8, w: "100%", h: 0.7, fill: { color: "FFCC00" } } }, { placeholder: { options: { name: "notice", type: "body", x: 1, y: 1, w: 11, h: 4, fontSize: 40, color: "FFFFFF" }, text: "Write the notice" } }],
+});
+designed.addSlide({ masterName: "Notices master" }).addText("Coffee after the service", { placeholder: "notice" });
+const looks = await api(lead, "POST", "/decks", { name: `Design ${stamp}` });
+r = await upload(lead, `/decks/${looks.id}/import`, new Blob([await designed.write({ outputType: "nodebuffer" })]), "Design.pptx");
+let withDesign = null;
+for (let tries = 0; tries < 120 && !withDesign; tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const deck = await api(lead, "GET", `/decks/${looks.id}`);
+  if (deck.importing?.state === "failed" || deck.importing?.state === "done") withDesign = deck;
+}
+check("a PowerPoint's theme as the deck's: its colours and its headings' and body's fonts", withDesign?.document.theme?.colors.some((color) => color.name === "Accent 1" && color.color === "#4472c4") && withDesign.document.theme.fonts.heading === "Calibri Light" && withDesign.document.theme.fonts.body === "Calibri", JSON.stringify(withDesign?.document.theme ?? withDesign?.importing));
+const noticeLayout = withDesign?.document.layouts?.find((layout) => layout.name === "Notices master");
+const noticeHolder = noticeLayout?.elements.find((element) => element.kind === "text" && element.placeholder);
+check("…the layout its slide uses as one of the deck's: its background and shapes, its placeholder empty with its prompt", noticeLayout?.background.color === "#1f3a5f" && noticeLayout.elements.some((element) => element.kind === "shape" && element.fill === "#ffcc00") && noticeHolder?.placeholder === "Write the notice" && noticeHolder.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.text === "")), JSON.stringify(withDesign?.document.layouts));
+check("…its slides only its own", withDesign?.document.slides.length === 1 && withDesign.document.slides[0].elements.some((element) => element.kind === "text" && element.paragraphs[0]?.runs[0]?.text === "Coffee after the service"), JSON.stringify(withDesign?.document.slides));
+
 // --- in a set
 const set = await api(lead, "POST", "/setlists", { name: `Deck set ${stamp}`, teamId: team.id });
 r = await call(stranger, "POST", `/setlists/${set.id}/items`, { deckId: teams.id });

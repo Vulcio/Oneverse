@@ -289,7 +289,7 @@ function DeckPage() {
     setSelected(added[0]!.id);
   };
   const addTitleSlide = () => {
-    if (doc) addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck?.brand?.fonts.heading ? { font: "brand:heading" } : {})] }));
+    if (doc) addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck?.brand?.fonts.heading ? { font: "brand:heading" } : doc.theme?.fonts.heading ? { font: doc.theme.fonts.heading } : {})] }));
   };
 
   const addPicture = async (file: File, slideId?: string) => {
@@ -433,7 +433,7 @@ function DeckPage() {
       const w = Math.round(width * 0.5);
       const h = Math.round(height * 0.14);
       // In the brand's body font, when it has one.
-      const font = deck?.brand?.fonts.body ? { font: "brand:body" } : {};
+      const font = deck?.brand?.fonts.body ? { font: "brand:body" } : doc?.theme?.fonts.body ? { font: doc.theme.fonts.body } : {};
       addElements([{ id, kind: "text", x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w, h, paragraphs: [{ runs: [] }], size: Math.round(height * 0.05), color: ink, valign: "top", ...font }], true);
     } else if (kind === "line" || kind === "arrow") {
       const w = Math.round(width * 0.3);
@@ -488,7 +488,7 @@ function DeckPage() {
     const { width, height } = doc.size;
     const background = slide?.background ?? newDeckSlide().background;
     const ink = inkOn(background.color);
-    const font = deck?.brand?.fonts.body ? { font: "brand:body" } : {};
+    const font = deck?.brand?.fonts.body ? { font: "brand:body" } : doc?.theme?.fonts.body ? { font: doc.theme.fonts.body } : {};
     const slides = inserted.pieces.map((piece) => {
       const verses: DeckElement = {
         id: generateId(ID_PREFIXES.slideElement),
@@ -735,7 +735,7 @@ function DeckPage() {
             <ListChecks />
           </ToolButton>
         ) : null}
-        <TemplatePicker size={doc.size} brand={deck.brand ?? null} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
+        <TemplatePicker size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
       </div>
     </div>
   ) : null;
@@ -772,7 +772,7 @@ function DeckPage() {
       ) : panel === "layouts" && editable ? (
         <EditorPanel title={t("slidesApp.rail.layouts")} testId="panel-layouts">
           <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-            <TemplateChooser panel size={doc.size} brand={deck.brand ?? null} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
+            <TemplateChooser panel size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
           </div>
         </EditorPanel>
       ) : panel === "media" && editable ? (
@@ -1035,6 +1035,7 @@ function DeckPage() {
             <ElementPanel
               elements={slide.elements.filter((element) => selection.includes(element.id))}
               brand={deck.brand}
+              theme={doc.theme ?? null}
               advanced={advanced}
               slideSize={doc.size}
               editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
