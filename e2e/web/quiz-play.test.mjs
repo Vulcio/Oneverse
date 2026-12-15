@@ -123,6 +123,15 @@ try {
     if (!/Grace · 0/.test(await signed.getByTestId("quiz-phone-score").innerText())) throw new Error("a wrong answer scored");
   });
 
+  await step("the leaderboard (issue #711): the best scores on the screen, each phone its place", async () => {
+    await page.keyboard.press("ArrowRight");
+    const board = stage.locator('[data-element="choices"][data-phase="leaderboard"]');
+    await board.locator('[data-standing="1"] [data-name]', { hasText: "Bob" }).waitFor();
+    await board.locator('[data-standing="2"] [data-name]', { hasText: "Grace" }).waitFor();
+    await guest.getByTestId("quiz-phone-place").getByText("Your place: 1").waitFor();
+    await signed.getByTestId("quiz-phone-place").getByText("Your place: 2").waitFor();
+  });
+
   await step("a poll's results thank them; closing Play ends the quiz on the phones", async () => {
     await page.keyboard.press("ArrowRight");
     await signed.getByTestId("quiz-phone-choice").filter({ hasText: "Great" }).click();

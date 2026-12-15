@@ -1,4 +1,4 @@
-import { quizStep, SYNC_PATH, type DeckDocument, type DeckQuizzes, type QuizRunView, type ScreenSlide } from "@oneverse/core";
+import { quizRunTarget, SYNC_PATH, type DeckDocument, type DeckQuizzes, type QuizRunView, type ScreenSlide } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "#/lib/api-client";
@@ -45,9 +45,7 @@ export function useQuizRuns(document: DeckDocument, quizzes: DeckQuizzes | undef
   const runId = run?.id;
   const target = useMemo(() => {
     const quiz = quizId ? quizzes?.[quizId] : null;
-    const step = quiz ? quizStep(quiz.document, at?.deck?.step ?? 0) : null;
-    if (!step) return null;
-    return step.phase === "join" ? ({ phase: "lobby" } as const) : ({ phase: step.phase, questionId: step.question.id } as const);
+    return quiz ? quizRunTarget(quiz.document, at?.deck?.step ?? 0) : null;
   }, [quizId, quizzes, at?.deck?.step]);
   useEffect(() => {
     if (!runId || !target) return;

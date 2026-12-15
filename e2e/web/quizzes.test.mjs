@@ -147,6 +147,10 @@ try {
     await page.getByTestId("deck-player-controls").getByText("2 / 2").waitFor();
     await page.keyboard.press("ArrowRight");
     await stage.locator('[data-element="choices"][data-phase="results"] [data-choice="B"][data-correct]').waitFor();
+    // The leaderboard after a scored question (issue #711), nobody in it yet.
+    await page.keyboard.press("ArrowRight");
+    await stage.locator('[data-element="question"][data-phase="leaderboard"]', { hasText: "Leaderboard" }).waitFor();
+    await stage.locator('[data-element="choices"][data-phase="leaderboard"]').waitFor();
     await page.keyboard.press("ArrowRight");
     await shows("Who built the ark?");
     await page.keyboard.press("Escape");

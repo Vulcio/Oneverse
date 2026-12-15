@@ -87,3 +87,17 @@ or moves it - the join step to `lobby`, a question's steps to `asking` and `resu
 `phase: "ended"`. Its changes also reach the set's connections as `{ "type": "quiz", "runId" }`, and screens read
 their set's runs with `GET /screens/current/quiz-runs`, the console with `GET /setlists/:id/quiz-runs`: counts as the
 host sees them, the question as phones see it while it's asked.
+
+## Leaderboard, podium and results
+
+`settings.leaderboard` and `settings.podium` (both `true` by default, issue #711) apply to a quiz with right answers
+(`quizIsScored`). The Quiz slide then has a `leaderboard` step after a scored question's results (not after the last
+one when a podium follows) and a `podium` step after the last question (`quizSteps`). A run follows them with the
+phases `leaderboard` (its question kept, answering over) and `podium` (no question); `quizRunTarget(document, step)`
+says where a step takes a run, the same for Play, Live and the console. With the results, a phone's `you.place` is
+its place among everyone (ties to whoever joined first, as `standings`).
+
+A quiz's runs are listed with `GET /quizzes/:id/runs` (every run for its editors, their own for someone who ran one),
+read with `GET /quiz-runs/:id/results` and as a spreadsheet with `GET /quiz-runs/:id/results.csv` (a row a player; an
+anonymous question's answers left blank; a cell starting `=`, `+`, `-` or `@` kept as text), and deleted, once over,
+with `DELETE /quiz-runs/:id` (409 `QUIZ_RUN_OPEN` before).

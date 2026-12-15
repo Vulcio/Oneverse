@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema } from "@oneverse/core";
 import { Public } from "../common/decorators/public.decorator.js";
@@ -68,5 +68,32 @@ export class QuizRunsController {
   @ApiOperation({ summary: "Moves a run", description: "Its presenter's: a question asked (`asking`, its time starts), its results (its time stops), back to waiting (`lobby`) or over (`ended`)." })
   move(@Param("runId") runId: string, @Body() dto: MoveQuizRunDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["move"]> {
     return this.runs.move(user, runId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Get(":runId/results")
+  @ApiOperation({ summary: "A run's results", description: "Issue #711: its players ranked and each question's answers counted. For the quiz's editors and whoever ran it. A question marked anonymous is counted, never shown with names." })
+  results(@Param("runId") runId: string, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["results"]> {
+    return this.runs.results(user, runId);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Get(":runId/results.csv")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  @Header("Content-Disposition", 'attachment; filename="quiz-results.csv"')
+  @ApiOperation({ summary: "A run's results as a spreadsheet", description: "A row a player: place, name, score, right answers, then each question's answer and points (an anonymous question's answer left blank)." })
+  csv(@Param("runId") runId: string, @SignedIn() user: AuthenticatedUser): Promise<string> {
+    return this.runs.resultsCsv(user, runId);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Delete(":runId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Deletes a run's results", description: "Its players and answers with it. Refused while it's played (409 QUIZ_RUN_OPEN): end it first." })
+  remove(@Param("runId") runId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.runs.remove(user, runId);
   }
 }

@@ -116,6 +116,10 @@ export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 export const QuizSettingsSchema = z.strictObject({
   /** Its results shown after each question (the slide's next step), only at the end, or never on the screens. */
   results: z.enum(["after", "end", "never"]).default("after"),
+  /** A quiz with right answers (issue #711): the best scores after each question's results. */
+  leaderboard: z.boolean().default(true),
+  /** A quiz with right answers (issue #711): the top three on a podium after the last question. */
+  podium: z.boolean().default(true),
 });
 export type QuizSettings = z.infer<typeof QuizSettingsSchema>;
 
@@ -165,7 +169,7 @@ export function quizDocumentProblem(document: Pick<QuizDocument, "questions">): 
 }
 
 export function emptyQuizDocument(): QuizDocument {
-  return { $schema: QUIZ_DOCUMENT_SCHEMA, revision: 0, settings: { results: "after" }, questions: [] };
+  return { $schema: QUIZ_DOCUMENT_SCHEMA, revision: 0, settings: { results: "after", leaderboard: true, podium: true }, questions: [] };
 }
 
 /** A new question of a kind, with its words for true and false (`words`) and empty choices to fill. */
@@ -246,11 +250,25 @@ export function quizQuestionIsScored(question: Pick<QuizQuestion, "kind" | "choi
  * A quiz's steps on a deck's slide: first a step to join (its code and QR
  * code shown while people come in, issue #700), then each question asked,
  * then its results when they're shown after each one; a slide (issue #704)
- * is one step. No questions: one, the slide itself.
+ * is one step. A quiz with right answers (issue #711) shows the leaderboard
+ * after a scored question's results (but the last, when a podium follows),
+ * and its podium after the last question. No questions: one, the slide itself.
  */
 function quizStepList(document: Pick<QuizDocument, "questions" | "settings">): { index: number; phase: QuizStepPhase }[] {
   const after = document.settings.results === "after";
-  return [{ index: 0, phase: "join" }, ...document.questions.flatMap((question, index) => (!quizAsks(question) ? [{ index, phase: "asking" as const }] : after ? [{ index, phase: "asking" as const }, { index, phase: "results" as const }] : [{ index, phase: "asking" as const }]))];
+  const scored = quizIsScored(document);
+  const podium = scored && document.settings.podium !== false;
+  const leaderboard = scored && after && document.settings.leaderboard !== false;
+  const lastAsked = document.questions.map(quizAsks).lastIndexOf(true);
+  const list: { index: number; phase: QuizStepPhase }[] = [{ index: 0, phase: "join" }];
+  for (const [index, question] of document.questions.entries()) {
+    list.push({ index, phase: "asking" });
+    if (!quizAsks(question) || !after) continue;
+    list.push({ index, phase: "results" });
+    if (leaderboard && quizQuestionIsScored(question) && !(podium && index === lastAsked)) list.push({ index, phase: "leaderboard" });
+  }
+  if (podium && document.questions.length) list.push({ index: document.questions.length - 1, phase: "podium" });
+  return list;
 }
 
 export function quizSteps(document: Pick<QuizDocument, "questions" | "settings">): number {
@@ -258,8 +276,8 @@ export function quizSteps(document: Pick<QuizDocument, "questions" | "settings">
   return quizStepList(document).length;
 }
 
-/** Where a quiz's slide is at a step: people joining, a question asked (a slide shown), or its results. */
-export type QuizStepPhase = "join" | "asking" | "results";
+/** Where a quiz's slide is at a step: people joining, a question asked (a slide shown), its results, the best scores so far, or the final podium (issue #711). */
+export type QuizStepPhase = "join" | "asking" | "results" | "leaderboard" | "podium";
 
 /**
  * Which question a step of a quiz's slide shows, and whether people are
@@ -274,7 +292,7 @@ export function quizStep(document: Pick<QuizDocument, "questions" | "settings">,
 }
 
 /** The step a quiz's slide shows a question at: asked, or with its results (`quizStep`'s other way). */
-export function quizStepOf(document: Pick<QuizDocument, "questions" | "settings">, index: number, phase: "asking" | "results"): number {
+export function quizStepOf(document: Pick<QuizDocument, "questions" | "settings">, index: number, phase: "asking" | "results" | "leaderboard" | "podium"): number {
   const list = quizStepList(document);
   const exact = list.findIndex((one) => one.index === index && one.phase === phase);
   return exact >= 0 ? exact : Math.max(1, list.findIndex((one) => one.index === index));
@@ -318,6 +336,21 @@ export function quizSampleAnswers(question: Pick<QuizQuestion, "id" | "kind" | "
     return { values: [], pins, right: pins.filter((pin) => (question.zones ?? []).some((one) => pin.x >= one.x && pin.x <= one.x + one.w && pin.y >= one.y && pin.y <= one.y + one.h)).length };
   }
   return { values: [], pins: [], right: 8 + Math.floor(random() * 9) };
+}
+
+/** Names for the standings shown where there are none yet (the editor, Play without a run, issue #711). */
+const SAMPLE_PLAYERS = ["Alex", "Sam", "Robin", "Charlie", "Jo", "Max", "Lou", "Kim", "Noa", "Eden"] as const;
+
+/** Standings to show where there are none yet (issue #711): the same every time for the same quiz step, best first. */
+export function quizSampleStandings(seed: string, count = SAMPLE_PLAYERS.length): { name: string; score: number }[] {
+  let state = 0;
+  for (const char of seed) state = (state * 31 + char.charCodeAt(0)) >>> 0;
+  let score = 4200 + (state % 900);
+  return SAMPLE_PLAYERS.slice(0, count).map((name) => {
+    state = (state * 1103515245 + 12345) >>> 0;
+    score -= 120 + ((state >>> 8) % 400);
+    return { name, score: Math.max(0, score) };
+  });
 }
 
 /** Who owns a quiz, as lists and pages show it. */

@@ -13,7 +13,7 @@ import {
   quizQuestionNumber,
   quizQuestionIsScored,
   quizQuestionForPhones,
-  quizStep,
+  quizRunTarget,
   readDeckDocument,
   readQuizDocument,
   setItemQuizDocument,
@@ -25,6 +25,8 @@ import {
   type QuizRunAtCode,
   type QuizRunJoined,
   type QuizRunPhase,
+  type QuizRunResults,
+  type QuizRunSummary,
   type QuizRunView,
   type StartQuizRunRequest,
   type SyncPresenting,
@@ -75,7 +77,22 @@ const RUN_SELECT = {
 } as const satisfies Prisma.QuizRunSelect;
 type RunRow = Prisma.QuizRunGetPayload<{ select: typeof RUN_SELECT }>;
 
-const PARTICIPANT_SELECT = { id: true, name: true, score: true, runId: true } as const satisfies Prisma.QuizParticipantSelect;
+/** A run as the Results page lists it (issue #711). */
+const SUMMARY_SELECT = {
+  id: true,
+  code: true,
+  createdAt: true,
+  endedAt: true,
+  open: true,
+  phase: true,
+  deckId: true,
+  setlistId: true,
+  setlist: { select: { name: true } },
+  host: { select: { displayName: true } },
+  _count: { select: { participants: true, answers: true } },
+} as const satisfies Prisma.QuizRunSelect;
+
+const PARTICIPANT_SELECT = { id: true, name: true, score: true, runId: true, joinedAt: true } as const satisfies Prisma.QuizParticipantSelect;
 type ParticipantRow = Prisma.QuizParticipantGetPayload<{ select: typeof PARTICIPANT_SELECT }>;
 
 /** Who's looking at a run: its presenter, a phone in it, or a set's screens and console following it in Live (issue #709). */
@@ -133,7 +150,7 @@ export class QuizRunsService {
     const runId = run.id;
     const now = new Date();
     let change: Prisma.QuizRunUpdateInput;
-    if (data.phase === "asking" || data.phase === "results") {
+    if (data.phase === "asking" || data.phase === "results" || data.phase === "leaderboard") {
       const question = readQuizDocument(run.quiz.document).questions.find((one) => one.id === data.questionId);
       if (!question) throw new BadRequestException(["questionId must be one of the quiz's questions"]);
       if (data.phase === "asking") {
@@ -142,9 +159,13 @@ export class QuizRunsService {
         const openedAt = same && run.openedAt ? run.openedAt : now;
         change = { phase: "asking", questionId: question.id, openedAt, closesAt: question.seconds ? new Date(openedAt.getTime() + question.seconds * 1000) : null };
       } else {
+        // Its results, or the leaderboard after them (issue #711): answering stops.
         const stillOpen = run.questionId === question.id && (!run.closesAt || run.closesAt > now);
-        change = { phase: "results", questionId: question.id, ...(run.questionId === question.id ? { closesAt: stillOpen ? now : run.closesAt } : { openedAt: null, closesAt: null }) };
+        change = { phase: data.phase, questionId: question.id, ...(run.questionId === question.id ? { closesAt: stillOpen ? now : run.closesAt } : { openedAt: null, closesAt: null }) };
       }
+    } else if (data.phase === "podium") {
+      // The final scores (issue #711): no question asked any more.
+      change = { phase: "podium", questionId: null, openedAt: null, closesAt: null };
     } else if (data.phase === "ended") change = { phase: "ended", open: false, endedAt: now };
     else change = { phase: "lobby", questionId: null, openedAt: null, closesAt: null };
     await this.prisma.client.quizRun.update({ where: { id: runId }, data: change });
@@ -171,14 +192,14 @@ export class QuizRunsService {
     const quizId = shown && document.slides.find((slide) => slide.id === shown.slideId)?.quiz?.quizId;
     const quiz = quizId ? quizzes[quizId] : null;
     if (!quizId || !quiz) return;
-    const step = quizStep(quiz.document, shown.step ?? 0);
+    const target = quizRunTarget(quiz.document, shown.step ?? 0);
+    if (!target) return;
     const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "desc" } });
     const run = await this.run(open?.id ?? (await this.create({ quizId, hostUserId: userId, deckId: item.deck?.id ?? null, setlistId: setId })));
-    const target: MoveQuizRunRequest = step && step.phase !== "join" ? { phase: step.phase, questionId: step.question.id } : { phase: "lobby" };
     // A new run is announced at once, even when it starts where it should be (the join step).
     if (!open) await this.announce(run.id, setId);
     // Already there (the same slide sent again, a screen reconnecting): its time keeps running.
-    if (run.phase === target.phase && (target.phase === "lobby" || run.questionId === target.questionId)) return;
+    if (run.phase === target.phase && (target.phase === "lobby" || target.phase === "podium" || run.questionId === target.questionId)) return;
     await this.moveRun(run, target);
   }
 
@@ -281,6 +302,112 @@ export class QuizRunsService {
     return this.view(run, { host: false, participant: { ...participant, score: participant.score + points } });
   }
 
+  /** A quiz's runs for its Results page (issue #711): every one for its editors, their own for someone who ran one. */
+  async forQuiz(user: AuthenticatedUser, quizId: string): Promise<QuizRunSummary[]> {
+    const quiz = await this.prisma.client.quiz.findUnique({ where: { id: quizId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+    if (!quiz || !(await this.access.canSeeQuiz(user, quiz))) throw new NotFoundException("Quiz not found");
+    const all = await this.access.canEdit(user, quiz);
+    const runs = await this.prisma.client.quizRun.findMany({ where: { quizId, ...(all ? {} : { hostUserId: user.id }) }, select: SUMMARY_SELECT, orderBy: { createdAt: "desc" } });
+    return this.summaries(runs);
+  }
+
+  /** A run's results (issue #711): its players ranked, each question asked counted. */
+  async results(user: AuthenticatedUser, runId: string): Promise<QuizRunResults> {
+    const run = await this.readable(user, runId);
+    const document = readQuizDocument(run.quiz.document);
+    const [players, answers] = await Promise.all([
+      this.prisma.client.quizParticipant.findMany({ where: { runId }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }] }),
+      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, value: true, correct: true, ms: true } }),
+    ]);
+    const [summary] = await this.summaries([run]);
+    const asked = document.questions.filter(quizAsks);
+    return {
+      run: summary!,
+      quizId: run.quizId,
+      quizName: run.quiz.name,
+      players: players.map((player, index) => {
+        const theirs = answers.filter((answer) => answer.participantId === player.id);
+        return { id: player.id, place: index + 1, name: player.name, score: player.score, right: theirs.filter((answer) => answer.correct === true).length, answered: theirs.length };
+      }),
+      questions: asked.map((question, index) => {
+        const given = answers.filter((answer) => answer.questionId === question.id);
+        const scored = question.kind !== "text" && quizQuestionIsScored(question);
+        return {
+          id: question.id,
+          number: index + 1,
+          prompt: question.prompt,
+          kind: question.kind,
+          anonymous: !!question.anonymous,
+          answered: given.length,
+          right: scored ? given.filter((answer) => answer.correct === true).length : null,
+          // A Puzzle's tile: how many put it in its right place; any other choice: how many chose it.
+          choices: question.choices.map((choice, at) => ({ id: choice.id, text: choice.text, correct: question.kind === "order" || !!choice.correct, count: given.filter((answer) => (question.kind === "order" ? answer.choiceIds[at] === choice.id : answer.choiceIds.includes(choice.id))).length })),
+          words: question.kind === "text" ? given.flatMap((answer) => (answer.text ? [answer.text] : [])) : [],
+          values: question.kind === "slider" ? given.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : [],
+          averageMs: given.length ? Math.round(given.reduce((sum, answer) => sum + answer.ms, 0) / given.length) : null,
+        };
+      }),
+    };
+  }
+
+  /** A run's results as a spreadsheet (issue #711): a row a player, each question's answer and points; an anonymous question's answers left blank. */
+  async resultsCsv(user: AuthenticatedUser, runId: string): Promise<string> {
+    const run = await this.readable(user, runId);
+    const document = readQuizDocument(run.quiz.document);
+    const asked = document.questions.filter(quizAsks);
+    const [players, answers] = await Promise.all([
+      this.prisma.client.quizParticipant.findMany({ where: { runId }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }] }),
+      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }),
+    ]);
+    const header = ["Place", "Name", "Score", "Right answers", ...asked.flatMap((question, index) => [`${index + 1}. ${question.prompt}`, `${index + 1}. Points`])];
+    const rows = players.map((player, index) => {
+      const theirs = answers.filter((answer) => answer.participantId === player.id);
+      return [
+        index + 1,
+        player.name,
+        player.score,
+        theirs.filter((answer) => answer.correct === true).length,
+        ...asked.flatMap((question) => {
+          const answer = theirs.find((one) => one.questionId === question.id);
+          if (!answer) return ["", ""];
+          return [question.anonymous ? "" : answerText(question, answer), answer.points];
+        }),
+      ];
+    });
+    return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
+
+  /** A run's results deleted (issue #711), its players and answers with it: once it's over. */
+  async remove(user: AuthenticatedUser, runId: string): Promise<void> {
+    const run = await this.readable(user, runId);
+    if (run.open) throw new ConflictException({ code: "QUIZ_RUN_OPEN", message: "This quiz is still being played: end it first" });
+    await this.prisma.client.quizRun.delete({ where: { id: runId } });
+  }
+
+  /** The run, for its results: the quiz's editors, and whoever ran it. */
+  private async readable(user: AuthenticatedUser, runId: string): Promise<RunRow & Prisma.QuizRunGetPayload<{ select: typeof SUMMARY_SELECT }>> {
+    const run = await this.prisma.client.quizRun.findUnique({ where: { id: runId }, select: { ...RUN_SELECT, ...SUMMARY_SELECT } });
+    if (!run || !(run.hostUserId === user.id || (await this.access.canEdit(user, run.quiz)))) throw new NotFoundException("Run not found");
+    return run;
+  }
+
+  private async summaries(runs: Prisma.QuizRunGetPayload<{ select: typeof SUMMARY_SELECT }>[]): Promise<QuizRunSummary[]> {
+    const deckIds = [...new Set(runs.flatMap((run) => (run.deckId && !run.setlistId ? [run.deckId] : [])))];
+    const decks = deckIds.length ? await this.prisma.client.deck.findMany({ where: { id: { in: deckIds } }, select: { id: true, name: true } }) : [];
+    return runs.map((run) => ({
+      id: run.id,
+      code: run.code,
+      createdAt: run.createdAt.toISOString(),
+      endedAt: run.endedAt?.toISOString() ?? null,
+      open: run.open,
+      phase: run.phase as QuizRunPhase,
+      players: run._count.participants,
+      answers: run._count.answers,
+      from: run.setlistId || run.setlist ? { kind: "set", name: run.setlist?.name ?? null } : run.deckId ? { kind: "deck", name: decks.find((deck) => deck.id === run.deckId)?.name ?? null } : null,
+      host: run.host?.displayName ?? null,
+    }));
+  }
+
   /** Whether a run can be watched for changes (the sync socket): it's still open. What it shows is read with the watcher's own rights. */
   async watchable(runId: string): Promise<boolean> {
     return !!(await this.prisma.client.quizRun.findFirst({ where: { id: runId, open: true }, select: { id: true } }));
@@ -294,12 +421,14 @@ export class QuizRunsService {
     const phase = run.phase as QuizRunPhase;
     const index = run.questionId ? document.questions.findIndex((one) => one.id === run.questionId) : -1;
     const question = index >= 0 ? document.questions[index]! : null;
-    const shown = phase === "results" || phase === "ended";
-    const [participants, answers, mine, best] = await Promise.all([
+    const shown = phase === "results" || phase === "leaderboard" || phase === "podium" || phase === "ended";
+    const [participants, answers, mine, best, ahead] = await Promise.all([
       this.prisma.client.quizParticipant.count({ where: { runId: run.id } }),
       question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
       player && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: player.id, questionId: question.id } }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
       shown || (follows && phase !== "asking") ? this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }], take: STANDINGS }) : Promise.resolve(null),
+      // A phone's place among everyone (issue #711): those ahead, ties going to who joined first, as the standings have it.
+      player && shown ? this.prisma.client.quizParticipant.count({ where: { runId: run.id, OR: [{ score: { gt: player.score } }, { score: player.score, joinedAt: { lt: player.joinedAt } }] } }) : Promise.resolve(null),
     ]);
     const sees = follows || shown;
     const counts = question && sees && question.kind !== "order" ? question.choices.map((choice) => answers.filter((answer) => answer.choiceIds.includes(choice.id)).length) : null;
@@ -338,6 +467,7 @@ export class QuizRunsService {
             name: player.name,
             // A question's points count once its results are shown: until then, not even its own phone knows.
             score: shown || !mine ? player.score : player.score - mine.points,
+            place: ahead === null ? null : ahead + 1,
             answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, value: mine.value, pin: mine.pinX !== null && mine.pinY !== null ? { x: mine.pinX, y: mine.pinY } : null, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
           },
       standings: best ? best.map((one) => ({ name: one.name, score: one.score, ...(player && one.id === player.id ? { you: true as const } : {}) })) : null,
@@ -438,4 +568,20 @@ function answerProblem(question: QuizQuestion, choiceIds: string[], data: Pick<Q
   if (question.kind === "order") return choiceIds.length === question.choices.length && new Set(choiceIds).size === choiceIds.length ? null : "choiceIds must hold every tile, in the order put";
   if (question.kind === "multiple") return choiceIds.length > 0 ? null : "choiceIds must hold at least one choice";
   return choiceIds.length === 1 ? null : "choiceIds must hold one choice";
+}
+
+/** An answer as a spreadsheet cell (issue #711): the choices' words, a Puzzle's order, a number, a spot, words. */
+function answerText(question: QuizQuestion, answer: { choiceIds: string[]; text: string | null; value: number | null; pinX: number | null; pinY: number | null }): string {
+  if (question.kind === "text") return answer.text ?? "";
+  if (question.kind === "slider") return answer.value === null ? "" : `${answer.value}${question.slider?.unit ? ` ${question.slider.unit}` : ""}`;
+  if (question.kind === "pin") return answer.pinX === null || answer.pinY === null ? "" : `${Math.round(answer.pinX * 100)}%, ${Math.round(answer.pinY * 100)}%`;
+  const words = answer.choiceIds.map((id) => question.choices.find((choice) => choice.id === id)?.text ?? "");
+  return words.join(question.kind === "order" ? " > " : "; ");
+}
+
+/** A spreadsheet cell: quoted when it needs to be, and never run as a formula. */
+function csvCell(value: string | number): string {
+  const text = String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }

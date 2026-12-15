@@ -236,7 +236,9 @@ function Playing({ run, token, onRun }: { run: QuizRunView; token: string; onRun
       </header>
       {!online ? <p className="bg-amber-500/20 px-4 py-1 text-center text-xs text-amber-200">{t("screens.quizPhone.offline")}</p> : null}
       <div className="flex flex-1 flex-col px-4 py-5">
-        {run.phase === "lobby" || !run.question ? (
+        {run.phase === "podium" ? (
+          <Over run={run} final />
+        ) : run.phase === "lobby" || !run.question ? (
           run.phase === "ended" ? (
             <Over run={run} />
           ) : (
@@ -247,7 +249,7 @@ function Playing({ run, token, onRun }: { run: QuizRunView; token: string; onRun
           )
         ) : run.phase === "asking" ? (
           <Asking run={run} token={token} onRun={onRun} />
-        ) : run.phase === "results" ? (
+        ) : run.phase === "results" || run.phase === "leaderboard" ? (
           <Results run={run} />
         ) : (
           <Over run={run} />
@@ -474,11 +476,16 @@ function Results({ run }: { run: QuizRunView }) {
   );
 }
 
-function Over({ run }: { run: QuizRunView }) {
+/** The end of the quiz, or its final scores on the podium (issue #711) before it ends. */
+function Over({ run, final = false }: { run: QuizRunView; final?: boolean }) {
   const { t } = useTranslation();
   return (
     <Centered>
-      <p className="text-2xl font-semibold" data-testid="quiz-phone-over">{t("screens.quizPhone.over")}</p>
+      {final ? (
+        <p className="text-2xl font-semibold" data-testid="quiz-phone-final">{t("screens.quizPhone.final")}</p>
+      ) : (
+        <p className="text-2xl font-semibold" data-testid="quiz-phone-over">{t("screens.quizPhone.over")}</p>
+      )}
       <p className="text-xl">{t("screens.quizPhone.score", { count: run.you?.score ?? 0 })}</p>
       <Place run={run} />
       {run.standings && run.standings.length > 0 ? (
@@ -500,11 +507,11 @@ function Over({ run }: { run: QuizRunView }) {
   );
 }
 
-/** Their place among the best scores, when they're in them. */
+/** Their place among everyone (issue #711), or among the best scores from an older server. */
 function Place({ run }: { run: QuizRunView }) {
   const { t } = useTranslation();
-  const at = run.standings?.findIndex((one) => one.you) ?? -1;
-  return at >= 0 ? <p className="text-white/70" data-testid="quiz-phone-place">{t("screens.quizPhone.place", { place: at + 1 })}</p> : null;
+  const at = run.you?.place ?? (run.standings?.findIndex((one) => one.you) ?? -1) + 1;
+  return at > 0 ? <p className="text-white/70" data-testid="quiz-phone-place">{t("screens.quizPhone.place", { place: at })}</p> : null;
 }
 
 /** Where a Slider starts: the middle of its scale, on a step. */

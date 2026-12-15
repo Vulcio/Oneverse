@@ -1,4 +1,4 @@
-import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleAnswers, quizSampleCounts, quizShuffled, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
+import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleAnswers, quizSampleStandings, quizSampleCounts, quizShuffled, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { renderSVG } from "uqr";
@@ -23,6 +23,8 @@ export interface QuizShown {
   values: number[];
   pins: { x: number; y: number }[];
   right: number;
+  /** The best scores, best first (issue #711): the run's, or samples; for the leaderboard and the podium. */
+  standings: { name: string; score: number }[];
 }
 
 export const QuizHere = createContext<QuizShown | null>(null);
@@ -46,6 +48,7 @@ export function useQuizShown(slide: DeckSlide, quizzes: DeckQuizzes | undefined,
       values: here?.values ?? sample?.values ?? [],
       pins: here?.pins ?? sample?.pins ?? [],
       right: here?.right ?? sample?.right ?? 0,
+      standings: run ? (run.standings ?? []) : quizSampleStandings(`${at.question.id}:${at.phase}`),
       ...at,
       name: quiz.name,
       total: quiz.document.questions.length,
@@ -76,12 +79,14 @@ export function DeckQuizElement({ element, place, text, color, placeholders, pla
   const shown = useContext(QuizHere);
   const { t } = useTranslation();
   if (element.kind === "question") {
-    const words = (shown?.phase === "join" ? shown.name : shown?.question.prompt) || (placeholders ? t(shown ? "screens.quizSlide.question" : "screens.quizSlide.noQuiz") : "");
+    const heading = shown?.phase === "join" ? shown.name : shown?.phase === "leaderboard" ? t("screens.quizSlide.leaderboard") : shown?.phase === "podium" ? t("screens.quizSlide.podium") : shown?.question.prompt;
+    const words = heading || (placeholders ? t(shown ? "screens.quizSlide.question" : "screens.quizSlide.noQuiz") : "");
     if (!words) return null;
     return (
       <div
-        style={{ ...place, ...text(element.font), display: "flex", flexDirection: "column", justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start", textAlign: element.align, fontSize: element.size, fontWeight: element.bold ? 700 : undefined, lineHeight: 1.2, color: color(element.color), overflowWrap: "break-word", opacity: (shown?.phase === "join" ? shown.name : shown?.question.prompt) ? undefined : 0.45 }}
+        style={{ ...place, ...text(element.font), display: "flex", flexDirection: "column", justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start", textAlign: element.align, fontSize: element.size, fontWeight: element.bold ? 700 : undefined, lineHeight: 1.2, color: color(element.color), overflowWrap: "break-word", opacity: heading ? undefined : 0.45 }}
         data-element="question"
+        data-phase={shown?.phase}
       >
         <p style={{ margin: 0 }}>{words}</p>
       </div>
@@ -118,6 +123,8 @@ function Countdown({ element, place, text, color, placeholders, shown }: { eleme
 function Choices({ element, place, text, color, placeholders, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; placeholders: boolean; shown: QuizShown | null }) {
   const { t } = useTranslation();
   if (shown?.phase === "join") return null;
+  if (shown?.phase === "leaderboard") return <Leaderboard element={element} place={place} text={text} color={color} shown={shown} />;
+  if (shown?.phase === "podium") return <Podium element={element} place={place} text={text} color={color} shown={shown} />;
   const question = shown?.question;
   if (question?.kind === "slide") {
     if (!question.text) return null;
@@ -292,7 +299,7 @@ function Join({ element, place, color, label, run, joined }: { element: Extract<
  * start; with its results it stops. A question without one leaves the place to the choices.
  */
 function Media({ element, place, shown, placeholders, plays }: { element: Extract<DeckElement, { kind: "media" }>; place: CSSProperties; shown: QuizShown | null; placeholders: boolean; plays: boolean }) {
-  const media = shown?.phase === "join" ? null : (shown?.media ?? null);
+  const media = shown?.phase === "join" || shown?.phase === "leaderboard" || shown?.phase === "podium" ? null : (shown?.media ?? null);
   const playing = plays && shown?.phase === "asking";
   const sound = useRef<HTMLAudioElement | HTMLVideoElement | null>(null);
   useEffect(() => {
@@ -351,6 +358,77 @@ function PinPicture({ media, box, shown }: { media: QuizFileView; box: CSSProper
             ))
           : null}
       </div>
+    </div>
+  );
+}
+
+/** How many names the leaderboard shows (issue #711). */
+const LEADERBOARD = 5;
+
+/** The best scores so far (issue #711), after a question's results: a bar each, best first, the score at its end. */
+function Leaderboard({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t } = useTranslation();
+  const best = shown.standings.slice(0, LEADERBOARD);
+  const top = Math.max(1, best[0]?.score ?? 1);
+  return (
+    <div style={{ ...place, ...text(element.font), display: "grid", gridTemplateRows: `repeat(${LEADERBOARD}, minmax(0, 1fr))`, gap: element.gap, fontSize: element.size, color: color(element.color) }} data-element="choices" data-phase="leaderboard" data-count={best.length}>
+      {best.length === 0 ? <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gridRow: "1 / -1", opacity: 0.6 }}>{t("screens.quizSlide.nobody")}</div> : null}
+      {best.map((one, index) => (
+        <div key={index} style={{ display: "flex", alignItems: "center", gap: element.size * 0.5, minHeight: 0 }} data-standing={index + 1}>
+          <span style={{ width: "1.6em", textAlign: "right", fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{index + 1}</span>
+          <div style={{ position: "relative", flex: 1, height: "100%", minWidth: 0 }}>
+            <div style={{ position: "absolute", inset: 0, right: `${(1 - Math.max(0.25, one.score / top)) * 100}%`, background: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length], borderRadius: element.radius }} />
+            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: element.size * 0.5, padding: `0 ${element.size * 0.6}px`, lineHeight: 1.1 }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }} data-name="">{one.name}</span>
+              <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }} data-score={one.score}>{one.score.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The final podium (issue #711): the top three on steps, the winner in the middle and highest, then the next few. */
+function Podium({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t } = useTranslation();
+  const [first, second, third] = shown.standings;
+  const rest = shown.standings.slice(3, 6);
+  const steps = [
+    { one: second, place: 2, height: 0.62, tile: QUIZ_CHOICE_COLORS[1] },
+    { one: first, place: 1, height: 0.85, tile: QUIZ_CHOICE_COLORS[2] },
+    { one: third, place: 3, height: 0.45, tile: QUIZ_CHOICE_COLORS[3] },
+  ];
+  return (
+    <div style={{ ...place, ...text(element.font), display: "flex", gap: element.gap * 2, fontSize: element.size, color: color(element.color) }} data-element="choices" data-phase="podium">
+      {!first ? <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.6 }}>{t("screens.quizSlide.nobody")}</div> : null}
+      {first ? (
+        <div style={{ flex: rest.length ? 3 : 1, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", alignItems: "end", gap: element.gap, minWidth: 0 }}>
+          {steps.map(({ one, place: at, height, tile }) => (
+            <div key={at} style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%", minWidth: 0 }} data-podium={at}>
+              {one ? (
+                <div style={{ textAlign: "center", lineHeight: 1.15, paddingBottom: element.size * 0.3 }}>
+                  <div style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} data-name="">{one.name}</div>
+                  <div style={{ fontSize: "0.7em", opacity: 0.85, fontVariantNumeric: "tabular-nums" }} data-score={one.score}>{one.score.toLocaleString()}</div>
+                </div>
+              ) : null}
+              <div style={{ height: `${height * 75}%`, background: one ? tile : "rgba(255,255,255,0.12)", borderRadius: `${element.radius}px ${element.radius}px 0 0`, display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: element.size * 0.3, fontSize: "1.6em", fontWeight: 800 }}>{at}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {rest.length ? (
+        <ol style={{ flex: 1, margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: element.gap, fontSize: "0.6em", minWidth: 0 }}>
+          {rest.map((one, index) => (
+            <li key={index} style={{ display: "flex", justifyContent: "space-between", gap: element.size * 0.3, padding: `${element.size * 0.2}px ${element.size * 0.4}px`, background: "rgba(255,255,255,0.1)", borderRadius: element.radius }} data-standing={index + 4}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {index + 4}. {one.name}
+              </span>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>{one.score.toLocaleString()}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import type { QuizChoice, QuizFileView, QuizQuestion } from "./index.js";
+import { quizStep, type QuizChoice, type QuizDocument, type QuizFileView, type QuizQuestion } from "./index.js";
 
 /**
  * A quiz's runs (issue #700): a quiz played with people answering on their
@@ -14,8 +14,8 @@ import type { QuizChoice, QuizFileView, QuizQuestion } from "./index.js";
 export const QUIZ_RUN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const QUIZ_RUN_CODE_LENGTH = 6;
 
-/** Where a run is: people joining, a question being asked, its results shown, or over. */
-export const QUIZ_RUN_PHASES = ["lobby", "asking", "results", "ended"] as const;
+/** Where a run is: people joining, a question being asked, its results shown, the best scores so far or the final podium (issue #711), or over. */
+export const QUIZ_RUN_PHASES = ["lobby", "asking", "results", "leaderboard", "podium", "ended"] as const;
 export type QuizRunPhase = (typeof QUIZ_RUN_PHASES)[number];
 
 /** The most people in one run, and a nickname's longest. */
@@ -115,14 +115,28 @@ export function quizShuffled<T>(items: readonly T[], seed: string): T[] {
   return out;
 }
 
+/**
+ * Where a run goes when a Quiz slide shows a step (issue #711): its join step
+ * waits for people, a question's steps ask it, show its results or the
+ * leaderboard after it, the last the podium. The same from Play, Live and the
+ * console. Null for a quiz with no questions.
+ */
+export function quizRunTarget(document: Pick<QuizDocument, "questions" | "settings">, step: number): MoveQuizRunRequest | null {
+  const at = quizStep(document, step);
+  if (!at) return null;
+  if (at.phase === "join") return { phase: "lobby" };
+  if (at.phase === "podium") return { phase: "podium" };
+  return { phase: at.phase, questionId: at.question.id };
+}
+
 export const StartQuizRunSchema = z.strictObject({
   deckId: z.string().max(40).optional().describe("The deck it's played from: its editors may start a run of a quiz they can see"),
 });
 export type StartQuizRunRequest = z.input<typeof StartQuizRunSchema>;
 
 export const MoveQuizRunSchema = z.strictObject({
-  phase: z.enum(QUIZ_RUN_PHASES).describe("Where the run goes: a question asked (open for answers), its results, back to waiting, or over"),
-  questionId: z.string().max(40).optional().describe("The question asked or shown, for asking and results"),
+  phase: z.enum(QUIZ_RUN_PHASES).describe("Where the run goes: a question asked (open for answers), its results, the leaderboard after it, the final podium, back to waiting, or over"),
+  questionId: z.string().max(40).optional().describe("The question asked or shown, for asking, results and leaderboard"),
 });
 export type MoveQuizRunRequest = z.input<typeof MoveQuizRunSchema>;
 
@@ -176,7 +190,7 @@ export interface QuizRunView {
   files: QuizFileView[];
   host: boolean;
   /** A phone's own: its name, its score, and its answer to the question (right or not with the results). */
-  you: { id: string; name: string; score: number; answer: { choiceIds: string[]; text: string | null; value: number | null; pin: { x: number; y: number } | null; correct: boolean | null; points: number } | null } | null;
+  you: { id: string; name: string; score: number; /** Their place among everyone (issue #711), with the results, the leaderboard, the podium and at the end. */ place: number | null; answer: { choiceIds: string[]; text: string | null; value: number | null; pin: { x: number; y: number } | null; correct: boolean | null; points: number } | null } | null;
   /** The best scores so far, with the results and at the end. */
   standings: { name: string; score: number; /** The phone's own place. */ you?: true }[] | null;
 }
@@ -193,4 +207,46 @@ export interface QuizRunAtCode {
   name: string;
   phase: QuizRunPhase;
   joinable: boolean;
+}
+
+/** A quiz's run as its Results page lists it (issue #711): when, where it was played, how many played. */
+export interface QuizRunSummary {
+  id: string;
+  code: string;
+  createdAt: string;
+  endedAt: string | null;
+  open: boolean;
+  phase: QuizRunPhase;
+  players: number;
+  answers: number;
+  /** Played from a deck's Play, or from a set's Live; its name (null once it's gone or can't be seen). */
+  from: { kind: "deck" | "set"; name: string | null } | null;
+  /** Whoever started it. */
+  host: string | null;
+}
+
+/** A run's results (issue #711): its players ranked, and each question's answers counted. */
+export interface QuizRunResults {
+  run: QuizRunSummary;
+  quizId: string;
+  quizName: string;
+  /** Best first: score, then who joined first. */
+  players: { id: string; place: number; name: string; score: number; right: number; answered: number }[];
+  /** The questions asked, in the quiz's order (slides left out). */
+  questions: {
+    id: string;
+    number: number;
+    prompt: string;
+    kind: QuizQuestion["kind"];
+    anonymous: boolean;
+    answered: number;
+    /** How many were right; null for a poll's question or words. */
+    right: number | null;
+    /** Each choice with how many chose it (a Puzzle's: how many put it in its right place). */
+    choices: { id: string; text: string; correct: boolean; count: number }[];
+    words: string[];
+    values: number[];
+    /** How long the answers took on average, in ms. */
+    averageMs: number | null;
+  }[];
 }

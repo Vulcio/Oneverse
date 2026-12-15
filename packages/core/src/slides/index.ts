@@ -473,7 +473,7 @@ export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: 
     if (quiz && quiz.document.questions.length) {
       return Array.from({ length: quizSteps(quiz.document) }, (_, step) => {
         const { question, phase } = quizStep(quiz.document, step)!;
-        const lines = phase === "join" ? [quiz.name] : [question.prompt, ...question.choices.map((choice) => choice.text)];
+        const lines = phase === "join" || phase === "podium" ? [quiz.name] : phase === "leaderboard" ? [question.prompt] : [question.prompt, ...question.choices.map((choice) => choice.text)];
         return { ...one, lines: lines.filter(Boolean), part: step, deck: { slideId: slide.id, step } };
       });
     }

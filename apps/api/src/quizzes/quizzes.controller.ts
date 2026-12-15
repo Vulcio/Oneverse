@@ -105,4 +105,10 @@ export class QuizzesController {
   startRun(@Param("quizId") quizId: string, @Body() dto: StartQuizRunDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["start"]> {
     return this.runs.start(user, quizId, dto);
   }
+
+  @Get(":quizId/runs")
+  @ApiOperation({ summary: "A quiz's runs", description: "Its Results page (issue #711): every run for its editors; for someone who ran it and doesn't edit it, their own. Newest first." })
+  listRuns(@Param("quizId") quizId: string, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["forQuiz"]> {
+    return this.runs.forQuiz(user, quizId);
+  }
 }

@@ -1,7 +1,7 @@
-import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizQuestionIsScored, quizStep, quizStepOf, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
+import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizIsScored, quizQuestionIsScored, quizStep, quizStepOf, quizSteps, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Film, GalleryHorizontal, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, Film, GalleryHorizontal, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -37,7 +37,7 @@ function QuizEditor() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [focused, setFocused] = useState(0);
-  const [phase, setPhase] = useState<"asking" | "results">("asking");
+  const [phase, setPhase] = useState<PreviewPhase>("asking");
   const [deleting, setDeleting] = useState(false);
   const latest = useRef<QuizDocument | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -150,8 +150,9 @@ function QuizEditor() {
   const slide = useMemo(() => deckQuizSlide(quizId, { size: PREVIEW_SIZE, look: deckTemplateLook(null) }), [quizId]);
   const look = useMemo(() => ({ files: [], quizzes: doc ? { [quizId]: { name: quiz?.name ?? "", document: doc, files: quiz?.files ?? [] } } : {}, placeholders: true }), [doc, quiz?.name, quiz?.files, quizId]);
   const shownIndex = doc ? Math.min(focused, Math.max(0, doc.questions.length - 1)) : 0;
-  const per = doc?.settings.results === "after" ? 2 : 1;
-  const step = doc ? quizStepOf(doc, shownIndex, phase) : 1;
+  // The steps the question has on the slide (issue #711): asked, its results, the leaderboard after it, the podium after the last.
+  const phases = useMemo(() => (doc ? PREVIEW_PHASES.filter((one) => Array.from({ length: quizSteps(doc) }, (_, at) => quizStep(doc, at)).some((at) => at?.index === shownIndex && at.phase === one)) : []), [doc, shownIndex]);
+  const step = doc ? quizStepOf(doc, shownIndex, phases.includes(phase) ? phase : "asking") : 1;
 
   if (error || !quiz || !doc) {
     return (
@@ -175,6 +176,10 @@ function QuizEditor() {
             {saving || dirty ? t("slidesApp.quizzes.saving") : t("slidesApp.quizzes.saved")}
           </span>
           <span className="flex-1" />
+          <Button variant="outline" size="sm" render={<Link to="/quizzes/$quizId/results" params={{ quizId }} data-testid="quiz-results-open" />}>
+            <BarChart3 />
+            {t("slidesApp.quizResults.open")}
+          </Button>
           {editable ? <ConfirmButton label={<Trash2 />} confirmLabel={t("slidesApp.quizzes.delete")} busyLabel={t("slidesApp.quizzes.delete")} cancelLabel={t("common.cancel")} busy={deleting} onConfirm={() => void deleteQuiz()} /> : null}
         </header>
         <div className="flex min-h-0 flex-1 max-lg:flex-col-reverse">
@@ -187,6 +192,21 @@ function QuizEditor() {
                 <option value="never">{t("slidesApp.quizzes.resultsNever")}</option>
               </NativeSelect>
             </label>
+            {/* The best scores (issue #711): a quiz with right answers only. */}
+            {quizIsScored(doc) ? (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                {doc.settings.results === "after" ? (
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" className="size-4 accent-primary" checked={doc.settings.leaderboard} disabled={!editable} onChange={(event) => change((document) => ({ ...document, settings: { ...document.settings, leaderboard: event.target.checked } }))} data-testid="quiz-leaderboard" />
+                    {t("slidesApp.quizzes.leaderboard")}
+                  </label>
+                ) : null}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-primary" checked={doc.settings.podium} disabled={!editable} onChange={(event) => change((document) => ({ ...document, settings: { ...document.settings, podium: event.target.checked } }))} data-testid="quiz-podium" />
+                  {t("slidesApp.quizzes.podium")}
+                </label>
+              </div>
+            ) : null}
             <ol className="flex flex-col gap-3" data-testid="quiz-questions">
               {doc.questions.map((question, index) => (
                 <li key={question.id}>
@@ -239,24 +259,29 @@ function QuizEditor() {
           <aside className="flex shrink-0 flex-col gap-2 border-l bg-muted/30 p-4 lg:w-[26rem] max-lg:border-b max-lg:border-l-0" data-testid="quiz-preview">
             <div className="flex items-center gap-2">
               <h2 className="flex-1 text-sm font-medium">{t("slidesApp.quizzes.preview")}</h2>
-              {per === 2 && doc.questions[shownIndex] && quizAsks(doc.questions[shownIndex]) ? (
+              {phases.length > 1 && doc.questions[shownIndex] && quizAsks(doc.questions[shownIndex]) ? (
                 <div className="flex rounded-md border p-0.5 text-xs" role="group">
-                  {(["asking", "results"] as const).map((one) => (
+                  {phases.map((one) => (
                     <button key={one} type="button" className={cn("rounded px-2 py-1", phase === one && "bg-background font-medium shadow-sm")} aria-pressed={phase === one} onClick={() => setPhase(one)} data-testid={`quiz-preview-${one}`}>
-                      {t(one === "asking" ? "slidesApp.quizzes.asking" : "slidesApp.quizzes.resultsStep")}
+                      {t(PREVIEW_LABELS[one])}
                     </button>
                   ))}
                 </div>
               ) : null}
             </div>
             <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-black">{doc.questions.length ? <DeckSlideView deck={{ size: PREVIEW_SIZE }} slide={slide} look={look} step={step} /> : null}</div>
-            {doc.questions.length && quizStep(doc, step)?.phase === "results" ? <p className="text-xs text-muted-foreground">{t("screens.quizSlide.sample")}</p> : null}
+            {doc.questions.length && quizStep(doc, step)?.phase !== "asking" && quizStep(doc, step)?.phase !== "join" ? <p className="text-xs text-muted-foreground">{t("screens.quizSlide.sample")}</p> : null}
           </aside>
         </div>
       </main>
     </div>
   );
 }
+
+/** The steps of a question the preview shows (issue #711), and their names. */
+const PREVIEW_PHASES = ["asking", "results", "leaderboard", "podium"] as const;
+type PreviewPhase = (typeof PREVIEW_PHASES)[number];
+const PREVIEW_LABELS = { asking: "slidesApp.quizzes.asking", results: "slidesApp.quizzes.resultsStep", leaderboard: "slidesApp.quizzes.leaderboardStep", podium: "slidesApp.quizzes.podiumStep" } as const;
 
 /** The kinds a question can be (a slide is added on its own). */
 const QUESTION_KINDS = QUIZ_QUESTION_KINDS.filter((kind) => kind !== "slide");

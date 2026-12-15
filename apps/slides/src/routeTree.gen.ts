@@ -18,6 +18,7 @@ import { Route as ProtectedDecksIndexRouteImport } from './routes/_protected/dec
 import { Route as ProtectedDecksDeckIdRouteImport } from './routes/_protected/decks/$deckId'
 import { Route as ProtectedQuizzesIndexRouteImport } from './routes/_protected/quizzes/index'
 import { Route as ProtectedQuizzesQuizIdRouteImport } from './routes/_protected/quizzes/$quizId'
+import { Route as ProtectedQuizzesQuizIdResultsRouteImport } from './routes/_protected/quizzes/$quizId_.results'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -63,6 +64,12 @@ const ProtectedQuizzesQuizIdRoute = ProtectedQuizzesQuizIdRouteImport.update({
   path: '/quizzes/$quizId',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedQuizzesQuizIdResultsRoute =
+  ProtectedQuizzesQuizIdResultsRouteImport.update({
+    id: '/quizzes/$quizId_/results',
+    path: '/quizzes/$quizId/results',
+    getParentRoute: () => ProtectedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks/': typeof ProtectedDecksIndexRoute
   '/quizzes/': typeof ProtectedQuizzesIndexRoute
+  '/quizzes/$quizId/results': typeof ProtectedQuizzesQuizIdResultsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -83,6 +91,7 @@ export interface FileRoutesByTo {
   '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks': typeof ProtectedDecksIndexRoute
   '/quizzes': typeof ProtectedQuizzesIndexRoute
+  '/quizzes/$quizId/results': typeof ProtectedQuizzesQuizIdResultsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -95,6 +104,7 @@ export interface FileRoutesById {
   '/_protected/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/_protected/decks/': typeof ProtectedDecksIndexRoute
   '/_protected/quizzes/': typeof ProtectedQuizzesIndexRoute
+  '/_protected/quizzes/$quizId_/results': typeof ProtectedQuizzesQuizIdResultsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/quizzes/$quizId'
     | '/decks/'
     | '/quizzes/'
+    | '/quizzes/$quizId/results'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/quizzes/$quizId'
     | '/decks'
     | '/quizzes'
+    | '/quizzes/$quizId/results'
   id:
     | '__root__'
     | '/'
@@ -128,6 +140,7 @@ export interface FileRouteTypes {
     | '/_protected/quizzes/$quizId'
     | '/_protected/decks/'
     | '/_protected/quizzes/'
+    | '/_protected/quizzes/$quizId_/results'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -203,6 +216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedQuizzesQuizIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/quizzes/$quizId_/results': {
+      id: '/_protected/quizzes/$quizId_/results'
+      path: '/quizzes/$quizId/results'
+      fullPath: '/quizzes/$quizId/results'
+      preLoaderRoute: typeof ProtectedQuizzesQuizIdResultsRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
   }
 }
 
@@ -211,6 +231,7 @@ interface ProtectedRouteChildren {
   ProtectedQuizzesQuizIdRoute: typeof ProtectedQuizzesQuizIdRoute
   ProtectedDecksIndexRoute: typeof ProtectedDecksIndexRoute
   ProtectedQuizzesIndexRoute: typeof ProtectedQuizzesIndexRoute
+  ProtectedQuizzesQuizIdResultsRoute: typeof ProtectedQuizzesQuizIdResultsRoute
 }
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
@@ -218,6 +239,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedQuizzesQuizIdRoute: ProtectedQuizzesQuizIdRoute,
   ProtectedDecksIndexRoute: ProtectedDecksIndexRoute,
   ProtectedQuizzesIndexRoute: ProtectedQuizzesIndexRoute,
+  ProtectedQuizzesQuizIdResultsRoute: ProtectedQuizzesQuizIdResultsRoute,
 }
 
 const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(

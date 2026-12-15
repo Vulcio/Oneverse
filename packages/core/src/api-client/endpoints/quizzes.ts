@@ -1,9 +1,9 @@
 import type { CreateQuizRequest, QuizzesQuery, UpdateQuizRequest } from "../../requests/quizzes.js";
-import type { JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
+import type { JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunResults, QuizRunSummary, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
 import type { EndpointContext } from "./context.js";
 
 /** Quizzes and polls (issue #649). */
-export function quizzesEndpoints({ request }: EndpointContext) {
+export function quizzesEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
   const upload = <T>(path: string, file: Blob, filename: string) => {
     const form = new FormData();
     form.append("file", file, filename);
@@ -38,6 +38,20 @@ export function quizzesEndpoints({ request }: EndpointContext) {
     joinQuizRun: (code: string, data: JoinQuizRunRequest) => request<QuizRunJoined>(`/quiz-runs/code/${encodeURIComponent(code)}/join`, { method: "POST", body: JSON.stringify(data) }),
     /** A phone's answer to the question asked; once, while it's open. */
     answerQuizRun: (runId: string, token: string, data: QuizAnswerRequest) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}/answers`, { method: "POST", headers: { "X-Quiz-Participant": token }, body: JSON.stringify(data) }),
+    /** A quiz's runs (issue #711): all of them for its editors, their own for whoever ran one. */
+    listQuizRuns: (quizId: string) => request<QuizRunSummary[]>(`/quizzes/${encodeURIComponent(quizId)}/runs`),
+    getQuizRunResults: (runId: string) => request<QuizRunResults>(`/quiz-runs/${encodeURIComponent(runId)}/results`),
+    /** Its results as a spreadsheet: a row a player, their answer and points for each question. */
+    exportQuizRunResults: async (runId: string): Promise<Blob> => {
+      const token = await getToken();
+      const headers = new Headers();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const response = await fetch(`${baseUrl}/quiz-runs/${encodeURIComponent(runId)}/results.csv`, { headers });
+      if (!response.ok) throw await failed(response);
+      return response.blob();
+    },
+    /** Its results deleted, answers and all; refused while it's played. */
+    deleteQuizRun: (runId: string) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
     restoreQuizSave: (quizId: string, revisionId: string) => request<QuizDetail>(`/quizzes/${encodeURIComponent(quizId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
   };
 }

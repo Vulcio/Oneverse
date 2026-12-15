@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerCheck, quizAnswerIsCorrect, quizAnswerPoints, quizAsks, quizQuestionNumber, quizSampleAnswers, quizShuffled, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
+import { quizRunTarget, changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerCheck, quizAnswerIsCorrect, quizAnswerPoints, quizAsks, quizQuestionNumber, quizSampleAnswers, quizShuffled, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
 
 // Quizzes and polls (issue #649): their own document, shown in decks by Quiz slides.
 const question = (prompt: string, kind: "single" | "multiple" | "truefalse" | "text" = "single") => ({ ...newQuizQuestion(kind), prompt });
-const quiz = (questions: QuizDocument["questions"], results: "after" | "end" | "never" = "after"): QuizDocument => ({ ...emptyQuizDocument(), settings: { results }, questions });
+// Without the leaderboard and podium (issue #711) unless a test asks for them.
+const quiz = (questions: QuizDocument["questions"], results: "after" | "end" | "never" = "after", more: Partial<QuizDocument["settings"]> = {}): QuizDocument => ({ ...emptyQuizDocument(), settings: { results, leaderboard: false, podium: false, ...more }, questions });
 
 describe("quiz documents", () => {
   it("reads a stored quiz, filling its defaults, and refuses anything else", () => {
@@ -229,5 +230,28 @@ describe("quiz runs", () => {
     expect(sample.values.length).toBeGreaterThan(0);
     expect(sample.values.every((value) => value >= 0 && value <= 100)).toBe(true);
     expect(quizSampleAnswers({ ...newQuizQuestion("pin"), id: "qst_p" }).pins.length).toBeGreaterThan(0);
+  });
+});
+
+describe("leaderboard and podium (issue #711)", () => {
+  const right = (prompt: string) => ({ ...newQuizQuestion("truefalse"), prompt });
+  const poll = (prompt: string) => ({ ...question(prompt), choices: [{ id: `qch_${prompt}a`, text: "A" }, { id: `qch_${prompt}b`, text: "B" }] });
+  const steps = (doc: QuizDocument) => Array.from({ length: quizSteps(doc) }, (_, step) => `${quizStep(doc, step)!.index}:${quizStep(doc, step)!.phase}`);
+  it("a scored quiz: the leaderboard after each scored question's results but the last, then the podium", () => {
+    const doc = quiz([right("a"), poll("b"), right("c")], "after", { leaderboard: true, podium: true });
+    expect(steps(doc)).toEqual(["0:join", "0:asking", "0:results", "0:leaderboard", "1:asking", "1:results", "2:asking", "2:results", "2:podium"]);
+    expect(quizStepOf(doc, 2, "podium")).toBe(8);
+    expect(quizRunTarget(doc, 3)).toEqual({ phase: "leaderboard", questionId: doc.questions[0]!.id });
+    expect(quizRunTarget(doc, 8)).toEqual({ phase: "podium" });
+    expect(quizRunTarget(doc, 0)).toEqual({ phase: "lobby" });
+  });
+  it("without a podium the last question has its leaderboard; results at the end keep only the podium", () => {
+    expect(steps(quiz([right("a"), right("c")], "after", { leaderboard: true }))).toEqual(["0:join", "0:asking", "0:results", "0:leaderboard", "1:asking", "1:results", "1:leaderboard"]);
+    expect(steps(quiz([right("a"), right("c")], "end", { leaderboard: true, podium: true }))).toEqual(["0:join", "0:asking", "1:asking", "1:podium"]);
+  });
+  it("a poll has neither, and new quizzes have both", () => {
+    expect(steps(quiz([poll("a")], "after", { leaderboard: true, podium: true }))).toEqual(["0:join", "0:asking", "0:results"]);
+    expect(emptyQuizDocument().settings).toMatchObject({ leaderboard: true, podium: true });
+    expect(readQuizDocument({ $schema: "quiz-document/v1", revision: 0, questions: [] }).settings).toMatchObject({ leaderboard: true, podium: true });
   });
 });

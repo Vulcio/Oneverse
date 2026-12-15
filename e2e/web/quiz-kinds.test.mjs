@@ -93,7 +93,9 @@ try {
     if (Math.abs(zone.x - 0.1) > 0.03 || Math.abs(zone.w - 0.2) > 0.03) throw new Error(`zone drawn wrong: ${JSON.stringify(zone)}`);
   });
 
-  // Played with a phone.
+  // Played with a phone; this suite is about the kinds, so no leaderboard between them (issue #711).
+  const kept = await api(host, "GET", `/quizzes/${quiz.id}`);
+  await api(host, "PATCH", `/quizzes/${quiz.id}`, { document: { ...kept.document, settings: { ...kept.document.settings, leaderboard: false } } });
   const made = await api(host, "POST", "/decks", { name: `Kinds deck ${stamp}` });
   await api(host, "PATCH", `/decks/${made.id}`, { document: { ...made.document, slides: [{ id: "sld_quiz", quiz: { quizId: quiz.id }, elements: [{ id: "el_q", kind: "question", x: 80, y: 60, w: 1300, h: 200 }, { id: "el_t", kind: "countdown", x: 1420, y: 80, w: 160, h: 160 }, { id: "el_j", kind: "join", x: 1620, y: 40, w: 260, h: 300 }, { id: "el_m", kind: "media", x: 400, y: 300, w: 1100, h: 330 }, { id: "el_c", kind: "choices", x: 80, y: 660, w: 1760, h: 380 }] }] } });
   const stage = page.getByTestId("deck-player-stage");
