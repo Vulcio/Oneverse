@@ -91,13 +91,20 @@ export interface PptxMotion {
   transition: DeckTransition | null;
   effects: PptxEffect[];
   skipped: number;
+  /** Its "After": the seconds until it moves on by itself (`advTm`); null, on a click. */
+  advance?: number | null;
+  /** Left out of the slide show (`show="0"`). */
+  hidden?: boolean;
 }
 
 /** A slide's motion, from its XML. */
 export function motionOf(xml: string): PptxMotion {
   const root = readXml(xml);
   const { effects, skipped } = effectsOf(root);
-  return { transition: transitionOf(root), effects, skipped };
+  const timed = all(root, "p:transition").find((transition) => transition.attrs.advTm !== undefined);
+  const advance = timed ? Math.min(3600, Math.max(0, ms(timed.attrs.advTm!) / 1000)) : null;
+  const hidden = all(root, "p:sld")[0]?.attrs.show === "0";
+  return { transition: transitionOf(root), effects, skipped, advance: advance === null || Number.isNaN(advance) ? null : advance, hidden };
 }
 
 // Transitions --------------------------------------------------------------
@@ -379,7 +386,14 @@ export function withMotion(slide: DeckSlide, motion: PptxMotion | undefined, sha
 
   const placed = regrouped.size ? slide.elements.map((element) => (regrouped.has(element.id) ? { ...element, group: regrouped.get(element.id)! } : element)) : slide.elements;
   return {
-    slide: { ...slide, elements: placed, ...(motion.transition ? { transition: motion.transition } : {}), ...(animations.length ? { animations } : {}) },
+    slide: {
+      ...slide,
+      elements: placed,
+      ...(motion.transition ? { transition: motion.transition } : {}),
+      ...(animations.length ? { animations } : {}),
+      ...(typeof motion.advance === "number" ? { seconds: motion.advance } : {}),
+      ...(motion.hidden ? { hidden: true } : {}),
+    },
     left,
   };
 }

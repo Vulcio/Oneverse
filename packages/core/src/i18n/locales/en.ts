@@ -4323,6 +4323,7 @@ const en = {
         effects: { none: "None", fade: "Fade", push: "Push", wipe: "Wipe", cover: "Cover", uncover: "Uncover", zoom: "Zoom", dissolve: "Dissolve", morph: "Morph" },
         morphHint: "What's on this slide and the one before moves, turns and changes size into place; the rest fades. The same words, picture or shape pair up; to pair others, copy the slide and change the copy.",
       },
+      advance: { title: "Next slide", click: "On click", after: "After a time", seconds: "After (seconds, from the last click)" },
       from: "From",
       to: "To",
       directions: { left: "The left", right: "The right", up: "The top", down: "The bottom" },

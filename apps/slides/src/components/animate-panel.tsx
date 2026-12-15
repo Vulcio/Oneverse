@@ -243,6 +243,16 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }:
           <Segments options={(["slow", "medium", "fast"] as const).map((id) => ({ id, label: t(`slidesApp.animate.speeds.${id}`) }))} value={speedOf(transition.duration, 1)} label={t("slidesApp.animate.speed")} disabled={!editable} onChange={(speed) => set({ duration: SPEEDS[speed][1] })} testId="transition-speed" />
         )
       ) : null}
+      {/* Moving on by itself (PowerPoint's "After"), counted from the slide's last click. */}
+      <Segments
+        options={(["click", "after"] as const).map((id) => ({ id, label: t(`slidesApp.animate.advance.${id}`) }))}
+        value={typeof slide.seconds === "number" ? "after" : "click"}
+        label={t("slidesApp.animate.advance.title")}
+        disabled={!editable}
+        onChange={(mode) => onChange((current) => ({ ...current, seconds: mode === "click" ? null : (current.seconds ?? 5) }))}
+        testId="advance-mode"
+      />
+      {typeof slide.seconds === "number" ? <Seconds label={t("slidesApp.animate.advance.seconds")} value={slide.seconds} max={3600} disabled={!editable} onChange={(seconds) => onChange((current) => ({ ...current, seconds }), `advance-${slide.id}`)} testId="advance-seconds" /> : null}
     </Section>
   );
 }

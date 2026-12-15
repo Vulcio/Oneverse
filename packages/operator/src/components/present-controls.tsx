@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
+import { useDeckAdvance } from "../lib/deck-advance";
 
 /** After a step back past a song's first slide: the previous song opens on its last. */
 let openOnLastSlide = false;
@@ -123,6 +124,10 @@ export function PresentControls({
     }
   }
   useSlideKeys(!!presenting && !locked, go);
+  // A deck's slide that moves on by itself (PowerPoint's "After"): to its next slide, never into the next item.
+  useDeckAdvance(current, !!deck && !!presenting && presenting.itemId === itemId && !presenting.black && !locked, () => {
+    if (presenting && slide < slides.length - 1) show({ ...presenting, itemId, slide: slide + 1, line: undefined });
+  });
 
   if (!presenting) return null;
 

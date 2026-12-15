@@ -4325,6 +4325,7 @@ const fr: typeof en = {
         effects: { none: "Aucune", fade: "Fondu", push: "Poussée", wipe: "Balayage", cover: "Recouvrir", uncover: "Découvrir", zoom: "Zoom", dissolve: "Dissolution", morph: "Morphose" },
         morphHint: "Ce qui est sur cette diapositive et la précédente se déplace, tourne et change de taille jusqu'à sa place ; le reste apparaît en fondu. Les mêmes mots, image ou forme vont ensemble ; pour en associer d'autres, copiez la diapositive et modifiez la copie.",
       },
+      advance: { title: "Diapositive suivante", click: "Au clic", after: "Après un délai", seconds: "Après (secondes, depuis le dernier clic)" },
       from: "Depuis",
       to: "Vers",
       directions: { left: "La gauche", right: "La droite", up: "Le haut", down: "Le bas" },

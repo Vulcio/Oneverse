@@ -106,6 +106,14 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     return () => window.removeEventListener("keydown", keys, true);
   }, [go, index, last, close]);
 
+  // A slide that moves on by itself (its `seconds`, PowerPoint's "After"), from its last step; not while blacked out.
+  const advance = black ? undefined : at?.deck?.advance;
+  useEffect(() => {
+    if (advance === undefined || index >= last) return;
+    const timer = setTimeout(() => go(index + 1), Math.max(0, advance) * 1000);
+    return () => clearTimeout(timer);
+  }, [advance, index, last, go]);
+
   const moved = () => {
     setControls(true);
     if (hide.current) clearTimeout(hide.current);

@@ -26,6 +26,14 @@ describe("decks", () => {
     expect(slides[0]).toMatchObject({ passId: shown.id, lines: ["Coffee after"], deck: { slideId: shown.id } });
   });
 
+  it("moves a slide on by itself after its seconds, from its last step (PowerPoint's After)", () => {
+    const timed = newDeckSlide({ seconds: 3, elements: [{ id: "el_a", kind: "text", x: 0, y: 0, w: 10, h: 10, paragraphs: [{ runs: [{ text: "Hi" }] }], size: 48, color: "#ffffff", valign: "top" }], animations: [{ id: "anm_a", target: "el_a", kind: "entrance", effect: "fade", start: "click", delay: 0, duration: 0.5 }] });
+    const clicked = newDeckSlide({});
+    const slides = setItemSlides({ deck: { slides: [timed, clicked] } });
+    expect(slides.map((slide) => slide.deck?.advance)).toEqual([undefined, 3, undefined]);
+    expect(setItemSlides({ deck: { slides: [newDeckSlide({ seconds: 0 })] } })[0]?.deck?.advance).toBe(0);
+  });
+
   it("refuses a paragraph past its runs limit", () => {
     const deck = emptyDeckDocument();
     const runs = Array.from({ length: 201 }, () => ({ text: "a" }));

@@ -62,6 +62,24 @@ describe("a PowerPoint slide's transition (issue #652)", () => {
   });
 });
 
+describe("a PowerPoint slide's timing and hiding", () => {
+  it("reads After as the seconds it stays, wherever PowerPoint wrote it", () => {
+    expect(motionOf(slideXml('<p:transition advTm="3000"/>')).advance).toBe(3);
+    expect(motionOf(slideXml('<mc:AlternateContent><mc:Choice Requires="p14"><p:transition spd="slow" p14:dur="1500" advTm="2500"><p:dissolve/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow" advTm="2500"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>')).advance).toBe(2.5);
+    expect(motionOf(slideXml('<p:transition advTm="0"/>')).advance).toBe(0);
+    expect(motionOf(slideXml('<p:transition spd="slow"><p:fade/></p:transition>')).advance).toBeNull();
+  });
+
+  it("keeps a hidden slide hidden, and the time on the slide", () => {
+    const hidden = motionOf(slideXml("").replace("<p:sld ", '<p:sld show="0" '));
+    expect(hidden.hidden).toBe(true);
+    expect(motionOf(slideXml("")).hidden).toBe(false);
+    const slide = newDeckSlide();
+    const { slide: made } = withMotion(slide, { ...hidden, advance: 4 }, new Map(), { width: 1920, height: 1080 });
+    expect(made).toMatchObject({ hidden: true, seconds: 4 });
+  });
+});
+
 describe("a PowerPoint slide's animations (issue #652)", () => {
   const effects = (list: Effect[], extra?: string) => motionOf(slideXml(timing(list, extra)));
 

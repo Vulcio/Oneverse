@@ -1,7 +1,8 @@
 // Playing a deck full screen from Oneverse Slides' editor (issue #679): from the chosen slide, hidden
 // ones skipped; arrows, keys, a click and the controls move on and back; B blacks the screen; the
 // presenter's view is the Presenter screen template (issue #682) - the slide, the next one, its notes,
-// the clock, how far through; Escape stops, back on the slide it stopped at; no page errors.
+// the clock, how far through; Escape stops, back on the slide it stopped at; a slide set to move on after a
+// time does (PowerPoint's "After"); no page errors.
 import { chromium } from "playwright";
 import { ONEVERSE, SLIDES, api, call, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -113,6 +114,24 @@ try {
     await page.getByTestId("deck-play").click();
     await at("sld_first");
     await page.getByTestId("deck-player-close").click();
+    await page.getByTestId("deck-player").waitFor({ state: "detached" });
+  });
+
+  await step("a slide set in Animate to move on after a time moves on by itself as it plays", async () => {
+    await page.locator('[data-testid="slide-list-item"][data-slide-id="sld_first"]').click();
+    await page.getByTestId("panel-tab-animate").click();
+    await page.getByTestId("advance-mode-after").click();
+    await page.getByTestId("advance-seconds").fill("1");
+    for (let tries = 0; ; tries++) {
+      const now = await api(maker, "GET", `/decks/${deck.id}`);
+      if (now.document.slides[0].seconds === 1) break;
+      if (tries > 40) throw new Error(`not saved: ${now.document.slides[0].seconds}`);
+      await page.waitForTimeout(250);
+    }
+    await page.getByTestId("deck-play").click();
+    await at("sld_first");
+    await at("sld_second");
+    await page.keyboard.press("Escape");
     await page.getByTestId("deck-player").waitFor({ state: "detached" });
   });
 

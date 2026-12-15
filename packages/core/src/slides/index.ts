@@ -320,8 +320,8 @@ export const DeckSlideSchema = z.strictObject({
   notes: z.string().max(DECK_LIMITS.notes).default(""),
   /** Words that are on the slide but not as text (a PDF page's, a picture's): searched and used for its name, never drawn. */
   words: z.string().max(DECK_LIMITS.text).default(""),
-  /** How long it stays when the deck plays by itself (a lobby loop, #651); null: until the next click. */
-  seconds: z.number().min(1).max(3600).nullable().default(null),
+  /** How long it stays before moving on by itself, from its last click (PowerPoint's "After"; a lobby loop, #651); null: until the next click. */
+  seconds: z.number().min(0).max(3600).nullable().default(null),
   /** The deck's section it's in (issue #690), by its id; left out, or one the deck no longer has, none. */
   section: id(ID_PREFIXES.deckSection).optional(),
   /** The page template it was made from (issue #680), so it's laid out again when the deck changes size. */
@@ -478,9 +478,11 @@ export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: 
       });
     }
     // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
+    // Its last step moves on by itself after the slide's `seconds`, when it has some.
     const steps = deckSlideSteps(slide);
-    if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id } }];
-    return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step } }));
+    const advance = typeof slide.seconds === "number" ? { advance: slide.seconds } : {};
+    if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
+    return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
   });
 }
 

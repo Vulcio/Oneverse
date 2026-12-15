@@ -22,7 +22,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "elements": [ /* text, picture, video, youtube, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
-      "seconds": null,                 // how long it stays when the deck plays by itself (later, #651)
+      "seconds": null,                 // seconds it stays after its last click before moving on by itself (PowerPoint's "After"); null: on a click
       "section": "dsec_…",             // the section it's in (issue #690), left out when none
       "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise
       "transition": { "effect": "push", "direction": "right", "duration": 0.7 },   // how it comes in (issue #652); left out, the template's

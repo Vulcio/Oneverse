@@ -25,6 +25,7 @@ import { Kbd } from "@oneverse/ui/components/kbd";
 import { ScreensView } from "./operator-screens";
 import { changeOperatorDisplay, useOperatorDisplay } from "../lib/display-options";
 import { DisplayMenu, SlidesTab } from "./operator-slides";
+import { useDeckAdvance } from "../lib/deck-advance";
 
 /** The console's width from which the running order gets its own column beside the slides (px). */
 const TWO_COLUMNS = 860;
@@ -328,6 +329,15 @@ function useOperatorKeys({ items, itemId, onLook, onLayers, enabled }: { items: 
   // What these keys last sent, until the server's answer comes back: a key pressed again before it toggles from
   // there, not from a state the screens have already left (B twice quickly: black, then back).
   const sent = useRef<{ presenting?: SyncPresenting | null; layers?: { hidden: ScreenSwitchableLayer[]; title: boolean } }>({});
+  // A deck's slide that moves on by itself (PowerPoint's "After"): to its next slide, never into the next item.
+  const shownNow = sync.session?.presenting ?? null;
+  const shownItem = shownNow ? items.find((item) => item.itemId === shownNow.itemId) : undefined;
+  useDeckAdvance(shownNow && shownItem ? shownItem.slides[shownNow.slide] : undefined, enabled && canPresent && !!shownNow && !shownNow.black, () => {
+    if (!shownNow || !shownItem || shownNow.slide >= shownItem.slides.length - 1) return;
+    const next = { ...shownNow, slide: shownNow.slide + 1, line: undefined, slideKey: shownItem.key };
+    sent.current.presenting = next;
+    presentScreens(next);
+  });
   useEffect(() => {
     sent.current.presenting = undefined;
   }, [sync.session?.presenting]);
