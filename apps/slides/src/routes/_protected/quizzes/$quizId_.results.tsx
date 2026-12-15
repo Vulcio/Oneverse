@@ -74,6 +74,16 @@ function QuizResults() {
       toast.error(message(err));
     }
   };
+  // A word kept off the screens and phones, or shown again (issue #713), then the words as the server counts them.
+  const hide = async (questionId: string, word: string, hidden: boolean) => {
+    if (!results) return;
+    try {
+      await apiClient.hideQuizWord(results.run.id, { questionId, word, hidden });
+      setResults(await apiClient.getQuizRunResults(results.run.id));
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
   const remove = async () => {
     if (!results) return;
     setDeleting(true);
@@ -132,7 +142,7 @@ function QuizResults() {
                 </Link>
               ))}
             </nav>
-            <div className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{results ? <RunResults results={results} when={when} onDownload={() => void download()} onDelete={() => void remove()} deleting={deleting} /> : runId ? <Spinner label={t("common.loading")} /> : null}</div>
+            <div className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{results ? <RunResults results={results} when={when} onDownload={() => void download()} onDelete={() => void remove()} deleting={deleting} onHide={(questionId, word, hidden) => void hide(questionId, word, hidden)} /> : runId ? <Spinner label={t("common.loading")} /> : null}</div>
           </div>
         )}
       </main>
@@ -140,7 +150,7 @@ function QuizResults() {
   );
 }
 
-function RunResults({ results, when, onDownload, onDelete, deleting }: { results: QuizRunResults; when: (iso: string) => string; onDownload: () => void; onDelete: () => void; deleting: boolean }) {
+function RunResults({ results, when, onDownload, onDelete, deleting, onHide }: { results: QuizRunResults; when: (iso: string) => string; onDownload: () => void; onDelete: () => void; deleting: boolean; onHide: (questionId: string, word: string, hidden: boolean) => void }) {
   const { t } = useTranslation();
   const { run } = results;
   return (
@@ -165,6 +175,8 @@ function RunResults({ results, when, onDownload, onDelete, deleting }: { results
         )}
       </div>
 
+      {/* A quiz with no points (polls, clouds, ratings, issue #713) has no one to rank. */}
+      {results.questions.some((question) => question.right !== null) ? (
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{t("slidesApp.quizResults.ranking")}</h3>
         {results.players.length === 0 ? (
@@ -194,6 +206,7 @@ function RunResults({ results, when, onDownload, onDelete, deleting }: { results
           </table>
         )}
       </section>
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-medium">{t("slidesApp.quizResults.questions")}</h3>
@@ -238,12 +251,21 @@ function RunResults({ results, when, onDownload, onDelete, deleting }: { results
             {question.kind === "order" ? <p className="text-xs text-muted-foreground">{t("slidesApp.quizResults.orderHint")}</p> : null}
             {question.words.length ? (
               <ul className="flex flex-wrap gap-1.5" data-testid="quiz-results-words">
-                {question.words.map((word, index) => (
-                  <li key={index} className="rounded-full bg-muted px-2.5 py-0.5 text-sm">
-                    {word}
+                {question.words.map((one) => (
+                  <li key={one.word} className={cn("flex items-center gap-1 rounded-full bg-muted py-0.5 pr-0.5 pl-2.5 text-sm", one.hidden && "text-muted-foreground")} data-testid="quiz-results-word" data-word={one.word} data-count={one.count} data-hidden={one.hidden || undefined}>
+                    <span className={cn(one.hidden && "line-through")}>{one.word}</span>
+                    {one.count > 1 ? <span className="text-xs text-muted-foreground tabular-nums">×{one.count}</span> : null}
+                    <Button variant="ghost" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => onHide(question.id, one.word, !one.hidden)} data-testid={one.hidden ? "quiz-results-word-show" : "quiz-results-word-hide"}>
+                      {t(one.hidden ? "slidesApp.quizResults.showAgain" : "slidesApp.quizResults.hide")}
+                    </Button>
                   </li>
                 ))}
               </ul>
+            ) : null}
+            {question.kind === "rating" && question.values.length ? (
+              <p className="text-sm" data-testid="quiz-results-average">
+                {t("slidesApp.quizResults.average", { value: (question.values.reduce((sum, one) => sum + one, 0) / question.values.length).toLocaleString(undefined, { maximumFractionDigits: 1 }) })}
+              </p>
             ) : null}
             {question.values.length ? <p className="text-sm text-muted-foreground">{t("slidesApp.quizResults.values", { values: question.values.map((value) => value.toLocaleString()).join(", ") })}</p> : null}
           </article>

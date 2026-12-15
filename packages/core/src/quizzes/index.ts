@@ -26,9 +26,11 @@ export const QUIZ_LIMITS = {
  * What a question asks for: one choice, several, true or false, or words;
  * the choices put in order (a Puzzle), a number on a scale (a Slider) or a
  * spot on a picture (a Pin answer, issue #702). A `slide` asks nothing: it
- * tells the quiz's story between its questions (issue #704).
+ * tells the quiz's story between its questions (issue #704). A word cloud
+ * gathers a few words from each phone, a rating a number on a scale (issue
+ * #713); neither is scored.
  */
-export const QUIZ_QUESTION_KINDS = ["single", "multiple", "truefalse", "text", "order", "slider", "pin", "slide"] as const;
+export const QUIZ_QUESTION_KINDS = ["single", "multiple", "truefalse", "text", "order", "slider", "pin", "slide", "cloud", "rating"] as const;
 export type QuizQuestionKind = (typeof QUIZ_QUESTION_KINDS)[number];
 
 /** The kinds answered by choosing among the choices (the others have none, or order them). */
@@ -81,6 +83,16 @@ export const QuizSliderSchema = z
   .refine((slider) => slider.answer >= slider.min && slider.answer <= slider.max, { message: "slider answer must be on its scale" });
 export type QuizSlider = z.infer<typeof QuizSliderSchema>;
 
+/** A rating's scale (issue #713): 1 to 5 or 1 to 10, with words at its ends if wanted. */
+export const QUIZ_RATING_MAX = [5, 10] as const;
+export const QuizRatingSchema = z.strictObject({
+  max: z.union([z.literal(5), z.literal(10)]).default(5),
+  low: z.string().trim().max(40).optional(),
+  high: z.string().trim().max(40).optional(),
+});
+export type QuizRating = z.infer<typeof QuizRatingSchema>;
+
+
 /** A Pin answer's right place on its picture (issue #702): a box, in fractions of the picture (0 to 1). */
 export const QuizZoneSchema = z.strictObject({
   x: z.number().min(0).max(1),
@@ -110,6 +122,8 @@ export const QuizQuestionSchema = z.strictObject({
   slider: QuizSliderSchema.optional(),
   /** A Pin answer's right places on its picture (issue #702). */
   zones: z.array(QuizZoneSchema).max(QUIZ_LIMITS.zones).optional(),
+  /** A rating's scale (issue #713). */
+  rating: QuizRatingSchema.optional(),
 });
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 
@@ -157,7 +171,8 @@ export function quizDocumentProblem(document: Pick<QuizDocument, "questions">): 
       ids.add(one);
     }
     if (question.kind === "text" && question.choices.length) return `${at} asks for words, so it has no choices`;
-    if ((question.kind === "slider" || question.kind === "pin" || question.kind === "slide") && question.choices.length) return `${at} has no choices`;
+    if ((question.kind === "slider" || question.kind === "pin" || question.kind === "slide" || question.kind === "cloud" || question.kind === "rating") && question.choices.length) return `${at} has no choices`;
+    if (question.kind === "rating" && !question.rating) return `${at} is a rating, so it needs its scale`;
     if (question.kind === "order" && question.choices.length < 2) return `${at} needs at least 2 tiles`;
     if (question.kind === "order" && question.choices.some((choice) => choice.correct)) return `${at} is a puzzle: its tiles' order is the answer`;
     if (question.kind === "slider" && !question.slider) return `${at} is a slider, so it needs its scale`;
@@ -178,6 +193,8 @@ export function newQuizQuestion(kind: QuizQuestionKind, words: { true: string; f
   const base = { id: generateId(ID_PREFIXES.quizQuestion), kind, prompt: "", choices: [] as QuizChoice[], seconds: 20, points: "standard" as const };
   if (kind === "slide") return { id: base.id, kind, prompt: "", choices: [], points: "none" };
   if (kind === "text") return { ...base, points: "none" };
+  if (kind === "cloud") return { ...base, seconds: 30, points: "none" };
+  if (kind === "rating") return { ...base, points: "none", rating: { max: 5 } };
   if (kind === "slider") return { ...base, seconds: 30, slider: { min: 0, max: 100, step: 1, answer: 50, margin: 0 } };
   if (kind === "pin") return { ...base, seconds: 30, zones: [{ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }] };
   if (kind === "truefalse") return { ...base, choices: [{ ...choice(words.true), correct: true as const }, choice(words.false)] };
@@ -214,9 +231,11 @@ export function changeQuizQuestionKind(question: QuizQuestion, kind: QuizQuestio
   delete rest.slider;
   delete rest.zones;
   delete rest.text;
+  delete rest.rating;
   const changed: QuizQuestion = { ...rest, kind, choices, seconds: question.seconds ?? fresh.seconds, points: fresh.points === "none" ? "none" : question.points === "none" ? "standard" : question.points };
   if (fresh.slider) changed.slider = fresh.slider;
   if (fresh.zones) changed.zones = fresh.zones;
+  if (fresh.rating) changed.rating = fresh.rating;
   if (kind === "slide") {
     delete changed.seconds;
     if (question.text) changed.text = question.text;
@@ -317,7 +336,7 @@ export function quizSampleCounts(question: Pick<QuizQuestion, "id" | "choices">)
  * yet (issue #702), around the right answer, the same every time; and how
  * many of the samples got it right.
  */
-export function quizSampleAnswers(question: Pick<QuizQuestion, "id" | "kind" | "choices" | "slider" | "zones">): { values: number[]; pins: { x: number; y: number }[]; right: number } {
+export function quizSampleAnswers(question: Pick<QuizQuestion, "id" | "kind" | "choices" | "slider" | "zones" | "rating">): { values: number[]; pins: { x: number; y: number }[]; right: number } {
   let seed = 0;
   for (const char of question.id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
   const random = () => {
@@ -330,12 +349,56 @@ export function quizSampleAnswers(question: Pick<QuizQuestion, "id" | "kind" | "
     const values = Array.from({ length: 24 }, () => Math.min(max, Math.max(min, Math.round((answer + near() * (max - min) * 0.6) / step) * step)));
     return { values, pins: [], right: values.filter((value) => Math.abs(value - answer) <= question.slider!.margin).length };
   }
+  if (question.kind === "rating") {
+    const max = question.rating?.max ?? 5;
+    const values = Array.from({ length: 24 }, () => Math.min(max, Math.max(1, Math.round(max * 0.7 + near() * max))));
+    return { values, pins: [], right: 0 };
+  }
   if (question.kind === "pin") {
     const zone = question.zones?.[0] ?? { x: 0.4, y: 0.4, w: 0.2, h: 0.2 };
     const pins = Array.from({ length: 24 }, () => ({ x: Math.min(1, Math.max(0, zone.x + zone.w / 2 + near() * 0.5)), y: Math.min(1, Math.max(0, zone.y + zone.h / 2 + near() * 0.5)) }));
     return { values: [], pins, right: pins.filter((pin) => (question.zones ?? []).some((one) => pin.x >= one.x && pin.x <= one.x + one.w && pin.y >= one.y && pin.y <= one.y + one.h)).length };
   }
   return { values: [], pins: [], right: 8 + Math.floor(random() * 9) };
+}
+
+/** Words for a word cloud where there are none yet (the editor, Play without a run, issue #713). */
+const SAMPLE_WORDS = ["Joy", "Peace", "Hope", "Grace", "Love", "Family", "Friends", "Music", "Rest", "Light", "Thanks", "Courage"] as const;
+
+/** A word cloud to show where there are none yet (issue #713): the same every time for the same question, most said first. */
+export function quizSampleCloud(seed: string): { word: string; count: number }[] {
+  let state = 0;
+  for (const char of seed) state = (state * 31 + char.charCodeAt(0)) >>> 0;
+  return SAMPLE_WORDS.map((word) => {
+    state = (state * 1103515245 + 12345) >>> 0;
+    return { word, count: 1 + ((state >>> 8) % 9) };
+  }).sort((a, b) => b.count - a.count);
+}
+
+/**
+ * A word as a word cloud counts it (issue #713): the same however it's
+ * written - capitals, accents, spaces - so "Joie", "joie " and "JOIE" are one.
+ */
+export function quizWordKey(word: string): string {
+  return word.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Words counted as a cloud (issue #713): one entry a word however it's written, shown as it was written most, most said first. */
+export function quizCloud(words: readonly string[]): { word: string; count: number }[] {
+  const byKey = new Map<string, Map<string, number>>();
+  for (const word of words) {
+    const key = quizWordKey(word);
+    if (!key) continue;
+    const forms = byKey.get(key) ?? new Map<string, number>();
+    forms.set(word.trim(), (forms.get(word.trim()) ?? 0) + 1);
+    byKey.set(key, forms);
+  }
+  return [...byKey.values()]
+    .map((forms) => {
+      const sorted = [...forms.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      return { word: sorted[0]![0], count: sorted.reduce((sum, [, count]) => sum + count, 0) };
+    })
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
 }
 
 /** Names for the standings shown where there are none yet (the editor, Play without a run, issue #711). */

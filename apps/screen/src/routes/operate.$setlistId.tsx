@@ -46,7 +46,7 @@ function OperatePage() {
     () => ({
       ...live.host,
       presets: { load: () => apiClient.getOperatorPresets(setlistId), save: (data) => apiClient.saveOperatorPresets(setlistId, data) },
-      quizRuns: { load: () => apiClient.listSetQuizRuns(setlistId), move: (runId, data) => apiClient.moveQuizRun(runId, data) },
+      quizRuns: { load: () => apiClient.listSetQuizRuns(setlistId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data) },
       listScreens: () => apiClient.listScreens(setlistId),
       screenLooks: () => apiClient.getSetScreenLooks(setlistId),
       borrowing: {

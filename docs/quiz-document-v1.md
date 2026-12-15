@@ -40,6 +40,10 @@ or an organisation's) and kept in its history (`QuizRevision`, the last 100 save
   under it (600 characters at most), an optional `media`; no choices, `points: "none"`. It's one step on the Quiz
   slide (no results), takes no answers, and isn't counted among the questions (`quizAsks()`,
   `quizQuestionNumber()`).
+- Issue #713 adds two kinds, neither scored (`points: "none"`, no choices). `cloud` (a Word cloud): answered with
+  `words`, 1 to 3 entries of at most 30 characters; counted by `quizCloud()`, one entry a word however it's written
+  (`quizWordKey()`: capitals, accents and spaces aside). `rating`: `rating: { "max": 5 | 10, "low"?, "high"? }` (the
+  words at its ends, 40 characters at most), answered with a whole `value` from 1 to `max`.
 - `seconds` (5 to 300) is how long it may be answered, left out for no limit; `points` is `none`, `standard` or
   `double`; `anonymous` keeps no names with its answers.
 - A question may show one of the quiz's files (issue #700): `media: { "file": "<QuizFile id>", "kind": "picture" |
@@ -101,3 +105,13 @@ A quiz's runs are listed with `GET /quizzes/:id/runs` (every run for its editors
 read with `GET /quiz-runs/:id/results` and as a spreadsheet with `GET /quiz-runs/:id/results.csv` (a row a player; an
 anonymous question's answers left blank; a cell starting `=`, `+`, `-` or `@` kept as text), and deleted, once over,
 with `DELETE /quiz-runs/:id` (409 `QUIZ_RUN_OPEN` before).
+
+## Words checked first
+
+Answers in words (`text` and `cloud`, issue #713) are checked when they're sent against `obscenity` (English) and
+`french-badwords-list` (French), both MIT, in `apps/api/src/quizzes/word-filter.ts`. A word caught is kept, its key
+in the answer's `hiddenWords`, and never sent to screens or phones (a run view's `words` and `cloud`). Whoever runs
+the quiz gets every word in the view's `review` (`{ word, count, hidden }`), and `POST /quiz-runs/:id/words`
+(`{ questionId, word, hidden }`) hides a word in every answer that has it, or shows it again, a caught one too; a word
+hidden by hand is hidden in answers sent after. The results list the same words, and the CSV marks hidden ones
+"(hidden)".

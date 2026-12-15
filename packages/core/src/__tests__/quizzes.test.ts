@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { quizRunTarget, changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerCheck, quizAnswerIsCorrect, quizAnswerPoints, quizAsks, quizQuestionNumber, quizSampleAnswers, quizShuffled, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
+import { quizRunTarget, changeQuizQuestionKind, deckQuizIds, deckQuizSlide, deckSlides, emptyDeckDocument, emptyQuizDocument, newDeckSlide, newQuizQuestion, normalizeQuizRunCode, quizAnswerCheck, quizAnswerIsCorrect, quizAnswerPoints, quizAsks, quizCloud, quizWordKey, quizSampleCloud, quizQuestionNumber, quizSampleAnswers, quizShuffled, quizDocumentProblem, quizFileIds, quizIsScored, quizQuestionForPhones, quizWithoutMissingFiles, quizSampleCounts, quizStep, quizStepOf, quizSteps, readDeckDocument, readQuizDocument, type QuizDocument } from "../index.js";
 
 // Quizzes and polls (issue #649): their own document, shown in decks by Quiz slides.
 const question = (prompt: string, kind: "single" | "multiple" | "truefalse" | "text" = "single") => ({ ...newQuizQuestion(kind), prompt });
@@ -253,5 +253,35 @@ describe("leaderboard and podium (issue #711)", () => {
     expect(steps(quiz([poll("a")], "after", { leaderboard: true, podium: true }))).toEqual(["0:join", "0:asking", "0:results"]);
     expect(emptyQuizDocument().settings).toMatchObject({ leaderboard: true, podium: true });
     expect(readQuizDocument({ $schema: "quiz-document/v1", revision: 0, questions: [] }).settings).toMatchObject({ leaderboard: true, podium: true });
+  });
+});
+
+describe("word cloud and rating (issue #713)", () => {
+  it("counts a word once however it's written, shown as most wrote it", () => {
+    expect(quizWordKey("  Joie  de Vivre ")).toBe("joie de vivre");
+    expect(quizWordKey("Été")).toBe(quizWordKey("ete"));
+    expect(quizCloud(["Joie", "joie", "Joie ", "Joie", "Paix", "été", "Ete", "été"])).toEqual([
+      { word: "Joie", count: 4 },
+      { word: "été", count: 3 },
+      { word: "Paix", count: 1 },
+    ]);
+  });
+
+  it("makes new ones unscored, with no choices, a rating with its scale", () => {
+    const cloud = newQuizQuestion("cloud");
+    const rating = newQuizQuestion("rating");
+    expect(cloud.points).toBe("none");
+    expect(cloud.choices).toEqual([]);
+    expect(rating.rating).toEqual({ max: 5 });
+    expect(quizDocumentProblem({ ...emptyQuizDocument(), questions: [cloud, rating] })).toBeNull();
+    expect(quizDocumentProblem({ ...emptyQuizDocument(), questions: [{ ...rating, rating: undefined }] })).toMatch(/scale/);
+    expect(quizAnswerCheck(cloud, { choiceIds: [] }).correct).toBeNull();
+  });
+
+  it("samples a cloud and ratings on the scale", () => {
+    expect(quizSampleCloud("q").length).toBeGreaterThan(3);
+    const values = quizSampleAnswers({ ...newQuizQuestion("rating"), rating: { max: 10 } }).values;
+    expect(values.length).toBeGreaterThan(0);
+    expect(values.every((one) => Number.isInteger(one) && one >= 1 && one <= 10)).toBe(true);
   });
 });

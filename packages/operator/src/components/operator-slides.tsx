@@ -87,7 +87,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   return (
     <div className="@container flex flex-col gap-3" data-testid="operator-slides" data-grouped={display.grouped ? "" : undefined} data-section-colors={display.sectionColor} data-tiles={display.tiles}>
       {itemRuns.map((run) => (
-        <QuizRunBar key={run.id} run={run} canEnd={canOperate && !!quizHost} onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())} />
+        <QuizRunBar key={run.id} run={run} canEnd={canOperate && !!quizHost} onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())} onHide={quizHost?.hide && run.question ? (word, hidden) => quizHost.hide!(run.id, { questionId: run.question!.id, word, hidden }).catch(() => undefined) : undefined} />
       ))}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="icon" variant="outline" disabled={!canPresent || here === null || here <= 0} onClick={() => here !== null && send(here - 1)} aria-label={t("screens.previousSlide")}>
@@ -271,7 +271,7 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
 }
 
 /** A quiz played now (issue #709): its code, who's in and who answered the question asked, and End the quiz. */
-function QuizRunBar({ run, canEnd, onEnd }: { run: QuizRunView; canEnd: boolean; onEnd: () => Promise<void> }) {
+function QuizRunBar({ run, canEnd, onEnd, onHide }: { run: QuizRunView; canEnd: boolean; onEnd: () => Promise<void>; onHide?: (word: string, hidden: boolean) => Promise<void> }) {
   const { t } = useTranslation();
   const [ending, setEnding] = useState(false);
   return (
@@ -301,6 +301,20 @@ function QuizRunBar({ run, canEnd, onEnd }: { run: QuizRunView; canEnd: boolean;
             }}
           />
         </div>
+      ) : null}
+      {run.review?.length && onHide ? (
+        // The words given to the question asked (issue #713), to hide one before the screens show it.
+        <ul className="flex w-full flex-wrap gap-1.5" data-testid="operator-quiz-words">
+          {run.review.map((one) => (
+            <li key={one.word} className={cn("flex items-center gap-1 rounded-full border bg-background py-0.5 pr-0.5 pl-2.5 text-xs", one.hidden && "text-muted-foreground")} data-testid="operator-quiz-word" data-word={one.word} data-hidden={one.hidden || undefined}>
+              <span className={cn(one.hidden && "line-through")}>{one.word}</span>
+              {one.count > 1 ? <span className="tabular-nums text-muted-foreground">×{one.count}</span> : null}
+              <Button variant="ghost" size="sm" className="h-6 rounded-full px-2 text-xs" onClick={() => void onHide(one.word, !one.hidden)} data-testid={one.hidden ? "operator-quiz-word-show" : "operator-quiz-word-hide"}>
+                {t(one.hidden ? "screens.operator.quiz.show" : "screens.operator.quiz.hide")}
+              </Button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

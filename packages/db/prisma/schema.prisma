@@ -4965,6 +4965,10 @@ model QuizAnswer {
   value         Float?
   pinX          Float?
   pinY          Float?
+  /// A word cloud's entries (issue #713).
+  words         String[] @default([])
+  /// Its words kept off the screens and phones (issue #713), as quizWordKey has them: caught by a bad-word list or hidden by hand.
+  hiddenWords   String[] @default([])
   correct       Boolean?
   points        Int      @default(0)
   ms            Int

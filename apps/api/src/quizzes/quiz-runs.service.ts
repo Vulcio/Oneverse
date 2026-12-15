@@ -14,6 +14,8 @@ import {
   quizQuestionIsScored,
   quizQuestionForPhones,
   quizRunTarget,
+  quizCloud,
+  quizWordKey,
   readDeckDocument,
   readQuizDocument,
   setItemQuizDocument,
@@ -26,6 +28,7 @@ import {
   type QuizRunJoined,
   type QuizRunPhase,
   type QuizRunResults,
+  type HideQuizWordRequest,
   type QuizRunSummary,
   type QuizRunView,
   type StartQuizRunRequest,
@@ -42,6 +45,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { presentQuizFiles, QUIZ_FILE_SELECT } from "./quiz-files.js";
+import { isBadWords } from "./word-filter.js";
 
 /** Where a run changing is announced (issue #700), to every API instance: SyncServer tells the devices watching it. */
 export const QUIZ_CHANNEL = "oneverse:quiz-runs:changed";
@@ -96,7 +100,7 @@ const PARTICIPANT_SELECT = { id: true, name: true, score: true, runId: true, joi
 type ParticipantRow = Prisma.QuizParticipantGetPayload<{ select: typeof PARTICIPANT_SELECT }>;
 
 /** Who's looking at a run: its presenter, a phone in it, or a set's screens and console following it in Live (issue #709). */
-type Looker = { host: true } | { host: false; participant: ParticipantRow } | { host: false; viewer: true };
+type Looker = { host: true } | { host: false; participant: ParticipantRow } | { host: false; viewer: true; console?: true };
 
 /**
  * A quiz's runs (issue #700): started from Play by someone who can edit the
@@ -204,9 +208,11 @@ export class QuizRunsService {
   }
 
   /** A set's quizzes played from Live and still open (issue #709), as its screens and console see them. */
-  async ofSet(setId: string): Promise<QuizRunView[]> {
+  async ofSet(setId: string, user?: AuthenticatedUser): Promise<QuizRunView[]> {
+    const console = !!user && (await this.runsScreensOf(user, setId));
     const runs = await this.prisma.client.quizRun.findMany({ where: { setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "asc" } });
-    return Promise.all(runs.map(async (one) => this.view(await this.run(one.id), { host: false, viewer: true })));
+    // The console (issue #713) also gets the words given, to hide one by hand; the screens never do.
+    return Promise.all(runs.map(async (one) => this.view(await this.run(one.id), console ? { host: false, viewer: true, console: true } : { host: false, viewer: true })));
   }
 
   /** A set's Live ended (issue #709): its quizzes end with it. */
@@ -288,10 +294,16 @@ export class QuizRunsService {
     if (problem) throw new BadRequestException([problem]);
     const ms = Math.max(0, now - (run.openedAt?.getTime() ?? now));
     const { correct, closeness } = question.kind === "text" ? { correct: null, closeness: 1 } : quizAnswerCheck(question, { choiceIds, value: data.value, pin: data.pin });
+    // Words checked first (issue #713): one on a bad-word list is kept, never shown.
+    const words = question.kind === "cloud" ? (data.words ?? []) : [];
+    const given = question.kind === "text" && data.text ? [data.text] : words;
+    // Kept off too: a word whoever runs it already hid for this question.
+    const handHidden = given.length ? await this.hiddenFor(runId, question.id) : new Set<string>();
+    const hiddenWords = [...new Set(given.filter((word) => isBadWords(word) || handHidden.has(quizWordKey(word))).map(quizWordKey))];
     const points = quizAnswerPoints(question, correct === true, ms, closeness);
     try {
       await this.prisma.client.$transaction([
-        this.prisma.client.quizAnswer.create({ data: { runId, participantId: participant.id, questionId: question.id, choiceIds, text: question.kind === "text" ? (data.text ?? null) : null, value: question.kind === "slider" ? (data.value ?? null) : null, pinX: question.kind === "pin" ? (data.pin?.x ?? null) : null, pinY: question.kind === "pin" ? (data.pin?.y ?? null) : null, correct, points, ms } }),
+        this.prisma.client.quizAnswer.create({ data: { runId, participantId: participant.id, questionId: question.id, choiceIds, text: question.kind === "text" ? (data.text ?? null) : null, words, hiddenWords, value: question.kind === "slider" || question.kind === "rating" ? (data.value ?? null) : null, pinX: question.kind === "pin" ? (data.pin?.x ?? null) : null, pinY: question.kind === "pin" ? (data.pin?.y ?? null) : null, correct, points, ms } }),
         this.prisma.client.quizParticipant.update({ where: { id: participant.id }, data: { score: { increment: points } } }),
       ]);
     } catch (err) {
@@ -317,7 +329,7 @@ export class QuizRunsService {
     const document = readQuizDocument(run.quiz.document);
     const [players, answers] = await Promise.all([
       this.prisma.client.quizParticipant.findMany({ where: { runId }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }] }),
-      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, value: true, correct: true, ms: true } }),
+      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, words: true, hiddenWords: true, value: true, correct: true, ms: true } }),
     ]);
     const [summary] = await this.summaries([run]);
     const asked = document.questions.filter(quizAsks);
@@ -342,8 +354,8 @@ export class QuizRunsService {
           right: scored ? given.filter((answer) => answer.correct === true).length : null,
           // A Puzzle's tile: how many put it in its right place; any other choice: how many chose it.
           choices: question.choices.map((choice, at) => ({ id: choice.id, text: choice.text, correct: question.kind === "order" || !!choice.correct, count: given.filter((answer) => (question.kind === "order" ? answer.choiceIds[at] === choice.id : answer.choiceIds.includes(choice.id))).length })),
-          words: question.kind === "text" ? given.flatMap((answer) => (answer.text ? [answer.text] : [])) : [],
-          values: question.kind === "slider" ? given.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : [],
+          words: question.kind === "text" || question.kind === "cloud" ? wordsReviewed(given) : [],
+          values: question.kind === "slider" || question.kind === "rating" ? given.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : [],
           averageMs: given.length ? Math.round(given.reduce((sum, answer) => sum + answer.ms, 0) / given.length) : null,
         };
       }),
@@ -357,7 +369,7 @@ export class QuizRunsService {
     const asked = document.questions.filter(quizAsks);
     const [players, answers] = await Promise.all([
       this.prisma.client.quizParticipant.findMany({ where: { runId }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }] }),
-      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }),
+      this.prisma.client.quizAnswer.findMany({ where: { runId }, select: { participantId: true, questionId: true, choiceIds: true, text: true, words: true, hiddenWords: true, value: true, pinX: true, pinY: true, correct: true, points: true } }),
     ]);
     const header = ["Place", "Name", "Score", "Right answers", ...asked.flatMap((question, index) => [`${index + 1}. ${question.prompt}`, `${index + 1}. Points`])];
     const rows = players.map((player, index) => {
@@ -370,11 +382,33 @@ export class QuizRunsService {
         ...asked.flatMap((question) => {
           const answer = theirs.find((one) => one.questionId === question.id);
           if (!answer) return ["", ""];
-          return [question.anonymous ? "" : answerText(question, answer), answer.points];
+          // Words kept off the screens (issue #713) are marked as such.
+          const text = question.anonymous ? "" : answerText(question, answer);
+          return [answer.hiddenWords.length && text ? answerTextMarked(question, answer) : text, answer.points];
         }),
       ];
     });
     return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
+
+  /**
+   * A word hidden by hand, or shown again (issue #713): every answer to the
+   * question that has it, however it's written. Shown again, it's shown even
+   * if a bad-word list caught it: whoever runs the quiz has the last word.
+   */
+  async hideWord(user: AuthenticatedUser, runId: string, data: HideQuizWordRequest): Promise<void> {
+    const run = await this.hosted(user, runId);
+    const key = quizWordKey(data.word);
+    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId: data.questionId }, select: { id: true, text: true, words: true, hiddenWords: true } });
+    const having = answers.filter((answer) => [answer.text ?? "", ...answer.words].some((word) => word && quizWordKey(word) === key));
+    await this.prisma.client.$transaction(having.map((answer) => this.prisma.client.quizAnswer.update({ where: { id: answer.id }, data: { hiddenWords: data.hidden ? [...new Set([...answer.hiddenWords, key])] : answer.hiddenWords.filter((one) => one !== key) } })));
+    await this.announce(runId, run.setlistId);
+  }
+
+  /** The words hidden so far from a question's answers (issue #713), as quizWordKey has them. */
+  private async hiddenFor(runId: string, questionId: string): Promise<Set<string>> {
+    const answers = await this.prisma.client.quizAnswer.findMany({ where: { runId, questionId, NOT: { hiddenWords: { isEmpty: true } } }, select: { hiddenWords: true } });
+    return new Set(answers.flatMap((answer) => answer.hiddenWords));
   }
 
   /** A run's results deleted (issue #711), its players and answers with it: once it's over. */
@@ -424,16 +458,21 @@ export class QuizRunsService {
     const shown = phase === "results" || phase === "leaderboard" || phase === "podium" || phase === "ended";
     const [participants, answers, mine, best, ahead] = await Promise.all([
       this.prisma.client.quizParticipant.count({ where: { runId: run.id } }),
-      question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
-      player && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: player.id, questionId: question.id } }, select: { choiceIds: true, text: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
+      question ? this.prisma.client.quizAnswer.findMany({ where: { runId: run.id, questionId: question.id }, select: { choiceIds: true, text: true, words: true, hiddenWords: true, value: true, pinX: true, pinY: true, correct: true } }) : Promise.resolve([]),
+      player && question ? this.prisma.client.quizAnswer.findUnique({ where: { participantId_questionId: { participantId: player.id, questionId: question.id } }, select: { choiceIds: true, text: true, words: true, value: true, pinX: true, pinY: true, correct: true, points: true } }) : Promise.resolve(null),
       shown || (follows && phase !== "asking") ? this.prisma.client.quizParticipant.findMany({ where: { runId: run.id }, select: { id: true, name: true, score: true }, orderBy: [{ score: "desc" }, { joinedAt: "asc" }], take: STANDINGS }) : Promise.resolve(null),
       // A phone's place among everyone (issue #711): those ahead, ties going to who joined first, as the standings have it.
       player && shown ? this.prisma.client.quizParticipant.count({ where: { runId: run.id, OR: [{ score: { gt: player.score } }, { score: player.score, joinedAt: { lt: player.joinedAt } }] } }) : Promise.resolve(null),
     ]);
     const sees = follows || shown;
     const counts = question && sees && question.kind !== "order" ? question.choices.map((choice) => answers.filter((answer) => answer.choiceIds.includes(choice.id)).length) : null;
-    const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : [])) : null;
-    const values = question?.kind === "slider" && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
+    // Words (issue #713): never the hidden ones; a word cloud's come to the screens as they're given.
+    const visible = (answer: { hiddenWords: string[] }) => (word: string) => !answer.hiddenWords.includes(quizWordKey(word));
+    const words = question?.kind === "text" && sees ? answers.flatMap((answer) => (answer.text ? [answer.text] : []).filter(visible(answer))) : null;
+    const cloud = question?.kind === "cloud" && sees ? quizCloud(answers.flatMap((answer) => answer.words.filter(visible(answer)))) : null;
+    const reviews = looker.host || ("viewer" in looker && looker.console);
+    const review = reviews && (question?.kind === "text" || question?.kind === "cloud") ? wordsReviewed(answers) : null;
+    const values = (question?.kind === "slider" || question?.kind === "rating") && sees ? answers.flatMap((answer) => (answer.value !== null ? [answer.value] : [])) : null;
     const pins = question?.kind === "pin" && sees ? answers.flatMap((answer) => (answer.pinX !== null && answer.pinY !== null ? [{ x: answer.pinX, y: answer.pinY }] : [])) : null;
     const right = question && sees && quizQuestionIsScored(question) ? answers.filter((answer) => answer.correct).length : null;
     return {
@@ -455,6 +494,8 @@ export class QuizRunsService {
       answered: answers.length,
       counts,
       words,
+      cloud,
+      review,
       values,
       pins,
       right,
@@ -468,7 +509,7 @@ export class QuizRunsService {
             // A question's points count once its results are shown: until then, not even its own phone knows.
             score: shown || !mine ? player.score : player.score - mine.points,
             place: ahead === null ? null : ahead + 1,
-            answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, value: mine.value, pin: mine.pinX !== null && mine.pinY !== null ? { x: mine.pinX, y: mine.pinY } : null, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
+            answer: mine ? { choiceIds: mine.choiceIds, text: mine.text, words: mine.words, value: mine.value, pin: mine.pinX !== null && mine.pinY !== null ? { x: mine.pinX, y: mine.pinY } : null, correct: shown ? mine.correct : null, points: shown ? mine.points : 0 } : null,
           },
       standings: best ? best.map((one) => ({ name: one.name, score: one.score, ...(player && one.id === player.id ? { you: true as const } : {}) })) : null,
     };
@@ -556,8 +597,13 @@ function joinUrl(code: string): string {
 }
 
 /** What's wrong with an answer to a question, worded as a request's message; null when it's a fine one. */
-function answerProblem(question: QuizQuestion, choiceIds: string[], data: Pick<QuizAnswerRequest, "text" | "value" | "pin">): string | null {
+function answerProblem(question: QuizQuestion, choiceIds: string[], data: Pick<QuizAnswerRequest, "text" | "value" | "pin" | "words">): string | null {
   if (question.kind === "text") return data.text ? null : "text is required";
+  if (question.kind === "cloud") return data.words?.length ? null : "words must hold at least one word";
+  if (question.kind === "rating") {
+    const max = question.rating?.max ?? 5;
+    return typeof data.value === "number" && Number.isInteger(data.value) && data.value >= 1 && data.value <= max ? null : `value must be a whole number from 1 to ${max}`;
+  }
   if (question.kind === "slider") {
     const slider = question.slider!;
     if (typeof data.value !== "number") return "value is required";
@@ -571,8 +617,10 @@ function answerProblem(question: QuizQuestion, choiceIds: string[], data: Pick<Q
 }
 
 /** An answer as a spreadsheet cell (issue #711): the choices' words, a Puzzle's order, a number, a spot, words. */
-function answerText(question: QuizQuestion, answer: { choiceIds: string[]; text: string | null; value: number | null; pinX: number | null; pinY: number | null }): string {
+function answerText(question: QuizQuestion, answer: { choiceIds: string[]; text: string | null; words: string[]; value: number | null; pinX: number | null; pinY: number | null }): string {
   if (question.kind === "text") return answer.text ?? "";
+  if (question.kind === "cloud") return answer.words.join("; ");
+  if (question.kind === "rating") return answer.value === null ? "" : String(answer.value);
   if (question.kind === "slider") return answer.value === null ? "" : `${answer.value}${question.slider?.unit ? ` ${question.slider.unit}` : ""}`;
   if (question.kind === "pin") return answer.pinX === null || answer.pinY === null ? "" : `${Math.round(answer.pinX * 100)}%, ${Math.round(answer.pinY * 100)}%`;
   const words = answer.choiceIds.map((id) => question.choices.find((choice) => choice.id === id)?.text ?? "");
@@ -584,4 +632,21 @@ function csvCell(value: string | number): string {
   const text = String(value);
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n\r;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/**
+ * The words given to a question (issue #713), counted however they're
+ * written, for whoever runs it: hidden when caught by a bad-word list or
+ * hidden by hand.
+ */
+function wordsReviewed(answers: { text: string | null; words: string[]; hiddenWords: string[] }[]): { word: string; count: number; hidden: boolean }[] {
+  const hidden = new Set(answers.flatMap((answer) => answer.hiddenWords));
+  return quizCloud(answers.flatMap((answer) => [...(answer.text ? [answer.text] : []), ...answer.words])).map((one) => ({ ...one, hidden: hidden.has(quizWordKey(one.word)) }));
+}
+
+/** An answer's words for the spreadsheet (issue #713), each one kept off the screens marked "(hidden)". */
+function answerTextMarked(question: QuizQuestion, answer: { text: string | null; words: string[]; hiddenWords: string[] }): string {
+  const mark = (word: string) => (answer.hiddenWords.includes(quizWordKey(word)) ? `(hidden) ${word}` : word);
+  if (question.kind === "cloud") return answer.words.map(mark).join("; ");
+  return answer.text ? mark(answer.text) : "";
 }

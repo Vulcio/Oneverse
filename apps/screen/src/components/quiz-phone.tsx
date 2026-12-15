@@ -1,4 +1,4 @@
-import { ApiError, normalizeQuizRunCode, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_RUN_LIMITS, quizQuestionIsScored, SYNC_PATH, type QuizAnswerRequest, type QuizRunView } from "@oneverse/core";
+import { ApiError, normalizeQuizRunCode, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_CLOUD_LIMITS, QUIZ_RUN_LIMITS, quizQuestionIsScored, SYNC_PATH, type QuizAnswerRequest, type QuizRunView } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
@@ -273,6 +273,8 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
   const [order, setOrder] = useState<string[]>(() => question.choices.map((choice) => choice.id));
   const [value, setValue] = useState<number>(() => sliderStart(question.slider));
   const [pin, setPin] = useState<{ x: number; y: number } | null>(null);
+  // A Word cloud's entries (issue #713).
+  const [entries, setEntries] = useState<string[]>(() => Array.from({ length: QUIZ_CLOUD_LIMITS.entries }, () => ""));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -281,6 +283,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
     setOrder(question.choices.map((choice) => choice.id));
     setValue(sliderStart(question.slider));
     setPin(null);
+    setEntries(Array.from({ length: QUIZ_CLOUD_LIMITS.entries }, () => ""));
     setError(null);
     // A question's id names it: its choices and scale come with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -288,7 +291,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
   const answer = run.you?.answer;
   const media = question.media ? run.files.find((file) => file.id === question.media!.file) : undefined;
 
-  const send = async (choiceIds: string[], text?: string, more: Pick<QuizAnswerRequest, "value" | "pin"> = {}) => {
+  const send = async (choiceIds: string[], text?: string, more: Pick<QuizAnswerRequest, "value" | "pin" | "words"> = {}) => {
     setSending(true);
     setError(null);
     try {
@@ -396,6 +399,38 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
           <Button size="lg" className="h-14 w-full text-lg" disabled={sending || closed} onClick={() => void send([], undefined, { value })} data-testid="quiz-phone-send">
             {t("screens.quizPhone.send")}
           </Button>
+        </div>
+      ) : question.kind === "cloud" ? (
+        <form
+          className="mt-auto space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const sent = entries.map((one) => one.trim()).filter(Boolean);
+            if (sent.length) void send([], undefined, { words: sent });
+          }}
+        >
+          {entries.map((entry, index) => (
+            <Input key={index} value={entry} onChange={(event) => setEntries(entries.map((one, at) => (at === index ? event.target.value : one)))} maxLength={QUIZ_CLOUD_LIMITS.length} placeholder={t("screens.quizPhone.cloudPlaceholder", { number: index + 1 })} className="h-12 text-lg" aria-label={t("screens.quizPhone.cloudPlaceholder", { number: index + 1 })} data-testid="quiz-phone-cloud-word" />
+          ))}
+          <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={sending || closed || !entries.some((one) => one.trim())} data-testid="quiz-phone-send">
+            {t("screens.quizPhone.send")}
+          </Button>
+        </form>
+      ) : question.kind === "rating" ? (
+        <div className="mt-auto space-y-3">
+          <div className={"grid grid-cols-5 gap-2"} data-testid="quiz-phone-rating">
+            {Array.from({ length: question.rating?.max ?? 5 }, (_, index) => index + 1).map((value) => (
+              <Button key={value} variant="secondary" className="h-14 text-xl font-bold" disabled={sending || closed} onClick={() => void send([], undefined, { value })} data-testid="quiz-phone-rate" data-value={value}>
+                {value}
+              </Button>
+            ))}
+          </div>
+          {question.rating?.low || question.rating?.high ? (
+            <p className="flex justify-between text-sm text-white/70">
+              <span>{question.rating.low}</span>
+              <span>{question.rating.high}</span>
+            </p>
+          ) : null}
         </div>
       ) : question.kind === "text" ? (
         <form

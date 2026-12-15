@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema } from "@oneverse/core";
+import { HideQuizWordSchema, JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema } from "@oneverse/core";
 import { Public } from "../common/decorators/public.decorator.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -12,6 +12,7 @@ import { QuizRunsService } from "./quiz-runs.service.js";
 class MoveQuizRunDto extends zodDto(MoveQuizRunSchema) {}
 class JoinQuizRunDto extends zodDto(JoinQuizRunSchema) {}
 class QuizAnswerDto extends zodDto(QuizAnswerSchema) {}
+class HideQuizWordDto extends zodDto(HideQuizWordSchema) {}
 
 const PARTICIPANT = { name: "X-Quiz-Participant", required: false, description: "A phone's token, given when it joined" } as const;
 
@@ -95,5 +96,14 @@ export class QuizRunsController {
   @ApiOperation({ summary: "Deletes a run's results", description: "Its players and answers with it. Refused while it's played (409 QUIZ_RUN_OPEN): end it first." })
   remove(@Param("runId") runId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
     return this.runs.remove(user, runId);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Post(":runId/words")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Hides a word, or shows it again", description: "Issue #713: every answer to the question with that word, however it's written, kept off the screens and phones. For whoever runs it, who may also show a word a bad-word list caught." })
+  hideWord(@Param("runId") runId: string, @Body() dto: HideQuizWordDto, @SignedIn() user: AuthenticatedUser): Promise<void> {
+    return this.runs.hideWord(user, runId, dto);
   }
 }

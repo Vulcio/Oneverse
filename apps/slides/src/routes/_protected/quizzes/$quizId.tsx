@@ -375,6 +375,8 @@ function QuestionCard({
       <QuestionMedia question={question} editable={editable} quizId={quizId} files={files} onFile={onFile} onChange={onChange} kinds={question.kind === "pin" ? ["picture"] : undefined} />
       {question.kind === "pin" ? <PinZones question={question} editable={editable} files={files} onChange={onChange} /> : null}
       {question.kind === "slider" && question.slider ? <SliderFields slider={question.slider} editable={editable} onChange={(slider) => onChange((current) => ({ ...current, slider }))} /> : null}
+      {question.kind === "rating" && question.rating ? <RatingFields rating={question.rating} editable={editable} onChange={(rating) => onChange((current) => ({ ...current, rating }))} /> : null}
+      {question.kind === "cloud" ? <p className="text-xs text-muted-foreground" data-testid="cloud-hint">{t("slidesApp.quizzes.cloudHint")}</p> : null}
       {question.kind === "order" ? <OrderTiles question={question} editable={editable} onChange={onChange} /> : null}
       {chooses ? (
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -614,6 +616,38 @@ function SliderFields({ slider, editable, onChange }: { slider: Slider; editable
         {field("margin", "slidesApp.quizzes.sliderMargin")}
       </div>
       <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.sliderHint")}</p>
+    </div>
+  );
+}
+
+type Rating = NonNullable<QuizQuestion["rating"]>;
+
+/** A Rating's scale (issue #713): 1 to 5 or 1 to 10, with words at its ends if wanted. */
+function RatingFields({ rating, editable, onChange }: { rating: Rating; editable: boolean; onChange: (rating: Rating) => void }) {
+  const { t } = useTranslation();
+  const end = (key: "low" | "high") => (
+    <label className="flex flex-col gap-1 text-xs">
+      <span className="font-medium">{t(`slidesApp.quizzes.rating${key === "low" ? "Low" : "High"}`)}</span>
+      <Input value={rating[key] ?? ""} disabled={!editable} maxLength={40} placeholder={t(`slidesApp.quizzes.rating${key === "low" ? "Low" : "High"}Placeholder`)} onChange={(event) => onChange(event.target.value ? { ...rating, [key]: event.target.value } : (({ [key]: _gone, ...rest }) => rest)(rating))} className="h-8 w-40" data-testid={`rating-${key}`} />
+    </label>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="font-medium">{t("slidesApp.quizzes.ratingScale")}</span>
+          <NativeSelect value={rating.max} disabled={!editable} onChange={(event) => onChange({ ...rating, max: Number(event.target.value) as Rating["max"] })} className="h-8 w-auto" data-testid="rating-max">
+            {([5, 10] as const).map((max) => (
+              <option key={max} value={max}>
+                {t("slidesApp.quizzes.ratingTo", { max })}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        {end("low")}
+        {end("high")}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.ratingHint")}</p>
     </div>
   );
 }

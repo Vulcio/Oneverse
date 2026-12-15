@@ -1,4 +1,4 @@
-import type { MoveQuizRunRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { HideQuizWordRequest, MoveQuizRunRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -56,7 +56,7 @@ export interface OperatorHost {
   /** How those screens look (issue #358): the console draws each as it is; left out (offline), in the default look. */
   screenLooks?: () => Promise<SetScreenLooks>;
   /** The set's quizzes played from Live (issue #709): read, and moved or ended; left out (offline), the Quiz slides show none. */
-  quizRuns?: { load: () => Promise<QuizRunView[]>; move: (runId: string, data: MoveQuizRunRequest) => Promise<QuizRunView> };
+  quizRuns?: { load: () => Promise<QuizRunView[]>; move: (runId: string, data: MoveQuizRunRequest) => Promise<QuizRunView>; /** A word given hidden from the screens and phones, or shown again (issue #713). */ hide?: (runId: string, data: HideQuizWordRequest) => Promise<void> };
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
   borrowing?: {
     list: () => Promise<ScreenSummary[]>;

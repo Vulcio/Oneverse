@@ -19,6 +19,8 @@ export const QUIZ_RUN_PHASES = ["lobby", "asking", "results", "leaderboard", "po
 export type QuizRunPhase = (typeof QUIZ_RUN_PHASES)[number];
 
 /** The most people in one run, and a nickname's longest. */
+/** A word cloud's answers (issue #713): up to this many entries a phone, each this long at most. */
+export const QUIZ_CLOUD_LIMITS = { entries: 3, length: 30 } as const;
 export const QUIZ_RUN_LIMITS = { participants: 500, name: 30, text: 120 } as const;
 
 /** A late answer still counts if it comes this soon after the time is up: the phone's clock and the network. */
@@ -71,7 +73,7 @@ export function quizAnswerCheck(question: Pick<QuizQuestion, "kind" | "choices" 
     const inside = !!pin && question.zones.some((zone) => pin.x >= zone.x && pin.x <= zone.x + zone.w && pin.y >= zone.y && pin.y <= zone.y + zone.h);
     return { correct: inside, closeness: 1 };
   }
-  if (question.kind === "slide") return { correct: null, closeness: 1 };
+  if (question.kind === "slide" || question.kind === "cloud" || question.kind === "rating") return { correct: null, closeness: 1 };
   return { correct: quizAnswerIsCorrect(question, given.choiceIds), closeness: 1 };
 }
 
@@ -129,6 +131,14 @@ export function quizRunTarget(document: Pick<QuizDocument, "questions" | "settin
   return { phase: at.phase, questionId: at.question.id };
 }
 
+/** A word hidden by hand, or shown again (issue #713): every answer to the question with it. */
+export const HideQuizWordSchema = z.strictObject({
+  questionId: z.string().max(40),
+  word: z.string().trim().min(1).max(QUIZ_RUN_LIMITS.text),
+  hidden: z.boolean(),
+});
+export type HideQuizWordRequest = z.input<typeof HideQuizWordSchema>;
+
 export const StartQuizRunSchema = z.strictObject({
   deckId: z.string().max(40).optional().describe("The deck it's played from: its editors may start a run of a quiz they can see"),
 });
@@ -152,6 +162,7 @@ export const QuizAnswerSchema = z.strictObject({
   value: z.number().finite().optional().describe("A Slider's number"),
   pin: z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional().describe("A Pin answer's spot on its picture, in fractions of it"),
   text: z.string().trim().max(QUIZ_RUN_LIMITS.text).optional().describe("A question answered in words: the words"),
+  words: z.array(z.string().trim().min(1).max(QUIZ_CLOUD_LIMITS.length)).max(QUIZ_CLOUD_LIMITS.entries).optional().describe("A word cloud's entries (issue #713), a word or a short phrase each"),
 });
 export type QuizAnswerRequest = z.input<typeof QuizAnswerSchema>;
 
@@ -178,9 +189,13 @@ export interface QuizRunView {
   participants: number;
   /** How many answered the question. */
   answered: number;
-  /** How many chose each of its choices: always for the presenter, with the results for everyone. Words answered, with the results. */
+  /** How many chose each of its choices: always for the presenter, with the results for everyone. Words answered, with the results (hidden ones left out, issue #713). */
   counts: number[] | null;
   words: string[] | null;
+  /** A word cloud's words counted (issue #713): as they come to the screens, with the results for phones; hidden ones left out. */
+  cloud: { word: string; count: number }[] | null;
+  /** For whoever runs it (its presenter, the console): the words given to a question in words or a word cloud, hidden ones marked, to hide one by hand. */
+  review: { word: string; count: number; hidden: boolean }[] | null;
   /** A Slider's numbers answered, and a Pin answer's spots (issue #702), with the results (the presenter: always). */
   values: number[] | null;
   pins: { x: number; y: number }[] | null;
@@ -190,7 +205,7 @@ export interface QuizRunView {
   files: QuizFileView[];
   host: boolean;
   /** A phone's own: its name, its score, and its answer to the question (right or not with the results). */
-  you: { id: string; name: string; score: number; /** Their place among everyone (issue #711), with the results, the leaderboard, the podium and at the end. */ place: number | null; answer: { choiceIds: string[]; text: string | null; value: number | null; pin: { x: number; y: number } | null; correct: boolean | null; points: number } | null } | null;
+  you: { id: string; name: string; score: number; /** Their place among everyone (issue #711), with the results, the leaderboard, the podium and at the end. */ place: number | null; answer: { choiceIds: string[]; text: string | null; words: string[]; value: number | null; pin: { x: number; y: number } | null; correct: boolean | null; points: number } | null } | null;
   /** The best scores so far, with the results and at the end. */
   standings: { name: string; score: number; /** The phone's own place. */ you?: true }[] | null;
 }
@@ -244,7 +259,9 @@ export interface QuizRunResults {
     right: number | null;
     /** Each choice with how many chose it (a Puzzle's: how many put it in its right place). */
     choices: { id: string; text: string; correct: boolean; count: number }[];
-    words: string[];
+    /** Words given (in words or a word cloud, issue #713), counted, the hidden ones marked. */
+    words: { word: string; count: number; hidden: boolean }[];
+    /** A Slider's numbers, a rating's (issue #713). */
     values: number[];
     /** How long the answers took on average, in ms. */
     averageMs: number | null;

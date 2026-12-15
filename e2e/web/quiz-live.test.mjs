@@ -1,7 +1,8 @@
 // Quizzes in sets and Live (issue #709): a quiz added to a set on its own ("Add a quiz"), run from the
 // operator's console - its join step starts the run, its code on the paired screen, a phone joining and
 // answering, the console counting players and answers, the results on the screen - then "End the quiz",
-// which tells the phones it's over.
+// which tells the phones it's over. A word cloud's words are on the console as they come, a bad one
+// already hidden, and one hidden by hand leaves the screen (issue #713).
 import { chromium } from "playwright";
 import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -14,7 +15,7 @@ const quiz = await api(host, "POST", "/quizzes", {
   document: {
     $schema: "quiz-document/v1",
     revision: 0,
-    questions: [{ id: "qst_sea", kind: "single", prompt: "Which sea is saltiest?", choices: [{ id: "qch_dead", text: "The Dead Sea", correct: true }, { id: "qch_north", text: "The North Sea" }], seconds: 60 }],
+    questions: [{ id: "qst_sea", kind: "single", prompt: "Which sea is saltiest?", choices: [{ id: "qch_dead", text: "The Dead Sea", correct: true }, { id: "qch_north", text: "The North Sea" }], seconds: 60 }, { id: "qst_words", kind: "cloud", prompt: "A word for the sea", choices: [], points: "none", seconds: 60 }],
   },
 });
 const set = await api(host, "POST", "/setlists", { name: `Quiz night ${stamp}` });
@@ -99,6 +100,31 @@ try {
     await tv.locator('[data-element="choices"][data-phase="results"] [data-choice="A"][data-correct] [data-count="1"]').waitFor({ timeout: 10000 });
     page = phone;
     await phone.locator('[data-testid="quiz-phone-result"][data-result="right"]').waitFor({ timeout: 10000 });
+  });
+
+  await step("a word cloud: the words on the console, the bad one hidden, another hidden by hand", async () => {
+    page = desk;
+    // After the first question's results, its leaderboard; then the cloud.
+    await tiles.nth(4).click();
+    page = phone;
+    const entries = phone.getByTestId("quiz-phone-cloud-word");
+    await entries.first().waitFor({ timeout: 10000 });
+    await entries.nth(0).fill("Salty");
+    await entries.nth(1).fill("Waves");
+    await entries.nth(2).fill("shit");
+    await phone.getByTestId("quiz-phone-send").click();
+    await phone.getByTestId("quiz-phone-sent").waitFor();
+    page = tv;
+    await tv.locator('[data-kind="cloud"] [data-word="Waves"]').waitFor({ timeout: 10000 });
+    page = desk;
+    const words = desk.getByTestId("operator-quiz-words");
+    await words.locator('[data-testid="operator-quiz-word"][data-word="shit"][data-hidden]').waitFor({ timeout: 10000 });
+    await words.locator('[data-testid="operator-quiz-word"][data-word="Waves"]').getByTestId("operator-quiz-word-hide").click();
+    await words.locator('[data-testid="operator-quiz-word"][data-word="Waves"][data-hidden]').waitFor({ timeout: 10000 });
+    page = tv;
+    await tv.locator('[data-kind="cloud"] [data-word="Waves"]').waitFor({ state: "detached", timeout: 10000 });
+    if (await tv.locator('[data-kind="cloud"] [data-word="shit"]').count()) throw new Error("the bad word is on the screen");
+    await tv.locator('[data-kind="cloud"] [data-word="Salty"]').waitFor();
   });
 
   await step("End the quiz asks first, then ends it on the phones", async () => {

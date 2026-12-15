@@ -872,7 +872,7 @@ export class SetlistsService {
   /** Its quizzes played from Live (issue #709), for anyone who can open the set. */
   async quizRuns(user: AuthenticatedUser, setlistId: string) {
     await this.sets.findViewable(user, setlistId);
-    return this.quizRunsService.ofSet(setlistId);
+    return this.quizRunsService.ofSet(setlistId, user);
   }
 
   /** A quiz item's quiz (issue #709), as a deck of one Quiz slide in the look of its set's team's brand kit (else its organisation's). */

@@ -1,4 +1,4 @@
-import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleAnswers, quizSampleStandings, quizSampleCounts, quizShuffled, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
+import { QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizSampleAnswers, quizSampleCloud, quizSampleStandings, quizSampleCounts, quizShuffled, quizStep, type DeckElement, type DeckQuizzes, type DeckSlide, type QuizFileView, type QuizQuestion, type QuizRunView, type QuizStepPhase } from "@oneverse/core";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { renderSVG } from "uqr";
@@ -25,6 +25,8 @@ export interface QuizShown {
   right: number;
   /** The best scores, best first (issue #711): the run's, or samples; for the leaderboard and the podium. */
   standings: { name: string; score: number }[];
+  /** A Word cloud's words (issue #713), counted however they're written: the run's, or samples. */
+  cloud: { word: string; count: number }[];
 }
 
 export const QuizHere = createContext<QuizShown | null>(null);
@@ -48,6 +50,7 @@ export function useQuizShown(slide: DeckSlide, quizzes: DeckQuizzes | undefined,
       values: here?.values ?? sample?.values ?? [],
       pins: here?.pins ?? sample?.pins ?? [],
       right: here?.right ?? sample?.right ?? 0,
+      cloud: here?.cloud ?? (run ? [] : quizSampleCloud(at.question.id)),
       standings: run ? (run.standings ?? []) : quizSampleStandings(`${at.question.id}:${at.phase}`),
       ...at,
       name: quiz.name,
@@ -137,6 +140,8 @@ function Choices({ element, place, text, color, placeholders, shown }: { element
   if (question?.kind === "order") return <Puzzle element={element} place={place} text={text} color={color} shown={shown!} />;
   if (question?.kind === "slider") return <Scale element={element} place={place} text={text} color={color} shown={shown!} />;
   if (question?.kind === "pin") return null;
+  if (question?.kind === "cloud") return <Cloud element={element} place={place} text={text} color={color} shown={shown!} />;
+  if (question?.kind === "rating") return <Rating element={element} place={place} text={text} color={color} shown={shown!} />;
   if (question?.kind === "text") {
     if (!placeholders) return null;
     return (
@@ -265,6 +270,79 @@ function Scale({ element, place, text, color, shown }: { element: Extract<DeckEl
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A Word cloud (issue #713): the words sent, the most sent the biggest,
+ * filling as they come while it's asked; a word kept off the screens never
+ * reaches here.
+ */
+function Cloud({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t } = useTranslation();
+  const words = shown.cloud.slice(0, 40);
+  const most = Math.max(1, ...words.map((one) => one.count));
+  const placed = words.map((one, index) => ({ ...one, index }));
+  return (
+    <div style={{ ...place, ...text(element.font), display: "flex", flexWrap: "wrap", alignItems: "center", alignContent: "center", justifyContent: "center", gap: `${element.gap * 0.4}px ${element.gap}px`, fontSize: element.size, color: color(element.color), overflow: "hidden", lineHeight: 1.1, opacity: shown.sample ? 0.85 : undefined }} data-element="choices" data-kind="cloud" data-phase={shown.phase}>
+      {placed.length ? (
+        placed.map((one) => (
+          <span key={one.word} style={{ fontSize: `${0.6 + 1.6 * (one.count / most)}em`, fontWeight: one.count === most ? 800 : 600, color: QUIZ_CLOUD_COLORS[one.index % QUIZ_CLOUD_COLORS.length], whiteSpace: "nowrap" }} data-word={one.word} data-count={one.count}>
+            {one.word}
+          </span>
+        ))
+      ) : (
+        <span style={{ opacity: 0.6, fontSize: "0.7em" }}>{t("screens.quizSlide.cloudEmpty")}</span>
+      )}
+    </div>
+  );
+}
+
+/** A cloud's colours: light enough to read on a dark slide. */
+const QUIZ_CLOUD_COLORS = ["#ffffff", "#ffd166", "#7bdff2", "#b8f2a6", "#ffadad", "#cdb4ff"];
+
+/**
+ * A Rating (issue #713): its numbers, with the words at its ends, while it's
+ * asked; with the results, the average and a bar for each number.
+ */
+function Rating({ element, place, text, color, shown }: { element: Extract<DeckElement, { kind: "choices" }>; place: CSSProperties; text: (font: string | undefined) => CSSProperties; color: (value: string | undefined) => string | undefined; shown: QuizShown }) {
+  const { t, i18n } = useTranslation();
+  const rating = shown.question.rating ?? { max: 5 };
+  const numbers = Array.from({ length: rating.max }, (_, index) => index + 1);
+  const results = shown.phase === "results";
+  const counts = numbers.map((value) => shown.values.filter((one) => one === value).length);
+  const most = Math.max(1, ...counts);
+  const average = shown.values.length ? shown.values.reduce((sum, one) => sum + one, 0) / shown.values.length : null;
+  const ends = rating.low || rating.high ? (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.6em", opacity: 0.85 }}>
+      <span>{rating.low}</span>
+      <span>{rating.high}</span>
+    </div>
+  ) : null;
+  return (
+    <div style={{ ...place, ...text(element.font), display: "flex", flexDirection: "column", gap: element.gap * 0.5, fontSize: element.size, color: color(element.color) }} data-element="choices" data-kind="rating" data-phase={shown.phase}>
+      {results ? (
+        <div style={{ textAlign: "center", fontWeight: 800 }} data-average={average === null ? "" : average.toFixed(1)}>
+          {average === null ? "–" : t("screens.quizSlide.average", { value: average.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) })}
+        </div>
+      ) : null}
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: `repeat(${rating.max}, minmax(0, 1fr))`, gap: element.gap * (rating.max > 5 ? 0.4 : 1), alignItems: results ? "end" : "center" }}>
+        {numbers.map((value, index) => (
+          <div key={value} style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "stretch", height: "100%", minHeight: 0 }} data-value={value} data-count={results ? counts[index] : undefined}>
+            {results ? (
+              <>
+                <div style={{ textAlign: "center", fontSize: "0.6em", fontWeight: 700 }}>{counts[index]}</div>
+                <div style={{ height: `${(counts[index]! / most) * 70}%`, minHeight: 4, background: QUIZ_CHOICE_COLORS[1], borderRadius: element.radius * 0.5 }} />
+                <div style={{ textAlign: "center", fontWeight: 800, paddingTop: element.size * 0.2 }}>{value}</div>
+              </>
+            ) : (
+              <div style={{ aspectRatio: "1", maxHeight: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.12)", border: "3px solid rgba(255,255,255,0.7)", borderRadius: element.radius, fontWeight: 800 }}>{value}</div>
+            )}
+          </div>
+        ))}
+      </div>
+      {ends}
     </div>
   );
 }
