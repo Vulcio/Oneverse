@@ -2,13 +2,15 @@ import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckEl
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
+import { chartElements, type PptxChart } from "./pptx-chart.js";
 
 /**
  * A PowerPoint's slides made into a deck's (Oneverse Slides, issue #647), from
  * what pptxtojson reads: text boxes keep their words and looks (runs, lists,
  * alignment), shapes their colours, pictures their place, slides their
- * backgrounds and notes. What a deck can't hold yet (charts, diagrams' own
- * drawing, video and sound) is counted, not guessed at.
+ * backgrounds and notes; charts are drawn from their figures as shapes and
+ * words (pptx-chart.ts). What a deck can't hold yet (other kinds of chart,
+ * diagrams' own drawing, video and sound) is counted, not guessed at.
  *
  * Places come in points on the PowerPoint's page; they're scaled into the
  * deck's canvas and centred when the shapes differ.
@@ -52,6 +54,9 @@ export function pptxPictures(slide: PptxSlide): string[] {
  * One PowerPoint slide as a deck's: `fileOf` gives the deck's file for a
  * picture's data address (stored already), or nothing when it couldn't be.
  */
+/** At most this many shapes and words for one chart: a busier one is left out (counted), to keep within a slide's elements. */
+const CHART_ELEMENTS = 160;
+
 export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (dataUrl: string) => string | undefined, source: { name: string; page: number }, leftOut: PptxLeftOut = {}, places: DeckLeftOutPlace[] = [], shapes?: Map<string, string[]>): DeckSlide {
   const spots: Omit<DeckLeftOutPlace, "slideId">[] = [];
   /** Counted, and where when it had a box (issue #683). */
@@ -129,9 +134,14 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
       case "table":
         table(element, frame);
         break;
-      case "chart":
-        count("charts", 1, box(element, frame));
+      case "chart": {
+        // Drawn from its figures as the deck's own shapes and words (columns, bars, lines, pies); another kind counted.
+        const at = box(element, frame);
+        const drawn = chartElements(element as unknown as PptxChart, at);
+        if (drawn && drawn.length <= CHART_ELEMENTS) elements.push(...drawn);
+        else count("charts", 1, at);
         break;
+      }
       case "video": {
         // An online video (PowerPoint's Insert > Online Video): a YouTube one plays from YouTube (issue #688); others are counted.
         const online = element.ref ? deckYouTubeLink(element.ref) : null;

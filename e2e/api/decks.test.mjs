@@ -148,7 +148,9 @@ one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: 
 one.addShape(pptx.ShapeType.line, { x: 7, y: 4, w: 3, h: 0, line: { color: "000000", width: 2, endArrowType: "triangle" } });
 // A YouTube video put in as PowerPoint's Insert > Online Video does (issue #688).
 one.addMedia({ type: "online", link: "https://www.youtube.com/embed/dQw4w9WgXcQ?start=30", x: 9, y: 0.5, w: 3.2, h: 1.8 });
-one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 7, y: 5, w: 3, h: 2 });
+// A column chart, drawn as shapes and words; a radar chart, which isn't (left out and counted).
+one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 0.5, y: 0.5, w: 4, h: 3 });
+one.addChart(pptx.ChartType.radar, [{ name: "Gifts", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4] }], { x: 7, y: 5, w: 3, h: 2 });
 // Its first slide given what PowerPoint writes for animations and a transition (issue #652): the title flies in
 // from the left on a click, the list comes in a point a click, and the slide pushes in from the bottom.
 const files = unzipSync(new Uint8Array(await pptx.write({ outputType: "nodebuffer" })));
@@ -168,7 +170,10 @@ const gradientXml = (stops, angle) => `<a:gradFill><a:gsLst>${stops.map(([at, co
 files["ppt/slides/slide2.xml"] = strToU8(
   strFromU8(files["ppt/slides/slide2.xml"])
     .replace('<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>', gradientXml([[0, "FF0000"], [100, "0000FF", 50]], 0))
-    .replace(/(<p:cSld[^>]*>)/, `$1<p:bg><p:bgPr>${gradientXml([[0, "102030"], [100, "E0E0F0"]], 90)}<a:effectLst/></p:bgPr></p:bg>`),
+    .replace(/(<p:cSld[^>]*>)/, `$1<p:bg><p:bgPr>${gradientXml([[0, "102030"], [100, "E0E0F0"]], 90)}<a:effectLst/></p:bgPr></p:bg>`)
+    // Hidden in the slide show, and moving on by itself after 4 s.
+    .replace(/<p:sld\b/, '<p:sld show="0"')
+    .replace("</p:clrMapOvr>", '</p:clrMapOvr><p:transition advTm="4000"/>'),
 );
 const pptxBytes = new Blob([zipSync(files)], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
@@ -194,7 +199,11 @@ check("…and on the slide's background, top to bottom", agenda?.background.grad
 const youtube = agenda?.elements.find((element) => element.kind === "youtube");
 check("…a YouTube video as one that plays from YouTube, where it starts (issue #688)", youtube?.video === "dQw4w9WgXcQ" && youtube.start === 30 && youtube.w > 0, JSON.stringify(agenda?.elements.map((element) => element.kind)));
 check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
-check("…and says what it left out: the chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
+const columns = agenda?.elements.filter((element) => element.kind === "shape" && element.shape === "rect" && element.group && element.h > 20);
+const months = agenda?.elements.filter((element) => element.kind === "text" && ["Jan", "Feb"].includes(element.paragraphs[0]?.runs[0]?.text));
+check("…a column chart drawn from its figures, as shapes and words grouped together", columns?.length === 2 && columns[1].h > columns[0].h && months?.length === 2 && new Set([...columns, ...months].map((element) => element.group)).size === 1, JSON.stringify(agenda?.elements.filter((element) => element.group)));
+check("…a hidden slide kept hidden, with the time it moves on after", agenda?.hidden === true && agenda.seconds === 4 && welcome?.hidden === false && welcome.seconds === null, JSON.stringify({ hidden: agenda?.hidden, seconds: agenda?.seconds }));
+check("…and says what it left out: the radar chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");
 check("…and where: the chart's slide and box on the canvas (issue #683)", chartPlace?.slideId === agenda?.id && chartPlace.w > 0 && chartPlace.h > 0 && chartPlace.x > 960, JSON.stringify(fromPptx?.importing));
 const flying = welcome?.animations?.find((animation) => animation.target === title?.id);

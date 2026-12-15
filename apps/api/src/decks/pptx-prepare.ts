@@ -20,6 +20,8 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   text box so), with no theme style to take one from, isn't drawn, as in
  *   PowerPoint (pptxtojson draws it 1 px black): given `a:noFill`, in the
  *   masters and in shapes that inherit from nothing.
+ * - a chart's categories written on several levels are given as one
+ *   (chartCategories), or pptxtojson reads none.
  * Everything else is left as it is.
  */
 export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
@@ -45,6 +47,12 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
     layouts.set(name, found);
     return found;
   };
+
+  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/charts\/chart\d+\.xml$/.test(one))) {
+    const xml = await read(name);
+    const fixed = xml && chartCategories(xml);
+    if (xml && fixed !== xml) zip.file(name, fixed!);
+  }
 
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/(slideMasters\/slideMaster|slideLayouts\/slideLayout)\d+\.xml$/.test(one))) {
     const xml = await read(name);
@@ -132,6 +140,20 @@ export function unpaintedLines(xml: string, master: boolean): string {
         /<a:(noFill|solidFill|gradFill|pattFill)\b/.test(inside ?? "") ? ln : `<a:ln${attrs}><a:noFill/>${inside ?? ""}</a:ln>`,
       ),
     );
+  });
+}
+
+/**
+ * A chart's categories written on more than one level (`c:multiLvlStrRef`, as some tools write even one level):
+ * pptxtojson reads none, so the chart has no names under its columns. Given as one level, the first (the
+ * categories themselves; the next ones group them).
+ */
+export function chartCategories(xml: string): string {
+  return xml.replace(/<c:multiLvlStrRef>([\s\S]*?)<\/c:multiLvlStrRef>/g, (whole, inside: string) => {
+    const formula = /<c:f>[\s\S]*?<\/c:f>/.exec(inside)?.[0] ?? "";
+    const count = /<c:ptCount\b[^>]*\/>/.exec(inside)?.[0] ?? "";
+    const level = /<c:lvl>([\s\S]*?)<\/c:lvl>/.exec(inside)?.[1];
+    return level === undefined ? whole : `<c:strRef>${formula}<c:strCache>${count}${level}</c:strCache></c:strRef>`;
   });
 }
 

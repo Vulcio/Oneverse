@@ -21,7 +21,8 @@ first.addText("Welcome home", { x: 1, y: 1, w: 11, h: 1.5, fontSize: 54, fontFac
 first.addText("Notices", { x: 1, y: 3, w: 11, h: 1, fontSize: 32, fontFace: "Avenir Next LT Pro" });
 const second = pptx.addSlide();
 second.addText("Giving", { x: 1, y: 0.5, w: 6, h: 1, fontSize: 40, fontFace: "Calibri" });
-second.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 7, y: 3, w: 4, h: 3 });
+// A radar chart: not drawn (columns, bars, lines and pies are), so left out.
+second.addChart(pptx.ChartType.radar, [{ name: "Gifts", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4] }], { x: 7, y: 3, w: 4, h: 3 });
 fs.writeFileSync(`${tmp}/notices.pptx`, await pptx.write({ outputType: "nodebuffer" }));
 
 const fontsOf = (document) => [...new Set(document.slides.flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "text" ? [element.font, ...element.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.font))] : [])).filter(Boolean)))].sort();
