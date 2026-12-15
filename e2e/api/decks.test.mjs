@@ -183,6 +183,16 @@ embedFonts(files, [
   { family: "Brand Sans", data: eot(embeddedFont, { xor: true }) },
   { family: "Locked Sans", data: eot(embeddedFont, { fsType: 0x0002 }) },
 ]);
+// Its two slides in two sections, as PowerPoint writes them (issue #719).
+const presentationXml = strFromU8(files["ppt/presentation.xml"]);
+const slideIds = [...presentationXml.matchAll(/<p:sldId\b[^>]*\bid="(\d+)"/g)].map((match) => match[1]);
+const sectionXml = (name, id) => `<p14:section name="${name}" id="{00000000-0000-0000-0000-00000000000${id}}"><p14:sldIdLst><p14:sldId id="${id}"/></p14:sldIdLst></p14:section>`;
+files["ppt/presentation.xml"] = strToU8(
+  presentationXml.replace(
+    "</p:presentation>",
+    `<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">${sectionXml("Welcome &amp; intro", slideIds[0])}${sectionXml("Notices", slideIds[1])}</p14:sectionLst></p:ext></p:extLst></p:presentation>`,
+  ),
+);
 const pptxBytes = new Blob([zipSync(files)], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
 r = await upload(lead, `/decks/${mine.id}/import`, new Blob(["PK\u0003\u0004 not really"], { type: "application/zip" }), "notes.zip");
 check("a zip that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
@@ -228,6 +238,8 @@ check("…its bytes unscrambled and served", brandFontFile && Buffer.from(await 
 check("…the one whose licence doesn't allow it left out and counted", fromPptx?.importing?.leftOut?.fonts === 1, JSON.stringify(fromPptx?.importing?.leftOut));
 r = await call(lead, "PATCH", `/decks/${talk.id}`, { document: { ...fromPptx.document, fonts: [{ family: "Brand Sans", file: pictureOnSlide.file }] } });
 check("…a deck's font is one of its fonts, not a picture", r.status === 400, JSON.stringify(r.body));
+const [welcomeSection, noticesSection] = fromPptx?.document.sections ?? [];
+check("…its sections as the deck's, each slide in its own (issue #719)", fromPptx?.document.sections?.length === 2 && welcomeSection.name === "Welcome & intro" && noticesSection.name === "Notices" && welcome?.section === welcomeSection.id && agenda?.section === noticesSection.id, JSON.stringify({ sections: fromPptx?.document.sections, slides: fromPptx?.document.slides.map((slide) => slide.section) }));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
 
 // --- in a set

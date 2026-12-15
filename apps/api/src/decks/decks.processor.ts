@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, type DeckEmbeddedFont, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, generateId, ID_PREFIXES, type DeckEmbeddedFont, type DeckSection, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
@@ -9,7 +9,7 @@ import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
 import { withMotion } from "./pptx-motion.js";
-import { pptxMotion, preparePptx } from "./pptx-prepare.js";
+import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE } from "./deck-files.js";
@@ -22,6 +22,8 @@ interface Made {
   files: { id: string; storageKey: string }[];
   slides: DeckSlide[];
   fonts: DeckEmbeddedFont[];
+  /** Sections its slides are in (a PowerPoint's, issue #719). */
+  sections: DeckSection[];
   page: { width: number; height: number } | null;
 }
 type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "font") => Promise<string>;
@@ -53,7 +55,7 @@ export class DecksProcessor extends WorkerHost {
     if (!source) return { slides: 0 };
     const pptx = source.mimeType === PPTX_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
-    const made: Made = { files: [], slides: [], fonts: [], page: null };
+    const made: Made = { files: [], slides: [], fonts: [], sections: [], page: null };
     try {
       const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
       const current = readDeckDocument(deck.document);
@@ -85,7 +87,8 @@ export class DecksProcessor extends WorkerHost {
         const faceKey = (face: DeckEmbeddedFont) => `${face.family.toLowerCase()}|${face.weight}|${face.italic}`;
         const had = new Set((now.fonts ?? []).map(faceKey));
         const fonts = [...(now.fonts ?? []), ...made.fonts.filter((face) => !had.has(faceKey(face)))].slice(0, DECK_LIMITS.fonts);
-        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}) }, userId);
+        const sections = [...(now.sections ?? []), ...made.sections.filter((section) => slides.some((slide) => slide.section === section.id))];
+        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}) }, userId);
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
         const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
@@ -125,6 +128,17 @@ export class DecksProcessor extends WorkerHost {
     const ready = await preparePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
     const read = await parsePptx(ready, { imageMode: "base64", videoMode: "none", audioMode: "none" });
     const motion = await pptxMotion(ready).catch(() => []);
+    // Its sections as the deck's (issue #719): a run of slides under one name is one section.
+    const sectionNames = await pptxSections(ready).catch(() => []);
+    const sectionOf = (index: number): string | undefined => {
+      const name = sectionNames[index]?.slice(0, DECK_LIMITS.name);
+      if (!name) return undefined;
+      const last = made.sections[made.sections.length - 1];
+      if (last && index > 0 && sectionNames[index - 1]?.slice(0, DECK_LIMITS.name) === name) return last.id;
+      const section = { id: generateId(ID_PREFIXES.deckSection), name };
+      made.sections.push(section);
+      return section.id;
+    };
     const page = read.size;
     if (!page?.width || !page.height) throw new UnrecoverableError("This PowerPoint has no slide size");
     made.page = canvas ? null : { width: DECK_DEFAULT_SIZE.width, height: Math.max(16, Math.round((DECK_DEFAULT_SIZE.width * page.height) / page.width)) };
@@ -142,7 +156,8 @@ export class DecksProcessor extends WorkerHost {
       const read = slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut, places, shapes);
       // Its transition and animations (issue #652), on the elements its shapes became; the effects we have nothing close to counted.
       const moved = withMotion(read, motion[index], shapes, size);
-      const one = checkedSlide(moved.slide, leftOut);
+      const section = sectionOf(index);
+      const one = checkedSlide(section ? { ...moved.slide, section } : moved.slide, leftOut);
       made.slides.push(one);
       if (moved.left) {
         leftOut.animations = (leftOut.animations ?? 0) + moved.left;

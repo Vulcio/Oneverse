@@ -260,3 +260,26 @@ export async function pptxMotion(bytes: ArrayBuffer): Promise<PptxMotion[]> {
   }
   return motions;
 }
+
+/**
+ * The section each of a PowerPoint's slides is in (its Sections, issue #719),
+ * by the slides' order: its name, or null for a slide in none. Empty when it
+ * has none.
+ */
+export async function pptxSections(bytes: ArrayBuffer): Promise<(string | null)[]> {
+  const zip = await JSZip.loadAsync(bytes);
+  const presentation = (await zip.file("ppt/presentation.xml")?.async("string")) ?? "";
+  const sections = /<p14:sectionLst\b[^>]*>([\s\S]*?)<\/p14:sectionLst>/.exec(presentation)?.[1];
+  if (!sections) return [];
+  const named = new Map<string, string>();
+  for (const [, attributes, inner] of sections.matchAll(/<p14:section\b([^>]*)>([\s\S]*?)<\/p14:section>/g)) {
+    const name = unescapeText(/\bname="([^"]*)"/.exec(attributes!)?.[1] ?? "").trim();
+    for (const [, id] of inner!.matchAll(/<p14:sldId\b[^>]*\bid="(\d+)"/g)) if (name) named.set(id!, name);
+  }
+  const list = /<p:sldIdLst\b[^>]*>([\s\S]*?)<\/p:sldIdLst>/.exec(presentation)?.[1] ?? "";
+  return [...list.matchAll(/<p:sldId\b[^>]*\bid="(\d+)"/g)].map(([, id]) => named.get(id!) ?? null);
+}
+
+function unescapeText(text: string): string {
+  return text.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!);
+}
