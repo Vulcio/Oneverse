@@ -22,6 +22,7 @@ import { AddPassage, AddSongs, AddText } from "./-add-songs";
 import { AddDeck, AddQuiz } from "#/components/set-deck-item";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
+import { SetExportButton } from "#/components/set-export";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { FieldError } from "@oneverse/ui/components/field";
@@ -158,6 +159,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <OfflinePinButton kind="SET" targetId={set.id} />
+          {/* Print it, or send it as a PDF or ChordPro files (issue #34), not for everyone yet. */}
+          {session.features?.includes("setExport") ? <SetExportButton set={set} /> : null}
           {/* Sync play (issue #13). */}
           <SyncControl setId={set.id} />
           {progress && !playedShared ? (

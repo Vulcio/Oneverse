@@ -182,6 +182,20 @@ Your organisation can limit how many songs a set asks for: on the organisation's
 
 The running order and the set in Songverse are the same set: a change in one shows in the other while both are open, without reloading. **Open in Songverse**, at the top, opens it there to practise, change a song's key or arrangement, or play it live.
 
+## Printing a set or making a PDF
+
+**Export**, at the top of a set, makes the set into something to print or to send to people who aren't on Songverse. On a phone it opens from the bottom of the screen. (Until an admin opens it to everyone in [Admin](/admin/#features), as **Export sets**, only global admins see it.)
+
+Under **Format**, **PDF** makes one PDF of the set, with its parts folded under their choices:
+
+- **What to print**: **Chord charts, in the set's keys** (each song as the set plays it: its version, its key and capo, with your chord notation), **Words only** (for singers and guests: a section sung again shows only its name and first line), or **The songs' own files (PDF, pictures)** - a song's sheet music, say. A song without a file prints its chart.
+- **Items**: each item of the set and what it prints. Tap one to pick the **Chord chart**, the **Words** or any of the song's PDF or picture files, several if you like (a song with a part for each instrument can print them all); nothing picked leaves it out. A changed item is marked **changed**, and **Reset** goes back to what's chosen above. Texts and Bible passages print their words, with the Bible's copyright line.
+- **Pages**: the **Paper** (A4 or Letter), the **Running order on the first page** (each item with its key, tempo and the page it's on), and **Each item on a new page**.
+
+**Create PDF** saves the PDF, or on a phone opens the share sheet to send it. **Print…** opens the printer window with the same PDF. A song's PDF files go in as they are, under a line naming the song and the key it's played in. Your choices are kept on the device for the next set.
+
+**ChordPro** makes a .zip with one ChordPro file per song, numbered in the set's order, for apps like OnSong, SongbookPro or ChordPro: each in the set's key, its sections in the order the version sings them, with its title, credits, key, tempo and capo. Untick a song under **Songs** to leave it out, then **Download .zip**.
+
 ## Sharing a set with guests
 
 Under **Share**, **Create a share link** and send it to whoever should see the set - a guest musician, say. Anyone signed in who opens it can read every song in the set, even ones not in their library, and keep their own notes. They can't change it.

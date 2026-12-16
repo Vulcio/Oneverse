@@ -11,6 +11,8 @@ export const FEATURES = {
   slides: { audience: "admins" },
   /** Quizzes and polls in Oneverse Slides (issue #649): quizzes, their editor, and Quiz slides in decks. */
   quizzes: { audience: "admins" },
+  /** Exporting a set (issue #34): a PDF to print or send, and ChordPro files. */
+  setExport: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
 
 export type FeatureKey = keyof typeof FEATURES;

@@ -182,6 +182,20 @@ Votre organisation peut limiter le nombre de chants qu'un déroulé demande : su
 
 Le déroulé est le même dans Oneverse et dans Songverse : un changement dans l'un apparaît dans l'autre tant que les deux sont ouverts, sans recharger. **Ouvrir dans Songverse**, en haut, l'y ouvre pour le travailler, changer la tonalité ou l'arrangement d'un chant, ou le jouer en live.
 
+## Imprimer un déroulé ou en faire un PDF
+
+**Exporter**, en haut d'un déroulé, en fait quelque chose à imprimer ou à envoyer à des personnes qui ne sont pas sur Songverse. Sur un téléphone, il s'ouvre depuis le bas de l'écran. (Tant qu'un administrateur ne l'a pas ouvert à tout le monde dans [Administration](/fr/admin/#fonctionnalités), sous **Export des déroulés**, seuls les administrateurs globaux le voient.)
+
+Sous **Format**, **PDF** fait un seul PDF du déroulé, ses réglages repliés sous leurs choix :
+
+- **Ce qu'on imprime** : **Grilles d'accords, dans les tonalités du déroulé** (chaque chant comme le déroulé le joue : sa version, sa tonalité et son capodastre, avec votre notation des accords), **Paroles seules** (pour les chanteurs et les invités : une partie chantée à nouveau ne montre que son nom et sa première ligne) ou **Les fichiers des chants (PDF, images)** - la partition d'un chant, par exemple. Un chant sans fichier imprime sa grille.
+- **Éléments** : chaque élément du déroulé et ce qu'il imprime. Touchez-en un pour choisir la **Grille d'accords**, les **Paroles** ou n'importe quel fichier PDF ou image du chant, plusieurs si vous voulez (un chant avec une partie par instrument peut toutes les imprimer) ; sans rien de choisi, il est laissé de côté. Un élément modifié est marqué **modifié**, et **Rétablir** revient à ce qui est choisi au-dessus. Les textes et les passages bibliques impriment leurs mots, avec la mention de copyright de la Bible.
+- **Pages** : le **Papier** (A4 ou Letter), **Le déroulé en première page** (chaque élément avec sa tonalité, son tempo et sa page) et **Chaque élément sur une nouvelle page**.
+
+**Créer le PDF** enregistre le PDF, ou sur un téléphone ouvre le partage pour l'envoyer. **Imprimer…** ouvre la fenêtre d'impression avec le même PDF. Les fichiers PDF d'un chant y sont mis tels quels, sous une ligne qui nomme le chant et la tonalité où il est joué. Vos choix sont gardés sur l'appareil pour le déroulé suivant.
+
+**ChordPro** fait un .zip avec un fichier ChordPro par chant, numérotés dans l'ordre du déroulé, pour des applications comme OnSong, SongbookPro ou ChordPro : chacun dans la tonalité du déroulé, ses parties dans l'ordre où la version les chante, avec son titre, ses crédits, sa tonalité, son tempo et son capodastre. Décochez un chant sous **Chants** pour le laisser de côté, puis **Télécharger le .zip**.
+
 ## Partager un déroulé avec des invités
 
 Sous **Partager**, **Créer un lien de partage** et envoyez-le à qui doit voir le déroulé - un musicien invité, par exemple. Toute personne connectée qui l'ouvre peut lire chaque chant du déroulé, même ceux qui ne sont pas dans sa bibliothèque, et garder ses propres notes. Elle ne peut pas la modifier.
