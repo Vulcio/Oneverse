@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckFileIds, deckFont, deckSlideFromLayout, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
+import { copyDeckSlide, deckFileIds, deckFirstLineLift, deckFont, deckSlideFromLayout, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -163,5 +163,21 @@ describe("a deck's own layouts (issue #720)", () => {
     expect(renamed.layouts![0]!.background.file).toBe("bg2");
     expect(renamed.layouts![0]!.elements.map((element) => element.id)).toEqual(["el_band", "el_text"]);
     expect(() => readDeckDocument({ ...document, slides: [{ ...newDeckSlide(), elements: [layout.elements[0]] }] })).toThrow(/el_band is used twice/);
+  });
+});
+
+describe("where a text box's first line sits (#723)", () => {
+  const poppins = { ascent: 1.05, descent: 0.35, gap: 0.1 };
+  const inter = { ascent: 0.9688, descent: 0.2415, gap: 0 };
+  it("lifts a font with a line gap as PowerPoint places it", () => {
+    // Measured on PowerPoint's PDF: Poppins at 276 sat 11 units too low under Inter's baseline.
+    expect(deckFirstLineLift({ size: 276, runSize: 276, lineHeight: 1.2, box: inter, run: poppins })).toBeCloseTo(-12, 0);
+    expect(deckFirstLineLift({ size: 276, runSize: 276, lineHeight: 1.2, box: poppins, run: poppins })).toBeCloseTo(-8.3, 0);
+  });
+  it("barely moves a font without one", () => {
+    expect(Math.abs(deckFirstLineLift({ size: 64, runSize: 64, lineHeight: 1.2, box: inter, run: inter }))).toBeLessThan(0.5);
+  });
+  it("leaves the line alone when the font can't be measured", () => {
+    expect(deckFirstLineLift({ size: 40, runSize: 40, lineHeight: 1.2, box: inter, run: { ascent: 0, descent: 0, gap: 0 } })).toBe(0);
   });
 });

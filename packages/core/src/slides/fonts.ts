@@ -388,3 +388,28 @@ export function deckReplaceFont<T extends Pick<DeckDocument, "slides">>(document
   };
   return { ...document, slides: document.slides.map((slide) => ({ ...slide, elements: slide.elements.map(element) })) };
 }
+
+/** A font's vertical measures, in ems: above its baseline, below it, and the gap it asks between lines. */
+export interface DeckFontMetrics {
+  ascent: number;
+  descent: number;
+  gap: number;
+}
+
+/**
+ * How far a text box's lines move so its first line sits where PowerPoint puts it (issue #723), in the slide's
+ * units: PowerPoint gives a line its spacing (1.2 times the size when single) and splits it at the baseline as the
+ * font's ascent and line gap weigh against its descent, where a browser splits the room left over evenly above and
+ * below - and lifts the line to the box's own font's baseline when that one sits lower. Measured on PowerPoint's own
+ * PDFs, a font with a large line gap (Poppins) sat 4% of its size too low without it; one with none (Inter) moves
+ * by a fraction of a pixel.
+ */
+export function deckFirstLineLift({ size, runSize, lineHeight, box, run }: { size: number; runSize: number; lineHeight: number; box: DeckFontMetrics; run: DeckFontMetrics }): number {
+  const above = (metrics: DeckFontMetrics, at: number) => at * (lineHeight / 2 + (metrics.ascent - metrics.descent) / 2);
+  const browser = Math.max(above(box, size), above(run, runSize));
+  const whole = run.ascent + run.descent + run.gap;
+  if (!(whole > 0)) return 0;
+  const powerPoint = runSize * lineHeight * ((run.ascent + run.gap) / whole);
+  const lift = powerPoint - browser;
+  return Number.isFinite(lift) ? Math.round(lift * 10) / 10 : 0;
+}

@@ -3,7 +3,7 @@ import { Mark, Node, type Editor } from "@tiptap/core";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { deckParagraphStyle, deckRunStyle, deckTextBoxStyle, type DeckLook } from "@oneverse/screen/components/deck-slide";
+import { deckParagraphStyle, deckRunStyle, deckTextBoxStyle, useDeckTextLift, type DeckLook } from "@oneverse/screen/components/deck-slide";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 
@@ -26,11 +26,12 @@ export function DeckTextEditor({ element, look, onChange, onDone, onReady }: { e
     onUpdate: ({ editor: current }: { editor: Editor }) => handlers.current.onChange(deckTextParagraphs(current.getJSON())),
   }));
   const editor = useEditor(options, []);
+  const lift = useDeckTextLift(element, look);
   useEffect(() => {
     onReady(editor);
     return () => onReady(null);
   }, [editor, onReady]);
-  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look) }} />;
+  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look, lift) }} />;
 }
 
 /** CSS properties as an element's `style` attribute (ProseMirror renders plain HTML). */

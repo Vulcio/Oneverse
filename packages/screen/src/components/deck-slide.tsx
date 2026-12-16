@@ -1,9 +1,10 @@
-import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
+import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -218,18 +219,19 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
   const color = (value: string | undefined) => deckColor(value, look.brandColors) ?? undefined;
   const clipId = `deck-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const gradientId = `${clipId}-fill`;
+  const lift = useDeckTextLift(element.kind === "text" ? element : null, look);
   if (element.kind === "text") {
     // An empty box (a page template's, issue #680) says what goes in it in the editor, and isn't drawn on screens.
     if (element.placeholder && deckTextIsEmpty(element)) {
       if (!look.placeholders) return null;
       return (
-        <div style={{ ...place, ...deckTextBoxStyle(element, look) }} data-element="text" data-empty="">
+        <div style={{ ...place, ...deckTextBoxStyle(element, look, lift) }} data-element="text" data-empty="">
           <p style={{ ...deckParagraphStyle(element.paragraphs[0] ?? { runs: [] }, true, false), opacity: 0.45 }}>{element.placeholder}</p>
         </div>
       );
     }
     return (
-      <div style={{ ...place, ...deckTextBoxStyle(element, look) }} data-element="text">
+      <div style={{ ...place, ...deckTextBoxStyle(element, look, lift) }} data-element="text">
         <Paragraphs paragraphs={element.paragraphs} look={look} />
       </div>
     );
@@ -519,8 +521,10 @@ function Media({ url, video, fit, loop, muted, style }: { url: string; video: bo
 }
 
 /** A text box's own look, as screens draw it (and the slide editor while its words are typed). */
-export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>, look: DeckLook): CSSProperties {
+export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>, look: DeckLook, lift = 0): CSSProperties {
   return {
+    // How far its paragraphs move so the first line sits where PowerPoint puts it (`useDeckTextLift`).
+    ...({ "--deck-lift": `${lift}px` } as CSSProperties),
     display: "flex",
     flexDirection: "column",
     justifyContent: element.valign === "middle" ? "center" : element.valign === "bottom" ? "flex-end" : "flex-start",
@@ -535,6 +539,26 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
     overflowWrap: element.nowrap ? undefined : "break-word",
     whiteSpace: element.nowrap ? "pre" : "pre-wrap",
   };
+}
+
+/**
+ * How far a text box's lines move so its first line sits where PowerPoint puts it (issue #723, `deckFirstLineLift`),
+ * from its first words' font and the box's own as this browser measures them; none while the page hydrates, or
+ * when a font can't be measured.
+ */
+export function useDeckTextLift(element: Extract<DeckElement, { kind: "text" }> | null, look: DeckLook): number {
+  const loaded = useFontsLoaded();
+  if (!element || !loaded) return 0;
+  const first = element.paragraphs[0];
+  const run = first?.runs.find((each) => each.text) ?? first?.runs[0];
+  const boxFace = faceOf(element.font);
+  const boxWeight = element.bold ? 700 : (boxFace.fontWeight ?? 400);
+  const boxFamily = fontOf(element.font, look);
+  const box = fontMetrics(boxFamily, boxWeight, boxFace.fontStyle, boxFace.fontStretch);
+  const runFace = run?.font ? faceOf(run.font) : boxFace;
+  const metrics = fontMetrics(run?.font ? fontOf(run.font, look) : boxFamily, run?.bold ? 700 : run?.font ? (runFace.fontWeight ?? 400) : boxWeight, run?.italic ? "italic" : runFace.fontStyle, runFace.fontStretch);
+  if (!box || !metrics) return 0;
+  return deckFirstLineLift({ size: element.size, runSize: run?.size ?? element.size, lineHeight: first?.lineHeight ?? element.lineHeight ?? 1.2, box, run: metrics });
 }
 
 /** A text box with no words in it. */
@@ -588,6 +612,9 @@ export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, mar
     paddingLeft: paragraph.list ? `${1.2 + (paragraph.level ?? 0) * 1.2}em` : undefined,
     textIndent: marked ? "-1.2em" : undefined,
     minHeight: "1em",
+    // Moved as a whole to where PowerPoint puts the first line, without changing the room they take.
+    position: "relative",
+    top: "var(--deck-lift, 0px)",
     // Words that overflow their box run past it, never over one another.
     flexShrink: 0,
     // Kept on its line when its box says so (a box PowerPoint doesn't wrap), else wrapped with its spaces kept.
