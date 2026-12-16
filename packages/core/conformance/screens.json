@@ -11271,6 +11271,49 @@
           "expected": null
         }
       ]
+    },
+    "screenCodeFromQr": {
+      "about": "The pairing code in what a screen's QR code holds (issue #406): its /screens?code= link or the code alone; null for any other QR code.",
+      "params": [
+        "text"
+      ],
+      "cases": [
+        {
+          "name": "the screen's pairing link",
+          "args": [
+            "https://songverse.top/screens?code=K7QM3X"
+          ],
+          "expected": "K7QM3X"
+        },
+        {
+          "name": "a link with a trailing slash",
+          "args": [
+            "https://songverse.top/screens/?code=k7q-m3x"
+          ],
+          "expected": "K7QM3X"
+        },
+        {
+          "name": "the code alone",
+          "args": [
+            "K7Q-M3X"
+          ],
+          "expected": "K7QM3X"
+        },
+        {
+          "name": "another site's link",
+          "args": [
+            "https://example.com/?code=K7QM3X"
+          ],
+          "expected": null
+        },
+        {
+          "name": "a ticket or any other text",
+          "args": [
+            "Hello there"
+          ],
+          "expected": null
+        }
+      ]
     }
   }
 }

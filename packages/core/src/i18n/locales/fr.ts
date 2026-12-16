@@ -11,6 +11,11 @@ const fr: typeof en = {
     loading: "Chargement…",
     share: "Partager…",
     tooManyRequests: "Trop de requêtes, réessayez dans un instant.",
+    qrScan: "Scanner",
+    qrScanTitle: "Scanner le code QR",
+    qrScanHint: "Pointez la caméra vers le code QR.",
+    qrNoCamera: "La caméra ne peut pas s'ouvrir ici. Autorisez-la dans les réglages du navigateur, ou saisissez le code.",
+    qrNotThis: "Ce code QR n'est pas l'un des nôtres : continuez à scanner.",
   },
   auth: {
     welcome: "Bienvenue",

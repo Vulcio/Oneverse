@@ -32,7 +32,7 @@ import { readRecordingChords, type RecordingChord } from "../recording/chords.js
 import { cuesFromChords, downbeatShift, recordingBars, recordingChordSymbol, recordingSteps } from "../recording/chord-bars.js";
 import { clickGrid, shiftRecordingBeat } from "../recording/click-grid.js";
 import { applyLiveOp, cueItem, cueTarget, liveSessionAt, mayCue, mayPresent, mayRoute } from "../live/index.js";
-import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyricSlideLines, screenChordLabel, screenAutoTextSize, screenSectionKind, screenTextEffects, screenShowsChart, screenWidgetShows, screenSectionText, ScreenSectionStyleSchema, slideAtPosition, sungAtPosition, textSlides, passageSlides, slideKey, normalizeScreenCode, composeScreenTheme, filterScreenTemplates, placeScreenWidget, readScreenEffects, readScreenTemplate, readScreenTimer, resolveScreenTheme, screenBaseColor, splitScreenTheme, screenWidgetLayer, SCREEN_LAYOUT_PRESETS, SCREEN_THEME_TEMPLATES, ScreenWidgetSchema, screenQrPayload, screenSlideCount, screenThemeContrast, sectionEnergy, readIsf, readIsfValues, readScreenReport, screenTier, shaderControlValue, advanceShaderClock, reactionLevel } from "../screens/index.js";
+import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyricSlideLines, screenChordLabel, screenAutoTextSize, screenSectionKind, screenTextEffects, screenShowsChart, screenWidgetShows, screenSectionText, ScreenSectionStyleSchema, slideAtPosition, sungAtPosition, textSlides, passageSlides, slideKey, normalizeScreenCode, screenCodeFromQr, composeScreenTheme, filterScreenTemplates, placeScreenWidget, readScreenEffects, readScreenTemplate, readScreenTimer, resolveScreenTheme, screenBaseColor, splitScreenTheme, screenWidgetLayer, SCREEN_LAYOUT_PRESETS, SCREEN_THEME_TEMPLATES, ScreenWidgetSchema, screenQrPayload, screenSlideCount, screenThemeContrast, sectionEnergy, readIsf, readIsfValues, readScreenReport, screenTier, shaderControlValue, advanceShaderClock, reactionLevel } from "../screens/index.js";
 import { deckColor, deckFileIds, deckSlideLines, deckSlideName, deckSlides, readDeckDocument } from "../slides/index.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
@@ -2600,6 +2600,18 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "typed in lower case with a space", args: ["k7q m3x"] },
           { name: "a letter it never uses (O)", args: ["K7Q-O3X"] },
           { name: "too short", args: ["K7QM"] },
+        ],
+      },
+      screenCodeFromQr: {
+        about: "The pairing code in what a screen's QR code holds (issue #406): its /screens?code= link or the code alone; null for any other QR code.",
+        params: ["text"],
+        run: (text: string) => screenCodeFromQr(text),
+        cases: [
+          { name: "the screen's pairing link", args: ["https://songverse.top/screens?code=K7QM3X"] },
+          { name: "a link with a trailing slash", args: ["https://songverse.top/screens/?code=k7q-m3x"] },
+          { name: "the code alone", args: ["K7Q-M3X"] },
+          { name: "another site's link", args: ["https://example.com/?code=K7QM3X"] },
+          { name: "a ticket or any other text", args: ["Hello there"] },
         ],
       },
     },

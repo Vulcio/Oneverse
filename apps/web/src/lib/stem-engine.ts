@@ -377,7 +377,7 @@ function updateMediaSession() {
     const metadata = new MediaMetadata({ title: state.title, artist: song?.artist || "Songverse", album: song?.artist ? "Songverse" : "" });
     media.metadata = metadata;
     // Its cover (issue #173), once it's loaded or drawn - if the song hasn't changed meanwhile.
-    void mediaArtwork({ title: state.title, imageUrl: song?.imageUrl }).then((artwork) => {
+    void mediaArtwork({ title: state.title, artist: song?.artist, imageUrl: song?.imageUrl }).then((artwork) => {
       if (artwork.length > 0 && navigator.mediaSession.metadata === metadata) metadata.artwork = artwork;
     });
   }

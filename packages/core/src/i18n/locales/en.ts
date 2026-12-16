@@ -11,6 +11,11 @@ const en = {
     loading: "Loading…",
     share: "Share…",
     tooManyRequests: "Too many requests, try again in a moment.",
+    qrScan: "Scan",
+    qrScanTitle: "Scan the QR code",
+    qrScanHint: "Point the camera at the QR code.",
+    qrNoCamera: "The camera can't be opened here. Allow it in the browser's settings, or type the code.",
+    qrNotThis: "That QR code isn't one of ours: keep scanning.",
   },
   auth: {
     welcome: "Welcome",
