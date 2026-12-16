@@ -2,6 +2,7 @@ import type { StemPart } from "@oneverse/core";
 import { ArrowUpDown, AudioLines, ChevronDown, ClefBass, Drum, Ellipsis, Guitar, Metronome, Mic, MicVocal, Piano, UserRoundPlus, type LucideIcon } from "lucide-react";
 import { useId, useMemo, type CSSProperties, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { StemTrackActions } from "#/components/stem-track-actions";
 import { StoredTakes } from "#/components/stored-takes";
 import { Button } from "@oneverse/ui/components/button";
@@ -159,9 +160,9 @@ function PartRow({ track, ...props }: StemMixProps & { track: StemTrack }) {
           <span className="block truncate text-sm font-medium">{name}</span>
         )}
         {/* Who recorded it, and the key it was sung in (issues #131, #135) - never its file's name. */}
-        {track.by || track.offset ? (
-          <span className="hidden truncate text-xs text-muted-foreground sm:block">
-            {[track.by ? t("stems.recordedBy", { name: track.by }) : null, track.offset ? t("stems.sungAt", { shift: signed(track.offset) }) : null].filter(Boolean).join(" · ")}
+        {track.by || track.offset || track.forWhom ? (
+          <span className="hidden truncate text-xs text-muted-foreground sm:block" data-testid="stem-track-details">
+            {[track.by ? t("stems.recordedBy", { name: track.by }) : null, track.offset ? t("stems.sungAt", { shift: signed(track.offset) }) : null, forWhomText(track.forWhom, t)].filter(Boolean).join(" · ")}
           </span>
         ) : null}
       </span>
@@ -402,3 +403,11 @@ export function Waveform({
   );
 }
 
+
+/** Who a track is for (issue #728): "Only me", "For Sunday", "For Morning Band", "Asked to Morning Band". */
+function forWhomText(forWhom: StemTrack["forWhom"], t: TFunction): string | null {
+  if (!forWhom) return null;
+  if (forWhom.kind === "ME") return t("recorder.forMeShort");
+  const name = forWhom.name ?? (forWhom.kind === "SET" ? t("sets.untitled") : "…");
+  return forWhom.kind === "SET" ? t("recorder.forSetShort", { set: name }) : forWhom.kind === "TEAM" ? t("recorder.forTeamShort", { team: name }) : t("recorder.askedTeamShort", { team: name });
+}

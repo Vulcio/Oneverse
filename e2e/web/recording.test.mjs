@@ -547,11 +547,15 @@ await step("on a set's song page: a new multitrack for that set, what the player
   if ((await forWho.inputValue()) !== "PRIVATE") throw new Error(await forWho.inputValue());
   await forWho.selectOption("SET");
   await dialog().getByText(/Everyone in the set hears it/).waitFor();
+  // Said on the line that stays when the choices are folded.
+  if (!(await dialog().getByTestId("recorder-summary").textContent()).endsWith(`For Sunday ${stamp}`)) throw new Error(await dialog().getByTestId("recorder-summary").textContent());
   await recordAndKeep(1);
   sundayBand = (await files(webSong.id)).find((file) => file.multitrackName === "Sunday band");
   if (sundayBand?.multitrackSetlistId !== sunday.id || sundayBand.stemPart !== "KEYS" || sundayBand.visibility !== "SET") throw new Error(JSON.stringify(sundayBand));
   // Listed again, the set's multitrack is the one the player picks here.
   await page.waitForFunction((id) => document.querySelector('[data-testid="stem-multitrack"]')?.value === id, sundayBand.multitrackId, { timeout: 15000 });
+  // Its track in the player says who it's for (issue #728).
+  await page.locator('[data-testid="stem-track"][data-part="KEYS"]').getByTestId("stem-track-details").getByText(`For Sunday ${stamp}`).waitFor({ timeout: 15000 });
   // Elsewhere, what was chosen for the song.
   await page.goto(`${WEB}/library/${webSong.id}`);
   await page.getByTestId("stem-multitrack").waitFor();

@@ -91,6 +91,8 @@ export interface StemTrack {
   recorder?: { name: string; avatarUrl: string | null } | null;
   /** The viewer uploaded or recorded it. */
   mine?: boolean;
+  /** Who it's for (issue #728): one's own recording kept to oneself, a set's, a team's, or asked for a team; null: nothing to say. */
+  forWhom?: { kind: "ME" } | { kind: "SET" | "TEAM" | "ASKED"; name: string | null } | null;
   /** Kept as uploaded (issue #145): no actions, no one's badge. */
   locked?: boolean;
   /** The viewer can record into it, merge it or delete it (issue #142). */
@@ -295,6 +297,7 @@ export function tracksOf(stems: StemFile[]): StemTrack[] {
       by: stem.mine === false ? (stem.uploadedBy?.displayName ?? null) : null,
       recorder: stem.uploadedBy && !stem.locked && (stem.multitrackId || uploaders.size > 1) ? { name: stem.uploadedBy.displayName, avatarUrl: stem.uploadedBy.avatarUrl ?? null } : null,
       mine: stem.mine,
+      forWhom: forWhomOf(stem),
       locked: !!stem.locked,
       canChange: stem.canChange,
       filename: stem.filename,
@@ -377,4 +380,13 @@ export function otherSourceFiles(attachments: Attachment[], source: "MASTER" | "
   const offered = playbackSourcesOf({ files: attachments, youtube: false });
   const to = offered.includes("TAKES") ? "TAKES" : offered.includes("STEMS") ? "STEMS" : null;
   return to ? sourceFilesOf(attachments, to, multitrackId, setlistId, versionMultitrackId).stems : [];
+}
+
+/** Who a track is for (issue #728), as its row says it. */
+function forWhomOf(stem: StemFile): StemTrack["forWhom"] {
+  if (stem.locked) return null;
+  if (stem.askedTeam) return { kind: "ASKED", name: stem.askedTeam.name };
+  if (stem.visibility === "SET") return { kind: "SET", name: stem.multitrackSetlist?.name ?? null };
+  if (stem.visibility === "TEAM") return { kind: "TEAM", name: stem.visibleToTeam?.name ?? null };
+  return stem.visibility === "PRIVATE" && stem.mine && stem.origin === "RECORDED" ? { kind: "ME" } : null;
 }

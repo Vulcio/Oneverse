@@ -642,7 +642,15 @@ export function RecordScreen({
   });
 
   const intoName = multitrack ? nameOf(multitrack, multitracks.indexOf(multitrack)) : t("stems.newMultitrack");
-  const summary = [partLabel(choice), intoName, multitrack ? (range.label ?? (what === "song" ? t("recorder.screen.wholeSong") : null)) : null].filter(Boolean).join(" · ");
+  // Who the take is for (issue #728), on the line that stays when the choices are folded.
+  const chosenTeam = takeAudience.visibility === "TEAM" ? teams.find((team) => team.id === takeAudience.teamId) : undefined;
+  const forWhom =
+    takeAudience.visibility === "SET" && takeSet
+      ? t("recorder.forSetShort", { set: takeSet.name })
+      : chosenTeam
+        ? t(askedTeam ? "recorder.askedTeamShort" : "recorder.forTeamShort", { team: chosenTeam.name })
+        : t("recorder.forMeShort");
+  const summary = [partLabel(choice), intoName, multitrack ? (range.label ?? (what === "song" ? t("recorder.screen.wholeSong") : null)) : null, forWhom].filter(Boolean).join(" · ");
   const recordingNow = phase === "recording";
   const toggles = (
     <>
