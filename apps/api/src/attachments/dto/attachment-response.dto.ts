@@ -13,6 +13,8 @@ export class AttachmentResponseDto {
   @ApiProperty({ enum: STEM_PARTS, nullable: true }) stemPart!: StemPart | null;
   @ApiProperty({ nullable: true, description: "Its own name for the part, shown instead of the part's." }) partName!: string | null;
   @ApiProperty({ description: "The viewer uploaded it." }) mine!: boolean;
+  @ApiProperty({ nullable: true, description: "Sheet music and other printed files (issue #34): the instrument it's written for. Null: for anyone." }) instrument!: string | null;
+  @ApiProperty({ nullable: true, description: "The key a printed file is written in. Null: the song's." }) writtenKey!: string | null;
   @ApiProperty({ nullable: true }) recordingKey!: string | null;
   @ApiProperty({ nullable: true }) recordingTempo!: number | null;
   @ApiProperty({ nullable: true }) recordingFirstBeat!: number | null;

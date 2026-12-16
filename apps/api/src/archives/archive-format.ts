@@ -94,6 +94,8 @@ const ArchiveAttachmentSchema = z.object({
   origin: z.enum(["UPLOADED", "SEPARATED", "RECORDED"]).default("UPLOADED"),
   detected: z.array(text(100)).max(50).default([]),
   partName: optionalText(200),
+  instrument: optionalText(200),
+  writtenKey: optionalText(40),
   recordingKey: optionalText(40),
   recordingTempo: z.number().nullish(),
   recordingFirstBeat: z.number().nullish(),

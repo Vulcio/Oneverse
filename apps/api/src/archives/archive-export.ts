@@ -123,6 +123,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
           origin: file.origin,
           detected: file.detected,
           partName: file.partName,
+          instrument: file.instrument,
+          writtenKey: file.writtenKey,
           recordingKey: file.recordingKey,
           recordingTempo: file.recordingTempo,
           recordingFirstBeat: file.recordingFirstBeat,

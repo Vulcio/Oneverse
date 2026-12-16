@@ -2660,6 +2660,11 @@ model Attachment {
   // (BPM), when they aren't the song's - null means the song's (issue #65).
   recordingKey           String?
   recordingTempo         Float?
+  // For sheet music and other printed files (issue #34): the instrument
+  // it's written for ("Bass", "Trumpet in Bb") and the key it's written
+  // in, both optional - null: for anyone, in the song's key.
+  instrument             String?
+  writtenKey             String?
   // Where its first beat falls, in seconds from its start (issue #100):
   // what places the metronome against it. Null means at 0:00.
   recordingFirstBeat     Float?

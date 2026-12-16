@@ -102,11 +102,11 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       form.append("file", file);
       return request<Attachment>(`/song-versions/${songVersionId}/attachments`, { method: "POST", body: form });
     },
-    /** An audio file's part (a stem) and its recording's key and tempo; what's left out stays, null clears. */
+    /** An audio file's part (a stem) and its recording's key and tempo, a printed file's instrument and written key (issue #34); what's left out stays, null clears. */
     updateAttachment: (
       songVersionId: string,
       attachmentId: string,
-      change: { stemPart?: StemPart | null; visibility?: AttachmentVisibility; teamId?: string | null } & { [K in Exclude<keyof RecordingDetails, "process" | "otherTake">]?: RecordingDetails[K] | null } & { otherTake?: boolean; cuePoints?: CuePoint[] | null; locked?: boolean; confirmDetected?: true; recordingBeatShift?: { seconds?: number; beats?: number } },
+      change: { stemPart?: StemPart | null; visibility?: AttachmentVisibility; teamId?: string | null } & { [K in Exclude<keyof RecordingDetails, "process" | "otherTake">]?: RecordingDetails[K] | null } & { otherTake?: boolean; cuePoints?: CuePoint[] | null; locked?: boolean; confirmDetected?: true; recordingBeatShift?: { seconds?: number; beats?: number }; instrument?: string | null; writtenKey?: string | null },
     ) => request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}`, { method: "PATCH", body: JSON.stringify(change) }),
     /** Cleans up an audio file afterwards (issue #132): RNNoise on a voice, its level, its noise - in the background, back as Opus. */
     processAttachment: (songVersionId: string, attachmentId: string, steps: ("voice" | "level" | "noise")[]) =>

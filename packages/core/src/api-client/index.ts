@@ -2955,6 +2955,9 @@ export interface Attachment {
   partName: string | null;
   /** The viewer uploaded it (issue #131): others' parts say who recorded them. */
   mine: boolean;
+  /** Sheet music and other printed files (issue #34): the instrument it's written for, and the key it's written in; null: for anyone, in the song's key. */
+  instrument?: string | null;
+  writtenKey?: string | null;
   /** For audio: the recording's key and tempo (BPM) when they aren't the song's, else null. */
   recordingKey: string | null;
   recordingTempo: number | null;

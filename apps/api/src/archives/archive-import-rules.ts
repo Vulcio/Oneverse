@@ -115,6 +115,8 @@ export function attachmentData(file: ArchiveAttachment, songVersionId: string, u
     origin: file.origin,
     detected: file.detected,
     partName: file.partName ?? null,
+    instrument: file.instrument ?? null,
+    writtenKey: file.writtenKey ?? null,
     recordingKey: file.recordingKey ?? null,
     recordingTempo: file.recordingTempo ?? null,
     recordingFirstBeat: file.recordingFirstBeat ?? null,

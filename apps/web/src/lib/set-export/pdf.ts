@@ -60,6 +60,8 @@ export interface PdfWords {
   page: string;
   capo: (capo: number) => string;
   playedIn: (key: string) => string;
+  /** A file written in another key than the one the set plays. */
+  writtenIn: (key: string) => string;
   /** A file that couldn't be read: its name. */
   unreadable: (name: string) => string;
   madeWith: string;
@@ -495,15 +497,20 @@ function stripMarkdown(text: string): string {
 /** A song's own file: each page of a PDF, or the picture, under a line saying whose it is and the key the set plays it in. */
 async function drawFile(w: Writer, item: PdfItem, file: Attachment, words: PdfWords) {
   const { fonts } = w;
-  const playedIn = item.chart?.key ? words.playedIn(item.chart.key) : "";
+  // The key it's written in when that isn't the one the set plays (issue #34): a part to transpose at sight, or to print again.
+  const writtenKey = file.writtenKey?.trim() || null;
+  const playedKey = item.chart?.key ?? null;
+  const keys = [writtenKey && writtenKey !== playedKey ? words.writtenIn(writtenKey) : null, playedKey ? words.playedIn(playedKey) : null].filter(Boolean).join(" · ");
   const band = (page: number, pages: number) => {
     if (w.y < w.top) w.newPage();
-    const label = `${item.number} · ${item.title}`;
+    const label = fit([`${item.number} · ${item.title}`, file.instrument?.trim() || null].filter(Boolean).join(" · "), fonts.semibold, 9.5, w.width / 2);
     const name = pages > 1 ? `${file.filename} (${page}/${pages})` : file.filename;
-    w.text(fit(label, fonts.semibold, 9.5, w.width / 2), MARGIN, w.y - 10, fonts.semibold, 9.5);
-    const after = MARGIN + fonts.semibold.widthOfTextAtSize(fit(label, fonts.semibold, 9.5, w.width / 2), 9.5);
-    w.text(fit(` · ${name}`, fonts.regular, 9.5, w.width / 2 - 70), after, w.y - 10, fonts.regular, 9.5, MUTED);
-    if (playedIn) w.text(playedIn, w.size[0] - MARGIN - fonts.regular.widthOfTextAtSize(playedIn, 9.5), w.y - 10, fonts.regular, 9.5, MUTED);
+    const keysWidth = keys ? fonts.regular.widthOfTextAtSize(keys, 9.5) : 0;
+    w.text(label, MARGIN, w.y - 10, fonts.semibold, 9.5);
+    const after = MARGIN + fonts.semibold.widthOfTextAtSize(label, 9.5);
+    const room = w.width - (after - MARGIN) - keysWidth - 16;
+    if (room > 40) w.text(fit(` · ${name}`, fonts.regular, 9.5, room), after, w.y - 10, fonts.regular, 9.5, MUTED);
+    if (keys) w.text(keys, w.size[0] - MARGIN - keysWidth, w.y - 10, fonts.regular, 9.5, MUTED);
     w.y -= 16;
     w.rule(w.y);
     w.y -= 8;

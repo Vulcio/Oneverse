@@ -316,6 +316,12 @@ export class AttachmentsService {
     if (attachment.type !== "AUDIO" && Object.values(data).some((value) => value !== null)) {
       throw new BadRequestException("Only audio files can be stems or have a recording's key and tempo");
     }
+    // What a printed file is for (issue #34): its instrument and the key it's written in.
+    if (change.instrument !== undefined || change.writtenKey !== undefined) {
+      if (attachment.type === "AUDIO") throw new BadRequestException("Only printed files have an instrument and a written key");
+      if (change.instrument !== undefined) data.instrument = change.instrument;
+      if (change.writtenKey !== undefined) data.writtenKey = change.writtenKey;
+    }
     if (Object.keys(data).some((field) => field !== "locked") && !rights.canChange) throw new ForbiddenException("Only its uploader or the song's editors can change this file");
     if (change.visibility !== undefined) {
       if (!rights.canChangeVisibility) throw new ForbiddenException("Only its uploader decides who sees this file");

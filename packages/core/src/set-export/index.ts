@@ -28,22 +28,56 @@ export function printableFile(file: { type: string; mimeType?: string | null }):
   return !file.mimeType || /^image\/(png|jpe?g)$/i.test(file.mimeType);
 }
 
+/** A song's file as the export sees it: printable or not, and who it's for (issue #34). */
+export interface SetExportFile {
+  id: string;
+  type: string;
+  mimeType?: string | null;
+  /** The instrument it's written for ("Bass"); null or left out: for anyone. */
+  instrument?: string | null;
+}
+
+/** The same instrument, however it's written: "bass" is "Bass ". */
+function sameInstrument(a: string, b: string): boolean {
+  return a.trim().localeCompare(b.trim(), undefined, { sensitivity: "base" }) === 0;
+}
+
+/**
+ * The instruments a set's printable files are written for, once each, in
+ * the order they first come: what the export offers to print for.
+ */
+export function setExportInstruments(files: readonly SetExportFile[]): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    const name = file.instrument?.trim();
+    if (name && printableFile(file) && !found.some((other) => sameInstrument(other, name))) found.push(name);
+  }
+  return found;
+}
+
 /**
  * What an item prints when it isn't changed: a song its chart, its words, or
  * its printable files (its chart when it has none); a text and a passage
  * themselves; anything else (a deck, a quiz, a song asked for) nothing.
+ * For one instrument, a song prints its files for that instrument, else
+ * its files for anyone, else its chart.
  */
 export function defaultSetExportSources(
-  item: { kind: string; hasSong: boolean; files?: { id: string; type: string; mimeType?: string | null }[] },
+  item: { kind: string; hasSong: boolean; files?: readonly SetExportFile[] },
   content: SetExportContent,
+  instrument?: string | null,
 ): SetExportSource[] {
   if (item.kind === "TEXT") return ["text"];
   if (item.kind === "PASSAGE") return ["passage"];
   if (item.kind !== "SONG" || !item.hasSong) return [];
   if (content === "words") return ["words"];
   if (content === "files") {
-    const files = (item.files ?? []).filter(printableFile).map((file) => `file:${file.id}` as const);
-    return files.length > 0 ? files : ["chart"];
+    let files = (item.files ?? []).filter(printableFile);
+    if (instrument) {
+      const theirs = files.filter((file) => file.instrument && sameInstrument(file.instrument, instrument));
+      files = theirs.length > 0 ? theirs : files.filter((file) => !file.instrument?.trim());
+    }
+    return files.length > 0 ? files.map((file) => `file:${file.id}` as const) : ["chart"];
   }
   return ["chart"];
 }

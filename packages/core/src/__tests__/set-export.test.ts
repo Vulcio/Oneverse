@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { renderChart } from "../song-document/render.js";
-import { chartToChordPro, chordRows, defaultSetExportSources, printableFile, setExportFileId, setExportFileName } from "../set-export/index.js";
+import { chartToChordPro, chordRows, defaultSetExportSources, printableFile, setExportFileId, setExportFileName, setExportInstruments } from "../set-export/index.js";
 import type { SongDocumentV2 } from "../schemas/song-document-v2.js";
 
 describe("chords set over their words", () => {
@@ -34,6 +34,21 @@ describe("what an item prints", () => {
     expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files }, "words")).toEqual(["words"]);
     expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files }, "files")).toEqual(["file:f1", "file:f3"]);
     expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: [] }, "files")).toEqual(["chart"]);
+  });
+  it("prints one instrument's files, else the files for anyone, else the chart", () => {
+    const parts = [
+      { id: "lead", type: "PDF" },
+      { id: "bass", type: "PDF", instrument: "Bass" },
+      { id: "trumpet", type: "PDF", instrument: "Trumpet in Bb" },
+      { id: "bass-audio", type: "AUDIO", instrument: "Keys" },
+    ];
+    expect(setExportInstruments(parts)).toEqual(["Bass", "Trumpet in Bb"]);
+    expect(setExportInstruments([...parts, { id: "x", type: "PDF", instrument: " bass " }])).toEqual(["Bass", "Trumpet in Bb"]);
+    expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: parts }, "files")).toEqual(["file:lead", "file:bass", "file:trumpet"]);
+    expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: parts }, "files", "bass")).toEqual(["file:bass"]);
+    expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: parts }, "files", "Drums")).toEqual(["file:lead"]);
+    expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: [parts[1]!] }, "files", "Drums")).toEqual(["chart"]);
+    expect(defaultSetExportSources({ kind: "SONG", hasSong: true, files: parts }, "chart", "Bass")).toEqual(["chart"]);
   });
   it("prints texts and passages themselves, and nothing for anything else", () => {
     expect(defaultSetExportSources({ kind: "TEXT", hasSong: false }, "words")).toEqual(["text"]);

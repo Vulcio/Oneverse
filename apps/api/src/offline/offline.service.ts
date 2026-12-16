@@ -211,7 +211,7 @@ export class OfflineService {
       select: {
         id: true,
         updatedAt: true,
-        attachments: { where: visibleFiles, select: { id: true, createdAt: true, stemPart: true, partName: true, recordingKey: true, recordingTempo: true, recordingFirstBeat: true, recordingFreeIntro: true, recordingBeats: true, recordingDownbeats: true, recordingChords: true, pitchOffset: true, recordingTimeSignature: true, multitrackId: true, multitrackName: true, multitrackSetlistId: true, cuePoints: true, locked: true, otherTake: true, processing: true, visibility: true, visibleToTeamId: true } },
+        attachments: { where: visibleFiles, select: { id: true, createdAt: true, stemPart: true, partName: true, instrument: true, writtenKey: true, recordingKey: true, recordingTempo: true, recordingFirstBeat: true, recordingFreeIntro: true, recordingBeats: true, recordingDownbeats: true, recordingChords: true, pitchOffset: true, recordingTimeSignature: true, multitrackId: true, multitrackName: true, multitrackSetlistId: true, cuePoints: true, locked: true, otherTake: true, processing: true, visibility: true, visibleToTeamId: true } },
       },
     });
     const stamps = await this.notesStamps(current.map((row) => row.id));
@@ -285,6 +285,8 @@ function songVersion(
     createdAt: Date | string;
     stemPart: string | null;
     partName: string | null;
+    instrument?: string | null;
+    writtenKey?: string | null;
     recordingKey: string | null;
     recordingTempo: number | null;
     recordingFirstBeat: number | null;
@@ -307,7 +309,7 @@ function songVersion(
   const files = attachments
     .map(
       (file) =>
-        `${file.id}@${new Date(file.createdAt).toISOString()}:${file.stemPart ?? ""}:${file.partName ?? ""}:${file.recordingKey ?? ""}:${file.recordingTempo ?? ""}:${file.recordingFirstBeat ?? ""}:${file.recordingFreeIntro ?? false}:${file.recordingBeats?.length ?? 0}:${Array.isArray(file.recordingChords) ? file.recordingChords.length : 0}:${file.pitchOffset ?? ""}:${file.recordingTimeSignature ?? ""}:${file.multitrackId ?? ""}:${file.multitrackName ?? ""}:${file.multitrackSetlistId ?? ""}:${JSON.stringify(file.cuePoints ?? null)}:${file.locked ?? false}:${file.otherTake}:${file.processing ?? ""}:${file.visibility}:${file.visibleToTeamId ?? ""}`,
+        `${file.id}@${new Date(file.createdAt).toISOString()}:${file.stemPart ?? ""}:${file.partName ?? ""}${file.instrument || file.writtenKey ? `|${file.instrument ?? ""}|${file.writtenKey ?? ""}` : ""}:${file.recordingKey ?? ""}:${file.recordingTempo ?? ""}:${file.recordingFirstBeat ?? ""}:${file.recordingFreeIntro ?? false}:${file.recordingBeats?.length ?? 0}:${Array.isArray(file.recordingChords) ? file.recordingChords.length : 0}:${file.pitchOffset ?? ""}:${file.recordingTimeSignature ?? ""}:${file.multitrackId ?? ""}:${file.multitrackName ?? ""}:${file.multitrackSetlistId ?? ""}:${JSON.stringify(file.cuePoints ?? null)}:${file.locked ?? false}:${file.otherTake}:${file.processing ?? ""}:${file.visibility}:${file.visibleToTeamId ?? ""}`,
     )
     .sort();
   return hash({ updatedAt: new Date(updatedAt).toISOString(), files });

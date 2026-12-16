@@ -1,8 +1,11 @@
 import {
+  CHORD_NOTATIONS,
   defaultSetExportSources,
+  setExportInstruments,
   setExportFileId,
   type Attachment,
   type ChartPreferences,
+  type ChordNotationValue,
   type RenderedPass,
   type SetExportContent,
   type SetExportSource,
@@ -33,6 +36,8 @@ const contentStore = deviceChoice<SetExportContent>("songverse.setExport.content
 const paperStore = deviceChoice<"auto" | "a4" | "letter">("songverse.setExport.paper", "auto", ["auto", "a4", "letter"]);
 const runningOrderStore = deviceFlag("songverse.setExport.runningOrder", true);
 const newPageStore = deviceFlag("songverse.setExport.newPage", true);
+// The chord names the PDF writes (issue #34): the player's own until changed here.
+const notationStore = deviceChoice<"own" | ChordNotationValue>("songverse.setExport.notation", "own", ["own", ...CHORD_NOTATIONS]);
 
 /** Letter where it's the usual paper (the Americas' Letter countries), A4 elsewhere. */
 function localPaper(): "a4" | "letter" {
@@ -165,7 +170,11 @@ function sourcesOf(entry: ExportItem): SetExportSource[] {
 
 function sourceLabel(source: SetExportSource, files: Attachment[], t: TFunction): string {
   const fileId = setExportFileId(source);
-  if (fileId) return files.find((file) => file.id === fileId)?.filename ?? source;
+  if (fileId) {
+    const file = files.find((one) => one.id === fileId);
+    if (!file) return source;
+    return [file.instrument?.trim() || null, file.filename].filter(Boolean).join(" · ");
+  }
   return t(`setExport.source${source[0]!.toUpperCase()}${source.slice(1)}`);
 }
 
@@ -185,14 +194,20 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
   const paper = storedPaper === "auto" ? localPaper() : storedPaper;
   const runningOrder = runningOrderStore.use();
   const newPage = newPageStore.use();
+  const storedNotation = notationStore.use();
+  const notation = storedNotation === "own" ? undefined : storedNotation;
+  // Only one instrument's files (issue #34): a bass player's set. Empty: every file.
+  const [instrument, setInstrument] = useState("");
+  const instruments = useMemo(() => setExportInstruments(items.flatMap((entry) => entry.files)), [items]);
+  const forInstrument = content === "files" && instruments.includes(instrument) ? instrument : null;
   // Items changed from the choice for everything, by item.
   const [own, setOwn] = useState<Record<string, SetExportSource[]>>({});
   const [busy, setBusy] = useState<"print" | "pdf" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const defaults = useMemo(
-    () => new Map(items.map((entry) => [entry.item.id, defaultSetExportSources({ kind: entry.item.kind ?? "SONG", hasSong: !!entry.view, files: entry.files }, content)])),
-    [items, content],
+    () => new Map(items.map((entry) => [entry.item.id, defaultSetExportSources({ kind: entry.item.kind ?? "SONG", hasSong: !!entry.view, files: entry.files }, content, forInstrument)])),
+    [items, content, forInstrument],
   );
   const chosen = (entry: ExportItem) => own[entry.item.id] ?? defaults.get(entry.item.id) ?? [];
   const changed = items.filter((entry) => own[entry.item.id] && !sameSources(own[entry.item.id]!, defaults.get(entry.item.id) ?? [])).length;
@@ -210,7 +225,7 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
     const passName = (pass: RenderedPass) => passLabel(pass, t);
     const bytes = await buildSetPdf(
       items.map((entry, index) => {
-        const chart = entry.view ? renderPlayerChart(entry.view, ALL_CHORDS) : null;
+        const chart = entry.view ? renderPlayerChart(entry.view, ALL_CHORDS, notation) : null;
         const song = entry.item.song;
         const kind = entry.item.kind ?? "SONG";
         return {
@@ -239,6 +254,7 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
         page: t("setExport.page"),
         capo: (capo) => t("setExport.capo", { capo }),
         playedIn: (key) => t("setExport.playedIn", { key }),
+        writtenIn: (key) => t("setExport.writtenIn", { key }),
         unreadable: (name) => t("setExport.unreadable", { name }),
         madeWith: t("setExport.madeWith"),
         pageOf: (page, pages) => t("setExport.pageOf", { page, pages }),
@@ -265,14 +281,15 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
 
   const contents: SetExportContent[] = ["chart", "words", "files"];
   const contentLabel = (value: SetExportContent) => t(`setExport.content${value[0]!.toUpperCase()}${value.slice(1)}`);
-  const pagesSummary = [paper === "a4" ? t("setExport.paperA4") : t("setExport.paperLetter"), runningOrder ? t("setExport.pagesRunningOrder") : null, newPage ? t("setExport.pagesNewPage") : null]
+  const notationLabel = (value: ChordNotationValue) => t(`dashboard.notation${value[0]}${value.slice(1).toLowerCase()}`);
+  const pagesSummary = [paper === "a4" ? t("setExport.paperA4") : t("setExport.paperLetter"), notation ? notationLabel(notation) : null, runningOrder ? t("setExport.pagesRunningOrder") : null, newPage ? t("setExport.pagesNewPage") : null]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col border-b">
-        <Section title={t("setExport.content")} summary={contentLabel(content)} testId="set-export-content">
+        <Section title={t("setExport.content")} summary={[contentLabel(content), forInstrument].filter(Boolean).join(" · ")} testId="set-export-content">
           <fieldset className="flex flex-col gap-2 text-sm">
             <legend className="sr-only">{t("setExport.content")}</legend>
             {contents.map((value) => (
@@ -281,7 +298,20 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
                 {contentLabel(value)}
               </label>
             ))}
-            {content === "files" ? <p className="text-xs text-muted-foreground">{t("setExport.contentFilesHint")}</p> : null}
+            {content === "files" && instruments.length > 0 ? (
+              <label className="flex items-center gap-2 pl-6">
+                {t("setExport.instrument")}
+                <NativeSelect compact value={forInstrument ?? ""} onChange={(event) => setInstrument(event.target.value)} data-testid="set-export-instrument">
+                  <option value="">{t("setExport.everyInstrument")}</option>
+                  {instruments.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            ) : null}
+            {content === "files" ? <p className="text-xs text-muted-foreground">{t(forInstrument ? "setExport.contentInstrumentHint" : "setExport.contentFilesHint")}</p> : null}
           </fieldset>
         </Section>
         <Section
@@ -362,6 +392,17 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
               <NativeSelect compact value={paper} onChange={(event) => paperStore.set(event.target.value as "a4" | "letter")} data-testid="set-export-paper">
                 <option value="a4">{t("setExport.paperA4")}</option>
                 <option value="letter">{t("setExport.paperLetter")}</option>
+              </NativeSelect>
+            </label>
+            <label className="flex items-center gap-2">
+              {t("setExport.chordNames")}
+              <NativeSelect compact value={storedNotation} onChange={(event) => notationStore.set(event.target.value as "own" | ChordNotationValue)} data-testid="set-export-notation">
+                <option value="own">{t("setExport.chordNamesOwn")}</option>
+                {CHORD_NOTATIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {notationLabel(value)}
+                  </option>
+                ))}
               </NativeSelect>
             </label>
             <label className="flex items-center gap-2">

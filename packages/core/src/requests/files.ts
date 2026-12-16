@@ -75,6 +75,10 @@ export const UpdateAttachmentSchema = z.strictObject({
   stemPart: z.enum(STEM_PARTS).nullable().optional(),
   /** Its own name for the part (issue #131); "" or null: the part's. */
   partName: clearableText(40),
+  /** Sheet music and other printed files (issue #34): the instrument it's written for ("Bass", "Trumpet in Bb"); "" or null: for anyone. */
+  instrument: clearableText(40),
+  /** The key a printed file is written in ("Bb", "F#m"); "" or null: the song's. */
+  writtenKey: clearableText(12),
   recordingKey: z.string().max(12).nullable().optional(),
   recordingTempo: z.number().min(20).max(400).nullable().optional(),
   recordingFirstBeat: z.number().min(0).max(600).nullable().optional(),

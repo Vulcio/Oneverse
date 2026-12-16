@@ -67,8 +67,25 @@ try {
     }).observe(document, { childList: true, subtree: true });
   });
 
-  await step("Export on the set's page: PDF, everything folded, each fold saying what it's set to", async () => {
+  await step("the song's Files: Bass.pdf is for the bass, written in C", async () => {
     await signIn(page, leader);
+    await page.goto(`${WEB}/library/${holy.id}?tab=files`);
+    // Hydrated first: typed into before, the field forgets it.
+    await page.waitForLoadState("networkidle");
+    const row = page.getByTestId("files-list").locator("li").filter({ hasText: "Bass.pdf" });
+    const patched = (field) => page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/attachments/") && (response.request().postData() ?? "").includes(field));
+    const saved = patched("instrument");
+    await row.getByTestId("file-instrument-input").fill("Bass");
+    await row.getByTestId("file-instrument-input").press("Enter");
+    await saved;
+    const keySaved = patched("writtenKey");
+    await row.getByTestId("file-written-key").selectOption("C");
+    await keySaved;
+    const [file] = await api(leader, "GET", `/song-versions/${holy.id}/attachments`);
+    if (file.instrument !== "Bass" || file.writtenKey !== "C") throw new Error(JSON.stringify({ instrument: file.instrument, writtenKey: file.writtenKey }));
+  });
+
+  await step("Export on the set's page: PDF, everything folded, each fold saying what it's set to", async () => {
     await page.goto(`${WEB}/sets/${set.id}`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("set-export").click();
@@ -86,7 +103,7 @@ try {
     await page.getByTestId("set-export-source-file").check();
     await page.getByTestId("set-export-source-chart").uncheck();
     await page.keyboard.press("Escape");
-    await holyRow.getByTestId("set-export-item-choice").getByText("Bass.pdf").waitFor();
+    await holyRow.getByTestId("set-export-item-choice").getByText("Bass · Bass.pdf").waitFor();
     await dialog.getByTestId("set-export-items-summary").getByText("All 4 · 1 changed").waitFor();
   });
 
@@ -108,7 +125,27 @@ try {
     if (!chart.includes("mazing")) throw new Error(`chart words: ${chart}`);
     if (!pages[3].includes("The LORD is my shepherd")) throw new Error(`passage: ${pages[3]}`);
     if (!pages[4].includes("Bass part page 1") || !pages[5].includes("Bass part page 2") || !pages[4].includes("Bass.pdf")) throw new Error(`file pages: ${pages[4]} | ${pages[5]}`);
+    // Its instrument, and the key it's written in beside the one the set plays.
+    if (!pages[4].includes("Bass") || !pages[4].includes("Written in C · Played in D")) throw new Error(`file header: ${pages[4]}`);
     if (!pages.every((one, index) => one.includes(`${index + 1} / 6`))) throw new Error("page numbers");
+  });
+
+  await step("for the bass, in Nashville numbers: Bass.pdf for its song, the chart for a song without one", async () => {
+    const dialog = page.getByTestId("set-export-dialog");
+    await dialog.getByTestId("set-export-items-toggle").click();
+    await dialog.getByTestId("set-export-content-toggle").click();
+    await dialog.getByTestId("set-export-content-files").check();
+    await dialog.getByTestId("set-export-instrument").selectOption("Bass");
+    await dialog.getByTestId("set-export-content-summary").getByText("The songs' own files (PDF, pictures) · Bass").waitFor();
+    await dialog.getByTestId("set-export-pages-toggle").click();
+    await dialog.getByTestId("set-export-notation").selectOption("NASHVILLE");
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByTestId("set-export-pdf").click()]);
+    const bass = await pdfText(fs.readFileSync(await download.path()));
+    if (bass.length !== 6 || !bass[4].includes("Bass part page 1")) throw new Error(`${bass.length} pages: ${JSON.stringify(bass)}`);
+    // In A, A7 is 1⁷-ish and D is 4: Nashville numbers, no letters.
+    const chart = bass[2].replace(/\s+/g, " ");
+    if (!/\b4\b/.test(chart) || /\bA7\b/.test(chart)) throw new Error(`Nashville chart: ${chart}`);
+    await dialog.getByTestId("set-export-notation").selectOption("own");
   });
 
   await step("Print prints the same file", async () => {

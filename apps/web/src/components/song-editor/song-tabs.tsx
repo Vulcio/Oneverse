@@ -22,7 +22,7 @@ import { CleanUp } from "./clean-up";
 import { SeparateButton, SeparationList, useStemSeparations } from "./stem-separation";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Empty } from "@oneverse/ui/components/empty";
-import { AudienceSelect, audienceText, AudioPlayer, FILE_TYPES, MultitrackBox, RecordingFields } from "./attachment-parts";
+import { AudienceSelect, audienceText, AudioPlayer, FILE_TYPES, MultitrackBox, PrintedFileFields, RecordingFields } from "./attachment-parts";
 
 const NEW_MULTITRACK = "__new";
 
@@ -216,6 +216,7 @@ export function AttachmentsTab({
           ) : null}
         </div>
       ) : null}
+      {kind === "files" ? <PrintedFileFields attachment={attachment} songKey={songKey} busy={busyId !== null} onChange={(change) => void update([attachment], change)} /> : null}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="file-visibility">
         {attachment.canChangeVisibility ? (
           <label className="flex items-center gap-2">

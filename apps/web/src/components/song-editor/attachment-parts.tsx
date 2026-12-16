@@ -25,6 +25,78 @@ export const audienceOf = (value: string): AttachmentAudience =>
  * see the song, or the people it's shared with (#79) - those two for who
  * manages the song.
  */
+/**
+ * Sheet music and other printed files (issue #34): the instrument it's
+ * written for and the key it's written in, both optional - what a set's
+ * export names it by and checks against the key the set plays.
+ */
+export function PrintedFileFields({ attachment, songKey, busy, onChange }: { attachment: Attachment; songKey?: string; busy: boolean; onChange: (change: { instrument?: string | null; writtenKey?: string | null }) => void }) {
+  const { t } = useTranslation();
+  const saved = attachment.instrument ?? "";
+  const [instrument, setInstrument] = useState(saved);
+  // What was last sent, so Enter then leaving the field saves once.
+  const sent = useRef(saved);
+  useEffect(() => {
+    setInstrument(saved);
+    sent.current = saved;
+  }, [saved]);
+  const suggestions = t("songEditor.instrumentSuggestions").split(",").map((name) => name.trim()).filter(Boolean);
+  const listId = `instruments-${attachment.id}`;
+  function save() {
+    const next = instrument.trim();
+    if (next === sent.current) return;
+    sent.current = next;
+    onChange({ instrument: next || null });
+  }
+  if (!attachment.canChange) {
+    if (!attachment.instrument && !attachment.writtenKey) return null;
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="file-instrument">
+        {[attachment.instrument, attachment.writtenKey ? t("songEditor.writtenIn", { key: attachment.writtenKey }) : null].filter(Boolean).join(" · ")}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="file-instrument">
+      <label className="flex items-center gap-2">
+        {t("songEditor.instrument")}
+        <Input
+          className="h-8 w-40 text-xs"
+          value={instrument}
+          maxLength={40}
+          list={listId}
+          disabled={busy}
+          placeholder={t("songEditor.instrumentAny")}
+          aria-label={t("songEditor.instrumentFor", { name: attachment.filename })}
+          onChange={(event) => setInstrument(event.target.value)}
+          onBlur={save}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") save();
+          }}
+          data-testid="file-instrument-input"
+        />
+        <datalist id={listId}>
+          {suggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </label>
+      <label className="flex items-center gap-2">
+        {t("songEditor.writtenKey")}
+        <KeySelect
+          compact
+          value={attachment.writtenKey ?? ""}
+          disabled={busy}
+          aria-label={t("songEditor.writtenKeyFor", { name: attachment.filename })}
+          noneLabel={songKey ? t("stems.songsKeyIs", { key: songKey }) : t("stems.songsKey")}
+          onChange={(value) => onChange({ writtenKey: value || null })}
+          data-testid="file-written-key"
+        />
+      </label>
+    </div>
+  );
+}
+
 export function AudienceSelect({
   value,
   teams,
