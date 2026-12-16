@@ -89,6 +89,15 @@ try {
     await page.waitForFunction(() => window.__printed === 1, null, { timeout: 15000 });
     if ((await page.getByTestId("deck-print-page").count()) !== 2) throw new Error("pages");
     await page.emulateMedia({ media: "print" });
+    // Each slide drawn on its own page, not all stacked on the first.
+    const placed = await page.getByTestId("deck-print-page").evaluateAll((pages) =>
+      pages.map((one) => {
+        const page = one.getBoundingClientRect();
+        const slide = one.firstElementChild.getBoundingClientRect();
+        return Math.abs(slide.top - page.top) < 2 && Math.abs(slide.height - page.height) < 2 && one.textContent;
+      }),
+    );
+    if (!(String(placed[0]).includes("Hello again") && String(placed[1]).includes("Three points"))) throw new Error(`slides not on their pages: ${JSON.stringify(placed)}`);
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     const pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
     if (pages !== 2) throw new Error(`${pages} PDF pages`);

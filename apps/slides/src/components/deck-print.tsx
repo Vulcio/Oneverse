@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 
 /** Canvas units in an inch, as in the PowerPoint export: a page is the slide's size. */
 const UNITS_PER_INCH = 144;
+/** CSS pixels in an inch, on screen and on paper. */
+const CSS_PX_PER_INCH = 96;
 /** How long pictures and fonts get to arrive before the print dialog opens, at most. */
 const READY_MS = 8000;
 
@@ -56,7 +58,7 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
       <style>{`
         @page { size: ${width}in ${height}in; margin: 0; }
         .deck-print { position: fixed; left: 0; top: 0; z-index: -1; opacity: 0; pointer-events: none; }
-        .deck-print-page { width: ${width}in; height: ${height}in; overflow: hidden; break-after: page; }
+        .deck-print-page { position: relative; width: ${width}in; height: ${height}in; overflow: hidden; break-after: page; }
         .deck-print-page:last-child { break-after: auto; }
         @media print {
           html, body { background: none !important; }
@@ -67,7 +69,10 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
       `}</style>
       {slides.map((slide) => (
         <div key={slide.id} className="deck-print-page" data-testid="deck-print-page">
-          <DeckSlideView deck={deck} slide={slide} look={look} className="size-full" />
+          {/* Drawn at the deck's own size, then shrunk to the page: what's measured on the screen holds on paper. */}
+          <div style={{ width: deck.size.width, height: deck.size.height, transform: `scale(${(width * CSS_PX_PER_INCH) / deck.size.width})`, transformOrigin: "0 0" }}>
+            <DeckSlideView deck={deck} slide={slide} look={look} className="size-full" />
+          </div>
         </div>
       ))}
     </div>,
