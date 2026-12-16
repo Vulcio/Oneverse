@@ -2,7 +2,7 @@ import { APP_LOOKS, AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { SET_LIST_DETAILS, setListing, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
+import { parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
 import { keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
@@ -49,6 +49,7 @@ import {
   PinOff,
   Plus,
   Puzzle,
+  Quote,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -911,6 +912,8 @@ function PanelList({ children, empty }: { children: ReactNode[]; empty?: string 
 }
 
 const PAGE_SIZE = 50;
+/** The most songs listed under "In the lyrics" in the Songs panel (issue #424). */
+const LYRICS_IN_PANEL = 10;
 
 /**
  * Library's panel (issue #668): its lists - Songs, Favorites, Artists,
@@ -1049,7 +1052,32 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
   const [page, setPage] = useState(1);
   const [failed, setFailed] = useState(false);
   const base: ListSongVersionsQuery = { ...filtersOf(source), ...(source.favorites && { favorites: true }) };
-  const query = JSON.stringify({ ...base, q: [base.q, filter.trim()].filter(Boolean).join(" ") || undefined });
+  // The filter searches as the Library does (issue #424): names, misspellings, CCLI and songbook numbers ("JEMK 167"),
+  // with the number shown on each song found by one; then the words, below.
+  const typed = filter.trim();
+  const byNumber = songbookReferences(typed).length > 0;
+  // A number is looked for on its own: run on after the list's own search ("Aardvark JEM 42"), it'd read as a songbook named so.
+  const query = JSON.stringify({ ...base, q: (byNumber ? typed : [base.q, typed].filter(Boolean).join(" ")) || undefined, ...(byNumber && { references: true }) });
+  const lyricsTerms = typed ? parseLyricsQuery(typed) : null;
+  const lyricsQuery = lyricsTerms ? JSON.stringify({ ...base, q: typed, in: "lyrics", sort: "title", dir: "asc", pageSize: LYRICS_IN_PANEL }) : "";
+  const [inWords, setInWords] = useState<SongVersionSummary[]>([]);
+  useEffect(() => {
+    setInWords([]);
+    if (!lyricsQuery) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      apiClient
+        .listSongVersions(JSON.parse(lyricsQuery))
+        .then((result) => !cancelled && setInWords(result.items.filter((song) => song.lyricsMatch)))
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [lyricsQuery]);
+  const listedIds = new Set(songs.map((song) => song.id));
+  const wordsOnly = inWords.filter((song) => !listedIds.has(song.id));
 
   useEffect(() => {
     let cancelled = false;
@@ -1093,7 +1121,12 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
         <PanelList>
           {[
             ...songs.map((song) => (
-              <PanelEntry key={song.id} active={pathname === `/library/${song.id}` || pathname.startsWith(`/library/${song.id}/`)} title={song.title} detail={song.artists.map((a) => a.source).filter(Boolean).join(", ")}>
+              <PanelEntry
+                key={song.id}
+                active={pathname === `/library/${song.id}` || pathname.startsWith(`/library/${song.id}/`)}
+                title={song.title}
+                detail={[byNumber ? song.songbookReferences?.[0] : null, song.artists.map((a) => a.source).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+              >
                 {(className, content) => (
                   <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} search={from ? { from } : {}} className={className}>
                     {content}
@@ -1108,6 +1141,24 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
                       {t("nav.showMore")}
                     </button>
                   </li>,
+                ]
+              : []),
+            // Songs with the words typed (issue #424), as the Library's "In the lyrics", each with its line.
+            ...(wordsOnly.length > 0
+              ? [
+                  <li key="in-words" className="flex items-center gap-1.5 px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground" data-testid="sidebar-songs-in-lyrics">
+                    <Quote className="size-3.5" aria-hidden />
+                    {t("search.lyrics")}
+                  </li>,
+                  ...wordsOnly.map((song) => (
+                    <PanelEntry key={`words-${song.id}`} active={pathname === `/library/${song.id}`} title={song.title} detail={song.lyricsMatch?.text}>
+                      {(className, content) => (
+                        <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} search={from ? { from } : {}} className={className}>
+                          {content}
+                        </Link>
+                      )}
+                    </PanelEntry>
+                  )),
                 ]
               : []),
           ]}
@@ -1504,7 +1555,9 @@ function SongbookSongsPanel({ songbookId, pathname, songbooks, onBack }: { songb
       cancelled = true;
     };
   }, [songbookId, reloaded]);
-  const wanted = fold(filter.trim());
+  // "JEMK 167", "JEMK167" in JEM Kids: its number alone (issue #424), as the search box reads a reference.
+  const reference = book ? songbookReferences(filter.trim()).find((one) => one.book && songbookMatches(book, one.book)) : undefined;
+  const wanted = fold(reference?.code ?? filter.trim());
   // A number finds that entry (and those it starts); words, the titles.
   const byNumber = /^\d+$/.test(wanted);
   const shown = (book?.entries ?? []).filter((entry) =>

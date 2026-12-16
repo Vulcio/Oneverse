@@ -6,7 +6,7 @@
 // the panel (remembered), a panel shown on pointing; the rail's names left
 // out on a short screen.
 import { chromium } from "playwright";
-import { WEB, api, finish, railLink, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { WEB, api, finish, railLink, signIn, stamp, stepper, tag, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -311,6 +311,30 @@ await step("the Sets panel lists every coming set, the Sets page every one (issu
   await railLink(page, "Library").click();
   await page.getByTestId("panel-songbooks").click();
   await panel().getByRole("link", { name: new RegExp(`Sidebar book ${stamp}`) }).waitFor();
+});
+
+await step("the Songs panel's filter searches as the Library does (issue #424): a songbook number, shown on the song; then the words", async () => {
+  const abbr = `SB${[...tag].map((digit) => "ABCDEFGHIJ"[Number(digit)]).join("")}`;
+  await api(me, "PATCH", `/songbooks/${book.id}`, { abbreviation: abbr });
+  const word = `Zebrafinch${[...tag].map((digit) => "klmnopqrst"[Number(digit)]).join("")}`;
+  const sung = await api(me, "POST", "/song-versions", { title: `Aardvark canticle ${stamp}`, language: "en", artists: ["Singer"], content: `{start_of_verse}\nThe ${word} sings at dawn\n{end_of_verse}\n`, contentFormat: "CHORDPRO" });
+  await page.goto(`${WEB}/library/${first.id}?from=q%3DAardvark`);
+  const songs = panel().getByTestId("sidebar-panel-list");
+  await songs.getByRole("link", { name: new RegExp(`Aardvark psalm ${stamp}`) }).waitFor();
+  await panel().getByLabel("Filter…").fill(`${abbr} 12`);
+  await songs.getByRole("link", { name: new RegExp(`Aardvark psalm ${stamp}.*${abbr} 12`) }).waitFor();
+  if (await songs.getByRole("link", { name: new RegExp(`Aardvark hymn ${stamp}`) }).count()) throw new Error("not found by number");
+  // Words: under "In the lyrics", with the line.
+  await panel().getByLabel("Filter…").fill(`${word.toLowerCase()} sings`);
+  await panel().getByTestId("sidebar-songs-in-lyrics").waitFor();
+  await songs.getByRole("link", { name: new RegExp(`Aardvark canticle ${stamp}.*${word} sings at dawn`) }).click();
+  await page.waitForURL(new RegExp(`/library/${sung.id}`));
+  // A songbook's panel takes its abbreviation too.
+  await page.goto(`${WEB}/songbooks/${book.id}`);
+  await page.waitForLoadState("networkidle");
+  await panel().getByLabel("Filter…").fill(`${abbr}7`);
+  await songs.getByRole("link", { name: `7. Aardvark hymn ${stamp}` }).waitFor();
+  if (await songs.getByRole("link", { name: `12. Aardvark psalm ${stamp}` }).count()) throw new Error("not filtered by its reference");
 });
 
 await browser.close();
