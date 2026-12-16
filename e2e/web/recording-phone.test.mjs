@@ -54,7 +54,7 @@ await step("into the song's multitrack, the part is picked: one line, Change ope
   await player().getByTestId("stem-record").click();
   await page.locator('[data-testid="recorder"][data-phase="ready"][data-more="false"]').waitFor({ timeout: 15000 });
   const summary = await dialog().getByTestId("recorder-summary").innerText();
-  if (summary !== "Lead vocal · Live · Whole song") throw new Error(summary);
+  if (summary !== "Lead vocal · Live · Whole song · Only me") throw new Error(summary);
   if (await dialog().getByTestId("part-kind").count()) throw new Error("the choices shown");
   await dialog().getByTestId("recorder-more").getByText("Change").click();
   await dialog().getByTestId("part-kind").waitFor();
