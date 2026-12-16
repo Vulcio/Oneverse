@@ -114,6 +114,9 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     /** Plays this take of its part (issue #127), instead of `instead` (kept as another take) if given; answers the song's files. */
     useTake: (songVersionId: string, attachmentId: string, instead: string | null = null) =>
       request<Attachment[]>(`/song-versions/${songVersionId}/attachments/${attachmentId}/use-take`, { method: "POST", body: JSON.stringify({ instead }) }),
+    /** A recording asked for a team you run (issue #728): given to the team (accept), or left as its uploader had it. */
+    answerRecordingAsk: (songVersionId: string, attachmentId: string, accept: boolean) =>
+      request<Attachment>(`/song-versions/${songVersionId}/attachments/${attachmentId}/team-ask`, { method: "POST", body: JSON.stringify({ accept }) }),
     deleteAttachment: (songVersionId: string, attachmentId: string) =>
       request<void>(`/song-versions/${songVersionId}/attachments/${attachmentId}`, { method: "DELETE" }),
     /** The file; `onProgress` hears each chunk as it arrives (bytes so far, and the size if the server says). */

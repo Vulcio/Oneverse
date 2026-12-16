@@ -102,7 +102,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     identifiers: song.identifiers.map((identifier) => ({ type: identifier.type, value: identifier.value, sourceUrl: identifier.sourceUrl, note: identifier.note, details: identifier.details ?? undefined })),
     links: song.links
       .filter((link) => owns(link.visibility, link.addedByUserId, link.visibleToTeamId))
-      .map((link) => ({ id: link.id, url: link.url, service: link.service, value: link.value, label: link.label, startSeconds: link.startSeconds, visibility: link.visibility, visibleToTeamId: link.visibleToTeamId })),
+      .map((link) => ({ id: link.id, url: link.url, service: link.service, value: link.value, label: link.label, startSeconds: link.startSeconds, visibility: link.visibility === "SET" ? "PRIVATE" : link.visibility, visibleToTeamId: link.visibleToTeamId })),
     attachments: song.attachments
       .filter((file) => owns(file.visibility, file.uploadedByUserId, file.visibleToTeamId))
       .map(
@@ -137,7 +137,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
           multitrackName: file.multitrackName,
           multitrackSetId: file.multitrackSetlistId,
           otherTake: file.otherTake,
-          visibility: file.visibility,
+          // A set's recording (issue #728) goes as its uploader's own: a set's people are this server's.
+          visibility: file.visibility === "SET" ? "PRIVATE" : file.visibility,
           visibleToTeamId: file.visibleToTeamId,
         }),
       ),

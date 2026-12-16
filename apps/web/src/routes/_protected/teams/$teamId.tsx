@@ -5,6 +5,7 @@ import { BibleCard } from "#/components/bible-card";
 import { ArchivesCard } from "#/components/archives-card";
 import { BrandsCard } from "#/components/brands-card";
 import { RepeatLimitCard } from "#/components/repeat-limit-card";
+import { SetRecordingsCard } from "#/components/set-recordings-card";
 import { ScopedRolesCard } from "#/components/scoped-roles-card";
 import { SonicServerCard } from "#/components/sonic-server-card";
 import { apiClient } from "#/lib/api-client";
@@ -41,6 +42,16 @@ function TeamDetail() {
             <RepeatLimitCard
               weeks={team.repeatWeeks ?? 6}
               limit={team.repeatLimit ?? null}
+              onSave={async (next) => {
+                await apiClient.updateTeam(team.id, next);
+                await router.invalidate();
+              }}
+            />
+          ) : null}
+          {/* How long its sets' recordings are kept (issue #728). */}
+          {team.usesSongverse !== false ? (
+            <SetRecordingsCard
+              days={team.setRecordingDays ?? 90}
               onSave={async (next) => {
                 await apiClient.updateTeam(team.id, next);
                 await router.invalidate();

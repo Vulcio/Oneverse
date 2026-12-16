@@ -16,6 +16,19 @@ import { audioRights } from "../roles/audio-rights.js";
 import { MAX_UPLOAD_BITRATE } from "../recordings/ffmpeg.js";
 import type { ProcessTakeJob, ShrinkUploadJob } from "../recordings/recordings.processor.js";
 import type { AttachmentTypeValue } from "./dto/upload-attachment.dto.js";
+import { SetlistAccessService } from "../setlists/setlist-access.service.js";
+import { SET_FOR_KEEPING, setRecordingDeletedOn } from "../recordings/set-recordings.js";
+
+/**
+ * What decides which files a viewer sees beyond the song's own: their teams,
+ * the teams they run that a recording was asked for (issue #728), and the
+ * sets they're part of whose recordings are for everyone in them (SET).
+ */
+export interface FileScope {
+  teamIds: string[];
+  adminTeamIds?: string[];
+  setIds?: string[];
+}
 
 @Injectable()
 export class AttachmentsService {
@@ -28,7 +41,33 @@ export class AttachmentsService {
     @InjectQueue(RECORDINGS_QUEUE) private readonly recordings: Queue<ProcessTakeJob | ShrinkUploadJob>,
     @InjectQueue(WAVEFORMS_QUEUE) private readonly waveformsQueue: Queue,
     private readonly notifications: NotificationsService,
+    private readonly sets: SetlistAccessService,
   ) {}
+
+  /**
+   * The viewer's FileScope for the files of these songs: the sets those
+   * files are for that the viewer is part of (not as a share-link guest),
+   * and the teams they run that one was asked for.
+   */
+  async scope(viewer: Viewer, songVersionIds: string[]): Promise<FileScope> {
+    const teamIds = await this.access.teamIds(viewer.id);
+    if (viewer.isGlobalAdmin) return { teamIds };
+    const [forSets, asked] = await Promise.all([
+      this.prisma.client.attachment.findMany({
+        where: { songVersionId: { in: songVersionIds }, visibility: "SET", multitrackSetlistId: { not: null } },
+        select: { multitrackSetlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } },
+        distinct: ["multitrackSetlistId"],
+      }),
+      this.prisma.client.attachment.findMany({ where: { songVersionId: { in: songVersionIds }, askedTeamId: { not: null } }, select: { askedTeamId: true }, distinct: ["askedTeamId"] }),
+    ]);
+    const setRows = forSets.flatMap((row) => (row.multitrackSetlist ? [row.multitrackSetlist] : []));
+    const access = setRows.length > 0 ? await this.sets.accessAll(viewer as AuthenticatedLike, setRows) : new Map();
+    const setIds = setRows.filter((set) => { const right = access.get(set.id); return !!right?.canView && !right.isGuest; }).map((set) => set.id);
+    const askedTeams = asked.flatMap((row) => (row.askedTeamId ? [row.askedTeamId] : []));
+    const adminTeamIds = [];
+    for (const teamId of askedTeams) if (await this.access.runsTeam(viewer, teamId)) adminTeamIds.push(teamId);
+    return { teamIds, adminTeamIds, setIds };
+  }
 
   /**
    * A part recorded into a multitrack of someone's song (issue #149): its
@@ -58,17 +97,20 @@ export class AttachmentsService {
 
   /**
    * The files `viewer` sees (issue #72): their own, the song's (SONG),
-   * their teams' (TEAM), and those for the people the song is shared with
+   * their teams' (TEAM), their sets' (SET, issue #728), those asked for a team they run, and those for the people the song is shared with
    * when it's shared with them or their teams (SHARED, #79, #331); a global admin sees them all. Seeing the song
    * itself is checked separately.
    */
-  static visibleWhere(viewer: Viewer, teamIds: string[]): Prisma.AttachmentWhereInput {
+  static visibleWhere(viewer: Viewer, { teamIds, adminTeamIds = [], setIds = [] }: FileScope): Prisma.AttachmentWhereInput {
     if (viewer.isGlobalAdmin) return {};
     return {
       OR: [
         { visibility: "SONG" },
         { uploadedByUserId: viewer.id },
         { visibility: "TEAM", visibleToTeamId: { in: teamIds } },
+        // For everyone in its set (issue #728), and asked for a team, to that team's admins.
+        ...(setIds.length > 0 ? [{ visibility: "SET" as const, multitrackSetlistId: { in: setIds } }] : []),
+        ...(adminTeamIds.length > 0 ? [{ askedTeamId: { in: adminTeamIds } }] : []),
         { visibility: "SHARED", songVersion: { accessGrants: { some: { OR: [{ grantedToUserId: viewer.id }, { grantedToTeamId: { in: teamIds } }, { grantedToOrganization: { memberships: { some: { userId: viewer.id } } } }] } } } },
       ],
     };
@@ -76,13 +118,13 @@ export class AttachmentsService {
 
   /** The song's files the viewer sees, newest first, with what they may do with each. */
   async listForSongVersion(viewer: Viewer, songVersionId: string) {
-    const [teamIds, canEditSong] = await Promise.all([this.access.teamIds(viewer.id), this.canEditSong(viewer, songVersionId)]);
+    const [scope, canEditSong] = await Promise.all([this.scope(viewer, [songVersionId]), this.canEditSong(viewer, songVersionId)]);
     const rows = await this.prisma.client.attachment.findMany({
-      where: { songVersionId, ...AttachmentsService.visibleWhere(viewer, teamIds) },
+      where: { songVersionId, ...AttachmentsService.visibleWhere(viewer, scope) },
       include: ATTACHMENT_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
-    return rows.map((row) => present(row, viewer, canEditSong));
+    return rows.map((row) => present(row, viewer, canEditSong, scope));
   }
 
   /**
@@ -91,9 +133,8 @@ export class AttachmentsService {
    * the audio has arrived. A file without one yet isn't listed.
    */
   async waveforms(viewer: Viewer, songVersionId: string): Promise<WaveformWire[]> {
-    const teamIds = await this.access.teamIds(viewer.id);
     const files = await this.prisma.client.attachment.findMany({
-      where: { songVersionId, type: "AUDIO", ...AttachmentsService.visibleWhere(viewer, teamIds) },
+      where: { songVersionId, type: "AUDIO", ...AttachmentsService.visibleWhere(viewer, await this.scope(viewer, [songVersionId])) },
       select: { id: true, storageKey: true },
     });
     if (files.length === 0) return [];
@@ -110,15 +151,15 @@ export class AttachmentsService {
    * `canEditSong` says, for each song, whether the viewer manages it.
    */
   async listForSongVersions(viewer: Viewer, songs: { id: string; canEditSong: boolean }[]) {
-    const teamIds = await this.access.teamIds(viewer.id);
+    const scope = await this.scope(viewer, songs.map((song) => song.id));
     const rows = await this.prisma.client.attachment.findMany({
-      where: { songVersionId: { in: songs.map((song) => song.id) }, ...AttachmentsService.visibleWhere(viewer, teamIds) },
+      where: { songVersionId: { in: songs.map((song) => song.id) }, ...AttachmentsService.visibleWhere(viewer, scope) },
       include: ATTACHMENT_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
     const bySong = new Map(songs.map((song) => [song.id, [] as ReturnType<typeof present>[]]));
     const canEdit = new Map(songs.map((song) => [song.id, song.canEditSong]));
-    for (const row of rows) bySong.get(row.songVersionId)?.push(present(row, viewer, canEdit.get(row.songVersionId) ?? false));
+    for (const row of rows) bySong.get(row.songVersionId)?.push(present(row, viewer, canEdit.get(row.songVersionId) ?? false, scope));
     return bySong;
   }
 
@@ -156,7 +197,7 @@ export class AttachmentsService {
     if (details.multitrackSetlistId) await this.assertSetOfSong(viewer, details.multitrackSetlistId, songVersionId);
     const song = await this.songRights(viewer, songVersionId);
     const canEditSong = song.canEditSong;
-    const audience = await this.audience(viewer, song, visibility, teamId);
+    const audience = await this.audience(viewer, song, visibility, teamId, { multitrackSetlistId: details.multitrackSetlistId ?? null, recorded: !!take.process });
     // In its organisation's own bucket (issue #206), its admins' limits there, not the server's pools.
     const location = await this.storage.locationForSong(songVersionId);
     if (location) await this.quota.assertCanStoreInOrganization(location, viewer.id, body.length, songVersionId);
@@ -191,6 +232,7 @@ export class AttachmentsService {
       include: ATTACHMENT_INCLUDE,
     });
     if (take.process && details.multitrackId) await this.tellRecorded(viewer, songVersionId, take.partName || null);
+    if (row.askedTeamId) await this.tellAsked(viewer, songVersionId, row.askedTeamId);
     if (take.process) {
       await this.recordings.add(
         "process-take",
@@ -269,8 +311,8 @@ export class AttachmentsService {
    * sees it (#72), for its uploader. What's left out stays; null clears.
    */
   async update(viewer: Viewer, songVersionId: string, attachmentId: string, change: UpdateAttachmentDto) {
-    const { attachment, canEditSong } = await this.findVisible(viewer, songVersionId, attachmentId);
-    const rights = present(attachment, viewer, canEditSong);
+    const { attachment, canEditSong, scope } = await this.findVisible(viewer, songVersionId, attachmentId);
+    const rights = present(attachment, viewer, canEditSong, scope);
     const data: Prisma.AttachmentUncheckedUpdateInput = recordingData(change);
     if (change.stemPart !== undefined) data.stemPart = change.stemPart;
     if (change.partName !== undefined) data.partName = change.partName;
@@ -323,12 +365,17 @@ export class AttachmentsService {
       if (change.writtenKey !== undefined) data.writtenKey = change.writtenKey;
     }
     if (Object.keys(data).some((field) => field !== "locked") && !rights.canChange) throw new ForbiddenException("Only its uploader or the song's editors can change this file");
+    const setlistId = change.multitrackSetlistId !== undefined ? change.multitrackSetlistId : attachment.multitrackSetlistId;
     if (change.visibility !== undefined) {
       if (!rights.canChangeVisibility) throw new ForbiddenException("Only its uploader decides who sees this file");
-      Object.assign(data, await this.audience(viewer, await this.songRights(viewer, songVersionId), change.visibility, change.teamId ?? null));
+      Object.assign(data, await this.audience(viewer, await this.songRights(viewer, songVersionId), change.visibility, change.teamId ?? null, { multitrackSetlistId: setlistId, recorded: attachment.origin === "RECORDED", current: attachment.visibility, currentTeamId: attachment.visibleToTeamId }));
+    } else if (attachment.visibility === "SET" && !setlistId) {
+      // No set any more (issue #728): its uploader's own again.
+      data.visibility = "PRIVATE";
     }
     const row = await this.prisma.client.attachment.update({ where: { id: attachment.id }, data, include: ATTACHMENT_INCLUDE });
-    return present(row, viewer, canEditSong);
+    if (row.askedTeamId && row.askedTeamId !== attachment.askedTeamId) await this.tellAsked(viewer, songVersionId, row.askedTeamId);
+    return present(row, viewer, canEditSong, scope);
   }
 
   /** One of the song's files the viewer sees, or 404. */
@@ -385,34 +432,90 @@ export class AttachmentsService {
     { canEditSong, isGlobal }: { canEditSong: boolean; isGlobal: boolean },
     visibility: AttachmentVisibilityValue,
     teamId: string | null,
-  ): Promise<{ visibility: AttachmentVisibilityValue; visibleToTeamId: string | null }> {
+    file: { multitrackSetlistId: string | null; recorded: boolean; current?: AttachmentVisibilityValue; currentTeamId?: string | null },
+  ): Promise<{ visibility?: AttachmentVisibilityValue; visibleToTeamId?: string | null; askedTeamId: string | null }> {
     if (visibility === "SONG" && !canEditSong) throw new ForbiddenException("Only who can edit the song can show a file to everyone who sees it");
     if (visibility === "SHARED") {
       if (!canEditSong) throw new ForbiddenException("Only who shares the song can show a file to the people it's shared with");
       if (isGlobal) throw new BadRequestException("A catalogue song isn't shared with anyone: everyone sees it");
     }
-    if (visibility !== "TEAM") return { visibility, visibleToTeamId: null };
+    // For everyone in its set (issue #728): a file recorded for a set, given to it by one of the set's people.
+    if (visibility === "SET") {
+      if (!file.multitrackSetlistId) throw new BadRequestException("Only a recording for a set can be for everyone in it: record it for the set first");
+      const set = await this.prisma.client.setlist.findUnique({ where: { id: file.multitrackSetlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
+      const right = set ? await this.sets.access(viewer as AuthenticatedLike, set) : null;
+      if (!right?.canView || right.isGuest) throw new ForbiddenException("Only the people of a set can give it a recording");
+      return { visibility, visibleToTeamId: null, askedTeamId: null };
+    }
+    if (visibility !== "TEAM") return { visibility, visibleToTeamId: null, askedTeamId: null };
     if (!teamId) throw new BadRequestException("Choose the team that sees it");
+    // Already the team's: kept (an ask for another team, dropped).
+    if (file.current === "TEAM" && file.currentTeamId === teamId) return { visibility, visibleToTeamId: teamId, askedTeamId: null };
     if (!viewer.isGlobalAdmin && !(await this.access.teamRole(viewer.id, teamId))) throw new ForbiddenException("Not a member of that team");
-    return { visibility, visibleToTeamId: teamId };
+    // A recording made in Songverse is asked for (issue #728): its team's admins give it to the team, or not; meanwhile it stays as it is.
+    if (file.recorded && !(await this.access.runsTeam(viewer, teamId))) return { askedTeamId: teamId, ...(file.current ? {} : { visibility: "PRIVATE" as const, visibleToTeamId: null }) };
+    return { visibility, visibleToTeamId: teamId, askedTeamId: null };
+  }
+
+  /**
+   * A recording asked for a team (issue #728), answered by one of the team's
+   * admins: given to the team (TEAM), or left as its uploader had it. Its
+   * uploader is told either way.
+   */
+  async answerAsk(viewer: Viewer, songVersionId: string, attachmentId: string, accept: boolean) {
+    const { attachment, canEditSong, scope } = await this.findVisible(viewer, songVersionId, attachmentId);
+    const teamId = attachment.askedTeamId;
+    if (!teamId) throw new BadRequestException("Nobody asked to give this recording to a team");
+    if (!(await this.access.runsTeam(viewer, teamId))) throw new ForbiddenException("Only the team's admins answer this");
+    const row = await this.prisma.client.attachment.update({
+      where: { id: attachment.id },
+      data: accept ? { visibility: "TEAM", visibleToTeamId: teamId, askedTeamId: null } : { askedTeamId: null },
+      include: ATTACHMENT_INCLUDE,
+    });
+    if (attachment.uploadedByUserId && attachment.uploadedByUserId !== viewer.id) {
+      const [me, song] = await Promise.all([
+        this.prisma.client.user.findUnique({ where: { id: viewer.id }, select: { displayName: true } }),
+        this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { title: true } }),
+      ]);
+      await this.notifications.notify(
+        [{ userId: attachment.uploadedByUserId, kind: accept ? ("RECORDING_ASK_ACCEPTED" as const) : ("RECORDING_ASK_DECLINED" as const), data: { by: me?.displayName ?? "", song: song?.title ?? "", team: attachment.askedTeam?.name ?? "" }, url: `/library/${songVersionId}`, teamId }],
+        viewer.id,
+      );
+    }
+    return present(row, viewer, canEditSong, scope);
+  }
+
+  /** A recording asked for a team (issue #728): the team's admins told, to answer on the song's Audio tab. */
+  private async tellAsked(viewer: Viewer, songVersionId: string, teamId: string) {
+    const [admins, me, song, team] = await Promise.all([
+      this.access.teamAdminIds(teamId),
+      this.prisma.client.user.findUnique({ where: { id: viewer.id }, select: { displayName: true } }),
+      this.prisma.client.songVersion.findUnique({ where: { id: songVersionId }, select: { title: true } }),
+      this.prisma.client.team.findUnique({ where: { id: teamId }, select: { name: true } }),
+    ]);
+    await this.notifications.notify(
+      admins.filter((userId) => userId !== viewer.id).map((userId) => ({ userId, kind: "RECORDING_ASKED" as const, data: { by: me?.displayName ?? "", song: song?.title ?? "", team: team?.name ?? "" }, url: `/library/${songVersionId}`, teamId })),
+      viewer.id,
+    );
   }
 
   /** A file of the song the viewer sees (404 otherwise, not telling hidden from missing). */
   private async findVisible(viewer: Viewer, songVersionId: string, attachmentId: string) {
-    const [teamIds, canEditSong] = await Promise.all([this.access.teamIds(viewer.id), this.canEditSong(viewer, songVersionId)]);
+    const [scope, canEditSong] = await Promise.all([this.scope(viewer, [songVersionId]), this.canEditSong(viewer, songVersionId)]);
     const attachment = await this.prisma.client.attachment.findFirst({
-      where: { id: attachmentId, songVersionId, ...AttachmentsService.visibleWhere(viewer, teamIds) },
+      where: { id: attachmentId, songVersionId, ...AttachmentsService.visibleWhere(viewer, scope) },
       include: ATTACHMENT_INCLUDE,
     });
     if (!attachment) throw new NotFoundException("Attachment not found");
-    return { attachment, canEditSong };
+    return { attachment, canEditSong, scope };
   }
 }
 
 const ATTACHMENT_INCLUDE = {
   uploadedBy: { select: { id: true, displayName: true, avatarUrl: true } },
   visibleToTeam: { select: { id: true, name: true } },
-  multitrackSetlist: { select: { id: true, name: true, eventDate: true, eventDates: { select: { id: true }, take: 1 } } },
+  askedTeam: { select: { id: true, name: true } },
+  multitrackSetlist: { select: { id: true, name: true, ...SET_FOR_KEEPING } },
 } satisfies Prisma.AttachmentInclude;
 
 type AttachmentRow = Prisma.AttachmentGetPayload<{ include: typeof ATTACHMENT_INCLUDE }>;
@@ -473,7 +576,10 @@ function recordingData(change: RecordingChange): Omit<Prisma.AttachmentUnchecked
   return data as Omit<Prisma.AttachmentUncheckedCreateInput, "songVersionId" | "type" | "filename" | "mimeType" | "storageKey">;
 }
 
-function present(row: AttachmentRow, viewer: Viewer, canEditSong: boolean) {
+/** What setlist-access needs of a viewer: an AuthenticatedUser's id and admin flag. */
+type AuthenticatedLike = Parameters<SetlistAccessService["accessAll"]>[0];
+
+function present(row: AttachmentRow, viewer: Viewer, canEditSong: boolean, scope: FileScope = { teamIds: [] }) {
   const mine = row.uploadedByUserId === viewer.id;
   const set = row.multitrackSetlist;
   const { originalStorageKey, originalMimeType, originalSizeBytes, ...rest } = row;
@@ -485,6 +591,10 @@ function present(row: AttachmentRow, viewer: Viewer, canEditSong: boolean) {
     original: originalStorageKey ? { mimeType: originalMimeType ?? "audio/flac", sizeBytes: originalSizeBytes } : null,
     // The set its multitrack was recorded for (issue #127), named as sets are: its date a calendar day.
     multitrackSetlist: set ? { id: set.id, name: set.name, eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null, fromEvent: set.eventDates.length > 0 } : null,
+    // A set's recording (issue #728): the day it's deleted.
+    deletedOn: row.visibility === "SET" && set ? setRecordingDeletedOn(set, row.createdAt).toISOString().slice(0, 10) : null,
+    // Asked for a team (issue #728): its admins may answer.
+    canAnswerAsk: !!row.askedTeamId && (viewer.isGlobalAdmin || (scope.adminTeamIds ?? []).includes(row.askedTeamId)),
     mine,
     canChange: viewer.isGlobalAdmin || canEditSong || mine,
     canChangeVisibility: viewer.isGlobalAdmin || mine || (row.uploadedByUserId === null && canEditSong),

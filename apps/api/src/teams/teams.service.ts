@@ -49,6 +49,7 @@ export class TeamsService {
       bible: m.team.bible,
       repeatWeeks: m.team.repeatWeeks,
       repeatLimit: m.team.repeatLimit,
+      setRecordingDays: m.team.setRecordingDays,
       memberCount: m.team._count.memberships,
       // Its own songs, not those in the bin: the sidebar's count.
       songCount: m.team._count.ownedVersions,
@@ -86,6 +87,7 @@ export class TeamsService {
       bible: team.bible,
       repeatWeeks: team.repeatWeeks,
       repeatLimit: team.repeatLimit,
+      setRecordingDays: team.setRecordingDays,
     };
   }
 
@@ -197,6 +199,7 @@ export class TeamsService {
         ...(dto.bible !== undefined && { bible: dto.bible }),
         ...(dto.repeatWeeks !== undefined && { repeatWeeks: dto.repeatWeeks }),
         ...(dto.repeatLimit !== undefined && { repeatLimit: dto.repeatLimit }),
+        ...(dto.setRecordingDays !== undefined && { setRecordingDays: dto.setRecordingDays }),
       },
     });
     return this.findOne(userId, teamId);

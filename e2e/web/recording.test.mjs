@@ -542,9 +542,14 @@ await step("on a set's song page: a new multitrack for that set, what the player
   if (!(await dialog().getByTestId("recorder-for-set").isChecked())) throw new Error("not for the set");
   await dialog().getByTestId("recorder-name").fill("Sunday band");
   await pickPart("Instrument", "Piano and keys");
+  // Who it's for (issue #728): its recorder by default; here everyone in the set, said so.
+  const forWho = dialog().getByTestId("recorder-audience").locator("select");
+  if ((await forWho.inputValue()) !== "PRIVATE") throw new Error(await forWho.inputValue());
+  await forWho.selectOption("SET");
+  await dialog().getByText(/Everyone in the set hears it/).waitFor();
   await recordAndKeep(1);
   sundayBand = (await files(webSong.id)).find((file) => file.multitrackName === "Sunday band");
-  if (sundayBand?.multitrackSetlistId !== sunday.id || sundayBand.stemPart !== "KEYS") throw new Error(JSON.stringify(sundayBand));
+  if (sundayBand?.multitrackSetlistId !== sunday.id || sundayBand.stemPart !== "KEYS" || sundayBand.visibility !== "SET") throw new Error(JSON.stringify(sundayBand));
   // Listed again, the set's multitrack is the one the player picks here.
   await page.waitForFunction((id) => document.querySelector('[data-testid="stem-multitrack"]')?.value === id, sundayBand.multitrackId, { timeout: 15000 });
   // Elsewhere, what was chosen for the song.
@@ -569,6 +574,8 @@ await step("a file moved into a new multitrack of its own: another version", asy
   await page.locator(`[data-testid="stems-recording"][data-multitrack="${bass.multitrackId}"]`).locator("p", { hasText: "Multitrack 2" }).first().waitFor();
   // The set's, said so.
   await page.locator(`[data-testid="stems-recording"][data-multitrack="${sundayBand.multitrackId}"]`).getByText(`Recorded for Sunday ${stamp}`).waitFor();
+  // For everyone in the set (issue #728): the day it goes, a while after the set's date.
+  await page.locator(`[data-testid="stems-recording"][data-multitrack="${sundayBand.multitrackId}"]`).getByTestId("file-deleted-on").first().waitFor();
 });
 
 await step("no page errors", async () => {

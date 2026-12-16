@@ -11,12 +11,16 @@ import {
   TIME_SIGNATURE_PATTERN,
   patternFor,
   type Attachment,
+  type AttachmentAudience,
   type BeatLevel,
   type CueSection,
   type Multitrack,
   type RecordingDetails,
   type TakeExtent,
+  type TeamSummary,
 } from "@oneverse/core";
+import { AudienceSelect } from "#/components/song-editor/attachment-parts";
+import { setlistTitle } from "#/lib/setlists";
 import { useBlocker, useRouteContext } from "@tanstack/react-router";
 import { LevelLine } from "#/components/input-level";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -128,7 +132,7 @@ export function RecordScreen({
   /** Hears whether a take is being recorded: the player's Record tab says so. */
   onPhase?: (phase: "opening" | "ready" | "recording" | "saving" | "waiting") => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { session } = useRouteContext({ from: "/_protected" });
   const nameOf = useMultitrackName();
   const partLabel = usePartLabel();
@@ -169,6 +173,16 @@ export function RecordScreen({
   const [tempo, setTempo] = useState(String(songTempo ?? 100));
   const [newSignature, setNewSignature] = useState(songTimeSignature || "4/4");
   const [forSet, setForSet] = useState(!!setlist);
+  // Who the take is for (issue #728): its recorder (the default), everyone in the set it's recorded for, or a team -
+  // asked, unless they run it. The set: an existing multitrack's, or this set's for a new one marked so.
+  const [audience, setAudience] = useState<AttachmentAudience>({ visibility: "PRIVATE" });
+  const [teams, setTeams] = useState<TeamSummary[]>([]);
+  useEffect(() => {
+    apiClient
+      .listTeams()
+      .then(setTeams)
+      .catch(() => {});
+  }, []);
   const freshMultitrack = useRef(newMultitrackId());
   const tempoValue = multitrack ? (first?.recordingTempo ?? songTempo ?? NaN) : Number(tempo);
   const signature = multitrack ? (first?.recordingTimeSignature ?? (songTimeSignature || "4/4")) : newSignature;
@@ -191,6 +205,16 @@ export function RecordScreen({
   const beat: Beat | null = plan ? { tempo: tempoValue, beatsPerBar, firstBeat: plan.firstBeat, levels } : null;
   const barLength = beat ? (60 / beat.tempo) * beat.beatsPerBar : 2;
   const valid = multitrack ? true : hasTempo && !!signatureMatch;
+  const forSetName = setlist?.name || t("sets.untitled");
+  const takeSet = multitrack
+    ? first?.multitrackSetlist
+      ? { name: setlistTitle(first.multitrackSetlist, t, i18n.language) }
+      : null
+    : setlist && forSet
+      ? { name: forSetName }
+      : null;
+  const takeAudience: AttachmentAudience = audience.visibility === "SET" && !takeSet ? { visibility: "PRIVATE" } : audience;
+  const askedTeam = takeAudience.visibility === "TEAM" ? teams.find((team) => team.id === takeAudience.teamId && team.currentUserRole !== "ADMIN") : undefined;
 
   // What's recorded: the whole song, a section, or from a bar.
   const cues = sortedCues(multitrack?.files.find((file) => file.cuePoints?.length)?.cuePoints, cueSections);
@@ -352,6 +376,7 @@ export function RecordScreen({
   /** What the take is, to keep it on the device and upload it. */
   function takeTarget(): TakeTarget {
     return {
+      audience: takeAudience,
       userId: session.userId,
       songVersionId,
       songTitle,
@@ -673,6 +698,16 @@ export function RecordScreen({
                 />
               }
             />
+            <div className="flex flex-col gap-1">
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                {t("recorder.forWho")}
+                <span data-testid="recorder-audience">
+                  <AudienceSelect value={takeAudience} teams={teams} canShowToSong={false} canShowToShared={false} disabled={busy} label={t("recorder.forWho")} set={takeSet} asksTeams onChange={setAudience} />
+                </span>
+              </label>
+              {askedTeam ? <p className="text-xs text-muted-foreground">{t("recorder.askHint", { team: askedTeam.name })}</p> : null}
+              {takeAudience.visibility === "SET" ? <p className="text-xs text-muted-foreground">{t("recorder.setHint")}</p> : null}
+            </div>
             {multitrack ? (
               <p className="text-xs text-muted-foreground" data-testid="recorder-beat">
                 {[first?.recordingKey ?? (songKey || null), beat ? `${beat.tempo} BPM` : t("recorder.noTempo"), signature].filter(Boolean).join(" · ")}

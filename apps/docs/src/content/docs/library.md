@@ -177,6 +177,7 @@ Each file on the **Files** and **Audio** tabs has its own **Who sees it**, set b
 - **Morning Band (team)** - you and that team's members (one of your teams).
 - **The people I share it with** - you and the [people the song is shared with](/people/#sharing-a-song), for whoever shares it (a personal or team song).
 - **Everyone who can see this song** - for those who can edit the song.
+- **Everyone in Sunday (set)** - for a recording made for a set (see [Recordings for a set or a team](/library/#recordings-for-a-set-or-a-team)).
 
 Choose it before adding files, under the drop area, or change it under a file afterwards. Others see who shared a file ("Shared by Sam with Morning Band"); a file you can't see doesn't show at all, in the song, its sets, Practice or offline.
 
@@ -330,6 +331,14 @@ The recorder is the same wherever you record. In the stem player, the microphone
 #### From the Audio tab
 
 **Into** switches between the song's multitracks and **New multitrack**. On a set's song page, a new multitrack can be that set's (**For this set**): there, it's the one the stem player plays, unless you choose another.
+
+#### Recordings for a set or a team
+
+A take is yours: only you hear it, unless you choose otherwise under **Who it's for** in the recorder, or **Who sees it** under the recording afterwards.
+
+- **Only me** - the default.
+- **Everyone in Sunday (set)** - for a take recorded for a set (a new multitrack **For this set**, or one already the set's): the set's people hear it - its owner, its team, and the teams of the dates it's for (not those who only have its share link) - if you're one of them. A set's recordings are deleted a while after the set's last date, or after they were made when that's later: 90 days, unless the set's team chose another number of days (see [Recordings for sets](/teams/#recordings-for-sets)). The recording says when ("Deleted on…"). The set itself is kept.
+- **Ask to give to Morning Band (team)** - a recording goes to a team through its admins: they're told, and **Accept** or **Decline** it under the recording on the song's **Audio** tab. Until then it stays yours, marked as asked; **Cancel the ask** takes it back. A team's admin gives their own recordings to it straight away.
 
 ![Recording a part of the stems, hearing the others](../../assets/screenshots/en/recorder.jpg)
 

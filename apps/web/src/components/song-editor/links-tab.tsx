@@ -186,7 +186,7 @@ function ReferenceRecordings({ songVersionId, canEdit, canShare }: { songVersion
         url,
         label,
         startSeconds: start.trim() ? Number(start) : undefined,
-        visibility: audience.visibility,
+        visibility: audience.visibility === "SET" ? "PRIVATE" : audience.visibility,
         teamId: audience.visibility === "TEAM" ? audience.teamId : undefined,
       });
       setLinks((current) => [...(current ?? []), link]);

@@ -222,6 +222,10 @@ Sous **Bible**, les administrateurs de l'équipe cochent **Montrer la Bible dans
 
 Sous **Chants joués souvent**, les administrateurs de l'équipe choisissent sur combien de semaines compter les fois où un chant était dans les déroulés de l'équipe (6 par défaut) et, avec **Signaler un chant joué au moins ce nombre de fois**, une limite. Au-delà, un chant est signalé dans les déroulés de l'équipe et dans **Ajouter à un déroulé**, mais on peut toujours l'ajouter (voir [Chants joués souvent](/fr/sets/#chants-joués-souvent)). Un déroulé compte une fois sa date passée.
 
+## Enregistrements des déroulés
+
+Sous **Enregistrements des déroulés**, les administrateurs de l'équipe choisissent combien de jours après la dernière date d'un déroulé les enregistrements faits pour les déroulés de l'équipe sont gardés (**Les garder … jours après la date du déroulé**, 90 par défaut). Ensuite ils sont supprimés ; les déroulés, eux, sont gardés. Voir [Enregistrements pour un déroulé ou une équipe](/fr/library/#enregistrements-pour-un-déroulé-ou-une-équipe).
+
 ## Annonces
 
 Les administrateurs d'une équipe envoient des nouvelles à ses membres depuis sa page : **Annonces**, puis **Nouvelle annonce** - un **Titre**, un **Texte** et, si vous voulez, un **Lien**, tapé ou choisi sous **Ou une page de l'application** (**Ce que je joue ou fais (Paramètres > Songverse)**, **Paramètres**, **Mon calendrier**…). **Sous la cloche** montre à quoi elle ressemblera ; elle reste un **Brouillon** jusqu'à **Envoyer**, qui dit à combien de membres elle part. Les membres la reçoivent sous la cloche avec le nom de l'équipe, et sur leurs appareils ; par e-mail seulement s'ils l'activent. Une annonce envoyée peut encore être corrigée pour tout le monde (**Enregistrer : corrigée pour tout le monde**) ou retirée (**Retirer**). Elle va aux membres de l'équipe, pas aux équipes en dessous ; les administrateurs d'une organisation peuvent écrire à plusieurs équipes à la fois (voir [Organisations](/fr/organizations/#annonces)).

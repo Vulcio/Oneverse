@@ -5,13 +5,17 @@ import { clearableText, optional } from "./fields.js";
 
 export const ATTACHMENT_TYPES = ["PDF", "CHORDPRO", "MUSICXML", "ABC_NOTATION", "TEXT", "IMAGE", "AUDIO", "OTHER"] as const;
 export type AttachmentTypeValue = (typeof ATTACHMENT_TYPES)[number];
-export const ATTACHMENT_VISIBILITIES = ["PRIVATE", "TEAM", "SONG", "SHARED"] as const;
+/** Who sees a song's reference link, or a file: a file can also be for everyone in its set (SET, issue #728). */
+export const LINK_VISIBILITIES = ["PRIVATE", "TEAM", "SONG", "SHARED"] as const;
+export const ATTACHMENT_VISIBILITIES = [...LINK_VISIBILITIES, "SET"] as const;
 export type AttachmentVisibilityValue = (typeof ATTACHMENT_VISIBILITIES)[number];
+/** How long a set's recordings are kept (issue #728), in days after its last date: a team's own choice, else this. */
+export const SET_RECORDING_DAYS = 90;
 
 const visibility = z
   .enum(ATTACHMENT_VISIBILITIES)
   .describe(
-    "Who sees it besides you: PRIVATE (nobody, the default), TEAM (teamId's members), SONG (everyone who sees the song) and SHARED (the people the song is shared with) need to manage the song.",
+    "Who sees it besides you: PRIVATE (nobody, the default), TEAM (teamId's members; a recording made in Songverse is only asked for, until one of the team's admins accepts), SET (the people of its multitrack's set - multitrackSetlistId - deleted a while after the set's date); SONG (everyone who sees the song) and SHARED (the people the song is shared with) need to manage the song.",
   );
 
 /** A form field can't be left out once it's in the form: an empty one means none. */
@@ -113,6 +117,10 @@ export const UpdateAttachmentSchema = z.strictObject({
   visibility: optional(visibility),
   teamId: optional(z.string()),
 });
+/** A team admin's answer to a recording asked to be given to their team (issue #728). */
+export const AnswerRecordingAskSchema = z.strictObject({ accept: z.boolean() });
+export type AnswerRecordingAskRequest = z.input<typeof AnswerRecordingAskSchema>;
+
 /** Cleans up an audio file afterwards (issue #132), in the Worker: what to do to it; it comes back as Opus. */
 export const ProcessAttachmentSchema = z.strictObject({
   steps: z.array(z.enum(["voice", "level", "noise"])).min(1, "steps must name at least one of voice, level and noise"),

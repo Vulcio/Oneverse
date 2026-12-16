@@ -1,4 +1,4 @@
-import { alignTake, encodeWav, type Attachment, type RecordingDetails, type StemPart } from "@oneverse/core";
+import { alignTake, encodeWav, type Attachment, type AttachmentAudience, type RecordingDetails, type StemPart } from "@oneverse/core";
 
 /**
  * Takes kept on this device until they're safely on the server (issue #365):
@@ -31,6 +31,8 @@ export interface TakeTarget {
   details: RecordingDetails;
   /** The take this one plays instead of, once uploaded. */
   instead: string | null;
+  /** Who it's for (issue #728): its recorder only (left out), everyone in its set, or a team (asked, unless they run it). */
+  audience?: AttachmentAudience;
 }
 
 /**
@@ -279,7 +281,7 @@ export function storedTakeSeconds(take: StoredTake): number | null {
 }
 
 type Uploader = {
-  uploadAttachment: (songVersionId: string, type: "AUDIO", file: File, stemPart: StemPart, audience: { visibility: "PRIVATE" }, details: RecordingDetails) => Promise<Attachment>;
+  uploadAttachment: (songVersionId: string, type: "AUDIO", file: File, stemPart: StemPart, audience: AttachmentAudience, details: RecordingDetails) => Promise<Attachment>;
   useTake: (songVersionId: string, attachmentId: string, instead: string | null) => Promise<unknown>;
 };
 
@@ -296,7 +298,7 @@ export function uploadStoredTake(take: StoredTake, api: Uploader): Promise<Attac
     if (!take.wav) throw new Error("Nothing to upload");
     const file = new File([take.wav], `${take.name}.wav`, { type: "audio/wav" });
     try {
-      const saved = await api.uploadAttachment(take.songVersionId, "AUDIO", file, take.part, { visibility: "PRIVATE" }, take.details);
+      const saved = await api.uploadAttachment(take.songVersionId, "AUDIO", file, take.part, take.audience ?? { visibility: "PRIVATE" }, take.details);
       if (take.instead) await api.useTake(take.songVersionId, saved.id, take.instead).catch(() => {});
       await deleteStoredTake(take.id);
       return saved;
@@ -382,12 +384,12 @@ export async function keepTake(
   options: { log: TakeLog | null; target: TakeTarget; wav: Blob; sampleRate: number },
   api: Uploader,
 ): Promise<{ saved: Attachment | null; waiting: boolean }> {
-  const change = { name: options.target.name, part: options.target.part, details: options.target.details, instead: options.target.instead };
+  const change = { name: options.target.name, part: options.target.part, details: options.target.details, instead: options.target.instead, audience: options.target.audience };
   const stored = (options.log ? await options.log.keep(options.wav, change) : null) ?? (await storeTakeFile(options.target, options.wav, options.sampleRate));
   if (!stored) {
     // Nowhere to keep it on this device: uploaded straight away, as before.
     const file = new File([options.wav], `${options.target.name}.wav`, { type: "audio/wav" });
-    const saved = await api.uploadAttachment(options.target.songVersionId, "AUDIO", file, options.target.part, { visibility: "PRIVATE" }, options.target.details);
+    const saved = await api.uploadAttachment(options.target.songVersionId, "AUDIO", file, options.target.part, options.target.audience ?? { visibility: "PRIVATE" }, options.target.details);
     if (options.target.instead) await api.useTake(options.target.songVersionId, saved.id, options.target.instead);
     return { saved, waiting: false };
   }

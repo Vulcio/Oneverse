@@ -177,6 +177,7 @@ Chaque fichier des onglets **Fichiers** et **Audio** a son propre réglage **Vis
 - **Groupe du matin (équipe)** - vous et les membres de cette équipe (une de vos équipes).
 - **Les personnes avec qui je le partage** - vous et les [personnes avec qui le chant est partagé](/fr/people/#partager-un-chant), pour qui le partage (un chant personnel ou d'équipe).
 - **Tous ceux qui voient ce chant** - pour qui peut modifier le chant.
+- **Tout le monde dans Dimanche (déroulé)** - pour un enregistrement fait pour un déroulé (voir [Enregistrements pour un déroulé ou une équipe](/fr/library/#enregistrements-pour-un-déroulé-ou-une-équipe)).
 
 Choisissez-le avant d'ajouter des fichiers, sous la zone de dépôt, ou changez-le ensuite sous le fichier. Les autres voient qui a partagé un fichier (« Partagé par Hugo avec Groupe du matin ») ; un fichier que vous ne pouvez pas voir n'apparaît nulle part, ni dans le chant, ni dans ses déroulés, ni en Session, ni hors ligne.
 
@@ -330,6 +331,14 @@ L'enregistreur est le même partout. Dans le lecteur de pistes, le bouton micro 
 #### Depuis l'onglet Audio
 
 **Dans** passe d'un multipiste du chant à l'autre, ou à **Nouveau multipiste**. Sur la page d'un chant dans un déroulé, un nouveau multipiste peut être celui de ce déroulé (**Pour ce déroulé**) : là, c'est celui que joue le lecteur de pistes, sauf si vous en choisissez un autre.
+
+#### Enregistrements pour un déroulé ou une équipe
+
+Une prise est à vous : vous seul·e l'entendez, sauf si vous choisissez autrement sous **Pour qui** dans l'enregistreur, ou sous **Visible par** sous l'enregistrement ensuite.
+
+- **Moi seulement** - le réglage par défaut.
+- **Tout le monde dans Dimanche (déroulé)** - pour une prise enregistrée pour un déroulé (un nouveau multipiste **Pour ce déroulé**, ou un multipiste qui est déjà celui du déroulé) : les personnes du déroulé l'entendent - son propriétaire, son équipe et les équipes des dates pour lesquelles il est fait (pas celles qui n'ont que son lien de partage) - si vous en faites partie. Les enregistrements d'un déroulé sont supprimés quelque temps après sa dernière date, ou après leur création si elle est plus tardive : 90 jours, sauf si l'équipe du déroulé a choisi un autre nombre de jours (voir [Enregistrements des déroulés](/fr/teams/#enregistrements-des-déroulés)). L'enregistrement indique quand (« Supprimé le… »). Le déroulé, lui, est gardé.
+- **Proposer à Groupe du matin (équipe)** - un enregistrement va à une équipe par ses admins : ils sont prévenus, et l'**Acceptent** ou le **Refusent** sous l'enregistrement, dans l'onglet **Audio** du chant. D'ici là, il reste à vous, marqué comme proposé ; **Annuler la proposition** le reprend. Un admin de l'équipe lui donne ses propres enregistrements directement.
 
 ![Enregistrer une piste, en entendant les autres](../../../assets/screenshots/fr/recorder.jpg)
 

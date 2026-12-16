@@ -1,5 +1,5 @@
 import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
-import { Logger } from "@nestjs/common";
+import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job, type Queue } from "bullmq";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -11,6 +11,10 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { encodeUpload, FfmpegMissingError, isLosslessCodec, losslessOriginal, MAX_UPLOAD_BITRATE, probeAudio, processTake } from "./ffmpeg.js";
 import { writeFile } from "node:fs/promises";
+import { forgetDueSetRecordings } from "./set-recordings.js";
+
+/** The daily job deleting sets' recordings once their time is up (issue #728). */
+export const FORGET_SET_RECORDINGS = "forget-set-recordings";
 
 export interface ProcessTakeJob {
   attachmentId: string;
@@ -52,7 +56,8 @@ export class RecordingsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<ProcessTakeJob | ShrinkUploadJob>): Promise<{ attachmentId: string; bytes: number } | { skipped: string }> {
+  async process(job: Job<ProcessTakeJob | ShrinkUploadJob>): Promise<{ attachmentId: string; bytes: number } | { skipped: string } | { deleted: number }> {
+    if (job.name === FORGET_SET_RECORDINGS) return { deleted: await forgetDueSetRecordings(this.prisma, this.storage) };
     try {
       if (job.name === "shrink-upload") return await this.shrink(job as Job<ShrinkUploadJob>);
       return await this.processTake(job as Job<ProcessTakeJob>);
@@ -149,5 +154,15 @@ export class RecordingsProcessor extends WorkerHost {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  }
+}
+
+/** Registers the daily clean-up of sets' recordings (issue #728); upsertJobScheduler is idempotent across processes. */
+@Injectable()
+export class SetRecordingsScheduler implements OnModuleInit {
+  constructor(@InjectQueue(RECORDINGS_QUEUE) private readonly queue: Queue) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.queue.upsertJobScheduler(FORGET_SET_RECORDINGS, { every: 24 * 60 * 60 * 1000 }, { name: FORGET_SET_RECORDINGS, opts: { removeOnComplete: 50, removeOnFail: 50 } });
   }
 }

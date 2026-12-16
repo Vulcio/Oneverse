@@ -761,6 +761,7 @@ model Team {
   ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
   ownershipRequests      SongOwnershipRequest[]
   visibleAttachments     Attachment[]            @relation("AttachmentVisibleToTeam")
+  askedAttachments       Attachment[]            @relation("AttachmentAskedTeam")
   visibleSongLinks       SongLink[]              @relation("SongLinkVisibleToTeam")
   contributedVersions    SongVersion[]           @relation("VersionContributedByTeam")
   // What its members may do (issue #160), and its storage pool's limit.
@@ -833,6 +834,9 @@ model Team {
   // are counted, and from how many it's flagged when it goes in a set (null: never).
   repeatWeeks            Int                     @default(6)
   repeatLimit            Int?
+  // How long recordings for its sets are kept (issue #728), in days after the
+  // set's last date: then the Worker deletes them; the sets stay.
+  setRecordingDays       Int                     @default(90)
   // What the operator's console keeps at hand for its sets (issue #358):
   // {timers?: [{name, kind, duration}], messages?: string[]}; null or a list
   // left out: the built-in ones.
@@ -2720,16 +2724,21 @@ model Attachment {
   visibility             AttachmentVisibility @default(SONG)
   // TEAM: the team that sees it (one its uploader belongs to).
   visibleToTeamId        String?
+  // A recording its uploader asked to give to a team (issue #728): it stays
+  // theirs until one of that team's admins accepts (then TEAM) or declines.
+  askedTeamId            String?
   createdAt              DateTime             @default(now())
 
   songVersion       SongVersion @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
   uploadedBy        User?       @relation("AttachmentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   visibleToTeam     Team?       @relation("AttachmentVisibleToTeam", fields: [visibleToTeamId], references: [id], onDelete: SetNull)
+  askedTeam         Team?       @relation("AttachmentAskedTeam", fields: [askedTeamId], references: [id], onDelete: SetNull)
   multitrackSetlist Setlist?    @relation("AttachmentMultitrackSetlist", fields: [multitrackSetlistId], references: [id], onDelete: SetNull)
 
   @@index([songVersionId])
   @@index([storedInOrganizationId])
   @@index([uploadedByUserId])
+  @@index([askedTeamId])
 }
 
 /// An audio file's waveform (issue #388), worked out once by the Worker from
@@ -2768,6 +2777,10 @@ enum AttachmentVisibility {
   SONG
   // Its uploader and the people the song is shared with (AccessGrant, #77, #79).
   SHARED
+  // Its uploader and the people who open multitrackSetlist, its set (issue #728):
+  // its owner, its team, the teams on its dates. Deleted a while after the
+  // set's last date (Team.setRecordingDays); the set itself is kept.
+  SET
 }
 
 // ============================================================

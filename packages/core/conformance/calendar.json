@@ -1427,6 +1427,18 @@
               "email": true,
               "push": true
             },
+            "RECORDING_ASKED": {
+              "email": true,
+              "push": true
+            },
+            "RECORDING_ASK_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "RECORDING_ASK_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "NOTE_REPLY": {
               "email": true,
               "push": true
@@ -1737,6 +1749,18 @@
               "push": true
             },
             "PART_RECORDED": {
+              "email": true,
+              "push": true
+            },
+            "RECORDING_ASKED": {
+              "email": true,
+              "push": true
+            },
+            "RECORDING_ASK_ACCEPTED": {
+              "email": true,
+              "push": true
+            },
+            "RECORDING_ASK_DECLINED": {
               "email": true,
               "push": true
             },
@@ -2058,6 +2082,18 @@
                 "push": true
               },
               "PART_RECORDED": {
+                "email": true,
+                "push": true
+              },
+              "RECORDING_ASKED": {
+                "email": true,
+                "push": true
+              },
+              "RECORDING_ASK_ACCEPTED": {
+                "email": true,
+                "push": true
+              },
+              "RECORDING_ASK_DECLINED": {
                 "email": true,
                 "push": true
               },

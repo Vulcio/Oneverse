@@ -2,6 +2,7 @@ import { RECORDING_TIME_SIGNATURES, surenessOf, type AnalyseRecordingRequest, ty
 import { Mic, Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { setlistTitle } from "#/lib/setlists";
@@ -15,10 +16,10 @@ import { HighQuality, separationModels } from "./stem-separation";
 
 export const FILE_TYPES: AttachmentType[] = ["PDF", "CHORDPRO", "MUSICXML", "ABC_NOTATION", "TEXT", "IMAGE", "OTHER"];
 
-/** A file's audience as one select value: "PRIVATE", "SONG", "SHARED" or "TEAM:<id>". */
+/** A file's audience as one select value: "PRIVATE", "SONG", "SHARED", "SET" or "TEAM:<id>". */
 export const audienceValue = (audience: AttachmentAudience) => (audience.visibility === "TEAM" ? `TEAM:${audience.teamId}` : audience.visibility);
 export const audienceOf = (value: string): AttachmentAudience =>
-  value.startsWith("TEAM:") ? { visibility: "TEAM", teamId: value.slice(5) } : { visibility: value as "PRIVATE" | "SONG" | "SHARED" };
+  value.startsWith("TEAM:") ? { visibility: "TEAM", teamId: value.slice(5) } : { visibility: value as "PRIVATE" | "SONG" | "SHARED" | "SET" };
 
 /**
  * Who sees a file (issue #72): only me, one of my teams, everyone who can
@@ -104,6 +105,8 @@ export function AudienceSelect({
   canShowToShared,
   disabled,
   label,
+  set = null,
+  asksTeams = false,
   onChange,
 }: {
   value: AttachmentAudience;
@@ -112,6 +115,10 @@ export function AudienceSelect({
   canShowToShared: boolean;
   disabled?: boolean;
   label: string;
+  /** Recorded for a set (issue #728): it can be for everyone in it. */
+  set?: { name: string } | null;
+  /** A recording (issue #728): given to a team only by its admins, so a team someone doesn't run is asked. */
+  asksTeams?: boolean;
   onChange: (audience: AttachmentAudience) => void;
 }) {
   const { t } = useTranslation();
@@ -120,9 +127,10 @@ export function AudienceSelect({
   return (
     <NativeSelect compact value={audienceValue(value)} disabled={disabled} aria-label={label} onChange={(event) => onChange(audienceOf(event.target.value))}>
       <option value="PRIVATE">{t("fileVisibility.private")}</option>
+      {set || value.visibility === "SET" ? <option value="SET">{t("fileVisibility.set", { set: set?.name ?? "…" })}</option> : null}
       {teams.map((team) => (
         <option key={team.id} value={`TEAM:${team.id}`}>
-          {t("fileVisibility.team", { team: team.name })}
+          {t(asksTeams && team.currentUserRole !== "ADMIN" && !(value.visibility === "TEAM" && value.teamId === team.id) ? "fileVisibility.askTeam" : "fileVisibility.team", { team: team.name })}
         </option>
       ))}
       {listed ? <option value={audienceValue(value)}>{t("fileVisibility.team", { team: "…" })}</option> : null}
@@ -133,11 +141,12 @@ export function AudienceSelect({
 }
 
 /** Who sees a file, for someone who can't change it. */
-export function audienceText(attachment: Attachment, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function audienceText(attachment: Attachment, t: TFunction, locale: string): string {
   const by = attachment.uploadedBy?.displayName;
   if (attachment.visibility === "TEAM") return t(by ? "fileVisibility.sharedByWithTeam" : "fileVisibility.sharedWithTeam", { name: by, team: attachment.visibleToTeam?.name ?? "" });
   if (attachment.visibility === "PRIVATE") return t("fileVisibility.privateOf", { name: by ?? "" });
   if (attachment.visibility === "SHARED") return by ? t("fileVisibility.sharedByWithPeople", { name: by }) : t("fileVisibility.sharedWithPeople");
+  if (attachment.visibility === "SET") return t("fileVisibility.sharedByWithSet", { name: by ?? "", set: attachment.multitrackSetlist ? setlistTitle(attachment.multitrackSetlist, t, locale) : "" });
   return by ? t("fileVisibility.addedBy", { name: by }) : "";
 }
 

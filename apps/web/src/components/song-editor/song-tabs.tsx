@@ -22,6 +22,7 @@ import { CleanUp } from "./clean-up";
 import { SeparateButton, SeparationList, useStemSeparations } from "./stem-separation";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Empty } from "@oneverse/ui/components/empty";
+import { setlistTitle } from "#/lib/setlists";
 import { AudienceSelect, audienceText, AudioPlayer, FILE_TYPES, MultitrackBox, PrintedFileFields, RecordingFields } from "./attachment-parts";
 
 const NEW_MULTITRACK = "__new";
@@ -228,13 +229,41 @@ export function AttachmentsTab({
               canShowToShared={canShare}
               disabled={busyId !== null}
               label={t("fileVisibility.labelFor", { name: attachment.filename })}
+              set={attachment.multitrackSetlist ? { name: setlistTitle(attachment.multitrackSetlist, t, i18n.language) } : null}
+              asksTeams={attachment.origin === "RECORDED"}
               onChange={(next) => void update([attachment], { visibility: next.visibility, teamId: next.teamId ?? null })}
             />
           </label>
         ) : (
-          <span>{audienceText(attachment, t)}</span>
+          <span>{audienceText(attachment, t, i18n.language)}</span>
         )}
+        {/* A set's recording (issue #728): deleted a while after the set's date. */}
+        {attachment.deletedOn ? <span data-testid="file-deleted-on">{t("fileVisibility.deletedOn", { date: new Date(`${attachment.deletedOn}T12:00:00`).toLocaleDateString(i18n.language) })}</span> : null}
       </div>
+      {/* Asked for a team (issue #728): its uploader waits; the team's admins accept or decline. */}
+      {attachment.askedTeam ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="file-team-ask">
+          <span className="rounded-md bg-muted px-2 py-1 font-medium">
+            {attachment.canAnswerAsk && !attachment.mine
+              ? t("fileVisibility.askedByFor", { name: attachment.uploadedBy?.displayName ?? "", team: attachment.askedTeam.name })
+              : t("fileVisibility.askedFor", { team: attachment.askedTeam.name })}
+          </span>
+          {attachment.canAnswerAsk ? (
+            <>
+              <Button type="button" variant="outline" size="sm" disabled={busyId !== null} onClick={() => void answerAsk(attachment, true)} data-testid="team-ask-accept">
+                {t("fileVisibility.acceptAsk")}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" disabled={busyId !== null} onClick={() => void answerAsk(attachment, false)} data-testid="team-ask-decline">
+                {t("fileVisibility.declineAsk")}
+              </Button>
+            </>
+          ) : attachment.canChangeVisibility ? (
+            <Button type="button" variant="ghost" size="sm" disabled={busyId !== null} onClick={() => void update([attachment], { visibility: attachment.visibility, teamId: attachment.visibleToTeamId })} data-testid="team-ask-cancel">
+              {t("fileVisibility.cancelAsk")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {kind === "audio" && attachment.canChange ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {t("stems.part")}
@@ -454,6 +483,20 @@ export function AttachmentsTab({
     setError(null);
     try {
       await Promise.all(files.map((file) => apiClient.updateAttachment(songVersionId, file.id, change)));
+      await router.invalidate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** A recording asked for a team this person runs (issue #728): given to it, or not. */
+  async function answerAsk(attachment: Attachment, accept: boolean) {
+    setBusyId(attachment.id);
+    setError(null);
+    try {
+      await apiClient.answerRecordingAsk(songVersionId, attachment.id, accept);
       await router.invalidate();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

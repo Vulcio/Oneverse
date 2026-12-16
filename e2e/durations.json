@@ -65,6 +65,7 @@
 "api/series": 3,
 "api/set-availability": 2,
 "api/set-editing": 3,
+"api/set-recordings": 8,
 "api/speakers": 3,
 "api/open-places": 3,
 "api/organization-event-types": 2,

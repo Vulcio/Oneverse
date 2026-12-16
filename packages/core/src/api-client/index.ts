@@ -1777,6 +1777,8 @@ export interface TeamSummary {
   /** Songs played often (issue #335): the weeks a song's plays are counted over, and from how many it's flagged (null: never). */
   repeatWeeks?: number;
   repeatLimit?: number | null;
+  /** How long recordings for its sets are kept (issue #728), in days after the set's last date. */
+  setRecordingDays?: number;
   /** A Songverse team (songs, songbooks, sets), or a group that only plans (issue #241). */
   usesSongverse?: boolean;
   /** Shown in Plan (issue #622): its calendar, dates and page; left out by an older API, it is. */
@@ -2986,10 +2988,17 @@ export interface Attachment {
   otherTake: boolean;
   /** A recorded take being turned into Opus (PENDING), or that couldn't be (FAILED); null once done, or for any other file. */
   processing: "PENDING" | "FAILED" | null;
-  /** Who sees it besides its uploader (issue #72): nobody, a team, or everyone who sees the song. */
+  /** Who sees it besides its uploader (issue #72): nobody, a team, everyone who sees the song, or everyone in its set (SET, issue #728). */
   visibility: AttachmentVisibility;
   visibleToTeamId: string | null;
   visibleToTeam: { id: string; name: string } | null;
+  /** A team its uploader asked to give it to (issue #728), until one of the team's admins answers; left out by an older API. */
+  askedTeamId?: string | null;
+  askedTeam?: { id: string; name: string } | null;
+  /** The viewer runs that team: may accept or decline. */
+  canAnswerAsk?: boolean;
+  /** For a set's recording (SET): the day it's deleted, a while after the set's last date (YYYY-MM-DD). */
+  deletedOn?: string | null;
   uploadedByUserId: string | null;
   uploadedBy: { id: string; displayName: string; avatarUrl?: string | null } | null;
   /** Where each section starts in the recording (issue #110), the same on each file of a multitrack. */
@@ -3009,7 +3018,7 @@ export interface Attachment {
   createdAt: string;
 }
 
-export type AttachmentVisibility = "PRIVATE" | "TEAM" | "SONG" | "SHARED";
+export type AttachmentVisibility = "PRIVATE" | "TEAM" | "SONG" | "SHARED" | "SET";
 export type AttachmentOrigin = "UPLOADED" | "SEPARATED" | "RECORDED";
 export type DetectedDetail = "key" | "tempo" | "timeSignature" | "firstBeat" | "beats" | "sections" | "chords";
 

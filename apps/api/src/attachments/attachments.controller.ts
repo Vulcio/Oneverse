@@ -27,7 +27,7 @@ import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AttachmentsService } from "./attachments.service.js";
 import { AttachmentResponseDto, WaveformResponseDto } from "./dto/attachment-response.dto.js";
-import { ProcessAttachmentDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
+import { AnswerRecordingAskDto, ProcessAttachmentDto, UpdateAttachmentDto, UploadAttachmentDto, UseTakeDto } from "./dto/upload-attachment.dto.js";
 import { sniffAudioType } from "./sniff-audio.js";
 import { FileLinksService } from "../files/file-links.service.js";
 import { sendFile } from "../files/send-file.js";
@@ -159,6 +159,20 @@ export class AttachmentsController {
   ): ReturnType<AttachmentsService["useTake"]> {
     await this.access.assertCanSeeSong(user, songVersionId);
     return this.attachmentsService.useTake(user, songVersionId, attachmentId, dto.instead ?? null);
+  }
+
+  /** A recording asked for a team (issue #728), answered by one of the team's admins: given to the team, or not. */
+  @Post(":attachmentId/team-ask")
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: AttachmentResponseDto })
+  async answerAsk(
+    @Param("songVersionId") songVersionId: string,
+    @Param("attachmentId") attachmentId: string,
+    @Body() dto: AnswerRecordingAskDto,
+    @SignedIn() user: AuthenticatedUser,
+  ): ReturnType<AttachmentsService["answerAsk"]> {
+    await this.access.assertCanSeeSong(user, songVersionId);
+    return this.attachmentsService.answerAsk(user, songVersionId, attachmentId, dto.accept);
   }
 
   /** Cleans up an audio file afterwards (issue #132), in the background: RNNoise on a voice, its level, its noise. It comes back as Opus, a new file. */

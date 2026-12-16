@@ -37,8 +37,13 @@ export class AttachmentResponseDto {
   @ApiProperty({ nullable: true, description: "That set: its id, name and date (YYYY-MM-DD)." }) multitrackSetlist!: { id: string; name: string | null; eventDate: string | null } | null;
   @ApiProperty({ description: "Another take of its part, kept but not played." }) otherTake!: boolean;
   @ApiProperty({ enum: ["PENDING", "FAILED"], nullable: true, description: "A recorded take being turned into Opus, or that couldn't be; null once done." }) processing!: "PENDING" | "FAILED" | null;
-  @ApiProperty({ enum: ["PRIVATE", "TEAM", "SONG", "SHARED"] }) visibility!: "PRIVATE" | "TEAM" | "SONG" | "SHARED";
+  @ApiProperty({ enum: ["PRIVATE", "TEAM", "SONG", "SHARED", "SET"], description: "Who sees it besides its uploader: SET is the people of its multitrack's set (issue #728)." })
+  visibility!: "PRIVATE" | "TEAM" | "SONG" | "SHARED" | "SET";
   @ApiProperty({ nullable: true }) visibleToTeamId!: string | null;
+  @ApiProperty({ nullable: true, description: "A team its uploader asked to give it to (issue #728), until one of the team's admins answers." }) askedTeamId!: string | null;
+  @ApiProperty({ nullable: true, description: "That team: its id and name." }) askedTeam!: { id: string; name: string } | null;
+  @ApiProperty({ description: "The viewer runs the team it was asked for: may accept or decline (issue #728)." }) canAnswerAsk!: boolean;
+  @ApiProperty({ nullable: true, description: "For a set's file (SET): the day it's deleted, a while after the set's last date (YYYY-MM-DD, issue #728)." }) deletedOn!: string | null;
   @ApiProperty({ nullable: true }) uploadedByUserId!: string | null;
   @ApiProperty({ description: "May change its part, key and tempo, or remove it." }) canChange!: boolean;
   @ApiProperty({ description: "May change who sees it." }) canChangeVisibility!: boolean;

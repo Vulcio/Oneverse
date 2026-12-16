@@ -205,7 +205,7 @@ export class OfflineService {
     }
     // Versions in one query; full copies only for what the device doesn't have.
     // Only the files this user sees (issue #72).
-    const visibleFiles = AttachmentsService.visibleWhere(user, await this.access.teamIds(user.id));
+    const visibleFiles = AttachmentsService.visibleWhere(user, await this.attachments.scope(user, [...wanted]));
     const current = await this.prisma.client.songVersion.findMany({
       where: { AND: [await this.access.songsVisibleTo(user), { id: { in: [...wanted] } }] },
       select: {

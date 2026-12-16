@@ -1,4 +1,4 @@
-import { ProcessAttachmentSchema, UploadAttachmentSchema, UpdateAttachmentSchema, UseTakeSchema } from "@oneverse/core";
+import { AnswerRecordingAskSchema, ProcessAttachmentSchema, UploadAttachmentSchema, UpdateAttachmentSchema, UseTakeSchema } from "@oneverse/core";
 import { zodDto } from "../../common/zod-validation.js";
 
 export { type AttachmentTypeValue, type AttachmentVisibilityValue } from "@oneverse/core";
@@ -10,3 +10,5 @@ export class UpdateAttachmentDto extends zodDto(UpdateAttachmentSchema) {}
 export class UseTakeDto extends zodDto(UseTakeSchema) {}
 
 export class ProcessAttachmentDto extends zodDto(ProcessAttachmentSchema) {}
+
+export class AnswerRecordingAskDto extends zodDto(AnswerRecordingAskSchema) {}

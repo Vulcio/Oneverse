@@ -248,6 +248,7 @@ export const UpdateTeamSchema = z.strictObject({
   bible: optional(z.boolean().describe("A Bible in its members' sidebar (issue #310)")),
   repeatWeeks: optional(z.number().int().min(1).max(52).describe("Songs played often (issue #335): the weeks a song's plays in the team's sets are counted over")),
   repeatLimit: z.number().int().min(1).max(52).nullable().optional().describe("From how many plays in those weeks a song is flagged when it goes in a set; null: never"),
+  setRecordingDays: optional(z.number().int().min(1).max(3650).describe("How long recordings for its sets are kept (issue #728), in days after the set's last date")),
 });
 export type UpdateTeamRequest = z.input<typeof UpdateTeamSchema>;
 

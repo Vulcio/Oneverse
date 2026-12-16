@@ -31,7 +31,7 @@ export function adminEndpoints({ request }: EndpointContext) {
     getJobsStatus: () => request<JobsStatus>("/admin/jobs"),
     /** Clears the failed jobs, once their errors have been read (issue #93). */
     clearFailedJobs: () => request<{ cleared: number }>("/admin/jobs/failed", { method: "DELETE" }),
-    runScheduledJob: (name: "make-event-sets" | "event-reminders" | "clean-up-notifications" | "record-live-sessions" | "end-gone-live-sessions" | "give-back-screens") => request<{ queued: string }>(`/admin/jobs/run/${name}`, { method: "POST" }),
+    runScheduledJob: (name: "make-event-sets" | "event-reminders" | "clean-up-notifications" | "record-live-sessions" | "end-gone-live-sessions" | "give-back-screens" | "forget-set-recordings") => request<{ queued: string }>(`/admin/jobs/run/${name}`, { method: "POST" }),
     getArtistSettings: () => request<ArtistSettings>("/admin/artists"),
     saveArtistSettings: (enabled: boolean) => request<ArtistSettings>("/admin/artists", { method: "PUT", body: JSON.stringify({ enabled }) }),
     resetArtistSettings: () => request<ArtistSettings>("/admin/artists", { method: "DELETE" }),
