@@ -16,6 +16,7 @@ type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Passage = Extract<DeckElement, { kind: "passage" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
 type YouTube = Extract<DeckElement, { kind: "youtube" }>;
+type Sound = Extract<DeckElement, { kind: "sound" }>;
 type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" | "media" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
@@ -117,6 +118,7 @@ export function ElementPanel({
       {only === "text" ? <TextLook boxes={elements as TextBox[]} editor={editor} onChange={onChange} /> : null}
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
       {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
+      {only === "sound" ? <SoundLook sounds={elements as Sound[]} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
@@ -488,6 +490,20 @@ function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Pictu
  * A video's sound and loop, and a YouTube one's video, start and end (issue #688), which plays only on screens
  * that are online.
  */
+/** A sound's settings (issue #722): played over and over, or once. */
+function SoundLook({ sounds, onChange }: { sounds: Sound[]; onChange: Change }) {
+  const { t } = useTranslation();
+  return (
+    <Group title={t("slidesApp.kind.sound")}>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={sounds[0]!.loop} onChange={(event) => onChange((element) => (element.kind === "sound" ? { ...element, loop: event.target.checked } : element), "loop")} data-testid="sound-loop" />
+        {t("slidesApp.youtube.loop")}
+      </label>
+      <p className="text-xs text-muted-foreground">{t("slidesApp.soundHint")}</p>
+    </Group>
+  );
+}
+
 function VideoLook({ videos, onChange }: { videos: (Video | YouTube)[]; onChange: Change }) {
   const { t } = useTranslation();
   const first = videos[0]!;

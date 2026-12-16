@@ -4,7 +4,7 @@ import type PptxGenJS from "pptxgenjs";
 
 /*
  * A deck written out as a PowerPoint file (issue #721), in the browser: its
- * slides' backgrounds, text, shapes, pictures and videos as PowerPoint's own,
+ * slides' backgrounds, text, shapes, pictures, videos and sounds as PowerPoint's own,
  * so they can be changed there; its notes, sections and hidden slides kept.
  * What PowerPoint has no part for (a Quiz slide's parts, a countdown) is left
  * out and counted; transitions and animations aren't written.
@@ -461,6 +461,16 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
         case "youtube":
           page.addMedia({ ...box, type: "online", link: `https://www.youtube.com/embed/${element.video}` });
           break;
+        case "sound": {
+          const file = files.get(element.file);
+          const sound = await fileData(element.file);
+          if (!file || !sound) {
+            leftOut++;
+            break;
+          }
+          page.addMedia({ ...box, type: "audio", data: sound, extn: file.filename.split(".").pop()?.toLowerCase() || "mp3" });
+          break;
+        }
         default:
           // A Quiz slide's parts and a countdown: PowerPoint has nothing like them.
           leftOut++;

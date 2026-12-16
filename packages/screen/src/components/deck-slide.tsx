@@ -1,4 +1,5 @@
 import { deckColor, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
@@ -260,6 +261,19 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
           </svg>
         ) : null}
         <Media url={media.url} video={false} fit={element.fit} loop={false} muted style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+      </div>
+    );
+  }
+  if (element.kind === "sound") {
+    // A sound (issue #722): heard while its slide shows on a screen, never seen there; the editor shows where it is.
+    const media = file(element.file);
+    if (!media) return null;
+    if (plays) return <audio src={media.url} autoPlay loop={element.loop} data-element="sound" style={{ display: "none" }} />;
+    if (!look.placeholders) return null;
+    const side = Math.min(element.w, element.h);
+    return (
+      <div style={{ ...place, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: side * 0.2, background: "rgba(128,128,128,0.35)", color: "#ffffff" }} data-element="sound">
+        <Volume2 style={{ width: side * 0.6, height: side * 0.6 }} aria-hidden />
       </div>
     );
   }

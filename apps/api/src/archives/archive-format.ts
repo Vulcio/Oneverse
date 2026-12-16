@@ -238,7 +238,7 @@ export type ArchiveNote = z.infer<typeof ArchiveNoteSchema>;
 /** A deck's file: the bytes are `files/<sha256>`; the document names it by `id`. */
 const ArchiveDeckFileSchema = z.object({
   id: z.string().min(1).max(40),
-  kind: z.enum(["picture", "video"]),
+  kind: z.enum(["picture", "video", "sound"]),
   sha256: z.string().regex(SHA256),
   mimeType: text(100),
   filename: text(300),

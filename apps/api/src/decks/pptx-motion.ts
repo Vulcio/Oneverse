@@ -95,6 +95,8 @@ export interface PptxMotion {
   advance?: number | null;
   /** Left out of the slide show (`show="0"`). */
   hidden?: boolean;
+  /** Its videos' and sounds' playing (issue #722), by their shape's id: over and over, or with no sound. */
+  media?: Record<string, { loop: boolean; muted: boolean }>;
 }
 
 /** A slide's motion, from its XML. */
@@ -104,7 +106,19 @@ export function motionOf(xml: string): PptxMotion {
   const timed = all(root, "p:transition").find((transition) => transition.attrs.advTm !== undefined);
   const advance = timed ? Math.min(3600, Math.max(0, ms(timed.attrs.advTm!) / 1000)) : null;
   const hidden = all(root, "p:sld")[0]?.attrs.show === "0";
-  return { transition: transitionOf(root), effects, skipped, advance: advance === null || Number.isNaN(advance) ? null : advance, hidden };
+  return { transition: transitionOf(root), effects, skipped, advance: advance === null || Number.isNaN(advance) ? null : advance, hidden, media: mediaOf(root) };
+}
+
+/** How each video and sound plays (`p:video`, `p:audio` in its timing): `repeatCount="indefinite"` loops, `mute="1"` is silent. */
+function mediaOf(root: XmlNode): Record<string, { loop: boolean; muted: boolean }> {
+  const found: Record<string, { loop: boolean; muted: boolean }> = {};
+  for (const node of [...all(root, "p:video"), ...all(root, "p:audio")]) {
+    const media = child(node, "p:cMediaNode");
+    const spid = media ? first(media, "p:spTgt")?.attrs.spid : undefined;
+    if (!media || !spid) continue;
+    found[spid] = { loop: child(media, "p:cTn")?.attrs.repeatCount === "indefinite", muted: media.attrs.mute === "1" };
+  }
+  return found;
 }
 
 // Transitions --------------------------------------------------------------
@@ -384,7 +398,17 @@ export function withMotion(slide: DeckSlide, motion: PptxMotion | undefined, sha
     else left += 1;
   }
 
-  const placed = regrouped.size ? slide.elements.map((element) => (regrouped.has(element.id) ? { ...element, group: regrouped.get(element.id)! } : element)) : slide.elements;
+  // Its videos and sounds play as they did: over and over, or silent.
+  const playing = new Map<string, { loop: boolean; muted: boolean }>();
+  for (const [spid, how] of Object.entries(motion.media ?? {})) for (const id of shapes.get(spid) ?? []) playing.set(id, how);
+  const placed = slide.elements.map((element): DeckElement => {
+    const grouped = regrouped.has(element.id) ? { ...element, group: regrouped.get(element.id)! } : element;
+    const how = playing.get(element.id);
+    if (!how) return grouped;
+    if (grouped.kind === "video") return { ...grouped, loop: how.loop, muted: how.muted };
+    if (grouped.kind === "sound") return { ...grouped, loop: how.loop };
+    return grouped;
+  });
   return {
     slide: {
       ...slide,

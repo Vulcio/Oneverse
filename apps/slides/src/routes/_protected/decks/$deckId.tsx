@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -88,6 +88,7 @@ function DeckPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
   const elementPicture = useRef<HTMLInputElement>(null);
+  const elementSound = useRef<HTMLInputElement>(null);
   const holderInput = useRef<HTMLInputElement>(null);
   // The template's place a picture or video is being chosen for (issue #680).
   const filling = useRef<string | null>(null);
@@ -547,6 +548,19 @@ function DeckPage() {
     }
   };
 
+  /** A sound (issue #722): heard while the slide shows, shown in the editor as a speaker in the slide's corner. */
+  const insertSound = async (file: File) => {
+    if (!doc) return;
+    try {
+      const sound = await apiClient.uploadDeckFile(deckId, "sound", file, file.name);
+      const side = Math.round(Math.min(doc.size.width, doc.size.height) / 8);
+      addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "sound", file: sound.id, loop: false, x: doc.size.width - side - Math.round(side / 2), y: doc.size.height - side - Math.round(side / 2), w: side, h: side }]);
+      setDeck((current) => (current ? { ...current, files: [...current.files, sound] } : current));
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
   /** One of the brand's logos: kept with the deck, put on the slide whole (issue #648). */
   const insertLogo = async (assetId: string) => {
     try {
@@ -724,6 +738,9 @@ function DeckPage() {
             ) : null}
             <ToolButton label={t("slidesApp.kind.youtube")} onClick={() => setYouTubeFor(true)} testId="insert-youtube">
               <SquarePlay />
+            </ToolButton>
+            <ToolButton label={t("slidesApp.kind.sound")} onClick={() => elementSound.current?.click()} testId="insert-sound">
+              <Volume2 />
             </ToolButton>
             <ToolButton label={t("slidesApp.passage")} onClick={() => setPassageDialog(true)} testId="insert-passage">
               <BookOpen />
@@ -917,6 +934,7 @@ function DeckPage() {
               <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
               <input ref={importInput} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
               <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
+              <input ref={elementSound} type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,audio/flac,.mp3,.m4a,.wav,.ogg,.flac" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertSound(file); }} data-testid="insert-sound-file" />
               <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />
             </>
           ) : null}

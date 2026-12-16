@@ -4,6 +4,7 @@ import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, De
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
+import JSZip from "jszip";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { decompressMtx } from "mtx-decompressor";
@@ -13,9 +14,9 @@ import { withMotion } from "./pptx-motion.js";
 import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
-import { pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
+import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 
 /** What an import made so far: its pictures and fonts (removed again if it fails), its slides, its fonts' faces, and the page shape an empty deck takes. */
@@ -30,7 +31,7 @@ interface Made {
   theme: DeckTheme | null;
   page: { width: number; height: number } | null;
 }
-type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "font") => Promise<string>;
+type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "video" | "sound" | "font") => Promise<string>;
 type Progress = (done: number, pages: number) => Promise<void>;
 
 /** Picture formats a screen shows as they are. */
@@ -156,11 +157,16 @@ export class DecksProcessor extends WorkerHost {
     const size = { width: page.width * place.scale, height: page.height * place.scale };
     const pictures = new Map<string, string | null>();
     const slides = read.slides.slice(0, Math.min(room, design.slides));
+    // Its videos and sounds (issue #722), read from the package as they're needed.
+    const zip = await JSZip.loadAsync(ready);
     const leftOut: PptxLeftOut = {};
     const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
+      }
+      for (const ref of pptxMedia(slide)) {
+        if (!pictures.has(ref)) pictures.set(ref, await this.keepMedia(zip, ref, keep));
       }
       const shapes = new Map<string, string[]>();
       const read = slideFromPptx(slide, place, (url) => pictures.get(url) ?? undefined, { name, page: index + 1 }, leftOut, places, shapes);
@@ -217,6 +223,16 @@ export class DecksProcessor extends WorkerHost {
 
   /** What unpacks MicroType Express, PowerPoint's way of packing the fonts it embeds (its XOR already undone), capped as a deck's font is. */
   private readonly unpack: MtxUnpack = (data) => decompressMtx(data, { compressed: true, encrypted: false, maxOutputBytes: DECK_FILE_LIMITS.font });
+
+  /** A PowerPoint's video or sound, by its name in the package, as the deck's (issue #722); null when it's missing or too big. */
+  private async keepMedia(zip: JSZip, ref: string, keep: Keep): Promise<string | null> {
+    const type = pptxMediaType(ref);
+    const entry = zip.file(ref);
+    if (!type || !entry) return null;
+    const data = Buffer.from(await entry.async("uint8array"));
+    if (data.length === 0 || data.length > DECK_FILE_LIMITS[type.kind]) return null;
+    return keep(data, type.mimeType, ref.split("/").pop()!, null, null, type.kind);
+  }
 
   /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
   private async keepPicture(dataUrl: string, filename: string, keep: Keep): Promise<string | null> {

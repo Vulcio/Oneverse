@@ -2,6 +2,7 @@ import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckEl
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
+import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
 
 /**
@@ -9,8 +10,10 @@ import { chartElements, type PptxChart } from "./pptx-chart.js";
  * what pptxtojson reads: text boxes keep their words and looks (runs, lists,
  * alignment), shapes their colours, pictures their place, slides their
  * backgrounds and notes; charts are drawn from their figures as shapes and
- * words (pptx-chart.ts). What a deck can't hold yet (other kinds of chart,
- * diagrams' own drawing, video and sound) is counted, not guessed at.
+ * words (pptx-chart.ts); videos and sounds it holds play as ours (issue #722).
+ * What a deck can't hold yet (other kinds of chart, diagrams' own drawing,
+ * a video or sound a browser can't play, or one only linked to) is counted,
+ * not guessed at.
  *
  * Places come in points on the PowerPoint's page; they're scaled into the
  * deck's canvas and centred when the shapes differ.
@@ -49,6 +52,22 @@ export function pptxPictures(slide: PptxSlide): string[] {
   walk([...slide.layoutElements, ...slide.elements]);
   return [...found];
 }
+
+/** The videos and sounds a slide holds (issue #722), by their names in the package: stored once each, before the slide is made. Linked ones and those a browser can't play aren't. */
+export function pptxMedia(slide: PptxSlide): string[] {
+  const found = new Set<string>();
+  const walk = (elements: PptxElement[]) => {
+    for (const element of elements) {
+      if ((element.type === "video" || element.type === "audio") && embedded(element.ref) && pptxMediaType(element.ref)) found.add(element.ref);
+      if (element.type === "group" || element.type === "diagram") walk(element.elements);
+    }
+  };
+  walk(slide.elements);
+  return [...found];
+}
+
+/** A video's or sound's name in the package (`ppt/media/media1.mp4`); not an address it's linked to. */
+const embedded = (ref: string | undefined): ref is string => !!ref && /^ppt\//.test(ref);
 
 /**
  * One PowerPoint slide as a deck's: `fileOf` gives the deck's file for a
@@ -142,16 +161,21 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         else count("charts", 1, at);
         break;
       }
-      case "video": {
+      case "video":
+      case "audio": {
+        // A video or sound it holds plays as ours (issue #722), each as it's set to in its timing (pptx-motion.ts).
+        const type = embedded(element.ref) ? pptxMediaType(element.ref) : null;
+        const file = type ? fileOf(element.ref) : undefined;
+        if (type && file) {
+          elements.push(type.kind === "video" ? { ...box(element, frame), kind: "video", file, fit: "contain", loop: false, muted: false } : { ...box(element, frame), kind: "sound", file, loop: false });
+          break;
+        }
         // An online video (PowerPoint's Insert > Online Video): a YouTube one plays from YouTube (issue #688); others are counted.
-        const online = element.ref ? deckYouTubeLink(element.ref) : null;
+        const online = element.type === "video" && element.ref ? deckYouTubeLink(element.ref) : null;
         if (online) elements.push({ ...box(element, frame), kind: "youtube", video: online.video, ...(online.start ? { start: online.start } : {}), loop: false, muted: false });
         else count("media", 1, box(element, frame));
         break;
       }
-      case "audio":
-        count("media", 1, box(element, frame));
-        break;
       case "shape":
       case "text": {
         const at = box(element, frame);

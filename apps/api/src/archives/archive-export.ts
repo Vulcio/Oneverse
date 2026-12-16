@@ -240,10 +240,10 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
         name: deck.name,
         document: deck.document,
         files: deck.files
-          .filter((file) => shown.has(file.id) && (file.kind === "picture" || file.kind === "video"))
+          .filter((file) => shown.has(file.id) && (file.kind === "picture" || file.kind === "video" || file.kind === "sound"))
           .map((file) => ({
             id: file.id,
-            kind: file.kind as "picture" | "video",
+            kind: file.kind as "picture" | "video" | "sound",
             sha256: keep(file.storageKey, file.mimeType)!,
             mimeType: file.mimeType,
             filename: file.filename,

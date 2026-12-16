@@ -7,7 +7,7 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
@@ -23,12 +23,46 @@ export function importKind(file: { buffer: Buffer; originalname: string }): "pdf
 
 const PICTURE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
+/** Sounds every browser plays: MP3, AAC (M4A), WAV, Ogg, Opus in WebM, FLAC. */
+const SOUND_TYPES = new Set(["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/webm", "audio/flac"]);
 
-/** What an upload is, for a deck: a picture or a video by its type; null when it isn't one. Never shown as anything else (send-file.ts). */
-export function deckFileType(kind: "picture" | "video", mimeType: string): { mimeType: string; limit: number } | null {
+/** What an upload is, for a deck: a picture, a video or a sound by its type; null when it isn't one. Never shown as anything else (send-file.ts). */
+export function deckFileType(kind: "picture" | "video" | "sound", mimeType: string): { mimeType: string; limit: number } | null {
   const type = mimeType.split(";")[0]!.trim().toLowerCase();
   if (kind === "picture") return PICTURE_TYPES.has(type) ? { mimeType: type, limit: DECK_FILE_LIMITS.picture } : null;
+  if (kind === "sound") return SOUND_TYPES.has(type) ? { mimeType: type, limit: DECK_FILE_LIMITS.sound } : null;
   return VIDEO_TYPES.has(type) ? { mimeType: type, limit: DECK_FILE_LIMITS.video } : null;
+}
+
+/**
+ * A PowerPoint's video or sound by its name in the package (issue #722): as
+ * a deck's file a browser plays, or null for one it can't (WMV, AVI, WMA).
+ * A QuickTime movie is the same box format as an MP4, and plays as one.
+ */
+export function pptxMediaType(name: string): { kind: "video" | "sound"; mimeType: string } | null {
+  const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
+  switch (extension) {
+    case "mp4":
+    case "m4v":
+    case "mov":
+      return { kind: "video", mimeType: "video/mp4" };
+    case "webm":
+      return { kind: "video", mimeType: "video/webm" };
+    case "mp3":
+      return { kind: "sound", mimeType: "audio/mpeg" };
+    case "m4a":
+    case "aac":
+      return { kind: "sound", mimeType: "audio/mp4" };
+    case "wav":
+      return { kind: "sound", mimeType: "audio/wav" };
+    case "ogg":
+    case "oga":
+      return { kind: "sound", mimeType: "audio/ogg" };
+    case "flac":
+      return { kind: "sound", mimeType: "audio/flac" };
+    default:
+      return null;
+  }
 }
 
 /** A deck file's address: signed and expiring, handed out with the deck to whoever may see it, and to the screens showing it. */
@@ -60,5 +94,5 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
   return files.map((file) => ({ id: file.id, kind: file.kind as DeckFileKind, mimeType: file.mimeType, filename: file.filename, sizeBytes: file.sizeBytes, width: file.width, height: file.height, url: deckFileUrl(file.id, file.storageKey) }));
 }
 
-/** The files a slide shows (not the file it was made from): its pictures, videos and fonts, what a set and a card carry. */
-export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "font"];
+/** The files a slide shows (not the file it was made from): its pictures, videos, sounds and fonts, what a set and a card carry. */
+export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font"];

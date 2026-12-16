@@ -204,11 +204,11 @@ export class DecksService {
     return this.get(user, deckId);
   }
 
-  /** A picture or a video for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
-  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video", file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  /** A picture, a video or a sound for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
+  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound", file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
     const deck = await this.changeable(user, deckId);
     const type = deckFileType(kind, file.mimetype);
-    if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : "A video is an MP4 or WebM file");
+    if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "sound" ? "A sound is an MP3, AAC, WAV, Ogg or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
     await this.assertCanStore(user, deck, file.size);
     const size = kind === "picture" ? await pictureSize(file.buffer) : null;
@@ -389,13 +389,13 @@ export class DecksService {
     else await this.quota.assertCanStore(user.id, bytes);
   }
 
-  /** A document refers only to the deck's own pictures and videos, and its fonts to its own fonts. */
+  /** A document refers only to the deck's own pictures, videos and sounds, and its fonts to its own fonts. */
   private async assertOwnFiles(deckId: string, document: DeckDocument) {
     const ids = deckFileIds(document);
     if (ids.length === 0) return;
     const fonts = new Set((document.fonts ?? []).map((face) => face.file));
-    const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video", "font"] } }, select: { id: true, kind: true } });
-    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id))) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos or fonts"]);
+    const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video", "sound", "font"] } }, select: { id: true, kind: true } });
+    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id))) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds or fonts"]);
   }
 }
 

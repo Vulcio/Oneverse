@@ -19,7 +19,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "name": null,                    // null: its first words name it
       "hidden": false,                 // skipped on the screens
       "background": { "color": "#000000", "file": "<DeckFile id>", "kind": "picture", "fit": "cover" },
-      "elements": [ /* text, picture, video, youtube, shape, passage - drawn in order, the last on top */ ],
+      "elements": [ /* text, picture, video, sound, youtube, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
       "seconds": null,                 // seconds it stays after its last click before moving on by itself (PowerPoint's "After"); null: on a click
@@ -108,6 +108,8 @@ moves each slot's element to its new place, keeping its words, picture and look.
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
   `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
   `loop` and `muted`.
+- **sound** (issue #722): a `file` (a `DeckFile` of kind `sound`) and `loop`. Heard while its slide is shown on a
+  screen, in Play and Live, never drawn there; its box is where the editor shows it (a speaker).
 - **youtube** (issue #688): a YouTube video by its ID (`video`, never an address), with where it starts and ends in
   seconds (`start`, `end`), `loop` and `muted`. Screens that are online play it in YouTube's privacy-enhanced player
   (`deckYouTubeEmbed()`), as YouTube's terms ask, while its slide is shown; offline, in the editor and in previews it's

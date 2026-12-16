@@ -180,6 +180,28 @@ describe("a PowerPoint slide's animations (issue #652)", () => {
   });
 });
 
+describe("a PowerPoint slide's videos and sounds (issue #722)", () => {
+  const media = (kind: string, spid: string, attributes: string, repeat = "") => `<p:${kind}><p:cMediaNode ${attributes}><p:cTn id="9" fill="hold"${repeat}/><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cMediaNode></p:${kind}>`;
+  const timing = (inner: string) => slideXml(`<p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst>${inner}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`);
+
+  it("reads whether each plays over and over, or silent", () => {
+    const read = motionOf(timing(media("video", "3", 'vol="80000" mute="1"') + media("audio", "4", 'vol="80000"', ' repeatCount="indefinite"')));
+    expect(read.media).toEqual({ "3": { loop: false, muted: true }, "4": { loop: true, muted: false } });
+    expect(read.skipped).toBe(0);
+  });
+
+  it("plays them so on the elements they became", () => {
+    const slide = newDeckSlide({
+      elements: [
+        { id: "el_clip", kind: "video", file: "file_clip", x: 0, y: 0, w: 100, h: 100, fit: "contain", loop: false, muted: false },
+        { id: "el_bell", kind: "sound", file: "file_bell", x: 0, y: 0, w: 10, h: 10, loop: false },
+      ],
+    });
+    const { slide: made } = withMotion(slide, motionOf(timing(media("video", "3", 'mute="1"', ' repeatCount="indefinite"') + media("audio", "4", "", ' repeatCount="indefinite"'))), new Map([["3", ["el_clip"]], ["4", ["el_bell"]]]), { width: 1920, height: 1080 });
+    expect(made.elements).toMatchObject([{ kind: "video", loop: true, muted: true }, { kind: "sound", loop: true }]);
+  });
+});
+
 describe("a PowerPoint slide's motion put on its elements (issue #652)", () => {
   const box = (id: string, kind: "text" | "shape", extra: object = {}) => ({ id, x: 0, y: 0, w: 100, h: 100, ...(kind === "text" ? { kind, paragraphs: [{ runs: [{ text: "One" }] }, { runs: [{ text: "Two" }] }, { runs: [{ text: " " }] }, { runs: [{ text: "Three" }] }] } : { kind, shape: "rect", fill: "#ff0000" }), ...extra }) as DeckElement;
   const slide = newDeckSlide({ elements: [box("el_fill", "shape"), box("el_words", "text"), box("el_alone", "shape")] });

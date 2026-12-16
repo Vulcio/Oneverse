@@ -188,6 +188,17 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     ...placed,
+    /**
+     * A sound (a PowerPoint's embedded sound, issue #722): played while its
+     * slide is shown on a screen, Play or Live; never drawn there. Its box is
+     * where the editor shows it.
+     */
+    kind: z.literal("sound"),
+    file: fileId,
+    loop: z.boolean().default(false),
+  }),
+  z.strictObject({
+    ...placed,
     /** A YouTube video (issue #688), played in YouTube's own player on screens that are online; never downloaded. */
     kind: z.literal("youtube"),
     /** Its ID on YouTube. */
@@ -561,7 +572,7 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
   for (const face of document.fonts ?? []) ids.add(face.file);
   for (const slide of [...document.slides, ...(document.layouts ?? [])]) {
     if (slide.background.file) ids.add(slide.background.file);
-    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video") ids.add(element.file);
+    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video" || element.kind === "sound") ids.add(element.file);
   }
   return [...ids];
 }
@@ -580,7 +591,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     const file = slide.background.file ? rename(slide.background.file) : undefined;
     const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
     const elements = slide.elements.flatMap((element): DeckElement[] => {
-      if (element.kind !== "picture" && element.kind !== "video") return [element];
+      if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound") return [element];
       const name = rename(element.file);
       return name ? [{ ...element, file: name }] : [];
     });
@@ -597,7 +608,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;
-  kind: "picture" | "video" | "source" | "font";
+  kind: "picture" | "video" | "sound" | "source" | "font";
   mimeType: string;
   filename: string;
   sizeBytes: number;

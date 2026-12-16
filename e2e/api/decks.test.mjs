@@ -149,6 +149,11 @@ one.addTable([[{ text: "Time" }, { text: "What" }], [{ text: "10:00" }, { text: 
 one.addShape(pptx.ShapeType.line, { x: 7, y: 4, w: 3, h: 0, line: { color: "000000", width: 2, endArrowType: "triangle" } });
 // A YouTube video put in as PowerPoint's Insert > Online Video does (issue #688).
 one.addMedia({ type: "online", link: "https://www.youtube.com/embed/dQw4w9WgXcQ?start=30", x: 9, y: 0.5, w: 3.2, h: 1.8 });
+// A video and a sound the PowerPoint holds (issue #722): the video plays silent, the sound over and over (their timing, below).
+const clipBytes = Buffer.from(`\0\0\0\x18ftypmp42 a video ${stamp}`);
+const bellBytes = Buffer.from(`ID3 a sound ${stamp}`);
+one.addMedia({ type: "video", data: `video/mp4;base64,${clipBytes.toString("base64")}`, x: 5, y: 4, w: 2, h: 1.125, objectName: "Clip" });
+one.addMedia({ type: "audio", data: `audio/mp3;base64,${bellBytes.toString("base64")}`, x: 12, y: 6.5, w: 0.5, h: 0.5, objectName: "Bell" });
 // A column chart, drawn as shapes and words; a radar chart, which isn't (left out and counted).
 one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 0.5, y: 0.5, w: 4, h: 3 });
 one.addChart(pptx.ChartType.radar, [{ name: "Gifts", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4] }], { x: 7, y: 5, w: 3, h: 2 });
@@ -175,6 +180,15 @@ files["ppt/slides/slide2.xml"] = strToU8(
     // Hidden in the slide show, and moving on by itself after 4 s.
     .replace(/<p:sld\b/, '<p:sld show="0"')
     .replace("</p:clrMapOvr>", '</p:clrMapOvr><p:transition advTm="4000"/>'),
+);
+const second = strFromU8(files["ppt/slides/slide2.xml"]);
+const mediaId = (name) => new RegExp(`<p:cNvPr id="(\\d+)" name="${name}"`).exec(second)?.[1];
+const mediaXml = (kind, spid, id, attributes, repeat) => `<p:${kind}><p:cMediaNode ${attributes}><p:cTn id="${id}" fill="hold" display="0"${repeat}><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cMediaNode></p:${kind}>`;
+files["ppt/slides/slide2.xml"] = strToU8(
+  second.replace(
+    "</p:sld>",
+    `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>${mediaXml("video", mediaId("Clip"), 2, 'vol="80000" mute="1"', "")}${mediaXml("audio", mediaId("Bell"), 3, 'vol="80000"', ' repeatCount="indefinite"')}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>`,
+  ),
 );
 // Two fonts embedded as PowerPoint does (File > Options > Save > Embed fonts), each in an Embedded OpenType: one its
 // maker lets go with the deck (scrambled with XOR, as PowerPoint may), one whose licence is restricted (left out).
@@ -216,6 +230,14 @@ check("…a gradient, each stop with its transparency, its angle as the screen's
 check("…and on the slide's background, top to bottom", agenda?.background.gradient?.angle === 180 && agenda.background.gradient.stops[0].color === "#102030", JSON.stringify(agenda?.background));
 const youtube = agenda?.elements.find((element) => element.kind === "youtube");
 check("…a YouTube video as one that plays from YouTube, where it starts (issue #688)", youtube?.video === "dQw4w9WgXcQ" && youtube.start === 30 && youtube.w > 0, JSON.stringify(agenda?.elements.map((element) => element.kind)));
+const clip = agenda?.elements.find((element) => element.kind === "video");
+const bell = agenda?.elements.find((element) => element.kind === "sound");
+const clipFile = fromPptx?.files.find((file) => file.id === clip?.file);
+const bellFile = fromPptx?.files.find((file) => file.id === bell?.file);
+check("…the video it holds as the deck's, silent as it was set to (issue #722)", clipFile?.kind === "video" && clipFile.mimeType === "video/mp4" && clip.muted === true && clip.loop === false && clip.w > 0, JSON.stringify({ clip, clipFile }));
+check("…the sound it holds as the deck's, over and over", bellFile?.kind === "sound" && bellFile.mimeType === "audio/mpeg" && bell.loop === true && bell.w > 0, JSON.stringify({ bell, bellFile }));
+check("…their bytes served as they were", clipFile && bellFile && Buffer.from(await (await fetch(clipFile.url)).arrayBuffer()).equals(clipBytes) && Buffer.from(await (await fetch(bellFile.url)).arrayBuffer()).equals(bellBytes));
+check("…nothing about them left out", !fromPptx?.importing?.leftOut?.media, JSON.stringify(fromPptx?.importing?.leftOut));
 check("…a line's arrowhead", agenda?.elements.some((element) => element.kind === "shape" && element.shape === "line" && element.end?.kind === "triangle"), JSON.stringify(agenda?.elements));
 const columns = agenda?.elements.filter((element) => element.kind === "shape" && element.shape === "rect" && element.group && element.h > 20);
 const months = agenda?.elements.filter((element) => element.kind === "text" && ["Jan", "Feb"].includes(element.paragraphs[0]?.runs[0]?.text));
@@ -300,5 +322,15 @@ const leaverPicture = (await upload(leaver, `/decks/${leavers.id}/files?kind=pic
 r = await call(admin, "POST", `/admin/users/${leaver.id}/delete`, { contentAction: "delete" });
 check("an account deleted with its content takes its decks", (r.status === 200 || r.status === 201) && sql(`select count(*) from "Deck" where id='${leavers.id}'`) === "0", JSON.stringify(r.body));
 check("…and the files only they had", (await fetch(leaverPicture.url)).status === 403);
+
+// --- a sound added by hand (issue #722)
+const sounding = await api(lead, "POST", "/decks", { name: `Sounding ${stamp}` });
+r = await upload(lead, `/decks/${sounding.id}/files?kind=sound`, new Blob([Buffer.from(`ID3 chime ${stamp}`)], { type: "audio/mpeg" }), "chime.mp3");
+const chime = r.body;
+check("a sound added to a deck", r.status === 201 && chime.kind === "sound" && chime.mimeType === "audio/mpeg", JSON.stringify(r.body));
+r = await upload(lead, `/decks/${sounding.id}/files?kind=sound`, new Blob(["not a sound"], { type: "text/plain" }), "chime.txt");
+check("…a file that isn't one refused, saying what a sound is", r.status === 400 && JSON.stringify(r.body).includes("A sound is an MP3"), JSON.stringify(r.body));
+r = await call(lead, "PATCH", `/decks/${sounding.id}`, { document: { $schema: "deck-document/v1", revision: sounding.document.revision, slides: [{ id: "sld_sound", elements: [{ id: "el_chime", kind: "sound", file: chime.id, x: 1700, y: 900, w: 120, h: 120, loop: true }] }] } });
+check("…a slide plays it", r.status === 200 && r.body.document.slides[0].elements[0].kind === "sound" && r.body.document.slides[0].elements[0].loop === true, JSON.stringify(r.body));
 
 finish();

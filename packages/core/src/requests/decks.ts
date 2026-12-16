@@ -4,8 +4,8 @@ import { DECK_LIMITS, DeckDocumentSchema } from "../slides/index.js";
 import { optional, queryBoolean, queryInt } from "./fields.js";
 import { SetlistItemPassageSchema } from "./sets.js";
 
-/** What a deck's files are (issue #646): pictures and videos its slides show, the file they were made from, and fonts that came with it. */
-export const DECK_FILE_KINDS = ["picture", "video", "source", "font"] as const;
+/** What a deck's files are (issue #646): pictures, videos and sounds its slides show, the file they were made from, and fonts that came with it. */
+export const DECK_FILE_KINDS = ["picture", "video", "sound", "source", "font"] as const;
 export type DeckFileKind = (typeof DECK_FILE_KINDS)[number];
 
 const name = z.string().trim().min(1).max(DECK_LIMITS.name);
@@ -39,9 +39,9 @@ export const DecksQuerySchema = z.strictObject({
 });
 export type DecksQuery = z.input<typeof DecksQuerySchema>;
 
-/** A file added to a deck: a picture or video (the document then refers to it by id), or a PDF made into slides. */
+/** A file added to a deck: a picture, video or sound (the document then refers to it by id), or a PDF made into slides. */
 export const DeckFileQuerySchema = z.strictObject({
-  kind: z.enum(["picture", "video"]),
+  kind: z.enum(["picture", "video", "sound"]),
 });
 
 /** One of the deck's brand's logos added to its files, to put on a slide (issue #648). */
