@@ -28,8 +28,9 @@ await step("Library opens on its home: newly added first, with covers; popular i
   await page.waitForLoadState("networkidle");
   const titles = await shelf("newest").getByTestId("song-card").allInnerTexts();
   if (!titles[0]?.includes(`Yonder song ${stamp}`)) throw new Error(titles.slice(0, 2).join(" | "));
-  // No image yet: a cover with its initials.
-  if ((await card("newest", `Yonder song ${stamp}`).getByTestId("song-cover").innerText()).trim() !== "YS") throw new Error("no cover");
+  // No image yet: a cover with its title on it (issue #173).
+  const coverLines = await card("newest", `Yonder song ${stamp}`).locator("[data-testid=song-cover-title] [data-line]").evaluateAll((lines) => lines.map((line) => line.dataset.line).join(" "));
+  if (coverLines !== `Yonder song ${stamp}`) throw new Error(`cover reads "${coverLines}"`);
   await card("popular", `Zephyr hymn ${stamp}`).waitFor();
   if (await shelf("favorites").count()) throw new Error("an empty favorites shelf");
   await page.getByTestId("library-recently-updated").getByRole("row").filter({ hasText: `Yonder song ${stamp}` }).waitFor();

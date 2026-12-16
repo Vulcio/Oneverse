@@ -33,6 +33,17 @@ check("a code outside the volumes has no volume", r.body[0]?.reference === `${ab
 r = await call(me, "GET", `/songbook-entries?q=${encodeURIComponent(`${abbr} 0855`)}`);
 check("search ignores leading zeros, and gives the volume", r.body.length === 1 && r.body[0].entryCode === "855" && r.body[0].sectionLabel === `${abbr}3`, JSON.stringify(r.body));
 
+// The Library's own search finds a song by its number too (issue #424), as the search box does.
+const listed = async (q) => (await api(me, "GET", `/song-versions?q=${encodeURIComponent(q)}`)).items.map((song) => song.id);
+r = await listed(`${abbr} 855`);
+check("the Library's search finds \"ABBR 855\"", r.includes(songs["0855"].id) && r.length === 1, JSON.stringify(r));
+r = await listed(`${abbr}10`);
+check("and \"ABBR10\", run together", r.includes(songs["10"].id) && !r.includes(songs["100"].id), JSON.stringify(r));
+r = await listed(`Numbered ${tag} A-2`);
+check("and by the songbook's name and a code", r.includes(songs["A-2"].id), JSON.stringify(r));
+r = await listed(`Song 2 ${tag}`);
+check("names are still found", r.includes(songs["2"].id), JSON.stringify(r));
+
 const set = await api(me, "POST", "/setlists", { name: `Refs ${tag}` });
 const detail = await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: songs["0855"].id });
 check("a set's song carries its references", detail.items[0].songbookReferences.join() === `${abbr} 855 · ${abbr}3`, JSON.stringify(detail.items[0].songbookReferences));

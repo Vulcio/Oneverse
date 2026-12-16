@@ -36,6 +36,9 @@ import {
   parseLyricsQuery,
   type LyricsMatch,
   matchTagIds as tagIdsNamed,
+  normalizeEntryCode,
+  songbookMatches,
+  songbookReferences,
 } from "@oneverse/core";
 import type { ContributorRole, Prisma, VersionRelationshipType } from "@oneverse/db";
 import { recordingAsMatch } from "./metadata-match-backfill.js";
@@ -296,8 +299,9 @@ export class SongVersionsService {
         ...(lyrics ? (lyrics.length > 0 ? lyrics.map((term) => ({ lyricsText: { contains: term } })) : [{ id: { in: [] } }]) : []),
         ...(q
           ? [
-              // searchText is the title, subtitle, version name and performers (kept by the database; see the schema).
-              await songSearchWhere(this.prisma, q, scope),
+              // searchText is the title, subtitle, version name and performers (kept by the database; see the schema);
+              // or "HY 42", "42": the number in a songbook they can see (issue #424), as the search box finds it.
+              await this.byNameOrNumber(user, q, scope),
             ]
           : []),
         ...(query.language ? [{ language: query.language }] : []),
@@ -311,6 +315,21 @@ export class SongVersionsService {
           : []),
       ],
     };
+  }
+
+  /** Songs whose name matches `q`, or that are `q`'s number in a songbook the user can see ("HY 42", "42"; issue #424). */
+  private async byNameOrNumber(user: AuthenticatedUser, q: string, scope: Prisma.SongVersionWhereInput): Promise<Prisma.SongVersionWhereInput> {
+    const byName = await songSearchWhere(this.prisma, q, scope);
+    const references = songbookReferences(q);
+    if (references.length === 0) return byName;
+    const books = await this.prisma.client.songbook.findMany({ where: await this.access.songbooksVisibleTo(user), select: { id: true, name: true, abbreviation: true } });
+    const numbered = references.flatMap((reference) => {
+      const ids = books.filter((book) => songbookMatches(book, reference.book)).map((book) => book.id);
+      if (ids.length === 0) return [];
+      const codes = [...new Set([reference.code, normalizeEntryCode(reference.code)])];
+      return [{ songbookId: { in: ids }, OR: codes.map((code) => ({ entryCode: { equals: code, mode: "insensitive" as const } })) }];
+    });
+    return numbered.length ? { OR: [byName, { songbookEntries: { some: { OR: numbered } } }] } : byName;
   }
 
   /**

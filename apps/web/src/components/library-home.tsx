@@ -9,15 +9,15 @@ import { AddToSetIconButton } from "#/components/add-to-set";
 import { FavoriteButton } from "#/components/favorite-button";
 import { SongPeek } from "#/components/song-peek";
 import { useIsFavorite } from "#/lib/favorites";
-import { coverColors, initialsOf } from "#/lib/song-cover";
+import { COVER_ARTIST_SIZE, COVER_LINE_HEIGHT, COVER_MARGIN, COVER_TITLE_BOTTOM, coverColors, fitCoverTitle, initialsOf } from "#/lib/song-cover";
 
 /** A song as a card shows it; `imageUrl` for when songs have images of their own. */
 type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
 
 /**
- * A song's cover (issue #81): its image, once songs have one; until then, a
- * cover of its own - a colour from its title, and its initials - so a
- * shelf never shows an empty box.
+ * A song's cover (issue #81): its image when it has one; else a cover of
+ * its own - a colour from its title, with the title and artist on it
+ * (initials when small) - so a shelf never shows an empty box.
  */
 export function SongCover({ song, className, size = "card" }: { song: CardSong; className?: string; size?: "card" | "small" | "large" }) {
   if (!song.private) return <CoverImage song={song} className={className} size={size} />;
@@ -47,21 +47,39 @@ function CoverImage({ song, className, size }: { song: CardSong; className?: str
     return <img src={`${song.imageUrl}&w=${width}`} alt="" loading="lazy" data-testid="song-image" className={cn("aspect-square w-full rounded-lg object-cover", className)} />;
   }
   const [from, to] = coverColors(song.title);
+  if (size === "small") {
+    return (
+      <div aria-hidden data-testid="song-cover" className={cn("flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg text-white", className)} style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>
+        <span className="text-[0.625rem] font-semibold">{initialsOf(song.title)}</span>
+      </div>
+    );
+  }
+  // The title as big as it fits, sitting on the artist's line at the foot (issue #173): the top corners stay free
+  // for the card's buttons and its lock. Sized to the cover's width.
+  const title = fitCoverTitle(song.title);
+  const artist = song.artists.map((one) => one.source).filter(Boolean).join(", ");
   return (
     <div
       aria-hidden
       data-testid="song-cover"
-      className={cn("relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg text-white", className)}
+      className={cn("@container relative aspect-square w-full overflow-hidden rounded-lg text-white", className)}
       style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
     >
-      {size === "small" ? (
-        <span className="text-[0.625rem] font-semibold">{initialsOf(song.title)}</span>
+      {/* Sized in cqw: the cover's own width (its container), so a card and the artwork card look alike. The words are
+          drawn from data-line (CSS content), so they aren't the page's text twice: the card's name is under it. */}
+      {title.lines.length > 0 ? (
+        <span className="absolute flex flex-col justify-end font-bold drop-shadow-sm" style={{ left: `${COVER_MARGIN * 100}cqw`, right: `${COVER_MARGIN * 100}cqw`, top: `${COVER_MARGIN * 100}cqw`, bottom: `${COVER_TITLE_BOTTOM * 100}cqw`, fontSize: `${title.size * 100}cqw`, lineHeight: COVER_LINE_HEIGHT }} data-testid="song-cover-title">
+          {title.lines.map((line, index) => (
+            <span key={index} className="block overflow-hidden whitespace-nowrap before:content-[attr(data-line)]" data-line={line} />
+          ))}
+        </span>
       ) : (
-        <>
-          <span className={cn("font-semibold tracking-tight drop-shadow-sm", size === "large" ? "text-5xl" : "text-3xl")}>{initialsOf(song.title) || <Music2 className="size-8" />}</span>
-          <Music2 className="absolute right-2 bottom-2 size-4 opacity-60" />
-        </>
+        <Music2 className="absolute inset-0 m-auto size-1/4" />
       )}
+      {artist ? (
+        <span className="absolute truncate font-medium opacity-85 before:content-[attr(data-line)] drop-shadow-sm" style={{ left: `${COVER_MARGIN * 100}cqw`, right: "22cqw", bottom: `${COVER_MARGIN * 100}cqw`, fontSize: `${COVER_ARTIST_SIZE * 100}cqw`, lineHeight: 1.2 }} data-testid="song-cover-artist" data-line={artist} />
+      ) : null}
+      <Music2 className="absolute opacity-60" style={{ right: `${COVER_MARGIN * 100}cqw`, bottom: `${COVER_MARGIN * 100}cqw`, width: "9cqw", height: "9cqw" }} />
     </div>
   );
 }

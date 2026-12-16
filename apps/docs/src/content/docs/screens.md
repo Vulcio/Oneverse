@@ -11,7 +11,7 @@ A **screen** shows a set on a big screen: the lyrics for the audience, two lines
 
    ![A screen showing its code](../../assets/screenshots/en/screen-code.jpg)
 
-2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync menu in Live (**Screens…**) - and type the code.
+2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync menu in Live (**Screens…**) - and type the code, or press **Scan** beside it and point the camera at the QR code. On an iPhone with Songverse added to the home screen, **Scan** keeps you in Songverse, where the Camera app would open Safari.
 3. Give the screen a **Name** ("Church TV"), pick the **Set** it shows - one of yours, or **The day's set (automatic)** (see [below](/screens/#the-days-set)) **Paired for** says how long it stays paired: **Unlimited**, or **12 hours**, **1 day** or **1 week** for a guest speaker's laptop or a rented venue's screen (see [For a while, or for several](/screens/#for-a-while-or-for-several)). **Used for** picks the templates it starts with, for songs, for Bible passages and for [decks of slides](/slides/): **Audience** (Classic and Scripture; decks as songs), **Stage** (Stage display, Stage scripture and Presenter), **Stream** (Stream and Stream scripture; decks as songs) or **Band** (Band chart, Stage scripture and Presenter); change them later in its **Settings**. Then **Pair screen**. What it shows - the lyrics or the band's chart - comes from its [template](/screens/#templates).
 
    ![Pairing a screen](../../assets/screenshots/en/screens-pair.jpg)

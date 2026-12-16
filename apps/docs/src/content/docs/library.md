@@ -18,7 +18,7 @@ The **Library** holds every song you can see: your own, your teams', and the glo
 
 When a row has more songs than fit, swipe it, or use the arrows beside its title with a mouse.
 
-A song without an image of its own gets a cover from its title's colour and initials. Below the rows, **Recently updated** shows the songs changed last, and its link opens **Songs**.
+A song without an image of its own gets a cover of its own: a colour from its title, with its title and artist written on it (its initials in the smallest lists). The phone's lock screen shows the same cover while the song plays. Below the rows, **Recently updated** shows the songs changed last, and its link opens **Songs**.
 
 Point at a song's card and three buttons show on its cover: the star, **Add to set** and **Preview**. A favorite's star stays on its cover, on a touch screen too. **Preview** opens the song at a glance without leaving the page: its cover, artists, key, tempo and time signature, its songbook numbers and tags, and its chorus (or, without one, its first lines), with the star, **Add to set**, **Listen** and **Open song**. Its title opens the song too, and an artist's name their page. **Listen** plays the song's recording, or its YouTube video when it has no recording - not the stems - and goes on from song to song until you press **Stop**. **Previous** and **Next** go through the row's songs, the preview keeping its place and size as it goes. On a keyboard: the arrow keys go to the previous or next song, **Page Up** and **Page Down** five songs at a time, **Home** and **End** to the first and the last, **Enter** opens the song, **F** stars it and **L** listens; **Escape** closes the preview, back on the last song's card. On a touch screen, press and hold a card to open the preview, and swipe it left or right for the next or the previous song; a tap still opens the song.
 
@@ -31,7 +31,7 @@ To search, use **Search** at the top of every page, or the box above **Songs**.
 ![Songs, the whole list](../../assets/screenshots/en/songs.jpg)
 
 
-- **Search** by title, artist or CCLI number.
+- **Search** by title, artist, CCLI number or songbook number (**HY 42**, or just **42**).
 - **Filter** by language (**All languages**) and tag (**All tags**), or show only your **Favorites**.
 - **Sort** by a column by clicking its heading.
 - The **Status** column says where a song stands: **Personal** or **Team** for one never offered to the global catalogue, then where its submission is (**Waiting for review**, **Published**...).

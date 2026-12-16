@@ -532,6 +532,22 @@ export function normalizeScreenCode(input: string): string | null {
 export function formatScreenCode(code: string): string {
   return `${code.slice(0, 3)}-${code.slice(3)}`;
 }
+
+/**
+ * The code in what a screen's QR code holds (issue #406): its pairing link
+ * (".../screens?code=K7QM3X", any app's address) or the code alone; null
+ * for any other QR code.
+ */
+export function screenCodeFromQr(text: string): string | null {
+  const trimmed = text.trim();
+  try {
+    const url = new URL(trimmed);
+    const code = url.searchParams.get("code");
+    return url.pathname.replace(/\/+$/, "").endsWith("/screens") && code ? normalizeScreenCode(code) : null;
+  } catch {
+    return normalizeScreenCode(trimmed);
+  }
+}
 export * from "./theme.js";
 export * from "./parts.js";
 export * from "./isf.js";

@@ -1,6 +1,6 @@
-import { composeBuiltInTemplate, screenTemplateFor, formatScreenCode, SCREEN_ROLES, type ScreenRole, normalizeScreenCode, SCREEN_PAIRING_LENGTHS, SCREEN_SWITCHABLE_LAYERS, type ScreenPairingLength, SCREEN_TEMPLATES, type Resource, type ScreenOwnerRequest, type ScreenSummary, type ScreenTheme, type ScreenTier, type ScreenThemeSummary, type SetlistSummary } from "@oneverse/core";
+import { composeBuiltInTemplate, screenTemplateFor, formatScreenCode, SCREEN_ROLES, type ScreenRole, normalizeScreenCode, screenCodeFromQr, SCREEN_PAIRING_LENGTHS, SCREEN_SWITCHABLE_LAYERS, type ScreenPairingLength, SCREEN_TEMPLATES, type Resource, type ScreenOwnerRequest, type ScreenSummary, type ScreenTheme, type ScreenTier, type ScreenThemeSummary, type SetlistSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
-import { Building2, MonitorCheck, MonitorUp, Plus, Radio, Settings2, User, Users, type LucideIcon } from "lucide-react";
+import { Building2, MonitorCheck, MonitorUp, Plus, Radio, ScanQrCode, Settings2, User, Users, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -22,6 +22,7 @@ import { publicEnvValue } from "@oneverse/app/public-env";
 import { apiClient } from "#/lib/api-client";
 import { setlistTitle } from "#/lib/setlists";
 import { FieldError } from "@oneverse/ui/components/field";
+import { QrScanDialog } from "@oneverse/ui/components/qr-scan-dialog";
 
 /** Screens' tabs (issue #267): the screens, the templates they pick from (with their parts and widgets, issue #431), the brands they use (issue #279). */
 const TABS = ["screens", "templates", "brands"] as const;
@@ -464,6 +465,7 @@ function PairForm({
   const [error, setError] = useState<string | null>(null);
   // A Oneverse Pulse's code (issue #320): said so, and named so.
   const [kind, setKind] = useState<"SCREEN" | "PULSE">("SCREEN");
+  const [scanning, setScanning] = useState(false);
   const complete = normalizeScreenCode(code);
   useEffect(() => {
     if (!complete) return setKind("SCREEN");
@@ -518,15 +520,33 @@ function PairForm({
             ) : null}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="screen-code">{t("screens.code")}</Label>
-              <Input
-                id="screen-code"
-                value={code}
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
-                placeholder="K7Q-M3X"
-                autoComplete="off"
-                autoCapitalize="characters"
-                className="font-mono text-lg tracking-widest"
-                required
+              <div className="flex gap-2">
+                <Input
+                  id="screen-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.toUpperCase())}
+                  placeholder="K7Q-M3X"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  className="font-mono text-lg tracking-widest"
+                  required
+                />
+                {/* Scanned here (issue #406): on an iPhone, the Camera app opens the QR code's link in Safari, not here. */}
+                <Button type="button" variant="outline" className="h-auto shrink-0" onClick={() => setScanning(true)} data-testid="screen-code-scan">
+                  <ScanQrCode aria-hidden />
+                  {t("common.qrScan")}
+                </Button>
+              </div>
+              <QrScanDialog
+                open={scanning}
+                onOpenChange={setScanning}
+                onScan={(text) => {
+                  const scanned = screenCodeFromQr(text);
+                  if (!scanned) return false;
+                  setCode(formatScreenCode(scanned));
+                  setScanning(false);
+                  return true;
+                }}
               />
             </div>
             <div className="flex flex-col gap-1.5">
