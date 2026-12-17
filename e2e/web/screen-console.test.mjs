@@ -69,7 +69,7 @@ try {
     // In the live session by default (issue #561).
     await tablet.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
     await control.click();
-    await tablet.getByTestId("sync-menu").getByRole("menuitem", { name: "Lead the set" }).click();
+    await tablet.getByTestId("sync-menu").getByRole("button", { name: "Lead the set", exact: true }).click();
     await tablet.locator('[data-testid="sync-control"][data-state-sync="leading"]').first().waitFor();
     await control.click();
     await tablet.getByTestId("sync-present").click();
@@ -133,10 +133,10 @@ try {
       page = tablet;
       const control = tablet.getByTestId("sync-control").first();
       await control.click();
-      const choice = tablet.getByTestId("sync-menu").getByTestId("sync-presenter").filter({ hasText: "Helper" });
+      const choice = tablet.getByTestId("sync-menu").getByTestId("sync-person").filter({ hasText: "Helper" }).getByTestId("sync-presenter");
       await choice.click();
       if (!(await side.next((m) => m.type === "session" && m.canPresent === true, 5000))) throw new Error("not let present");
-      await tablet.locator('[data-testid="sync-presenter"][aria-checked="true"]').filter({ hasText: "Helper" }).waitFor();
+      await tablet.getByTestId("sync-person").filter({ hasText: "Helper" }).locator('[data-testid="sync-presenter"][aria-checked="true"]').waitFor();
       await choice.click();
       if (!(await side.next((m) => m.type === "session" && m.canPresent === false, 5000))) throw new Error("still presenting");
       await tablet.keyboard.press("Escape");

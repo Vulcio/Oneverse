@@ -132,6 +132,11 @@ export const LiveOpSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cue"), direction: z.enum(["next", "previous"]), to: z.enum(["item", "section"]), basedOn }),
   /** The leader hands presenting to someone in the set, by the name they're there with, or takes it back. */
   z.object({ kind: z.literal("presenter"), userId: id, name: z.string().max(200).optional(), allow: z.boolean() }),
+  /**
+   * The leader hands the lead to someone in the set who can edit it (issue #732), by the name they're there with:
+   * they take it with `lead`. null takes the offer back - the leader, or the person offered saying no.
+   */
+  z.object({ kind: z.literal("offer"), userId: id.nullable(), name: z.string().max(200).optional() }),
   /** The device leaves the set; `dropped`: its connection went, so the screens it runs wait for it. */
   z.object({ kind: z.literal("leave"), dropped: z.boolean() }),
   /** The device is back in the set (a reload, a Wi-Fi blip): what it held within its lease is its own again. */
@@ -143,7 +148,7 @@ export const LiveOpSchema = z.discriminatedUnion("kind", [
 export type LiveOp = z.input<typeof LiveOpSchema>;
 
 /** What a device may send as a command: every op but those the server makes itself (leaving, coming back), and the presenter's name found by the server. */
-export type LiveCommandOp = Exclude<LiveOp, { kind: "leave" } | { kind: "back" } | { kind: "presenter" }> | { kind: "presenter"; userId: string; allow: boolean };
+export type LiveCommandOp = Exclude<LiveOp, { kind: "leave" } | { kind: "back" } | { kind: "presenter" } | { kind: "offer" }> | { kind: "presenter"; userId: string; allow: boolean } | { kind: "offer"; userId: string | null };
 
 /** A command's id: chosen by the device, 8 to 64 letters, digits, `-` or `_`. */
 export const LIVE_COMMAND_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -319,6 +324,22 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
         presenters.push({ id: op.userId, name: op.name });
       }
       return changed({ ...current, rev: current.rev + 1, presenters });
+    }
+    case "offer": {
+      if (!current) return refuse("forbidden", "Nobody's leading this set yet");
+      if (op.userId === null) {
+        // Taken back by the leader, or turned down by whoever it was offered to.
+        if (current.leader.device !== actor.device && current.leadOffer?.id !== actor.userId) return refuse("forbidden", "Only the leader, or who it's offered to, takes an offer back");
+        if (!current.leadOffer) return unchanged(current);
+        const next: LiveSessionState = { ...current, rev: current.rev + 1 };
+        delete next.leadOffer;
+        return changed(next);
+      }
+      if (current.leader.device !== actor.device) return refuse("forbidden", "Only the leader hands the lead");
+      // Named: someone in the set now who can edit it, as the server found them there.
+      if (op.name === undefined) return refuse("bad-request", "They're not in the set, or can't lead it");
+      if (op.userId === current.leader.id && current.leadOffer === undefined) return unchanged(current);
+      return changed({ ...current, rev: current.rev + 1, leadOffer: { id: op.userId, name: op.name } });
     }
     case "leave":
       // The operator gone: the screens wait for them a while (LIVE_SCREENS_GRACE_MS), then are the leader's again (issue #275).

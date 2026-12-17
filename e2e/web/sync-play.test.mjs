@@ -49,7 +49,7 @@ const control = (p) => p.getByTestId("sync-control").first();
 const menu = (p) => p.getByTestId("sync-menu");
 async function choose(p, item) {
   await control(p).click();
-  await menu(p).getByRole("menuitem", { name: item }).click();
+  await menu(p).getByRole("button", { name: item, exact: true }).click();
 }
 const syncState = (p, value) => p.locator(`[data-testid="sync-control"][data-state-sync="${value}"]`).first().waitFor({ timeout: 10000 });
 
@@ -87,7 +87,7 @@ await step("the follower opens Live: in the live session by default (issue #561)
   await syncState(follower, "on");
   await control(follower).click();
   await menu(follower).getByText("Waiting for someone who can edit the set to lead.").waitFor();
-  if (await menu(follower).getByRole("menuitem", { name: "Lead the set" }).count()) throw new Error("a member can lead");
+  if (await menu(follower).getByRole("button", { name: "Lead the set", exact: true }).count()) throw new Error("a member can lead");
   await follower.keyboard.press("Escape");
 });
 
@@ -100,7 +100,7 @@ await step("the leader opens Live and leads: the follower follows them", async (
   page = follower;
   await syncState(follower, "following");
   await control(follower).click();
-  await menu(follower).getByText("Leader is leading").waitFor();
+  await menu(follower).getByTestId("sync-header").getByText("Following Leader").waitFor();
   await menu(follower).getByTestId("sync-members").getByText("2 devices in sync").waitFor();
   await follower.keyboard.press("Escape");
 });
@@ -204,7 +204,7 @@ await step("the follower follows to the section, leaves, and stays out until the
   await follower.getByTestId("sync-control").first().waitFor();
   await follower.waitForTimeout(1500);
   await syncState(follower, "off");
-  await choose(follower, "Join the live session");
+  await choose(follower, "Join and follow");
   await syncState(follower, "following");
   // Joined again: down to the line, as by default.
   await control(follower).click();
@@ -218,7 +218,9 @@ await step("the follower follows to the section, leaves, and stays out until the
 await step("the leader ends the session: everyone's metronome stops", async () => {
   page = leader;
   await leader.goto(`${WEB}/sets/${set.id}`);
-  await choose(leader, "End the session");
+  await leader.locator('[data-testid="sync-control"][data-state-sync="leading"]').first().waitFor({ timeout: 10000 });
+  await choose(leader, "End for everyone");
+  await menu(leader).getByTestId("sync-end").click();
   page = follower;
   await follower.getByTestId("metronome-following").waitFor({ state: "detached", timeout: 10000 });
   const count = await follower.evaluate(() => window.songverseMetronome.clicks.length);

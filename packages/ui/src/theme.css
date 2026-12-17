@@ -46,6 +46,9 @@
   /* It worked, it's there / mind this: text and icons, and tinted behind them (bg-success/10). */
   --success: oklch(0.5 0.12 160);
   --warning: oklch(0.55 0.15 55);
+  /* A set's live session (issue #732): the Sync button filled when you lead, tinted when you follow. */
+  --live: oklch(0.55 0.2 265);
+  --live-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -80,6 +83,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -94,6 +99,7 @@
 :root.dark {
   --success: oklch(0.77 0.16 160);
   --warning: oklch(0.83 0.16 84);
+  --live: oklch(0.62 0.19 265);
 }
 
 @layer base {

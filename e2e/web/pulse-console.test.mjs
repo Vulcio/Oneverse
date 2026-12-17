@@ -100,7 +100,7 @@ try {
     // Once in the set (its clock measured first): the menu offers the lead.
     for (let tries = 0; ; tries++) {
       await control.click();
-      const lead = page.getByTestId("sync-menu").getByRole("menuitem", { name: "Lead the set" });
+      const lead = page.getByTestId("sync-menu").getByRole("button", { name: "Lead the set", exact: true });
       if (await lead.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
         await lead.click();
         break;

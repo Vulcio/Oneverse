@@ -219,6 +219,8 @@ export class SyncServer implements OnModuleDestroy {
         return this.sets.handBack(connection, message.handback);
       case "lead":
         return this.sets.lead(connection);
+      case "audio":
+        return this.sets.audio(connection, message.silent);
       case "screens":
         return this.sets.takeScreens(connection, message.control);
       case "present":

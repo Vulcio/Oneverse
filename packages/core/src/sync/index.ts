@@ -126,6 +126,8 @@ export interface SyncSession {
    * screens once. Left out: 0.
    */
   presentingRev?: number;
+  /** Whom the leader offers the lead to (issue #732): someone in the set who can edit it, who takes it with `lead`. Left out: nobody. */
+  leadOffer?: { id: string; name: string };
   /** Who the leader handed presenting to, live (issue #305), besides who may anyway. */
   presenters?: { id: string; name: string }[];
   /**
@@ -409,6 +411,10 @@ export interface SyncMember {
   leading: boolean;
   /** A screen (issue #186), not a person: it only shows what's presented. */
   screen?: boolean;
+  /** Can edit the set, so may lead it (issue #732): the leader may hand them the lead. Left out by an older server. */
+  canLead?: boolean;
+  /** Their browser hasn't let the metronome make a sound yet (issue #732): they need a tap. Left out: it plays, or isn't known. */
+  silent?: boolean;
 }
 
 /** How a device stands in a set's live session (issues #13, #561): not in it, leading it, following someone, or in it with nobody leading. */
@@ -481,6 +487,8 @@ export type SyncClientMessage =
   | { type: "leave" }
   /** Starts a session, or takes over the lead of the one going on. */
   | { type: "lead" }
+  /** Whether this device's browser can't make a sound yet (issue #732), for the others to see (SyncMember.silent). */
+  | { type: "audio"; silent: boolean }
   /**
    * The media operator (issue #275), anyone who can lead the set: takes the
    * screens, shared with the leader or exclusive; null gives them back. With

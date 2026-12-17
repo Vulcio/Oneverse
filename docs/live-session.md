@@ -136,6 +136,7 @@ type LiveCommand = {
     | { kind: "take"; part: "lead" | "screens"; exclusive?: boolean }
     | { kind: "release"; part: "lead" | "screens" }
     | { kind: "presenter"; userId: string; allow: boolean }
+    | { kind: "offer"; userId: string | null }
     | { kind: "end" };
 };
 ```
@@ -183,6 +184,7 @@ The server answers `{type: "ack", id, rev}`, or `{type: "error", id, code}` with
 | `stage`, `take screens` | Who can edit the set, or a role that runs screens | `canLead \|\| canOperate` |
 | Route: a `stage` that only carries `layers` (issue #322) | Who can edit the set, runs screens, or a role that routes (`canRoute`) where the set's team or organisation has it; while someone holds the screens alone, only they (`mayRoute`) - the leader included. Pulse's room has no stage yet | new |
 | `presenter` | The leader | same |
+| `offer` (hand the lead, issue #732): to someone in the set who can edit it, found there by the server (`leadOffer` on the session); they take it with `lead`. `userId: null` withdraws it | The leader; withdrawing, the leader or who it's offered to | new |
 | `end` | Who can edit the set | same |
 
 Manage devices (issue #322, `canManageScreens`) isn't a session command: it's

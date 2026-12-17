@@ -314,20 +314,21 @@ try {
     await api(me, "PATCH", "/users/me", { displaySettings: { EDIT: { secondRow: null }, PRACTICE: { secondRow: null } } });
     // Sync play (issue #13): on, leading, its menu open; then ended and off, for the rest.
     const syncControl = page.getByTestId("sync-control");
-    const syncItem = (name) => page.getByTestId("sync-menu").getByRole("menuitem", { name });
+    const syncItem = (name) => page.getByTestId("sync-menu").getByRole("button", { name, exact: true });
     await shoot("sync", `/sets/${set.id}`, async () => {
       await syncControl.click();
-      await syncItem(/^(Join the live session|Rejoindre la session en direct)$/).click();
+      await syncItem(/^(Join and follow|Rejoindre et suivre)$/).click();
       await page.locator('[data-testid="sync-control"][data-state-sync="on"]').waitFor();
       await syncControl.click();
-      await syncItem(/^(Lead the set|Mener la liste)$/).click();
+      await syncItem(/^(Lead the set|Mener le déroulé)$/).click();
       await page.locator('[data-testid="sync-control"][data-state-sync="leading"]').waitFor();
       await syncControl.click();
       await page.getByTestId("sync-members").waitFor();
     });
-    await syncItem(/^(End the session|Terminer la session)$/).click();
+    await page.getByTestId("sync-end").click();
+    await page.getByTestId("sync-end").click();
     await syncControl.click();
-    await syncItem(/^(Leave the live session|Quitter la session en direct)$/).click();
+    await syncItem(/^(Leave|Quitter)$/).click();
     // Left (issue #561): Live stays out of the session on this device until it joins again.
     // Live mode (it's remembered, so back to Edit for the rest).
     await shoot("live", `/sets/${set.id}/live/${items[0].id}`, () => page.locator("[data-pass]").first().waitFor());

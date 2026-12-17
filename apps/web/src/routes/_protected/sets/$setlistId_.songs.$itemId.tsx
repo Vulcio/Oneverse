@@ -175,7 +175,11 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SyncControl setId={set.id} className="h-8" />
+          <SyncControl
+            setId={set.id}
+            song={song ? { songId: item.id, tempo, tempoUnit, timeSignature: arrangement?.timeSignature ?? song.document.defaults.timeSignature, metronomeBeats } : undefined}
+            className="h-8"
+          />
           {song && mode === "practice" ? playback.control : null}
           {song && !(mode === "practice" && playback.source === "METRONOME") ? (
             <MetronomeSongButton

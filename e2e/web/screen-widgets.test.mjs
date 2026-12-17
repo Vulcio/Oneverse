@@ -119,7 +119,7 @@ try {
     // In the live session by default (issue #561).
     await tablet.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
     await control.click();
-    await tablet.getByTestId("sync-menu").getByRole("menuitem", { name: "Lead the set" }).click();
+    await tablet.getByTestId("sync-menu").getByRole("button", { name: "Lead the set", exact: true }).click();
     await tablet.locator('[data-testid="sync-control"][data-state-sync="leading"]').first().waitFor();
     await control.click();
     await tablet.getByTestId("sync-present").click();

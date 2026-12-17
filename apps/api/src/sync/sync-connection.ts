@@ -41,6 +41,8 @@ export interface Connection {
   canCue?: boolean;
   /** Routes by a role (issue #322): changes the layers and overlays of the screens of the sets it can open. */
   canRoute?: boolean;
+  /** Its browser can't make a sound yet (issue #732), as it last said: shown to the others in the set. */
+  silent?: boolean;
   accessCheckedAt: number;
   /** A screen's last report kept (issue #286), ms. */
   reportedAt?: number;

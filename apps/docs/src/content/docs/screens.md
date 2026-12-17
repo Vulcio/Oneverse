@@ -11,7 +11,7 @@ A **screen** shows a set on a big screen: the lyrics for the audience, two lines
 
    ![A screen showing its code](../../assets/screenshots/en/screen-code.jpg)
 
-2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync menu in Live (**Screens…**) - and type the code, or press **Scan** beside it and point the camera at the QR code. On an iPhone with Songverse added to the home screen, **Scan** keeps you in Songverse, where the Camera app would open Safari.
+2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync panel in Live (**Screens…**) - and type the code, or press **Scan** beside it and point the camera at the QR code. On an iPhone with Songverse added to the home screen, **Scan** keeps you in Songverse, where the Camera app would open Safari.
 3. Give the screen a **Name** ("Church TV"), pick the **Set** it shows - one of yours, or **The day's set (automatic)** (see [below](/screens/#the-days-set)) **Paired for** says how long it stays paired: **Unlimited**, or **12 hours**, **1 day** or **1 week** for a guest speaker's laptop or a rented venue's screen (see [For a while, or for several](/screens/#for-a-while-or-for-several)). **Used for** picks the templates it starts with, for songs, for Bible passages and for [decks of slides](/slides/): **Audience** (Classic and Scripture; decks as songs), **Stage** (Stage display, Stage scripture and Presenter), **Stream** (Stream and Stream scripture; decks as songs) or **Band** (Band chart, Stage scripture and Presenter); change them later in its **Settings**. Then **Pair screen**. What it shows - the lyrics or the band's chart - comes from its [template](/screens/#templates).
 
    ![Pairing a screen](../../assets/screenshots/en/screens-pair.jpg)
@@ -90,7 +90,7 @@ One screen can also have several pairings - a venue's TV used by two churches, s
 
 Presenting uses the set's [live session](/sets/#playing-in-sync), which Live joins by itself: the screens are members of it.
 
-1. In Live, open the Sync menu, then **Lead the set**. Paired screens are listed there with the other members, marked "(screen)".
+1. In Live, open the Sync panel, then **Lead the set**. Paired screens are listed there under the people in the session, marked "(screen)", and **Present on screens** is under **Screens**.
 2. Choose **Present on screens**. A panel opens at the bottom of Live, showing what the screens show.
 
 ![Presenting on screens, from Live](../../assets/screenshots/en/present-panel.jpg)
@@ -99,11 +99,11 @@ Presenting uses the set's [live session](/sets/#playing-in-sync), which Live joi
 - The song's sections (V1, C, V2…) under the slide jump straight to one, for a chorus sung again or a verse dropped.
 - Tap one of the slide's lines in the panel to mark it as the one being sung: everyone following **Down to the line** sees it marked on their chart, and a band's chart on the screens lights it alone (see **Charts** in [Contents](/screens/#contents)). **Next slide** goes back to marking the slide's lines, until someone taps one again or [Follow the music](#following-the-music) does.
 - **Black screen** blanks every screen, for prayer, talking or between songs. Press it again to bring the words back.
-- **Stop presenting**, in the Sync menu, leaves the screens showing the set's name.
+- **Stop presenting**, in the Sync panel, leaves the screens showing the set's name.
 - When the [media operator](/screens/#who-runs-the-screens) has taken the screens alone, the panel says so and its controls wait until they give them back. The leader leads the music, so their panel has **Take the screens**, to take them back at any time.
 - A Bible passage, a text or an announcement is the operator's: while someone else runs the screens, the panel shows it and waits, and the next song is the band's to move again.
 
-Others can move the screens beside you. In the Sync menu, **Also moving the screens** lists the people in the set: tick someone to let them move the screens from their own Live too - a singer marking the lines, say - for this session; tick them again to stop. Anyone who moves the screens can let others do so. Anyone who can edit the set, or whose role runs the screens (see [The media operator](/screens/#the-media-operator)), presents without being asked. Each **Next slide** moves the screens on from what they show now: when two people press it at the same moment, the screens move once, not twice. If someone edits the song while it's on, a screen that still has the old words loads the song again; until it has the words you see, it shows none rather than the wrong ones. On a weak connection, a slide you move to stays on your Live marked **sending…** until the server has it, and goes to the screens as soon as the connection is back.
+Others can move the screens beside you. In the Sync panel, under **In the session**, turn **Presents** on beside someone to let them move the screens from their own Live too - a singer marking the lines, say - for this session; turn it off to stop. Anyone who moves the screens can let others do so. Anyone who can edit the set, or whose role runs the screens (see [The media operator](/screens/#the-media-operator)), presents without being asked. Each **Next slide** moves the screens on from what they show now: when two people press it at the same moment, the screens move once, not twice. If someone edits the song while it's on, a screen that still has the old words loads the song again; until it has the words you see, it shows none rather than the wrong ones. On a weak connection, a slide you move to stays on your Live marked **sending…** until the server has it, and goes to the screens as soon as the connection is back.
 
 ### Following the music
 
@@ -115,7 +115,7 @@ While nothing plays, the button says **Waiting for the music**. **Next slide**, 
 
 ### Moving the screens on
 
-Someone whose role lets them **Move the screens on** (see [Roles](/admin/#roles)) - a singer leading the set on, say - doesn't present, but has **Move the screens** in Live's Sync menu: **Previous song**, **Previous section**, **Next section** and **Next song**. The screens go to the first slide of that song or section, as everyone's Live cuts it: past a song's last section, **Next section** goes to the next song. Like **Next slide**, two people pressing at the same moment move the screens once, and while someone runs the screens alone it does nothing. A Bible passage counts as one section. It works the same on Pulse when the internet goes.
+Someone whose role lets them **Move the screens on** (see [Roles](/admin/#roles)) - a singer leading the set on, say - doesn't present, but has **Move the screens** in Live's Sync panel: **Previous song**, **Previous section**, **Next section** and **Next song**. The screens go to the first slide of that song or section, as everyone's Live cuts it: past a song's last section, **Next section** goes to the next song. Like **Next slide**, two people pressing at the same moment move the screens once, and while someone runs the screens alone it does nothing. A Bible passage counts as one section. It works the same on Pulse when the internet goes.
 
 ### When a screen loses the network
 
@@ -319,7 +319,7 @@ Every screen using the template shows its widgets, each in its cells. Widgets th
 
 ## The media operator
 
-Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, under **Screens** on the sidebar's rail, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync menu, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
+Whoever runs the screens during a service - the media operator - has a view of their own: **Operator**, under **Screens** on the sidebar's rail, opens it for today's set or the next one; **Operator view**, on the set's page, or in Live's Sync panel, for any set (from Live it opens in a new tab, so Live carries on). Installed as an app, its icon's shortcuts have **Operator** too. It's a Live page: the app switches to Live mode. Anyone who can edit the set can use it, leading the set or not, and so can anyone whose role lets them **Run the screens** (see [Roles](/admin/#roles)), on every set they can open; it doesn't play the metronome or the stems.
 
 The same console is at **screen.oneverse.top/operate**, without Songverse: sign in with your Oneverse account, then pick a set under **Run the screens**. It runs the screens, their timer, messages and layers, but never the metronome or the stems.
 
@@ -396,7 +396,7 @@ Under each screen, the same row of layers, for that screen alone: the stage moni
 
 A layer a screen leaves out in its own settings stays off there, whatever the panel says.
 
-Someone whose role lets them **Route the screens** (see [Roles](/admin/#roles)) - the tech at the desk, say - opens the operator view too, from Live's Sync menu, and gets these screens and layers alone: they change what the screens draw, but don't present, nor run the timer or messages. While someone runs the screens alone, only they change the layers, the set's leader included; the rest comes back when they give them back.
+Someone whose role lets them **Route the screens** (see [Roles](/admin/#roles)) - the tech at the desk, say - opens the operator view too, from Live's Sync panel, and gets these screens and layers alone: they change what the screens draw, but don't present, nor run the timer or messages. While someone runs the screens alone, only they change the layers, the set's leader included; the rest comes back when they give them back.
 
 ### Keyboard shortcuts
 

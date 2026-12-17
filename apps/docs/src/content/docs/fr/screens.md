@@ -11,7 +11,7 @@ Un **écran** affiche un déroulé sur grand écran : les paroles pour l'assembl
 
    ![Un écran affichant son code](../../../assets/screenshots/fr/screen-code.jpg)
 
-2. Sur votre téléphone ou votre tablette, scannez le code QR, ou ouvrez **Écrans** - dans la colonne de la barre latérale, ou depuis le menu Synchro de Live (**Écrans…**) - et saisissez le code, ou appuyez sur **Scanner** à côté et pointez la caméra vers le code QR. Sur un iPhone où Songverse est sur l'écran d'accueil, **Scanner** vous garde dans Songverse, là où l'app Appareil photo ouvrirait Safari.
+2. Sur votre téléphone ou votre tablette, scannez le code QR, ou ouvrez **Écrans** - dans la colonne de la barre latérale, ou depuis le panneau Synchro de Live (**Écrans…**) - et saisissez le code, ou appuyez sur **Scanner** à côté et pointez la caméra vers le code QR. Sur un iPhone où Songverse est sur l'écran d'accueil, **Scanner** vous garde dans Songverse, là où l'app Appareil photo ouvrirait Safari.
 3. Donnez un **Nom** à l'écran (« Télé de l'église »), choisissez le **Déroulé** qu'il affiche - un des vôtres, ou **Le déroulé du jour (automatique)** (voir [plus bas](/fr/screens/#le-déroulé-du-jour)) **Associé pour** dit combien de temps il le reste : **Sans limite**, ou **12 heures**, **1 jour** ou **1 semaine** pour l'ordinateur d'un intervenant ou l'écran d'une salle louée (voir [Pour un temps, ou pour plusieurs](/fr/screens/#pour-un-temps-ou-pour-plusieurs)). **Utilisé pour** choisit les modèles avec lesquels il commence, pour les chants, pour les passages bibliques et pour les [présentations](/fr/slides/) : **Assemblée** (Classique et Écriture ; les présentations comme les chants), **Scène** (Affichage de scène, Écriture sur scène et Présentateur), **Diffusion** (Diffusion et Écriture en diffusion ; les présentations comme les chants) ou **Musiciens** (Grille du groupe, Écriture sur scène et Présentateur) ; changez-les plus tard dans ses **Réglages**. Puis **Associer l'écran**. Ce qu'il affiche - les paroles ou la grille des musiciens - vient de son [modèle](/fr/screens/#modèles).
 
    ![Associer un écran](../../../assets/screenshots/fr/screens-pair.jpg)
@@ -90,7 +90,7 @@ Un même écran peut aussi avoir plusieurs associations - la télé d'une salle 
 
 La présentation passe par la [session en direct](/fr/sets/#jouer-synchronisé) du déroulé, que Live rejoint de lui-même : les écrans en sont membres.
 
-1. Dans Live, ouvrez le menu Synchro, puis **Mener le déroulé**. Les écrans associés y figurent avec les autres membres, marqués « (écran) ».
+1. Dans Live, ouvrez le panneau Synchro, puis **Mener le déroulé**. Les écrans associés y figurent sous les personnes de la session, marqués « (écran) », et **Présenter sur les écrans** est sous **Écrans**.
 2. Choisissez **Présenter sur les écrans**. Un panneau s'ouvre en bas de Live, avec ce que montrent les écrans.
 
 ![Présenter sur les écrans, depuis Live](../../../assets/screenshots/fr/present-panel.jpg)
@@ -99,11 +99,11 @@ La présentation passe par la [session en direct](/fr/sets/#jouer-synchronisé) 
 - Les sections du chant (C1, R, C2…) sous la diapositive y mènent directement, pour un refrain repris ou un couplet sauté.
 - Touchez une des lignes de la diapositive dans le panneau pour la marquer comme celle qui est chantée : tous ceux qui suivent **Jusqu'à la ligne** la voient marquée sur leur grille, et une grille d'accords pour les musiciens sur les écrans l'éclaire seule (voir **Grilles d'accords** dans [Contenus](/fr/screens/#contenus)). **Diapositive suivante** revient aux lignes de la diapositive, jusqu'à ce que quelqu'un en touche une à nouveau ou que [Suivre la musique](#suivre-la-musique) le fasse.
 - **Écran noir** éteint tous les écrans, pour une prière, une prise de parole ou entre deux chants. Appuyez de nouveau pour faire revenir les paroles.
-- **Arrêter la présentation**, dans le menu Synchro, laisse les écrans afficher le nom du déroulé.
+- **Arrêter la présentation**, dans le panneau Synchro, laisse les écrans afficher le nom du déroulé.
 - Quand l'[opérateur média](/fr/screens/#qui-pilote-les-écrans) a pris les écrans seul, le panneau le dit et ses commandes attendent qu'il les rende. Le meneur mène la musique : son panneau a **Prendre les écrans**, pour les reprendre à tout moment.
 - Un passage biblique, un texte ou une annonce revient à l'opérateur : quand quelqu'un d'autre pilote les écrans, le panneau l'affiche et attend, et le chant suivant revient au groupe.
 
-D'autres peuvent faire avancer les écrans à côté de vous. Dans le menu Synchro, **Font aussi avancer les écrans** liste les personnes du déroulé : cochez quelqu'un pour lui permettre de faire avancer les écrans depuis son propre Live - un chanteur qui marque les lignes, par exemple - pour cette session ; décochez pour arrêter. Quiconque fait avancer les écrans peut le permettre à d'autres. Qui peut modifier le déroulé, ou dont le rôle gère les écrans (voir [L'opérateur média](/fr/screens/#lopérateur-média)), présente sans qu'on le lui demande. Chaque **Diapositive suivante** fait avancer les écrans depuis ce qu'ils montrent : quand deux personnes appuient au même moment, les écrans avancent une fois, pas deux. Si quelqu'un modifie le chant pendant qu'il est affiché, un écran qui a encore les anciennes paroles recharge le chant ; tant qu'il n'a pas les paroles que vous voyez, il n'en affiche aucune plutôt que les mauvaises. Avec une connexion faible, la diapositive où vous passez reste sur votre Live, marquée **envoi…**, jusqu'à ce que le serveur l'ait, et part vers les écrans dès que la connexion revient.
+D'autres peuvent faire avancer les écrans à côté de vous. Dans le panneau Synchro, sous **Dans la session**, activez **Présente** à côté de quelqu'un pour lui permettre de faire avancer les écrans depuis son propre Live - un chanteur qui marque les lignes, par exemple - pour cette session ; désactivez-le pour arrêter. Quiconque fait avancer les écrans peut le permettre à d'autres. Qui peut modifier le déroulé, ou dont le rôle gère les écrans (voir [L'opérateur média](/fr/screens/#lopérateur-média)), présente sans qu'on le lui demande. Chaque **Diapositive suivante** fait avancer les écrans depuis ce qu'ils montrent : quand deux personnes appuient au même moment, les écrans avancent une fois, pas deux. Si quelqu'un modifie le chant pendant qu'il est affiché, un écran qui a encore les anciennes paroles recharge le chant ; tant qu'il n'a pas les paroles que vous voyez, il n'en affiche aucune plutôt que les mauvaises. Avec une connexion faible, la diapositive où vous passez reste sur votre Live, marquée **envoi…**, jusqu'à ce que le serveur l'ait, et part vers les écrans dès que la connexion revient.
 
 ### Suivre la musique
 
@@ -115,7 +115,7 @@ Tant que rien ne joue, le bouton indique **En attente de la musique**. **Diaposi
 
 ### Avancer les écrans
 
-Qui a un rôle qui permet d'**Avancer les écrans** (voir [Rôles](/fr/admin/#rôles)) - un chanteur qui fait avancer le déroulé, par exemple - ne présente pas, mais a **Avancer les écrans** dans le menu Synchro de Live : **Chant précédent**, **Partie précédente**, **Partie suivante** et **Chant suivant**. Les écrans passent à la première diapositive de ce chant ou de cette partie, telle que le Live de chacun la découpe : après la dernière partie d'un chant, **Partie suivante** passe au chant suivant. Comme **Diapositive suivante**, deux personnes qui appuient au même moment ne font avancer les écrans qu'une fois, et tant que quelqu'un pilote les écrans seul, rien ne se passe. Un passage de la Bible compte pour une seule partie. Cela marche de même sur Pulse quand Internet tombe.
+Qui a un rôle qui permet d'**Avancer les écrans** (voir [Rôles](/fr/admin/#rôles)) - un chanteur qui fait avancer le déroulé, par exemple - ne présente pas, mais a **Avancer les écrans** dans le panneau Synchro de Live : **Chant précédent**, **Partie précédente**, **Partie suivante** et **Chant suivant**. Les écrans passent à la première diapositive de ce chant ou de cette partie, telle que le Live de chacun la découpe : après la dernière partie d'un chant, **Partie suivante** passe au chant suivant. Comme **Diapositive suivante**, deux personnes qui appuient au même moment ne font avancer les écrans qu'une fois, et tant que quelqu'un pilote les écrans seul, rien ne se passe. Un passage de la Bible compte pour une seule partie. Cela marche de même sur Pulse quand Internet tombe.
 
 ### Quand un écran perd le réseau
 
@@ -319,7 +319,7 @@ Chaque écran qui utilise le modèle affiche ses widgets, chacun dans ses cases.
 
 ## L'opérateur média
 
-Qui pilote les écrans pendant le culte - l'opérateur média - a sa propre vue : **Opérateur**, dans **Écrans** dans la colonne de la barre latérale, l'ouvre pour le déroulé du jour ou le suivant ; **Vue opérateur**, sur la page du déroulé, ou dans le menu Synchro de Live, pour n'importe quel déroulé (depuis Live, elle s'ouvre dans un nouvel onglet, pour que Live continue). Installée comme une app, les raccourcis de son icône ont aussi **Opérateur**. C'est une page de Live : l'application passe en mode Live. Quiconque peut modifier le déroulé peut l'utiliser, qu'il mène le déroulé ou non, ainsi que qui a un rôle qui permet de **Gérer les écrans** (voir [Rôles](/fr/admin/#rôles)), sur tous les déroulés qu'il peut ouvrir ; elle ne joue ni le métronome ni les pistes.
+Qui pilote les écrans pendant le culte - l'opérateur média - a sa propre vue : **Opérateur**, dans **Écrans** dans la colonne de la barre latérale, l'ouvre pour le déroulé du jour ou le suivant ; **Vue opérateur**, sur la page du déroulé, ou dans le panneau Synchro de Live, pour n'importe quel déroulé (depuis Live, elle s'ouvre dans un nouvel onglet, pour que Live continue). Installée comme une app, les raccourcis de son icône ont aussi **Opérateur**. C'est une page de Live : l'application passe en mode Live. Quiconque peut modifier le déroulé peut l'utiliser, qu'il mène le déroulé ou non, ainsi que qui a un rôle qui permet de **Gérer les écrans** (voir [Rôles](/fr/admin/#rôles)), sur tous les déroulés qu'il peut ouvrir ; elle ne joue ni le métronome ni les pistes.
 
 La même console est sur **screen.oneverse.top/operate**, sans Songverse : connectez-vous avec votre compte Oneverse, puis choisissez un déroulé sous **Gérer les écrans**. Elle pilote les écrans, leur minuteur, leurs messages et leurs calques, mais jamais le métronome ni les pistes.
 
@@ -396,7 +396,7 @@ Sous chaque écran, la même rangée de calques, pour cet écran seul : le retou
 
 Un calque qu'un écran écarte dans ses propres réglages reste masqué sur lui, quoi que dise le panneau.
 
-Qui a un rôle qui permet d'**Orienter les écrans** (voir [Rôles](/fr/admin/#rôles)) - la technique à la régie, par exemple - ouvre aussi la vue opérateur, depuis le menu Synchro de Live, et n'y a que ces écrans et ces calques : il change ce que dessinent les écrans, mais ne présente pas, et ne touche ni au minuteur ni aux messages. Quand quelqu'un pilote les écrans seul, lui seul change les calques, y compris qui mène le déroulé ; le reste revient quand il les rend.
+Qui a un rôle qui permet d'**Orienter les écrans** (voir [Rôles](/fr/admin/#rôles)) - la technique à la régie, par exemple - ouvre aussi la vue opérateur, depuis le panneau Synchro de Live, et n'y a que ces écrans et ces calques : il change ce que dessinent les écrans, mais ne présente pas, et ne touche ni au minuteur ni aux messages. Quand quelqu'un pilote les écrans seul, lui seul change les calques, y compris qui mène le déroulé ; le reste revient quand il les rend.
 
 ### Raccourcis clavier
 

@@ -307,16 +307,42 @@ export class SetSessions {
     await this.command(connection, await this.named(connection, { kind: "presenter", userId: message.userId, allow: message.allow }), "Give a userId and allow");
   }
 
+  /** Someone in the set now, not a screen, as the server finds them there; `canLead`: one who can edit it. */
+  private async memberOf(setId: string | null, userId: unknown, canLead = false) {
+    if (!setId || typeof userId !== "string") return undefined;
+    return Object.values(await redis().hgetall(membersKey(setId)))
+      .map((raw) => JSON.parse(raw) as { id: string; name: string; screen?: boolean; canLead?: boolean })
+      .find((one) => one.id === userId && !one.screen && (!canLead || one.canLead));
+  }
+
   /** A presenter op with the name its person is in the set with, as the server finds them there; none when they aren't. */
   private async named(connection: Connection, op: { kind: "presenter"; userId: unknown; allow: unknown }): Promise<LiveOp> {
-    const setId = connection.setId;
-    const member =
-      setId && op.allow === true
-        ? Object.values(await redis().hgetall(membersKey(setId)))
-            .map((raw) => JSON.parse(raw) as { id: string; name: string; screen?: boolean })
-            .find((one) => one.id === op.userId && !one.screen)
-        : undefined;
+    const member = op.allow === true ? await this.memberOf(connection.setId, op.userId) : undefined;
     return { kind: "presenter", userId: op.userId as string, allow: op.allow as boolean, name: member?.name };
+  }
+
+  /** An offer of the lead (issue #732) with the name of whom it's offered to, someone in the set now who can edit it; none when there's nobody such. */
+  private async offerNamed(connection: Connection, userId: unknown): Promise<LiveOp> {
+    if (userId === null) return { kind: "offer", userId: null };
+    const member = await this.memberOf(connection.setId, userId, true);
+    return { kind: "offer", userId: userId as string, name: member?.name };
+  }
+
+  /** The leader offers the lead to someone in the set (issue #732), or it's taken back: by the leader, or turned down by them. */
+  async offer(connection: Connection, userId: unknown) {
+    await this.command(connection, await this.offerNamed(connection, userId), "Join a set first");
+  }
+
+  /** Whether this device's browser can't make a sound yet (issue #732): kept with it in the set, for the others to see. */
+  async audio(connection: Connection, silent: unknown) {
+    const next = silent === true;
+    if (!connection.setId || !!connection.silent === next) {
+      connection.silent = next;
+      return;
+    }
+    connection.silent = next;
+    await this.present(connection);
+    await this.changed(connection.setId);
   }
 
   /**
@@ -332,7 +358,7 @@ export class SetSessions {
     const raw = (message.op ?? {}) as { kind?: unknown; userId?: unknown; allow?: unknown };
     // Leaving and coming back are the server's to say; a presenter's name too.
     if (raw.kind === "leave" || raw.kind === "back") return this.hub.send(connection, { type: "error", id, code: "bad-request", message: "Invalid command" });
-    const op = raw.kind === "presenter" ? await this.named(connection, { kind: "presenter", userId: raw.userId, allow: raw.allow }) : (raw as LiveOp);
+    const op = raw.kind === "presenter" ? await this.named(connection, { kind: "presenter", userId: raw.userId, allow: raw.allow }) : raw.kind === "offer" ? await this.offerNamed(connection, raw.userId) : (raw as LiveOp);
     if (message.epoch !== undefined && !Number.isInteger(message.epoch)) return this.hub.send(connection, { type: "error", id, code: "bad-request", message: "epoch must be a number" });
     await this.command(connection, op, "Join a set first", "bad-request", { id, epoch: message.epoch });
   }
@@ -580,7 +606,7 @@ export class SetSessions {
         { id: connection.screen.id, name: connection.screen.name, node: true, device: this.device(connection), at: Date.now(), ...(connection.mirrors && connection.pulseRoom && { pulse: connection.pulseRoom }) }
       : connection.screen
       ? { id: connection.screen.id, name: connection.screen.name, screen: true, at: Date.now() }
-      : { id: connection.user!.id, name: connection.user!.name, device: this.device(connection), at: Date.now(), ...(connection.mirrors && connection.pulseRoom && { pulse: connection.pulseRoom }) };
+      : { id: connection.user!.id, name: connection.user!.name, device: this.device(connection), at: Date.now(), ...(connection.canLead && { canLead: true }), ...(connection.silent && { silent: true }), ...(connection.mirrors && connection.pulseRoom && { pulse: connection.pulseRoom }) };
     await redis().hset(membersKey(connection.setId), `${this.hub.instance}:${connection.id}`, JSON.stringify(member));
     await redis().expire(membersKey(connection.setId), SESSION_TTL_S);
   }
@@ -613,11 +639,11 @@ export class SetSessions {
     const [stored, rawMembers, stage] = await Promise.all([this.read(setId), redis().hgetall(membersKey(setId)), this.readStage(setId)]);
     const now = Date.now();
     const present = Object.entries(rawMembers)
-      .map(([conn, raw]) => ({ conn, ...(JSON.parse(raw) as { id: string; name: string; at: number; screen?: boolean; node?: boolean; device?: string; pulse?: string }) }))
+      .map(([conn, raw]) => ({ conn, ...(JSON.parse(raw) as { id: string; name: string; at: number; screen?: boolean; node?: boolean; device?: string; pulse?: string; canLead?: boolean; silent?: boolean }) }))
       .filter((member) => now - member.at < PRESENCE_MS * 2);
     // A Pulse in the set (issue #247) isn't someone in it: its address is told instead.
     const pulse = present.find((member) => member.pulse)?.pulse ?? null;
-    const members: SyncMember[] = present.filter((member) => !member.pulse && !member.node).map((member) => ({ id: member.id, name: member.name, leading: (member.device ?? member.conn) === stored?.leader.device, ...(member.screen ? { screen: true } : {}) }));
+    const members: SyncMember[] = present.filter((member) => !member.pulse && !member.node).map((member) => ({ id: member.id, name: member.name, leading: (member.device ?? member.conn) === stored?.leader.device, ...(member.screen ? { screen: true } : {}), ...(member.canLead && { canLead: true }), ...(member.silent && { silent: true }) }));
     const session: SyncSession | null = stored
       ? {
           ...stored,

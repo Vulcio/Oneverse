@@ -518,7 +518,7 @@ export function LiveView({
           />
         ) : null}
         {/* The song's tempo and time signature, one press (issue #2); the rest on the Metronome page. */}
-        {song.setId ? <SyncControl setId={song.setId} itemId={song.id} compact /> : null}
+        {song.setId ? <SyncControl setId={song.setId} itemId={song.id} song={{ songId: song.id, tempo: chart?.tempo, tempoUnit: chart?.tempoUnit, timeSignature: chart?.timeSignature, metronomeBeats: chart?.metronomeBeats }} compact /> : null}
         {shows("metronome") ? <MetronomeSongButton songId={song.id} tempo={chart?.tempo} tempoUnit={chart?.tempoUnit} timeSignature={chart?.timeSignature} metronomeBeats={chart?.metronomeBeats} /> : null}
         {/* On a phone, Search is at the end of the view menu. */}
         <CommandSearch look={headerRoom === "narrow" && song.reading ? "hidden" : "icon"} />

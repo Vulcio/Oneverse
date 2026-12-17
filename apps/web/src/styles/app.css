@@ -571,6 +571,26 @@ body.sv-dragging {
   }
 }
 
+/* The Sync button's dot on each beat of the shared metronome (issue #732): a flash that fades back. */
+@keyframes sync-beat {
+  from {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+  to {
+    opacity: 0.45;
+    transform: none;
+  }
+}
+.sync-beat {
+  animation: sync-beat 350ms ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-beat {
+    animation: none;
+  }
+}
+
 /* A screen's slide coming in (issue #186): a short crossfade, none when motion is reduced. */
 @keyframes screen-slide-in {
   from {

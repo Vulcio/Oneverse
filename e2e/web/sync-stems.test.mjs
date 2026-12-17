@@ -67,7 +67,7 @@ page = follower;
 const control = (p) => p.getByTestId("sync-control").first();
 async function choose(p, item) {
   await control(p).click();
-  await p.getByTestId("sync-menu").getByRole("menuitem", { name: item }).click();
+  await p.getByTestId("sync-menu").getByRole("button", { name: item, exact: true }).click();
 }
 const player = (p) => p.getByTestId("stem-player");
 const playerIn = (p, state) => p.locator(`[data-testid="stem-player"][data-state="${state}"]`);
@@ -80,11 +80,11 @@ async function zero(p, since) {
 await step("both on the set's song page, sync on, the leader leading", async () => {
   await follower.goto(songPage);
   await player(follower).waitFor();
-  await choose(follower, "Join the live session");
+  await choose(follower, "Join and follow");
   page = leader;
   await leader.goto(songPage);
   await player(leader).waitFor();
-  await choose(leader, "Join the live session");
+  await choose(leader, "Join and follow");
   await leader.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
   await choose(leader, "Lead the set");
   page = follower;
@@ -195,7 +195,9 @@ await step("the leader slows to 80% (issue #139): the follower's at 80% too, sti
 await step("the leader turns the click off and ends the session: the follower's stems stop", async () => {
   page = leader;
   await leader.getByTestId("stem-click").click();
-  await choose(leader, "End the session");
+  await leader.locator('[data-testid="sync-control"][data-state-sync="leading"]').first().waitFor({ timeout: 10000 });
+  await choose(leader, "End for everyone");
+  await leader.getByTestId("sync-end").click();
   page = follower;
   await playerIn(follower, "ready").waitFor({ timeout: 10000 });
   if (await follower.getByTestId("stem-play").isDisabled()) throw new Error("still the leader's");

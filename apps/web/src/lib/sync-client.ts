@@ -143,8 +143,12 @@ let userId: string | null = null;
 let heldScreens: "shared" | "exclusive" | null = null;
 /** Joined the set on this connection: once the clocks' offset is known, so what's played from the session is in time from the start. */
 let joined = false;
+/** This device can't make a sound yet (issue #732), as last told to the set. */
+let silent = false;
 /** This device led the session: after a reload or a dropped connection, it takes the lead back. */
 let wantLead = false;
+/** Joined from "Lead the set" (issue #732): leads once in, whoever led before. */
+let leadOnJoin = false;
 
 function storedSync(): { setId?: string; lead?: boolean } | null {
   try {
@@ -237,6 +241,8 @@ function receive(message: SyncServerMessage) {
       if (!joined && samples.length >= 4) {
         joined = true;
         send({ type: "join", setId: state.setId!, deviceId: syncDeviceId() });
+        // A connection of its own: the others are told again it can't make a sound yet.
+        if (silent) send({ type: "audio", silent });
         rejoining = true;
       } else if (moved && joined) applySession();
       return;
@@ -244,6 +250,13 @@ function receive(message: SyncServerMessage) {
     case "session": {
       if (message.setId !== state.setId) return;
       const wasLeading = state.leading;
+      if (leadOnJoin) {
+        leadOnJoin = false;
+        if (message.canLead && !message.leading) {
+          wantLead = true;
+          send({ type: "lead" });
+        }
+      }
       // Led it before a reload or a dropped connection: the lead back.
       if (wantLead && !message.leading && message.canLead && (!message.session || message.session.leader.id === userId)) send({ type: "lead" });
       // Someone else took over, or the session ended: not ours to take back.
@@ -476,6 +489,19 @@ const levelStore = createDeviceStore<SyncLevel>("songverse.syncLevel", {
 });
 export const useSyncLevel = levelStore.use;
 
+/** Joins the set's session from a press (issue #732), following as closely as before - and `lead`, leading it. */
+export function joinSync(setId: string, lead = false) {
+  unlockSyncAudio();
+  const level = levelStore.get();
+  if (level === "none") levelStore.set("line");
+  if (state.setId === setId && state.status !== "off") {
+    if (lead && !state.leading) leadSync();
+    return;
+  }
+  enableSync(setId);
+  leadOnJoin = lead;
+}
+
 /** Another level for this device; none leaves the set's session, any other joins it again. */
 export function setSyncLevel(level: SyncLevel, setId: string | null) {
   levelStore.set(level);
@@ -518,6 +544,7 @@ export function enableSync(setId: string, lead = false, { follow = true }: { fol
 
 export function disableSync() {
   wantLead = false;
+  leadOnJoin = false;
   heldScreens = null;
   commands.clear();
   door.clear();
@@ -575,6 +602,18 @@ export function publishPresenting(presenting: SyncPresenting | null) {
  */
 let presentRev = 0;
 let presentShown: SyncPresenting | null = null;
+
+/** The leader hands the lead to someone in the set who can edit it (issue #732), or (null) takes the offer back - or, offered it, says no. */
+export function offerLead(userId: string | null) {
+  if (state.leading || (userId === null && state.session?.leadOffer?.id === state.me)) commands.submit({ kind: "offer", userId }, serverSession?.epoch);
+}
+
+/** Whether this device can't make a sound yet (issue #732), told to the others in the set when it changes. */
+export function reportSilent(next: boolean) {
+  if (next === silent) return;
+  silent = next;
+  if (state.status === "on") send({ type: "audio", silent });
+}
 
 /** Someone who moves the screens lets another person in the set move them too, or (false) no longer (issues #305, #561). */
 export function allowPresenter(userId: string, allow: boolean) {

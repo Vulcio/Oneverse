@@ -235,18 +235,18 @@ await step("Sync play: the leader chooses for everyone, the others' control says
   const other = await open(singer);
   const choose = async (p, name) => {
     await p.getByTestId("sync-control").first().click();
-    await p.getByTestId("sync-menu").getByRole("menuitem", { name }).click();
+    await p.getByTestId("sync-menu").getByRole("button", { name, exact: true }).click();
   };
   const songPage = `${WEB}/sets/${set.id}/songs/${firstItem.id}`;
   page = other;
   await other.goto(songPage);
   await control(other).waitFor();
-  await choose(other, "Join the live session");
+  await choose(other, "Join and follow");
   page = await open(me);
   const leader = page;
   await leader.goto(songPage);
   await control(leader).waitFor();
-  await choose(leader, "Join the live session");
+  await choose(leader, "Join and follow");
   await leader.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
   await choose(leader, "Lead the set");
   // Only once it leads is its choice everyone's.
