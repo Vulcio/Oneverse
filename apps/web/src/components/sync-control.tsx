@@ -174,7 +174,7 @@ function SyncButton({
         look === "connecting" && "bg-background text-muted-foreground",
         look === "nobody" && "border-dashed border-live/60 bg-background text-live hover:bg-live/10",
         look === "leading" && "border-live bg-live text-live-foreground shadow-[0_0_0_3px] shadow-live/25 hover:bg-live/90",
-        look === "following" && "border-live/60 bg-live/15 text-live hover:bg-live/25",
+        look === "following" && "border-live bg-live/20 text-live hover:bg-live/30",
         (look === "offline" || look === "silent") && "border-warning/60 bg-warning/10 text-warning hover:bg-warning/15",
         look === "silent" && "animate-pulse",
         look === "offered" && "animate-pulse border-live bg-live/10 text-live",
