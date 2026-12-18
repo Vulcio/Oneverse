@@ -8,5 +8,6 @@ import { UsersService } from "./users.service.js";
   imports: [StorageModule, ImagesModule],
   controllers: [UsersController],
   providers: [UsersService],
+  exports: [UsersService],
 })
 export class UsersModule {}

@@ -8,6 +8,7 @@ import { ErrorReportsController } from "./error-reporting/error-reports.controll
 import { AdminModule } from "./admin/admin.module.js";
 import { ArrangementsModule } from "./arrangements/arrangements.module.js";
 import { AccessModule } from "./access/access.module.js";
+import { McpModule } from "./mcp/mcp.module.js";
 import { AppController } from "./app.controller.js";
 import { BackupsModule } from "./backups/backups.module.js";
 import { ArchivesModule } from "./archives/archives.module.js";
@@ -113,6 +114,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     SyncModule,
     ScreensModule,
     ScripturesModule,
+    McpModule,
     BrandsModule,
     LocationsModule,
     InvitationsModule,

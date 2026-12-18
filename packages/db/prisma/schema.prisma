@@ -3447,6 +3447,18 @@ model CollaborationSettings {
 // reports go (a Sentry or GlitchTip project's DSN), whether the web apps'
 // errors are reported too, and the environment they're filed under. A null
 // field falls back to its env var, then off (apps/api/src/error-reporting/).
+// AI agents (Claude, ChatGPT, Codex...) connected through the MCP endpoint (issue #751): Admin > Agents.
+model AgentSettings {
+  id                  String   @id @default("singleton")
+  // Agents may connect at all.
+  enabled             Boolean?
+  // The hosts whose Client ID Metadata Documents may sign in (["claude.ai"]); null for any.
+  allowedClientHosts  Json?
+  // Apps that register themselves (OAuth dynamic client registration), for clients without a metadata document.
+  dynamicRegistration Boolean?
+  updatedAt           DateTime @updatedAt
+}
+
 model ErrorReportingSettings {
   id          String   @id @default("singleton")
   dsn         String?

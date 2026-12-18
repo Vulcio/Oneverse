@@ -17,6 +17,10 @@ import { webOrigins } from "./common/utils/web-apps.js";
 import { apiDocsAllowed } from "./security/security-settings.js";
 import { requestMemoMiddleware } from "./common/request-memo.js";
 import { serverVersion } from "./common/version.js";
+import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { McpService } from "./mcp/mcp.service.js";
+import { apiResource } from "./auth/oauth-clients.js";
+import { sendWebResponse, toWebRequest } from "./common/web-fetch.js";
 import { reportProcessErrors } from "./error-reporting/error-reporter.js";
 
 async function bootstrap() {
@@ -85,6 +89,30 @@ async function bootstrap() {
       .then(() => getAuth())
       .then((auth) => toNodeHandler(auth)(req, res))
       .catch(next);
+  });
+
+  // How AI agents find their way in (issue #751): the OAuth provider's
+  // metadata at the issuer's root (the API's address), and the MCP endpoint's
+  // own (RFC 9728), which BetterAuth's mcp plugin serves.
+  type Auth = Awaited<ReturnType<typeof getAuth>>;
+  const discovery = (metadata: (auth: Auth) => (request: globalThis.Request) => Promise<globalThis.Response>) => (req: Request, res: Response, next: NextFunction) => {
+    getAuth()
+      .then((auth) => metadata(auth)(toWebRequest(req, apiResource())))
+      .then((response) => sendWebResponse(res, response))
+      .catch(next);
+  };
+  expressApp.get("/.well-known/oauth-authorization-server", discovery((auth) => oauthProviderAuthServerMetadata(auth)));
+  expressApp.get("/.well-known/openid-configuration", discovery((auth) => oauthProviderOpenIdConfigMetadata(auth)));
+  expressApp.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/*path"], (req, res, next) => {
+    getAuth()
+      .then((auth) => auth.handler(toWebRequest(req, apiResource())))
+      .then((response) => sendWebResponse(res, response))
+      .catch(next);
+  });
+  // The MCP endpoint itself: Streamable HTTP, a POST per message (GET and DELETE answer 405).
+  const mcp = app.get(McpService);
+  expressApp.all("/mcp", (req, res, next) => {
+    mcp.handle(req, res).catch(next);
   });
 
   // Requests are checked against @oneverse/core's zod schemas (issue #118).
