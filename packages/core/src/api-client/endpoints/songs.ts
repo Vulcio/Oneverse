@@ -235,6 +235,8 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<Suggestion>(`/song-versions/${songVersionId}/suggestions`, { method: "POST", body: JSON.stringify(data) }),
     /** Your own suggestions on a song. */
     listSongSuggestions: (songVersionId: string) => request<Suggestion[]>(`/song-versions/${songVersionId}/suggestions`),
+    /** The open suggestions on a song you review (issue #754). */
+    listSongSuggestionsToReview: (songVersionId: string) => request<Suggestion[]>(`/song-versions/${songVersionId}/suggestions/to-review`),
     listSuggestions: (state: "open" | "closed" = "open") => request<Suggestion[]>(`/suggestions?state=${state}`),
     mySuggestions: () => request<Suggestion[]>("/suggestions/mine"),
     getSuggestion: (id: string) => request<SuggestionDetail>(`/suggestions/${id}`),

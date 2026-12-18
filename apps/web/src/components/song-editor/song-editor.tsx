@@ -61,7 +61,7 @@ import {
 } from "./song-form";
 import { AutoDetectCard, BasicInfoCard, LibraryMatchPanel, MoreDetailsCard, SongbooksCard, SongInfoReview } from "./song-info";
 import { PublishCard } from "./publish-card";
-import { MySuggestionsCard } from "./my-suggestions-card";
+import { MySuggestionsCard, SuggestionsToReviewCard } from "./my-suggestions-card";
 import { LinkedSongsCard, relationKind } from "./linked-songs-card";
 import { ProgressionsCard } from "./progressions-card";
 import { Textarea } from "@oneverse/ui/components/textarea";
@@ -135,8 +135,8 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
   // Deleting, publishing, sharing it, its links and everyone's files: its owner (or team admins), not someone it's shared with (#77).
   const canManage = version ? version.canManage : true;
   const [sharing, setSharing] = useState(false);
-  // A catalogue song someone can't edit: they can suggest a change instead (issue #74).
-  const canSuggest = !!version && !version.canEdit && version.ownerScope === "GLOBAL";
+  // A song someone reads and can't edit: they can suggest a change instead (issues #74, #754).
+  const canSuggest = !!version && !version.canEdit;
   const [suggesting, setSuggesting] = useState(false);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [suggestMessage, setSuggestMessage] = useState("");
@@ -719,7 +719,9 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         {edit ? <LinkedSongsCard version={edit.version} canEdit={canEdit} /> : null}
         {edit ? <ProgressionsCard songVersionId={edit.version.id} /> : null}
         {edit && canManage && edit.version.ownerScope !== "GLOBAL" ? <PublishCard songVersionId={edit.version.id} /> : null}
-        {edit && edit.version.ownerScope === "GLOBAL" ? <MySuggestionsCard songVersionId={edit.version.id} refreshKey={suggestionsKey} /> : null}
+        {edit ? <MySuggestionsCard songVersionId={edit.version.id} refreshKey={suggestionsKey} /> : null}
+        {/* What those who read it suggest, for who edits it (issue #754). */}
+        {edit && canEdit ? <SuggestionsToReviewCard songVersionId={edit.version.id} /> : null}
       </div>
     </div>
   );
@@ -883,7 +885,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
         </AlertTitle>
         </Alert>
       ) : null}
-      {version && !canChangeChart ? <p className="text-sm text-muted-foreground">{t(canSuggest ? "suggestions.readOnly" : "songEditor.readOnly")}</p> : null}
+      {version && !canChangeChart ? <p className="text-sm text-muted-foreground">{t(canSuggest ? (version.ownerScope === "GLOBAL" ? "suggestions.readOnly" : "suggestions.readOnlyShared") : "songEditor.readOnly")}</p> : null}
       {suggesting ? (
         <p className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status">
           {t("suggestions.suggesting")}

@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { CreateSuggestionDto, ListSuggestionsQueryDto, ReviewSuggestionDto } from "./suggestions.dto.js";
 import { SuggestionsService } from "./suggestions.service.js";
 
-/** Suggested changes to catalogue songs (issue #74). */
+/** Suggested changes to catalogue songs (issue #74) and to songs one only reads (issue #754). */
 @ApiTags("suggestions")
 @ApiBearerAuth()
 @Controller()
@@ -21,6 +21,12 @@ export class SuggestionsController {
   @Get("song-versions/:songVersionId/suggestions")
   forSong(@SignedIn() user: AuthenticatedUser, @Param("songVersionId") songVersionId: string) {
     return this.suggestions.mine(user, songVersionId);
+  }
+
+  /** The open suggestions on this song you review: as its reviewer, or as who can edit it (issue #754). */
+  @Get("song-versions/:songVersionId/suggestions/to-review")
+  toReview(@SignedIn() user: AuthenticatedUser, @Param("songVersionId") songVersionId: string) {
+    return this.suggestions.list(user, "open", songVersionId);
   }
 
   @Get("suggestions")

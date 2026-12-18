@@ -27,7 +27,7 @@ const SELECT = {
   proposedChange: true,
   proposer: { select: { id: true, displayName: true } },
   reviewer: { select: { id: true, displayName: true } },
-  songVersion: { select: { id: true, title: true, versionName: true, ownerScope: true } },
+  songVersion: { select: { id: true, title: true, versionName: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } },
 } satisfies Prisma.ChangeProposalSelect;
 
 type Row = Prisma.ChangeProposalGetPayload<{ select: typeof SELECT }>;
@@ -43,18 +43,21 @@ function readChange(json: Prisma.JsonValue): SuggestedChange {
 /** A suggestion in a list: who, which song, where it stands, what it changes. */
 function summary({ proposedChange, songVersion, ...row }: Row) {
   const change = readChange(proposedChange);
-  return { ...row, song: songVersion, changes: snapshotChanges(change.base, change.proposed) };
+  const { id, title, versionName, ownerScope } = songVersion;
+  return { ...row, song: { id, title, versionName, ownerScope }, changes: snapshotChanges(change.base, change.proposed) };
 }
 
 const isReviewer = (user: AuthenticatedUser) => user.isGlobalAdmin || user.isReviewer;
 
 /**
- * Suggested changes to catalogue songs (issue #74). Only admins edit a
- * catalogue song; anyone who sees it, its contributor included, can
- * suggest a change - the chart, details or credits, made in the song
- * editor - which a reviewer accepts or declines. Accepting saves it as an
- * edit credited to who suggested it, on top of whatever changed since,
- * unless the same part was changed since too.
+ * Suggested changes to songs one can read and not edit (issues #74, #754):
+ * the chart, details or credits, made in the song editor. A catalogue
+ * song's are reviewed by the server's reviewers; any other song's by who
+ * can edit it (canEditContent: its owner, its team's or organisation's
+ * admins, the teams editing its organisation's songbooks, those it's
+ * shared with to edit), who are told. Accepting saves it as an edit
+ * credited to who suggested it, on top of whatever changed since, unless
+ * the same part was changed since too.
  */
 @Injectable()
 export class SuggestionsService {
@@ -68,8 +71,11 @@ export class SuggestionsService {
 
   async create(user: AuthenticatedUser, songVersionId: string, dto: CreateSuggestionDto) {
     await this.access.assertCanSeeSong(user, songVersionId);
-    const song = await this.prisma.client.songVersion.findUniqueOrThrow({ where: { id: songVersionId }, select: { ownerScope: true } });
-    if (song.ownerScope !== "GLOBAL") throw new BadRequestException("Suggestions are for songs in the global catalogue");
+    const song = await this.prisma.client.songVersion.findUniqueOrThrow({
+      where: { id: songVersionId },
+      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
+    });
+    if (song.ownerScope !== "GLOBAL" && (await this.access.canEditContent(user, song))) throw new BadRequestException("You can change this song yourself");
     const { message, ...update } = dto;
     const { before, after } = await this.songs.previewUpdate(user, songVersionId, update);
     const changes = snapshotChanges(before, after);
@@ -86,19 +92,39 @@ export class SuggestionsService {
       },
       select: SELECT,
     });
+    // Those who can edit it are told (issue #754); a catalogue song's reviewers find it in Review.
+    if (song.ownerScope !== "GLOBAL") {
+      const editors = (await this.access.contentEditorsOf(songVersionId)).filter((id) => id !== user.id);
+      await this.notifications.notify(
+        editors.map((userId) => ({
+          userId,
+          kind: "SUGGESTION_RECEIVED" as const,
+          data: { by: row.proposer.displayName, song: row.songVersion.title, ...(row.description ? { note: row.description } : {}) },
+          url: `/review/suggestions/${row.id}`,
+        })),
+        user.id,
+      );
+    }
     return summary(row);
   }
 
-  /** Reviewers: the open ones, oldest first, or the closed ones, newest first. */
-  async list(user: AuthenticatedUser, state: "open" | "closed") {
-    if (!isReviewer(user)) throw new ForbiddenException("Reviewer role required");
+  /**
+   * The ones `user` reviews, open ones oldest first, or closed ones newest
+   * first: a reviewer's, the catalogue's; anyone's, those on songs they can
+   * edit (issue #754), the song's whole list when `songVersionId` is given.
+   */
+  async list(user: AuthenticatedUser, state: "open" | "closed", songVersionId?: string) {
     const rows = await this.prisma.client.changeProposal.findMany({
-      where: { state: state === "open" ? { in: [...OPEN] } : { notIn: [...OPEN] } },
+      where: {
+        state: state === "open" ? { in: [...OPEN] } : { notIn: [...OPEN] },
+        ...(songVersionId ? { songVersionId } : isReviewer(user) ? {} : { songVersion: { ownerScope: { not: "GLOBAL" } } }),
+      },
       orderBy: { createdAt: state === "open" ? "asc" : "desc" },
-      take: state === "open" ? undefined : 100,
+      take: state === "open" ? 500 : 200,
       select: SELECT,
     });
-    return rows.map(summary);
+    const reviewable = await Promise.all(rows.map((row) => this.canReview(user, row.songVersion)));
+    return rows.filter((_, index) => reviewable[index]).slice(0, state === "open" ? undefined : 100).map(summary);
   }
 
   /** The user's own, newest first; on one song when `songVersionId` is given. */
@@ -185,14 +211,19 @@ export class SuggestionsService {
 
   private async find(user: AuthenticatedUser, id: string) {
     const row = await this.prisma.client.changeProposal.findUnique({ where: { id }, select: SELECT });
-    if (!row || (row.proposer.id !== user.id && !isReviewer(user))) throw new NotFoundException("Suggestion not found");
+    if (!row || (row.proposer.id !== user.id && !(await this.canReview(user, row.songVersion)))) throw new NotFoundException("Suggestion not found");
     return row;
+  }
+
+  /** A catalogue song's suggestions are its reviewers'; any other song's, who can edit it (issue #754). */
+  private async canReview(user: AuthenticatedUser, song: Row["songVersion"]): Promise<boolean> {
+    return song.ownerScope === "GLOBAL" ? isReviewer(user) : this.access.canEditContent(user, song);
   }
 
   /** An open suggestion `user` may review: not their own, unless they're a global admin. */
   private async reviewable(user: AuthenticatedUser, id: string) {
-    if (!isReviewer(user)) throw new ForbiddenException("Reviewer role required");
     const row = await this.find(user, id);
+    if (!(await this.canReview(user, row.songVersion))) throw new ForbiddenException(row.songVersion.ownerScope === "GLOBAL" ? "Reviewer role required" : "Only who can edit the song reviews its suggestions");
     if (row.proposer.id === user.id && !user.isGlobalAdmin) throw new ForbiddenException("Someone else has to review your own suggestion");
     if (!(OPEN as readonly string[]).includes(row.state)) throw new ConflictException("This suggestion is no longer open");
     return row;

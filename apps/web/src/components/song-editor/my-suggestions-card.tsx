@@ -1,4 +1,5 @@
 import type { Suggestion } from "@oneverse/core";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
@@ -15,7 +16,7 @@ export function suggestionVariant(state: Suggestion["state"]) {
 }
 
 /**
- * The changes the user suggested to this catalogue song (issue #74), where
+ * The changes the user suggested to this song (issues #74, #754), where
  * each stands, with the reviewer's note; an open one can be withdrawn.
  * Nothing shows until there's one.
  */
@@ -78,6 +79,49 @@ export function MySuggestionsCard({ songVersionId, refreshKey }: { songVersionId
                   />
                 </div>
               ) : null}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The open suggestions on this song for who edits it (issue #754), or a
+ * reviewer for a catalogue song: each opened to accept or decline. Nothing
+ * shows until there's one.
+ */
+export function SuggestionsToReviewCard({ songVersionId }: { songVersionId: string }) {
+  const { t, i18n } = useTranslation();
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  useEffect(() => {
+    apiClient
+      .listSongSuggestionsToReview(songVersionId)
+      .then(setSuggestions)
+      .catch(() => {});
+  }, [songVersionId]);
+
+  if (suggestions.length === 0) return null;
+  return (
+    <Card data-testid="suggestions-to-review">
+      <CardHeader>
+        <CardTitle>{t("suggestions.toReviewTitle")}</CardTitle>
+        <CardDescription>{t("suggestions.toReviewDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="flex flex-col divide-y">
+          {suggestions.map((suggestion) => (
+            <li key={suggestion.id}>
+              <Link to="/review/suggestions/$suggestionId" params={{ suggestionId: suggestion.id }} className="flex flex-col gap-1 py-3 text-sm first:pt-0 last:pb-0 hover:text-primary">
+                <span className="font-medium">
+                  {t("history.changed", { what: suggestion.changes.map((change) => t(`history.changes.${change}`)).join(t("history.and")) })}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {[t("suggestions.by", { name: suggestion.proposer.displayName }), new Date(suggestion.createdAt).toLocaleDateString(i18n.language)].join(" · ")}
+                </span>
+                {suggestion.description ? <span className="text-muted-foreground">{suggestion.description}</span> : null}
+              </Link>
             </li>
           ))}
         </ul>

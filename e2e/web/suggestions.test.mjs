@@ -1,6 +1,8 @@
 // Suggesting a change to a catalogue song in the browser (issue #74): the
 // song editor opens for a suggestion, which the reviewer reads as a
-// before/after and accepts; the suggester sees what became of it.
+// before/after and accepts; the suggester sees what became of it. And to a
+// team's song one only reads (issue #754), reviewed by the team's admin
+// from the song's page.
 import { chromium } from "playwright";
 import { WEB, api, finish, signIn, sql, giveRole, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -24,7 +26,7 @@ await step("a catalogue song can't be edited, but a change can be suggested", as
   await page.getByText("You can suggest a change.").waitFor();
   if (await page.getByLabel("Song name").isEditable()) throw new Error("editable before suggesting");
   await page.getByRole("button", { name: "Suggest a change" }).click();
-  await page.getByText("The song isn't changed until a reviewer accepts it.").waitFor();
+  await page.getByText("The song isn't changed until it's accepted.").waitFor();
   await page.getByLabel("Song name").fill(`${title} (live)`);
 });
 
@@ -64,6 +66,45 @@ await step("the suggester sees it accepted, and it's in the song's history in th
   await page.getByTestId("my-suggestions").getByText("Accepted").waitFor();
   await page.goto(`${WEB}/library/${song.id}?tab=history`);
   await page.getByTestId("history-list").getByRole("button").first().getByText("Sugg web alice").waitFor();
+});
+
+// --- a team's song, from a songbook shared to read (issue #754)
+const teamAdmin = await user("Sugg web team admin");
+const team = await api(teamAdmin, "POST", "/teams", { name: `Sugg web band ${stamp}` });
+const readers = await api(admin, "POST", "/teams", { name: `Sugg web readers ${stamp}` });
+sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmsw${stamp}', '${readers.id}', '${alice.id}', 'MEMBER', now(), now())`);
+const bandTitle = `Band song ${stamp}`;
+const bandSong = await api(teamAdmin, "POST", "/song-versions", { title: bandTitle, language: "en", artists: ["Band"], content: "{start_of_verse}\n[D]Band line\n{end_of_verse}\n", teamId: team.id });
+const book = await api(teamAdmin, "POST", "/songbooks", { name: `Band book ${stamp}`, kind: "SIMPLE", teamId: team.id });
+await api(teamAdmin, "POST", `/songbooks/${book.id}/entries`, { songVersionId: bandSong.id });
+sql(`insert into "SongbookShare" (id, "songbookId", "teamId", "canEdit") values ('sbsw${stamp}', '${book.id}', '${readers.id}', false)`);
+
+await step("a song from a songbook shared to read: a change is suggested too", async () => {
+  await page.goto(`${WEB}/library/${bandSong.id}`);
+  await page.getByText("You can read this song, not change it.").waitFor();
+  await page.getByRole("button", { name: "Suggest a change" }).click();
+  await page.getByLabel("Song name").fill(`${bandTitle} (acoustic)`);
+  await page.getByRole("button", { name: "Send suggestion" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Send suggestion" }).click();
+  await page.getByText("Suggestion sent.").waitFor();
+  await page.getByTestId("my-suggestions").getByText("Waiting for review").waitFor();
+});
+
+await step("the team's admin reviews it from the song's page, and goes back to the song", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  page = await context.newPage();
+  await signIn(page, teamAdmin);
+  await page.goto(`${WEB}/library/${bandSong.id}`);
+  await page.getByTestId("suggestions-to-review").getByRole("link").filter({ hasText: "Sugg web alice" }).click();
+  await page.waitForURL(/\/review\/suggestions\//);
+  await page.getByTestId("suggestion-changes").locator("ins", { hasText: `${bandTitle} (acoustic)` }).waitFor();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await page.getByText("Accepted").first().waitFor();
+  await page.getByRole("link", { name: bandTitle }).first().click();
+  await page.waitForURL(`**/library/${bandSong.id}`);
+  const updated = await api(teamAdmin, "GET", `/song-versions/${bandSong.id}`);
+  if (updated.title !== `${bandTitle} (acoustic)`) throw new Error(updated.title);
+  await context.close();
 });
 
 await browser.close();

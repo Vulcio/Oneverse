@@ -384,6 +384,48 @@ export class AccessPolicyService {
     return (await this.prisma.client.accessGrant.count({ where: { songVersionId: song.id, ...(await this.editGrantTo(viewer.id)) } })) > 0;
   }
 
+  /**
+   * Who may change a song's chart, details and credits (canEditContent),
+   * as people to tell (issue #754): its owner, the owning team's or
+   * organisation's admins, the admins of the teams that edit an organisation
+   * songbook it's in, and those it's shared with to edit (a team's, its
+   * admins). A catalogue song's are its reviewers, not listed here.
+   */
+  async contentEditorsOf(songVersionId: string): Promise<string[]> {
+    const song = await this.prisma.client.songVersion.findUnique({
+      where: { id: songVersionId },
+      select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
+    });
+    if (!song || song.ownerScope === "GLOBAL") return [];
+    const grants = await this.prisma.client.accessGrant.findMany({
+      where: { songVersionId, canEdit: true, grantedToOrganizationId: null },
+      select: { grantedToUserId: true, grantedToTeamId: true },
+    });
+    const teamIds = grants.flatMap((grant) => (grant.grantedToTeamId ? [grant.grantedToTeamId] : []));
+    if (song.ownerScope === "TEAM" && song.ownerTeamId) teamIds.push(song.ownerTeamId);
+    if (song.ownerScope === "ORGANIZATION" && song.ownerOrganizationId) {
+      const editing = await this.prisma.client.songbookEditorTeam.findMany({
+        where: { songbook: { ownerScope: "ORGANIZATION", ownerOrganizationId: song.ownerOrganizationId, entries: { some: { songVersionId } } } },
+        select: { teamId: true },
+      });
+      teamIds.push(...editing.map((team) => team.teamId));
+    }
+    const [teamAdmins, organizationAdmins] = await Promise.all([
+      teamIds.length === 0 ? [] : this.prisma.client.teamMembership.findMany({ where: { teamId: { in: teamIds }, role: "ADMIN" }, select: { userId: true } }),
+      song.ownerScope === "ORGANIZATION" && song.ownerOrganizationId
+        ? this.prisma.client.organizationMembership.findMany({ where: { organizationId: song.ownerOrganizationId, role: "ADMIN" }, select: { userId: true } })
+        : [],
+    ]);
+    return [
+      ...new Set([
+        ...(song.ownerScope === "USER" && song.ownerUserId ? [song.ownerUserId] : []),
+        ...grants.flatMap((grant) => (grant.grantedToUserId ? [grant.grantedToUserId] : [])),
+        ...teamAdmins.map((member) => member.userId),
+        ...organizationAdmins.map((member) => member.userId),
+      ]),
+    ];
+  }
+
   /** Whether the song has a submission to the global catalogue still open. */
   async isAwaitingReview(songVersionId: string): Promise<boolean> {
     const open = await this.prisma.client.submission.count({

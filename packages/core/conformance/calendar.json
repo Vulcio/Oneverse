@@ -1415,6 +1415,10 @@
               "email": true,
               "push": true
             },
+            "SUGGESTION_RECEIVED": {
+              "email": true,
+              "push": true
+            },
             "SUBMISSION_PUBLISHED": {
               "email": true,
               "push": true
@@ -1737,6 +1741,10 @@
               "push": true
             },
             "SUGGESTION_DECLINED": {
+              "email": true,
+              "push": true
+            },
+            "SUGGESTION_RECEIVED": {
               "email": true,
               "push": true
             },
@@ -2070,6 +2078,10 @@
                 "push": true
               },
               "SUGGESTION_DECLINED": {
+                "email": true,
+                "push": true
+              },
+              "SUGGESTION_RECEIVED": {
                 "email": true,
                 "push": true
               },
