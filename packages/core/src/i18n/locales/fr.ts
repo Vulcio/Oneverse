@@ -1581,6 +1581,13 @@ const fr: typeof en = {
     previousLine: "Ligne précédente",
     nextLine: "Ligne suivante",
   },
+  band: {
+    title: "Groupe d'accompagnement",
+    played: "Pad et basse",
+    off: "Aucun",
+    volume: "Volume du groupe",
+    hint: "En Pratique, joue les accords du chant avec le métronome : un pad tient chaque accord, une basse joue avec la batterie. Pas avec l'enregistrement.",
+  },
   grooves: {
     title: "Rythme de batterie",
     description: "Un style pour tout le chant, et ce que joue chaque partie. La batterie joue avec le métronome, en rythme sur chaque appareil.",
@@ -2271,6 +2278,8 @@ const fr: typeof en = {
     featureSetExportHint: "Exporter depuis la page d'un déroulé : un PDF à imprimer ou envoyer, et des fichiers ChordPro.",
     featureGridView: "Vue Mesures",
     featureGridViewHint: "La vue Mesures des chants en Pratique et en Live, et le mode Mesures de l'éditeur.",
+    featureBackingBand: "Groupe d'accompagnement",
+    featureBackingBandHint: "Un pad et une basse qui jouent les accords du chant avec le métronome en Pratique.",
     collaborationTitle: "Collaboration",
     collaborationDescription: "Travailler à plusieurs sur les chants, en direct.",
     collaborationEditing: "Modifier les chants",

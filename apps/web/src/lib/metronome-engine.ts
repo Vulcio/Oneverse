@@ -1,6 +1,7 @@
-import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound } from "@oneverse/core";
+import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound, type BackingNote, type BackingPart } from "@oneverse/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { drumGain, makeDrumBuffers } from "#/lib/drum-kit";
+import { bandOptions, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
 import { deviceNow, OutputClock } from "#/lib/output-clock";
 import { refusedWhileRecording } from "#/lib/recording-lock";
 
@@ -241,6 +242,8 @@ interface MetronomeProbe {
   clicks: (Pick<MetronomeClick, "position" | "bar" | "beat" | "sub" | "level"> & { time: number; heardAt: number; outputAt: number; clockAt: number; recording?: number })[];
   /** The groove's hits (issue #105): which drum, where in the metronome's beats, in which bar of the song. */
   drums: { time: number; position: number; drum: GrooveDrum; velocity: number; bar: number }[];
+  /** The backing band's notes (issue #738): which part, where in the metronome's beats, for how long. */
+  band: { time: number; position: number; length: number; part: BackingPart; midi: number; bar: number }[];
   now: () => number;
   /** When a time on the audio clock is heard, in ms since the epoch on this device's clock. */
   epoch: (time: number) => number;
@@ -251,6 +254,7 @@ function probe(): MetronomeProbe | null {
   w.songverseMetronome ??= {
     clicks: [],
     drums: [],
+    band: [],
     now: () => context?.currentTime ?? 0,
     epoch: epochFromAudioTime,
   };
@@ -281,6 +285,8 @@ function schedule() {
   const log = probe();
   const playing = grooveHere();
   if (playing) scheduleGroove(ctx, playing, scheduledUntil, until);
+  const backing = bandHere();
+  if (backing) scheduleBand(ctx, backing, scheduledUntil, until);
   for (const click of clicksBetween(state.settings, scheduledUntil, until, barsHere())) {
     // A bar with a groove: the drums keep time, the click only if asked (issue #105).
     if (playing && !grooveOptions.click && playing.bars[barIndexAt(playing, click.position - countInBeats())]) continue;
@@ -339,7 +345,9 @@ function cancelFrom(time: number) {
   if (log) {
     log.clicks = log.clicks.filter((click) => click.time < time - 0.001);
     log.drums = log.drums.filter((hit) => hit.time < time - 0.001);
+    log.band = log.band.filter((note) => note.time < time - 0.001);
   }
+  releaseBand(time);
   hostScheduledUntil = Math.min(hostScheduledUntil, time);
 }
 
@@ -492,6 +500,88 @@ function rescheduleFromNow() {
   cancelFrom(timeOf(next));
   scheduledUntil = Math.min(scheduledUntil, next);
   schedule();
+}
+
+// --- the backing band (issue #738)
+
+/** A song's band: the notes core's arranger gives for its bars, while its page is open in Practice. */
+export interface MetronomeBand {
+  songId: string;
+  notes: readonly BackingNote[];
+}
+
+let band: MetronomeBand | null = null;
+/** The notes sounding or waiting to, by their place in the band's notes, until they end. */
+let bandVoices: { index: number; voice: BandVoice; end: number }[] = [];
+/** The band's own volume, beside the click's: on the metronome's own audio only (never with the recording). */
+let bandOutput: { context: AudioContext; gain: GainNode } | null = null;
+
+/** Plays (or stops playing) a song's band with the metronome started for it; from the next beat on. */
+export function setMetronomeBand(next: MetronomeBand | null) {
+  if (next === band) return;
+  band = next;
+  releaseBand(0);
+  if (state.playing) rescheduleFromNow();
+}
+
+/** Stops playing this band, unless another page's has taken its place. */
+export function releaseMetronomeBand(mine: MetronomeBand | null) {
+  if (mine && band === mine) setMetronomeBand(null);
+}
+
+onBandOptions((options) => {
+  if (bandOutput) bandOutput.gain.gain.value = options.volume;
+  releaseBand(0);
+  if (state.playing) rescheduleFromNow();
+});
+
+/** The band playing now: the song's the metronome plays (or the leader's, followed), when this device plays it. */
+function bandHere(): MetronomeBand | null {
+  if (!band || host || !bandOptions().play || band.notes.length === 0) return null;
+  if (state.songId !== band.songId && !state.following) return null;
+  return band;
+}
+
+function bandGain(ctx: AudioContext): GainNode {
+  if (bandOutput?.context !== ctx) {
+    const gain = ctx.createGain();
+    gain.gain.value = bandOptions().volume;
+    gain.connect(ctx.destination);
+    bandOutput = { context: ctx, gain };
+  }
+  return bandOutput.gain;
+}
+
+/** The band's notes sounding from one position (included) to another (not): a note already under way when the band starts (mid-song, after a change) from there. */
+function scheduleBand(ctx: AudioContext, playing: MetronomeBand, from: number, to: number) {
+  const shift = countInBeats();
+  const log = probe();
+  const output = bandGain(ctx);
+  bandVoices = bandVoices.filter((one) => one.end > ctx.currentTime - 0.1);
+  const sounding = new Set(bandVoices.map((one) => one.index));
+  for (let index = 0; index < playing.notes.length; index++) {
+    const note = playing.notes[index]!;
+    const position = note.start + shift;
+    if (position >= to - 1e-9) break;
+    if (position + note.length <= from + 1e-9 || sounding.has(index)) continue;
+    const begin = Math.max(position, from);
+    const end = timeOf(position + note.length);
+    if (end <= ctx.currentTime) continue;
+    const time = Math.max(timeOf(begin), ctx.currentTime);
+    bandVoices.push({ index, voice: playBandNote(ctx, output, note, time, end), end });
+    log?.band.push({ time, position: begin, length: position + note.length - begin, part: note.part, midi: note.midi, bar: note.bar });
+  }
+  if (log && log.band.length > 400) log.band.splice(0, log.band.length - 400);
+}
+
+/** Lets go of the band's notes sounding from `time` on (now at the earliest); what's to come is scheduled again. */
+function releaseBand(time: number) {
+  const now = bandOutput?.context.currentTime ?? 0;
+  bandVoices = bandVoices.filter((one) => {
+    if (one.end <= Math.max(time, now)) return true;
+    one.voice.release(Math.max(time, now));
+    return false;
+  });
 }
 
 // --- what pages call

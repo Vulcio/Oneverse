@@ -1582,6 +1582,13 @@ const en = {
     previousLine: "Previous line",
     nextLine: "Next line",
   },
+  band: {
+    title: "Backing band",
+    played: "Pad and bass",
+    off: "Off",
+    volume: "Band volume",
+    hint: "In Practice, plays the song's chords with the metronome: a pad holds each chord, a bass plays with the drums. Not with the recording.",
+  },
   grooves: {
     title: "Drum groove",
     description: "A style for the whole song, and what each section plays. The drums play with the metronome, in time on every device.",
@@ -2269,6 +2276,8 @@ const en = {
     featureSetExportHint: "Export on a set's page: a PDF to print or send, and ChordPro files.",
     featureGridView: "Grid view",
     featureGridViewHint: "The Grid view of songs in Practice and Live, and the Editor's Bars mode.",
+    featureBackingBand: "Backing band",
+    featureBackingBandHint: "A pad and a bass that play a song's chords with the metronome in Practice.",
     collaborationTitle: "Collaboration",
     collaborationDescription: "Working on songs together, live.",
     collaborationEditing: "Editing songs",

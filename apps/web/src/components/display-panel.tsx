@@ -54,6 +54,7 @@ import {
   Activity,
 } from "lucide-react";
 import { changeGrooveOptions, useGrooveOptions } from "#/lib/metronome-engine";
+import { changeBandOptions, useBandOpen, useBandOptions } from "#/lib/backing-band";
 import { GRID_LYRICS, setGridLyrics, useGridLyrics, type GridLyrics } from "#/lib/grid-lyrics";
 import { useGridControls, type GridControls } from "#/lib/grid-controls";
 import { useWordsOnScreen } from "#/lib/words-view";
@@ -345,6 +346,7 @@ export function DisplayPanel({
           {shown("metronome") ? (
             <SectionBlock section="metronome" heading={wide}>
               <MetronomeSection settings={settings} onChange={change} />
+              {mode === "PRACTICE" ? <BandRows /> : null}
             </SectionBlock>
           ) : null}
           {shown("instrument") ? (
@@ -712,6 +714,49 @@ function MetronomeSection({ settings, onChange }: { settings: EffectiveDisplaySe
         </Row>
       ) : null}
       <p className="text-xs text-muted-foreground">{t("display.metronomeHint")}</p>
+    </>
+  );
+}
+
+/** The backing band (issue #738), in Practice, when it's open to this player: on or off, and how loud - this device's choice. */
+function BandRows() {
+  const { t } = useTranslation();
+  const open = useBandOpen();
+  const band = useBandOptions();
+  if (!open) return null;
+  const volume = Math.round(band.volume * 100);
+  return (
+    <>
+      <Row label={t("band.title")}>
+        <Choices
+          value={band.play ? "on" : "off"}
+          onChange={(next) => changeBandOptions({ play: next === "on" })}
+          name="bandPlay"
+          options={[
+            { value: "on", label: t("band.played"), content: t("band.played") },
+            { value: "off", label: t("band.off"), content: t("band.off") },
+          ]}
+        />
+      </Row>
+      {band.play ? (
+        <Row label={t("band.volume")}>
+          <span className="flex min-w-0 items-center gap-2">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volume}
+              onChange={(event) => changeBandOptions({ volume: Number(event.target.value) / 100 })}
+              aria-label={t("band.volume")}
+              className="min-w-0 flex-1 accent-primary"
+              data-testid="band-volume"
+            />
+            <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{volume}%</span>
+          </span>
+        </Row>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{t("band.hint")}</p>
     </>
   );
 }

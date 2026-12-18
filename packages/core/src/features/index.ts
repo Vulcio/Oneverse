@@ -15,6 +15,8 @@ export const FEATURES = {
   setExport: { audience: "admins" },
   /** The Grid view (issue #238): a song's chords in bars in Practice and Live, and the Editor's Bars mode - for admins while the bars are reworked. */
   gridView: { audience: "admins" },
+  /** The backing band (issue #741): a pad and a bass playing a song's chords with the metronome in Practice - for admins while it's built. */
+  backingBand: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
 
 export type FeatureKey = keyof typeof FEATURES;

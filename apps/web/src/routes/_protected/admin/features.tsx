@@ -19,6 +19,7 @@ const NAMES: Record<FeatureKey, { name: string; hint: string }> = {
   quizzes: { name: "admin.featureQuizzes", hint: "admin.featureQuizzesHint" },
   setExport: { name: "admin.featureSetExport", hint: "admin.featureSetExportHint" },
   gridView: { name: "admin.featureGridView", hint: "admin.featureGridViewHint" },
+  backingBand: { name: "admin.featureBackingBand", hint: "admin.featureBackingBandHint" },
 };
 
 /**

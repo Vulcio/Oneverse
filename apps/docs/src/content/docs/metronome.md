@@ -134,3 +134,9 @@ A song can play drums with the metronome instead of the click. In the song's Edi
 When the metronome plays for the song - its button on the song's page, in a set or in Live, or the leader's in Sync play - the drums play where a section has a groove, in time with the bars and on every device the same way: a crash on the first beat of each new section, the fill on its last bar. The click stops there and only counts you in. The kit is made on your device, so it plays offline. A song with its stems playing keeps to the stems.
 
 In the [Display](/display/) panel's **Drums** section: **Drum grooves** (**Played** or **Off**, on this device), **Click** (**With the drums** or **Drums only**) and **Groove** - how the [Drums view](/library/#drums-for-drummers) shows it: **Grid** (a row per drum, a column per step, the beat being played lit) or **One line** (hi-hat, snare and kick only).
+
+## Backing band
+
+In Practice, a pad and a bass can play the song's chords with the metronome, so you have something to play or sing along with. Turn it on in the [Display](/display/) panel's **Metronome** section: **Backing band** (**Pad and bass** or **Off**, on this device) and **Band volume**. When you start the metronome for the song, the pad holds each chord. The bass plays the chord's root, or the note after the slash. Where a section has a [drum groove](#drum-grooves), the bass plays with the kick drum; ballads and **Light** sections hold their notes. Without a groove, the bass plays on the first beat and the middle of each bar. A chord that comes just before the beat is held through that beat. The band plays nothing before the first chord or on **N.C.**, and it isn't heard in Live or with the song's stems. Its sounds are made on your device, so it plays offline.
+
+While the band is being built, only admins have it (see [Admin > Features](/admin/)).
