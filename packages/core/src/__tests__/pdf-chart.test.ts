@@ -4,6 +4,7 @@ import { songFromText } from "../song-document/text.js";
 import { readOcrPage, type OcrBox, type OcrLine, type OcrWord } from "../pdf-chart/ocr.js";
 import { readPdfChart } from "../pdf-chart/read.js";
 import { shownText } from "../pdf-chart/unseen.js";
+import { isSheetMusic, sheetChord } from "../pdf-chart/sheet-music.js";
 
 // Helvetica widths for the characters these tests use (thousandths of an em).
 const W: Record<string, number> = { " ": 278, A: 667, a: 556, m: 833, z: 500, i: 222, n: 556, g: 556, r: 333, c: 500, e: 556, h: 556, o: 556, w: 722, s: 500, t: 278, u: 556, d: 556, G: 778, D: 722, C: 722, V: 667, "1": 556, Ô: 778, l: 222, v: 500, y: 500 };
@@ -280,11 +281,100 @@ describe("text a PDF holds but doesn't show (issue #124)", () => {
     expect(shownText([content("A.thousand.")], operators, OPS)).toEqual(["A thousand."]);
   });
 
+  it("letters a font hides behind private codes are read from their glyphs' numbers; a music font's symbols aren't (issue #743)", () => {
+    const OPS_FONT = { ...OPS, setFont: 20 };
+    // Times New Roman's glyphs in Apple's order: 41 is "F", 68 "a", 39 "D", 82 "o"; a music font's 184 and 172 are symbols.
+    const coded = (pairs: [string, number][]) => [pairs.map(([unicode, originalCharCode]) => ({ unicode, originalCharCode }))];
+    const operators = {
+      fnArray: [OPS_FONT.setFont, OPS_FONT.showText, OPS_FONT.showText, OPS_FONT.setFont, OPS_FONT.showText],
+      argsArray: [["words", 1], coded([["\uF001", 41], ["\uF002", 68]]), coded([["\uF003", 39], ["\uF004", 82]]), ["music", 1], coded([["\uF001", 184], ["\uF002", 172]])],
+    };
+    expect(
+      shownText(
+        [
+          { ...content("\uF001\uF002"), fontName: "words" },
+          { ...content("\uF003\uF004"), fontName: "words" },
+          { ...content("\uF001\uF002"), fontName: "music" },
+        ],
+        operators,
+        OPS_FONT,
+      ),
+    ).toEqual(["Fa", "Do", "\uF001\uF002"]);
+  });
+
   it("text outside the clipped area, or drawn invisibly, is left out", () => {
     const operators = {
       fnArray: [OPS.save, OPS.clip, OPS.constructPath, OPS.showText, OPS.restore, OPS.setTextRenderingMode, OPS.showText, OPS.setTextRenderingMode, OPS.showText],
       argsArray: [null, null, [OPS.endPath, [], [30, 100, 570, 750]], glyphs("Summary"), null, [3], glyphs("Hidden"), [0], glyphs("Verse")],
     };
     expect(shownText([content("Summary", 50, 800), content("Hidden"), content("Verse")], operators, OPS)).toEqual(["       ", "      ", "Verse"]);
+  });
+});
+
+describe("sheet music (issue #743)", () => {
+  const LYRIC = 12;
+  const CHORD = 9;
+  /** A piece of text on a page: words at the words' size, chords smaller, a music symbol as big as a staff. */
+  const piece = (text: string, x: number, y: number, size = LYRIC, page = 1): PdfTextItem => ({ page, text, x, y, width: (text.length * size) / 2, height: size });
+  /** A staff's symbols (a clef, notes) in a music font: private characters. */
+  const staff = (y: number, page = 1) => [40, 70, 100, 130, 160, 190, 220, 250].map((x) => piece("\uF001", x, y, 46, page));
+  /** Syllables set at their x, "-" between them, on a row. */
+  const row = (y: number, ...parts: [string, number][]) => parts.map(([text, x]) => piece(text, x, y));
+
+  const song: PdfTextItem[] = [
+    piece("Merveilleux nom", 300, 45, 18),
+    piece("J.P.Y. et S.C.", 34, 74, CHORD),
+    piece("Jean-Philippe Yelle et Sébastien Corn", 280, 74, CHORD),
+    // A staff with one row of words: a chord over a rest, one over a held note, one over its syllable.
+    piece("Fa", 60, 94, CHORD),
+    piece("Do", 170, 94, CHORD),
+    piece("Sol", 210, 94, CHORD),
+    ...staff(125),
+    ...row(153, ["1.", 70], ["Cou", 90], ["-", 112], ["ron", 118], ["-", 140], ["né,", 146], ["ray", 210], ["-", 232], ["on", 238], ["-", 256], ["nant", 262], ["de", 300], ["ma", 320], ["-", 336], ["jes", 344], ["-", 366]),
+    piece("____", 166, 150),
+    // Two verses stacked: verse 1 goes on, verse 2 starts; the word cut above ends here.
+    piece("Lam", 60, 190, CHORD),
+    piece("Fa", 140, 190, CHORD),
+    ...staff(220),
+    ...row(249, ["-", 50], ["té,", 60], ["glo", 140], ["-", 160], ["ri", 166], ["-", 180], ["fié.", 186]),
+    ...row(263, ["2.", 40], ["Cap", 60], ["-", 84], ["ti", 90], ["-", 102], ["vés", 108], ["par", 140], ["toi.", 170]),
+    // The same words under both verses: the chorus.
+    piece("Do", 60, 286, CHORD),
+    piece("Sol", 160, 286, CHORD),
+    piece("7", 177, 283, CHORD),
+    ...staff(316),
+    ...row(346, ["Jé", 60], ["-", 80], ["sus,", 86], ["ton", 160], ["nom.", 190]),
+    ...row(360, ["Jé", 60], ["-", 80], ["sus,", 86], ["ton", 160], ["nom.", 190]),
+    piece("2012 Sébastien Corn, Jean-Philippe Yelle/LTC", 160, 780, CHORD),
+  ];
+
+  it("is told apart from a chord chart: chords well above staves, words cut into syllables", () => {
+    expect(isSheetMusic(song)).toBe(true);
+    expect(isSheetMusic([item("G       D", 50, 0), item("Amazing grace how sweet", 50, 1), item("C       G", 50, 2), item("That saved a wretch", 50, 3)])).toBe(false);
+  });
+
+  it("joins the syllables, puts each chord on its syllable, gives each stacked verse its own and finds the chorus", () => {
+    const { chart, details } = readPdfChart(song);
+    expect(chart).toBe(
+      [
+        "Verse 1",
+        "[F]Couron[C]né, [G]rayonnant de majes[Am]té,",
+        "[F]Glorifié.",
+        "",
+        "Chorus",
+        "[C]Jésus, [G7]ton nom.",
+        "",
+        "Verse 2",
+        "[Am]Captivés [F]par toi.",
+        "",
+        "Chorus",
+        "[C]Jésus, [G7]ton nom.",
+      ].join("\n"),
+    );
+    expect(details).toMatchObject({ title: "Merveilleux nom", writers: ["Jean-Philippe Yelle", "Sébastien Corn"], copyright: "© 2012 Sébastien Corn, Jean-Philippe Yelle/LTC" });
+  });
+
+  it("reads its chords in English: solfège, raised extensions, a ♭ or ♯ in the music font", () => {
+    expect(["Lam", "Fa#m7", "Sol7M", "Mib/Sol", "Solsus4", "Ré/Fa#", "Sim7", "Am", "1.", "D.S.", "Fin"].map(sheetChord)).toEqual(["Am", "F#m7", "Gmaj7", "Eb/G", "Gsus4", "D/F#", "Bm7", "Am", null, null, null]);
   });
 });

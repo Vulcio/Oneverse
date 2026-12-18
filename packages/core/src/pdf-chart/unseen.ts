@@ -20,6 +20,8 @@ export interface PdfOperatorList {
 export interface PdfTextContentItem {
   str: string;
   transform: number[];
+  /** The font it's in, as the operator list names it. */
+  fontName?: string;
 }
 
 type Matrix = [number, number, number, number, number, number];
@@ -35,11 +37,15 @@ interface State {
   fill: string;
   alpha: number;
   mode: number;
+  font: string;
 }
 interface Glyph {
   char: string;
   unseen: boolean;
   clip: Box | null;
+  /** The font it's drawn in, and its code there (pdf.js's `originalCharCode`, with `fontExtraProperties`). */
+  font: string;
+  code: number | null;
 }
 
 const multiply = (m: Matrix, n: Matrix): Matrix => [
@@ -81,7 +87,7 @@ const numbers = (value: unknown): number[] | null => {
 /** Every letter the page draws, in order, with whether it can be seen. */
 function glyphsOf(operators: PdfOperatorList, OPS: Record<string, number>): Glyph[] {
   const glyphs: Glyph[] = [];
-  let state: State = { ctm: [1, 0, 0, 1, 0, 0], clip: null, fill: "#000000", alpha: 1, mode: 0 };
+  let state: State = { ctm: [1, 0, 0, 1, 0, 0], clip: null, fill: "#000000", alpha: 1, mode: 0, font: "" };
   const stack: State[] = [];
   let clipping = false;
   for (let i = 0; i < operators.fnArray.length; i++) {
@@ -136,6 +142,9 @@ function glyphsOf(operators: PdfOperatorList, OPS: Record<string, number>): Glyp
           if (Array.isArray(entry) && entry[0] === "ca" && typeof entry[1] === "number") state.alpha = entry[1];
         }
         break;
+      case OPS.setFont:
+        if (typeof args?.[0] === "string") state.font = args[0];
+        break;
       case OPS.setTextRenderingMode:
         if (typeof args?.[0] === "number") state.mode = args[0];
         break;
@@ -148,7 +157,8 @@ function glyphsOf(operators: PdfOperatorList, OPS: Record<string, number>): Glyp
         const unseen = blank(state.fill) || state.alpha === 0 || state.mode === 3 || state.mode === 7;
         for (const glyph of Array.isArray(list) ? list : []) {
           const unicode = glyph && typeof glyph === "object" && "unicode" in glyph ? String((glyph as { unicode: unknown }).unicode ?? "") : "";
-          for (const char of unicode.normalize("NFKC")) glyphs.push({ char, unseen, clip: state.clip });
+          const code = glyph && typeof glyph === "object" && "originalCharCode" in glyph ? (glyph as { originalCharCode: unknown }).originalCharCode : null;
+          for (const char of unicode.normalize("NFKC")) glyphs.push({ char, unseen, clip: state.clip, font: state.font, code: typeof code === "number" ? code : null });
         }
         break;
       }
@@ -158,38 +168,131 @@ function glyphsOf(operators: PdfOperatorList, OPS: Record<string, number>): Glyp
 }
 
 /**
- * Each text item's text with the letters the page doesn't show as spaces,
- * matched to the letters it draws in order. A letter that can't be matched
- * is kept.
+ * Which of the drawn letters each of `chars` is (the same letter, in the
+ * same order, as many as can be): the longest common run of the two, so a
+ * letter the text has and the drawing doesn't (or the other way round)
+ * doesn't throw the rest out. -1 where none.
  */
-export function shownText(items: PdfTextContentItem[], operators: PdfOperatorList, OPS: Record<string, number>): string[] {
-  const glyphs = glyphsOf(operators, OPS).filter((glyph) => glyph.char.trim() !== "");
-  let next = 0;
-  return items.map((item) => {
-    const x = item.transform[4] ?? 0;
-    const y = item.transform[5] ?? 0;
-    let out = "";
-    for (const char of item.str) {
-      if (char.trim() === "") {
-        out += char;
-        continue;
-      }
-      let found = -1;
-      for (let i = next; i < Math.min(glyphs.length, next + 8); i++) {
-        if (glyphs[i]!.char === char) {
-          found = i;
+function matchInOrder(chars: string[], glyphs: Glyph[]): number[] {
+  const n = chars.length;
+  const m = glyphs.length;
+  const found = new Array<number>(n).fill(-1);
+  if (n === 0 || m === 0) return found;
+  if (n * m > 16_000_000) {
+    // Too long to compare whole: each letter among the next few drawn.
+    let next = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = next; j < Math.min(m, next + 8); j++) {
+        if (glyphs[j]!.char === chars[i]) {
+          found[i] = j;
+          next = j + 1;
           break;
         }
       }
-      if (found < 0) {
-        out += char;
-        continue;
-      }
-      next = found + 1;
-      const { unseen, clip } = glyphs[found]!;
-      const clipped = clip !== null && (x < clip.x0 - 1 || x > clip.x1 + 1 || y < clip.y0 - 1 || y > clip.y1 + 1);
-      out += unseen || clipped ? " " : char;
     }
-    return out;
+    return found;
+  }
+  // lengths[i * (m + 1) + j]: the longest common run of chars[i..] and glyphs[j..].
+  const lengths = new Uint32Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lengths[i * (m + 1) + j] =
+        chars[i] === glyphs[j]!.char ? lengths[(i + 1) * (m + 1) + j + 1]! + 1 : Math.max(lengths[(i + 1) * (m + 1) + j]!, lengths[i * (m + 1) + j + 1]!);
+    }
+  }
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (chars[i] === glyphs[j]!.char) found[i++] = j++;
+    else if (lengths[(i + 1) * (m + 1) + j]! >= lengths[i * (m + 1) + j + 1]!) i++;
+    else j++;
+  }
+  return found;
+}
+
+/**
+ * Each text item's text with the letters the page doesn't show as spaces,
+ * matched to the letters it draws in order, font by font. A letter that
+ * can't be matched goes with the rest of its piece; a piece mostly hidden is
+ * hidden whole. Letters a font hides behind private codes are given back
+ * (see `privateLetters`).
+ */
+export function shownText(items: PdfTextContentItem[], operators: PdfOperatorList, OPS: Record<string, number>): string[] {
+  const glyphs = glyphsOf(operators, OPS).filter((glyph) => glyph.char.trim() !== "");
+  const decoded = privateLetters(glyphs);
+  // Each font's letters are drawn in the order its text comes, whatever the other fonts do.
+  const byFont = new Map<string, Glyph[]>();
+  for (const glyph of glyphs) {
+    const list = byFont.get(glyph.font);
+    if (list) list.push(glyph);
+    else byFont.set(glyph.font, [glyph]);
+  }
+  const groups = new Map<Glyph[], { item: number; char: number }[]>();
+  items.forEach((item, index) => {
+    const own = (item.fontName !== undefined && byFont.get(item.fontName)) || glyphs;
+    const group = groups.get(own) ?? groups.set(own, []).get(own)!;
+    [...item.str].forEach((char, position) => {
+      if (char.trim() !== "") group.push({ item: index, char: position });
+    });
   });
+  // Each letter shown, hidden, or not found among the drawn ones.
+  const seen = items.map((item) => [...item.str].map((): boolean | null => null));
+  for (const [own, letters] of groups) {
+    const found = matchInOrder(
+      letters.map(({ item, char }) => [...items[item]!.str][char]!),
+      own,
+    );
+    letters.forEach(({ item, char }, i) => {
+      if (found[i]! < 0) return;
+      const x = items[item]!.transform[4] ?? 0;
+      const y = items[item]!.transform[5] ?? 0;
+      const { unseen, clip } = own[found[i]!]!;
+      const clipped = clip !== null && (x < clip.x0 - 1 || x > clip.x1 + 1 || y < clip.y0 - 1 || y > clip.y1 + 1);
+      seen[item]![char] = !(unseen || clipped);
+    });
+  }
+  return items.map((item, index) => {
+    const marks = seen[index]!;
+    const mostlyHidden = marks.filter((shown) => shown === false).length > marks.filter((shown) => shown === true).length;
+    const out = [...item.str].map((char, i) => (char.trim() === "" ? char : mostlyHidden || marks[i] === false ? " " : char)).join("");
+    const letters = item.fontName === undefined ? undefined : decoded.get(item.fontName);
+    return letters ? [...out].map((char) => letters.get(char) ?? char).join("") : out;
+  });
+}
+
+/**
+ * The 258 glyphs a TrueType font made on a Mac (Times New Roman, Arial…)
+ * has first, in their order (Apple's standard order): a glyph's number is
+ * its letter.
+ */
+const MAC_GLYPHS =
+  "    !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø¿¡¬√ƒ≈∆«»… ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄¤‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇŁłŠšŽž¦ÐðÝýÞþ−×¹²³½¼¾₣ĞğİŞşĆćČčđ";
+
+const isPrivate = (char: string) => /^[\uE000-\uF8FF]$/.test(char);
+/** What words are written with. */
+const WORDY = /^[\p{L}0-9 _.,;:!?'’"«»()\-–—…&/]$/u;
+
+/**
+ * Letters a PDF hides behind private codes (issue #743): sheet music laid
+ * out in InDesign from Finale has its words in a TrueType font whose letters
+ * all map to private characters (U+F001…) - copied, it's nonsense. The font
+ * keeps its glyphs where the original font had them (a CID is the glyph's
+ * number), and Times New Roman's or Arial's are in Apple's standard order,
+ * so the number gives the letter. A font is read that way only when what it
+ * gives looks like words (a music font's symbols don't), per font.
+ */
+function privateLetters(glyphs: Glyph[]): Map<string, Map<string, string>> {
+  const byFont = new Map<string, Glyph[]>();
+  for (const glyph of glyphs) {
+    if (!isPrivate(glyph.char) || glyph.code === null) continue;
+    const list = byFont.get(glyph.font);
+    if (list) list.push(glyph);
+    else byFont.set(glyph.font, [glyph]);
+  }
+  const fonts = new Map<string, Map<string, string>>();
+  for (const [font, drawn] of byFont) {
+    const letters = drawn.map((glyph) => (glyph.code! >= 3 && glyph.code! < MAC_GLYPHS.length ? MAC_GLYPHS[glyph.code!]! : ""));
+    const wordy = letters.filter((letter) => letter !== "" && WORDY.test(letter)).length;
+    if (wordy < drawn.length * 0.9 || !letters.some((letter) => /[aeiouy]/.test(letter))) continue;
+    fonts.set(font, new Map(drawn.map((glyph, i) => [glyph.char, letters[i]!])));
+  }
+  return fonts;
 }

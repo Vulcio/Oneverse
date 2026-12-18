@@ -65,7 +65,7 @@ const OCR_WIDTH = 2400;
 /** A PDF's charts: each page's text, or its picture read by OCR. */
 async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void): Promise<PdfChart & { ocr: boolean }> {
   const pdfjs = await loadPdfjs();
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: pdfjsWasmUrl(pdfjs) });
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: pdfjsWasmUrl(pdfjs), fontExtraProperties: true });
   try {
     const pdf = await task.promise;
     const items: PdfTextItem[] = [];
@@ -75,7 +75,7 @@ async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void
       const page = await pdf.getPage(number);
       const viewport = page.getViewport({ scale: 1 });
       const text: PdfTextItem[] = [];
-      const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number }[];
+      const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number; fontName: string }[];
       // Only what the page shows: some charts join words with white full stops, or hide a summary outside the page.
       const shown = shownText(content, await page.getOperatorList(), pdfjs.OPS);
       for (const [index, item] of content.entries()) {

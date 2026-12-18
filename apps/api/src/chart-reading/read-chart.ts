@@ -53,7 +53,7 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   // Its text and its pictures, scanned ones too (JBIG2, CCITT fax, JPEG 2000: pdf.js's decoders); no system fonts.
   const wasmUrl = `${path.join(path.dirname(require.resolve("pdfjs-dist/package.json")), "wasm")}${path.sep}`;
-  const task = pdfjs.getDocument({ data: bytes, wasmUrl, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+  const task = pdfjs.getDocument({ data: bytes, wasmUrl, disableFontFace: true, useSystemFonts: false, fontExtraProperties: true, verbosity: 0 });
   try {
     const pdf = await task.promise;
     const items: PdfTextItem[] = [];
@@ -64,7 +64,7 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
       const page = await pdf.getPage(number);
       const viewport = page.getViewport({ scale: 1 });
       const text: PdfTextItem[] = [];
-      const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number }[];
+      const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number; fontName: string }[];
       // Only what the page shows: some charts join words with white full stops, or hide a summary outside the page.
       const shown = shownText(content, await page.getOperatorList(), pdfjs.OPS);
       for (const [index, item] of content.entries()) {
