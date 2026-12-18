@@ -1,4 +1,4 @@
-import { OCR_LANGUAGES, CHORD_CHARACTERS, ocrLinesFromTesseract, pageNeedsOcr, readOcrPage, readPdfChart, shownText, type OcrBox, type OcrReader, type PdfChart, type PdfPageSize, type PdfTextItem } from "@oneverse/core";
+import { OCR_LANGUAGES, CHORD_CHARACTERS, ocrLinesFromTesseract, pageNeedsOcr, readOcrPage, readPdfChart, shownText, drawnLines, type OcrBox, type OcrReader, type PdfChart, type PdfPageSize, type PdfRule, type PdfTextItem } from "@oneverse/core";
 import type { Worker as Tesseract } from "tesseract.js";
 import { isChartImage } from "#/components/song-editor/attachment-types";
 import { apiClient } from "#/lib/api-client";
@@ -70,6 +70,8 @@ async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void
     const pdf = await task.promise;
     const items: PdfTextItem[] = [];
     const pages: PdfPageSize[] = [];
+    // The lines it draws: sheet music's staves and bar lines (issue #745).
+    const rules: PdfRule[] = [];
     let ocr = false;
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
@@ -77,7 +79,8 @@ async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void
       const text: PdfTextItem[] = [];
       const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number; fontName: string }[];
       // Only what the page shows: some charts join words with white full stops, or hide a summary outside the page.
-      const shown = shownText(content, await page.getOperatorList(), pdfjs.OPS);
+      const operators = await page.getOperatorList();
+      const shown = shownText(content, operators, pdfjs.OPS);
       for (const [index, item] of content.entries()) {
         if (shown[index]!.trim() === "") continue;
         // The page's own transform turns PDF space (y up) into the viewport's (y down).
@@ -87,6 +90,7 @@ async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void
       if (!pageNeedsOcr(text)) {
         onProgress?.({ page: number, pages: pdf.numPages, ocr: false });
         items.push(...text);
+        rules.push(...drawnLines(operators, pdfjs.OPS, number, viewport.transform));
         pages.push({ page: number, width: viewport.width, height: viewport.height });
         continue;
       }
@@ -102,7 +106,7 @@ async function readPdf(file: Blob, onProgress?: (progress: ReadProgress) => void
       pages.push({ page: number, width: canvas.width, height: canvas.height });
       page.cleanup();
     }
-    return { ...readPdfChart(items, pages), ocr };
+    return { ...readPdfChart(items, pages, rules), ocr };
   } finally {
     // Ends pdf.js's worker for this document.
     void task.destroy();

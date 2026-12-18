@@ -180,6 +180,8 @@ function withChords(lyric: PdfLine, chords: { chord: string; x: number; bar?: nu
     const near = starts.filter((i) => distance(i) <= lyric.height * 0.25).sort((a, b) => distance(a) - distance(b))[0];
     return { index: near ?? index, start: near !== undefined };
   };
+  // A bar line closing the chords, over the words: the next bar starts with the next line's.
+  while (chords.length > 0 && chords[chords.length - 1]!.chord === "|") chords = chords.slice(0, -1);
   const at = chords.map(({ chord, x, bar }, i) => {
     const { index, start } = place(x);
     // "|G" printed with the bar line, not the chord, over the word's start: both go there.

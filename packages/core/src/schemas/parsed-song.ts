@@ -46,8 +46,9 @@ function joinSegments(id: string, segments: Segment[], marks?: BarLine[]): LineV
   for (const [i, bar] of bars.entries()) {
     // The same place twice ("||" written apart): one bar line.
     if (bars[i - 1]?.at === bar.at && bars[i - 1]?.chordsBefore === bar.chordsBefore) continue;
-    // One closing the line, no chord after it: the next bar starts with the next line's.
-    if (bar.chordsBefore === chords.length) continue;
+    // One closing the line, nothing after it: the next bar starts with the next line's. (A line of
+    // chords over words closes its last bar over them: those readers leave that one out.)
+    if (i === bars.length - 1 && bar.chordsBefore === chords.length && text.slice(bar.at).trim() === "") continue;
     // Only spaces before the first: it starts the line.
     marks?.push(bar.chordsBefore === 0 && text.slice(0, bar.at).trim() === "" ? { ...bar, at: 0 } : bar);
   }

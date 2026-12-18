@@ -1,5 +1,5 @@
 import { createCanvas } from "@napi-rs/canvas";
-import { CHORD_CHARACTERS, OCR_LANGUAGES, ocrLinesFromTesseract, pageNeedsOcr, readOcrPage, readPdfChart, shownText, type OcrBox, type OcrReader, type PdfChart, type PdfPageSize, type PdfTextItem } from "@oneverse/core";
+import { CHORD_CHARACTERS, OCR_LANGUAGES, ocrLinesFromTesseract, pageNeedsOcr, readOcrPage, readPdfChart, shownText, drawnLines, type OcrBox, type OcrReader, type PdfChart, type PdfPageSize, type PdfRule, type PdfTextItem } from "@oneverse/core";
 import { copyFile, mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -58,6 +58,8 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
     const pdf = await task.promise;
     const items: PdfTextItem[] = [];
     const pages: PdfPageSize[] = [];
+    // The lines it draws: sheet music's staves and bar lines (issue #745).
+    const rules: PdfRule[] = [];
     let ocr = false;
     for (let number = 1; number <= pdf.numPages; number++) {
       await onProgress({ page: number, pages: pdf.numPages });
@@ -66,7 +68,8 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
       const text: PdfTextItem[] = [];
       const content = (await page.getTextContent()).items.filter((item) => "str" in item && item.str !== "") as { str: string; transform: number[]; width: number; height: number; fontName: string }[];
       // Only what the page shows: some charts join words with white full stops, or hide a summary outside the page.
-      const shown = shownText(content, await page.getOperatorList(), pdfjs.OPS);
+      const operators = await page.getOperatorList();
+      const shown = shownText(content, operators, pdfjs.OPS);
       for (const [index, item] of content.entries()) {
         if (shown[index]!.trim() === "") continue;
         const [, , c, d, x, y] = pdfjs.Util.transform(viewport.transform, item.transform) as number[];
@@ -74,6 +77,7 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
       }
       if (!pageNeedsOcr(text)) {
         items.push(...text);
+        rules.push(...drawnLines(operators, pdfjs.OPS, number, viewport.transform));
         pages.push({ page: number, width: viewport.width, height: viewport.height });
         continue;
       }
@@ -86,7 +90,7 @@ async function readPdf(bytes: Uint8Array, onProgress: ChartProgress): Promise<Pd
       pages.push({ page: number, width: canvas.width, height: canvas.height });
       page.cleanup();
     }
-    return { ...readPdfChart(items, pages), ocr };
+    return { ...readPdfChart(items, pages, rules), ocr };
   } finally {
     await task.destroy();
   }

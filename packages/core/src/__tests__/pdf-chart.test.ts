@@ -3,7 +3,7 @@ import { chordProFromPdfText, type PdfTextItem } from "../pdf-chart/index.js";
 import { songFromText } from "../song-document/text.js";
 import { readOcrPage, type OcrBox, type OcrLine, type OcrWord } from "../pdf-chart/ocr.js";
 import { readPdfChart } from "../pdf-chart/read.js";
-import { shownText } from "../pdf-chart/unseen.js";
+import { drawnLines, shownText, type PdfRule } from "../pdf-chart/unseen.js";
 import { isSheetMusic, sheetChord } from "../pdf-chart/sheet-music.js";
 
 // Helvetica widths for the characters these tests use (thousandths of an em).
@@ -309,6 +309,38 @@ describe("text a PDF holds but doesn't show (issue #124)", () => {
     };
     expect(shownText([content("Summary", 50, 800), content("Hidden"), content("Verse")], operators, OPS)).toEqual(["       ", "      ", "Verse"]);
   });
+
+  it("the straight lines a page draws are found where the text is, not curves nor what a clip hides (issue #745)", () => {
+    const DRAW = { ...OPS, stroke: 21, fill: 22, paintFormXObjectBegin: 23, paintFormXObjectEnd: 24 };
+    // pdf.js's paths: the drawing, then moveTo 0 / lineTo 1 / curveTo 2 / closePath 4 and their points, then the extent.
+    const path = (draw: number, data: number[]) => [draw, [data], [0, 0, 0, 0]];
+    const operators = {
+      fnArray: [DRAW.constructPath, DRAW.constructPath, DRAW.constructPath, DRAW.save, DRAW.transform, DRAW.constructPath, DRAW.restore, DRAW.save, DRAW.clip, DRAW.constructPath, DRAW.constructPath, DRAW.restore],
+      argsArray: [
+        // A staff's line across, a bar line down it, a slur.
+        path(DRAW.stroke, [0, 50, 700, 1, 450, 700]),
+        path(DRAW.stroke, [0, 200, 700, 1, 200, 722]),
+        path(DRAW.stroke, [0, 100, 700, 2, 110, 710, 120, 710, 130, 700]),
+        null,
+        // A thin rectangle, moved: a bar line too.
+        [1, 0, 0, 1, 100, 0],
+        path(DRAW.fill, [0, 200, 700, 1, 201, 700, 1, 201, 722, 1, 200, 722, 4]),
+        null,
+        null,
+        // A clip around the top of the page hides a line drawn below it.
+        null,
+        [DRAW.endPath, [[0, 0, 750, 1, 600, 750]], [0, 750, 600, 842]],
+        path(DRAW.stroke, [0, 50, 600, 1, 450, 600]),
+        null,
+      ],
+    };
+    // The page's own transform: y down from the top of an 842-point page.
+    expect(drawnLines(operators, DRAW, 1, [1, 0, 0, -1, 0, 842])).toEqual<PdfRule[]>([
+      { page: 1, x0: 50, y0: 142, x1: 450, y1: 142 },
+      { page: 1, x0: 200, y0: 120, x1: 200, y1: 142 },
+      { page: 1, x0: 300, y0: 120, x1: 301, y1: 142 },
+    ]);
+  });
 });
 
 describe("sheet music (issue #743)", () => {
@@ -372,6 +404,37 @@ describe("sheet music (issue #743)", () => {
       ].join("\n"),
     );
     expect(details).toMatchObject({ title: "Merveilleux nom", writers: ["Jean-Philippe Yelle", "Sébastien Corn"], copyright: "© 2012 Sébastien Corn, Jean-Philippe Yelle/LTC" });
+  });
+
+  it("puts in the bar lines drawn across its staves, where they come among the syllables and chords", () => {
+    /** A staff's five lines, its bottom one at `bottom`, and bar lines down it. */
+    const staffLines = (bottom: number, ...bars: number[]): PdfRule[] => [
+      ...[0, 1, 2, 3, 4].map((line) => ({ page: 1, x0: 30, y0: bottom - line * 5, x1: 400, y1: bottom - line * 5 })),
+      ...bars.map((x) => ({ page: 1, x0: x, y0: bottom - 20, x1: x, y1: bottom })),
+      // A note's stem stops short of the staff's top; the staff's end isn't a bar line.
+      { page: 1, x0: 120, y0: bottom - 18, x1: 120, y1: bottom },
+      { page: 1, x0: 400, y0: bottom - 20, x1: 400, y1: bottom },
+    ];
+    const { chart } = readPdfChart(song, [], [...staffLines(125, 165, 205), ...staffLines(220, 135), ...staffLines(316, 150)]);
+    expect(chart).toBe(
+      [
+        "Verse 1",
+        "[|][F]Couron[|][C]né, [|][G]rayonnant de majes[|][Am]té,",
+        "[|][F]Glorifié.",
+        "",
+        "Chorus",
+        "[|][C]Jésus, [|][G7]ton nom.",
+        "",
+        "Verse 2",
+        "[|][Am]Captivés [|][F]par toi.",
+        "",
+        "Chorus",
+        "[|][C]Jésus, [|][G7]ton nom.",
+      ].join("\n"),
+    );
+    // Read as the song's bars: the held chord's bar starts on its held syllable.
+    const [verse] = songFromText(chart, "CHORDPRO").sections;
+    expect(verse!.rhythm?.bars.map((bar) => bar.lyricAnchor && verse!.lines.find((line) => line.id === bar.lyricAnchor!.lineId)!.text.slice(bar.lyricAnchor.at, bar.lyricAnchor.at + 4))).toEqual(["Cour", "né, ", "rayo", "té,", "Glor"]);
   });
 
   it("reads its chords in English: solfège, raised extensions, a ♭ or ♯ in the music font", () => {

@@ -296,3 +296,100 @@ function privateLetters(glyphs: Glyph[]): Map<string, Map<string, string>> {
   }
   return fonts;
 }
+
+/** A straight line a page draws, along or across it (a staff's line, a bar line): where it is, as the text's places are. */
+export interface PdfRule {
+  page: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * The straight lines a page draws across or down it (issue #745: sheet
+ * music's staves and bar lines, which aren't text): lines stroked from one
+ * point to another and rectangles thin enough to be one, at least 4 points
+ * long, in the space `toPage` turns the page's into (pdf.js's
+ * `viewport.transform`, as the text's places are). What a clip hides is
+ * left out. Read from pdf.js's paths as it gives them since version 5
+ * (`constructPath` with the drawing it ends with and its points).
+ */
+export function drawnLines(operators: PdfOperatorList, OPS: Record<string, number>, page: number, toPage: number[]): PdfRule[] {
+  const rules: PdfRule[] = [];
+  let state: { ctm: Matrix; clip: Box | null } = { ctm: (toPage.length === 6 ? toPage : [1, 0, 0, 1, 0, 0]) as Matrix, clip: null };
+  const stack: (typeof state)[] = [];
+  let clipping = false;
+  const stroked = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const filled = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  for (let i = 0; i < operators.fnArray.length; i++) {
+    const fn = operators.fnArray[i];
+    const args = operators.argsArray[i] as unknown[] | null;
+    switch (fn) {
+      case OPS.save:
+        stack.push(state);
+        state = { ...state };
+        break;
+      case OPS.restore:
+        state = stack.pop() ?? state;
+        break;
+      case OPS.transform: {
+        const m = numbers(args);
+        if (m && m.length === 6) state.ctm = multiply(m as Matrix, state.ctm);
+        break;
+      }
+      case OPS.paintFormXObjectBegin: {
+        stack.push(state);
+        state = { ...state };
+        const m = numbers(args?.[0]);
+        if (m && m.length === 6) state.ctm = multiply(m as Matrix, state.ctm);
+        const bbox = numbers(args?.[1]);
+        if (bbox && bbox.length === 4) state.clip = intersect(state.clip, boxThrough({ x0: bbox[0]!, y0: bbox[1]!, x1: bbox[2]!, y1: bbox[3]! }, state.ctm));
+        break;
+      }
+      case OPS.paintFormXObjectEnd:
+        state = stack.pop() ?? state;
+        break;
+      case OPS.clip:
+      case OPS.eoClip:
+        clipping = true;
+        break;
+      case OPS.endPath:
+        clipping = false;
+        break;
+      case OPS.constructPath: {
+        const minMax = numbers(args?.[args.length - 1]);
+        if (clipping && minMax && minMax.length === 4 && minMax.every(Number.isFinite)) {
+          state.clip = intersect(state.clip, boxThrough({ x0: minMax[0]!, y0: minMax[1]!, x1: minMax[2]!, y1: minMax[3]! }, state.ctm));
+        }
+        clipping = false;
+        const draw = args?.[0];
+        const data = numbers((args?.[1] as unknown[] | undefined)?.[0]);
+        if (typeof draw !== "number" || !data || (!stroked.has(draw) && !filled.has(draw))) break;
+        // Straight lines only (moveTo 0, lineTo 1, closePath 4): a curve is a note, a slur, a letter.
+        const points: [number, number][] = [];
+        let straight = true;
+        for (let k = 0; k < data.length && straight; ) {
+          const op = data[k++];
+          if (op === 0 || op === 1) points.push([data[k++]!, data[k++]!]);
+          else if (op !== 4) straight = false;
+        }
+        if (!straight || points.length < 2 || points.length > 5) break;
+        const box = boxThrough(
+          { x0: Math.min(...points.map((p) => p[0])), y0: Math.min(...points.map((p) => p[1])), x1: Math.max(...points.map((p) => p[0])), y1: Math.max(...points.map((p) => p[1])) },
+          state.ctm,
+        );
+        const width = box.x1 - box.x0;
+        const height = box.y1 - box.y0;
+        const line = stroked.has(draw) && points.length === 2 ? Math.min(width, height) < 0.5 : Math.min(width, height) <= 2;
+        if (!line || Math.max(width, height) < 4) break;
+        // Hidden by a clip: what a page keeps out of sight.
+        const clip = state.clip;
+        if (clip && (box.x1 < clip.x0 - 1 || box.x0 > clip.x1 + 1 || box.y1 < clip.y0 - 1 || box.y0 > clip.y1 + 1)) break;
+        rules.push({ page, ...box });
+        break;
+      }
+    }
+  }
+  return rules;
+}

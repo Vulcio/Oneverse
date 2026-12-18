@@ -76,6 +76,8 @@ export function overlayChords(chordLine: string, lyricLine: string): string {
     position.column = position.bar;
     positions[i - 1]!.column = position.bar;
   });
+  // A bar line closing the chords, over the words: the next bar starts with the next line's.
+  while (positions.length > 0 && positions[positions.length - 1]!.token === "|") positions.pop();
   const lastColumn = positions[positions.length - 1]?.column ?? 0;
   const padded = lyricLine.length <= lastColumn ? lyricLine + " ".repeat(lastColumn - lyricLine.length + 1) : lyricLine;
 

@@ -642,6 +642,108 @@
           ]
         },
         {
+          "name": "a bar line before words with no new chord, an empty bar, the line's closing one (issue #745)",
+          "args": [
+            "{start_of_verse}\n[|][G]Amazing grace [|]how [|][C]sweet [|] [|]\n[|][D]the sound\n{end_of_verse}\n",
+            "CHORDPRO"
+          ],
+          "expected": [
+            {
+              "id": "sec_@1",
+              "type": "verse",
+              "label": null,
+              "showLabel": true,
+              "lines": [
+                {
+                  "id": "line_@2",
+                  "kind": "lyric",
+                  "text": "Amazing grace how sweet  ",
+                  "chords": [
+                    {
+                      "id": "chd_@3",
+                      "at": 0,
+                      "raw": "G"
+                    },
+                    {
+                      "id": "chd_@4",
+                      "at": 18,
+                      "raw": "C"
+                    }
+                  ]
+                },
+                {
+                  "id": "line_@5",
+                  "kind": "lyric",
+                  "text": "the sound",
+                  "chords": [
+                    {
+                      "id": "chd_@6",
+                      "at": 0,
+                      "raw": "D"
+                    }
+                  ]
+                }
+              ],
+              "rhythm": {
+                "beatsPerBar": null,
+                "bars": [
+                  {
+                    "chords": [
+                      {
+                        "chordId": "chd_@3",
+                        "beat": 1
+                      }
+                    ],
+                    "lyricAnchor": {
+                      "lineId": "line_@2",
+                      "at": 0
+                    }
+                  },
+                  {
+                    "chords": [],
+                    "lyricAnchor": {
+                      "lineId": "line_@2",
+                      "at": 14
+                    }
+                  },
+                  {
+                    "chords": [
+                      {
+                        "chordId": "chd_@4",
+                        "beat": 1
+                      }
+                    ],
+                    "lyricAnchor": {
+                      "lineId": "line_@2",
+                      "at": 18
+                    }
+                  },
+                  {
+                    "chords": [],
+                    "lyricAnchor": {
+                      "lineId": "line_@2",
+                      "at": 24
+                    }
+                  },
+                  {
+                    "chords": [
+                      {
+                        "chordId": "chd_@6",
+                        "beat": 1
+                      }
+                    ],
+                    "lyricAnchor": {
+                      "lineId": "line_@5",
+                      "at": 0
+                    }
+                  }
+                ]
+              },
+              "groove": null
+            }
+          ]
+        },
+        {
           "name": "a ChordPro grid: margins, shared beats, %%, end bar (issue #460)",
           "args": [
             "{start_of_grid shape=\"1+4x2+4\"}\nIntro || G . . . | C~D . . . | %% | |\n      | Em . D . |. to the verse\n{end_of_grid}\n",

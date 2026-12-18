@@ -2,6 +2,7 @@ import { parseChord } from "../chords/chord.js";
 import { emptyDetails, type SongFileDetails } from "../import-detection/song-details.js";
 import type { PdfTextItem } from "./index.js";
 import type { PdfChart } from "./read.js";
+import type { PdfRule } from "./unseen.js";
 
 /**
  * Sheet music read from a PDF's text (issue #743): a melody on staves with
@@ -35,7 +36,8 @@ interface Syllable {
   heldTo?: number;
   /** The number a verse is given where it starts ("2."). */
   verse?: number;
-  chords: string[];
+  /** The chords sung from it, and the bar lines before it ("|"), in the order they come. */
+  chords: ChordMark[];
 }
 
 interface Row {
@@ -57,6 +59,9 @@ interface System {
   page: number;
   y: number;
   chords: ChordMark[];
+  /** Where its staff's bar lines are, when the page draws them; a bar starts where the staff does too (`startBar`). */
+  bars: number[];
+  startBar: boolean;
   /** Where its chords' line is. */
   chordsY: number;
   /** Its rows of words, by verse: rows[0] the first stacked under the staff. */
@@ -221,22 +226,85 @@ function syllablesOf(row: PdfTextItem[], extenders: Word[]): Row {
  * on the staff before); over a rest, the next one. Past the row's last
  * syllable, after it.
  */
-function placeChords(row: Row, chords: ChordMark[], size: number): { trailing: string[]; back: string[] } {
-  const trailing: string[] = [];
-  const back: string[] = [];
-  for (const { chord, x } of chords) {
+function placeChords(row: Row, chords: ChordMark[], size: number): { trailing: ChordMark[]; back: ChordMark[] } {
+  const trailing: ChordMark[] = [];
+  const back: ChordMark[] = [];
+  for (const mark of chords) {
+    const { x } = mark;
     // A chord name starts where its note does; the syllable is centred under the note.
     const at = x + size * 0.3;
     const under = row.syllables.filter((syllable) => syllable.x0 - size * 0.3 <= at && at <= syllable.x1 + size * 0.2);
     const held = row.syllables.filter((syllable) => syllable.x1 <= at && (syllable.heldTo ?? -Infinity) >= x - 1).pop();
     const next = row.syllables.find((syllable) => syllable.x0 > at);
     const target = under.sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - at) - Math.abs((b.x0 + b.x1) / 2 - at))[0] ?? held;
-    if (target) target.chords.push(chord);
-    else if (!held && (row.heldFrom ?? -Infinity) >= x - 1 && (!next || next.x0 > at)) back.push(chord);
-    else if (next) next.chords.push(chord);
-    else trailing.push(chord);
+    if (target) target.chords.push(mark);
+    else if (!held && (row.heldFrom ?? -Infinity) >= x - 1 && (!next || next.x0 > at)) back.push(mark);
+    else if (next) next.chords.push(mark);
+    else trailing.push(mark);
   }
   return { trailing, back };
+}
+
+const BAR = "|";
+
+/**
+ * The bar lines drawn across a row's staff, among its syllables and
+ * chords: before the first syllable sung after one - or, when a chord
+ * placed on a syllable before it comes after it (a held note's), before
+ * that chord. Past the row's last syllable, after it.
+ */
+function placeBars(row: Row, bars: number[], trailing: ChordMark[]): void {
+  for (const x of bars) {
+    const bar = { chord: BAR, x };
+    const next = row.syllables.findIndex((syllable) => syllable.x0 >= x - 1);
+    const end = next < 0 ? row.syllables.length : next;
+    const held = row.syllables.slice(0, end).find((syllable) => syllable.chords.some((mark) => mark.chord !== BAR && mark.x > x));
+    const target = held ?? row.syllables[next];
+    if (!target) {
+      trailing.push(bar);
+      trailing.sort((a, b) => a.x - b.x);
+      continue;
+    }
+    target.chords.push(bar);
+    target.chords.sort((a, b) => a.x - b.x);
+  }
+}
+
+/**
+ * A staff's bar lines, from the lines a page draws: five lines across it
+ * evenly spaced make a staff, and a line down it from its top to its
+ * bottom a bar line (a note's stem stops short, or goes past) - not the
+ * ones at its end (a double bar's, a repeat's), nor one before anything's
+ * played in it (a repeat's start, after the clef). A double bar is one.
+ */
+function staffBars(rules: PdfRule[], page: number, from: number, to: number, firstPlayed: number): number[] | null {
+  const across = rules.filter((rule) => rule.page === page && rule.x1 - rule.x0 > 40 && rule.y1 - rule.y0 < 1.5 && rule.y0 > from && rule.y0 < to).sort((a, b) => a.y0 - b.y0);
+  // The lowest staff there: lines one under another, evenly spaced.
+  let staff: PdfRule[] | null = null;
+  for (let i = 0; i < across.length; i++) {
+    const lines = [across[i]!];
+    for (let j = i + 1; j < across.length && lines.length < 5; j++) {
+      const gap = across[j]!.y0 - lines[lines.length - 1]!.y0;
+      if (gap < 0.5) continue;
+      const first = lines.length > 1 ? lines[1]!.y0 - lines[0]!.y0 : gap;
+      if (gap > 12 || Math.abs(gap - first) > first * 0.15 || Math.abs(across[j]!.x0 - lines[0]!.x0) > 2) break;
+      lines.push(across[j]!);
+    }
+    if (lines.length === 5) staff = lines;
+  }
+  if (!staff) return null;
+  const top = staff[0]!.y0;
+  const bottom = staff[4]!.y0;
+  const left = Math.max(...staff.map((line) => line.x0));
+  const right = Math.min(...staff.map((line) => line.x1));
+  const bars: number[] = [];
+  const down = rules
+    .filter((rule) => rule.page === page && rule.x1 - rule.x0 < 2 && rule.y0 <= top + 0.3 && rule.y1 >= bottom - 0.3 && rule.y0 > top - (bottom - top) * 3)
+    .map((rule) => (rule.x0 + rule.x1) / 2)
+    .filter((x) => x > left + 3 && x < right - 8 && x > firstPlayed)
+    .sort((a, b) => a - b);
+  for (const x of down) if (!bars.length || x - bars[bars.length - 1]! > 5) bars.push(x);
+  return bars;
 }
 
 /**
@@ -257,19 +325,33 @@ function linesFrom(parts: Part[]): string[] {
   for (const part of parts) {
     if (part.alone) {
       push();
-      line = part.trailing.map((chord) => `[${chord}]`).join(" ");
+      line = part.trailing
+        .map((chord) => `[${chord}]`)
+        .join(" ")
+        .replaceAll(`[${BAR}] [`, `[${BAR}][`);
       push();
       continue;
     }
     if (!part.continues && line && !/\s$/.test(line)) line += " ";
     for (const syllable of part.syllables) {
-      line += syllable.chords.map((chord) => `[${chord}]`).join("") + syllable.text;
+      line += syllable.chords.map((mark) => `[${mark.chord}]`).join("") + syllable.text;
       if (syllable.joined) continue;
       if (/[.,;:!?»"]$/.test(syllable.text) && length() >= 16) push();
       else line += " ";
     }
-    if (part.trailing.length) line = `${line.trimEnd()} ${part.trailing.map((chord) => `[${chord}]`).join("")} `;
     const last = part.syllables[part.syllables.length - 1];
+    const barsOnly = part.trailing.length > 0 && part.trailing.every((chord) => chord === BAR);
+    // In a word cut at the staff's end, they stay in it.
+    if (part.trailing.length && last?.joined) line += part.trailing.map((chord) => `[${chord}]`).join("");
+    else if (barsOnly) {
+      // Bars after the last words (rests) end the line, one more bar line closing them: the next bar starts with the next line's.
+      const bars = ` ${part.trailing.map(() => `[${BAR}]`).join(" ")} [${BAR}]`;
+      if (!line.trim() && lines.length) lines[lines.length - 1] += bars;
+      else {
+        line = line.trimEnd() + bars;
+        push();
+      }
+    } else if (part.trailing.length) line = `${line.trimEnd()} ${part.trailing.map((chord) => `[${chord}]`).join("")} `;
     if (!last?.joined && length() >= 45) push();
   }
   push();
@@ -290,7 +372,7 @@ export function isSheetMusic(items: PdfTextItem[]): boolean {
 }
 
 /** The song in sheet music: its details from the page's top and foot, and its words and chords. */
-export function readSheetMusic(items: PdfTextItem[]): PdfChart {
+export function readSheetMusic(items: PdfTextItem[], rules: PdfRule[] = []): PdfChart {
   const lyricSize = commonSize(items.filter((item) => hasLetters(item.text) && /\p{Ll}/u.test(item.text) && !/^[_\s]+$/.test(item.text)).map((item) => item.height)) ?? 12;
   const music = items.filter((item) => isMusic(item, lyricSize));
   const text = items.filter((item) => item.text.trim() !== "" && !isMusic(item, lyricSize));
@@ -320,7 +402,7 @@ export function readSheetMusic(items: PdfTextItem[]): PdfChart {
       last.rows.push(row);
       continue;
     }
-    systems.push({ page: row.page, y: row.y, chords: [], chordsY: row.y, rows: [row] });
+    systems.push({ page: row.page, y: row.y, chords: [], bars: [], startBar: false, chordsY: row.y, rows: [row] });
   }
   const spacing = commonSize(spacings) ?? lyricSize * 1.2;
   for (const system of systems) {
@@ -355,10 +437,29 @@ export function readSheetMusic(items: PdfTextItem[]): PdfChart {
         system.chordsY = Math.min(...row.map((item) => item.y));
       }
     } else if (music.some((item) => item.page === row[0]!.page && item.y > y && item.y < y + lyricSize * 5)) {
-      instrumental.push({ page: row[0]!.page, y, chords: marks, chordsY: y, rows: [] });
+      instrumental.push({ page: row[0]!.page, y, chords: marks, bars: [], startBar: false, chordsY: y, rows: [] });
     }
   }
   flatsIfSo([...staffed, ...instrumental]);
+
+  // Bar lines, where the page draws its staves (not in a scan, nor in text alone).
+  if (rules.length) {
+    for (const system of staffed) {
+      const rows = system.rows.filter((row): row is Row => row !== undefined);
+      const above = lyricRows.filter((row) => row.page === system.page && row.y < system.y - 1).pop();
+      const firstPlayed = Math.min(...rows.flatMap((row) => row.syllables.slice(0, 1).map((syllable) => syllable.x0)), ...system.chords.map((mark) => mark.x)) - 2;
+      const bars = staffBars(rules, system.page, Math.max(system.y - lyricSize * 9, above?.y ?? -Infinity), system.y - lyricSize * 0.7, firstPlayed);
+      if (bars) Object.assign(system, { bars, startBar: true });
+    }
+    // A song that starts before its first bar, with no chord yet, starts with a pickup: not a bar of its own.
+    const first = [...staffed].sort((a, b) => a.page - b.page || a.y - b.y)[0];
+    const firstBar = first?.bars[0];
+    if (first && firstBar !== undefined && !first.chords.some((mark) => mark.x < firstBar) && first.rows.some((row) => row && (row.syllables[0]?.x0 ?? Infinity) < firstBar)) first.startBar = false;
+    for (const system of instrumental) {
+      const bars = staffBars(rules, system.page, system.y, system.y + lyricSize * 6, Math.min(...system.chords.map((mark) => mark.x)) - 2);
+      if (bars) Object.assign(system, { bars, startBar: true });
+    }
+  }
 
   // Read in order; rows stacked the same way make one stretch, sung once per row.
   const ordered = [...staffed, ...instrumental].sort((a, b) => a.page - b.page || a.y - b.y);
@@ -372,7 +473,8 @@ export function readSheetMusic(items: PdfTextItem[]): PdfChart {
     const first = ordered[i]!;
     if (!first.rows.length) {
       // Chords alone (an intro, a turnaround): a line of their own where they are.
-      const part: Part = { syllables: [], trailing: first.chords.map((mark) => mark.chord), continues: false, alone: true };
+      const marks = [...first.chords, ...first.bars.map((x) => ({ chord: BAR, x }))].sort((a, b) => a.x - b.x);
+      const part: Part = { syllables: [], trailing: [...(first.startBar ? [BAR] : []), ...marks.map((mark) => mark.chord)], continues: false, alone: true };
       if (current()) current()!.parts.push(part);
       else blocks.push({ kind: "verse", parts: [part], lines: [] });
       i++;
@@ -412,19 +514,26 @@ export function readSheetMusic(items: PdfTextItem[]): PdfChart {
         const row: Row = { ...source, syllables: source.syllables.map((syllable) => ({ ...syllable, chords: [] })) };
         const split = row.syllables.findIndex((syllable, at) => at > 0 && syllable.verse !== undefined && syllable.verse - 1 > pass && syllable.verse - 1 < depth);
         let chords = system.chords;
+        let bars = system.bars;
         if (split > 0) {
           const target = row.syllables[split]!.verse! - 1;
           const taken = row.syllables.splice(split);
           moved.set(target, taken);
           const from = taken[0]!.x0 - lyricSize * 0.3;
           placeChords({ ...row, syllables: taken }, chords.filter((mark) => mark.x + chordSize * 0.3 >= from), lyricSize);
+          placeBars({ ...row, syllables: taken }, bars.filter((x) => x >= from), []);
           chords = chords.filter((mark) => mark.x + chordSize * 0.3 < from);
+          bars = bars.filter((x) => x < from);
         }
         const { trailing, back } = placeChords(row, chords, lyricSize);
-        // A chord over a note held from the staff before goes on the syllable held.
+        placeBars(row, bars, trailing);
+        // A bar starts with each staff; a chord over a note held from the staff before goes on the syllable held, its bar line with it.
+        // Not for a row that starts after the staff's first bar line (a verse's words after another's pickup).
+        const start = system.startBar && (row.syllables[0]?.x0 ?? -Infinity) < (bars[0] ?? Infinity) ? [{ chord: BAR, x: -Infinity }] : [];
         const heldSyllable = parts[parts.length - 1]?.syllables.at(-1);
-        if (heldSyllable) heldSyllable.chords.push(...back);
-        else row.syllables[0]?.chords.unshift(...back);
+        if (heldSyllable && back.length) heldSyllable.chords.push(...start, ...back);
+        else if (row.syllables[0]) row.syllables[0].chords.unshift(...start, ...back);
+        else trailing.unshift(...start, ...back);
         const rowKind: Block["kind"] = same[index] ? "chorus" : single;
         // A verse's number where a row starts begins that verse.
         const numbered = depth === 1 && row.syllables[0]?.verse !== undefined && row.syllables[0].verse > 1;
@@ -433,7 +542,7 @@ export function readSheetMusic(items: PdfTextItem[]): PdfChart {
           if (numbered) fresh = numberedStart = true;
         }
         kind = rowKind;
-        parts.push({ syllables: row.syllables, trailing, continues: row.continues });
+        parts.push({ syllables: row.syllables, trailing: trailing.map((mark) => mark.chord), continues: row.continues });
       });
       flush();
     }
@@ -486,12 +595,16 @@ function verseReprises(ordered: System[], chordSize: number, lyricSize: number):
     // Up to the word cut at its end, which the verse goes on with.
     const lastCut = row.syllables.map((syllable) => syllable.joined).lastIndexOf(true);
     const end = lastCut >= 0 && lastCut < row.syllables.length - 1 ? lastCut + 1 : row.syllables.length;
-    const taken = row.syllables.slice(0, end).map((syllable) => ({ ...syllable, chords: [] }));
+    const taken = row.syllables.slice(0, end).map((syllable) => ({ ...syllable, chords: [] as ChordMark[] }));
     const limit = taken[taken.length - 1]!.x1 + lyricSize * 0.2;
     const ownChord = (mark: ChordMark) => mark.x + chordSize * 0.3 <= limit;
     placeChords({ ...row, syllables: taken }, system.chords.filter(ownChord), lyricSize);
+    // Sung as a pickup, from where it's printed.
+    placeBars({ ...row, syllables: taken }, system.bars.filter((x) => x > taken[0]!.x0 && x <= limit), []);
     system.rows[0] = { ...row, syllables: row.syllables.slice(end), continues: false };
     system.chords = system.chords.filter((mark) => !ownChord(mark));
+    system.bars = system.bars.filter((x) => x > limit);
+    system.startBar = false;
     const first = ordered[start]!;
     (reprises.get(first) ?? reprises.set(first, new Map()).get(first)!).set(verse - 1, taken);
   });

@@ -75,6 +75,15 @@ async function sheetMusicPdf() {
   at("Jean-Philippe Yelle et Sébastien Corn", 280, 74, 9);
   const staff = (top) => [40, 70, 100, 130, 160, 190, 220, 250].forEach((x, i) => at("o", x, top + (i % 4) * 3, 46));
   const row = (top, ...syllables) => syllables.forEach(([text, x]) => at(text, x, top, 12));
+  // Its five lines and its bar lines, drawn (issue #745); a stem stops short of the top.
+  const lines = (bottom, ...bars) => {
+    for (let line = 0; line < 5; line++) page.drawLine({ start: { x: 30, y: 794 - (bottom - line * 5) }, end: { x: 400, y: 794 - (bottom - line * 5) }, thickness: 0.5 });
+    for (const x of [...bars, 400]) page.drawLine({ start: { x, y: 794 - bottom }, end: { x, y: 794 - (bottom - 20) }, thickness: 0.8 });
+    page.drawLine({ start: { x: 120, y: 794 - bottom }, end: { x: 120, y: 794 - (bottom - 17) }, thickness: 0.5 });
+  };
+  lines(125, 165, 205);
+  lines(220, 135);
+  lines(316, 150);
   at("Fa", 60, 94, 9);
   at("Do", 170, 94, 9);
   at("Sol", 210, 94, 9);
@@ -97,23 +106,23 @@ async function sheetMusicPdf() {
 
 const sheet = await read((await start(me, await sheetMusicPdf(), "sheet.pdf")).body.id);
 check(
-  "sheet music: syllables joined, each stacked verse on its own, the chorus they share, chords in English on their syllables",
+  "sheet music: syllables joined, each stacked verse on its own, the chorus they share, chords in English on their syllables, bar lines where the staves have them",
   sheet.state === "read" &&
     sheet.result.ocr === false &&
     sheet.result.chart ===
       [
         "Verse 1",
-        "[F]Couron[C]né, [G]rayonnant de [Am]majesté,",
-        "[F]Glorifié.",
+        "[|][F]Couron[|][C]né, [|][G]rayonnant de [|][Am]majesté,",
+        "[|][F]Glorifié.",
         "",
         "Chorus",
-        "[C]Jésus, [G7]ton nom.",
+        "[|][C]Jésus, [|][G7]ton nom.",
         "",
         "Verse 2",
-        "[Am]Captivés [F]par toi.",
+        "[|][Am]Captivés [|][F]par toi.",
         "",
         "Chorus",
-        "[C]Jésus, [G7]ton nom.",
+        "[|][C]Jésus, [|][G7]ton nom.",
       ].join("\n"),
   JSON.stringify(sheet.result?.chart),
 );

@@ -1028,6 +1028,7 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "bars among words: chords alone, no rhythm", args: ["{start_of_verse}\n[G]Words\n| G | C |\n{end_of_verse}\n", "CHORDPRO"] },
           { name: "bar lines over the words: each starts a bar, its chord on beat 1 (issue #460)", args: ["Verse 1\n|C#m        B          |E/G#       A\n Je veux te louer      Seigneur de tout\n", "CHORDS_OVER_LYRICS"] },
           { name: "a bar line in inline ChordPro: [|] (issue #460)", args: ["{start_of_verse}\n[|][G]Amazing [C]grace [|][D]how sweet\n{end_of_verse}\n", "CHORDPRO"] },
+          { name: "a bar line before words with no new chord, an empty bar, the line's closing one (issue #745)", args: ["{start_of_verse}\n[|][G]Amazing grace [|]how [|][C]sweet [|] [|]\n[|][D]the sound\n{end_of_verse}\n", "CHORDPRO"] },
           { name: "a ChordPro grid: margins, shared beats, %%, end bar (issue #460)", args: ['{start_of_grid shape="1+4x2+4"}\nIntro || G . . . | C~D . . . | %% | |\n      | Em . D . |. to the verse\n{end_of_grid}\n', "CHORDPRO"] },
           { name: "plain lyrics: a section per paragraph", args: ["One\nTwo\n\nThree\n", "RAW_TEXT"] },
           { name: "labels in other languages", args: ["Strophe 1\n[G]Un\n\nRefrain\n[C]Deux\n\nPuente:\n[D]Tres\n", "CHORDS_OVER_LYRICS"] },

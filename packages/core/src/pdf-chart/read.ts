@@ -3,6 +3,7 @@ import { isChordLine } from "../chords-over-lyrics/parser.js";
 import { emptyDetails, plainDetail, type SongFileDetails } from "../import-detection/song-details.js";
 import { chordProFromLines, linesOf, type PdfLine, type PdfTextItem } from "./index.js";
 import { isSheetMusic, readSheetMusic } from "./sheet-music.js";
+import type { PdfRule } from "./unseen.js";
 
 /**
  * A whole PDF chart read (issue #124): what each page prints besides the
@@ -249,9 +250,9 @@ function headerDetails(lines: PdfLine[], details: SongFileDetails): Set<PdfLine>
 }
 
 /** A PDF chart's words and chords, and its details, from its text with positions. */
-export function readPdfChart(items: PdfTextItem[], pages: PdfPageSize[] = []): PdfChart {
-  // Sheet music (a melody on staves, its words in syllables under it) is read its own way (issue #743).
-  const sheet = isSheetMusic(items) ? readSheetMusic(items) : null;
+export function readPdfChart(items: PdfTextItem[], pages: PdfPageSize[] = [], rules: PdfRule[] = []): PdfChart {
+  // Sheet music (a melody on staves, its words in syllables under it) is read its own way (issue #743), its bar lines from the lines the page draws (issue #745).
+  const sheet = isSheetMusic(items) ? readSheetMusic(items, rules) : null;
   if (sheet?.chart) return sheet;
   const text = items.filter((item) => item.text.trim() !== "");
   const sizes = pageSizes(text, pages);
