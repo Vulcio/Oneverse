@@ -17,6 +17,7 @@ import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { SongLinksService } from "../song-links/song-links.service.js";
 import type { CreateArrangementDto, UpdateArrangementDto } from "./dto/arrangement.dto.js";
 
@@ -34,7 +35,7 @@ const SELECT = {
   multitrackId: true,
   documentJson: true,
   updatedAt: true,
-  setlistItem: { select: { setlistId: true } },
+  setlistItem: { select: { setlistId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } } },
   ownerTeam: { select: { name: true } },
   ownerUser: { select: { displayName: true } },
 } satisfies Prisma.ArrangementSelect;
@@ -83,6 +84,7 @@ export class ArrangementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
+    private readonly sets: SetlistAccessService,
   ) {}
 
   /** The song's arrangements the user can see: their own, then their teams'. */
@@ -100,7 +102,7 @@ export class ArrangementsService {
   async findOne(user: AuthenticatedUser, id: string) {
     const row = await this.visibleArrangement(user, id);
     const song = await this.visibleSong(user, row.songVersionId);
-    return this.detail(row, song, await this.access.canEdit(user, row));
+    return this.detail(row, song, await this.canChange(user, row));
   }
 
   async create(user: AuthenticatedUser, songVersionId: string, dto: CreateArrangementDto) {
@@ -384,14 +386,29 @@ export class ArrangementsService {
   private async visibleArrangement(user: AuthenticatedUser, id: string): Promise<Row> {
     const row = await this.prisma.client.arrangement.findUnique({ where: { id }, select: SELECT });
     if (!row) throw new NotFoundException("Version not found");
-    if (!(await this.access.canSeeArrangement(user, row))) throw new ForbiddenException("Not visible to you");
+    const set = row.setlistItem?.setlist;
+    // A set's own arrangement (issue #752): whoever opens the set sees it, in its team or not.
+    const visible = set ? (await this.sets.access(user, set)).canView : await this.access.canSeeArrangement(user, row);
+    if (!visible) throw new ForbiddenException("Not visible to you");
     return row;
   }
 
   private async editableArrangement(user: AuthenticatedUser, id: string): Promise<Row> {
     const row = await this.visibleArrangement(user, id);
-    await this.access.assertCanEdit(user, row, "arrangement");
+    const set = row.setlistItem?.setlist;
+    if (!set) await this.access.assertCanEdit(user, row, "arrangement");
+    else if (!(await this.sets.access(user, set)).canEdit) throw new ForbiddenException("Only those who can change the set can change its own version of a song");
     return row;
+  }
+
+  /**
+   * Whether `user` may change this arrangement: a set's own one (issue #752)
+   * whoever can change the set - its owner, the team's admins, the date's
+   * leaders, people granted editing - the others as their owner says.
+   */
+  private async canChange(user: AuthenticatedUser, row: Row): Promise<boolean> {
+    const set = row.setlistItem?.setlist;
+    return set ? (await this.sets.access(user, set)).canEdit : this.access.canEdit(user, row);
   }
 
   private summarize(row: Row, song: { document: SongDocumentV2 }, canEdit: boolean): ArrangementSummary {

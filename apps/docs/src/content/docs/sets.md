@@ -82,6 +82,8 @@ Each way in is one row: its chords as steps (tap one to hear it) and **Use**; ho
 
 To reorder, skip or repeat sections for one set only, choose **Just for this set…** in the song's **Version** menu. It copies the version the set played (or the song's order) and opens it in the [version editor](/versions/#editing-it). It's used only in this set, isn't listed with the song's versions, and goes when the song leaves the set. The ✎ button next to the menu reopens it.
 
+When the song is open in the set, **Change for this set** does the same. It works on any song you can read, even one you can't edit, such as a song from a songbook shared with you to read or a catalogue song: the song itself doesn't change. Whoever can change the set can change its own versions (its owner, the team's admins, the date's leaders, and people given editing), and everyone who can open the set sees them.
+
 ### Text for the screens
 
 A set can also hold slides of text: a welcome, a reading, the announcements. Under **Add songs**, **Add text** opens a box with a **Title** and the **Text**; a blank line starts a new slide, and the box counts them as you type. The text takes its place in the set like a song - drag it, remove it with **×** - and its pencil button (**Edit** and its title) changes it. It has no version, key or chords. Opened from the set or in Live, it reads as its slides; on the [screens](/screens/) it's presented like a song's words, one paragraph at a time, with its title in the widgets that name the item on screen. Where Oneverse Slides is open to you, **Turn into slides** on its page makes a deck of it - a slide a paragraph, its title above - which the item then shows in the same place, notes kept: give it pictures and your brand in [Oneverse Slides](/slides/).

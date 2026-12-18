@@ -5078,6 +5078,8 @@ const en = {
     justThisSet: "Just for this set",
     newJustThisSet: "Just for this set…",
     editJustThisSet: "Change {{title}} for this set",
+    changeForSet: "Change for this set",
+    changeForSetHint: "Reorder, skip or repeat its sections, change its chords or words, just in this set. The song itself stays as it is.",
     arrangement: "Version",
     asWritten: "As written",
     usualArrangement: "{{name}} (usual)",

@@ -199,4 +199,54 @@ check(
   `${r.status}`,
 );
 
+// --- a set's own version, changed by whoever changes the set (issue #752)
+// The date's leader, a member of the team and not its admin, plays a song they can only read: from a songbook shared with the team to view.
+const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const readOnly = (await call(outsider, "POST", "/song-versions", {
+  title: `Read only ${stamp}`,
+  language: "en",
+  artists: ["Someone else"],
+  content: "{start_of_verse}\n[G]One line\n{end_of_verse}\n\n{start_of_chorus}\n[C]Two lines\n{end_of_chorus}\n",
+  contentFormat: "CHORDPRO",
+})).body;
+const readOnlyRevision = (await call(outsider, "GET", `/song-versions/${readOnly.id}`)).body.documentJson.revision;
+const book = (await call(outsider, "POST", "/songbooks", { name: `Read only book ${stamp}`, kind: "SIMPLE", language: "en" })).body;
+await call(outsider, "POST", `/songbooks/${book.id}/entries`, { songVersionId: readOnly.id });
+sql(`insert into "SongbookShare" (id, "songbookId", "teamId", "canEdit") values ('sbsa${stamp}', '${book.id}', '${team.id}', false)`);
+const watcher = await user("Set watcher");
+sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmw${stamp}', '${team.id}', '${watcher.id}', 'MEMBER', now(), now())`);
+const day = plus(3);
+const sunday = (await call(admin, "POST", `/teams/${team.id}/events`, { title: "Sunday", date: day, startTime: "10:00", timeZone: "UTC" })).body;
+const dayBase = `/teams/${team.id}/events/${sunday.id}/dates/${day}`;
+const { setlistId: daySetId } = (await call(admin, "POST", `${dayBase}/set`)).body;
+await call(member, "PUT", `${dayBase}/answer`, { answer: "AVAILABLE" });
+r = await call(member, "POST", "/users/me/open-places", { teamId: team.id, eventId: sunday.id, date: day, part: "LEAD" });
+check("(the member leads the date)", r.body?.partKey === "LEAD", JSON.stringify(r.body));
+r = await call(member, "GET", `/song-versions/${readOnly.id}`);
+check("(the leader reads the song, and can't edit it)", r.status === 200 && (await call(member, "PATCH", `/song-versions/${readOnly.id}`, { title: "Mine now" })).status === 403, `${r.status}`);
+r = await call(member, "POST", `/setlists/${daySetId}/items`, { songVersionId: readOnly.id });
+const dayItem = r.body.items?.find((one) => one.song?.id === readOnly.id);
+check("the leader puts the read-only song in the date's set", r.status === 201 && !!dayItem && dayItem.inLibrary === true, JSON.stringify(r.body).slice(0, 300));
+r = await call(member, "POST", `/setlists/${daySetId}/items/${dayItem.id}/set-arrangement`, { name: "Just for this set" });
+const leaderOwnId = r.body.arrangementId;
+check("…gives it its own version for the set", r.status === 201 && !!leaderOwnId, `${r.status} ${JSON.stringify(r.body)}`);
+let own = (await call(member, "GET", `/arrangements/${leaderOwnId}`)).body;
+check("…which the leader may change, though the team's admin role isn't theirs", own.canEdit === true && own.setlistId === daySetId && own.teamId === team.id, JSON.stringify({ canEdit: own.canEdit, setlistId: own.setlistId }));
+const reordered = { ...own.document, items: [...own.document.items].reverse() };
+r = await call(member, "PATCH", `/arrangements/${leaderOwnId}`, { document: reordered, updatedAt: own.updatedAt });
+check("…and saves it: the chorus first", r.status === 200 && r.body.document.items[0].sectionId === own.document.items.at(-1).sectionId, `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+r = await call(member, "GET", `/setlists/${daySetId}/items/${dayItem.id}/song`);
+check("the set plays it", r.status === 200 && r.body.arrangement?.id === leaderOwnId && r.body.arrangement.document.items[0].sectionId === own.document.items.at(-1).sectionId, JSON.stringify(r.body.arrangement).slice(0, 200));
+check("the song itself is unchanged", (await call(outsider, "GET", `/song-versions/${readOnly.id}`)).body.documentJson.revision === readOnlyRevision);
+own = (await call(watcher, "GET", `/arrangements/${leaderOwnId}`)).body;
+check("a member who only views the set opens it, read-only", own.id === leaderOwnId && own.canEdit === false, JSON.stringify(own).slice(0, 200));
+r = await call(watcher, "PATCH", `/arrangements/${leaderOwnId}`, { document: own.document });
+check("…and can't save it", r.status === 403, `${r.status}`);
+r = await call(outsider, "GET", `/arrangements/${leaderOwnId}`);
+check("someone who can't open the set doesn't see it", r.status === 403, `${r.status}`);
+r = await call(admin, "PATCH", `/arrangements/${leaderOwnId}`, { name: "Sunday's" });
+check("the team's admin still changes it", r.status === 200 && r.body.name === "Sunday's", `${r.status}`);
+r = await call(member, "DELETE", `/arrangements/${leaderOwnId}`);
+check("the leader can drop it, the set playing the song as written again", r.status === 204 && (await call(member, "GET", `/setlists/${daySetId}`)).body.items.find((one) => one.id === dayItem.id)?.arrangement === null, `${r.status}`);
+
 finish();

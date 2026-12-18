@@ -163,6 +163,8 @@ await step("a player hides a chord for themselves only", async () => {
   await other.goto(`${WEB}/sets/${set.id}/songs/${itemId}`);
   await other.waitForLoadState("networkidle");
   await other.locator('[data-chord="F#m"]').first().waitFor();
+  // A player who only reads the set isn't offered to change the song for it (issue #752).
+  if ((await other.getByTestId("change-for-set").count()) !== 0) throw new Error("someone who can't change the set is offered to change its song");
   await other.context().close();
 
   await page.getByRole("button", { name: "Show 1 hidden chord" }).click();
@@ -265,6 +267,11 @@ await step("a song's order just for this set: repeat the chorus there only", asy
   // The chorus sung twice in a row: shown once, ×2 (issue #457).
   const times = await page.locator("[data-pass]").evaluateAll((els) => els.map((el) => 1 + (el.dataset.folded?.split(" ").length ?? 0)));
   if (times.join() !== "1,2") throw new Error(`expected verse, chorus ×2, got ${times}`);
+  // From the set's song page too (issue #752): the same version, opened to change.
+  await page.getByTestId("change-for-set").click();
+  await page.waitForURL("**/arrangements/**");
+  await page.getByText(`just for Arranged set ${tag}`).waitFor();
+  await page.getByTestId("song-order").getByLabel("Add a pass").waitFor();
 
   // The song's own list doesn't show it.
   await page.goto(`${WEB}/library/${song.id}?tab=arrangements`);

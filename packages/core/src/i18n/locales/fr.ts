@@ -5081,6 +5081,8 @@ const fr: typeof en = {
     justThisSet: "Pour ce déroulé seulement",
     newJustThisSet: "Pour ce déroulé seulement…",
     editJustThisSet: "Modifier {{title}} pour ce déroulé",
+    changeForSet: "Modifier pour ce déroulé",
+    changeForSetHint: "Réordonner, sauter ou répéter ses sections, changer ses accords ou ses paroles, dans ce déroulé seulement. Le chant lui-même ne change pas.",
     arrangement: "Version",
     asWritten: "Tel qu'écrit",
     usualArrangement: "{{name}} (habituel)",

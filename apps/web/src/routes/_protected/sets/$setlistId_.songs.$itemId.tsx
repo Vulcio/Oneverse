@@ -1,6 +1,6 @@
 import { ApiError, cueSectionsOf, keptSetSong, onlineOrKept, transposeKey, type Attachment, type SetlistSongView, type SongLink } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Pencil } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MetronomeSongButton } from "#/components/metronome";
@@ -192,6 +192,8 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
               className="h-8"
             />
           ) : null}
+          {/* Its own version for this set (issues #16, #752): for those who change the set, the song theirs to change or not. */}
+          {song && view.inLibrary && set.canEdit ? <ChangeForSet setlistId={set.id} itemId={item.id} songVersionId={song.id} /> : null}
           {song && view.inLibrary ? (
             <Button variant="outline" size="sm" render={<Link to="/library/$songVersionId" params={{ songVersionId: song.id }} />}>
                 {t("sets.openInLibrary")}
@@ -336,4 +338,32 @@ function useVersionReference(songVersionId: string | null, linkId: string | null
     };
   }, [songVersionId, linkId]);
   return link;
+}
+
+/** Opens the set song's own version (made from the one the set plays, the first time), to change it just in this set. */
+function ChangeForSet({ setlistId, itemId, songVersionId }: { setlistId: string; itemId: string; songVersionId: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function open() {
+    setOpening(true);
+    setError(null);
+    try {
+      const { arrangementId } = await apiClient.createSetArrangement(setlistId, itemId, t("sets.justThisSet"));
+      await navigate({ to: "/library/$songVersionId/arrangements/$arrangementId", params: { songVersionId, arrangementId } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setOpening(false);
+    }
+  }
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={opening} title={t("sets.changeForSetHint")} onClick={() => void open()} data-testid="change-for-set">
+        <Pencil />
+        {t("sets.changeForSet")}
+      </Button>
+      {error ? <p className="w-full text-sm text-destructive">{error}</p> : null}
+    </>
+  );
 }

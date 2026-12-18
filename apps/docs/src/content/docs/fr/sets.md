@@ -15,7 +15,7 @@ Choisissez **Déroulés** > **Nouveau déroulé** :
 
 ### Qui modifie le déroulé d'une date
 
-La date d'un événement a un déroulé. Chaque équipe dont l'événement a besoin le voit : le culte du dimanche d'une organisation a une seul déroulé pour l'équipe de musique, l'accueil et l'équipe média. Dans les équipes qui le modifient, leurs administrateurs et leurs responsables ce jour-là (voir [Équipes et postes](/fr/teams/#équipes-et-postes)) le changent : ses chants, passages et textes. Ils ne peuvent ni le supprimer ni le donner à quelqu'un d'autre ; cela revient à l'équipe à qui il appartient. Les autres membres de ces équipes le consultent.
+La date d'un événement a un déroulé. Chaque équipe dont l'événement a besoin le voit : le culte du dimanche d'une organisation a un seul déroulé pour l'équipe de musique, l'accueil et l'équipe média. Dans les équipes qui le modifient, leurs administrateurs et leurs responsables ce jour-là (voir [Équipes et postes](/fr/teams/#équipes-et-postes)) le changent : ses chants, passages et textes. Ils ne peuvent ni le supprimer ni le donner à quelqu'un d'autre ; cela revient à l'équipe à qui il appartient. Les autres membres de ces équipes le consultent.
 
 - Pour un événement propre à une équipe, **Les responsables modifient le déroulé** dit si ses responsables le modifient (activé par défaut) ; désactivé, seuls les administrateurs de l'équipe le modifient.
 - Pour un événement d'une organisation, chaque équipe nécessaire a **Les responsables modifient le déroulé** (voir [Événements](/fr/organizations/#événements)), et une date peut le donner à une équipe qui d'habitude le consulte seulement.
@@ -80,7 +80,9 @@ Chaque façon d'enchaîner tient sur une ligne : ses accords en étapes (touchez
 
 ### Pour ce déroulé seulement
 
-Pour réordonner, sauter ou répéter des sections dans une seul déroulé, choisissez **Pour ce déroulé seulement…** dans le menu **Version** du chant. Cela copie la version que le déroulé jouait (ou l'ordre du chant) et l'ouvre dans l'[éditeur de version](/fr/versions/#le-modifier). Elle ne sert que dans ce déroulé, n'apparaît pas parmi les versions du chant, et disparaît quand le chant quitte le déroulé. Le bouton ✎ à côté du menu la rouvre.
+Pour réordonner, sauter ou répéter des sections dans un seul déroulé, choisissez **Pour ce déroulé seulement…** dans le menu **Version** du chant. Cela copie la version que le déroulé jouait (ou l'ordre du chant) et l'ouvre dans l'[éditeur de version](/fr/versions/#le-modifier). Elle ne sert que dans ce déroulé, n'apparaît pas parmi les versions du chant, et disparaît quand le chant quitte le déroulé. Le bouton ✎ à côté du menu la rouvre.
+
+Quand le chant est ouvert dans le déroulé, **Modifier pour ce déroulé** fait de même. Cela marche pour tout chant que vous pouvez lire, même un que vous ne pouvez pas modifier, comme un chant d'un recueil partagé avec vous en lecture ou un chant du catalogue : le chant lui-même ne change pas. Qui peut modifier le déroulé peut modifier ses versions propres (son propriétaire, les admins de l'équipe, les responsables de la date et les personnes à qui on a donné la modification), et tous ceux qui ouvrent le déroulé les voient.
 
 ### Du texte pour les écrans
 
