@@ -7,6 +7,10 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ## Next version (0.10)
 
+### AI apps
+
+- Connect Claude, ChatGPT, Codex or another AI app to your Oneverse: it can find your songs and read their charts, look through your sets, songbooks and decks, and read your calendar, as you and with your rights. It only reads for now. Allow it once on Oneverse, remove it any time in **Connected apps** (see [AI apps](/ai-apps/)).
+
 ### Finding your way
 
 - The rail keeps its names by grouping: **Library** (Songbooks in its panel), **Sets**, **My calendar**, **Community** (Teams, Organisations, People), **Tools** (Metronome, Tuner, Bible), **Screens** (the Operator) and **Admin** (Review). Pin what you use most beside its group, from the group's panel; with a mouse, resting on a rail item shows its panel. **Help** is in your account menu (see [Finding your way around](/getting-started/#finding-your-way-around)).

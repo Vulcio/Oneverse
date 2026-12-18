@@ -11,6 +11,16 @@ import { planiverseUrl, screenUrl, slidesUrl, songverseUrl } from "../common/uti
 export const OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"];
 
 /**
+ * What an outside app - an AI agent connected through the MCP endpoint (issue
+ * #751) - may ask for, on top of who someone is: reading what they can read.
+ * The agent never does more than the person could; each scope narrows that.
+ */
+export const AGENT_SCOPES = ["oneverse:read"] as const;
+
+/** The scopes an outside app's registration starts with: no email (#661), the agents' own. */
+export const AGENT_CLIENT_SCOPES = ["openid", "profile", "offline_access", ...AGENT_SCOPES];
+
+/**
  * The API as an OAuth resource: what an app asks a token for (`resource`),
  * and the access token's audience. The API's own address, which is also the
  * audience of the tokens BetterAuth's /token gives, so JwtAuthGuard takes both.
@@ -18,6 +28,18 @@ export const OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"];
 export function apiResource(): string {
   return new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 }
+
+/**
+ * The MCP endpoint as an OAuth resource of its own (issue #751): agents'
+ * access tokens are for it alone, so one can't be used on the rest of the
+ * API, and the apps' tokens aren't taken there.
+ */
+export function mcpResource(): string {
+  return `${apiResource()}/mcp`;
+}
+
+/** Oneverse's own apps' clients: every other client is an outside app someone connected. */
+export const OWN_CLIENT_IDS = ["songverse", "planiverse", "screen", "slides"] as const;
 
 export interface OAuthAppClient {
   clientId: string;
@@ -63,6 +85,9 @@ export function isAppRedirectUri(url: URL): boolean {
  */
 export async function registerOAuthClients(): Promise<void> {
   const clients = oauthAppClients();
+  // The apps may ask for the API (and only the API: outside apps get the MCP endpoint).
+  const api = apiResource();
+  await prisma.oauthResource.upsert({ where: { identifier: api }, create: { identifier: api, name: "Oneverse API" }, update: {} });
   for (const client of clients) {
     const fields = {
       name: client.name,
@@ -80,9 +105,24 @@ export async function registerOAuthClients(): Promise<void> {
       scopes: OAUTH_SCOPES,
     };
     await prisma.oauthClient.upsert({ where: { clientId: client.clientId }, create: { clientId: client.clientId, ...fields }, update: fields });
+    await prisma.oauthClientResource.upsert({
+      where: { clientId_resourceId: { clientId: client.clientId, resourceId: api } },
+      create: { clientId: client.clientId, resourceId: api },
+      update: {},
+    });
   }
   await prisma.oauthClient.updateMany({
-    where: { clientId: { in: ["songverse", "planiverse", "screen", "slides"], notIn: clients.map((client) => client.clientId) } },
+    where: { clientId: { in: [...OWN_CLIENT_IDS], notIn: clients.map((client) => client.clientId) } },
     data: { disabled: true },
   });
+}
+
+/**
+ * Whether an http: redirect address is on the person's own computer
+ * (issue #751): a command-line agent (Claude Code, Codex) listens there for
+ * the code, which never crosses the network. Any port, no user or password.
+ */
+export function isLoopbackRedirectUri(url: URL): boolean {
+  if (url.protocol !== "http:" || url.username || url.password) return false;
+  return url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
 }

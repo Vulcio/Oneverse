@@ -1,6 +1,7 @@
 {
 "api/access": 2,
 "api/admin-roles": 2,
+"api/agents": 4,
 "api/announcements": 5,
 "api/appearance": 2,
 "api/apple-music": 8,
@@ -47,6 +48,7 @@
 "api/song-request-library": 5,
 "api/songverse-access": 3,
 "api/features": 2,
+"web/agent-consent": 12,
 "web/organization-songbooks": 20,
 "web/song-requests": 20,
 "web/song-request-library": 30,

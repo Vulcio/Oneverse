@@ -15,11 +15,11 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.29",
+    "@better-auth/passkey": "^1.7.31",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
     "@whatwg-node/server": "^0.11.0",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.31",
     "lucide-react": "^1.85.0",
     "react-i18next": "^17.0.14"
   },

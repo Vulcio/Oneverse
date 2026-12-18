@@ -41,6 +41,7 @@ export default defineConfig({
             { slug: "getting-started" },
             { slug: "whats-new" },
             { slug: "account" },
+            { slug: "ai-apps" },
             { slug: "backups" },
           ],
         },

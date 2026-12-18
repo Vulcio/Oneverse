@@ -26,7 +26,7 @@ Sur la page de connexion, l'œil d'un champ de mot de passe montre ce que vous a
 
 ## Connexion
 
-Votre adresse e-mail, votre mot de passe et vos clés d'accès appartiennent à votre compte **Oneverse**, celui avec lequel vous vous connectez à toutes les applications. Ils se changent sur Oneverse, dans **Paramètres** > **Compte** ; ailleurs, **Changer sur Oneverse**, sur la carte **Connexion**, l'ouvre.
+Votre adresse e-mail, votre mot de passe, vos clés d'accès et vos applications connectées appartiennent à votre compte **Oneverse**, celui avec lequel vous vous connectez à toutes les applications. Ils se changent sur Oneverse, dans **Paramètres** > **Compte** ; ailleurs, **Changer sur Oneverse**, sur la carte **Connexion**, l'ouvre.
 
 ### E-mail
 
@@ -44,6 +44,10 @@ Une clé d'accès vous permet de vous connecter sans mot de passe, avec l'emprei
 2. Choisissez **Ajouter une clé d'accès** et suivez les indications de votre appareil.
 
 Ajoutez-en une sur chaque appareil que vous utilisez. Vous pouvez supprimer une clé d'accès à tout moment.
+
+### Applications connectées
+
+Les applications d'IA (Claude, ChatGPT, Codex…) que vous laissez utiliser votre Oneverse, avec l'adresse pour en connecter une autre (voir [Applications d'IA](/fr/ai-apps/)). **Retirer**, puis **Retirer l'accès**, en arrête une tout de suite.
 
 ## Résumés
 

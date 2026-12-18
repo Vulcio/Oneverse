@@ -4,13 +4,16 @@ import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { jwt } from "better-auth/plugins/jwt";
 import { customSession } from "better-auth/plugins/custom-session";
 import { passkey } from "@better-auth/passkey";
-import { oauthProvider } from "@better-auth/oauth-provider";
+import { cimd } from "@better-auth/cimd";
+import { mcp } from "@better-auth/mcp";
 import { prisma } from "@oneverse/db";
 import { authPrisma } from "./oauth-prisma.js";
 import { getEffectiveAuthSettings, type EffectiveAuthSettings } from "./auth-settings.js";
 import { oneverseUrl, planiverseUrl, songverseUrl, webOrigins } from "../common/utils/web-apps.js";
 import { passkeyRpId, sharedCookieDomain, signInOrigins } from "./auth-domains.js";
-import { OAUTH_SCOPES, apiResource, isAppRedirectUri } from "./oauth-clients.js";
+import { AGENT_CLIENT_SCOPES, AGENT_SCOPES, OAUTH_SCOPES, apiResource, isAppRedirectUri, isLoopbackRedirectUri, mcpResource } from "./oauth-clients.js";
+import { clientHostAllowed, getEffectiveAgentSettings } from "../agents/agent-settings.js";
+import { fetchClientMetadata } from "../agents/client-metadata-fetch.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
 import { CLIENT_ADDRESS_HEADER, authRateLimitStorage } from "./auth-rate-limit.js";
 import { markInvitationAccepted, passFromCookies, signupAllowed } from "../invitations/signup-gate.js";
@@ -51,6 +54,8 @@ const signInOriginList = signInOrigins({ songverse: songverseUrl(), planiverse: 
 const signInHostnames = signInOriginList.map((origin) => new URL(origin).hostname);
 // The OAuth provider's sign-in page: Oneverse's, or Songverse's without it.
 const signInPage = `${oneverseUrl() ?? songverseUrl()}/sign-in`;
+// Where an outside app (an AI agent, issue #751) is allowed or refused, beside it.
+const consentPage = `${oneverseUrl() ?? songverseUrl()}/consent`;
 
 const cookieDomain = sharedCookieDomain(authUrl.hostname, ...signInHostnames);
 
@@ -122,6 +127,14 @@ function buildAuth(settings: EffectiveAuthSettings) {
     // below (5 in 10 minutes) keeps probing slow. Any letter case: older rows may have capitals.
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Apps registering themselves (issue #751): only while Admin > Agents allows it.
+        if (ctx.path === "/oauth2/register") {
+          const agents = await getEffectiveAgentSettings();
+          if (!agents.enabled || !agents.dynamicRegistration) {
+            throw APIError.from("FORBIDDEN", { message: "This server doesn't let apps register themselves. Ask its admin, or use an app with a Client ID Metadata Document.", code: "AGENT_REGISTRATION_OFF" });
+          }
+          return;
+        }
         if (ctx.path !== "/sign-up/email") return;
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string" || !email.trim()) return;
@@ -290,19 +303,41 @@ function buildAuth(settings: EffectiveAuthSettings) {
       // (see oauth-clients.ts, written when the API starts). Their access
       // tokens are JWTs for this API (`resource`), signed by the jwt plugin
       // above; refresh tokens keep them signed in for 30 days of absence.
-      oauthProvider({
+      // AI agents (issue #751) are outside clients of the same provider, for
+      // the MCP endpoint only: mcp() is the provider with that resource, and
+      // the RFC 9728 metadata MCP clients start from.
+      mcp({
+        resource: mcpResource(),
         loginPage: signInPage,
-        // The apps are the API's own (skipConsent): nobody is asked.
-        consentPage: signInPage,
-        scopes: OAUTH_SCOPES,
+        // The apps are the API's own (skipConsent): nobody is asked. Outside apps are.
+        consentPage,
+        scopes: [...OAUTH_SCOPES, ...AGENT_SCOPES],
         resources: [apiResource()],
-        // Every enabled client may ask for the API: they're all ours.
-        enforcePerClientResources: false,
+        // Each client asks only for what it's linked to: the apps for the API
+        // (registerOAuthClients), outside apps for the MCP endpoint (mcp() links
+        // them as they register), so an agent's token never works on the API.
+        enforcePerClientResources: true,
+        // Outside apps: who someone is (no email, #661) and the agents' scopes.
+        clientRegistrationDefaultScopes: AGENT_CLIENT_SCOPES,
+        // For apps without a metadata document (older MCP clients): Admin >
+        // Agents turns it off (the /oauth2/register hook above).
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
         // An app's server refreshes for every page its people open: two at
         // once mustn't sign them out.
         refreshTokenReuseInterval: 30,
-        // The apps' own callbacks may be http: (development, a server at home).
-        allowInsecureRedirectUri: isAppRedirectUri,
+        // The apps' own callbacks may be http: (development, a server at home),
+        // and so may an agent's on the person's own computer (Claude Code,
+        // Codex and other command-line apps listen on localhost, issue #751).
+        allowInsecureRedirectUri: (url) => isAppRedirectUri(url) || isLoopbackRedirectUri(url),
+      }),
+      // Apps identified by the address of their metadata document (MCP
+      // 2026-07-28): nothing to register, on any server. Read as an outside
+      // download, only from the hosts Admin > Agents allows.
+      cimd({
+        fetchClientMetadataResource: fetchClientMetadata,
+        metadataProfile: "mcp-2026-07-28",
+        isMetadataDocumentUrlAllowed: async (clientIdUrl) => clientHostAllowed(await getEffectiveAgentSettings(), clientIdUrl),
       }),
     ],
   });

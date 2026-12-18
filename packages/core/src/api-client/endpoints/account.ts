@@ -2,7 +2,7 @@ import type { CapoDisplayModeValue, ChordNotationValue, ChordDiagramsValue, AppM
 import type { CreatePushSubscriptionRequest, UpdateNotificationPreferencesRequest } from "../../requests/notifications.js";
 import type { VolunteerRequest, CreateAwayRequest, UpdateAwayRequest } from "../../requests/events.js";
 import type { AttachmentTypeValue } from "../../requests/files.js";
-import type { AddressSuggestion, AppLink, ArchiveOwnerRef, AuthPublicConfig, AwayDays, ContentArchive, DisplaySettings, LineupPlace, MyEventDate, MyEventDateDetail, MyNotificationPreferences, NotificationPage, OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, OpenPlace, PeopleOverview, PushDevice, ServerVersionInfo, SignupInvitationPreview, SongOfflineCopy, SongbookOfflineCopy, StorageUsage, TransferPreview, UserProfile } from "../index.js";
+import type { AddressSuggestion, AppLink, ArchiveOwnerRef, ConnectedApp, AuthPublicConfig, AwayDays, ContentArchive, DisplaySettings, LineupPlace, MyEventDate, MyEventDateDetail, MyNotificationPreferences, NotificationPage, OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, OpenPlace, PeopleOverview, PushDevice, ServerVersionInfo, SignupInvitationPreview, SongOfflineCopy, SongbookOfflineCopy, StorageUsage, TransferPreview, UserProfile } from "../index.js";
 import type { EndpointContext } from "./context.js";
 
 export function accountEndpoints({ request, baseUrl }: EndpointContext) {
@@ -43,6 +43,8 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
     getMyStorage: () => request<StorageUsage>("/users/me/storage"),
     /** The apps they can open (issue #552). */
     listMyApps: () => request<AppLink[]>("/users/me/apps"),
+    listConnectedApps: () => request<ConnectedApp[]>("/users/me/connected-apps"),
+    removeConnectedApp: (clientId: string) => request<void>(`/users/me/connected-apps/${encodeURIComponent(clientId)}`, { method: "DELETE" }),
     /** Archives of what you, a team or an organisation own (issue #351), and whether one's made weekly. */
     listArchives: (owner: ArchiveOwnerRef) => request<{ weekly: boolean; archives: ContentArchive[] }>(`/archives?${new URLSearchParams(owner as Record<string, string>)}`),
     getArchive: (archiveId: string) => request<ContentArchive>(`/archives/${encodeURIComponent(archiveId)}`),
