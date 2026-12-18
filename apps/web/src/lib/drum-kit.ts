@@ -1,10 +1,11 @@
 import type { GrooveDrum } from "@oneverse/core";
 
 /**
- * A small drum kit made on the device (issue #105), like the metronome's
- * clicks: nothing to download, so grooves play offline. Each drum is drawn
- * once per audio context into a buffer; a hit is that buffer at its
- * velocity's loudness.
+ * The grooves' drum kit (issue #105): a recorded kit (Virtuosity Drums, CC0,
+ * issue #738; `sounds/drums/README.md`) bundled with the app, so it's kept
+ * offline - three layers a drum (soft, a hit, an accent), two takes each,
+ * alternated - and, until it's decoded on a device, a small kit drawn there.
+ * A hit is its layer at its velocity's loudness.
  */
 
 interface Shape {
@@ -88,3 +89,50 @@ export function makeDrumBuffers(ctx: BaseAudioContext): Map<GrooveDrum, AudioBuf
 
 /** A hit's loudness from its MIDI velocity: a ghost note well under a hit. */
 export const drumGain = (velocity: number) => Math.pow(Math.min(127, Math.max(1, velocity)) / 127, 1.6);
+
+// --- the recorded kit (issue #738)
+
+const DRUM_FILES = import.meta.glob<string>("../sounds/drums/*.mp3", { eager: true, query: "?url", import: "default" });
+const DRUM_SAMPLES = Object.entries(DRUM_FILES).flatMap(([path, url]) => {
+  const match = /\/(\w+)-(\d)-(\d)\.mp3$/.exec(path);
+  return match ? [{ drum: match[1] as GrooveDrum, level: Number(match[2]), take: Number(match[3]), url }] : [];
+});
+
+/** Each audio context's decoded kit: a drum's layers, each a list of takes. */
+const recorded = new WeakMap<BaseAudioContext, Map<GrooveDrum, AudioBuffer[][]>>();
+const loading = new WeakSet<BaseAudioContext>();
+const nextTake = new Map<GrooveDrum, number>();
+
+/** Starts decoding the recorded kit for this audio context, once (again after a failure, offline before it was ever kept). */
+export function loadDrumSamples(ctx: BaseAudioContext): void {
+  if (loading.has(ctx) || DRUM_SAMPLES.length === 0) return;
+  loading.add(ctx);
+  void Promise.all(
+    DRUM_SAMPLES.map(async (sample) => {
+      const response = await fetch(sample.url);
+      return { ...sample, buffer: await ctx.decodeAudioData(await response.arrayBuffer()) };
+    }),
+  ).then(
+    (decoded) => {
+      const kit = new Map<GrooveDrum, AudioBuffer[][]>();
+      for (const one of decoded) {
+        const layers = kit.get(one.drum) ?? [];
+        (layers[one.level] ??= [])[one.take] = one.buffer;
+        kit.set(one.drum, layers);
+      }
+      recorded.set(ctx, kit);
+    },
+    () => loading.delete(ctx),
+  );
+}
+
+/** A hit's sound: the recorded kit's layer for its velocity (a ghost note soft, an accent hard), the next take each time; the drawn kit's until it's there. */
+export function drumBuffer(ctx: BaseAudioContext, drawn: Map<GrooveDrum, AudioBuffer>, drum: GrooveDrum, velocity: number): AudioBuffer {
+  loadDrumSamples(ctx);
+  const layers = recorded.get(ctx)?.get(drum);
+  if (!layers?.length) return drawn.get(drum)!;
+  const takes = layers[Math.min(layers.length - 1, velocity < 70 ? 0 : velocity < 105 ? 1 : 2)] ?? layers.at(-1)!;
+  const take = nextTake.get(drum) ?? 0;
+  nextTake.set(drum, take + 1);
+  return takes[take % takes.length]!;
+}

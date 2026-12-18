@@ -1,6 +1,6 @@
 import { grooveHits, secondsPerBeat, type GroovePatternRows, type GrooveStyle } from "@oneverse/core";
 import { useSyncExternalStore } from "react";
-import { drumGain, makeDrumBuffers } from "#/lib/drum-kit";
+import { drumBuffer, drumGain, makeDrumBuffers } from "#/lib/drum-kit";
 
 /**
  * A groove heard on its own, looping, while one is chosen (issue #105): the
@@ -37,7 +37,7 @@ export function toggleGroovePreview(id: string, style: GrooveStyle, rows: Groove
     while (barStart < audio.currentTime + 0.3) {
       for (const hit of hits) {
         const source = audio.createBufferSource();
-        source.buffer = kit!.get(hit.drum)!;
+        source.buffer = drumBuffer(audio, kit!, hit.drum, hit.velocity);
         const gain = audio.createGain();
         gain.gain.value = drumGain(hit.velocity);
         source.connect(gain).connect(audio.destination);

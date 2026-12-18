@@ -51,7 +51,7 @@ try {
     // At 120: beat 3 a second in, C (MIDI 36) on the next bar's 1.
     if (JSON.stringify(bass.slice(0, 3)) !== JSON.stringify([[0, 31], [1, 31], [2, 36]])) throw new Error(`bass: ${JSON.stringify(bass)}`);
     // The bass's samples (FreePats, bundled with the app) are fetched for it.
-    if (samples.size !== 12) throw new Error(`${samples.size} bass samples fetched`);
+    if (samples.size !== 10) throw new Error(`${samples.size} bass samples fetched`);
     await page.getByTestId("practice-metronome").click();
   });
 

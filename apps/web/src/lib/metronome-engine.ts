@@ -1,6 +1,6 @@
 import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound, type BackingNote, type BackingPart } from "@oneverse/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { drumGain, makeDrumBuffers } from "#/lib/drum-kit";
+import { drumBuffer, drumGain, loadDrumSamples, makeDrumBuffers } from "#/lib/drum-kit";
 import { bandOptions, loadBandSounds, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
 import { deviceNow, OutputClock } from "#/lib/output-clock";
 import { refusedWhileRecording } from "#/lib/recording-lock";
@@ -416,6 +416,8 @@ function loadGrooveOptions() {
 /** Plays (or stops playing) a song's grooves with the metronome started for it; from the next beat on. */
 export function setMetronomeGroove(next: MetronomeGroove | null) {
   groove = next;
+  // Its recorded kit decoded before the first hit, where the metronome's audio is already there.
+  if (next && own) loadDrumSamples(own.context);
   if (state.playing) rescheduleFromNow();
 }
 
@@ -480,7 +482,7 @@ function scheduleGroove(ctx: AudioContext, playing: MetronomeGroove, from: numbe
       const time = timeOf(position);
       if (time < ctx.currentTime) continue;
       const source = ctx.createBufferSource();
-      source.buffer = drums.get(hit.drum)!;
+      source.buffer = drumBuffer(ctx, drums, hit.drum, hit.velocity);
       const gain = ctx.createGain();
       gain.gain.value = drumGain(hit.velocity);
       source.connect(gain).connect(output);

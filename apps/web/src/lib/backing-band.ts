@@ -135,7 +135,7 @@ function pad(ctx: BaseAudioContext, output: AudioNode, note: BackingNote, start:
   };
 }
 
-/** The bass samples (FreePats' Finger Bass YR, CC0; `sounds/bass/README.md`): one per note, E1 to D#2, bundled with the app so they're kept offline. */
+/** The bass samples (FreePats' Finger Bass YR, CC0; `sounds/bass/README.md`): one per note from E1 to D#2 but two noisy ones, bundled with the app so they're kept offline. */
 const BASS_FILES = import.meta.glob<string>("../sounds/bass/*.mp3", { eager: true, query: "?url", import: "default" });
 const BASS_SAMPLES = Object.entries(BASS_FILES)
   .map(([path, url]) => ({ midi: Number(/finger-(\d+)\.mp3$/.exec(path)?.[1]), url }))
