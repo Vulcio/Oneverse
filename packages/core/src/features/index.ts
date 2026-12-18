@@ -13,6 +13,8 @@ export const FEATURES = {
   quizzes: { audience: "admins" },
   /** Exporting a set (issue #34): a PDF to print or send, and ChordPro files. */
   setExport: { audience: "admins" },
+  /** The Grid view (issue #238): a song's chords in bars in Practice and Live, and the Editor's Bars mode - for admins while the bars are reworked. */
+  gridView: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
 
 export type FeatureKey = keyof typeof FEATURES;

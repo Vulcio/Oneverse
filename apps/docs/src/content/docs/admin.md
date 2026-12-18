@@ -107,7 +107,7 @@ How the API protects itself. **Limit requests** caps how many requests it takes 
 
 ### Features
 
-Features that aren't ready for everyone yet: global admins have them all, and each one is for **Admins only** until you choose **Everyone** and **Save configuration**. Today that's **Oneverse Slides** (see [Oneverse Slides](/slides/)): admins only, nobody else sees its app or **Add a deck** in a set. **Export sets** puts **Export** on sets, to print them or make a PDF or ChordPro files (see [Sets](/sets/#printing-a-set-or-making-a-pdf)). Each feature shows where its setting comes from - saved here, the `FEATURES_FOR_EVERYONE` environment variable, or the default - and **Revert to environment variables** goes back to the server's configuration.
+Features that aren't ready for everyone yet: global admins have them all, and each one is for **Admins only** until you choose **Everyone** and **Save configuration**. Today that's **Oneverse Slides** (see [Oneverse Slides](/slides/)): admins only, nobody else sees its app or **Add a deck** in a set. **Export sets** puts **Export** on sets, to print them or make a PDF or ChordPro files (see [Sets](/sets/#printing-a-set-or-making-a-pdf)). **Grid view** offers the [chord grid](/metronome/#chord-grid) beside **Chart** in Practice and Live, and the Editor's **Bars** mode. Each feature shows where its setting comes from - saved here, the `FEATURES_FOR_EVERYONE` environment variable, or the default - and **Revert to environment variables** goes back to the server's configuration.
 
 ### Error reporting
 

@@ -2267,6 +2267,8 @@ const en = {
     featureQuizzesHint: "Quizzes in Oneverse Slides, and Quiz slides in decks.",
     featureSetExport: "Export sets",
     featureSetExportHint: "Export on a set's page: a PDF to print or send, and ChordPro files.",
+    featureGridView: "Grid view",
+    featureGridViewHint: "The Grid view of songs in Practice and Live, and the Editor's Bars mode.",
     collaborationTitle: "Collaboration",
     collaborationDescription: "Working on songs together, live.",
     collaborationEditing: "Editing songs",

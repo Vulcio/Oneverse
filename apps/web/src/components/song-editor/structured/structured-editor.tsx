@@ -25,6 +25,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { ChevronLeft, ChevronRight, FileUp, Minus, Plus, Redo2, StickyNote, SeparatorVertical, Trash2, Undo2 } from "lucide-react";
+import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChordGrid } from "#/components/chord-grid";
@@ -599,6 +600,9 @@ function Toolbar({
   onFactChange: (field: keyof SongFacts, value: string) => void;
   onReplaceChart?: () => void;
 }) {
+  const { session } = useRouteContext({ from: "/_protected" });
+  // The Bars mode goes with the Grid view (Admin > Features, `gridView`).
+  const modes = session.features?.includes("gridView") ? MODES : MODES.filter((option) => option !== "bars");
   const { t } = useTranslation();
   const can = useEditorState({
     editor,
@@ -625,7 +629,7 @@ function Toolbar({
       className="bleed-x sticky top-14 z-20 flex flex-nowrap items-center gap-x-3 gap-y-2 overflow-x-auto border-b md:flex-wrap md:overflow-visible bg-background/95 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:top-[calc(3.5rem+var(--song-header-h,0px))]"
     >
       <div role="radiogroup" aria-label={t("structuredEditor.mode")} className="inline-flex shrink-0 rounded-md bg-muted p-0.5">
-        {MODES.map((option) => (
+        {modes.map((option) => (
           <button
             key={option}
             type="button"

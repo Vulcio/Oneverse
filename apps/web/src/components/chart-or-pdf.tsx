@@ -1,5 +1,6 @@
 import type { Attachment, ChartPreferences, LiveViewValue } from "@oneverse/core";
 import { AudioLines, ChevronDown, Drum, FileText, LayoutGrid, MicVocal, Music, type LucideIcon } from "lucide-react";
+import { useRouteContext } from "@tanstack/react-router";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@oneverse/ui/components/card";
@@ -48,6 +49,8 @@ export interface ReadingView {
   shown: Attachment | null;
   /** The chord grid shown, rather than the chart (never with a PDF). */
   grid: boolean;
+  /** The Grid view is open to this player (Admin > Features, `gridView`): else it isn't offered, and a song kept in it shows its chart. */
+  gridOpen: boolean;
   /** The words laid out for singers (issue #416), rather than the chart (never with a PDF). */
   words: boolean;
   /** What a drummer needs (issue #107): the sections, the beat and the words, big (never with a PDF). */
@@ -81,6 +84,8 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
   const pdfs = pdfsOf(attachments ?? listed?.attachments ?? []);
   const offline = !attachments && !!listed?.offline;
 
+  const { session } = useRouteContext({ from: "/_protected" });
+  const gridOpen = !!session.features?.includes("gridView");
   const [choice, setChoice] = useState<ViewChoice | null>(store.initial ?? null);
   // Chosen here before the saved choice arrived: that one's older.
   const chosen = useRef(false);
@@ -102,12 +107,15 @@ export function useReadingView(songVersionId: string, attachments: Attachment[] 
     // Another song, or its saved choice changed (the page reloaded it).
   }, [songVersionId, initialKey]);
 
-  const view = choice?.view ?? defaultView;
+  const wanted = choice?.view ?? defaultView;
+  // Not open to them (yet): the chart, their choice kept for when it is.
+  const view = wanted === "GRID" && !gridOpen ? "CHART" : wanted;
   const shown = view === "PDF" ? (pdfs.find((file) => file.id === choice?.pdfId) ?? pdfs[0] ?? null) : null;
   return {
     pdfs,
     shown,
     grid: view === "GRID",
+    gridOpen,
     words: view === "WORDS",
     drums: view === "DRUMS",
     choose: (next, pdfId) => {
@@ -153,11 +161,11 @@ export function ViewSwitch({
   extra?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { pdfs, shown, grid, words, drums, choose } = reading;
+  const { pdfs, shown, grid, gridOpen, words, drums, choose } = reading;
   const onTracks = !!tracks?.shown;
   const views: { key: string; label: string; icon: LucideIcon; on: boolean; pick: () => void }[] = [
     { key: "chart", label: t("chartView.chart"), icon: Music, on: !shown && !grid && !words && !drums && !onTracks, pick: () => choose("CHART") },
-    { key: "grid", label: t("chartView.grid"), icon: LayoutGrid, on: grid && !onTracks, pick: () => choose("GRID") },
+    ...(gridOpen ? [{ key: "grid", label: t("chartView.grid"), icon: LayoutGrid, on: grid && !onTracks, pick: () => choose("GRID") }] : []),
     { key: "words", label: t("chartView.words"), icon: MicVocal, on: words && !onTracks, pick: () => choose("WORDS") },
     { key: "drums", label: t("chartView.drums"), icon: Drum, on: drums && !onTracks, pick: () => choose("DRUMS") },
     ...(pdfs.length > 0 ? [{ key: "pdf", label: t("chartView.pdf"), icon: FileText, on: !!shown && !onTracks, pick: () => choose("PDF", shown?.id ?? pdfs[0]!.id) }] : []),

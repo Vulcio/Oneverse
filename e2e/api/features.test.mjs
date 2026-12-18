@@ -31,6 +31,12 @@ r = await call(admin, "PUT", "/admin/features", { slides: "everyone" });
 check("opened to everyone", r.status === 204, JSON.stringify(r.body));
 check("…everyone has it at once", (await api(person, "GET", "/users/me")).features?.includes("slides") && (await call(person, "GET", "/decks")).status === 200);
 
+// The Grid view (issue #238): admins only while the bars are reworked.
+r = await call(admin, "PUT", "/admin/features", { gridView: "admins" });
+check("an admin keeps the Grid view for admins", r.status === 204, JSON.stringify(r.body));
+check("…someone else doesn't have it", !(await api(person, "GET", "/users/me")).features?.includes("gridView"));
+check("…an admin does", (await api(admin, "GET", "/users/me")).features?.includes("gridView"));
+
 r = await call(admin, "DELETE", "/admin/features");
 check("reverted to the environment", r.status === 204 && (await api(admin, "GET", "/admin/features")).features.every((feature) => feature.source !== "database"), String(r.status));
 

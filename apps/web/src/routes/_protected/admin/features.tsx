@@ -18,6 +18,7 @@ const NAMES: Record<FeatureKey, { name: string; hint: string }> = {
   slides: { name: "admin.featureSlides", hint: "admin.featureSlidesHint" },
   quizzes: { name: "admin.featureQuizzes", hint: "admin.featureQuizzesHint" },
   setExport: { name: "admin.featureSetExport", hint: "admin.featureSetExportHint" },
+  gridView: { name: "admin.featureGridView", hint: "admin.featureGridViewHint" },
 };
 
 /**

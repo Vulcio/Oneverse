@@ -7,7 +7,7 @@ import {
   type UserProfile,
 } from "@oneverse/core";
 import { TuningPicker } from "#/components/tuning-picker";
-import { useRouter } from "@tanstack/react-router";
+import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
@@ -54,6 +54,9 @@ export function StorageCard({ storage }: { storage: StorageUsage }) {
 export function ChartDisplayCard({ profile }: { profile: Pick<UserProfile, "chordNotation" | "capoDisplayMode" | "liveView" | "chordDiagrams" | "chordColors" | "leftHanded" | "guitarTuning" | "ukuleleTuning" | "pianoSmooth" | "pianoHands" | "pianoNoteNames"> }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { session } = useRouteContext({ from: "/_protected" });
+  // The Grid view, while it's not open to everyone (Admin > Features), only for those it's open to, or who chose it before.
+  const gridShown = !!session.features?.includes("gridView") || profile.liveView === "GRID";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -212,7 +215,7 @@ export function ChartDisplayCard({ profile }: { profile: Pick<UserProfile, "chor
             className="w-full max-w-xs"
           >
             <option value="CHART">{t("dashboard.liveViewChart")}</option>
-            <option value="GRID">{t("dashboard.liveViewGrid")}</option>
+            {gridShown ? <option value="GRID">{t("dashboard.liveViewGrid")}</option> : null}
             <option value="WORDS">{t("dashboard.liveViewWords")}</option>
             <option value="DRUMS">{t("dashboard.liveViewDrums")}</option>
             <option value="PDF">{t("dashboard.liveViewPdf")}</option>

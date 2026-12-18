@@ -59,7 +59,7 @@ The chart follows along too, in Practice and on a song's page in a set: while th
 
 ## Chord grid
 
-**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet.
+**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet. (Until an admin opens it to everyone in [Admin](/admin/#features), as **Grid view**, only global admins see it, and the Editor's **Bars** mode with it.)
 
 ![The chord grid in Practice, the click playing](../../assets/screenshots/en/chord-grid.jpg)
 

@@ -59,7 +59,7 @@ La partition suit aussi, en Session et sur la page d'un chant dans un déroulé 
 
 ## Grille en mesures
 
-**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz.
+**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz. (Tant qu'un administrateur ne l'a pas ouverte à tout le monde dans [Administration](/fr/admin/#fonctionnalités), sous **Vue Mesures**, seuls les administrateurs globaux la voient, avec le mode **Mesures** de l'éditeur.)
 
 ![Les mesures en Session, le clic lancé](../../../assets/screenshots/fr/chord-grid.jpg)
 

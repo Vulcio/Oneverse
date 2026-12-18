@@ -2269,6 +2269,8 @@ const fr: typeof en = {
     featureQuizzesHint: "Les quiz dans Oneverse Slides, et les diapositives Quiz dans les présentations.",
     featureSetExport: "Export des déroulés",
     featureSetExportHint: "Exporter depuis la page d'un déroulé : un PDF à imprimer ou envoyer, et des fichiers ChordPro.",
+    featureGridView: "Vue Mesures",
+    featureGridViewHint: "La vue Mesures des chants en Pratique et en Live, et le mode Mesures de l'éditeur.",
     collaborationTitle: "Collaboration",
     collaborationDescription: "Travailler à plusieurs sur les chants, en direct.",
     collaborationEditing: "Modifier les chants",
