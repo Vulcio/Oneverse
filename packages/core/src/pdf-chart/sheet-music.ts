@@ -335,7 +335,12 @@ function linesFrom(parts: Part[]): string[] {
         line = line.trimEnd() + bars;
         push();
       }
-    } else if (part.trailing.length) line = `${line.trimEnd()} ${part.trailing.map((chord) => `[${chord}]`).join("")} `;
+    } else if (part.trailing.length) {
+      const chords = part.trailing.map((chord) => `[${chord}]`).join("");
+      // Chords held after a line's last word end that line.
+      if (!line.trim() && lines.length) lines[lines.length - 1] += ` ${chords}`;
+      else line = `${line.trimEnd()} ${chords} `;
+    }
     if (!last?.joined && length() >= 45) push();
   }
   push();
