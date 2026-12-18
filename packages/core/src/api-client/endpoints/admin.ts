@@ -5,6 +5,7 @@ import type { z } from "zod";
 import type { BibleUpdateSchema } from "../../requests/scriptures.js";
 import type { SaveCollaborationSettingsRequest, SaveSecuritySettingsRequest, SaveStorageLimitsRequest } from "../../requests/accounts.js";
 import type { SaveErrorReportingSettingsRequest } from "../../requests/error-reports.js";
+import type { SaveAgentSettingsRequest } from "../../requests/agents.js";
 import type { SaveBackupConfigRequest } from "../../requests/backups.js";
 import type { CreateOrganizationRequest, DeclineOrganizationRequestRequest, SaveOrganizationSettingsRequest } from "../../requests/organizations.js";
 import type { CreateSignupInvitationRequest } from "../../requests/invitations.js";
@@ -15,7 +16,7 @@ import type { SaveFileSizeLimitsRequest } from "../../requests/files.js";
 import type { SendTestEmailSchema } from "../../requests/index.js";
 import type { RepeatsBackfillRequest } from "../../requests/songs.js";
 import type { SongProviderSourceInput, SongProviderSourceUpdate } from "../../requests/plugins.js";
-import type { AdminBible, AdminCommandResult, AdminCustomInstrument, AdminOrganization, AdminOrganizationRequests, AdminOrganizations, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, Announcement, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, CustomInstrument, ErrorReportingSummary, FileSizeLimits, JobsStatus, MetadataSettings, NotificationServerSettingsSummary, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SignupInvitationSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, StorageLimits, TransferLink, UpdateUserByAdminInput, YouVersionAnswer, YouVersionSettings } from "../index.js";
+import type { AdminBible, AdminCommandResult, AdminCustomInstrument, AdminOrganization, AdminOrganizationRequests, AdminOrganizations, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, Announcement, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, CustomInstrument, ErrorReportingSummary, FileSizeLimits, JobsStatus, MetadataSettings, NotificationServerSettingsSummary, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SignupInvitationSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, StorageLimits, TransferLink, UpdateUserByAdminInput, YouVersionAnswer, YouVersionSettings } from "../index.js";
 import { sonicServerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -148,6 +149,9 @@ export function adminEndpoints({ request }: EndpointContext) {
     adminGetErrorReporting: () => request<ErrorReportingSummary>("/admin/error-reporting"),
     adminSaveErrorReporting: (data: SaveErrorReportingSettingsRequest) => request<void>("/admin/error-reporting", { method: "PUT", body: JSON.stringify(data) }),
     adminClearErrorReporting: () => request<void>("/admin/error-reporting", { method: "DELETE" }),
+    adminGetAgents: () => request<AgentSettingsSummary>("/admin/agents"),
+    adminSaveAgents: (data: SaveAgentSettingsRequest) => request<void>("/admin/agents", { method: "PUT", body: JSON.stringify(data) }),
+    adminClearAgents: () => request<void>("/admin/agents", { method: "DELETE" }),
     adminTestErrorReporting: () => request<{ sent: boolean }>("/admin/error-reporting/test", { method: "POST" }),
     adminGetBackups: () => request<BackupSummary>("/admin/backups"),
     adminSaveBackupConfig: (data: SaveBackupConfigRequest) => request<void>("/admin/backups/config", { method: "PUT", body: JSON.stringify(data) }),

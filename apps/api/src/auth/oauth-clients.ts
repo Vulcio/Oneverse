@@ -116,3 +116,13 @@ export async function registerOAuthClients(): Promise<void> {
     data: { disabled: true },
   });
 }
+
+/**
+ * Whether an http: redirect address is on the person's own computer
+ * (issue #751): a command-line agent (Claude Code, Codex) listens there for
+ * the code, which never crosses the network. Any port, no user or password.
+ */
+export function isLoopbackRedirectUri(url: URL): boolean {
+  if (url.protocol !== "http:" || url.username || url.password) return false;
+  return url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+}

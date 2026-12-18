@@ -19,6 +19,8 @@ import { SaveCollaborationSettingsDto } from "./dto/collaboration-settings.dto.j
 import { SaveFeatureSettingsDto } from "./dto/feature-settings.dto.js";
 import { clearFeatureSettings, getFeatureSettingsSummary, saveFeatureSettings } from "../features/features.js";
 import { SaveErrorReportingSettingsDto } from "./dto/error-reporting-settings.dto.js";
+import { SaveAgentSettingsDto } from "./dto/agent-settings.dto.js";
+import { clearAgentSettings, getAgentSettingsSummary, saveAgentSettings } from "../agents/agent-settings.js";
 import { clearErrorReportingSettings, getErrorReportingSummary, saveErrorReportingSettings } from "../error-reporting/error-reporting-settings.js";
 import { reportError } from "../error-reporting/error-reporter.js";
 import { clearCollaborationSettings, getCollaborationSettingsSummary, saveCollaborationSettings } from "../sync/collaboration-settings.js";
@@ -146,6 +148,26 @@ export class AdminController {
   @HttpCode(HttpStatus.NO_CONTENT)
   clearSecuritySettings(): Promise<void> {
     return clearSecuritySettings();
+  }
+
+  // --- AI agents through the MCP endpoint (issue #751)
+
+  @Get("agents")
+  @ApiOkResponse({ description: "Whether AI agents may connect, the hosts their apps' metadata documents may come from, whether apps may register themselves, and where each comes from: the database, its env var, or the default." })
+  getAgentSettings(): ReturnType<typeof getAgentSettingsSummary> {
+    return getAgentSettingsSummary();
+  }
+
+  @Put("agents")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  saveAgentSettings(@Body() dto: SaveAgentSettingsDto): Promise<void> {
+    return saveAgentSettings(dto);
+  }
+
+  @Delete("agents")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  clearAgentSettings(): Promise<void> {
+    return clearAgentSettings();
   }
 
   // --- live collaboration (issue #27): typing in the same song together

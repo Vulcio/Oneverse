@@ -8,6 +8,7 @@ import { userForToken } from "../common/guards/jwt-auth.guard.js";
 import { sendWebResponse, toWebRequest } from "../common/web-fetch.js";
 import { serverVersion } from "../common/version.js";
 import { getEffectiveAgentSettings } from "../agents/agent-settings.js";
+import { ConnectedAppsService } from "../agents/connected-apps.service.js";
 import { McpTools, type AgentCaller } from "./mcp-tools.js";
 
 const INSTRUCTIONS = `Oneverse is where a church or band keeps its songs (Songverse), plans its events and who plays (Oneverse Plan) and makes its slides (Oneverse Slides). You act for one person, with exactly their rights. Words: a "song" is one version of a song with its chart; a "set" is the ordered list of songs and items for a service or a rehearsal; an "event date" is one date of a team's calendar, with a line-up of people in parts. Start with whoami to know their teams. Search before assuming a song isn't there. Every answer has a url the person can open.`;
@@ -31,6 +32,7 @@ export class McpService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tools: McpTools,
+    private readonly connectedApps: ConnectedAppsService,
   ) {
     this.handler = createMcpHandler(
       ({ authInfo }) => {
@@ -74,6 +76,8 @@ export class McpService implements OnModuleDestroy {
       if (error instanceof HttpException) return json(error.getStatus(), { error: "access_denied", error_description: error.message });
       throw error;
     }
+    // Removed from their Connected apps: its tokens stop working now, not when they expire.
+    if (!(await this.connectedApps.allowed(caller.user.id, caller.clientId))) return json(401, { error: "invalid_token", error_description: "This app was removed from the person's connected apps" });
     const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
     return this.handler.fetch(request, { authInfo: { token: "", clientId: caller.clientId, scopes, expiresAt: claims.exp, resource: new URL(mcpResource()), extra: { caller } } });
   }

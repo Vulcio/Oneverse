@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AgentsModule } from "../agents/agents.module.js";
 import { DecksModule } from "../decks/decks.module.js";
 import { ScripturesModule } from "../scriptures/scriptures.module.js";
 import { SetlistsModule } from "../setlists/setlists.module.js";
@@ -11,7 +12,7 @@ import { McpService } from "./mcp.service.js";
 
 /** The MCP endpoint for AI agents (issue #751), mounted at /mcp in main.ts. */
 @Module({
-  imports: [SongVersionsModule, SetlistsModule, SongbooksModule, TeamEventsModule, DecksModule, ScripturesModule, UsersModule],
+  imports: [AgentsModule, SongVersionsModule, SetlistsModule, SongbooksModule, TeamEventsModule, DecksModule, ScripturesModule, UsersModule],
   providers: [McpTools, McpService],
   exports: [McpService],
 })

@@ -11,7 +11,7 @@ import { authPrisma } from "./oauth-prisma.js";
 import { getEffectiveAuthSettings, type EffectiveAuthSettings } from "./auth-settings.js";
 import { oneverseUrl, planiverseUrl, songverseUrl, webOrigins } from "../common/utils/web-apps.js";
 import { passkeyRpId, sharedCookieDomain, signInOrigins } from "./auth-domains.js";
-import { AGENT_CLIENT_SCOPES, AGENT_SCOPES, OAUTH_SCOPES, apiResource, isAppRedirectUri, mcpResource } from "./oauth-clients.js";
+import { AGENT_CLIENT_SCOPES, AGENT_SCOPES, OAUTH_SCOPES, apiResource, isAppRedirectUri, isLoopbackRedirectUri, mcpResource } from "./oauth-clients.js";
 import { clientHostAllowed, getEffectiveAgentSettings } from "../agents/agent-settings.js";
 import { fetchClientMetadata } from "../agents/client-metadata-fetch.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
@@ -326,8 +326,10 @@ function buildAuth(settings: EffectiveAuthSettings) {
         // An app's server refreshes for every page its people open: two at
         // once mustn't sign them out.
         refreshTokenReuseInterval: 30,
-        // The apps' own callbacks may be http: (development, a server at home).
-        allowInsecureRedirectUri: isAppRedirectUri,
+        // The apps' own callbacks may be http: (development, a server at home),
+        // and so may an agent's on the person's own computer (Claude Code,
+        // Codex and other command-line apps listen on localhost, issue #751).
+        allowInsecureRedirectUri: (url) => isAppRedirectUri(url) || isLoopbackRedirectUri(url),
       }),
       // Apps identified by the address of their metadata document (MCP
       // 2026-07-28): nothing to register, on any server. Read as an outside

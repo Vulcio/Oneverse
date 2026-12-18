@@ -1683,6 +1683,25 @@ export interface SecuritySettingsSummary {
     signupOrganizationRequests: SecuritySetting<boolean>;
   };
 }
+/** Admin > Agents (issue #751): AI agents through the MCP endpoint. */
+export interface AgentSettingsSummary {
+  source: "database" | "env" | "none";
+  settings: { enabled: SecuritySetting<boolean>; allowedClientHosts: SecuritySetting<string[]>; dynamicRegistration: SecuritySetting<boolean> };
+}
+
+/** An outside app - an AI agent - someone let act for them (issue #751), on the account page. */
+export interface ConnectedApp {
+  clientId: string;
+  name: string;
+  /** Where it comes from: its metadata document's host (claude.ai), else its own address's. */
+  host: string | null;
+  /** Its host is proven (a metadata document at that address), not only said by the app. */
+  verified: boolean;
+  scopes: string[];
+  connectedAt: string;
+  lastUsedAt: string | null;
+}
+
 export interface SecuritySetting<T> {
   value: T;
   source: "database" | "env" | "default";
