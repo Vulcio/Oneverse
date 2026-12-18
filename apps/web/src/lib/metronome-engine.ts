@@ -564,11 +564,12 @@ function scheduleBand(ctx: AudioContext, playing: MetronomeBand, from: number, t
   const output = bandGain(ctx);
   bandVoices = bandVoices.filter((one) => one.end > ctx.currentTime - 0.1);
   const sounding = new Set(bandVoices.map((one) => one.index));
+  const { parts } = bandOptions();
   for (let index = 0; index < playing.notes.length; index++) {
     const note = playing.notes[index]!;
     const position = note.start + shift;
     if (position >= to - 1e-9) break;
-    if (position + note.length <= from + 1e-9 || sounding.has(index)) continue;
+    if (position + note.length <= from + 1e-9 || sounding.has(index) || !parts[note.part]) continue;
     const begin = Math.max(position, from);
     const end = timeOf(position + note.length);
     if (end <= ctx.currentTime) continue;

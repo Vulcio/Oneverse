@@ -1,4 +1,4 @@
-import { NOTE_COLORS, NOTE_PRESETS, notePresetOf, type NoteColor, type NoteLook, type NotePlacement, type NotePreset, type NoteSize, type NoteStyle, type DiagramPositionValue, SECOND_ROW_GAPS, SECOND_ROW_SIZES, type ChordRow, type SecondChordRow, CONTROLS_POSITIONS, DISPLAY_TEXT_SIZES, LIVE_CONTROLS, type ControlsPositionValue, type AppModeValue, type ChordDiagramsValue, type DiagramPlayer, type DisplayColumnsValue, type EffectiveDisplaySettings, METRONOME_BRIGHTNESSES, METRONOME_DISPLAYS, METRONOME_LIGHT_UP, CHART_LOOKS, CHART_SECTION_COLORS, CHART_CURRENT, CHART_CHORUS_AGAIN } from "@oneverse/core";
+import { NOTE_COLORS, NOTE_PRESETS, notePresetOf, type NoteColor, type NoteLook, type NotePlacement, type NotePreset, type NoteSize, type NoteStyle, type DiagramPositionValue, SECOND_ROW_GAPS, SECOND_ROW_SIZES, type ChordRow, type SecondChordRow, CONTROLS_POSITIONS, DISPLAY_TEXT_SIZES, LIVE_CONTROLS, type ControlsPositionValue, type AppModeValue, type ChordDiagramsValue, type DiagramPlayer, type DisplayColumnsValue, type EffectiveDisplaySettings, METRONOME_BRIGHTNESSES, METRONOME_DISPLAYS, METRONOME_LIGHT_UP, CHART_LOOKS, CHART_SECTION_COLORS, CHART_CURRENT, CHART_CHORUS_AGAIN, BACKING_PARTS } from "@oneverse/core";
 import {
   ArrowDown,
   Superscript,
@@ -738,6 +738,17 @@ function BandRows() {
           ]}
         />
       </Row>
+      {band.play ? (
+        <Row label={t("band.parts")}>
+          <ButtonGroup className="w-full">
+            {BACKING_PARTS.map((part) => (
+              <Choice key={part} pressed={band.parts[part]} onClick={() => changeBandOptions({ parts: { ...band.parts, [part]: !band.parts[part] } })} label={t(`band.part_${part}`)} testId={`band-part-${part}`}>
+                {t(`band.part_${part}`)}
+              </Choice>
+            ))}
+          </ButtonGroup>
+        </Row>
+      ) : null}
       {band.play ? (
         <Row label={t("band.volume")}>
           <span className="flex min-w-0 items-center gap-2">

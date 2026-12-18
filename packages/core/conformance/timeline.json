@@ -2664,7 +2664,7 @@
       ]
     },
     "arrangeBacking": {
-      "about": "The backing band's notes (issue #738): the pad holds each chord to the next change or the section's end, voiced close between G3 and D5 and moved to the nearest notes; the bass plays the chord's bass note (the slash's, else the root) in the octave above E1 on each change, and with the kick where the bar has a groove (held in a ballad or a Light section), on 1 and the middle of the bar without one. Silent before the first chord and on N.C.",
+      "about": "The backing band's notes (issue #738): the pad holds each chord to the next change or the section's end, voiced close between G3 and D5 and moved to the nearest notes; the bass plays the chord's bass note (the slash's, else the root) in the octave above E1 on each change, and with the kick where the bar has a groove (held in a ballad or a Light section), on 1 and the middle of the bar without one; the keys (issue #739) play the chord between C4 and G5, moved to the nearest notes, with its bass note between G2 and F#3 on a change - once a bar in a Light or Half-time section, on 1 and the middle in a Simple one or without a groove, every beat in a Full one. A pushed chord is held through the beat it anticipates. Silent before the first chord and on N.C.",
       "params": [
         "bars",
         "grooves"
@@ -2730,11 +2730,67 @@
               "bar": 0
             },
             {
+              "part": "keys",
+              "start": 0,
+              "length": 3.95,
+              "midi": 48,
+              "velocity": 76,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 1.95,
+              "midi": 64,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 1.95,
+              "midi": 67,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 1.95,
+              "midi": 72,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
               "part": "bass",
               "start": 0,
               "length": 1.9,
               "midi": 36,
               "velocity": 100,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 1.95,
+              "midi": 64,
+              "velocity": 70,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 1.95,
+              "midi": 67,
+              "velocity": 70,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 1.95,
+              "midi": 72,
+              "velocity": 70,
               "bar": 0
             },
             {
@@ -2770,6 +2826,38 @@
               "bar": 1
             },
             {
+              "part": "keys",
+              "start": 4,
+              "length": 1.95,
+              "midi": 53,
+              "velocity": 76,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 4,
+              "length": 1.95,
+              "midi": 65,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 4,
+              "length": 1.95,
+              "midi": 69,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 4,
+              "length": 1.95,
+              "midi": 72,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
               "part": "bass",
               "start": 4,
               "length": 1.9,
@@ -2799,6 +2887,38 @@
               "length": 2,
               "midi": 67,
               "velocity": 68,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 1.95,
+              "midi": 47,
+              "velocity": 76,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 1.95,
+              "midi": 67,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 1.95,
+              "midi": 71,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 1.95,
+              "midi": 74,
+              "velocity": 86,
               "bar": 1
             },
             {
@@ -2879,14 +2999,6 @@
               "part": "pad",
               "start": 0,
               "length": 3.5,
-              "midi": 57,
-              "velocity": 80,
-              "bar": 0
-            },
-            {
-              "part": "pad",
-              "start": 0,
-              "length": 3.5,
               "midi": 60,
               "velocity": 80,
               "bar": 0
@@ -2908,6 +3020,54 @@
               "bar": 0
             },
             {
+              "part": "pad",
+              "start": 0,
+              "length": 3.5,
+              "midi": 69,
+              "velocity": 80,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 3.45,
+              "midi": 45,
+              "velocity": 76,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 0.95,
+              "midi": 67,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
               "part": "bass",
               "start": 0,
               "length": 1.4,
@@ -2916,11 +3076,75 @@
               "bar": 0
             },
             {
+              "part": "keys",
+              "start": 1,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 1,
+              "length": 0.95,
+              "midi": 67,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 1,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 1,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
               "part": "bass",
               "start": 1.5,
               "length": 0.4,
               "midi": 33,
               "velocity": 92,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 0.95,
+              "midi": 67,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 2,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 78,
               "bar": 0
             },
             {
@@ -2940,11 +3164,35 @@
               "bar": 0
             },
             {
-              "part": "pad",
-              "start": 3.5,
-              "length": 4.5,
-              "midi": 57,
-              "velocity": 80,
+              "part": "keys",
+              "start": 3,
+              "length": 0.45,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 0.45,
+              "midi": 67,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 0.45,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 0.45,
+              "midi": 72,
+              "velocity": 78,
               "bar": 0
             },
             {
@@ -2972,6 +3220,54 @@
               "bar": 0
             },
             {
+              "part": "pad",
+              "start": 3.5,
+              "length": 4.5,
+              "midi": 69,
+              "velocity": 80,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3.5,
+              "length": 4.45,
+              "midi": 53,
+              "velocity": 76,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3.5,
+              "length": 1.45,
+              "midi": 64,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3.5,
+              "length": 1.45,
+              "midi": 65,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3.5,
+              "length": 1.45,
+              "midi": 69,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3.5,
+              "length": 1.45,
+              "midi": 72,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
               "part": "bass",
               "start": 3.5,
               "length": 1.9,
@@ -2980,11 +3276,75 @@
               "bar": 0
             },
             {
+              "part": "keys",
+              "start": 5,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 5,
+              "length": 0.95,
+              "midi": 65,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 5,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 5,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
               "part": "bass",
               "start": 5.5,
               "length": 0.4,
               "midi": 29,
               "velocity": 92,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 0.95,
+              "midi": 65,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 78,
               "bar": 1
             },
             {
@@ -3001,6 +3361,38 @@
               "length": 1.4,
               "midi": 29,
               "velocity": 92,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 7,
+              "length": 0.95,
+              "midi": 64,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 7,
+              "length": 0.95,
+              "midi": 65,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 7,
+              "length": 0.95,
+              "midi": 69,
+              "velocity": 78,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 7,
+              "length": 0.95,
+              "midi": 72,
+              "velocity": 78,
               "bar": 1
             }
           ]
@@ -3040,14 +3432,6 @@
               "part": "pad",
               "start": 0,
               "length": 6,
-              "midi": 57,
-              "velocity": 68,
-              "bar": 0
-            },
-            {
-              "part": "pad",
-              "start": 0,
-              "length": 6,
               "midi": 62,
               "velocity": 68,
               "bar": 0
@@ -3061,11 +3445,75 @@
               "bar": 0
             },
             {
+              "part": "pad",
+              "start": 0,
+              "length": 6,
+              "midi": 69,
+              "velocity": 68,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 5.95,
+              "midi": 50,
+              "velocity": 76,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 2.95,
+              "midi": 66,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 2.95,
+              "midi": 69,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 0,
+              "length": 2.95,
+              "midi": 74,
+              "velocity": 86,
+              "bar": 0
+            },
+            {
               "part": "bass",
               "start": 0,
               "length": 2.9,
               "midi": 38,
               "velocity": 100,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 2.95,
+              "midi": 66,
+              "velocity": 70,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 2.95,
+              "midi": 69,
+              "velocity": 70,
+              "bar": 0
+            },
+            {
+              "part": "keys",
+              "start": 3,
+              "length": 2.95,
+              "midi": 74,
+              "velocity": 70,
               "bar": 0
             },
             {
@@ -3080,14 +3528,6 @@
               "part": "pad",
               "start": 6,
               "length": 3,
-              "midi": 57,
-              "velocity": 68,
-              "bar": 1
-            },
-            {
-              "part": "pad",
-              "start": 6,
-              "length": 3,
               "midi": 62,
               "velocity": 68,
               "bar": 1
@@ -3098,6 +3538,46 @@
               "length": 3,
               "midi": 66,
               "velocity": 68,
+              "bar": 1
+            },
+            {
+              "part": "pad",
+              "start": 6,
+              "length": 3,
+              "midi": 69,
+              "velocity": 68,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 2.95,
+              "midi": 50,
+              "velocity": 76,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 2.95,
+              "midi": 66,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 2.95,
+              "midi": 69,
+              "velocity": 86,
+              "bar": 1
+            },
+            {
+              "part": "keys",
+              "start": 6,
+              "length": 2.95,
+              "midi": 74,
+              "velocity": 86,
               "bar": 1
             },
             {

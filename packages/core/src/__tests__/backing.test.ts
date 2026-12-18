@@ -10,7 +10,7 @@ const bar = (index: number, chords: [number, string][], { passIndex = 0, beats =
   chords: chords.map(([beat, sounding]) => ({ beat, sounding })),
 });
 
-const parts = (notes: ReturnType<typeof arrangeBacking>, part: "pad" | "bass") => notes.filter((note) => note.part === part);
+const parts = (notes: ReturnType<typeof arrangeBacking>, part: "pad" | "keys" | "bass") => notes.filter((note) => note.part === part);
 
 describe("backing band (issue #738)", () => {
   it("plays the bass note: the root, or the note after the slash, in the octave above E1", () => {
@@ -88,6 +88,23 @@ describe("backing band (issue #738)", () => {
       [3.5, 29],
       [6, 29],
     ]);
+  });
+
+  it("plays the keys: the chord above middle C, its bass note under it on a change, by the groove's variation", () => {
+    const bars = [bar(0, [[1, "C"]]), bar(1, [[1, "G/B"]])];
+    const keys = (variant?: "light" | "simple" | "full") => {
+      const groove = variant ? grooveBar({ styleId: "pop-rock", variant }, { index: 0, barInPass: 0, barsInPass: 2, beats: 4 }, null) : null;
+      return parts(arrangeBacking(bars, [groove, groove]), "keys");
+    };
+    const plain = keys();
+    // Without a groove: 1 and 3; on a change, the bass note too (C3 under C, B2 under G/B).
+    expect([...new Set(plain.map((note) => note.start))]).toEqual([0, 2, 4, 6]);
+    expect(plain.filter((note) => note.start === 0).map((note) => note.midi)).toEqual([48, 64, 67, 72]);
+    expect(plain.find((note) => note.start === 4 && note.midi < 60)?.midi).toBe(47);
+    expect(plain.find((note) => note.midi === 48)?.length).toBeCloseTo(3.95);
+    expect(plain.filter((note) => note.start === 2).every((note) => note.midi >= 60)).toBe(true);
+    expect([...new Set(keys("light").map((note) => note.start))]).toEqual([0, 4]);
+    expect([...new Set(keys("full").map((note) => note.start))]).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("plays 6/8 bars on 1 and 4 without a groove", () => {

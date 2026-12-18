@@ -1955,7 +1955,7 @@ export const CONFORMANCE: ConformanceArea[] = [
       },
       arrangeBacking: {
         about:
-          "The backing band's notes (issue #738): the pad holds each chord to the next change or the section's end, voiced close between G3 and D5 and moved to the nearest notes; the bass plays the chord's bass note (the slash's, else the root) in the octave above E1 on each change, and with the kick where the bar has a groove (held in a ballad or a Light section), on 1 and the middle of the bar without one. Silent before the first chord and on N.C.",
+          "The backing band's notes (issue #738): the pad holds each chord to the next change or the section's end, voiced close between G3 and D5 and moved to the nearest notes; the bass plays the chord's bass note (the slash's, else the root) in the octave above E1 on each change, and with the kick where the bar has a groove (held in a ballad or a Light section), on 1 and the middle of the bar without one; the keys (issue #739) play the chord between C4 and G5, moved to the nearest notes, with its bass note between G2 and F#3 on a change - once a bar in a Light or Half-time section, on 1 and the middle in a Simple one or without a groove, every beat in a Full one. A pushed chord is held through the beat it anticipates. Silent before the first chord and on N.C.",
         params: ["bars", "grooves"],
         run: (bars: unknown, grooves: { groove: unknown; bar: unknown; timeSignature: unknown }[] = []) =>
           arrangeBacking(

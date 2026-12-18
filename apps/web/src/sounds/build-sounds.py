@@ -2,12 +2,15 @@
 
   bass/   FreePats "Finger Bass YR" (CC0): FingerBassYR-SFZ+FLAC-20190930.7z from
           github.com/freepats/electric-bass-YR/releases, unpacked.
+  piano/  Accurate-Salamander Grand Piano V6.3 by C. Yamauchi, from Alexander Holm's Salamander
+          Grand Piano (both CC BY 3.0), as github.com/jlearman/zynthian-salamander-grand keeps it
+          (48khz16bit/), checked out.
   drums/  Virtuosity Drums by Versilian Studios and Karoryfer Samples (CC0):
           github.com/sfzinstruments/virtuosity_drums, checked out.
 
 Needs ffmpeg and numpy. Run from anywhere:
-  python3 build-sounds.py --bass <unpacked FingerBassYR folder> --drums <virtuosity_drums checkout>
-Each part is built only when its folder is given. See bass/README.md and drums/README.md.
+  python3 build-sounds.py --bass <unpacked FingerBassYR folder> --piano <zynthian-salamander-grand checkout> --drums <virtuosity_drums checkout>
+Each part is built only when its folder is given. See bass/, piano/ and drums/README.md.
 """
 
 import argparse
@@ -54,6 +57,23 @@ def bass(folder):
             continue
         gain = target - body[name]
         ffmpeg("-i", os.path.join(finger, f"{name}.flac"), "-af", f"volume={gain:.2f}dB,atrim=0:2.6,afade=t=out:st=2.1:d=0.5", "-ac", "1", "-ar", str(RATE), "-b:a", "96k", os.path.join(out, f"finger-{28 + index}.mp3"))
+
+
+# ---------- piano: every third note from A2 (45) to C6 (84), at three of its sixteen velocity layers
+
+PIANO_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+# Soft, a hit, an accent: the layers keep the recording's own loudness (the project calibrated it).
+PIANO_LAYERS = ["05", "09", "13"]
+
+
+def piano(folder):
+    out = os.path.join(HERE, "piano")
+    os.makedirs(out, exist_ok=True)
+    for midi in range(45, 85, 3):
+        name = f"{midi:03d}_{PIANO_NAMES[midi % 12]}{midi // 12 - 1}"
+        for level, layer in enumerate(PIANO_LAYERS):
+            source = os.path.join(folder, "48khz16bit", f"{name}v{layer}.flac")
+            ffmpeg("-i", source, "-af", "silenceremove=start_periods=1:start_threshold=-55dB,atrim=0:4,afade=t=out:st=3:d=1", "-ac", "2", "-ar", str(RATE), "-b:a", "96k", os.path.join(out, f"piano-{midi}-{level}.mp3"))
 
 
 # ---------- drums: <drum>-<level>-<take>.mp3, level 0 soft (ghost notes), 1 a hit, 2 an accent; two takes each
@@ -112,9 +132,12 @@ def drums(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--bass")
+    parser.add_argument("--piano")
     parser.add_argument("--drums")
     args = parser.parse_args()
     if args.bass:
         bass(args.bass)
+    if args.piano:
+        piano(args.piano)
     if args.drums:
         drums(args.drums)
