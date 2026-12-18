@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EmailCard, PasskeysCard, PasswordCard } from "@oneverse/app/components/account-cards";
+import { ConnectedAppsCard } from "@oneverse/app/components/connected-apps-card";
 import { AwaitingApprovalCard } from "@oneverse/app/components/awaiting-approval";
 import { SettingsPage, settingsSection } from "@oneverse/app/components/settings-page";
 import { NotificationSettingsCard } from "@oneverse/planning/components/notification-settings-card";
@@ -8,7 +9,8 @@ import { apiClient } from "#/lib/api-client";
 
 /**
  * One's settings at Oneverse (issues #303, #540): the account - with its
- * email, password and passkeys, Oneverse's - and notifications; each app's
+ * email, password, passkeys and connected AI apps (issue #751),
+ * Oneverse's - and notifications; each app's
  * own open in that app. Waiting for an organisation's approval (issue
  * #533), where it stands comes first.
  */
@@ -33,6 +35,7 @@ function SettingsRoute() {
           <EmailCard email={profile.email} />
           <PasswordCard />
           <PasskeysCard />
+          {waiting ? null : <ConnectedAppsCard api={apiClient} />}
         </>
       }
       notifications={<NotificationSettingsCard />}

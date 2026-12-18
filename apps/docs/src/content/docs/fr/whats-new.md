@@ -7,6 +7,10 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ## Prochaine version (0.10)
 
+### Applications d'IA
+
+- Connectez Claude, ChatGPT, Codex ou une autre application d'IA à votre Oneverse : elle peut trouver vos chants et lire leurs grilles, parcourir vos déroulés, vos recueils et vos présentations, et lire votre calendrier, en votre nom et avec vos droits. Elle ne fait que lire pour l'instant. Autorisez-la une fois sur Oneverse, retirez-la quand vous voulez dans **Applications connectées** (voir [Applications d'IA](/fr/ai-apps/)).
+
 ### Se repérer
 
 - La colonne garde ses noms en regroupant : **Bibliothèque** (les Recueils dans son panneau), **Déroulés**, **Mon calendrier**, **Communauté** (Équipes, Organisations, Personnes), **Outils** (Métronome, Accordeur, Bible), **Écrans** (l'Opérateur) et **Administration** (la Relecture). Épinglez ce dont vous vous servez le plus à côté de son groupe, depuis son panneau ; avec une souris, s'arrêter sur un élément de la colonne montre son panneau. Les listes de chants s'appellent maintenant des **déroulés**. L'**Aide** est dans le menu de votre compte (voir [Se repérer](/fr/getting-started/#se-repérer)).

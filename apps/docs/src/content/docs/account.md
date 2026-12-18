@@ -26,7 +26,7 @@ On the sign-in page, the eye in a password field shows what you typed.
 
 ## Sign-in
 
-Your email, password and passkeys belong to your **Oneverse** account, the one you sign in to every app with. They're changed at Oneverse, under **Settings** > **Account**; elsewhere, the **Sign-in** card's **Change at Oneverse** opens it.
+Your email, password, passkeys and connected apps belong to your **Oneverse** account, the one you sign in to every app with. They're changed at Oneverse, under **Settings** > **Account**; elsewhere, the **Sign-in** card's **Change at Oneverse** opens it.
 
 ### Email
 
@@ -44,6 +44,10 @@ A passkey lets you sign in without a password, with your device's fingerprint, f
 2. Choose **Add a passkey** and follow your device's prompt.
 
 Add one on each device you use. You can remove a passkey at any time.
+
+### Connected apps
+
+The AI apps (Claude, ChatGPT, Codex…) you let use your Oneverse, with the address to connect another (see [AI apps](/ai-apps/)). **Remove**, then **Remove access**, stops one at once.
 
 ## Summaries
 

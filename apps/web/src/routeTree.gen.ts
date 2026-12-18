@@ -37,6 +37,7 @@ import { Route as RegistrationTokenRouteImport } from './routes/registration.$to
 import { Route as SetInviteTokenRouteImport } from './routes/set-invite.$token'
 import { Route as TransferTokenRouteImport } from './routes/transfer.$token'
 import { Route as ProtectedAdminIndexRouteImport } from './routes/_protected/admin/index'
+import { Route as ProtectedAdminAgentsRouteImport } from './routes/_protected/admin/agents'
 import { Route as ProtectedAdminAnnouncementsRouteImport } from './routes/_protected/admin/announcements'
 import { Route as ProtectedAdminAuthRouteImport } from './routes/_protected/admin/auth'
 import { Route as ProtectedAdminBackupsRouteImport } from './routes/_protected/admin/backups'
@@ -234,6 +235,11 @@ const TransferTokenRoute = TransferTokenRouteImport.update({
 const ProtectedAdminIndexRoute = ProtectedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ProtectedAdminRoute,
+} as any)
+const ProtectedAdminAgentsRoute = ProtectedAdminAgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => ProtectedAdminRoute,
 } as any)
 const ProtectedAdminAnnouncementsRoute =
@@ -587,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
+  '/admin/agents': typeof ProtectedAdminAgentsRoute
   '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
   '/admin/auth': typeof ProtectedAdminAuthRoute
   '/admin/backups': typeof ProtectedAdminBackupsRoute
@@ -673,6 +680,7 @@ export interface FileRoutesByTo {
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
+  '/admin/agents': typeof ProtectedAdminAgentsRoute
   '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
   '/admin/auth': typeof ProtectedAdminAuthRoute
   '/admin/backups': typeof ProtectedAdminBackupsRoute
@@ -763,6 +771,7 @@ export interface FileRoutesById {
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
+  '/_protected/admin/agents': typeof ProtectedAdminAgentsRoute
   '/_protected/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
   '/_protected/admin/auth': typeof ProtectedAdminAuthRoute
   '/_protected/admin/backups': typeof ProtectedAdminBackupsRoute
@@ -853,6 +862,7 @@ export interface FileRouteTypes {
     | '/registration/$token'
     | '/set-invite/$token'
     | '/transfer/$token'
+    | '/admin/agents'
     | '/admin/announcements'
     | '/admin/auth'
     | '/admin/backups'
@@ -939,6 +949,7 @@ export interface FileRouteTypes {
     | '/registration/$token'
     | '/set-invite/$token'
     | '/transfer/$token'
+    | '/admin/agents'
     | '/admin/announcements'
     | '/admin/auth'
     | '/admin/backups'
@@ -1028,6 +1039,7 @@ export interface FileRouteTypes {
     | '/registration/$token'
     | '/set-invite/$token'
     | '/transfer/$token'
+    | '/_protected/admin/agents'
     | '/_protected/admin/announcements'
     | '/_protected/admin/auth'
     | '/_protected/admin/backups'
@@ -1302,6 +1314,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof ProtectedAdminIndexRouteImport
+      parentRoute: typeof ProtectedAdminRoute
+    }
+    '/_protected/admin/agents': {
+      id: '/_protected/admin/agents'
+      path: '/agents'
+      fullPath: '/admin/agents'
+      preLoaderRoute: typeof ProtectedAdminAgentsRouteImport
       parentRoute: typeof ProtectedAdminRoute
     }
     '/_protected/admin/announcements': {
@@ -1721,6 +1740,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ProtectedAdminRouteChildren {
+  ProtectedAdminAgentsRoute: typeof ProtectedAdminAgentsRoute
   ProtectedAdminAnnouncementsRoute: typeof ProtectedAdminAnnouncementsRoute
   ProtectedAdminAuthRoute: typeof ProtectedAdminAuthRoute
   ProtectedAdminBackupsRoute: typeof ProtectedAdminBackupsRoute
@@ -1746,6 +1766,7 @@ interface ProtectedAdminRouteChildren {
 }
 
 const ProtectedAdminRouteChildren: ProtectedAdminRouteChildren = {
+  ProtectedAdminAgentsRoute: ProtectedAdminAgentsRoute,
   ProtectedAdminAnnouncementsRoute: ProtectedAdminAnnouncementsRoute,
   ProtectedAdminAuthRoute: ProtectedAdminAuthRoute,
   ProtectedAdminBackupsRoute: ProtectedAdminBackupsRoute,
