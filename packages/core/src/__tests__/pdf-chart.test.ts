@@ -5,6 +5,7 @@ import { readOcrPage, type OcrBox, type OcrLine, type OcrWord } from "../pdf-cha
 import { readPdfChart } from "../pdf-chart/read.js";
 import { drawnLines, shownText, type PdfRule } from "../pdf-chart/unseen.js";
 import { isSheetMusic, sheetChord } from "../pdf-chart/sheet-music.js";
+import { playBars, type FormBar } from "../pdf-chart/sheet-form.js";
 
 // Helvetica widths for the characters these tests use (thousandths of an em).
 const W: Record<string, number> = { " ": 278, A: 667, a: 556, m: 833, z: 500, i: 222, n: 556, g: 556, r: 333, c: 500, e: 556, h: 556, o: 556, w: 722, s: 500, t: 278, u: 556, d: 556, G: 778, D: 722, C: 722, V: 667, "1": 556, Ô: 778, l: 222, v: 500, y: 500 };
@@ -437,7 +438,65 @@ describe("sheet music (issue #743)", () => {
     expect(verse!.rhythm?.bars.map((bar) => bar.lyricAnchor && verse!.lines.find((line) => line.id === bar.lyricAnchor!.lineId)!.text.slice(bar.lyricAnchor.at, bar.lyricAnchor.at + 4))).toEqual(["Cour", "né, ", "rayo", "té,", "Glor"]);
   });
 
+  it("plays its repeats as written (the last staff twice, then the song ends: verse 2 isn't sung, nothing comes back after something else, so no chorus), its time signature from the music font (issue #747)", () => {
+    const staffLines = (bottom: number, ...bars: number[]): PdfRule[] => [
+      ...[0, 1, 2, 3, 4].map((line) => ({ page: 1, x0: 30, y0: bottom - line * 5, x1: 400, y1: bottom - line * 5 })),
+      ...[...bars, 400].map((x) => ({ page: 1, x0: x, y0: bottom - 20, x1: x, y1: bottom })),
+    ];
+    /** A thick bar line: a filled box, a little shorter than the staff. */
+    const thick = (bottom: number, x: number): PdfRule => ({ page: 1, x0: x, y0: bottom - 19.6, x1: x + 3, y1: bottom - 0.4 });
+    const rules = [
+      ...staffLines(125, 165, 205),
+      ...staffLines(220, 135),
+      // The last staff is repeated: thick, thin and dots at its start; dots, thin and thick at its end.
+      ...staffLines(316, 150),
+      thick(316, 31),
+      { page: 1, x0: 36, y0: 296, x1: 36, y1: 316 },
+      { page: 1, x0: 395, y0: 296, x1: 395, y1: 316 },
+      thick(316, 397),
+    ];
+    const music = [piece("\uF0014", 31, 125, 46), piece("4", 31, 115, 46), piece("\uF002", 38, 311, 46), piece("\uF002", 388, 311, 46)];
+    const { chart, details } = readPdfChart([...song, ...music], [], rules);
+    expect(chart).toBe(
+      [
+        "Verse 1",
+        "[|][F]Couron[|][C]né, [|][G]rayonnant de majes[|][Am]té,",
+        "[|][F]Glorifié. [|][C]Jésus,",
+        "[|][G7]Ton nom. [|][C]Jésus, [|][G7]ton nom.",
+      ].join("\n"),
+    );
+    expect(details.timeSignature).toBe("4/4");
+  });
+
   it("reads its chords in English: solfège, raised extensions, a ♭ or ♯ in the music font", () => {
     expect(["Lam", "Fa#m7", "Sol7M", "Mib/Sol", "Solsus4", "Ré/Fa#", "Sim7", "Am", "1.", "D.S.", "Fin"].map(sheetChord)).toEqual(["Am", "F#m7", "Gmaj7", "Eb/G", "Gsus4", "D/F#", "Bm7", "Am", null, null, null]);
+  });
+});
+
+describe("sheet music's order (issue #747)", () => {
+  /** A bar as written: nothing special unless said. */
+  const bar = (marks: Partial<FormBar> = {}): FormBar => ({ startRepeat: false, endRepeat: false, ending: null, passes: [], segno: false, jump: null, fine: false, verses: 1, ...marks });
+  const order = (bars: FormBar[]) => playBars(bars).map(({ bar, pass }) => `${bar}${pass ? `'${pass}` : ""}`).join(" ");
+
+  it("plays a repeat twice, or once per verse stacked in it", () => {
+    expect(order([bar(), bar({ startRepeat: true }), bar({ endRepeat: true }), bar()])).toBe("0 1 2 1'1 2'1 3");
+    expect(order([bar({ verses: 3 }), bar({ endRepeat: true, verses: 3 })])).toBe("0 1 0'1 1'1 0'2 1'2");
+  });
+
+  it("plays each pass's ending: the first, back, then the second", () => {
+    expect(order([bar({ startRepeat: true }), bar({ ending: 1, passes: [1], endRepeat: true }), bar({ ending: 2, passes: [2] }), bar()])).toBe("0 1 0'1 2'1 3");
+    // An ending for passes 1 and 2, the third's after it.
+    expect(order([bar({ verses: 3 }), bar({ ending: 1, passes: [1, 2], endRepeat: true }), bar({ ending: 2, passes: [3] })])).toBe("0 1 0'1 1'1 0'2 2'2");
+  });
+
+  it("goes back to the segno or the start once, stopping at Fin when it says so", () => {
+    expect(order([bar(), bar({ segno: true }), bar({ fine: true }), bar({ jump: { to: "segno", toFine: true } })])).toBe("0 1 2 3 1'1 2'1");
+    expect(order([bar(), bar(), bar({ jump: { to: "start", toFine: false } })])).toBe("0 1 2 0'1 1'1 2'1");
+    // Repeats already played aren't played again after it.
+    expect(order([bar({ startRepeat: true }), bar({ endRepeat: true }), bar({ jump: { to: "start", toFine: false } })])).toBe("0 1 0'1 1'1 2 0'2 1'2 2'1");
+  });
+
+  it("with verses stacked and no repeat written, sings the song again for each, from the first staff they're stacked under", () => {
+    expect(order([bar(), bar({ verses: 2 }), bar({ verses: 2 })])).toBe("0 1 2 1'1 2'1");
   });
 });

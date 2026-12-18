@@ -277,7 +277,8 @@ const WORDY = /^[\p{L}0-9 _.,;:!?'’"«»()\-–—…&/]$/u;
  * keeps its glyphs where the original font had them (a CID is the glyph's
  * number), and Times New Roman's or Arial's are in Apple's standard order,
  * so the number gives the letter. A font is read that way only when what it
- * gives looks like words (a music font's symbols don't), per font.
+ * gives looks like words (a music font's symbols don't), per font; a music
+ * font's digits (a time signature's) are where a letters' font has them.
  */
 function privateLetters(glyphs: Glyph[]): Map<string, Map<string, string>> {
   const byFont = new Map<string, Glyph[]>();
@@ -291,8 +292,12 @@ function privateLetters(glyphs: Glyph[]): Map<string, Map<string, string>> {
   for (const [font, drawn] of byFont) {
     const letters = drawn.map((glyph) => (glyph.code! >= 3 && glyph.code! < MAC_GLYPHS.length ? MAC_GLYPHS[glyph.code!]! : ""));
     const wordy = letters.filter((letter) => letter !== "" && WORDY.test(letter)).length;
-    if (wordy < drawn.length * 0.9 || !letters.some((letter) => /[aeiouy]/.test(letter))) continue;
-    fonts.set(font, new Map(drawn.map((glyph, i) => [glyph.char, letters[i]!])));
+    if (wordy >= drawn.length * 0.9 && letters.some((letter) => /[aeiouy]/.test(letter))) fonts.set(font, new Map(drawn.map((glyph, i) => [glyph.char, letters[i]!])));
+    else {
+      // A music font keeps its digits where letters' fonts have them (a time signature's, issue #747): those alone.
+      const digits = drawn.flatMap((glyph, i): [string, string][] => (/^[0-9]$/.test(letters[i]!) ? [[glyph.char, letters[i]!]] : []));
+      if (digits.length) fonts.set(font, new Map(digits));
+    }
   }
   return fonts;
 }
@@ -308,9 +313,11 @@ export interface PdfRule {
 
 /**
  * The straight lines a page draws across or down it (issue #745: sheet
- * music's staves and bar lines, which aren't text): lines stroked from one
- * point to another and rectangles thin enough to be one, at least 4 points
- * long, in the space `toPage` turns the page's into (pdf.js's
+ * music's staves and bar lines, which aren't text; #747: its repeats'
+ * thick bar lines and its endings' brackets): lines stroked from one point
+ * to another, rectangles up to 4 points thick (a thick bar line) and
+ * lines bent at their ends up to 9 points high (an ending's bracket), at
+ * least 4 points long, each as the box it fills, in the space `toPage` turns the page's into (pdf.js's
  * `viewport.transform`, as the text's places are). What a clip hides is
  * left out. Read from pdf.js's paths as it gives them since version 5
  * (`constructPath` with the drawing it ends with and its points).
@@ -381,7 +388,8 @@ export function drawnLines(operators: PdfOperatorList, OPS: Record<string, numbe
         );
         const width = box.x1 - box.x0;
         const height = box.y1 - box.y0;
-        const line = stroked.has(draw) && points.length === 2 ? Math.min(width, height) < 0.5 : Math.min(width, height) <= 2;
+        const thickness = Math.min(width, height);
+        const line = stroked.has(draw) && points.length === 2 ? thickness < 0.5 : thickness <= 4 || (stroked.has(draw) && !filled.has(draw) && points.length <= 4 && thickness <= 9);
         if (!line || Math.max(width, height) < 4) break;
         // Hidden by a clip: what a page keeps out of sight.
         const clip = state.clip;

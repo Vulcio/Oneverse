@@ -3,6 +3,8 @@ import { emptyDetails, type SongFileDetails } from "../import-detection/song-det
 import type { PdfTextItem } from "./index.js";
 import type { PdfChart } from "./read.js";
 import type { PdfRule } from "./unseen.js";
+import { findStaff, staffMarks, type Staff, type StaffMarks } from "./sheet-staves.js";
+import { playBars, type FormBar } from "./sheet-form.js";
 
 /**
  * Sheet music read from a PDF's text (issue #743): a melody on staves with
@@ -62,6 +64,8 @@ interface System {
   /** Where its staff's bar lines are, when the page draws them; a bar starts where the staff does too (`startBar`). */
   bars: number[];
   startBar: boolean;
+  /** Its staff's bar lines, repeats, endings and jumps, where the page draws them. */
+  marks?: StaffMarks;
   /** Where its chords' line is. */
   chordsY: number;
   /** Its rows of words, by verse: rows[0] the first stacked under the staff. */
@@ -271,43 +275,6 @@ function placeBars(row: Row, bars: number[], trailing: ChordMark[]): void {
 }
 
 /**
- * A staff's bar lines, from the lines a page draws: five lines across it
- * evenly spaced make a staff, and a line down it from its top to its
- * bottom a bar line (a note's stem stops short, or goes past) - not the
- * ones at its end (a double bar's, a repeat's), nor one before anything's
- * played in it (a repeat's start, after the clef). A double bar is one.
- */
-function staffBars(rules: PdfRule[], page: number, from: number, to: number, firstPlayed: number): number[] | null {
-  const across = rules.filter((rule) => rule.page === page && rule.x1 - rule.x0 > 40 && rule.y1 - rule.y0 < 1.5 && rule.y0 > from && rule.y0 < to).sort((a, b) => a.y0 - b.y0);
-  // The lowest staff there: lines one under another, evenly spaced.
-  let staff: PdfRule[] | null = null;
-  for (let i = 0; i < across.length; i++) {
-    const lines = [across[i]!];
-    for (let j = i + 1; j < across.length && lines.length < 5; j++) {
-      const gap = across[j]!.y0 - lines[lines.length - 1]!.y0;
-      if (gap < 0.5) continue;
-      const first = lines.length > 1 ? lines[1]!.y0 - lines[0]!.y0 : gap;
-      if (gap > 12 || Math.abs(gap - first) > first * 0.15 || Math.abs(across[j]!.x0 - lines[0]!.x0) > 2) break;
-      lines.push(across[j]!);
-    }
-    if (lines.length === 5) staff = lines;
-  }
-  if (!staff) return null;
-  const top = staff[0]!.y0;
-  const bottom = staff[4]!.y0;
-  const left = Math.max(...staff.map((line) => line.x0));
-  const right = Math.min(...staff.map((line) => line.x1));
-  const bars: number[] = [];
-  const down = rules
-    .filter((rule) => rule.page === page && rule.x1 - rule.x0 < 2 && rule.y0 <= top + 0.3 && rule.y1 >= bottom - 0.3 && rule.y0 > top - (bottom - top) * 3)
-    .map((rule) => (rule.x0 + rule.x1) / 2)
-    .filter((x) => x > left + 3 && x < right - 8 && x > firstPlayed)
-    .sort((a, b) => a - b);
-  for (const x of down) if (!bars.length || x - bars[bars.length - 1]! > 5) bars.push(x);
-  return bars;
-}
-
-/**
  * The song's lines from its syllables. The staves' ends are where the page
  * ran out, not where the words do: a line ends at a comma or a full stop
  * once it's long enough, or at a staff's end (where no word was cut) once
@@ -322,7 +289,19 @@ function linesFrom(parts: Part[]): string[] {
     if (text) lines.push(text.replace(/^(\[[^\]]*\])*\p{Ll}/u, (start) => start.slice(0, -1) + start.slice(-1).toUpperCase()));
     line = "";
   };
+  let chordsOnly = false;
   for (const part of parts) {
+    // Bars of chords alone among the words go on a line of their own.
+    if (part.instrumental) {
+      if (!chordsOnly) push();
+      chordsOnly = true;
+      line = `${line} ${part.trailing.map((chord) => `[${chord}]`).join(" ")}`.trim().replaceAll(`[${BAR}] [`, `[${BAR}][`);
+      continue;
+    }
+    if (chordsOnly && (part.syllables.length || part.alone)) {
+      push();
+      chordsOnly = false;
+    }
     if (part.alone) {
       push();
       line = part.trailing
@@ -330,6 +309,11 @@ function linesFrom(parts: Part[]): string[] {
         .join(" ")
         .replaceAll(`[${BAR}] [`, `[${BAR}][`);
       push();
+      continue;
+    }
+    // Chords held in the middle of a word sung over bars: in it.
+    if (!part.syllables.length && part.continues && part.trailing.length) {
+      line += part.trailing.map((chord) => `[${chord}]`).join("");
       continue;
     }
     if (!part.continues && line && !/\s$/.test(line)) line += " ";
@@ -448,21 +432,266 @@ export function readSheetMusic(items: PdfTextItem[], rules: PdfRule[] = []): Pdf
       const rows = system.rows.filter((row): row is Row => row !== undefined);
       const above = lyricRows.filter((row) => row.page === system.page && row.y < system.y - 1).pop();
       const firstPlayed = Math.min(...rows.flatMap((row) => row.syllables.slice(0, 1).map((syllable) => syllable.x0)), ...system.chords.map((mark) => mark.x)) - 2;
-      const bars = staffBars(rules, system.page, Math.max(system.y - lyricSize * 9, above?.y ?? -Infinity), system.y - lyricSize * 0.7, firstPlayed);
-      if (bars) Object.assign(system, { bars, startBar: true });
+      const staff = findStaff(rules, system.page, Math.max(system.y - lyricSize * 9, above?.y ?? -Infinity), system.y - lyricSize * 0.7);
+      if (staff) {
+        const marks = staffMarks(staff, rules, music, text, firstPlayed, chordSize);
+        Object.assign(system, { bars: marks.bars.map((bar) => bar.x), startBar: true, marks });
+      }
     }
     // A song that starts before its first bar, with no chord yet, starts with a pickup: not a bar of its own.
     const first = [...staffed].sort((a, b) => a.page - b.page || a.y - b.y)[0];
     const firstBar = first?.bars[0];
     if (first && firstBar !== undefined && !first.chords.some((mark) => mark.x < firstBar) && first.rows.some((row) => row && (row.syllables[0]?.x0 ?? Infinity) < firstBar)) first.startBar = false;
     for (const system of instrumental) {
-      const bars = staffBars(rules, system.page, system.y, system.y + lyricSize * 6, Math.min(...system.chords.map((mark) => mark.x)) - 2);
-      if (bars) Object.assign(system, { bars, startBar: true });
+      const staff = findStaff(rules, system.page, system.y, system.y + lyricSize * 6);
+      if (staff) {
+        const marks = staffMarks(staff, rules, music, text, Math.min(...system.chords.map((mark) => mark.x)) - 2, chordSize);
+        Object.assign(system, { bars: marks.bars.map((bar) => bar.x), startBar: true, marks });
+      }
     }
   }
 
-  // Read in order; rows stacked the same way make one stretch, sung once per row.
+  // The staves in order down the pages.
   const ordered = [...staffed, ...instrumental].sort((a, b) => a.page - b.page || a.y - b.y);
+  // Where the page draws its staves, in the order it's played; else as it's written.
+  const blocks = rules.length > 0 && ordered.length > 0 && ordered.every((system) => system.marks) ? blocksAsPlayed(ordered, lyricSize) : blocksAsWritten(ordered, chordSize, lyricSize);
+  const chorusSeen = () => blocks.some((block) => block.kind === "chorus");
+  for (const block of blocks) block.lines = linesFrom(block.parts);
+  if (!chorusSeen()) findChorus(blocks);
+  let verse = 0;
+  const label = { chorus: "Chorus", bridge: "Bridge" } as const;
+  const chart = blocks
+    .filter((block) => block.lines.length)
+    .map((block) => [block.kind === "verse" ? `Verse ${++verse}` : label[block.kind], ...block.lines].join("\n"))
+    .join("\n\n");
+  const { details, dropped } = sheetDetails(text, staffed, lyricSize);
+  const time = ordered[0]?.marks ? timeSignature(ordered[0].marks.staff, music) : null;
+  if (time) details.timeSignature ??= time;
+  return { chart, details, dropped };
+}
+
+/**
+ * The time signature at the start of the first staff (issue #747): its two
+ * numbers stacked after the clef and key, drawn in the music font ("4" over
+ * "4"; "12" over "8").
+ */
+function timeSignature(staff: Staff, music: PdfTextItem[]): string | null {
+  const height = staff.bottom - staff.top;
+  const digits = music
+    .filter((item) => item.page === staff.page && item.x < staff.left + 90 && item.y > staff.top - height && item.y < staff.bottom + height * 2)
+    .sort((a, b) => a.x - b.x)
+    .map((item) => item.text.replace(/[^0-9]/g, ""))
+    .join("");
+  const time = /^(\d)(\d)$/.exec(digits) ?? /^(1[2-6]|[2-9])(2|4|8|16)$/.exec(digits);
+  return time && [2, 4, 8, 16].includes(Number(time[2])) && Number(time[1]) > 0 ? `${time[1]}/${time[2]}` : null;
+}
+
+/** A bar's words and chords on one row: its syllables (each with the chords sung from it), the chords held from the staff before, and those after its words. */
+interface BarContent {
+  lead: ChordMark[];
+  syllables: Syllable[];
+  trailing: ChordMark[];
+}
+
+/** A staff's row cut into its bars, at the bar lines placed among its syllables and chords (`placeBars`); a staff of chords alone, by where they are. */
+function barsOfRow(system: System, row: Row | undefined, lyricSize: number): BarContent[] {
+  const bars: BarContent[] = Array.from({ length: system.bars.length + 1 }, () => ({ lead: [], syllables: [], trailing: [] }));
+  if (!row) {
+    for (const mark of system.chords) bars[system.bars.filter((x) => x <= mark.x).length]!.trailing.push(mark);
+    return bars;
+  }
+  const copy: Row = { ...row, syllables: row.syllables.map((syllable) => ({ ...syllable, chords: [] })) };
+  const { trailing, back } = placeChords(copy, system.chords, lyricSize);
+  placeBars(copy, system.bars, trailing);
+  bars[0]!.lead.push(...back);
+  let at = 0;
+  const next = () => (at = Math.min(at + 1, bars.length - 1));
+  for (const syllable of copy.syllables) {
+    let pending: ChordMark[] = [];
+    for (const mark of syllable.chords) {
+      if (mark.chord !== BAR) {
+        pending.push(mark);
+        continue;
+      }
+      bars[at]!.trailing.push(...pending);
+      pending = [];
+      next();
+    }
+    bars[at]!.syllables.push({ ...syllable, chords: pending });
+  }
+  for (const mark of trailing) {
+    if (mark.chord === BAR) next();
+    else bars[at]!.trailing.push(mark);
+  }
+  return bars;
+}
+
+/** The bar a staff's bar line `x` (or its start, 0) begins: the one starting at the boundary nearest it. */
+const nearestBoundary = (boundaries: number[], x: number) => boundaries.reduce((best, boundary, i) => (Math.abs(boundary - x) < Math.abs(boundaries[best]! - x) ? i : best), 0);
+
+/**
+ * The song's blocks in the order it's played (issue #747): its staves cut
+ * into bars at their bar lines, played through their repeats, endings and
+ * D.S. (`playBars`), each pass of verses stacked under a staff sung with its
+ * own row. Then what each bar is: a verse where stacked verses differ or a
+ * verse's number starts one; the chorus where the same words come back with
+ * something else between (not a repeat played straight again); after a
+ * chorus, the rest is a bridge.
+ */
+function blocksAsPlayed(ordered: System[], lyricSize: number): Block[] {
+  const contents = new Map<System, BarContent[][]>();
+  const form: FormBar[] = [];
+  const where: { system: System; bar: number }[] = [];
+  let ending: { id: number; passes: number[] } | null = null;
+  let endings = 0;
+  for (const system of ordered) {
+    const marks = system.marks!;
+    const rows = system.rows;
+    contents.set(system, rows.length ? rows.map((row) => barsOfRow(system, row, lyricSize)) : [barsOfRow(system, undefined, lyricSize)]);
+    const starts = [marks.staff.left, ...marks.bars.map((bar) => bar.x)];
+    const ends = [...marks.bars.map((bar) => bar.x), marks.staff.right];
+    const segno = marks.segno === null ? -1 : nearestBoundary(starts, marks.segno);
+    const fines = new Set(marks.fines.map((x) => nearestBoundary(ends, x)));
+    for (let k = 0; k < starts.length; k++) {
+      const [a, b] = [starts[k]!, ends[k]!];
+      const left = k === 0 ? null : marks.bars[k - 1]!.kind;
+      const right = k === starts.length - 1 ? marks.closes : marks.bars[k]!.kind;
+      // An ending over most of the bar, or starting with it (a short bracket, left open).
+      const over = marks.endings.find((one) => Math.min(b, one.x1) - Math.max(a, one.x0) > (b - a) * 0.5 || (one.passes && one.x0 > a - 3 && one.x0 < a + (b - a) * 0.3 && one.x1 < b));
+      if (!over) ending = null;
+      else if (over.passes || !ending) ending = { id: ++endings, passes: over.passes ?? [] };
+      const jump = marks.jumps.find((one) => one.x >= a - 2 && one.x < b);
+      form.push({
+        startRepeat: k === 0 ? marks.opens : left === "start" || left === "endStart",
+        endRepeat: right === "end" || right === "endStart",
+        ending: ending?.id ?? null,
+        passes: ending?.passes ?? [],
+        segno: k === segno,
+        jump: jump ? { to: jump.to, toFine: jump.toFine } : null,
+        fine: fines.has(k),
+        verses: rows.filter(Boolean).length,
+      });
+      where.push({ system, bar: k });
+    }
+  }
+
+  // Each bar as it's played: its words and chords, what it is.
+  interface Played {
+    system: System;
+    bar: number;
+    content: BarContent;
+    /** Its words, to tell when they come back. */
+    key: string | null;
+    /** A verse's own words (stacked verses that differ), or its number starting it. */
+    verse: number | null;
+    numbered: boolean;
+    inEnding: boolean;
+    first: boolean;
+  }
+  const played: Played[] = [];
+  playBars(form).forEach(({ bar, pass }) => {
+    const { system, bar: k } = where[bar]!;
+    const depth = system.rows.length;
+    const r = depth > 1 ? Math.min(pass, depth - 1) : 0;
+    const source = contents.get(system)![r]?.[k] ?? { lead: [], syllables: [], trailing: [] };
+    // Nothing in this verse's bar where another verse has words: its first words were sung before (in an ending), as a pickup.
+    const empty = !source.syllables.length && !source.lead.length && !source.trailing.length;
+    if (empty && depth > 1 && contents.get(system)!.some((bars) => bars[k]?.syllables.length)) return;
+    const stacked = depth > 1 && new Set(system.rows.map((row) => (row ? wordsKey(row) : ""))).size > 1;
+    const content: BarContent = { lead: [...source.lead], syllables: source.syllables.map((syllable) => ({ ...syllable, chords: [...syllable.chords] })), trailing: [...source.trailing] };
+    // A verse's number in the bar starts that verse there.
+    const split = content.syllables.findIndex((syllable) => syllable.verse !== undefined);
+    const item = (part: BarContent, numbered: number | null, first: boolean): Played => {
+      const words = part.syllables.map((syllable) => syllable.text + (syllable.joined ? "" : " ")).join("");
+      const key = words.toLowerCase().replace(/[^\p{L}\s]/gu, "").replace(/\s+/g, " ").trim() || null;
+      return { system, bar: k, content: part, key, verse: numbered ?? (stacked && part.syllables.length ? r + 1 : null), numbered: numbered !== null, inEnding: form[bar]!.ending !== null, first };
+    };
+    if (split > 0) {
+      played.push(item({ lead: content.lead, syllables: content.syllables.slice(0, split), trailing: [] }, null, true));
+      played.push(item({ lead: [], syllables: content.syllables.slice(split), trailing: content.trailing }, content.syllables[split]!.verse!, false));
+    } else played.push(item(content, split === 0 ? content.syllables[0]!.verse! : null, true));
+  });
+
+  // The chorus: words that come back with a verse, or something sung once, between.
+  const count = new Map<string, number>();
+  for (const one of played) if (one.key) count.set(one.key, (count.get(one.key) ?? 0) + 1);
+  const evidence = (one: Played) => one.verse !== null || (one.key !== null && count.get(one.key) === 1 && !one.inEnding);
+  const chorus = new Set<string>();
+  const seen = new Map<string, number>();
+  // (Only in a song with verses: numbered, or stacked under a staff.)
+  const verses = played.some((one) => one.verse !== null);
+  played.forEach((one, i) => {
+    if (!verses || !one.key || one.verse !== null) return;
+    const before = seen.get(one.key);
+    if (before !== undefined && played.slice(before + 1, i).some(evidence)) chorus.add(one.key);
+    seen.set(one.key, i);
+  });
+
+  // Words that come back once alone (a word or two, as a verse's last) aren't a chorus: two bars of it at least.
+  const inChorus = played.map((one) => one.verse === null && one.key !== null && chorus.has(one.key));
+  for (let i = 0; i < played.length; ) {
+    if (!inChorus[i]) {
+      i++;
+      continue;
+    }
+    let end = i;
+    let words = 0;
+    for (; end < played.length && (inChorus[end] || !played[end]!.key); end++) if (inChorus[end]) words++;
+    if (words < 2) for (let j = i; j < end; j++) inChorus[j] = false;
+    i = end;
+  }
+
+  const blocks: Block[] = [];
+  let kind: Block["kind"] | null = null;
+  let chorusSeen = false;
+  // A verse's number goes on over the words after it until the chorus comes; on its own staff, over words that come back too, until verses stacked under a staff were sung.
+  let numbered: System | null = null;
+  let stackedSeen = false;
+  // The stacked verse being sung (-1: the next one sung, after a verse's number).
+  let row: number | null = null;
+  let joined = false;
+  let pickup = true;
+  for (const [i, one] of played.entries()) {
+    let next: Block["kind"];
+    let fresh = false;
+    // (A verse's number right after another's, nothing stacked sung between: one verse, as a staff sung on each pass numbers its first.)
+    if (one.numbered) {
+      [next, fresh, numbered, stackedSeen, row] = ["verse", !(kind === "verse" && numbered && !stackedSeen), one.system, false, -1];
+    } else if (one.verse !== null) {
+      next = "verse";
+      fresh = kind !== "verse" || (row !== null && row !== -1 && row !== one.verse);
+      [row, stackedSeen] = [one.verse, true];
+    } else if (!one.key) next = kind ?? "verse";
+    else if (inChorus[i] && !(numbered === one.system && !stackedSeen)) next = "chorus";
+    else if (kind === "verse" && numbered) next = "verse";
+    else next = chorusSeen ? "bridge" : "verse";
+    if (next !== "verse") [row, numbered] = [null, null];
+    if (next === "chorus") chorusSeen = true;
+    if (next !== kind || fresh) blocks.push({ kind: next, parts: [], lines: [], ...(one.numbered ? { numbered: true } : {}) });
+    kind = next;
+
+    // Its bar line first (not before a song's pickup), the chords held into it, its words and chords.
+    const { content } = one;
+    const chords = content.syllables.some((syllable) => syllable.chords.length) || content.lead.length > 0 || content.trailing.length > 0;
+    const bar = one.first && !(pickup && !chords && content.syllables.length > 0 && one.bar === 0 && one.system.bars.length > 0);
+    pickup = false;
+    const lead = [...(bar ? [{ chord: BAR, x: -Infinity }] : []), ...content.lead];
+    const syllables = content.syllables;
+    if (syllables.length) syllables[0]!.chords.unshift(...lead);
+    const trailing = (syllables.length ? content.trailing : [...lead, ...content.trailing]).map((mark) => mark.chord);
+    const instrumental = !syllables.length && !joined && trailing.some((chord) => chord !== BAR);
+    blocks[blocks.length - 1]!.parts.push({ syllables, trailing, continues: joined, ...(instrumental ? { instrumental: true } : {}) });
+    if (syllables.length) joined = syllables[syllables.length - 1]!.joined;
+  }
+  return blocks;
+}
+
+/**
+ * The song's blocks as its staves are written, one after another: rows
+ * stacked the same way make one stretch, sung once per row; what every row
+ * sings the same is the chorus.
+ */
+function blocksAsWritten(ordered: System[], chordSize: number, lyricSize: number): Block[] {
   const reprises = verseReprises(ordered, chordSize, lyricSize);
   const blocks: Block[] = [];
   const current = () => blocks[blocks.length - 1];
@@ -549,16 +778,7 @@ export function readSheetMusic(items: PdfTextItem[], rules: PdfRule[] = []): Pdf
     if (depth > 1) afterStacked = true;
     previousDepth = depth;
   }
-  for (const block of blocks) block.lines = linesFrom(block.parts);
-  if (!chorusSeen()) findChorus(blocks);
-  let verse = 0;
-  const label = { chorus: "Chorus", bridge: "Bridge" } as const;
-  const chart = blocks
-    .filter((block) => block.lines.length)
-    .map((block) => [block.kind === "verse" ? `Verse ${++verse}` : label[block.kind], ...block.lines].join("\n"))
-    .join("\n\n");
-  const { details, dropped } = sheetDetails(text, staffed, lyricSize);
-  return { chart, details, dropped };
+  return blocks;
 }
 
 /** A row's words alone, to tell rows that sing the same. */
@@ -571,7 +791,15 @@ const wordsKey = (row: Row) =>
     .replace(/\s+/g, " ")
     .trim();
 
-type Part = { syllables: Syllable[]; trailing: string[]; continues: boolean; /** A line of chords alone. */ alone?: boolean };
+type Part = {
+  syllables: Syllable[];
+  trailing: string[];
+  continues: boolean;
+  /** A line of chords alone. */
+  alone?: boolean;
+  /** A bar of chords alone, among the words' (an interlude): on a line of its own. */
+  instrumental?: boolean;
+};
 
 /**
  * A verse's start printed again further on, alone, for a repeat ("3. Si la
