@@ -1955,8 +1955,8 @@ export const CONFORMANCE: ConformanceArea[] = [
       clicksBetween: {
         about:
           "The clicks from one position (included) to another (not): each beat at its level (accent, medium, normal; issue #384), muted beats, subdivisions, count-in (the pattern, a muted beat normal). Every beat of the time signature clicks (six in 6/8), split into the subdivision; the tempo's note only sets the speed (issue #377).",
-        params: ["settings", "from", "to"],
-        run: (settings: unknown, from: number, to: number) => clicksBetween(normalizeMetronome(settings as never), from, to),
+        params: ["settings", "from", "to", "bars"],
+        run: (settings: unknown, from: number, to: number, bars?: unknown) => clicksBetween(normalizeMetronome(settings as never), from, to, bars as never),
         cases: [
           { name: "a bar of 4/4", args: [{ tempo: 100, numerator: 4 }, 0, 4] },
           { name: "eighths, a muted beat", args: [{ tempo: 100, numerator: 4, subdivision: 2, beats: ["accent", "mute", "normal", "normal"] }, 0, 2] },
@@ -1971,6 +1971,14 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "4/4 in dotted quarters: the speed only, every quarter", args: [{ tempo: 60, tempoUnit: "1/4." }, 3, 9] },
           { name: "6/8 at 71, its usual pattern: 4 medium", args: [{ tempo: 71, numerator: 6, denominator: 8 }, 0, 6] },
           { name: "a bar of count-in plays the pattern, a muted beat small", args: [{ tempo: 100, numerator: 4, countIn: 1, beats: ["accent", "mute", "medium", "normal"] }, 0, 8] },
+          {
+            name: "the song's bars: a 6-beat bar in 4/4, the next bar's 1 in step (issue #736)",
+            args: [{ tempo: 100, numerator: 4 }, 0, 16, [{ start: 0, beats: 4 }, { start: 4, beats: 6 }, { start: 10, beats: 4 }]],
+          },
+          {
+            name: "the song's bars: a 2-beat bar, a bar of count-in before them, plain bars after the last",
+            args: [{ tempo: 100, numerator: 4, countIn: 1 }, 0, 18, [{ start: 0, beats: 4 }, { start: 4, beats: 2 }]],
+          },
         ],
       },
       cuesFromSections: {

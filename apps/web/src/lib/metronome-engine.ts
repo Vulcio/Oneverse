@@ -1,4 +1,4 @@
-import { beatAt, changeMetronome, clicksBetween, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound } from "@oneverse/core";
+import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound } from "@oneverse/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { drumGain, makeDrumBuffers } from "#/lib/drum-kit";
 import { deviceNow, OutputClock } from "#/lib/output-clock";
@@ -281,7 +281,7 @@ function schedule() {
   const log = probe();
   const playing = grooveHere();
   if (playing) scheduleGroove(ctx, playing, scheduledUntil, until);
-  for (const click of clicksBetween(state.settings, scheduledUntil, until)) {
+  for (const click of clicksBetween(state.settings, scheduledUntil, until, barsHere())) {
     // A bar with a groove: the drums keep time, the click only if asked (issue #105).
     if (playing && !grooveOptions.click && playing.bars[barIndexAt(playing, click.position - countInBeats())]) continue;
     const time = timeOf(click.position);
@@ -306,7 +306,7 @@ function scheduleHosted(ctx: AudioContext, horizon: number) {
   for (const pass of host.passes(from, horizon)) {
     const start = host.positionAt((pass.from - pass.zero) * host.speed);
     const end = host.positionAt((pass.to - pass.zero) * host.speed);
-    for (const click of clicksBetween(state.settings, Math.max(0, start - 1e-6), end + 1e-6)) {
+    for (const click of clicksBetween(state.settings, Math.max(0, start - 1e-6), end + 1e-6, barsHere())) {
       const time = pass.zero + host.secondsAt(click.position) / host.speed;
       // Each stretch of the clock once: from where the last left off, up to where this one ends.
       if (!(time >= pass.from - 1e-7 && time < pass.to - 1e-7) || time < ctx.currentTime) continue;
@@ -341,6 +341,31 @@ function cancelFrom(time: number) {
     log.drums = log.drums.filter((hit) => hit.time < time - 0.001);
   }
   hostScheduledUntil = Math.min(hostScheduledUntil, time);
+}
+
+// --- the song's bars (issue #736)
+
+/** A song's bars, for the click to count: its page's, while it's open. */
+export interface MetronomeBars {
+  songId: string;
+  bars: ClickBars;
+}
+
+let songBars: MetronomeBars | null = null;
+
+/** The click counts a song's bars (a bar of its own length kept in step) while the metronome plays for it, with its stems, or follows the leader. */
+export function setMetronomeBars(next: MetronomeBars | null) {
+  songBars = next;
+}
+
+export function releaseMetronomeBars(mine: MetronomeBars | null) {
+  if (songBars === mine) songBars = null;
+}
+
+/** The bars the click counts now: the song's, when it plays for that song (or its stems, or the leader's); else plain bars. */
+function barsHere(): ClickBars | undefined {
+  if (!songBars) return undefined;
+  return host || state.following || state.songId === songBars.songId ? songBars.bars : undefined;
 }
 
 // --- drum grooves (issue #105)
@@ -797,7 +822,7 @@ export function useMetronomeBeat(): MetronomeBeat | null {
         const whole = Math.floor(position);
         if (whole !== last) {
           last = whole;
-          const { bar, beat } = beatAt(settings, whole);
+          const { bar, beat } = beatAt(settings, whole, barsHere());
           setCurrent({ bar, beat, count: whole, countIn: bar < 0 });
         }
       }

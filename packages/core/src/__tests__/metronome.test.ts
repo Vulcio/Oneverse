@@ -69,7 +69,7 @@ describe("the metronome's timeline (issue #2)", () => {
     const counted = settings({ countIn: 1, beats: ["accent", "mute", "mute", "mute"], subdivision: 2 });
     const clicks = clicksBetween(counted, 0, 5);
     expect(clicks.map((c) => `${c.bar}.${c.beat}.${c.sub}:${c.level}`)).toEqual(["-1.0.0:accent", "-1.1.0:normal", "-1.2.0:normal", "-1.3.0:normal", "0.0.0:accent", "0.0.1:sub"]);
-    expect(beatAt(counted, 4.5)).toEqual({ bar: 0, beat: 0, fraction: 0.5 });
+    expect(beatAt(counted, 4.5)).toEqual({ bar: 0, beat: 0, fraction: 0.5, beats: 4 });
     expect(clicksBetween({ ...counted, countInOnly: true }, 0, 12)).toHaveLength(4);
   });
 
@@ -159,5 +159,32 @@ describe("Sync play's clock (issue #13)", () => {
       { sent: 200, at: 1204, received: 208 },
     ])).toEqual({ offset: 1000, rtt: 8 });
     expect(clockOffset([])).toBeNull();
+  });
+});
+
+describe("the song's bars (issue #736)", () => {
+  const bars = [
+    { start: 0, beats: 4 },
+    { start: 4, beats: 6 },
+    { start: 10, beats: 4 },
+  ];
+  it("counts a bar of its own length, the bars after it in step", () => {
+    const clicks = clicksBetween(settings(), 0, 14, bars);
+    expect(clicks.filter((click) => click.level === "accent").map((click) => click.position)).toEqual([0, 4, 10]);
+    expect(clicks.find((click) => click.position === 9)).toMatchObject({ bar: 1, beat: 5 });
+    expect(clicks.find((click) => click.position === 10)).toMatchObject({ bar: 2, beat: 0 });
+  });
+  it("plays the usual pattern of a bar that long", () => {
+    const long = clicksBetween(settings(), 4, 10, bars).map((click) => click.level);
+    expect(long).toEqual(defaultBeats({ numerator: 6, denominator: 4 }).map((level) => (level === "mute" ? null : level)).filter(Boolean));
+  });
+  it("counts plain bars in the count-in and after the last bar", () => {
+    const counted = settings({ countIn: 1 });
+    expect(beatAt(counted, 2, bars)).toMatchObject({ bar: -1, beat: 2, beats: 4 });
+    expect(beatAt(counted, 4 + 14, bars)).toMatchObject({ bar: 3, beat: 0, beats: 4 });
+    expect(beatAt(counted, 4 + 19, bars)).toMatchObject({ bar: 4, beat: 1 });
+  });
+  it("is the time signature's bars without them", () => {
+    expect(clicksBetween(settings(), 0, 14).filter((click) => click.level === "accent").map((click) => click.position)).toEqual([0, 4, 8, 12]);
   });
 });

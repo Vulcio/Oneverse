@@ -2317,7 +2317,8 @@
           "expected": {
             "bar": 0,
             "beat": 0,
-            "fraction": 0
+            "fraction": 0,
+            "beats": 4
           }
         },
         {
@@ -2332,7 +2333,8 @@
           "expected": {
             "bar": 1,
             "beat": 2,
-            "fraction": 0.5
+            "fraction": 0.5,
+            "beats": 4
           }
         },
         {
@@ -2347,7 +2349,8 @@
           "expected": {
             "bar": -1,
             "beat": 2,
-            "fraction": 0
+            "fraction": 0,
+            "beats": 4
           }
         },
         {
@@ -2362,7 +2365,8 @@
           "expected": {
             "bar": 0,
             "beat": 1,
-            "fraction": 0
+            "fraction": 0,
+            "beats": 3
           }
         }
       ]
@@ -2664,7 +2668,8 @@
       "params": [
         "settings",
         "from",
-        "to"
+        "to",
+        "bars"
       ],
       "cases": [
         {
@@ -3977,6 +3982,465 @@
               "position": 7,
               "tick": 3360,
               "bar": 0,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            }
+          ]
+        },
+        {
+          "name": "the song's bars: a 6-beat bar in 4/4, the next bar's 1 in step (issue #736)",
+          "args": [
+            {
+              "tempo": 100,
+              "numerator": 4
+            },
+            0,
+            16,
+            [
+              {
+                "start": 0,
+                "beats": 4
+              },
+              {
+                "start": 4,
+                "beats": 6
+              },
+              {
+                "start": 10,
+                "beats": 4
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "position": 0,
+              "tick": 0,
+              "bar": 0,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 1,
+              "tick": 480,
+              "bar": 0,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 2,
+              "tick": 960,
+              "bar": 0,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 3,
+              "tick": 1440,
+              "bar": 0,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 4,
+              "tick": 1920,
+              "bar": 1,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 5,
+              "tick": 2400,
+              "bar": 1,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 6,
+              "tick": 2880,
+              "bar": 1,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 7,
+              "tick": 3360,
+              "bar": 1,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 8,
+              "tick": 3840,
+              "bar": 1,
+              "beat": 4,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 9,
+              "tick": 4320,
+              "bar": 1,
+              "beat": 5,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 10,
+              "tick": 4800,
+              "bar": 2,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 11,
+              "tick": 5280,
+              "bar": 2,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 12,
+              "tick": 5760,
+              "bar": 2,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 13,
+              "tick": 6240,
+              "bar": 2,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 14,
+              "tick": 6720,
+              "bar": 3,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 15,
+              "tick": 7200,
+              "bar": 3,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            }
+          ]
+        },
+        {
+          "name": "the song's bars: a 2-beat bar, a bar of count-in before them, plain bars after the last",
+          "args": [
+            {
+              "tempo": 100,
+              "numerator": 4,
+              "countIn": 1
+            },
+            0,
+            18,
+            [
+              {
+                "start": 0,
+                "beats": 4
+              },
+              {
+                "start": 4,
+                "beats": 2
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "position": 0,
+              "tick": 0,
+              "bar": -1,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": true
+            },
+            {
+              "position": 1,
+              "tick": 480,
+              "bar": -1,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": true
+            },
+            {
+              "position": 2,
+              "tick": 960,
+              "bar": -1,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": true
+            },
+            {
+              "position": 3,
+              "tick": 1440,
+              "bar": -1,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": true
+            },
+            {
+              "position": 4,
+              "tick": 1920,
+              "bar": 0,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 5,
+              "tick": 2400,
+              "bar": 0,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 6,
+              "tick": 2880,
+              "bar": 0,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 7,
+              "tick": 3360,
+              "bar": 0,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 8,
+              "tick": 3840,
+              "bar": 1,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 9,
+              "tick": 4320,
+              "bar": 1,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 10,
+              "tick": 4800,
+              "bar": 2,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 11,
+              "tick": 5280,
+              "bar": 2,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 12,
+              "tick": 5760,
+              "bar": 2,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 13,
+              "tick": 6240,
+              "bar": 2,
+              "beat": 3,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 14,
+              "tick": 6720,
+              "bar": 3,
+              "beat": 0,
+              "sub": 0,
+              "level": "accent",
+              "note": 34,
+              "channel": 10,
+              "velocity": 120,
+              "countIn": false
+            },
+            {
+              "position": 15,
+              "tick": 7200,
+              "bar": 3,
+              "beat": 1,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 16,
+              "tick": 7680,
+              "bar": 3,
+              "beat": 2,
+              "sub": 0,
+              "level": "normal",
+              "note": 33,
+              "channel": 10,
+              "velocity": 90,
+              "countIn": false
+            },
+            {
+              "position": 17,
+              "tick": 8160,
+              "bar": 3,
               "beat": 3,
               "sub": 0,
               "level": "normal",

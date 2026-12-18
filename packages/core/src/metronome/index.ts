@@ -288,14 +288,51 @@ export interface MetronomeClick {
 
 const VELOCITY = { accent: 120, medium: 90, normal: 90, sub: 60 } as const;
 
-/** Where a position in beats falls: its bar (negative in the count-in), beat, and how far through the beat. */
-export function beatAt(settings: Pick<MetronomeSettings, "numerator" | "countIn">, position: number): { bar: number; beat: number; fraction: number } {
+/** The usual pattern of a bar of its own length (issue #736), as the beat displays show it. */
+function barPattern(beats: number, denominator: number): BeatLevel[] {
+  return defaultBeats({ numerator: beats, denominator });
+}
+
+/**
+ * A song's bars, for the click to count (issue #736): where each starts, in
+ * beats from the song's start (bar 1 at 0), and how many beats it has - a bar
+ * of its own length (a 6-beat bar in a 4/4 chorus) included. In order, one
+ * after the other.
+ */
+export type ClickBars = readonly { start: number; beats: number }[];
+
+/**
+ * Where a position in beats falls: its bar (negative in the count-in), beat,
+ * how far through the beat, and how many beats its bar has. With the song's
+ * `bars`, the song's own (a longer or shorter bar keeps the bars after it in
+ * step); before them, in the count-in, and after the last one, plain bars of
+ * the time signature.
+ */
+export function beatAt(settings: Pick<MetronomeSettings, "numerator" | "countIn">, position: number, bars?: ClickBars): { bar: number; beat: number; fraction: number; beats: number } {
   const whole = Math.floor(position);
-  return {
-    bar: Math.floor(whole / settings.numerator) - settings.countIn,
-    beat: ((whole % settings.numerator) + settings.numerator) % settings.numerator,
-    fraction: position - whole,
-  };
+  const fraction = position - whole;
+  const plain = (at: number, firstBar: number) => ({
+    bar: firstBar + Math.floor(at / settings.numerator),
+    beat: ((at % settings.numerator) + settings.numerator) % settings.numerator,
+    fraction,
+    beats: settings.numerator,
+  });
+  const song = whole - settings.countIn * settings.numerator;
+  if (!bars?.length || song < 0) return plain(whole, -settings.countIn);
+  const last = bars[bars.length - 1]!;
+  const end = last.start + last.beats;
+  if (song >= end) return plain(song - end, bars.length);
+  // The bar it's in: the last one starting at or before it.
+  let low = 0;
+  let high = bars.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (bars[middle]!.start <= song + 1e-9) low = middle;
+    else high = middle - 1;
+  }
+  const bar = bars[low]!;
+  if (song < bar.start - 1e-9) return plain(song, 0);
+  return { bar: low, beat: Math.min(bar.beats - 1, Math.floor(song - bar.start + 1e-9)), fraction, beats: bar.beats };
 }
 
 /**
@@ -306,9 +343,11 @@ export function beatAt(settings: Pick<MetronomeSettings, "numerator" | "countIn"
  * its level in the pattern (issue #384); a muted beat mutes its
  * subdivisions. During the count-in every beat sounds, at the pattern's
  * level (a muted one small), without subdivisions; after it, with
- * `countInOnly`, nothing does.
+ * `countInOnly`, nothing does. With the song's `bars` (issue #736) the click
+ * counts them: a bar of its own length plays the usual pattern for a bar that
+ * long (6 beats in 4/4: as 6/4), the bars after it in step.
  */
-export function clicksBetween(settings: MetronomeSettings, from: number, to: number): MetronomeClick[] {
+export function clicksBetween(settings: MetronomeSettings, from: number, to: number, bars?: ClickBars): MetronomeClick[] {
   const clicks: MetronomeClick[] = [];
   const step = 1 / settings.subdivision;
   // Index of the first subdivision at or after `from`, exactly (no float drift over hours).
@@ -317,10 +356,10 @@ export function clicksBetween(settings: MetronomeSettings, from: number, to: num
     const position = index * step;
     const whole = Math.floor(index / settings.subdivision);
     const sub = index % settings.subdivision;
-    const { bar, beat } = beatAt(settings, whole);
+    const { bar, beat, beats } = beatAt(settings, whole, bars);
     const countIn = bar < 0;
     let level: MetronomeClick["level"] | null;
-    const pattern = settings.beats[beat] ?? "normal";
+    const pattern = (beats === settings.beats.length ? settings.beats : barPattern(beats, settings.denominator))[beat] ?? "normal";
     if (countIn) level = sub === 0 ? (pattern === "mute" ? "normal" : pattern) : null;
     else if (settings.countInOnly) level = null;
     else if (pattern === "mute") level = null;
