@@ -25,6 +25,7 @@ import { flowToChordPro, lineToInlineText, readSongDocument, sectionsFromText, s
 import { findRepeats, linkRepeats } from "../song-document/repeats.js";
 import { sectionHeading } from "../chordpro/section-labels.js";
 import { grooveBar } from "../grooves/index.js";
+import { arrangeBacking } from "../backing/index.js";
 import { beatAt, changeMetronome, clicksBetween, defaultBeats, metronomeForSong, normalizeMetronome, tapTempo } from "../metronome/index.js";
 import { applyLayersCommand, applyStageCommand, clockOffset, readSyncLayers, screenLayers, deviceTime, metronomePositionAt, stemsPositionAt } from "../sync/index.js";
 import { cuesFromSections } from "../recording/cues.js";
@@ -1950,6 +1951,49 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a chorus starting: the crash", args: [{ styleId: "pop-rock", variant: "full" }, { index: 8, barInPass: 0, barsInPass: 4, beats: 4 }, { numerator: 4, denominator: 4 }] },
           { name: "6/8 ballad, the fill on the last bar", args: [{ styleId: "ballad-6-8", variant: "simple", fill: true }, { index: 7, barInPass: 3, barsInPass: 4, beats: 6 }, { numerator: 6, denominator: 8 }] },
           { name: "a 4/4 style in a 6/8 bar: nothing", args: [{ styleId: "pop-rock", variant: "simple" }, { index: 0, barInPass: 0, barsInPass: 4, beats: 6 }, { numerator: 6, denominator: 8 }] },
+        ],
+      },
+      arrangeBacking: {
+        about:
+          "The backing band's notes (issue #738): the pad holds each chord to the next change or the section's end, voiced close between G3 and D5 and moved to the nearest notes; the bass plays the chord's bass note (the slash's, else the root) in the octave above E1 on each change, and with the kick where the bar has a groove (held in a ballad or a Light section), on 1 and the middle of the bar without one. Silent before the first chord and on N.C.",
+        params: ["bars", "grooves"],
+        run: (bars: unknown, grooves: { groove: unknown; bar: unknown; timeSignature: unknown }[] = []) =>
+          arrangeBacking(
+            bars as never,
+            grooves.map((one) => one && grooveBar(one.groove as never, one.bar as never, one.timeSignature as never)),
+          ),
+        cases: [
+          {
+            name: "no groove: C, then F and G sharing a bar",
+            args: [
+              [
+                { index: 0, passIndex: 0, start: 0, beats: 4, chords: [{ beat: 1, sounding: "C" }] },
+                { index: 1, passIndex: 0, start: 4, beats: 4, chords: [{ beat: 1, sounding: "F" }, { beat: 3, sounding: "G/B" }] },
+              ],
+            ],
+          },
+          {
+            name: "pop-rock full: the bass with the kick, a push on the and of 4",
+            args: [
+              [
+                { index: 0, passIndex: 0, start: 0, beats: 4, chords: [{ beat: 1, sounding: "Am7" }, { beat: 4.5, sounding: "Fmaj7" }] },
+                { index: 1, passIndex: 0, start: 4, beats: 4, chords: [] },
+              ],
+              [
+                { groove: { styleId: "pop-rock", variant: "full" }, bar: { index: 0, barInPass: 0, barsInPass: 2, beats: 4 }, timeSignature: { numerator: 4, denominator: 4 } },
+                { groove: { styleId: "pop-rock", variant: "full" }, bar: { index: 1, barInPass: 1, barsInPass: 2, beats: 4 }, timeSignature: { numerator: 4, denominator: 4 } },
+              ],
+            ],
+          },
+          {
+            name: "6/8, a chord carried into the next section, N.C.",
+            args: [
+              [
+                { index: 0, passIndex: 0, start: 0, beats: 6, chords: [{ beat: 1, sounding: "D" }] },
+                { index: 1, passIndex: 1, start: 6, beats: 6, chords: [{ beat: 4, sounding: "N.C." }] },
+              ],
+            ],
+          },
         ],
       },
       clicksBetween: {

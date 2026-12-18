@@ -79,6 +79,7 @@ export * from "./song-document/fold.js";
 export * from "./song-document/repeats.js";
 export * from "./metronome/index.js";
 export * from "./grooves/index.js";
+export * from "./backing/index.js";
 export * from "./tuner/index.js";
 export * from "./sync/index.js";
 export * from "./live/index.js";
