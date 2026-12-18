@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 /**
  * The backing band's sound (issue #738): the notes come from core's
  * `arrangeBacking`, the metronome engine places them on its clock, and this
- * plays them - a pad and a bass made on the device (nothing to download, so
- * it plays offline), through one volume of the band's own.
+ * plays them - a pad made on the device and a sampled bass bundled with the
+ * app (kept offline like the rest of it), through one volume of the band's own.
  */
 
 /** This device's choice: whether the band plays in Practice, and how loud. */
@@ -135,8 +135,63 @@ function pad(ctx: BaseAudioContext, output: AudioNode, note: BackingNote, start:
   };
 }
 
-/** The bass: a saw through a low-pass that closes as the note dies, like a plucked string. */
+/** The bass samples (FreePats' Finger Bass YR, CC0; `sounds/bass/README.md`): one per note, E1 to D#2, bundled with the app so they're kept offline. */
+const BASS_FILES = import.meta.glob<string>("../sounds/bass/*.mp3", { eager: true, query: "?url", import: "default" });
+const BASS_SAMPLES = Object.entries(BASS_FILES)
+  .map(([path, url]) => ({ midi: Number(/finger-(\d+)\.mp3$/.exec(path)?.[1]), url }))
+  .filter((sample) => Number.isFinite(sample.midi));
+
+/** The bass samples decoded for an audio context: loaded the first time the band plays there, the synthesized bass meanwhile. */
+const bassBuffers = new WeakMap<BaseAudioContext, Map<number, AudioBuffer>>();
+const bassLoading = new WeakSet<BaseAudioContext>();
+
+/** Starts decoding the bass samples for this audio context, once. */
+export function loadBandSounds(ctx: BaseAudioContext): Promise<void> {
+  if (bassLoading.has(ctx) || BASS_SAMPLES.length === 0) return Promise.resolve();
+  bassLoading.add(ctx);
+  return Promise.all(
+    BASS_SAMPLES.map(async (sample) => {
+      const response = await fetch(sample.url);
+      return [sample.midi, await ctx.decodeAudioData(await response.arrayBuffer())] as const;
+    }),
+  ).then(
+    (decoded) => void bassBuffers.set(ctx, new Map(decoded)),
+    // Offline before they were ever kept, say: the synthesized bass plays, and the next start tries again.
+    () => void bassLoading.delete(ctx),
+  );
+}
+
+/** A sampled bass note: the nearest sample, at its pitch, cut short with a quick fade where the note ends. */
+function sampledBass(ctx: BaseAudioContext, output: AudioNode, samples: Map<number, AudioBuffer>, note: BackingNote, start: number, end: number): BandVoice {
+  let nearest = [...samples.keys()][0]!;
+  for (const midi of samples.keys()) if (Math.abs(midi - note.midi) < Math.abs(nearest - note.midi)) nearest = midi;
+  const source = ctx.createBufferSource();
+  source.buffer = samples.get(nearest)!;
+  source.playbackRate.value = 2 ** ((note.midi - nearest) / 12);
+  const level = 0.6 * (note.velocity / 100);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(level, start);
+  amp.gain.setTargetAtTime(0, end, 0.04);
+  source.connect(amp).connect(output);
+  source.start(start);
+  source.stop(end + 0.3);
+  return {
+    release(at) {
+      if (at <= start) {
+        source.stop(start);
+        amp.disconnect();
+        return;
+      }
+      letGo(amp.gain, at, 0.03);
+      source.stop(Math.min(end + 0.3, at + 0.2));
+    },
+  };
+}
+
+/** The bass: its samples once they're decoded, until then a saw through a low-pass that closes as the note dies, like a plucked string. */
 function bass(ctx: BaseAudioContext, output: AudioNode, note: BackingNote, start: number, end: number): BandVoice {
+  const samples = bassBuffers.get(ctx);
+  if (samples) return sampledBass(ctx, output, samples, note, start, end);
   const level = 0.32 * (note.velocity / 100);
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(0, start);

@@ -1,7 +1,7 @@
 import { beatAt, changeMetronome, clicksBetween, type ClickBars, normalizeMetronome, patternFor, secondsPerBeat, type ChartBar, type GrooveBar, type GrooveDrum, type MetronomeClick, type MetronomeSettings, type MetronomeSound, type BackingNote, type BackingPart } from "@oneverse/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { drumGain, makeDrumBuffers } from "#/lib/drum-kit";
-import { bandOptions, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
+import { bandOptions, loadBandSounds, onBandOptions, playBandNote, type BandVoice } from "#/lib/backing-band";
 import { deviceNow, OutputClock } from "#/lib/output-clock";
 import { refusedWhileRecording } from "#/lib/recording-lock";
 
@@ -520,6 +520,8 @@ let bandOutput: { context: AudioContext; gain: GainNode } | null = null;
 export function setMetronomeBand(next: MetronomeBand | null) {
   if (next === band) return;
   band = next;
+  // Its samples decoded before the first note, where the metronome's audio is already there.
+  if (next && own) void loadBandSounds(own.context);
   releaseBand(0);
   if (state.playing) rescheduleFromNow();
 }
@@ -549,6 +551,7 @@ function bandGain(ctx: AudioContext): GainNode {
     gain.connect(ctx.destination);
     bandOutput = { context: ctx, gain };
   }
+  void loadBandSounds(ctx);
   return bandOutput.gain;
 }
 

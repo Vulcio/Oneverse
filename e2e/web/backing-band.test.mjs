@@ -1,6 +1,6 @@
 // The backing band (issue #738): in Practice, Display > Metronome turns on a pad and a bass that play the song's chords
-// with the metronome, on its clock - the pad holding each chord, the bass on the chord's root on 1 and 3 (no groove
-// here) - with a volume of its own. Not in Live; nothing after it's turned off. Screenshots go to e2e/.artifacts.
+// with the metronome, on its clock - the pad holding each chord, the sampled bass on the chord's root on 1 and 3 (no
+// groove here) - with a volume of its own. Not in Live; nothing after it's turned off. Screenshots go to e2e/.artifacts.
 import { chromium } from "playwright";
 import { SP, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -12,10 +12,15 @@ const song = await api(me, "POST", "/song-versions", { title: `Band ${stamp}`, l
 
 const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const errors = [];
+const samples = new Set();
 const band = () => page.evaluate(() => window.songverseMetronome?.band ?? []);
 try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("requestfinished", (request) => {
+    const sample = /finger-(\d+)[^/]*\.mp3$/.exec(request.url());
+    if (sample) samples.add(sample[1]);
+  });
   await signIn(page, me);
   await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
 
@@ -45,6 +50,8 @@ try {
     const bass = notes.filter((note) => note.part === "bass").map((note) => [Math.round((note.time - first) * 1000) / 1000, note.midi]);
     // At 120: beat 3 a second in, C (MIDI 36) on the next bar's 1.
     if (JSON.stringify(bass.slice(0, 3)) !== JSON.stringify([[0, 31], [1, 31], [2, 36]])) throw new Error(`bass: ${JSON.stringify(bass)}`);
+    // The bass's samples (FreePats, bundled with the app) are fetched for it.
+    if (samples.size !== 12) throw new Error(`${samples.size} bass samples fetched`);
     await page.getByTestId("practice-metronome").click();
   });
 
