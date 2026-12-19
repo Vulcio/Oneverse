@@ -160,7 +160,7 @@ Là où elle est désactivée, chacun modifie de son côté, comme décrit plus 
 
 ## Historique
 
-L'onglet **Historique** liste chaque enregistrement du chant, du plus récent au plus ancien : qui l'a enregistré, quand, et ce qui a changé - la **grille**, les **détails** (titre, tonalité, droits…) ou les **crédits**. Les enregistrements d'une même personne à quelques minutes d'intervalle comptent pour une étape.
+L'onglet **Historique** liste chaque enregistrement du chant, du plus récent au plus ancien : qui l'a enregistré, quand, et ce qui a changé - la **grille**, les **détails** (titre, tonalité, droits…) ou les **crédits**. Les enregistrements d'une même personne à quelques minutes d'intervalle comptent pour une étape. Une modification faite par une application d'IA pour quelqu'un le dit : « Brice via Claude » (voir [Applications d'IA](/fr/ai-apps/)).
 
 ![L'historique d'un chant](../../../assets/screenshots/fr/song-history.jpg)
 

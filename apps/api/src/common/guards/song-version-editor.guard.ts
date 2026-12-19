@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { AccessPolicyService } from "../../access/access-policy.service.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
-import type { AuthenticatedRequest } from "../types/authenticated-request.js";
+import type { AuthenticatedRequest, AuthenticatedUser } from "../types/authenticated-request.js";
 import { stringParam } from "../utils/route-param.js";
 
 /**
@@ -22,13 +22,18 @@ export class SongVersionEditorGuard implements CanActivate {
     if (!request.user) throw new UnauthorizedException();
     const songVersionId = stringParam(request.params.songVersionId);
     if (!songVersionId) throw new ForbiddenException("Route is missing a songVersionId param");
-    const song = await this.prisma.client.songVersion.findUnique({
-      where: { id: songVersionId },
-      select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
-    });
-    if (!song) throw new NotFoundException("Song version not found");
-    if (await this.access.canEditContent(request.user, song)) return true;
-    await this.access.assertCanEdit(request.user, song, "song version");
+    await assertSongEditor(this.prisma, this.access, request.user, songVersionId);
     return true;
   }
+}
+
+/** Refuses who may not change the song's chart, details and credits: the guard's check, for callers without a route (the MCP tools, issue #751). */
+export async function assertSongEditor(prisma: PrismaService, access: AccessPolicyService, user: AuthenticatedUser, songVersionId: string): Promise<void> {
+  const song = await prisma.client.songVersion.findUnique({
+    where: { id: songVersionId },
+    select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true },
+  });
+  if (!song) throw new NotFoundException("Song version not found");
+  if (await access.canEditContent(user, song)) return;
+  await access.assertCanEdit(user, song, "song version");
 }

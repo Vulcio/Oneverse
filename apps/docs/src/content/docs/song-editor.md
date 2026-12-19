@@ -160,7 +160,7 @@ Where it's off, each person edits on their own, as described above.
 
 ## History
 
-The **History** tab lists every save of the song, newest first: who saved it, when, and what changed - the **chart**, the **details** (title, key, rights…) or the **credits**. Saves by the same person a few minutes apart count as one step.
+The **History** tab lists every save of the song, newest first: who saved it, when, and what changed - the **chart**, the **details** (title, key, rights…) or the **credits**. Saves by the same person a few minutes apart count as one step. A change an AI app made for someone says so: "Brice via Claude" (see [AI apps](/ai-apps/)).
 
 ![A song's history](../../assets/screenshots/en/song-history.jpg)
 

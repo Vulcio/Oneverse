@@ -8,12 +8,13 @@ import { SongVersionsModule } from "../song-versions/song-versions.module.js";
 import { TeamEventsModule } from "../team-events/team-events.module.js";
 import { UsersModule } from "../users/users.module.js";
 import { McpTools } from "./mcp-tools.js";
+import { McpWriteTools } from "./mcp-write-tools.js";
 import { McpService } from "./mcp.service.js";
 
 /** The MCP endpoint for AI agents (issue #751), mounted at /mcp in main.ts. */
 @Module({
   imports: [AgentsModule, SongVersionsModule, SetlistsModule, SongbooksModule, TeamEventsModule, DecksModule, ScripturesModule, UsersModule],
-  providers: [McpTools, McpService],
+  providers: [McpTools, McpWriteTools, McpService],
   exports: [McpService],
 })
 export class McpModule {}

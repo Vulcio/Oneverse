@@ -3708,6 +3708,8 @@ model SongVersionRevision {
   snapshot       Json
   // RESTORED: the entry it brought back.
   restoredFromId String?
+  // Saved through an AI app (issue #751): its name then ("Claude"), shown as "Brice via Claude".
+  viaApp         String?
 
   songVersion  SongVersion           @relation(fields: [songVersionId], references: [id], onDelete: Cascade)
   author       User?                 @relation(fields: [authorUserId], references: [id], onDelete: SetNull)

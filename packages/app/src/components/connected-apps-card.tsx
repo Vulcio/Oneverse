@@ -103,7 +103,7 @@ export function ConnectedAppsCard({ api }: { api: ApiClient }) {
                       {app.verified ? null : <Badge variant="outline">{t("agents.unverified")}</Badge>}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {[t("agents.canRead"), t("agents.connectedOn", { date: date(app.connectedAt) }), app.lastUsedAt ? t("agents.lastUsed", { date: date(app.lastUsedAt) }) : null].filter(Boolean).join(" · ")}
+                      {[t(app.scopes.includes("oneverse:write") ? "agents.canWrite" : "agents.canRead"), t("agents.connectedOn", { date: date(app.connectedAt) }), app.lastUsedAt ? t("agents.lastUsed", { date: date(app.lastUsedAt) }) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>

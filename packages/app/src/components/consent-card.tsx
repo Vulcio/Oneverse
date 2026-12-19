@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Check, ShieldAlert, UserRound } from "lucide-react";
+import { BookOpen, Check, PencilLine, ShieldAlert, UserRound } from "lucide-react";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { Skeleton } from "@oneverse/ui/components/skeleton";
@@ -93,6 +93,7 @@ export function ConsentCard({ clientId, scope, displayName }: { clientId: string
 
   const rights = [
     scopes.includes("oneverse:read") ? { icon: BookOpen, text: t("agents.consentRead") } : null,
+    scopes.includes("oneverse:write") ? { icon: PencilLine, text: t("agents.consentWrite", { app: app.name }) } : null,
     scopes.includes("profile") ? { icon: UserRound, text: t("agents.consentProfile") } : null,
     scopes.includes("offline_access") ? { icon: Check, text: t("agents.consentOffline") } : null,
   ].filter((right) => right !== null);
@@ -119,7 +120,7 @@ export function ConsentCard({ clientId, scope, displayName }: { clientId: string
             </li>
           ))}
         </ul>
-        <p className="text-muted-foreground">{t("agents.consentNever")}</p>
+        <p className="text-muted-foreground">{t(scopes.includes("oneverse:write") ? "agents.consentNeverWrite" : "agents.consentNever")}</p>
         <p className="text-muted-foreground">{t("agents.consentRemoveLater")}</p>
         {failed ? (
           <p className="text-destructive" role="alert">

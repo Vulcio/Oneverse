@@ -3,15 +3,17 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { createMcpHandler, McpServer, type McpHttpHandler } from "@modelcontextprotocol/server";
 import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { AGENT_SCOPES, apiResource, mcpResource } from "../auth/oauth-clients.js";
+import { AGENT_READ_SCOPE, apiResource, mcpResource } from "../auth/oauth-clients.js";
 import { userForToken } from "../common/guards/jwt-auth.guard.js";
 import { sendWebResponse, toWebRequest } from "../common/web-fetch.js";
 import { serverVersion } from "../common/version.js";
 import { getEffectiveAgentSettings } from "../agents/agent-settings.js";
-import { ConnectedAppsService } from "../agents/connected-apps.service.js";
+import { ConnectedAppsService, appHost } from "../agents/connected-apps.service.js";
+import { asAgent } from "../agents/agent-context.js";
+import { openFeatures } from "../features/features.js";
 import { McpTools, type AgentCaller } from "./mcp-tools.js";
 
-const INSTRUCTIONS = `Oneverse is where a church or band keeps its songs (Songverse), plans its events and who plays (Oneverse Plan) and makes its slides (Oneverse Slides). You act for one person, with exactly their rights. Words: a "song" is one version of a song with its chart; a "set" is the ordered list of songs and items for a service or a rehearsal; an "event date" is one date of a team's calendar, with a line-up of people in parts. Start with whoami to know their teams. Search before assuming a song isn't there. Every answer has a url the person can open.`;
+const INSTRUCTIONS = `Oneverse is where a church or band keeps its songs (Songverse), plans its events and who plays (Oneverse Plan) and makes its slides (Oneverse Slides). You act for one person, with exactly their rights. Words: a "song" is one version of a song with its chart; a "set" is the ordered list of songs and items for a service or a rehearsal; an "event date" is one date of a team's calendar, with a line-up of people in parts. Start with whoami to know their teams. Search before assuming a song isn't there. Every answer has a url the person can open. If the person allowed it, you can also create and update songs and sets (never delete them): search before creating a song, give get_song's revision when updating one, and ask the person before changing what someone else made.`;
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -53,7 +55,7 @@ export class McpService implements OnModuleDestroy {
         // Over loopback, as JwtVerifierService does.
         jwksUrl: `http://localhost:${port}/api/auth/jwks`,
         jwtVerifyOptions: { requiredClaims: ["azp"] },
-        requiredScopes: [...AGENT_SCOPES],
+        requiredScopes: [AGENT_READ_SCOPE],
       },
       (request, claims) => this.answer(request, claims),
     );
@@ -70,16 +72,20 @@ export class McpService implements OnModuleDestroy {
   private async answer(request: Request, claims: { sub?: string; azp?: unknown; scope?: unknown; exp?: number }): Promise<Response> {
     if (!claims.sub) return json(401, { error: "invalid_token", error_description: "The token names nobody" });
     let caller: AgentCaller;
+    const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
     try {
-      caller = { user: await userForToken(this.prisma.client, claims.sub), clientId: String(claims.azp) };
+      const user = await userForToken(this.prisma.client, claims.sub);
+      caller = { user, clientId: String(claims.azp), scopes, features: await openFeatures(this.prisma.client, user) };
     } catch (error) {
       if (error instanceof HttpException) return json(error.getStatus(), { error: "access_denied", error_description: error.message });
       throw error;
     }
     // Removed from their Connected apps: its tokens stop working now, not when they expire.
     if (!(await this.connectedApps.allowed(caller.user.id, caller.clientId))) return json(401, { error: "invalid_token", error_description: "This app was removed from the person's connected apps" });
-    const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
-    return this.handler.fetch(request, { authInfo: { token: "", clientId: caller.clientId, scopes, expiresAt: claims.exp, resource: new URL(mcpResource()), extra: { caller } } });
+    // What it saves is marked as done through it (a song's history: "Brice via Claude").
+    const app = await this.prisma.client.oauthClient.findUnique({ where: { clientId: caller.clientId }, select: { name: true } });
+    const agent = { clientId: caller.clientId, name: app?.name?.trim() || appHost({ clientId: caller.clientId, uri: null, redirectUris: [] }) || "an AI app" };
+    return asAgent(agent, () => this.handler.fetch(request, { authInfo: { token: "", clientId: caller.clientId, scopes, expiresAt: claims.exp, resource: new URL(mcpResource()), extra: { caller } } }));
   }
 
   async onModuleDestroy(): Promise<void> {

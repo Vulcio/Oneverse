@@ -131,7 +131,7 @@ export function HistoryTab({
                     {entry.id === current.id ? <span className="text-xs font-medium text-primary">{t("history.current")}</span> : null}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {[entry.author?.displayName, when(entry.kind === "BASELINE" ? entry.createdAt : entry.updatedAt)].filter(Boolean).join(" · ")}
+                    {[byWhom(entry, t), when(entry.kind === "BASELINE" ? entry.createdAt : entry.updatedAt)].filter(Boolean).join(" · ")}
                   </span>
                 </button>
               </li>
@@ -147,7 +147,7 @@ export function HistoryTab({
             <CardDescription>
               {selected.kind === "BASELINE"
                 ? t("history.baselineHint")
-                : [selected.author?.displayName, when(selected.updatedAt)].filter(Boolean).join(" · ")}
+                : [byWhom(selected, t), when(selected.updatedAt)].filter(Boolean).join(" · ")}
             </CardDescription>
           </div>
           {canEdit && selected.id !== current.id ? (
@@ -171,6 +171,12 @@ export function HistoryTab({
       </Card>
     </div>
   );
+}
+
+/** Who saved it: "Brice", or "Brice via Claude" through an AI app (issue #751). */
+function byWhom(entry: SongRevisionEntry, t: (key: string, options?: Record<string, unknown>) => string): string | undefined {
+  const name = entry.author?.displayName;
+  return name && entry.viaApp ? t("history.byVia", { name, app: entry.viaApp }) : name;
 }
 
 function summary(entry: SongRevisionEntry, t: (key: string, options?: Record<string, unknown>) => string, when: (date: string) => string): string {

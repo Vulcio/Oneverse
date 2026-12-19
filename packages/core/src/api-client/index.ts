@@ -3510,6 +3510,8 @@ export interface SongRevisionEntry {
   updatedAt: string;
   /** Null once they're deleted, or for BASELINE. */
   author: { id: string; displayName: string } | null;
+  /** Saved through an AI app (issue #751): its name, as "Brice via Claude". */
+  viaApp: string | null;
   changes: SongChange[];
   restoredFrom: { id: string; updatedAt: string } | null;
 }

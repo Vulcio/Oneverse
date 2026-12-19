@@ -113,8 +113,10 @@ check("(the set gets the song)", (await call(owner, "POST", `/setlists/${set.id}
 const client = await connect(token);
 const { tools } = await client.listTools();
 const names = tools.map((tool) => tool.name);
-check("the agent sees the reading tools", ["whoami", "search_songs", "get_song", "list_songbooks", "get_songbook", "list_sets", "get_set", "get_calendar", "get_event_date", "list_decks", "get_deck", "list_bibles", "get_passage"].every((name) => names.includes(name)), names.join(", "));
+check("the agent sees the reading tools", ["whoami", "search_songs", "get_song", "list_songbooks", "get_songbook", "list_sets", "get_set", "get_calendar", "get_event_date", "list_bibles", "get_passage"].every((name) => names.includes(name)), names.join(", "));
 check("every tool says it only reads", tools.every((tool) => tool.annotations?.readOnlyHint === true));
+check("allowed to read only, no tool changes anything", !names.includes("create_song") && !names.includes("add_to_set"));
+check("Oneverse Slides' tools come with the feature, open to everyone here", names.includes("list_decks") && names.includes("get_deck"), names.join(", "));
 
 const me = (await client.callTool({ name: "whoami", arguments: {} })).structuredContent;
 check("whoami is the person who allowed it, with their team", me?.name === "Agent Owner" && me.teams?.some((one) => one.id === team.id), JSON.stringify(me));
@@ -144,6 +146,16 @@ check("list_decks answers", !decks.isError, text(decks).slice(0, 200));
 const bibles = await client.callTool({ name: "list_bibles", arguments: {} });
 check("list_bibles answers", !bibles.isError, text(bibles).slice(0, 200));
 await client.close();
+
+// Slides kept to admins (Admin > Features): no Slides tools for someone else, as its routes refuse them.
+await api(admin, "PUT", "/admin/features", { slides: "admins" });
+{
+  const closed = await connect(token);
+  const without = (await closed.listTools()).tools.map((tool) => tool.name);
+  check("with Slides kept to admins, the agent of someone else has no Slides tools", !without.includes("list_decks") && !without.includes("get_deck"), without.join(", "));
+  await closed.close();
+}
+await api(admin, "DELETE", "/admin/features");
 
 // --- Refreshing keeps the agent in; a banned person's token stops working at once
 const refreshed = await json(

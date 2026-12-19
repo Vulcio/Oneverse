@@ -1,0 +1,81 @@
+// AI agents making and changing songs and sets (issue #751, step 3): only
+// with oneverse:write, only what the person could do, never deleting a song
+// or a set, and every change to a song in its history marked "via" the app.
+import { api, call, check, finish, user } from "../lib/harness.mjs";
+import { connect, registerApp } from "../lib/mcp-agent.mjs";
+
+const owner = await user("Writer Owner");
+const stranger = await user("Writer Stranger");
+const team = await api(owner, "POST", "/teams", { name: `Writer band ${Date.now()}` });
+const strangerSet = await api(stranger, "POST", "/setlists", { name: "Stranger's set" });
+const strangerSong = await api(stranger, "POST", "/song-versions", { title: "Stranger's song", language: "en", artists: ["Nobody"], content: "[D]Not yours\n" });
+const app = await registerApp("Writer Agent");
+
+// --- Reading only: no write tools
+{
+  const { client } = await connect(await app.signIn(owner, "openid profile offline_access oneverse:read"));
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  check("allowed to read only, the agent has no write tools", !names.includes("create_song") && !names.includes("add_to_set") && names.includes("get_song"), names.join(", "));
+  await client.close();
+}
+
+const { client, call: tool } = await connect(await app.signIn(owner, "openid profile offline_access oneverse:read oneverse:write"));
+const { tools } = await client.listTools();
+const byName = Object.fromEntries(tools.map((one) => [one.name, one]));
+check("allowed to write, it has the song and set tools", ["create_song", "update_song", "create_set", "update_set", "add_to_set", "update_set_item", "remove_from_set", "reorder_set"].every((name) => byName[name]), Object.keys(byName).join(", "));
+check("no tool deletes a song or a set", !Object.keys(byName).some((name) => /delete/.test(name)));
+check("write tools say they change things; remove_from_set that it takes away", byName.create_song?.annotations?.readOnlyHint === false && byName.remove_from_set?.annotations?.destructiveHint === true);
+
+// --- Songs
+const created = await tool("create_song", { title: "Agent Psalm", artists: ["Agent Band"], language: "en", key: "G", tempo: 72, writers: ["A. Writer"], chordPro: "{title: Agent Psalm}\n\n{start_of_verse: Verse 1}\n[G]Lord, you [C]are my [G]song\n{end_of_verse}\n\n{start_of_chorus}\n[C]Sing [D]on\n{end_of_chorus}\n" });
+check("create_song makes the song in their library, with its address", !created.isError && created.data?.id && created.data.url?.endsWith(`/library/${created.data.id}`), created.text);
+const songId = created.data?.id;
+const read = await tool("get_song", { songId });
+check("its chart, key and tempo are what the agent gave", read.data?.chordPro?.includes("[G]Lord, you") && read.data?.key === "G" && read.data?.tempo === 72 && read.data?.canEdit === true, read.text.slice(0, 400));
+const mine = await api(owner, "GET", `/song-versions/${songId}`);
+check("it's the person's own song", mine.ownerScope === "USER", mine.ownerScope);
+
+const teamSong = await tool("create_song", { title: "Agent Team Song", artists: ["Agent Band"], language: "en", teamId: team.id, chordPro: "[A]Together\n" });
+check("create_song makes a team's song for a member", !teamSong.isError && (await api(owner, "GET", `/song-versions/${teamSong.data.id}`)).ownerScope === "TEAM", teamSong.text);
+const badLanguage = await tool("create_song", { title: "X", artists: ["Y"], language: "zz" });
+check("a mistake comes back in the API's words", badLanguage.isError && /language/.test(badLanguage.text), badLanguage.text);
+
+const updated = await tool("update_song", { songId, revision: read.data.revision, key: "A", chordPro: "{start_of_verse: Verse 1}\n[A]Lord, you [D]are my [A]song\n{end_of_verse}\n" });
+check("update_song changes the key and the chart", !updated.isError && (await tool("get_song", { songId })).data?.chordPro?.includes("[A]Lord, you"), updated.text);
+const stale = await tool("update_song", { songId, revision: read.data.revision, title: "Stale" });
+check("an update from an old revision is refused", stale.isError, stale.text);
+const notTheirs = await tool("update_song", { songId: strangerSong.id, title: "Mine now" });
+check("update_song refuses a song the person can't edit", notTheirs.isError && (await api(stranger, "GET", `/song-versions/${strangerSong.id}`)).title === "Stranger's song", notTheirs.text);
+
+const history = await api(owner, "GET", `/song-versions/${songId}/history`);
+check("the song's history marks both changes as made through the app", history.length >= 2 && history.every((entry) => entry.viaApp === "Writer Agent" && entry.author?.id === owner.id), JSON.stringify(history.map((entry) => [entry.kind, entry.viaApp])));
+await api(owner, "PATCH", `/song-versions/${songId}`, { notes: "By hand" });
+const after = await api(owner, "GET", `/song-versions/${songId}/history`);
+check("the person's own edit isn't folded into the app's, nor marked", after.length === history.length + 1 && after[0].viaApp === null, JSON.stringify(after.map((entry) => [entry.kind, entry.viaApp])));
+
+// --- Sets
+const made = await tool("create_set", { name: "Agent Sunday", teamId: team.id });
+check("create_set makes a team's set for its admin", !made.isError && made.data?.team === team.name, made.text);
+const setId = made.data?.id;
+let set = await tool("add_to_set", { setId, songId: teamSong.data.id });
+set = await tool("add_to_set", { setId, songId, key: "C", teamAccess: "share" });
+check("add_to_set adds a song in the key asked (G song, written in A now, played in C)", !set.isError && set.data?.items?.[1]?.song?.id === songId && set.data.items[1].key === "C" && set.data.items[1].transposeSteps === 3, set.text.slice(0, 500));
+const unshared = await tool("add_to_set", { setId, songId: (await tool("create_song", { title: "Private one", artists: ["Me"], language: "en" })).data.id });
+check("a personal song in a team's set needs the person's choice to share or move it", unshared.isError && /share|SONG_NOT_SHARED/i.test(unshared.text), unshared.text);
+set = await tool("add_to_set", { setId, text: { title: "Welcome", body: "Good morning!" } });
+check("add_to_set adds slides of text", set.data?.items?.length === 3 && set.data.items[2].kind === "TEXT", set.text.slice(0, 300));
+const [first, second, third] = set.data.items;
+set = await tool("update_set_item", { setId, itemId: second.id, key: "D", notes: "Slow intro", transition: "SEGUE" });
+check("update_set_item changes a song's key and notes", !set.isError && set.data.items[1].key === "D" && set.data.items[1].notes === "Slow intro" && set.data.items[1].transition === "SEGUE", set.text.slice(0, 400));
+set = await tool("reorder_set", { setId, itemIds: [third.id, first.id, second.id] });
+check("reorder_set puts the items in the new order", set.data?.items?.map((item) => item.id).join() === [third.id, first.id, second.id].join(), set.text.slice(0, 300));
+set = await tool("remove_from_set", { setId, itemId: third.id });
+check("remove_from_set takes an item out", set.data?.items?.length === 2 && !set.data.items.some((item) => item.id === third.id), set.text.slice(0, 300));
+check("the song taken out of a set stays in the library", (await call(owner, "GET", `/song-versions/${songId}`)).status === 200);
+const renamed = await tool("update_set", { setId, name: "Agent Easter" });
+check("update_set renames it", renamed.data?.name === "Agent Easter", renamed.text);
+
+const strange = await tool("add_to_set", { setId: strangerSet.id, songId });
+check("the agent can't touch a set the person can't edit", strange.isError && (await api(stranger, "GET", `/setlists/${strangerSet.id}`)).items.length === 0, strange.text);
+await client.close();
+finish();

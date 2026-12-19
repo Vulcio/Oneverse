@@ -1,3 +1,4 @@
+import { currentAgent } from "../agents/agent-context.js";
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import type { Queue } from "bullmq";
@@ -51,6 +52,7 @@ const ENTRY_SELECT = {
   createdAt: true,
   updatedAt: true,
   changes: true,
+  viaApp: true,
   author: { select: { id: true, displayName: true } },
   restoredFrom: { select: { id: true, updatedAt: true } },
 } satisfies Prisma.SongVersionRevisionSelect;
@@ -128,8 +130,10 @@ export class SongHistoryService {
       where: { songVersionId },
       orderBy: newestFirst,
       take: 2,
-      select: { id: true, kind: true, authorUserId: true, updatedAt: true, changes: true, snapshot: true },
+      select: { id: true, kind: true, authorUserId: true, viaApp: true, updatedAt: true, changes: true, snapshot: true },
     });
+    // Through an AI app (issue #751): marked with its name, and never folded into the person's own edits.
+    const viaApp = currentAgent()?.name.slice(0, 100) ?? null;
 
     if (!latest && change.before && change.kind !== "CREATED") {
       await tx.songVersionRevision.create({
@@ -153,6 +157,7 @@ export class SongHistoryService {
       latest?.kind === "EDITED" &&
       change.authorUserId !== null &&
       latest.authorUserId === change.authorUserId &&
+      latest.viaApp === viaApp &&
       Date.now() - latest.updatedAt.getTime() < MERGE_WINDOW_MS;
     if (merges) {
       // What the whole session changed, from the entry before it.
@@ -170,6 +175,7 @@ export class SongHistoryService {
         songVersionId,
         kind: change.kind,
         authorUserId: change.authorUserId,
+        viaApp,
         changes,
         snapshot: after as object,
         restoredFromId: change.restoredFromId ?? null,

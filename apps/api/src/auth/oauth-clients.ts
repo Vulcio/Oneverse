@@ -10,12 +10,17 @@ import { planiverseUrl, screenUrl, slidesUrl, songverseUrl } from "../common/uti
  */
 export const OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"];
 
+/** Reading what the person can read: what every agent needs (issue #751). */
+export const AGENT_READ_SCOPE = "oneverse:read";
+/** Making and changing songs and sets as the person could (issue #751, step 3); never deleting them. */
+export const AGENT_WRITE_SCOPE = "oneverse:write";
+
 /**
  * What an outside app - an AI agent connected through the MCP endpoint (issue
- * #751) - may ask for, on top of who someone is: reading what they can read.
- * The agent never does more than the person could; each scope narrows that.
+ * #751) - may ask for, on top of who someone is. The agent never does more
+ * than the person could; each scope narrows that.
  */
-export const AGENT_SCOPES = ["oneverse:read"] as const;
+export const AGENT_SCOPES = [AGENT_READ_SCOPE, AGENT_WRITE_SCOPE] as const;
 
 /** The scopes an outside app's registration starts with: no email (#661), the agents' own. */
 export const AGENT_CLIENT_SCOPES = ["openid", "profile", "offline_access", ...AGENT_SCOPES];
