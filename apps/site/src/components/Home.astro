@@ -4,7 +4,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 import { Image } from "astro:assets";
 import "../styles/site.css";
 import stage from "../assets/stage.webp";
-import { DOCS_URL, ONEVERSE_URL, PLANIVERSE_URL, SCREEN_URL, SONGVERSE_URL, type Text } from "../i18n";
+import { DOCS_URL, ONEVERSE_URL, PLANIVERSE_URL, SCREEN_URL, SLIDES_URL, SONGVERSE_URL, type Text } from "../i18n";
 import Logo from "./Logo.astro";
 import SolarSystem from "./SolarSystem.astro";
 
@@ -13,9 +13,8 @@ interface Props {
 }
 const { t } = Astro.props;
 const docs = t.lang === "fr" ? `${DOCS_URL}/fr/` : `${DOCS_URL}/`;
-// Where each app opens; Slideverse has none yet. Screen opens on its
-// operator's console, as Oneverse's home does.
-const appUrls: Record<string, string | undefined> = { plan: PLANIVERSE_URL, screen: `${SCREEN_URL}/operate` };
+// Where each app opens; Screen opens on its operator's console, as Oneverse's home does.
+const appUrls: Record<string, string | undefined> = { plan: PLANIVERSE_URL, screen: `${SCREEN_URL}/operate`, slides: SLIDES_URL };
 const appIcons: Record<string, string> = {
   // A calendar.
   plan: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -24,7 +23,7 @@ const appIcons: Record<string, string> = {
   // A screen.
   screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   // Slides, one over the other.
-  slideverse: '<rect x="6" y="3" width="15" height="11" rx="2"/><path d="M3 8v9a2 2 0 0 0 2 2h12"/>',
+  slides: '<rect x="6" y="3" width="15" height="11" rx="2"/><path d="M3 8v9a2 2 0 0 0 2 2h12"/>',
 };
 ---
 
@@ -101,7 +100,7 @@ const appIcons: Record<string, string> = {
                 <span class="app-icon">
                   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={appIcons[app.key]} />
                 </span>
-                <p class="app-name">{app.name}{!href && <span class="badge">{t.later}</span>}</p>
+                <p class="app-name">{app.name}{!href ? <span class="badge">{t.later}</span> : "badge" in app && <span class="badge">{app.badge}</span>}</p>
                 <h3>{app.title}</h3>
                 <p>{app.text}</p>
                 {href && <p class="card-action"><a href={href}>{app.open} <span aria-hidden="true">→</span></a></p>}
@@ -137,6 +136,21 @@ const appIcons: Record<string, string> = {
         </ul>
       </section>
 
+      <section class="wrap highlights ai" id="ai">
+        <p class="eyebrow">{t.aiEyebrow}</p>
+        <h2>{t.aiTitle[0]} <em>{t.aiTitle[1]}</em></h2>
+        <p class="section-lead">{t.aiText}</p>
+        <ul>
+          {t.aiAsks.map((ask) => (
+            <li>
+              <h3>{ask.title}</h3>
+              <p>{ask.text}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="actions"><a class="button ghost" href={`${docs}ai-apps/`}>{t.aiLink} <span aria-hidden="true">→</span></a></p>
+      </section>
+
       <section class="wrap closing">
         <h2>{t.forWhoTitle}</h2>
         <p>{t.forWhoText}</p>
@@ -153,6 +167,7 @@ const appIcons: Record<string, string> = {
         <a href={ONEVERSE_URL}>Oneverse</a>
         <a href={SONGVERSE_URL}>Songverse</a>
         <a href={PLANIVERSE_URL}>Oneverse Plan</a>
+        <a href={SLIDES_URL}>Oneverse Slides</a>
         <a href={`${SCREEN_URL}/operate`}>Screen</a>
         <a href={docs}>{t.footerDocs}</a>
         <a href={t.otherLanguage.href} lang={t.lang === "fr" ? "en" : "fr"}>{t.otherLanguage.label}</a>

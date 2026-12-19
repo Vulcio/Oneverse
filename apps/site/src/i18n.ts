@@ -3,13 +3,14 @@ export const SONGVERSE_URL = import.meta.env.PUBLIC_APP_URL ?? "https://songvers
 export const PLANIVERSE_URL = import.meta.env.PUBLIC_PLANIVERSE_URL ?? "https://plan.oneverse.top";
 export const ONEVERSE_URL = import.meta.env.PUBLIC_ONEVERSE_URL ?? "https://app.oneverse.top";
 export const SCREEN_URL = import.meta.env.PUBLIC_SCREEN_URL ?? "https://screen.oneverse.top";
+export const SLIDES_URL = import.meta.env.PUBLIC_SLIDES_URL ?? "https://slides.oneverse.top";
 export const DOCS_URL = "https://docs.oneverse.top";
 
 export const text = {
   en: {
     lang: "en",
     title: "Oneverse — one home for your whole community",
-    description: "Oneverse is one home for your whole community, from one person to a band to a whole organisation: Songverse for the musicians, Oneverse Plan for the rotas and Screen for the room. Real time, in the cloud, free software.",
+    description: "Oneverse is one home for your whole community, from one person to a band to a whole organisation: Songverse for the musicians, Oneverse Plan for the rotas, Oneverse Slides for the presentations and Screen for the room. Works with your AI apps. Real time, in the cloud, free software.",
     docs: "Docs",
     signIn: "Sign in",
     openOneverse: "Open Oneverse",
@@ -29,12 +30,12 @@ export const text = {
     openSongverse: "Open Songverse",
     songverseAlt: "A keyboard player on stage, a chord chart on a tablet above the keys, the band behind in the lights",
     aroundTitle: ["Plan the week,", "run the screens."],
-    aroundText: "Oneverse Plan for every group's dates and rotas, Screen for what the room sees: the same people, teams and sets as Songverse.",
+    aroundText: "Oneverse Plan for every group's dates and rotas, Oneverse Slides for the presentations, Screen for what the room sees: the same people, teams and sets as Songverse.",
     later: "Coming later",
     apps: [
       { key: "plan", name: "Oneverse Plan", title: "Who's on, and when", text: "Events, rotas and calendars for every group, from the band to the kids' club and the welcome desk. Everyone answers whether they can come.", open: "Open Oneverse Plan" },
       { key: "screen", name: "Screen", title: "The words on every screen", text: "Songs, Scriptures and notices on the room's screens, the stage monitor and the stream, run from one console or following the set.", open: "Open Screen" },
-      { key: "slideverse", name: "Slideverse", title: "Presentations, in the set", text: "Your PowerPoint and PDF slides beside the songs, shown on the same screens.", open: "" },
+      { key: "slides", name: "Oneverse Slides", title: "Presentations, in the set", text: "Make slides in your church's brand, or bring your PowerPoint and PDF decks, with quizzes and polls played from phones. They sit in the set beside the songs, on the same screens.", open: "Open Oneverse Slides", badge: "Early access" },
     ],
     scaleTitle: ["From one person", "to a whole organisation."],
     scaleText: "Start on your own and grow: nothing to move when more people join.",
@@ -50,6 +51,16 @@ export const text = {
       { title: "Modern", text: "Fast and clear, light or dark, in English and French, with your sets kept on the device for when the network drops." },
       { title: "Unlimited screens", text: "Pair as many screens as the room needs, from the main wall to the stage monitor and the stream." },
     ],
+    aiEyebrow: "Works with your AI",
+    aiTitle: ["Ask Claude or ChatGPT,", "it knows your songs."],
+    aiText: "Connect Claude, ChatGPT, Codex or another AI app to your Oneverse. It acts as you, with your rights, and asks before it changes anything. It never deletes a thing.",
+    aiAsks: [
+      { title: "“What am I playing on Sunday?”", text: "Your next dates, your part, and the set's songs in the keys you're playing." },
+      { title: "“Plan a set around Psalm 23.”", text: "Songs from your library that fit, not played lately, added once you say yes." },
+      { title: "“Who can play next week?”", text: "Everyone's answers, and a line-up to fill every part, for the teams you run." },
+      { title: "“Make slides for the notices.”", text: "A deck from your notes, in your church's brand, ready to finish in Oneverse Slides." },
+    ],
+    aiLink: "Connect an AI app",
     forWhoTitle: "Free software, yours to run",
     forWhoText: "Open it in your browser, or run it on your own server. AGPL-3.0, in English and French.",
     ctaTitle: "Ready when you are.",
@@ -58,7 +69,7 @@ export const text = {
   fr: {
     lang: "fr",
     title: "Oneverse — un seul lieu pour toute votre communauté",
-    description: "Oneverse, un seul lieu pour toute votre communauté, d'une personne à un groupe et à toute une organisation : Songverse pour les musiciens, Oneverse Plan pour les plannings et Screen pour la salle. En temps réel, dans le cloud, logiciel libre.",
+    description: "Oneverse, un seul lieu pour toute votre communauté, d'une personne à un groupe et à toute une organisation : Songverse pour les musiciens, Oneverse Plan pour les plannings, Oneverse Slides pour les présentations et Screen pour la salle. Compatible avec vos applications d'IA. En temps réel, dans le cloud, logiciel libre.",
     docs: "Documentation",
     signIn: "Se connecter",
     openOneverse: "Ouvrir Oneverse",
@@ -78,12 +89,12 @@ export const text = {
     openSongverse: "Ouvrir Songverse",
     songverseAlt: "Un claviériste sur scène, une grille d'accords sur une tablette au-dessus du clavier, le groupe derrière dans les lumières",
     aroundTitle: ["Planifier la semaine,", "piloter les écrans."],
-    aroundText: "Oneverse Plan pour les dates et les plannings de chaque groupe, Screen pour ce que la salle voit : les mêmes personnes, équipes et listes que dans Songverse.",
+    aroundText: "Oneverse Plan pour les dates et les plannings de chaque groupe, Oneverse Slides pour les présentations, Screen pour ce que la salle voit : les mêmes personnes, équipes et listes que dans Songverse.",
     later: "Bientôt",
     apps: [
       { key: "plan", name: "Oneverse Plan", title: "Qui est là, et quand", text: "Événements, plannings et calendriers pour chaque groupe, de l'équipe de louange au club des enfants et à l'accueil. Chacun répond s'il peut venir.", open: "Ouvrir Oneverse Plan" },
       { key: "screen", name: "Screen", title: "Les paroles sur tous les écrans", text: "Chants, Écritures et annonces sur les écrans de la salle, le retour de scène et la diffusion, depuis une seule console ou au fil de la liste.", open: "Ouvrir Screen" },
-      { key: "slideverse", name: "Slideverse", title: "Les présentations, dans la liste", text: "Vos diapositives PowerPoint et PDF à côté des chants, sur les mêmes écrans.", open: "" },
+      { key: "slides", name: "Oneverse Slides", title: "Les présentations, dans la liste", text: "Créez vos diapositives aux couleurs de votre église, ou apportez vos présentations PowerPoint et PDF, avec des quiz et des sondages joués depuis les téléphones. Elles prennent place dans la liste à côté des chants, sur les mêmes écrans.", open: "Ouvrir Oneverse Slides", badge: "Accès anticipé" },
     ],
     scaleTitle: ["D'une seule personne", "à toute une organisation."],
     scaleText: "Commencez seul et grandissez : rien à déménager quand d'autres vous rejoignent.",
@@ -99,6 +110,16 @@ export const text = {
       { title: "Moderne", text: "Rapide et clair, en clair ou en sombre, en français et en anglais, avec vos listes gardées sur l'appareil quand le réseau tombe." },
       { title: "Écrans illimités", text: "Associez autant d'écrans que la salle en demande, du grand mur au retour de scène et à la diffusion." },
     ],
+    aiEyebrow: "Avec votre IA",
+    aiTitle: ["Demandez à Claude ou ChatGPT,", "il connaît vos chants."],
+    aiText: "Connectez Claude, ChatGPT, Codex ou une autre application d'IA à votre Oneverse. Elle agit en votre nom, avec vos droits, et demande avant de modifier quoi que ce soit. Elle ne supprime jamais rien.",
+    aiAsks: [
+      { title: "« Qu'est-ce que je joue dimanche ? »", text: "Vos prochaines dates, votre poste, et les chants de la liste dans les tonalités jouées." },
+      { title: "« Prépare une liste autour du psaume 23. »", text: "Des chants de votre bibliothèque qui conviennent, pas joués récemment, ajoutés quand vous dites oui." },
+      { title: "« Qui peut jouer la semaine prochaine ? »", text: "Les réponses de chacun, et une équipe pour chaque poste, pour les groupes que vous gérez." },
+      { title: "« Fais les diapositives des annonces. »", text: "Une présentation tirée de vos notes, aux couleurs de votre église, à finir dans Oneverse Slides." },
+    ],
+    aiLink: "Connecter une application d'IA",
     forWhoTitle: "Un logiciel libre, à vous",
     forWhoText: "Ouvrez-le dans votre navigateur, ou installez-le sur votre propre serveur. AGPL-3.0, en français et en anglais.",
     ctaTitle: "Prêt quand vous l'êtes.",
