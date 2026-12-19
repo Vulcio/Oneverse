@@ -350,7 +350,7 @@ await step("the library still shows a variant name from before", async () => {
   await page.screenshot({ path: `${SP}/editor-library.png`, fullPage: true });
 });
 
-await step("someone who can only view gets no editing", async () => {
+await step("someone who can only view gets no editing, only Suggest a change (issue #754)", async () => {
   const team = await api(me, "POST", "/teams", { name: `Editors ${tag}` });
   sql(`insert into "TeamMembership"(id,"teamId","userId",role,"updatedAt") values ('tm${stamp}','${team.id}','${other.id}','MEMBER',now())`);
   const teamSong = await api(me, "POST", "/song-versions", { title: `Team song ${tag}`, language: "en", artists: ["Band"], teamId: team.id });
@@ -358,7 +358,8 @@ await step("someone who can only view gets no editing", async () => {
   await signIn(p2, other);
   await p2.goto(`${WEB}/library/${teamSong.id}`);
   await p2.waitForLoadState("networkidle");
-  await p2.getByText("You can view this song but not change it.").waitFor();
+  await p2.getByText("You can read this song, not change it.").waitFor();
+  await p2.getByRole("button", { name: "Suggest a change" }).waitFor();
   if (await p2.getByRole("button", { name: "Save song" }).count()) throw new Error("save shown");
   if (!(await p2.locator("#song-title").isDisabled())) throw new Error("title editable");
   await p2.close();
