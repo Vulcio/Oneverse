@@ -13,8 +13,8 @@
   },
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
-    "@types/node": "^22.10.5",
-    "typescript": "^5.7.3",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
     "vite-plus": "1.8.0"
   }
 }

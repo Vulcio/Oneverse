@@ -17,8 +17,8 @@
     "@oneverse/core": "workspace:*",
     "@oneverse/screen": "workspace:*",
     "@oneverse/ui": "workspace:*",
-    "lucide-react": "^1.85.0",
-    "react-i18next": "^17.0.14"
+    "lucide-react": "^1.94.0",
+    "react-i18next": "^17.1.13"
   },
   "peerDependencies": {
     "i18next": "^26.4.2",
@@ -27,12 +27,12 @@
   },
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
-    "@types/node": "^22.10.5",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.2.0",
-    "i18next": "^26.4.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "i18next": "^26.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^5.7.3"
+    "typescript": "^5.9.3"
   }
 }

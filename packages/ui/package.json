@@ -15,17 +15,17 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@oneverse/core": "workspace:*",
     "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "jsqr": "1.4.0",
-    "lucide-react": "^1.85.0",
+    "lucide-react": "^1.94.0",
     "react-day-picker": "^9.14.0",
     "react-easy-crop": "^6.2.5",
-    "react-i18next": "^17.0.14",
-    "tailwind-merge": "^3.7.2"
+    "react-i18next": "^17.1.13",
+    "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
     "i18next": "^26.4.2",
@@ -34,11 +34,11 @@
   },
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.2.0",
-    "i18next": "^26.4.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "i18next": "^26.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^5.7.3"
+    "typescript": "^5.9.3"
   }
 }

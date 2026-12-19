@@ -25,10 +25,10 @@
   "devDependencies": {
     "@oneverse/core": "workspace:*",
     "@oneverse/tsconfig": "workspace:*",
-    "@types/node": "^22.10.5",
+    "@types/node": "^22.20.8",
     "prisma": "^7.10.1",
-    "tsx": "^4.23.15",
-    "typescript": "^5.7.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
     "vite-plus": "1.8.0"
   }
 }

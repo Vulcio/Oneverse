@@ -18,9 +18,9 @@
     "@oneverse/app": "workspace:*",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
-    "lucide-react": "^1.85.0",
+    "lucide-react": "^1.94.0",
     "react-day-picker": "^9.14.0",
-    "react-i18next": "^17.0.14"
+    "react-i18next": "^17.1.13"
   },
   "peerDependencies": {
     "@tanstack/react-router": "^1.170.46",
@@ -30,12 +30,12 @@
   },
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
-    "@tanstack/react-router": "^1.170.46",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.2.0",
-    "i18next": "^26.4.2",
+    "@tanstack/react-router": "^1.171.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "i18next": "^26.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^5.7.3"
+    "typescript": "^5.9.3"
   }
 }

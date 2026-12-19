@@ -10,8 +10,8 @@
     "preview": "astro preview --port 4321"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.42.4",
-    "astro": "^7.4.14",
+    "@astrojs/starlight": "^0.42.11",
+    "astro": "^7.5.2",
     "sharp": "^0.35.6",
     "starlight-links-validator": "^0.26.0"
   }
