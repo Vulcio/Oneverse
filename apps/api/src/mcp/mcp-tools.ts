@@ -1,19 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
-import { readDeckDocument, readSongDocument, textBoxText, type FeatureKey } from "@oneverse/core";
+import { readSongDocument, type FeatureKey } from "@oneverse/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { planiverseUrl, slidesUrl, songverseUrl } from "../common/utils/web-apps.js";
+import { planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
 import { SongVersionsService } from "../song-versions/song-versions.service.js";
 import { SetlistsService } from "../setlists/setlists.service.js";
 import { SongbooksService } from "../songbooks/songbooks.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
-import { DecksService } from "../decks/decks.service.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
 import { UsersService } from "../users/users.service.js";
 import { DAY_MS, dateText, isoDate, setAnswer, toolMaker } from "./tool-kit.js";
 import { McpWriteTools } from "./mcp-write-tools.js";
+import { McpPlanTools } from "./mcp-plan-tools.js";
+import { McpDeckTools } from "./mcp-deck-tools.js";
 import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
 
 /** Who's asking, and through which app: the person, as the agent acts for them (issue #751). */
@@ -21,7 +22,7 @@ export interface AgentCaller {
   user: AuthenticatedUser;
   /** The OAuth client the agent signed in as ("https://claude.ai/oauth/mcp.json", or a registered id). */
   clientId: string;
-  /** What the person allowed it: oneverse:read always, oneverse:write to make and change songs and sets. */
+  /** What the person allowed it: oneverse:read always, oneverse:write to make and change things (songs, sets, answers, events, decks). */
   scopes: string[];
   /** The features not open to everyone yet (Admin > Features) that are open to the person: a tool for one comes only with it, as its routes do. */
   features: readonly FeatureKey[];
@@ -43,9 +44,10 @@ export class McpTools {
     private readonly songbooks: SongbooksService,
     private readonly sets: SetlistsService,
     private readonly availability: AvailabilityService,
-    private readonly decks: DecksService,
     private readonly bibles: BiblesService,
     private readonly writes: McpWriteTools,
+    private readonly plan: McpPlanTools,
+    private readonly deckTools: McpDeckTools,
   ) {}
 
   register(server: McpServer, caller: AgentCaller): void {
@@ -245,48 +247,6 @@ export class McpTools {
       },
     );
 
-    // Oneverse Slides, while Admin > Features keeps it to some (its routes' @Feature("slides")).
-    if (caller.features.includes("slides")) {
-      tool(
-        "list_decks",
-        "List slide decks",
-        "The Oneverse Slides decks the person can open: their own, their teams' and their organisations'.",
-        z.strictObject({
-          teamId: z.string().trim().max(40).optional().describe("Only this team's"),
-          organizationId: z.string().trim().max(40).optional().describe("Only this organisation's"),
-          mine: z.boolean().optional().describe("Only the person's own"),
-        }),
-        async (query) => {
-          const decks = await this.decks.list(user, query);
-          const slides = slidesUrl();
-          return { decks: (decks as { id: string }[]).map((deck) => ({ ...deck, ...(slides && { url: `${slides}/decks/${deck.id}` }) })) };
-        },
-      );
-
-      tool(
-        "get_deck",
-        "Get a slide deck",
-        "One deck's outline: each slide's words and speaker notes, in order.",
-        z.strictObject({ deckId: z.string().trim().min(1).max(100).describe("The deck's id, from list_decks or get_set") }),
-        async ({ deckId }) => {
-          const deck = await this.decks.get(user, deckId);
-          const document = readDeckDocument(deck.document);
-          const slides = slidesUrl();
-          return {
-            id: deck.id,
-            name: deck.name,
-            slides: document.slides.map((slide, index) => ({
-              number: index + 1,
-              hidden: slide.hidden,
-              text: slide.elements.flatMap((element) => (element.kind === "text" ? [textBoxText(element.paragraphs)] : [])).filter((text) => text.trim()),
-              notes: slide.notes,
-            })),
-            ...(slides && { url: `${slides}/decks/${deck.id}` }),
-          };
-        },
-      );
-    }
-
     tool("list_bibles", "List Bibles", "The Bibles imported on this server, with what each may be used for. Their ids are for get_passage.", z.strictObject({}), async () => ({ bibles: await this.bibles.list() }));
 
     tool(
@@ -301,5 +261,9 @@ export class McpTools {
     );
     // Making and changing songs and sets (step 3), only when the person allowed it.
     if (caller.scopes.includes(AGENT_WRITE_SCOPE)) this.writes.register(server, caller);
+    // Oneverse Plan (step 4): its reads, and its writes when allowed.
+    this.plan.register(server, caller);
+    // Oneverse Slides (step 5), while Admin > Features keeps it to some (its routes' @Feature("slides")).
+    if (caller.features.includes("slides")) this.deckTools.register(server, caller);
   }
 }

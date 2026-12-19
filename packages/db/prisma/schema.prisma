@@ -4830,6 +4830,8 @@ model DeckRevision {
   name      String
   document  Json
   userId    String?
+  // Saved through an AI app (issue #751): its name then, as on a song's history.
+  viaApp    String?
   createdAt DateTime @default(now())
 
   deck Deck  @relation(fields: [deckId], references: [id], onDelete: Cascade)

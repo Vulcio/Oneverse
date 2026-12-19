@@ -13,6 +13,8 @@ import type { AgentCaller } from "./mcp-tools.js";
 import { REMOVES, WRITES, dateText, setAnswer, toolMaker } from "./tool-kit.js";
 
 const id = (what: string) => z.string().trim().min(1).max(100).describe(what);
+/** add_to_set's deck, when Slides gives it the field. */
+const deckOf = (args: object): string | undefined => ("deckId" in args && typeof args.deckId === "string" ? args.deckId : undefined);
 const names = (what: string) => z.array(z.string().trim().min(1).max(200)).max(20).optional().describe(what);
 
 /** What both create_song and update_song take: the song's details, its chart as ChordPro or plain text. */
@@ -71,8 +73,10 @@ export class McpWriteTools {
     private readonly access: AccessPolicyService,
   ) {}
 
-  register(server: McpServer, { user }: AgentCaller): void {
+  register(server: McpServer, { user, features }: AgentCaller): void {
     const tool = toolMaker(server);
+    // A deck in a set: only while Oneverse Slides is open to the person (Admin > Features).
+    const decks = features.includes("slides");
     const app = songverseUrl();
 
     /** Semitones from the song's own key to `key`, for a set item. */
@@ -177,7 +181,7 @@ export class McpWriteTools {
     tool(
       "add_to_set",
       "Add to a set",
-      "Adds a song (in a key of your choice), slides of text or a Bible passage to a set the person may edit, at the end or after one of its items. One of songId, text or passage. A personal song in a team's set needs teamAccess: ask the person whether to share it with the team or move it there.",
+      `Adds a song (in a key of your choice), slides of text${decks ? ", a slide deck" : ""} or a Bible passage to a set the person may edit, at the end or after one of its items. One of songId, text${decks ? ", deckId" : ""} or passage. A personal song in a team's set needs teamAccess: ask the person whether to share it with the team or move it there.`,
       z.strictObject({
         setId: id("The set's id"),
         songId: id("A song, from search_songs").optional(),
@@ -185,6 +189,7 @@ export class McpWriteTools {
         transposeSteps: z.number().int().min(-11).max(11).optional().describe("Or: semitones from the song's own key"),
         text: z.strictObject({ title: z.string().trim().max(120), body: z.string().max(5000).describe("Its slides: paragraphs split by a blank line") }).optional(),
         passage: z.strictObject({ bibleId: id("A Bible's id, from list_bibles"), reference: z.string().trim().min(1).max(200).describe('Like "John 3:16-18"') }).optional(),
+        ...(decks ? { deckId: id("A slide deck, from list_decks").optional() } : {}),
         afterItemId: id("Right after this item of the set; left out, at the end").optional(),
         teamAccess: z.enum(["share", "move"]).optional().describe("For one of the person's own songs in a team's set: share it with the team, or move it to the team"),
       }),
@@ -196,6 +201,7 @@ export class McpWriteTools {
           ...(args.songId && { songVersionId: args.songId }),
           ...(args.text && { text: args.text }),
           ...(args.passage && { passage: args.passage }),
+          ...(deckOf(args) && { deckId: deckOf(args) }),
           ...(transposeSteps !== undefined && { transposeSteps }),
           ...(args.afterItemId && { afterItemId: args.afterItemId }),
           ...(args.teamAccess && { teamAccess: args.teamAccess }),

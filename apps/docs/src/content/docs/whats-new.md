@@ -9,7 +9,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### AI apps
 
-- Connect Claude, ChatGPT, Codex or another AI app to your Oneverse: it can find your songs and read their charts, look through your sets, songbooks and decks, and read your calendar, as you and with your rights. If you let it, it also adds songs and builds your sets, each change to a song marked with the app's name in its history; it never deletes anything. Allow it once on Oneverse, remove it any time in **Connected apps** (see [AI apps](/ai-apps/)).
+- Connect Claude, ChatGPT, Codex or another AI app to your Oneverse: it can find your songs and read their charts, look through your sets, songbooks and decks, and read your calendar, as you and with your rights. If you let it, it also adds songs and builds your sets, answers your dates, plans the events and line-ups of teams you run, and makes slide decks from an outline, each change to a song or a deck marked with the app's name in its history; it never deletes anything. Allow it once on Oneverse, remove it any time in **Connected apps** (see [AI apps](/ai-apps/)).
 
 ### Finding your way
 

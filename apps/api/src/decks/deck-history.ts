@@ -1,5 +1,6 @@
 import { readDeckDocument, type DeckDocument } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
+import { currentAgent } from "../agents/agent-context.js";
 
 /** The newest saves a deck's history keeps (issue #646). */
 export const DECK_HISTORY_KEPT = 100;
@@ -24,7 +25,7 @@ export async function saveDeckDocument(tx: Prisma.TransactionClient, deckId: str
   const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { name: true, document: true } });
   const current = readDeckDocument(deck.document);
   if (current.revision !== document.revision) return false;
-  await tx.deckRevision.create({ data: { deckId, revision: current.revision, name: deck.name, document: current as unknown as Prisma.InputJsonValue, userId } });
+  await tx.deckRevision.create({ data: { deckId, revision: current.revision, name: deck.name, document: current as unknown as Prisma.InputJsonValue, userId, viaApp: currentAgent()?.name.slice(0, 100) ?? null } });
   const next: DeckDocument = { ...document, revision: current.revision + 1 };
   await tx.deck.update({ where: { id: deckId }, data: { document: next as unknown as Prisma.InputJsonValue, ...(options.name && { name: options.name }) } });
   const old = await tx.deckRevision.findMany({ where: { deckId }, select: { id: true }, orderBy: { revision: "desc" }, skip: DECK_HISTORY_KEPT });

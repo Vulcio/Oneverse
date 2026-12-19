@@ -179,7 +179,7 @@ export class DecksService {
     await this.visible(user, deckId);
     const revisions = await this.prisma.client.deckRevision.findMany({
       where: { deckId },
-      select: { id: true, revision: true, name: true, document: true, createdAt: true, user: { select: { id: true, displayName: true } } },
+      select: { id: true, revision: true, name: true, document: true, createdAt: true, viaApp: true, user: { select: { id: true, displayName: true } } },
       orderBy: { revision: "desc" },
     });
     return revisions.map((revision) => ({
@@ -189,6 +189,7 @@ export class DecksService {
       slides: readDeckDocument(revision.document).slides.length,
       savedAt: revision.createdAt.toISOString(),
       savedBy: revision.user ? { id: revision.user.id, displayName: revision.user.displayName } : null,
+      viaApp: revision.viaApp,
     }));
   }
 

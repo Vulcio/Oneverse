@@ -15,6 +15,7 @@ export * from "./templates.js";
 export * from "./sections.js";
 export * from "./animations.js";
 export * from "./morph.js";
+export * from "./outline.js";
 export * from "./youtube.js";
 
 /**
@@ -745,6 +746,8 @@ export interface DeckSave {
   slides: number;
   savedAt: string;
   savedBy: { id: string; displayName: string } | null;
+  /** The app it was saved through for them (an AI agent, issue #751), or null. */
+  viaApp: string | null;
 }
 
 /** A deck in a set (issue #646): what every screen shows, its files with their addresses. */
