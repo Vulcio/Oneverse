@@ -12,20 +12,24 @@ This repository holds the core and the web apps built on it:
 | **Oneverse** | Where people sign in, and their account, for every app ("Sign in with Oneverse") | `apps/oneverse` (app.oneverse.top), with its home (#538) |
 | **Songverse** | Songs and musicians: the library, charts and chords, arrangements, songbooks, practice and Live | `apps/web` (songverse.top) |
 | **Oneverse Plan** (Planiverse before #539) | Planning: events, rotas, groups and calendars, with the same accounts | `apps/planiverse` (plan.oneverse.top) |
-| Shared web parts | The UI, signing in and the account, the planning screens | `packages/ui`, `packages/app`, `packages/planning` |
+| **Oneverse Slides** | Slide decks: a slide editor, PowerPoint and PDF import, quizzes and polls, shown on the same screens as songs | `apps/slides` (slides.oneverse.top) |
+| **Screen app** | What big screens open, paired without signing in, and the operator's console (`/operate`) | `apps/screen` (screen.oneverse.top) |
+| **AI apps** | Claude, ChatGPT, Codex and other AI apps use Oneverse for the person who allows them, through an MCP server on the API | `apps/api/src/mcp` (api.oneverse.top/mcp) |
+| Shared web parts | The UI, signing in and the account, the planning screens, the screen's stage, the operator's controls | `packages/ui`, `packages/app`, `packages/planning`, `packages/screen`, `packages/operator` |
+| Pulse's live engine | The live session Oneverse Pulse runs on site, the same as the cloud's | `apps/pulse` |
 | Docs and website | The user documentation in English and French, and Oneverse's website | `apps/docs` (docs.oneverse.top), `apps/site` (oneverse.top) |
 
 Other parts live in their own repositories:
 [Songverse Sonic](https://github.com/Vulcio/songverse-sonic) (stem separation
 and music analysis, Python) and the on-site player
 [Oneverse Pulse](https://github.com/Vulcio/oneverse-pulse) (Rust, the on-site
-runtime). Planned: Songverse's native apps, Slideverse
-(presentations) and Oneverse Screen (native display apps).
+runtime), and [Oneverse Screen](https://github.com/Vulcio/oneverse-screen)
+(native display apps, Android). Planned: Songverse's native apps.
 
 Where it's going, and why: [the architecture blueprint](docs/oneverse-architecture.md).
 It's a direction, not a description of what's built. The shared packages are
-`@oneverse/*`; the apps still run at the `songverse.one` addresses until they
-move to their own domains.
+`@oneverse/*`; each app has its own address (#303), signing in at
+app.oneverse.top.
 
 User documentation, in English and French: [docs.oneverse.top](https://docs.oneverse.top) (source in `apps/docs`).
 
@@ -78,6 +82,15 @@ playing on Sunday, and share it with the people playing with you.
   own order just for that set. Players choose their own view
   on top: chords hidden for them, simpler chords, capo shapes, solfège
   ([format](docs/arrangement-document-v2.md)).
+- **Practice, Live and Sync play** – stems with their own mix, transposed
+  as they play, a metronome and click on the music's beats, the chord
+  grid, words for singers and the drummer's view; Live for the stage, and
+  Sync play keeping a set's song and tempo together across every device
+  in the room. Stems and the music's tempo, beats and sections come from
+  [Songverse Sonic](https://github.com/Vulcio/songverse-sonic).
+- **Screens** – a set's songs, Bible passages, text and decks on big screens,
+  with templates, presets and the operator's console; screens keep working
+  through a dropped network.
 - **Teams** – invite links, member and admin roles, and each member's
   instruments and other roles (sound, media, tech) shown on the team.
 - **Accounts** – email and password, passkeys and Google sign-in; email
@@ -93,23 +106,56 @@ playing on Sunday, and share it with the people playing with you.
 
 The planning on its own (issue #241), for people who plan without playing:
 My calendar, organisations and their groups (sub-groups, positions of their
-own), events that need several groups, availability, line-ups and
-reminders, and notifications by email and push. The same accounts and API
-as Songverse; a date's set opens in Songverse.
+own), events that need several groups, availability, line-ups, rehearsals,
+registrations and reminders, and notifications by email and push. The same
+accounts and API as Songverse; a date's set opens in Songverse.
+
+## Oneverse Slides
+
+Decks of slides (issue #646), owned by a person, a team or an organisation:
+a slide editor with page layouts, a brand kit, free pictures, Bible passages,
+animations and transitions; PowerPoint and PDF import, PowerPoint and PDF
+export; quizzes and polls played from phones. A set holds a deck by
+reference, shown on the screens like a song. While Admin > Features keeps it
+to some people, only they see it.
+
+## AI apps (MCP)
+
+Claude, ChatGPT, Codex, Cursor and other AI apps can use Oneverse for
+someone (issue #751): find songs and read their charts, look through sets,
+songbooks, the calendar and decks - and, if the person allows it, add songs,
+build sets, answer dates, plan the events and line-ups of teams they run, and
+make decks from an outline. Nothing is ever deleted, and every change to a
+song or a deck is marked with the app's name in its history.
+
+- The address is the API's followed by `/mcp` (`https://api.oneverse.top/mcp`).
+  Add it to the AI app as a connector or MCP server; it signs in through
+  Oneverse, which asks the person what to allow (read only, or read and
+  change). They remove an app any time in Settings > Account > Connected apps.
+- It's an MCP server (Streamable HTTP, stateless) with its own OAuth
+  resource: apps register by Client ID Metadata Document, or dynamic
+  registration as a fallback. Its tools call the API's services with the
+  person's rights; its ready-made prompts (plan a set, answer my dates…) show
+  as commands in the apps.
+- Admins can turn AI apps off, or allow only some hosts, in Admin > Agents.
+- For people: [AI apps](https://docs.oneverse.top/ai-apps/) in the docs. For
+  agents: the docs' [llms.txt](https://docs.oneverse.top/llms.txt) and the
+  [Oneverse skill](https://docs.oneverse.top/skills/oneverse/SKILL.md).
 
 ## Tech stack
 
 | Area | Built with |
 | --- | --- |
 | Monorepo | pnpm workspaces, Vite+ (tasks, linting, tests), TypeScript |
-| Web apps (`apps/oneverse`, `apps/web`, `apps/planiverse`) | TanStack Start and Router (React 19, SSR), Vite, Tailwind CSS 4, shadcn/ui, dnd-kit, react-i18next |
+| Web apps (`apps/oneverse`, `apps/web`, `apps/planiverse`, `apps/slides`, `apps/screen`) | TanStack Start and Router (React 19, SSR), Vite, Tailwind CSS 4, Base UI, dnd-kit, react-i18next |
+| AI apps | The Model Context Protocol's TypeScript SDK, Better Auth's MCP and Client ID Metadata Document plugins |
 | API (`apps/api`) | NestJS (ES modules), requests checked against the shared zod schemas, BetterAuth (sessions, passkeys, OAuth, JWTs for API calls), BullMQ workers on Redis, sharp for images, Resend for email |
 | Data (`packages/db`) | PostgreSQL with Prisma; migrations run when the API starts |
 | Shared (`packages/core`) | API client, zod schemas, ChordPro and chords-over-lyrics parsers, key transposition, translations, tested with Vitest |
 | Storage | Cloudflare R2 (S3-compatible) or local disk, content-addressed |
 | Docs (`apps/docs`) | Astro Starlight, English and French, screenshots taken by Playwright |
 | Website (`apps/site`) | A static Astro page at the root domain, English and French |
-| Deployment | Docker images for the API/worker, Songverse, Oneverse Plan, the docs and the website, run on Dokploy |
+| Deployment | Docker images for the API/worker, Oneverse, Songverse, Oneverse Plan, Oneverse Slides, the screen app, the docs and the website, run on Dokploy |
 
 ## Credits
 
@@ -128,6 +174,7 @@ Oneverse stands on a lot of open-source work. Thank you to everyone behind:
 | [react-easy-crop](https://github.com/ValentinH/react-easy-crop) | Cropping avatars and song images | MIT |
 | [i18next](https://www.i18next.com) and react-i18next | English and French | MIT |
 | [NestJS](https://nestjs.com) | The API | MIT |
+| [Model Context Protocol SDK](https://github.com/modelcontextprotocol/typescript-sdk) | The MCP server AI apps connect to | Apache-2.0 |
 | [Better Auth](https://www.better-auth.com) | Accounts, sessions, passkeys, Google sign-in, API tokens | MIT |
 | [Prisma](https://www.prisma.io) and [PostgreSQL](https://www.postgresql.org) | The database and its migrations | Apache-2.0 / PostgreSQL |
 | [BullMQ](https://bullmq.io), [ioredis](https://github.com/redis/ioredis) and [Redis](https://redis.io) | Background jobs, Sync play's sessions | MIT / MIT / RSALv2-SSPL-AGPL |
@@ -168,7 +215,7 @@ cp apps/api/.env.example apps/api/.env       # then fill in the values
 cp apps/web/.env.example apps/web/.env
 cp packages/db/.env.example packages/db/.env
 pnpm db:migrate
-pnpm dev                                     # Songverse :3000, API :3001, Oneverse Plan :3002, Oneverse :3003 (sign-in), docs :4321, website :4322
+pnpm dev                                     # Songverse :3000, API :3001, Oneverse Plan :3002, Oneverse :3003 (sign-in), screen app :3004, Slides :3005, docs :4321, website :4322
 ```
 
 `pnpm lint`, `pnpm type-check` and `pnpm test` run the checks across the

@@ -12,6 +12,7 @@ import { ConnectedAppsService, appHost } from "../agents/connected-apps.service.
 import { asAgent } from "../agents/agent-context.js";
 import { openFeatures } from "../features/features.js";
 import { McpTools, type AgentCaller } from "./mcp-tools.js";
+import { registerPrompts } from "./mcp-prompts.js";
 
 const INSTRUCTIONS = `Oneverse is where a church or band keeps its songs (Songverse), plans its events and who plays (Oneverse Plan) and makes its slides (Oneverse Slides). You act for one person, with exactly their rights. Words: a "song" is one version of a song with its chart; a "set" is the ordered list of songs and items for a service or a rehearsal; an "event date" is one date of a team's calendar, with a line-up of people in parts. Start with whoami to know their teams. Search before assuming a song isn't there. Every answer has a url the person can open. If the person allowed it, you can also make and change things (never delete them): songs and sets, their answers and places on their calendar, the events and line-ups of teams they run, and slide decks. Search before creating a song, give the revision get_song or get_deck returned when changing one, ask the person before changing what someone else made, and ask before answering for them or putting someone on a line-up when they didn't say so.`;
 
@@ -40,7 +41,10 @@ export class McpService implements OnModuleDestroy {
       ({ authInfo }) => {
         const server = new McpServer({ name: "oneverse", title: "Oneverse", version: serverVersion().version }, { instructions: INSTRUCTIONS });
         const caller = authInfo?.extra?.caller as AgentCaller | undefined;
-        if (caller) this.tools.register(server, caller);
+        if (caller) {
+          this.tools.register(server, caller);
+          registerPrompts(server, caller);
+        }
         return server;
       },
       // 2025-era clients (most of them today) too, answered statelessly.

@@ -40,6 +40,25 @@ Every change an AI app makes to a song is in the song's **History**, marked with
 
 Each answer links to the page in Songverse, Oneverse Plan or Oneverse Slides, so you can open it there. Others' email addresses are never in an answer. Oneverse Slides' decks are read only by those Slides is open to.
 
+## Ready-made prompts
+
+Oneverse gives AI apps a few prompts written out for what people ask most. Apps that show a server's prompts list them as commands or in a menu (in Claude, under the connector):
+
+- **What's coming up for me**: your next dates, what still needs an answer, and the sets to get ready.
+- **Find a song**: by its title, a line of its words or what it's about.
+- **Plan a set**: songs for a coming date that fit a theme, without repeating what was played lately, added once you agree.
+- **Add a song from its words and chords**: pasted from anywhere, checked against your library first.
+- **Answer my dates**: goes through the dates you haven't answered, and adds your days away.
+- **Fill a date's line-up**: for a team you run, who can come and a proposal for each part.
+- **Make a slide deck**: your notes turned into a deck, shown to you as an outline first.
+
+The ones that change things come only with an app you let change things, and the deck's only where Oneverse Slides is open to you. The app always shows you what it will do and waits for your yes before it adds, answers or puts someone on a line-up.
+
+## For developers and agents
+
+- [llms.txt](https://docs.oneverse.top/llms.txt) lists these docs for AI apps, and [llms-full.txt](https://docs.oneverse.top/llms-full.txt) has every page in one file.
+- [The Oneverse skill](https://docs.oneverse.top/skills/oneverse/SKILL.md) tells an agent how to use Oneverse's tools well: its words, what to read first, when to ask you. Add it to an app that takes skills (Claude, Claude Code, Codex).
+
 ## Removing an app
 
 **Settings** > **Account** > **Connected apps** lists the apps you allowed, whether each only reads or also changes your songs, sets, calendar and decks, when you allowed them and when they last signed in. **Remove**, then **Remove access**, stops one at once: it has to ask you again to come back.

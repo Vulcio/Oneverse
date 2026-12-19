@@ -21,6 +21,8 @@ const WRITE = "openid profile offline_access oneverse:read oneverse:write";
   const { client } = await connect(await app.signIn(member, "openid profile offline_access oneverse:read"));
   const names = (await client.listTools()).tools.map((tool) => tool.name);
   check("allowed to read only, the agent lists open places but can't answer or make events", names.includes("list_open_places") && names.includes("list_slide_layouts") && !names.includes("answer_event_date") && !names.includes("create_event") && !names.includes("create_deck"), names.join(", "));
+  const prompts = (await client.listPrompts()).prompts.map((one) => one.name);
+  check("…and only the prompts that read (step 6)", prompts.includes("my_week") && prompts.includes("find_song") && !prompts.includes("plan_set") && !prompts.includes("make_deck"), prompts.join(", "));
   await client.close();
 }
 
@@ -30,6 +32,11 @@ const asStranger = await connect(await app.signIn(stranger, WRITE));
 const names = (await asLead.client.listTools()).tools.map((tool) => tool.name);
 check("allowed to write, it has Plan's and Slides' tools", ["answer_event_date", "respond_to_place", "add_days_away", "take_open_place", "create_event", "update_event", "change_event_date", "assign_part", "unassign_part", "create_deck", "add_slides", "update_slide"].every((name) => names.includes(name)), names.join(", "));
 check("still nothing that deletes an event or a deck", !names.some((name) => /delete/.test(name)));
+const prompts = (await asLead.client.listPrompts()).prompts.map((one) => one.name);
+check("allowed to write, it has every ready-made prompt", ["my_week", "find_song", "plan_set", "add_song", "answer_dates", "fill_lineup", "make_deck"].every((name) => prompts.includes(name)), prompts.join(", "));
+const planSet = await asLead.client.getPrompt({ name: "plan_set", arguments: { date: "next Sunday", theme: "Psalm 23" } });
+const planText = planSet.messages[0]?.content?.text ?? "";
+check("a prompt is written out with what the person gave, and waits for their yes", planText.includes("Psalm 23") && planText.includes("next Sunday") && /add_to_set/.test(planText) && /yes/.test(planText), planText.slice(0, 300));
 
 // --- Events, by whoever runs the team
 const date = plus(5);

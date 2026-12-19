@@ -40,6 +40,25 @@ Chaque modification d'un chant faite par une application d'IA figure dans l'**Hi
 
 Chaque réponse renvoie à la page dans Songverse, Oneverse Plan ou Oneverse Slides, pour l'ouvrir là. Les adresses e-mail des autres ne figurent jamais dans une réponse. Les présentations de Oneverse Slides ne se lisent que par ceux à qui Slides est ouvert.
 
+## Requêtes toutes prêtes
+
+Oneverse donne aux applications d'IA quelques requêtes écrites pour ce qu'on demande le plus souvent. Les applications qui affichent les requêtes d'un serveur les proposent comme commandes ou dans un menu (dans Claude, sous le connecteur) :
+
+- **Ce qui m'attend** : vos prochaines dates, ce qui attend encore votre réponse, et les déroulés à préparer.
+- **Trouver un chant** : par son titre, une ligne de ses paroles ou son thème.
+- **Préparer un déroulé** : des chants pour une date à venir qui vont avec un thème, sans répéter ce qui a été joué récemment, ajoutés une fois que vous êtes d'accord.
+- **Ajouter un chant depuis ses paroles et accords** : collés de n'importe où, d'abord cherchés dans votre bibliothèque.
+- **Répondre pour mes dates** : passe en revue les dates sans réponse, et ajoute vos jours d'absence.
+- **Remplir l'équipe d'une date** : pour une équipe que vous gérez, qui peut venir et une proposition pour chaque poste.
+- **Créer une présentation** : vos notes changées en présentation, montrée d'abord sous forme de plan.
+
+Celles qui modifient quelque chose ne viennent qu'avec une application que vous laissez modifier, et celle des présentations seulement là où Oneverse Slides vous est ouvert. L'application vous montre toujours ce qu'elle va faire et attend votre accord avant d'ajouter, de répondre ou de mettre quelqu'un dans une équipe.
+
+## Pour les développeurs et les agents
+
+- [llms.txt](https://docs.oneverse.top/llms.txt) liste cette documentation pour les applications d'IA, et [llms-full.txt](https://docs.oneverse.top/llms-full.txt) réunit toutes les pages (en anglais) dans un seul fichier.
+- [La compétence Oneverse](https://docs.oneverse.top/skills/oneverse/SKILL.md) explique à un agent comment bien utiliser les outils de Oneverse : ses mots, quoi lire d'abord, quand vous demander. Ajoutez-la à une application qui prend des compétences (Claude, Claude Code, Codex).
+
 ## Retirer une application
 
 **Paramètres** > **Compte** > **Applications connectées** liste les applications que vous avez autorisées, si chacune ne fait que lire ou modifie aussi vos chants, déroulés, calendrier et présentations, quand vous l'avez fait et quand elles se sont connectées pour la dernière fois. **Retirer**, puis **Retirer l'accès**, en arrête une tout de suite : elle doit vous redemander pour revenir.
