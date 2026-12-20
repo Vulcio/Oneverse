@@ -5,8 +5,8 @@ import type { AskToJoinTeamRequest, CreateGroupRequest, DeclineTeamJoinRequestRe
 import type { OrganizationDateEditorsRequest } from "../../requests/events.js";
 import type { AskSongbookAccessRequest, DeclineSongbookAccessRequest, SongbookReaders } from "../../requests/songbooks.js";
 import type { AssignRolesRequest, CreateOwnRoleRequest, UpdateOwnRoleRequest } from "../../requests/roles.js";
-import type { CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
-import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSongbookAccess, OrganizationSummary, OwnRole, TeamJoinRequestView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
+import type { AddTeamMemberSchema, CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
+import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSongbookAccess, OrganizationSummary, OwnRole, TeamJoinRequestView, MyTeamInvitation, PersonToAdd, TeamMemberInvitationView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
 import { ownerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -55,6 +55,15 @@ export function organizationsEndpoints({ request }: EndpointContext) {
     acceptTeamJoinRequest: (teamId: string, requestId: string) => request<void>(`/teams/${teamId}/join-requests/${requestId}/accept`, { method: "POST" }),
     declineTeamJoinRequest: (teamId: string, requestId: string, data: DeclineTeamJoinRequestRequest = {}) =>
       request<void>(`/teams/${teamId}/join-requests/${requestId}/decline`, { method: "POST", body: JSON.stringify(data) }),
+    /** People already on the server added by whoever runs the team (issue #766): in once they accept. */
+    peopleToAdd: (teamId: string, q = "") => request<PersonToAdd[]>(`/teams/${teamId}/people-to-add${q ? `?${new URLSearchParams({ q })}` : ""}`),
+    listTeamMemberInvitations: (teamId: string) => request<TeamMemberInvitationView[]>(`/teams/${teamId}/member-invitations`),
+    addTeamMember: (teamId: string, data: z.input<typeof AddTeamMemberSchema>) => request<TeamMemberInvitationView>(`/teams/${teamId}/member-invitations`, { method: "POST", body: JSON.stringify(data) }),
+    cancelTeamMemberInvitation: (teamId: string, invitationId: string) => request<void>(`/teams/${teamId}/member-invitations/${invitationId}`, { method: "DELETE" }),
+    /** The teams one was added to, waiting for one's answer; accepted, one is in. */
+    myTeamInvitations: () => request<MyTeamInvitation[]>("/team-invitations"),
+    acceptTeamInvitation: (invitationId: string) => request<TeamSummary>(`/team-invitations/${invitationId}/accept`, { method: "POST" }),
+    declineTeamInvitation: (invitationId: string) => request<void>(`/team-invitations/${invitationId}/decline`, { method: "POST" }),
     /** An organisation's songbooks: who reads each and the asks waiting (its admins), what their teams have (its teams' admins) - issue #665. */
     getOrganizationSongbookAccess: (organizationId: string) => request<OrganizationSongbookAccess>(`/organizations/${encodeURIComponent(organizationId)}/songbook-access`),
     setSongbookReaders: (songbookId: string, readers: SongbookReaders) => request<void>(`/songbooks/${songbookId}/readers`, { method: "PUT", body: JSON.stringify({ readers }) }),

@@ -95,13 +95,16 @@ export class NotificationsService {
       take: limit + 1,
     });
     const items = rows.slice(0, limit);
-    const answers = await this.connectionAnswers(items);
+    const [answers, invitationAnswers] = await Promise.all([this.connectionAnswers(items), this.invitationAnswers(userId, items)]);
     return {
       items: items.map((row) => {
         const item = this.summary(row);
         const connectionId = row.kind === "CONNECTION_REQUESTED" ? (row.data as NotificationData | null)?.connectionId : undefined;
         const answer = connectionId ? (answers.get(connectionId) ?? "gone") : undefined;
-        return answer && answer !== "waiting" ? { ...item, data: { ...(row.data as object), connectionAnswer: answer } } : item;
+        if (answer && answer !== "waiting") return { ...item, data: { ...(row.data as object), connectionAnswer: answer } };
+        const invitationId = row.kind === "TEAM_INVITED" ? (row.data as NotificationData | null)?.invitationId : undefined;
+        const invitationAnswer = invitationId ? invitationAnswers.get(invitationId) : undefined;
+        return invitationAnswer && invitationAnswer !== "waiting" ? { ...item, data: { ...(row.data as object), invitationAnswer } } : item;
       }),
       more: rows.length > limit,
       unread: await this.unread(userId),
@@ -122,6 +125,30 @@ export class NotificationsService {
     if (ids.length === 0) return answers;
     const connections = await this.prisma.client.connection.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } });
     for (const connection of connections) answers.set(connection.id, connection.status === "PENDING" ? "waiting" : connection.status === "ACCEPTED" ? "accepted" : "declined");
+    return answers;
+  }
+
+  /**
+   * How each team one was added to among these was answered (issue #766), the same way: waiting, declined,
+   * or - the invitation gone - accepted if they're in the team, else gone (taken back).
+   */
+  private async invitationAnswers(userId: string, rows: { kind: string; data: Prisma.JsonValue }[]) {
+    const asked = rows.flatMap((row) => {
+      const data = row.kind === "TEAM_INVITED" ? (row.data as NotificationData | null) : null;
+      return typeof data?.invitationId === "string" ? [{ id: data.invitationId, teamId: data.teamId ?? null }] : [];
+    });
+    const answers = new Map<string, "waiting" | "accepted" | "declined" | "gone">();
+    if (asked.length === 0) return answers;
+    const [invitations, memberships] = await Promise.all([
+      this.prisma.client.teamMemberInvitation.findMany({ where: { id: { in: asked.map((one) => one.id) } }, select: { id: true, status: true } }),
+      this.prisma.client.teamMembership.findMany({ where: { userId, teamId: { in: asked.flatMap((one) => (one.teamId ? [one.teamId] : [])) } }, select: { teamId: true } }),
+    ]);
+    const status = new Map(invitations.map((one) => [one.id, one.status]));
+    const inTeams = new Set(memberships.map((one) => one.teamId));
+    for (const one of asked) {
+      const now = status.get(one.id);
+      answers.set(one.id, now === "PENDING" ? "waiting" : now === "DECLINED" ? "declined" : one.teamId && inTeams.has(one.teamId) ? "accepted" : "gone");
+    }
     return answers;
   }
 

@@ -64,11 +64,13 @@ export function NotificationList({ items, onRead, onOpened }: { items: AppNotifi
               <span className="min-w-0 flex-1">
                 <span className="block text-sm">{text.title}</span>
                 {/* A request to connect already answered says so below instead (issue #657). */}
-                {text.body && !item.data.connectionAnswer ? <span className="block text-xs text-muted-foreground">{text.body}</span> : null}
+                {text.body && !item.data.connectionAnswer && !item.data.invitationAnswer ? <span className="block text-xs text-muted-foreground">{text.body}</span> : null}
                 <span className="block text-xs text-muted-foreground">{ago(item.createdAt, i18n.language)}</span>
               </span>
             </button>
             {item.kind === "CONNECTION_REQUESTED" && item.data.connectionId ? <ConnectionAnswer connectionId={item.data.connectionId} answered={item.data.connectionAnswer} onAnswered={() => !item.read && onRead([item.id])} /> : null}
+            {/* Added to a team (issue #766): in once accepted, the same way. */}
+            {item.kind === "TEAM_INVITED" && item.data.invitationId ? <TeamInvitationAnswer invitationId={item.data.invitationId} answered={item.data.invitationAnswer} onAnswered={() => !item.read && onRead([item.id])} /> : null}
           </li>
         );
       })}
@@ -79,15 +81,38 @@ export function NotificationList({ items, onRead, onOpened }: { items: AppNotifi
 /** Accept or decline a request to connect, from its notification (issue #149). */
 function ConnectionAnswer({ connectionId, answered, onAnswered }: { connectionId: string; answered?: "accepted" | "declined" | "gone"; onAnswered: () => void }) {
   const { api } = usePlanning();
+  return <InlineAnswer kind="connection" answered={answered} onAnswered={onAnswered} send={(accept) => (accept ? api.acceptConnection(connectionId) : api.declineConnection(connectionId))} />;
+}
+
+/** Accept or decline being added to a team (issue #766), from its notification; accepted, the app's teams are read again. */
+function TeamInvitationAnswer({ invitationId, answered, onAnswered }: { invitationId: string; answered?: "accepted" | "declined" | "gone"; onAnswered: () => void }) {
+  const { api } = usePlanning();
+  const router = useRouter();
+  return (
+    <InlineAnswer
+      kind="team-invitation"
+      answered={answered}
+      onAnswered={onAnswered}
+      send={async (accept) => {
+        if (!accept) return api.declineTeamInvitation(invitationId);
+        await api.acceptTeamInvitation(invitationId);
+        await router.invalidate();
+      }}
+    />
+  );
+}
+
+/** Accept and Decline right in a notification; once answered (here, elsewhere, or taken back), what became of it. */
+function InlineAnswer({ kind, answered, onAnswered, send }: { kind: "connection" | "team-invitation"; answered?: "accepted" | "declined" | "gone"; onAnswered: () => void; send: (accept: boolean) => Promise<unknown> }) {
   const { t } = useTranslation();
   const [state, setState] = useState<"idle" | "busy" | "accepted" | "declined" | "gone">(answered ?? "idle");
   const answer = async (accept: boolean) => {
     setState("busy");
     try {
-      await (accept ? api.acceptConnection(connectionId) : api.declineConnection(connectionId));
+      await send(accept);
       setState(accept ? "accepted" : "declined");
     } catch (error) {
-      // Answered already (on People, or on another device): nothing left to do.
+      // Answered already (on People or Teams, or on another device), or taken back: nothing left to do.
       if (error instanceof ApiError && error.status === 404) setState("gone");
       else {
         setState("idle");
@@ -98,18 +123,18 @@ function ConnectionAnswer({ connectionId, answered, onAnswered }: { connectionId
   };
   if (state === "accepted" || state === "declined" || state === "gone") {
     return (
-      <p className="px-7 pb-2 text-xs text-muted-foreground" data-testid="connection-answered">
-        {state === "accepted" ? t("notifications.accepted") : state === "declined" ? t("notifications.declined") : t("notifications.alreadyAnswered")}
+      <p className="px-7 pb-2 text-xs text-muted-foreground" data-testid={`${kind}-answered`}>
+        {state === "accepted" ? t(kind === "connection" ? "notifications.accepted" : "notifications.teamAccepted") : state === "declined" ? t("notifications.declined") : t(kind === "connection" ? "notifications.alreadyAnswered" : "notifications.teamGone")}
       </p>
     );
   }
   return (
     <div className="flex gap-2 px-7 pb-2">
-      <Button size="sm" className="h-7" disabled={state === "busy"} onClick={() => void answer(true)} data-testid="connection-accept">
+      <Button size="sm" className="h-7" disabled={state === "busy"} onClick={() => void answer(true)} data-testid={`${kind}-accept`}>
         <Check />
         {t("notifications.accept")}
       </Button>
-      <Button size="sm" variant="outline" className="h-7" disabled={state === "busy"} onClick={() => void answer(false)} data-testid="connection-decline">
+      <Button size="sm" variant="outline" className="h-7" disabled={state === "busy"} onClick={() => void answer(false)} data-testid={`${kind}-decline`}>
         <X />
         {t("notifications.decline")}
       </Button>

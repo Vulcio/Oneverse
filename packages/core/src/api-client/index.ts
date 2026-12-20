@@ -1993,6 +1993,30 @@ export interface OrganizationSongbookAccess {
   }[];
 }
 
+/** Someone added to a team, waiting to accept (issue #766): for whoever runs the team. */
+export interface TeamMemberInvitationView {
+  id: string;
+  user: { id: string; displayName: string; avatarUrl: string | null };
+  role: TeamRole;
+  createdAt: string;
+}
+
+/** A team one was added to, waiting for one's answer (issue #766). */
+export interface MyTeamInvitation {
+  id: string;
+  team: { id: string; name: string; color: string | null; avatarUrl: string | null; organization: { id: string; name: string } | null };
+  role: TeamRole;
+  invitedBy: { id: string; displayName: string } | null;
+  createdAt: string;
+}
+
+/** Someone a team's admins may add (issue #766): name and picture only. */
+export interface PersonToAdd {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 export interface TeamJoinRequestView {
   id: string;
   user: { id: string; displayName: string; avatarUrl: string | null };

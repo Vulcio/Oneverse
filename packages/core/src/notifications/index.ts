@@ -109,6 +109,10 @@ export const NOTIFICATION_KINDS = [
   // One's ask to join a team is accepted, or declined (with why, if said).
   "TEAM_JOIN_ACCEPTED",
   "TEAM_JOIN_DECLINED",
+  // One is added to a team by whoever runs it (issue #766): accept or decline; and, to whoever added them, a decline.
+  "TEAM_INVITED",
+  "TEAM_INVITATION_ACCEPTED",
+  "TEAM_INVITATION_DECLINED",
   // One is made an admin of a team, or a member again.
   "TEAM_ROLE_CHANGED",
   // A suggestion one made to someone's song is taken, or declined.
@@ -151,9 +155,9 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export const NOTIFICATION_SECTIONS = [
   { key: "dates", kinds: ["EVENT_DATE_CANCELLED", "EVENT_DATE_CHANGED", "EVENT_DATE_MOVED", "EVENT_CANCELLED", "REHEARSAL_PLANNED", "REHEARSAL_CHANGED", "REHEARSAL_CANCELLED", "EVENT_TOMORROW", "SET_READY", "HOSTING", "SERIES_ACCEPTED", "SERIES_DECLINED"] },
   { key: "lineups", kinds: ["SCHEDULED", "UNSCHEDULED", "ANSWERS_REQUESTED", "ANSWER_DEADLINE", "ANSWERED_FOR_YOU", "SWAP_OFFERED", "SWAP_TAKEN", "OFFER_CONFIRMED"] },
-  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "TEAM_JOINED", "TEAM_JOINED_OPEN", "TEAM_JOIN_REQUESTED", "SONGBOOK_ACCESS_REQUESTED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_REQUESTED", "SONG_REQUEST_NEW", "SONG_REQUEST_TO_REVIEW", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED", "SCREEN_REQUESTED", "SCREEN_REQUEST_APPROVED", "SCREEN_REQUEST_DECLINED"] },
+  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "TEAM_JOINED", "TEAM_INVITATION_ACCEPTED", "TEAM_INVITATION_DECLINED", "TEAM_JOINED_OPEN", "TEAM_JOIN_REQUESTED", "SONGBOOK_ACCESS_REQUESTED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_REQUESTED", "SONG_REQUEST_NEW", "SONG_REQUEST_TO_REVIEW", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED", "SCREEN_REQUESTED", "SCREEN_REQUEST_APPROVED", "SCREEN_REQUEST_DECLINED"] },
   { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "SONGBOOK_ACCESS_GRANTED", "SONGBOOK_ACCESS_DECLINED", "NOTE_REPLY", "PART_RECORDED", "RECORDING_ASKED", "RECORDING_ASK_ACCEPTED", "RECORDING_ASK_DECLINED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUGGESTION_RECEIVED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED", "SONG_REQUEST_ADDED", "SONG_REQUEST_DECLINED", "SONG_REQUEST_FULFILLED", "SONG_REQUEST_REFUSED", "SONG_REQUEST_SENT_BACK"] },
-  { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED", "TEAM_JOIN_ACCEPTED", "TEAM_JOIN_DECLINED"] },
+  { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED", "TEAM_JOIN_ACCEPTED", "TEAM_JOIN_DECLINED", "TEAM_INVITED"] },
   { key: "organizations", kinds: ["ORGANIZATION_REQUESTED", "ORGANIZATION_APPROVED", "ORGANIZATION_DECLINED"] },
   { key: "news", kinds: ["ANNOUNCEMENT", "ORGANIZATION_ANNOUNCEMENT", "TEAM_ANNOUNCEMENT"] },
 ] as const satisfies readonly { key: string; kinds: readonly NotificationKind[] }[];
@@ -211,6 +215,11 @@ export interface NotificationData {
   connectionId?: string;
   /** How that request was answered, added by the API when it lists notifications (issue #657); left out while it waits. */
   connectionAnswer?: "accepted" | "declined" | "gone";
+  /** The team one was added to (issue #766): accepted or declined from the notification, answered as a request to connect. */
+  invitationId?: string;
+  /** Its team's id, to tell an accepted invitation from one taken back once it's gone. */
+  teamId?: string;
+  invitationAnswer?: "accepted" | "declined" | "gone";
   /** An announcement's own words (issue #536), by language ("en", "fr"): the reader's, else English, else the first. */
   texts?: AnnouncementTexts;
 }

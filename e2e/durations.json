@@ -397,8 +397,10 @@
 "web/waveforms": 6,
 "web/words-view": 14,
 "api/registrations": 5,
+"api/team-add-people": 3,
 "api/team-joining": 3,
 "web/registrations": 30,
+"web/team-add-people": 12,
 "web/team-joining": 10,
 "web/songbook-readers": 21
 }

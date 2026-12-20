@@ -23,6 +23,7 @@ import { AppearanceCard } from "../components/appearance-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { InvitationsCard, NewTeamForm } from "../components/team-manage";
 import { InviteLinksCard } from "../components/invite-links-card";
+import { AddPeopleCard } from "../components/team-member-invitations";
 import { LocationsCard } from "../components/locations";
 import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
@@ -447,6 +448,8 @@ export function TeamPage({ userId, data, adminCards }: { userId: string; data: N
       {/* The organisation it's part of (issue #241): its admins choose among those they run. */}
       {isAdmin && organizations && organizations.mode !== "NONE" ? <TeamOrganizationCard teamId={team.id} current={team.organization ?? null} organizations={organizations.organizations} onChanged={refresh} onError={setError} /> : null}
 
+      {/* People already on the server, added and in once they accept (issue #766). */}
+      {isAdmin ? <AddPeopleCard teamId={team.id} inOrganization={!!team.organization} onChanged={refresh} onError={setError} /> : null}
       {/* Invitations by email (issue #550), and those waiting. */}
       {isAdmin ? <InvitationsCard teamId={team.id} invitations={inviteLinks} onChanged={refresh} onError={setError} /> : null}
       {isAdmin ? (

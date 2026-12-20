@@ -350,6 +350,8 @@ model User {
   teamMemberships           TeamMembership[]
   teamJoinRequests          TeamJoinRequest[]        @relation("TeamJoinRequestsMade")
   answeredTeamJoinRequests  TeamJoinRequest[]        @relation("TeamJoinRequestsAnswered")
+  teamMemberInvitations     TeamMemberInvitation[]   @relation("TeamMemberInvitationsReceived")
+  sentTeamMemberInvitations TeamMemberInvitation[]   @relation("TeamMemberInvitationsSent")
   songbookAccessRequests    SongbookAccessRequest[]  @relation("SongbookAccessRequestsMade")
   answeredSongbookRequests  SongbookAccessRequest[]  @relation("SongbookAccessRequestsAnswered")
   announcementsWritten      Announcement[]           @relation("AnnouncementsWritten")
@@ -804,6 +806,8 @@ model Team {
   // How its organisation's members join it (issue #664), and those asking.
   joining                TeamJoining             @default(INVITE)
   joinRequests           TeamJoinRequest[]
+  // People added by its admins, waiting to accept (issue #766).
+  memberInvitations      TeamMemberInvitation[]
   // Organisation songbooks it asked for (issue #665).
   songbookAccessRequests SongbookAccessRequest[] @relation("SongbookAccessRequests")
   parentId               String?
@@ -1087,6 +1091,30 @@ model TeamJoinRequest {
   @@unique([teamId, userId])
   @@index([teamId, status])
   @@index([userId])
+}
+
+// Someone already on the server added to a team by whoever runs it (issue #766):
+// they're in once they accept. One row per person and team, waiting or declined;
+// accepted, it's a membership and the row goes. Added again after a decline, it
+// waits again.
+model TeamMemberInvitation {
+  id          String                @id @default(cuid())
+  teamId      String
+  userId      String
+  role        TeamRole              @default(MEMBER)
+  status      TeamJoinRequestStatus @default(PENDING)
+  invitedById String?
+  answeredAt  DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  team      Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User  @relation("TeamMemberInvitationsReceived", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("TeamMemberInvitationsSent", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([teamId, userId])
+  @@index([teamId, status])
+  @@index([userId, status])
 }
 
 model TeamInviteLink {

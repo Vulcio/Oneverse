@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
+import { MyTeamInvitationsCard } from "@oneverse/planning/components/team-member-invitations";
 
 export const Route = createFileRoute("/_protected/teams/")({
   component: TeamsIndex,
@@ -18,6 +19,9 @@ function TeamsIndex() {
         <h1 className="text-2xl font-semibold">{t("teams.myTeams")}</h1>
         <Button render={<Link to="/teams/new" />}>{t("teams.createTeam")}</Button>
       </div>
+
+      {/* Teams one was added to, waiting for one's answer (issue #766). */}
+      <MyTeamInvitationsCard />
 
       <Card>
         <CardContent>

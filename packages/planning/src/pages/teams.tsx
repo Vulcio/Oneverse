@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TeamGroups } from "../components/team-list";
 import { NewTeamForm } from "../components/team-manage";
+import { MyTeamInvitationsCard } from "../components/team-member-invitations";
 import { HostLink, usePlanning } from "../host";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -50,6 +51,8 @@ export function TeamsPage({ teams, organizations, creating: startCreating = fals
           </CardContent>
         </Card>
       ) : null}
+      {/* Teams one was added to, waiting for one's answer (issue #766). */}
+      <MyTeamInvitationsCard />
       {teams.length === 0 && !creating ? <p className="text-sm text-muted-foreground">{t("hub.noTeams")}</p> : null}
       {teams.length > 0 ? <TeamGroups teams={teams} /> : null}
     </div>

@@ -266,6 +266,17 @@ export const TeamInvitationSchema = z.strictObject({
   role: optional(z.enum(TEAM_ROLES)),
 });
 
+/** POST /teams/:id/member-invitations (issue #766): someone already on the server, added by whoever runs the team; in once they accept. */
+export const AddTeamMemberSchema = z.strictObject({
+  userId: z.string().min(1),
+  role: optional(z.enum(TEAM_ROLES)),
+});
+
+/** GET /teams/:id/people-to-add (issue #766): those one may add, by a part of their name. */
+export const PeopleToAddQuerySchema = z.strictObject({
+  q: optional(z.string().trim().max(100)),
+});
+
 /** Ask someone to connect: by their email, or (someone from your teams) their user id. */
 export const ConnectionRequestSchema = z.strictObject({
   email: optional(z.string().trim().toLowerCase().max(320).pipe(z.email())),
