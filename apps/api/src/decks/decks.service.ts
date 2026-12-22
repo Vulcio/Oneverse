@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { type DeckBrandView, BRAND_LOGO_KINDS, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -17,6 +17,7 @@ import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, imp
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
+import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
 
@@ -309,11 +310,12 @@ export class DecksService {
     const deck = await this.changeable(user, deckId);
     // A PDF, or a PowerPoint (issue #647); other presentations are saved as one of them first.
     const kind = importKind(file);
-    if (!kind) throw new BadRequestException("Slides are made from a PDF or a PowerPoint (.pptx): save the presentation as one first");
+    if (!kind) throw new BadRequestException("Slides are made from a PDF, a PowerPoint (.pptx) or an HTML presentation (.html): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     const importing = deck.importing as DeckImporting | null;
     if (importing && importing.state !== "failed" && importing.state !== "done") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
+    if (kind === "html") return this.importHtml(user, deckId, file);
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
     const stored = await this.storage.put(file.buffer, mimeType);
     const name = file.originalname.slice(0, 200);
@@ -324,6 +326,38 @@ export class DecksService {
     const state: DeckImporting = { fileId: source.id, name, state: "waiting", done: 0, pages: 0 };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
     await this.queue.add("import", { deckId, fileId: source.id, userId: user.id, name }, { removeOnComplete: 50, removeOnFail: 50 });
+    return this.get(user, deckId);
+  }
+
+  /**
+   * An HTML presentation (issue #768) as one slide at the end of the deck,
+   * filling it: kept whole as the deck's file, shown as it is, its pages
+   * that slide's steps. Read at once: there's nothing to draw.
+   */
+  private async importHtml(user: AuthenticatedUser, deckId: string, file: { buffer: Buffer; originalname: string }) {
+    const outline = readHtmlDeck(file.buffer.toString("utf8"));
+    const stored = await this.storage.put(file.buffer, "text/html");
+    const name = file.originalname.slice(0, 200);
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "html", storageKey: stored.hash, mimeType: "text/html", filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
+      select: { id: true },
+    });
+    const saved = await this.prisma.client.$transaction(async (tx) => {
+      const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
+      const document = readDeckDocument(deck.document);
+      const { width, height } = document.size;
+      const slide = newDeckSlide({
+        name: (outline.title ?? name.replace(/\.html?$/i, "")).slice(0, DECK_LIMITS.name) || null,
+        background: { color: "#ffffff", fit: "cover" },
+        elements: [{ id: generateId(ID_PREFIXES.slideElement), kind: "html", x: 0, y: 0, w: width, h: height, file: created.id, pages: outline.titles.length, titles: outline.titles }],
+        words: outline.titles.join("\n").slice(0, DECK_LIMITS.text),
+        source: { kind: "html", name },
+      });
+      return saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id);
+    });
+    if (!saved) throw new ConflictException("The deck changed while the file came in: try again");
+    const state: DeckImporting = { fileId: created.id, name, state: "done", done: 1, pages: 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) };
+    await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
     return this.get(user, deckId);
   }
 

@@ -584,6 +584,10 @@ const en = {
       masks: "Masks",
     },
     operator: {
+      html: {
+        live: "The page on the screens: tap, type and move through it here, and the screens do the same.",
+        watch: "The page on the screens.",
+      },
       quiz: {
         players_one: "{{count}} player",
         players_other: "{{count}} players",
@@ -4209,6 +4213,8 @@ const en = {
         transitions_other: "{{count}} transitions",
         fonts_one: "{{count}} embedded font",
         fonts_other: "{{count}} embedded fonts",
+        outside_one: "{{count}} thing from the internet",
+        outside_other: "{{count}} things from the internet",
       },
       hint: {
         charts: "Put a picture of the chart in its place.",
@@ -4220,10 +4226,11 @@ const en = {
         animations: "Effects Slides has nothing close to (colour changes, effects a click on a shape starts, sounds): the rest came in.",
         transitions: "Slides doesn't play transitions yet.",
         fonts: "Fonts the PowerPoint carries that couldn't be used (their maker doesn't allow it, or Slides can't unpack them yet): their text is drawn with a stand-in, listed above.",
+        outside: "An HTML presentation is shown with nothing from the internet (pictures, fonts, scripts it links to): ask for them to be put in the file itself.",
       },
       markSpots: "Mark the spots",
       marked: "Marked",
-      mark: { charts: "A chart was here", media: "A video or sound was here", pictures: "A picture was here", elements: "Something was here", shapes: "", text: "", animations: "", transitions: "", fonts: "" },
+      mark: { charts: "A chart was here", media: "A video or sound was here", pictures: "A picture was here", elements: "Something was here", shapes: "", text: "", animations: "", transitions: "", fonts: "", outside: "" },
       dismiss: "Dismiss",
     },
     notOpenTitle: "Oneverse Slides is coming",
@@ -4236,8 +4243,8 @@ const en = {
     owner: "Whose",
     mine: "Mine",
     create: "Create",
-    importFile: "Import PowerPoint or PDF",
-    importFileHint: "A PowerPoint (.pptx) comes in editable: its text, shapes, pictures and notes. A PDF's pages come in as pictures, their words kept for the stage screen and search.",
+    importFile: "Import a presentation",
+    importFileHint: "A PowerPoint (.pptx) comes in editable: its text, shapes, pictures and notes. A PDF's pages come in as pictures, their words kept for the stage screen and search. An HTML presentation (.html) is shown as it is, its buttons working.",
     empty: "No decks yet. Make one, or import a PowerPoint or a PDF.",
     slides_one: "{{count}} slide",
     slides_other: "{{count}} slides",

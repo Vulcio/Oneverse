@@ -1,4 +1,4 @@
-import type { DeckFileKind } from "@oneverse/core";
+import { HTML_DECK_LIMITS, type DeckFileKind } from "@oneverse/core";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,17 +7,18 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
 export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), or neither. */
-export function importKind(file: { buffer: Buffer; originalname: string }): "pdf" | "pptx" | null {
+/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), an HTML presentation (issue #768), or none. */
+export function importKind(file: { buffer: Buffer; originalname: string }): "pdf" | "pptx" | "html" | null {
   const head = file.buffer.subarray(0, 5).toString("latin1");
   if (head === "%PDF-") return "pdf";
   if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(file.originalname)) return "pptx";
+  if (/\.html?$/i.test(file.originalname) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(file.buffer.subarray(0, 4096).toString("utf8"))) return "html";
   return null;
 }
 
@@ -95,4 +96,4 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
 }
 
 /** The files a slide shows (not the file it was made from): its pictures, videos, sounds and fonts, what a set and a card carry. */
-export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font"];
+export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html"];

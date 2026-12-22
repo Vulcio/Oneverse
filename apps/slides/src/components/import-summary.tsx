@@ -18,6 +18,7 @@ const KINDS: { kind: keyof DeckLeftOut; mark: boolean }[] = [
   { kind: "animations", mark: false },
   { kind: "transitions", mark: false },
   { kind: "fonts", mark: false },
+  { kind: "outside", mark: false },
 ];
 
 /**

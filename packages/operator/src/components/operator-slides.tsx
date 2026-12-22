@@ -1,4 +1,4 @@
-import { deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, ListChecks, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +25,7 @@ import {
   type OperatorDisplay,
 } from "../lib/display-options";
 import type { OperatorItem } from "./operator-rundown";
+import { HtmlPanel } from "./operator-html";
 
 /** The slides' lettering (issue #358): the app's, a serif, a monospace, or a narrow one that fits more words to a tile. */
 const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
@@ -82,6 +83,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   });
   // A quiz this item shows, played now (issue #709): who's in, who answered, and ending it.
   const itemRuns = viewDeck ? deckQuizIds(viewDeck.document).flatMap((quizId) => (quizRuns[quizId] ? [quizRuns[quizId]] : [])) : [];
+  // An HTML presentation's page on the screens (issue #768): live under the presenter's hand.
+  const hereSlide = here !== null ? slides[here] : undefined;
+  const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
+  const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
   return (
@@ -98,6 +103,20 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())}
         />
       ))}
+      {htmlSlide && viewDeck && presenting && hereSlide ? (
+        <HtmlPanel
+          deck={viewDeck}
+          slide={htmlSlide}
+          step={hereSlide.deck?.step ?? 0}
+          presenting={presenting}
+          canPresent={canPresent}
+          onPage={(page) => {
+            const index = pageAt(page);
+            if (index >= 0 && index !== here) send(index);
+          }}
+          onPresent={presentScreens}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="icon" variant="outline" disabled={!canPresent || here === null || here <= 0} onClick={() => here !== null && send(here - 1)} aria-label={t("screens.previousSlide")}>
           <ChevronLeft />
@@ -220,6 +239,9 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
   const header = color === "header" && pass;
   const deckSlide = slide.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
   const quizLabel = quizStepLabel(deck, slide, t);
+  // An HTML presentation's pages (issue #768) are named by their own titles.
+  const html = deckSlide ? deckHtmlElement(deckSlide) : null;
+  const pageLabel = html ? html.titles[slide.deck?.step ?? 0] || t("screens.operator.buildStep", { step: (slide.deck?.step ?? 0) + 1 }) : null;
   return (
     <button
       type="button"
@@ -258,7 +280,11 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
           <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
           {/* A Quiz slide's steps are named (issue #714): Join, 2 · Asking, Leaderboard… */}
-          {quizLabel ? (
+          {pageLabel ? (
+            <span className="absolute top-1 right-1 left-1 truncate rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-html-page="">
+              {pageLabel}
+            </span>
+          ) : quizLabel ? (
             <span className="absolute top-1 right-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-quiz-step="">
               {quizLabel}
             </span>

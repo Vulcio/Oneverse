@@ -6,6 +6,7 @@ import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
+import { DeckHtml, DeckStepHere } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
 export interface DeckLook {
@@ -133,6 +134,7 @@ export function DeckSlideView({
   const backdrop = background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null;
   return (
     <QuizHere.Provider value={quiz}>
+      <DeckStepHere.Provider value={step ?? 0}>
       <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
         <div
           ref={canvas}
@@ -185,6 +187,7 @@ export function DeckSlideView({
           {children}
         </div>
       </div>
+      </DeckStepHere.Provider>
     </QuizHere.Provider>
   );
 }
@@ -286,6 +289,7 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
     ) : null;
   }
   if (element.kind === "youtube") return <YouTube element={element} place={place} plays={plays} />;
+  if (element.kind === "html") return <DeckHtml element={element} url={file(element.file)?.url} place={place} />;
   if (element.shape === "line") {
     // A level or upright line has no height or width: its drawing gets one, the line staying where it is.
     const w = Math.max(element.w, 1);

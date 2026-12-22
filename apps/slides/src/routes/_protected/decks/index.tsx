@@ -164,7 +164,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
     try {
       const [scope, id] = owner.split(":");
       const deck = await apiClient.createDeck({
-        name: name.trim() || file?.name.replace(/\.(pdf|pptx|ppsx|potx)$/i, "") || t("slidesApp.untitled"),
+        name: name.trim() || file?.name.replace(/\.(pdf|pptx|ppsx|potx|html?)$/i, "") || t("slidesApp.untitled"),
         ...(scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {}),
         // Its slide size (issue #680); an imported file brings its own.
         ...(making === "blank" ? { document: emptyDeckDocument(size) } : {}),
@@ -187,12 +187,12 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
           </DialogHeader>
           {making === "import" ? (
             <Field>
-              <input ref={input} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
+              <input ref={input} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,text/html,.html,.htm" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
             </Field>
           ) : null}
           <Field>
             <FieldLabel htmlFor="deck-name">{t("slidesApp.name")}</FieldLabel>
-            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={file?.name.replace(/\.(pdf|pptx|ppsx|potx)$/i, "") || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
+            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={file?.name.replace(/\.(pdf|pptx|ppsx|potx|html?)$/i, "") || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
           </Field>
           {choices.length > 0 ? (
             <Field>

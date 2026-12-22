@@ -6,6 +6,7 @@ import { renderSVG } from "uqr";
 import { ScreenMenu } from "./screen-menu";
 import { ScreenSetPicker } from "./screen-set-picker";
 import { ScreenStage } from "./screen-stage";
+import { DeckHtmlHere } from "./deck-html";
 import { stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
 import { setlistTitle } from "../lib/set-items";
 import { useStageShowing } from "../lib/stage-showing";
@@ -107,6 +108,9 @@ function Showing({
 }) {
   const { t, i18n } = useTranslation();
   const set = current.set;
+  // What the presenter did on an HTML presentation's page (issue #768), done here too.
+  const actsKey = JSON.stringify(presenting?.acts ?? []);
+  const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
   const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes, quizRuns });
   // Where the music is (issue #395), for a template following it: the leader's click, while it plays for the song on screen.
   const metronome = music?.metronome ?? null;
@@ -212,6 +216,7 @@ function Showing({
       }}
       {...press}
     >
+      <DeckHtmlHere.Provider value={htmlControl}>
       <ScreenStage
         className="size-full"
         theme={look}
@@ -225,6 +230,7 @@ function Showing({
         position={position}
         videoInput
       />
+      </DeckHtmlHere.Provider>
       {showPicker ? <ScreenSetPicker onClose={set ? () => setPicking(false) : undefined} /> : null}
       {menu && !showPicker ? (
         <ScreenMenu

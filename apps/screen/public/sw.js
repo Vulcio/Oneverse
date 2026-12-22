@@ -20,6 +20,8 @@ const CACHE = `oneverse-screen-app-${BUILD}`;
 const FILES = "oneverse-screen-files";
 /** The screen's page: only it works offline, not the operator's console. */
 const PAGE = "/";
+/** The page an HTML presentation is shown in (HTML_DECK_FRAME_PATH in @oneverse/core). */
+const FRAME = "/html-deck-frame";
 // A network that hangs counts as down after this long.
 const NAVIGATION_TIMEOUT_MS = 5000;
 
@@ -31,6 +33,8 @@ self.addEventListener("install", (event) => {
       await cache.addAll(PRECACHE);
       // The page as this build draws it, so a reload right after the update still opens offline.
       await cache.add(PAGE).catch(() => undefined);
+      // The page an HTML presentation is shown in (issue #768), with its own policy.
+      await cache.add(FRAME).catch(() => undefined);
     })(),
   );
 });
@@ -79,6 +83,21 @@ async function cached(request) {
   return response;
 }
 
+// The HTML presentation's page: the network, else the copy kept (offline).
+async function frame(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await Promise.race([fetch(request), timeout(NAVIGATION_TIMEOUT_MS)]);
+    if (response.ok) {
+      await cache.put(FRAME, response.clone());
+      return response;
+    }
+  } catch {
+    // Offline.
+  }
+  return (await cache.match(FRAME)) ?? Response.error();
+}
+
 // A template file: the kept copy, else the network (a file not kept yet).
 async function file(request, key) {
   const hit = await caches.match(key, { cacheName: FILES });
@@ -97,6 +116,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     if (url.pathname === PAGE) event.respondWith(page(request));
+    else if (url.pathname === FRAME) event.respondWith(frame(request));
     return;
   }
   if (url.pathname.startsWith("/assets/") || PRECACHE.includes(url.pathname)) event.respondWith(cached(request));
