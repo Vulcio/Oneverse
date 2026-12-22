@@ -66,6 +66,7 @@ export function ElementPanel({
   onDelete,
   notice,
   fill,
+  slides = [],
   advanced = true,
   slideSize = { width: 1920, height: 1080 },
   className,
@@ -91,6 +92,8 @@ export function ElementPanel({
   notice?: ReactNode;
   /** What puts a picture or a video in a template's place for one (issue #680). */
   fill?: ReactNode;
+  /** The deck's other slides, one of which what's chosen can go to when pressed (issue #768). */
+  slides?: { id: string; name: string; hidden: boolean }[];
   /** Every value, or Simple mode's few (issue #690). */
   advanced?: boolean;
   slideSize?: { width: number; height: number };
@@ -122,6 +125,29 @@ export function ElementPanel({
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
+
+      {slides.length && elements.every((element) => element.kind !== "html" && element.kind !== "sound") ? (
+        <Group title={t("slidesApp.goTo.title")}>
+          <NativeSelect
+            compact
+            value={elements.every((element) => element.goTo === elements[0]!.goTo) ? (slides.find((one) => one.id === elements[0]!.goTo)?.id ?? "") : ""}
+            onChange={(event) => {
+              const goTo = event.target.value;
+              onChange((element) => clean({ ...element, goTo: goTo || undefined }));
+            }}
+            aria-label={t("slidesApp.goTo.title")}
+            data-testid="element-go-to"
+          >
+            <option value="">{t("slidesApp.goTo.none")}</option>
+            {slides.map((one) => (
+              <option key={one.id} value={one.id} disabled={one.hidden}>
+                {one.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <p className="text-xs text-muted-foreground">{t("slidesApp.goTo.hint")}</p>
+        </Group>
+      ) : null}
 
       <Group title={units > 1 ? t("slidesApp.lineUp") : t("slidesApp.alignOnSlide")}>
         <div className="flex flex-wrap gap-1">

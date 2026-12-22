@@ -593,6 +593,9 @@ const fr: typeof en = {
       masks: "Masques",
     },
     operator: {
+      links: {
+        live: "La diapositive à l'écran : appuyez sur ce qui mène à une autre diapositive, et les écrans y vont.",
+      },
       html: {
         live: "La page à l'écran : touchez, saisissez et naviguez ici, les écrans font de même.",
         watch: "La page à l'écran.",
@@ -4704,7 +4707,28 @@ const fr: typeof en = {
       open: "Ouvrir sur YouTube",
     },
     insert: "Ajouter à la diapositive",
+    goTo: {
+      title: "Au clic, aller à",
+      none: "Nulle part",
+      hint: "Au clic dans Lire ou dans la console de l'opérateur, cette diapositive s'affiche.",
+    },
+    htmlSlides: {
+      start: "Transformer en diapositives modifiables",
+      hint: "Chaque page devient une diapositive dont vous pouvez changer les mots, les formes et les images. Les formulaires et les calculateurs n'y fonctionnent plus.",
+      reading: "Lecture de la page {{n}} sur {{count}}…",
+      pictures: "Ajout de ses images…",
+      done_one: "{{count}} diapositive ajoutée",
+      done_other: "{{count}} diapositives ajoutées",
+      leftOut_one: "{{count}} image ou vidéo n'a pas pu être reprise.",
+      leftOut_other: "{{count}} images ou vidéos n'ont pas pu être reprises.",
+      unread_one: "{{count}} page n'a pas pu être lue.",
+      unread_other: "{{count}} pages n'ont pas pu être lues.",
+      working: "Ses formulaires et ses dessins s'affichent tels qu'ils étaient, mais ne fonctionnent plus.",
+      kept: "La présentation d'origine est gardée, masquée, avant elles.",
+      failed: "Cette présentation n'a pas pu être transformée en diapositives. Elle peut toujours être affichée telle quelle.",
+    },
     kind: {
+      html: "Présentation HTML",
       text: "Texte",
       rect: "Rectangle",
       ellipse: "Ellipse",

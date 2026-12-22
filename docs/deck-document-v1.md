@@ -96,6 +96,10 @@ lined up as one in the editor; screens draw them as any others, and they sit tog
 by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `deckFitSlides()` draws the layout again and
 moves each slot's element to its new place, keeping its words, picture and look.
 
+An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
+operator's console (`deckGoTos()`); screens draw nothing for it. One naming a hidden slide, or one the deck no longer
+has, does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).
+
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no

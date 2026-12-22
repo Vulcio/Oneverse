@@ -16,6 +16,8 @@ export interface DeckHtmlControl {
 }
 
 export const DeckHtmlHere = createContext<DeckHtmlControl>({});
+/** Where a slide's elements that go to another slide (issue #768) are pressed: under the presenter's hand, told the slide's id. Not on screens or in the editor. */
+export const DeckGoToHere = createContext<((slideId: string) => void) | null>(null);
 /** The step its slide shows: an HTML presentation's page. */
 export const DeckStepHere = createContext<number>(0);
 

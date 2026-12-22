@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
@@ -22,6 +22,7 @@ import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { YouTubeDialog, type YouTubeChosen } from "#/components/youtube-dialog";
 import { DeckPlayer } from "#/components/deck-player";
+import { HtmlToSlides } from "#/components/html-to-slides";
 import { ImportSummary } from "#/components/import-summary";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
@@ -706,6 +707,25 @@ function DeckPage() {
   }
   const index = slide ? doc.slides.indexOf(slide) : -1;
   const editable = deck.canEdit;
+  // An HTML presentation (issue #768), made into slides to edit from its slide's panel or its own.
+  const html = slide ? deckHtmlElement(slide) : null;
+  const htmlToSlides =
+    editable && doc && slide && html ? (
+      <HtmlToSlides
+        key={slide.id}
+        deckId={deckId}
+        size={doc.size}
+        slide={slide}
+        element={html}
+        file={files?.find((file) => file.id === html.file)}
+        onFiles={(added) => setDeck((current) => (current ? { ...current, files: [...current.files, ...added] } : current))}
+        onChange={(edit) => change(edit)}
+        onDone={(first) => {
+          setSelection([]);
+          setSelected(first);
+        }}
+      />
+    ) : null;
   const advanced = mode === "advanced";
   const section = slide ? deckSlideSection(doc, slide) : null;
   const freeOn = !!freeProviders && (freeProviders.pexels || freeProviders.pixabay);
@@ -1128,13 +1148,16 @@ function DeckPage() {
                       </Button>
                     ) : null}
                   </div>
-                ) : null
+                ) : (
+                  htmlToSlides
+                )
               }
+              slides={doc.slides.filter((one) => one.id !== slide.id).map((one) => ({ id: one.id, name: `${doc.slides.indexOf(one) + 1}. ${deckSlideName(one, t("slidesApp.slide", { n: doc.slides.indexOf(one) + 1 }))}`, hidden: one.hidden }))}
               notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
               className="flex-1"
             />
           ) : (
-            <SlidePanel key={slide.id} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
+            <SlidePanel key={slide.id} html={htmlToSlides} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
           )}
         </aside>
       ) : null}

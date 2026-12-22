@@ -2,7 +2,8 @@
 // network, what it keeps lasting while it's shown), its own button jumping to another of its pages moves
 // Play there, a key it doesn't use (a clicker's Page Up) moves the slides. In a set: the operator's
 // console shows the page on the screens live; what's tapped and typed there the paired screen does too, a
-// jump from its own button is presented, a clicker key pressed in it moves the slides; no page errors.
+// jump from its own button is presented, a clicker key pressed in it moves the slides. Turned into editable
+// slides: one a page, its jump still jumping in Play and the console; no page errors.
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
 import { htmlDeck } from "../lib/html-deck.mjs";
@@ -17,6 +18,23 @@ const imported = await (await fetch(`${API}/decks/${deck.id}/import`, { method: 
 if (imported.document?.slides?.[0]?.elements?.[0]?.pages !== 3) throw new Error(`not imported: ${JSON.stringify(imported).slice(0, 300)}`);
 const set = await api(maker, "POST", "/setlists", { name: `Guide night ${stamp}` });
 await api(maker, "POST", `/setlists/${set.id}/items`, { deckId: deck.id });
+
+// Another, to be made into slides.
+const editable = await api(maker, "POST", "/decks", { name: `Editable guide ${stamp}` });
+const again = new FormData();
+again.append("file", new Blob([htmlDeck(API)], { type: "text/html" }), "Guide.html");
+await fetch(`${API}/decks/${editable.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: again });
+const linkedSet = await api(maker, "POST", "/setlists", { name: `Editable night ${stamp}` });
+await api(maker, "POST", `/setlists/${linkedSet.id}/items`, { deckId: editable.id });
+/** What `read` gives once it gives something, within ten seconds. */
+async function until(read) {
+  for (let i = 0; i < 40; i++) {
+    const found = await read();
+    if (found) return found;
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  return null;
+}
 
 const browser = await chromium.launch();
 try {
@@ -133,6 +151,52 @@ try {
     await panel.frameLocator('[data-element="html"]').locator("#name").fill("Ada");
     page = tv;
     await tv.frameLocator('[data-element="html"]').locator("#echo", { hasText: "Ada" }).waitFor({ timeout: 10000 });
+  });
+
+  await step("turned into editable slides: one a page, the presentation kept hidden, undone in one go", async () => {
+    page = desk;
+    await desk.goto(`${SLIDES}/decks/${editable.id}`);
+    await desk.getByTestId("html-to-slides-start").click();
+    await desk.getByTestId("slide-list-item").nth(3).waitFor({ timeout: 30000 });
+    await desk.keyboard.press("ControlOrMeta+z");
+    await desk.getByTestId("slide-list-item").nth(1).waitFor({ state: "detached" });
+    await desk.keyboard.press("ControlOrMeta+Shift+z");
+    await desk.getByTestId("slide-list-item").nth(3).waitFor();
+    const slides = await until(async () => {
+      const { document } = await api(maker, "GET", `/decks/${editable.id}`);
+      return document.slides.length === 4 ? document.slides : null;
+    });
+    if (!slides) throw new Error("its slides weren't saved");
+    if (!slides[0].hidden || slides[0].elements[0].kind !== "html") throw new Error("the presentation wasn't kept hidden");
+    if (slides.slice(1).map((slide) => slide.name).join() !== "Welcome,Middle,The end") throw new Error(`named ${slides.map((slide) => slide.name)}`);
+    const said = slides[1].elements.flatMap((element) => (element.kind === "text" ? [element.paragraphs.flatMap((one) => one.runs.map((run) => run.text)).join("")] : []));
+    for (const words of ["Welcome", "To the end", "Open"]) if (!said.includes(words)) throw new Error(`no "${words}" in ${JSON.stringify(said)}`);
+    if (said.includes("Opened box")) throw new Error("a hidden box was brought in");
+    const linked = slides[1].elements.filter((element) => element.goTo);
+    if (!linked.length || linked.some((element) => element.goTo !== slides[3].id)) throw new Error(`its jump goes to ${JSON.stringify(linked.map((element) => element.goTo))}`);
+  });
+
+  await step("Play: its button still jumps to its last page, on the new slides", async () => {
+    await desk.getByTestId("slide-list-item").nth(1).click();
+    await desk.getByTestId("deck-play").click();
+    const stage = desk.getByTestId("deck-player-stage");
+    await stage.getByTestId("deck-go-to").last().click();
+    await stage.getByText("The end").waitFor({ timeout: 5000 });
+    await stage.getByTestId("deck-go-to").first().waitFor({ state: "detached" });
+    await desk.keyboard.press("Escape");
+  });
+
+  await step("the console: pressed on the slide there, the slide it goes to is presented", async () => {
+    await desk.goto(`${WEB}/sets/${linkedSet.id}/operate`);
+    await desk.getByTestId("operator-tab-slides").click();
+    await tiles.nth(2).waitFor();
+    await desk.getByTestId("operator-take-shared").click();
+    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await tiles.first().click();
+    const links = desk.getByTestId("operator-links");
+    await links.getByTestId("deck-go-to").last().click({ timeout: 10000 });
+    await tiles.nth(2).and(desk.locator('[aria-current="true"]')).waitFor({ timeout: 10000 });
+    await links.waitFor({ state: "detached" });
   });
 
   await step("no page errors", async () => {

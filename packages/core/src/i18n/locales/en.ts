@@ -594,6 +594,9 @@ const en = {
       masks: "Masks",
     },
     operator: {
+      links: {
+        live: "The slide on the screens: press what goes to another slide, and the screens go there.",
+      },
       html: {
         live: "The page on the screens: tap, type and move through it here, and the screens do the same.",
         watch: "The page on the screens.",
@@ -4702,6 +4705,26 @@ const en = {
       open: "Open on YouTube",
     },
     insert: "Put on the slide",
+    goTo: {
+      title: "When pressed, go to",
+      none: "Nowhere",
+      hint: "Pressed in Play or in the operator's console, it shows that slide.",
+    },
+    htmlSlides: {
+      start: "Turn into editable slides",
+      hint: "Each page becomes a slide whose words, shapes and pictures you can change. Forms and calculators stop working on them.",
+      reading: "Reading page {{n}} of {{count}}…",
+      pictures: "Adding its pictures…",
+      done_one: "{{count}} slide added",
+      done_other: "{{count}} slides added",
+      leftOut_one: "{{count}} picture or video couldn't be brought in.",
+      leftOut_other: "{{count}} pictures or videos couldn't be brought in.",
+      unread_one: "{{count}} page couldn't be read.",
+      unread_other: "{{count}} pages couldn't be read.",
+      working: "Its forms and drawings are shown as they were, but no longer work.",
+      kept: "The presentation as it was is kept, hidden, before them.",
+      failed: "This presentation couldn't be turned into slides. It can still be shown as it is.",
+    },
     kind: {
       text: "Text",
       rect: "Rectangle",
@@ -4714,6 +4737,7 @@ const en = {
       passage: "Bible passage",
       youtube: "YouTube video",
       sound: "Sound",
+      html: "HTML presentation",
       question: "Question",
       choices: "Answers",
       join: "Join code",

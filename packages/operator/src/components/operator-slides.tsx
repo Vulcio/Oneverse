@@ -1,4 +1,4 @@
-import { deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,7 @@ import {
   type OperatorDisplay,
 } from "../lib/display-options";
 import type { OperatorItem } from "./operator-rundown";
-import { HtmlPanel } from "./operator-html";
+import { HtmlPanel, LinksPanel } from "./operator-html";
 
 /** The slides' lettering (issue #358): the app's, a serif, a monospace, or a narrow one that fits more words to a tile. */
 const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
@@ -86,6 +86,8 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   // An HTML presentation's page on the screens (issue #768): live under the presenter's hand.
   const hereSlide = here !== null ? slides[here] : undefined;
   const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
+  // A slide with something on it that goes to another (issue #768): under the presenter's hand too.
+  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckGoTos(viewDeck.document, one).size) : undefined;
   const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
@@ -115,6 +117,21 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
             if (index >= 0 && index !== here) send(index);
           }}
           onPresent={presentScreens}
+        />
+      ) : null}
+      {linkSlide && viewDeck && hereSlide ? (
+        <LinksPanel
+          deck={viewDeck}
+          slide={linkSlide}
+          step={hereSlide.deck?.step ?? 0}
+          onSlide={
+            canPresent
+              ? (slideId) => {
+                  const index = slides.findIndex((one) => one.deck?.slideId === slideId);
+                  if (index >= 0) send(index);
+                }
+              : null
+          }
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-2">

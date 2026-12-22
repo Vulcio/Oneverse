@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -6,7 +6,7 @@ import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
-import { DeckHtml, DeckStepHere } from "./deck-html.js";
+import { DeckGoToHere, DeckHtml, DeckStepHere } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
 export interface DeckLook {
@@ -56,7 +56,7 @@ export function DeckSlideView({
   children,
 }: {
   /** Its size, and the fonts that came with it (drawn before any stand-in). */
-  deck: Pick<DeckDocument, "size"> & Partial<Pick<DeckDocument, "fonts">>;
+  deck: Pick<DeckDocument, "size"> & Partial<Pick<DeckDocument, "fonts" | "slides">>;
   slide: DeckSlide;
   look: DeckLook;
   className?: string;
@@ -74,6 +74,7 @@ export function DeckSlideView({
   morphWith?: DeckSlide | null;
   children?: ReactNode;
 }) {
+  const goTo = useContext(DeckGoToHere);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   // A Quiz slide's step is its quiz's (issue #649), not its animations'.
@@ -184,11 +185,29 @@ export function DeckSlideView({
               placed
             );
           })}
+          {goTo && deck.slides && phase !== "out" ? [...deckGoTos({ slides: deck.slides }, slide)].map(([elementId, slideId]) => <GoTo key={elementId} element={slide.elements.find((element) => element.id === elementId)!} label={deckSlideName(deck.slides!.find((one) => one.id === slideId)!, "")} onPress={() => goTo(slideId)} />) : null}
           {children}
         </div>
       </div>
       </DeckStepHere.Provider>
     </QuizHere.Provider>
+  );
+}
+
+/** Over an element that goes to another slide (issue #768), what whoever presents presses. */
+function GoTo({ element, label, onPress }: { element: DeckElement; label: string; onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+      style={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element), background: "transparent", border: 0, padding: 0, cursor: "pointer" }}
+      data-testid="deck-go-to"
+    />
   );
 }
 
@@ -552,7 +571,11 @@ export function deckTextBoxStyle(element: Extract<DeckElement, { kind: "text" }>
  */
 export function useDeckTextLift(element: Extract<DeckElement, { kind: "text" }> | null, look: DeckLook): number {
   const loaded = useFontsLoaded();
-  if (!element || !loaded) return 0;
+  return element && loaded ? deckTextLift(element, look) : 0;
+}
+
+/** The same, once its fonts are loaded: how far above a page's own place for them its words are drawn. */
+export function deckTextLift(element: Extract<DeckElement, { kind: "text" }>, look: DeckLook): number {
   const first = element.paragraphs[0];
   const run = first?.runs.find((each) => each.text) ?? first?.runs[0];
   const boxFace = faceOf(element.font);
