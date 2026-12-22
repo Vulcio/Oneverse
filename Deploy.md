@@ -51,7 +51,7 @@ Create a **Project** to hold everything, then add these five resources.
 
 ### Postgres
 
-**Database** → **Postgres**. Set a name and password, deploy it, and copy the connection string it gives you — that's your `DATABASE_URL` for the next three steps.
+**Database** → **Postgres**. Set a name and password, and the image `postgres:19`: Oneverse needs PostgreSQL 19 or newer ([ADR 0018](docs/adr/0018-postgres-19-or-newer.md)), and the API doesn't start on an older one. Deploy it, and copy the connection string it gives you — that's your `DATABASE_URL` for the next three steps.
 
 ### Redis
 
@@ -503,12 +503,11 @@ how big, what was copied, or why one failed - and has **Back up now**. A run
 that fails is retried 12 hours later; one missed while the Worker was down runs
 as soon as it's back.
 
-**pg_dump's version.** `Dockerfile.api` installs PostgreSQL's own client for
-majors 16, 17 and 18, and each backup and restore uses the one matching the
-server (`pg_dump` refuses a server newer than itself). For a newer Postgres,
-rebuild with `--build-arg POSTGRES_CLIENTS="16 17 18 19"` (in Dokploy: the
-app's build arguments), or the backups fail with "server version mismatch" in
-Admin > Backups.
+**pg_dump's version.** `Dockerfile.api` installs PostgreSQL's own client 19,
+and `pg_dump` refuses a server newer than itself. For a newer Postgres, rebuild
+with `--build-arg POSTGRES_CLIENTS="19 20"` (in Dokploy: the app's build
+arguments), or the backups fail with "server version mismatch" in Admin >
+Backups.
 
 The users' own copies of their songs (an archive each person can download and
 import again) are another feature, #351.
@@ -548,6 +547,38 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -md sha256 -pass env:SETTINGS_E
 pg_restore --no-owner --no-acl -d postgresql://…/new_db oneverse.dump
 ```
 The files are plain copies, named by the SHA-256 of their bytes.
+
+### Moving to a new Postgres major
+
+Oneverse needs PostgreSQL 19 or newer, the version CI tests. On an older one
+the API stops as it starts, before changing anything in the database, and says
+so in its logs. **Coming from 16, 17 or 18, move the database before deploying
+the version of Oneverse that needs 19.**
+
+A new major can't open an older one's data, so don't change the image on the
+existing database: copy it into a new one. Dokploy also picks where a database
+keeps its data from the image it's created with.
+
+1. Press **Back up now** in Songverse's Admin > Backups and wait for it to say
+   done: it's the copy to go back to.
+2. In Dokploy, create a **new** Postgres database, its image set to
+   `postgres:19` in the form, and deploy it. Leave the old one running.
+3. Stop the API and the Worker, so nothing is written from here on.
+4. Open the new database's terminal (`bash`) and copy the old one into it, with
+   both databases' internal connection URLs (without `?schema=public`):
+   ```
+   OLD='postgresql://…'
+   NEW='postgresql://…'
+   set -o pipefail
+   pg_dump -Fc --no-owner --no-acl -d "$OLD" | pg_restore --no-owner --no-acl --exit-on-error --single-transaction -d "$NEW" && echo COPIED
+   for DB in "$OLD" "$NEW"; do psql "$DB" -Atc 'select (select count(*) from "User"), (select count(*) from "SongVersion")'; done
+   ```
+   Go on only if it says `COPIED` and both lines of numbers are the same.
+5. Set `DATABASE_URL` on the API and the Worker to the new database, and deploy
+   both. Sign in, open a song and play its audio, then **Back up now** again.
+6. Keep the old database until you're sure, then delete it. Before step 5,
+   going back is starting the API and the Worker again; after it, what was
+   saved since is lost.
 
 ## 6. Versions, upgrading and rolling back
 

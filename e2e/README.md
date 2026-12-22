@@ -10,7 +10,7 @@ The database needs its migrations and seed applied (`pnpm --filter
 @oneverse/db exec prisma migrate deploy`, then `pnpm --filter @oneverse/db
 seed`) - some suites use the built-in global tags.
 
-1. Start Postgres and Redis, then the API, the Worker and the web apps, with the API's output
+1. Start Postgres (19 or newer: the API refuses an older one) and Redis, then the API, the Worker and the web apps, with the API's output
    going to a file - with no email provider configured the API prints the
    emails it would send, and the suites read verification links from there.
    Point the API's song artwork and song info at the suites' stand-ins for

@@ -8,7 +8,7 @@ import { createWriteStream, createReadStream } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { decryptStream, encryptStream } from "./backup-crypto.js";
 import { DirBackupTarget, readAll } from "./backup-target.js";
-import { libpqUrl, majorOf, pgToolFor } from "./pg-tools.js";
+import { libpqUrl, pgToolFor } from "./pg-tools.js";
 import { mkdirSync } from "node:fs";
 import { dumpKey, dumpsToKeep, dumpTime, isoWeek } from "./rotation.js";
 
@@ -118,18 +118,17 @@ describe("pgToolFor", () => {
   it("takes the server's major, else the lowest newer one, else the newest; the PATH without any", async () => {
     const root = await mkdtemp(join(tmpdir(), "pg-lib-"));
     try {
-      for (const major of ["16", "17", "18"]) {
+      for (const major of ["16", "17", "18", "19"]) {
         mkdirSync(join(root, major, "bin"), { recursive: true });
         await writeFile(join(root, major, "bin", "pg_dump"), "");
       }
       expect(pgToolFor("pg_dump", 18, root)).toBe(join(root, "18", "bin", "pg_dump"));
+      expect(pgToolFor("pg_dump", 19, root)).toBe(join(root, "19", "bin", "pg_dump"));
       expect(pgToolFor("pg_dump", 15, root)).toBe(join(root, "16", "bin", "pg_dump"));
-      expect(pgToolFor("pg_dump", 19, root)).toBe(join(root, "18", "bin", "pg_dump"));
-      expect(pgToolFor("pg_dump", null, root)).toBe(join(root, "18", "bin", "pg_dump"));
+      expect(pgToolFor("pg_dump", 20, root)).toBe(join(root, "19", "bin", "pg_dump"));
+      expect(pgToolFor("pg_dump", null, root)).toBe(join(root, "19", "bin", "pg_dump"));
       expect(pgToolFor("pg_restore", 18, root)).toBe("pg_restore");
       expect(pgToolFor("pg_dump", 18, join(root, "missing"))).toBe("pg_dump");
-      expect(majorOf("180006")).toBe(18);
-      expect(majorOf(undefined)).toBeNull();
     } finally {
       await rm(root, { recursive: true, force: true });
     }

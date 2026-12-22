@@ -16,7 +16,9 @@ import { registerOAuthClients } from "./auth/oauth-clients.js";
 import { webOrigins } from "./common/utils/web-apps.js";
 import { apiDocsAllowed } from "./security/security-settings.js";
 import { requestMemoMiddleware } from "./common/request-memo.js";
+import { requirePostgres } from "./common/postgres-version.js";
 import { serverVersion } from "./common/version.js";
+import { prisma } from "@oneverse/db";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { McpService } from "./mcp/mcp.service.js";
 import { apiResource } from "./auth/oauth-clients.js";
@@ -26,6 +28,8 @@ import { reportProcessErrors } from "./error-reporting/error-reporter.js";
 async function bootstrap() {
   // What nothing caught is reported before the process goes (issue #469).
   reportProcessErrors("api");
+  // Also checked before the migrations, in the image (check-postgres.ts).
+  await requirePostgres(prisma);
   // rawBody: a webhook's signature is checked against the bytes it came as (the Demucs API's, issue #63).
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   // Above Express's 100kb default: a songbook catalogue file is imported as

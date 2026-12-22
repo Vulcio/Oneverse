@@ -10,9 +10,9 @@
 ARG PLAYWRIGHT=1.56.1
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT}-noble
 
-# PostgreSQL's own client 18, CI's server (Ubuntu's is 16): the Worker's backups
+# PostgreSQL's own client 19, CI's server (Ubuntu's is 16): the Worker's backups
 # run pg_dump here, and pg_dump refuses a server newer than itself.
-ARG POSTGRES_CLIENT=18
+ARG POSTGRES_CLIENT=19
 RUN apt-get update -q \
   && apt-get install -y -q --no-install-recommends ffmpeg postgresql-common python3 curl git ca-certificates \
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \

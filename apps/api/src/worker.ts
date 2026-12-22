@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { prisma } from "@oneverse/db";
 import { AppModule } from "./app.module.js";
+import { requirePostgres } from "./common/postgres-version.js";
 import { startJobs } from "./jobs/start-jobs.js";
 import { reportProcessErrors } from "./error-reporting/error-reporter.js";
 
@@ -20,6 +22,7 @@ import { reportProcessErrors } from "./error-reporting/error-reporter.js";
 async function bootstrap() {
   // What nothing caught is reported before the process goes (issue #469).
   reportProcessErrors("worker");
+  await requirePostgres(prisma);
   const app = await NestFactory.createApplicationContext(AppModule);
   const stopHeartbeat = startJobs(app, "worker");
   console.log("Songverse worker started");
