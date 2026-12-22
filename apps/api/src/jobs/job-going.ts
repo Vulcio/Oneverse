@@ -14,6 +14,6 @@ export async function isJobGoing<T>(queue: Queue<T>, jobId: string, askedAt: Dat
   const state = await queue.getJobState(jobId);
   if (state === "completed" || state === "failed") return false;
   if (state !== "unknown") return true;
-  const going = await queue.getJobs(["active", "waiting", "delayed", "prioritized", "paused"]);
+  const going = await queue.getJobs(["active", "waiting", "delayed", "prioritized"]);
   return going.some((job) => job && isIt(job.data as T));
 }

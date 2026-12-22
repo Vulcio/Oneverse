@@ -23,8 +23,12 @@ overrides:
   "@types/node": ^22.10.5
   # effect, minimatch, semver and terser: the same, from the audit of 2026-12-19
   # (Prisma pins effect 3.20.0; @nestjs/cli brings minimatch, bullmq semver,
-  # vite-plus terser). css-what is the exception: svgo 4 (Astro, docs and site)
-  # asks css-select 6 with css-what 7, and the fixes are only in 8 (#615).
+  # vite-plus terser). css-select and css-what are the exception: svgo 4 (Astro,
+  # docs and site) asks css-select 6 with css-what 7 and domutils 3, and the
+  # fixes are only in css-what 8 (#615) and domutils 4 (#815), css-select 7's.
+  # svgo passes css-select its own adapter, the same in both. Drop both lines
+  # once svgo asks for css-select 7.
+  css-select@6: ^7.0.0
   css-what@7: ^8.1.0
   effect@3: ^3.22.1
   fast-uri@3: ^3.1.9

@@ -35,7 +35,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/fra": "1.0.0",
     "better-auth": "^1.7.31",
-    "bullmq": "^5.81.6",
+    "bullmq": "^6.9.0",
     "compression": "^1.8.2",
     "dompurify": "3.5.1",
     "fflate": "0.8.3",

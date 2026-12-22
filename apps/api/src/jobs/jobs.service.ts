@@ -161,11 +161,10 @@ export class JobsService {
     for (const queue of this.queues) {
       cleared += (await queue.clean(0, 100000, "failed")).length;
       // IDs left in the failed set with no job behind them: clean() only sees jobs it can read.
-      const client = await queue.client;
       const key = queue.toKey("failed");
-      const orphans = await client.zcard(key);
+      const orphans = await redis().zcard(key);
       if (orphans > 0) {
-        await client.del(key);
+        await redis().del(key);
         cleared += orphans;
       }
     }
