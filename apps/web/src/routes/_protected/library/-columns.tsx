@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import { columnPrefsStore } from "#/lib/column-prefs";
 import { QuickSelectToggle } from "#/components/quick-selection";
 
@@ -63,7 +63,7 @@ export function useLibraryColumns(currentUserId: string): ColumnDef<SongVersionS
       },
       {
         id: "artist",
-        accessorFn: (version) => artistNames(version.artists) ?? "—",
+        accessorFn: (version) => songCredit(version) ?? "—",
         // The list is sorted by the server, which sorts by the song's own
         // fields; artists and tags are credits and links, not columns.
         enableSorting: false,

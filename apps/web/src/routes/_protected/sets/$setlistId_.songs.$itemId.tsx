@@ -1,4 +1,4 @@
-import { ApiError, cueSectionsOf, keptSetSong, onlineOrKept, transposeKey, type Attachment, type SetlistSongView, type SongLink } from "@oneverse/core";
+import { songCredit, ApiError, cueSectionsOf, keptSetSong, onlineOrKept, transposeKey, type Attachment, type SetlistSongView, type SongLink } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Pencil } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -111,7 +111,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const playback = useSongPlayback({
     songVersionId: song?.id ?? "",
     title: song?.title ?? "",
-    artist: song?.artists?.join(", ") || null,
+    artist: song ? songCredit(song) : null,
     imageUrl: song?.imageUrl,
     returnTo,
     attachments: files.attachments,

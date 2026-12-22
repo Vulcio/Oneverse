@@ -242,6 +242,8 @@ export interface SetlistSongRef {
   teamName: string | null;
   /** Its artists' names (issue #68); missing from copies kept offline before then. */
   artists?: string[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   /** From its chart (issue #199); missing from copies kept offline before then. */
   tempo?: number | null;
   timeSignature?: { numerator: number; denominator: number } | null;
@@ -3148,6 +3150,8 @@ export interface SongVersionSummary {
   createdAt: string;
   updatedAt: string;
   artists: ArtistSummary[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   tags: Tag[];
   /** Where it is in the viewer's numbered songbooks, abbreviations first ("JEM 58", "HY 12"), when asked for (issue #213). */
   songbookReferences?: string[];
@@ -3634,6 +3638,7 @@ export interface SongUsage {
 export interface BinnedSong {
   id: string;
   title: string;
+  /** Its artists, or who wrote it when it has none. */
   artist: string | null;
   team: { id: string; name: string } | null;
   deletedAt: string;
@@ -3709,6 +3714,8 @@ export interface SongMatch {
     teamName: string | null;
     key: string | null;
     artists: string[];
+    /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+    writtenBy?: string[];
     /** This version has the title (the others are its song's other versions). */
     matchesTitle: boolean;
   }[];
@@ -3757,6 +3764,8 @@ export interface CatalogueMatch {
   versionName: string | null;
   language: string;
   artists: string[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   reason: "titleAndArtist" | "title" | "ccli";
 }
 
@@ -3787,6 +3796,8 @@ export interface Submission {
     ownerTeamId: string | null;
     teamName: string | null;
     artists: string[];
+    /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+    writtenBy?: string[];
   };
 }
 

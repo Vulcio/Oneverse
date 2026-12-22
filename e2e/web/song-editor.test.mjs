@@ -411,6 +411,17 @@ await step("a song with no artist, as imports make them, is edited and saved wit
   if (saved.title !== `Nobody knows ${tag}` || saved.artists.length) throw new Error(`${saved.title} ${JSON.stringify(saved.artists)}`);
 });
 
+await step("its composer shows where the artist would, in the library and a set (issue #791)", async () => {
+  const translation = await api(me, "POST", "/song-versions", { title: `Traduction ${tag}`, language: "fr", composers: [`Ann Composer ${tag}`] });
+  await page.goto(`${WEB}/library/songs?q=${encodeURIComponent(`Traduction ${tag}`)}`);
+  await page.getByRole("cell", { name: `Ann Composer ${tag}` }).waitFor();
+  await page.screenshot({ path: `${SP}/library-composer.png` });
+  const set = await api(me, "POST", "/setlists", { name: `Composer set ${tag}` });
+  await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: translation.id });
+  const item = (await api(me, "GET", `/setlists/${set.id}`)).items[0];
+  if (item.song.artists.length || item.song.writtenBy?.join() !== `Ann Composer ${tag}`) throw new Error(JSON.stringify(item.song));
+});
+
 await step("no page errors", async () => {
   const relevant = errors.filter((e) => !(e.includes("Hydration failed") && e.includes("Abkhazian")));
   if (relevant.length) throw new Error(relevant.join(" | "));

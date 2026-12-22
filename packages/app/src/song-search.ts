@@ -1,17 +1,13 @@
-import { foldSearchWords, keptSongReferences, onlineOrKept, parseLyricsQuery, searchKeptEntries, searchKeptLyrics, searchKeptSongs, SONGBOOK_HIT_LIMITS, songbookReferences, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
+import { songCredit, foldSearchWords, keptSongReferences, onlineOrKept, parseLyricsQuery, searchKeptEntries, searchKeptLyrics, searchKeptSongs, SONGBOOK_HIT_LIMITS, songbookReferences, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
 import type { ApiClient, OfflineStorage } from "@oneverse/core";
 import { useEffect, useState } from "react";
-
-/** A song's artists as one line, or null when it has none. */
-function artistNames(artists: { userId: string | null; source: string | null }[]): string | null {
-  return artists.map((a) => a.source ?? a.userId).filter(Boolean).join(", ") || null;
-}
 
 /** A song found: by the library's search online, among the kept sets offline. */
 export interface FoundSong {
   id: string;
   title: string;
   versionName: string | null;
+  /** Its artists, or who wrote it when it has none. */
   artists: string | null;
   /** Where it is in the player's songbooks, abbreviations first (issue #213). */
   references: string[];
@@ -108,7 +104,7 @@ export function useSongSearch({ api, kept }: SongSearchSource, query: string, { 
             id: song.id,
             title: song.title,
             versionName: song.versionName,
-            artists: artistNames(song.artists),
+            artists: songCredit(song),
             references: song.songbookReferences ?? [],
           })),
         // Offline: the songs kept on the device, on their own or in kept sets (issues #50, #52).

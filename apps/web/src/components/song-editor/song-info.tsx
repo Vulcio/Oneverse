@@ -1,4 +1,5 @@
 import {
+  songCredit,
   formatDuration,
   getLanguageDisplayName,
   resolveTranslation,
@@ -494,7 +495,7 @@ export function LibraryMatchPanel({
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{versionLabel(first)}</p>
                 <p className="text-sm text-muted-foreground">
-                  {[first.artists.join(", "), first.key ? t("songEditor.summary.key", { key: first.key }) : null, scope(first)].filter(Boolean).join(" · ")}
+                  {[songCredit(first), first.key ? t("songEditor.summary.key", { key: first.key }) : null, scope(first)].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">

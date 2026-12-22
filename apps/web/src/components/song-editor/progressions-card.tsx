@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { apiClient } from "#/lib/api-client";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 
 /** A section's name for a list: its label, or its type's (verse, chorus...). */
 export function useSectionName() {
@@ -110,7 +110,7 @@ export function ProgressionsCard({ songVersionId }: { songVersionId: string }) {
                         <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} className="font-medium hover:underline">
                           {song.title}
                         </Link>
-                        {song.artists.length > 0 ? <span className="text-muted-foreground"> · {artistNames(song.artists)}</span> : null}
+                        {songCredit(song) ? <span className="text-muted-foreground"> · {songCredit(song)}</span> : null}
                       </span>
                       <span className="font-mono text-xs text-muted-foreground">{song.shared.map((run) => run.split("-").join(" ")).join(" · ")}</span>
                     </li>

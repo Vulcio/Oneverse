@@ -1,3 +1,4 @@
+import { artistsAndWriters, songCredit, SHOWN_CREDIT_ROLES } from "@oneverse/core";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { BINNED_TOO, type Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -117,14 +118,14 @@ export class SongBinService {
         deletedAt: true,
         deletedBy: { select: { displayName: true } },
         ownerTeam: { select: { id: true, name: true } },
-        contributors: { where: { roles: { has: "PERFORMER" } }, select: { source: true }, orderBy: { displayOrder: "asc" }, take: 1 },
+        contributors: { where: { roles: { hasSome: [...SHOWN_CREDIT_ROLES] } }, select: { source: true, roles: true }, orderBy: { displayOrder: "asc" } },
       },
       orderBy: { deletedAt: "desc" },
     });
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
-      artist: row.contributors[0]?.source ?? null,
+      artist: songCredit(artistsAndWriters(row.contributors)),
       team: row.ownerTeam,
       deletedAt: row.deletedAt!.toISOString(),
       deletedBy: row.deletedBy?.displayName ?? null,

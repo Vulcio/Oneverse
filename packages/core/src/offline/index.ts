@@ -1,3 +1,4 @@
+import { songCredit } from "../song-credit/index.js";
 import type {
   Attachment,
   DisplaySettings,
@@ -102,7 +103,7 @@ export interface FoundSong {
   songVersionId: string;
   title: string;
   versionName: string | null;
-  /** One line; null when only known from a set. */
+  /** Its artists, or who wrote it when it has none, on one line; null when only known from a set. */
   artists: string | null;
   /** The other names its artists are credited under (issue #512): found by them too. */
   artistOtherNames?: string[];
@@ -112,11 +113,6 @@ export interface FoundSong {
 }
 
 
-function artistLine(song: SongOfflineCopy["song"]): string | null {
-  const names = song.artists.map((artist) => artist.source ?? artist.userId ?? "").filter(Boolean);
-  return names.length > 0 ? names.join(", ") : null;
-}
-
 /** Every song readable offline, each once: kept songs first (they have more), then the songs of kept sets. */
 export async function allFoundSongs(storage: OfflineStorage): Promise<FoundSong[]> {
   const found = new Map<string, FoundSong>();
@@ -125,7 +121,7 @@ export async function allFoundSongs(storage: OfflineStorage): Promise<FoundSong[
       songVersionId: song.id,
       title: song.title,
       versionName: song.versionName,
-      artists: artistLine(song),
+      artists: songCredit(song),
       ...(song.artistOtherNames?.length && { artistOtherNames: song.artistOtherNames }),
       document: song.documentJson,
       capo: song.capo,

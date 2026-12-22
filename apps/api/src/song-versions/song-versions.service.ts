@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import {
+  artistsAndWriters, SHOWN_CREDIT_ROLES,
   computeSectionLabel,
   formatSongbookReference,
   MetadataMatchSchema,
@@ -160,8 +161,8 @@ const MATCH_VERSION_SELECT = {
   ownerTeam: { select: { name: true } },
   documentJson: true,
   contributors: {
-    where: { roles: { has: "PERFORMER" as ContributorRole } },
-    select: { source: true },
+    where: { roles: { hasSome: [...SHOWN_CREDIT_ROLES] } },
+    select: { source: true, roles: true },
     orderBy: { displayOrder: "asc" },
   },
 } satisfies Prisma.SongVersionSelect;
@@ -651,11 +652,13 @@ export class SongVersionsService {
         .sort((a, b) => Number(matchedIds.has(b.id)) - Number(matchedIds.has(a.id)))
         .map(({ documentJson, contributors, ownerTeam, ...rest }) => {
           const key = (documentJson as { defaults?: { key?: unknown } } | null)?.defaults?.key;
+          const { artists, ...credit } = artistsAndWriters(contributors);
           return {
             ...rest,
             teamName: ownerTeam?.name ?? null,
             key: typeof key === "string" && key ? key : null,
-            artists: contributors.map((c) => c.source).filter((name): name is string => !!name),
+            artists: artists.map((c) => c.source).filter((name): name is string => !!name),
+            ...credit,
             matchesTitle: matchedIds.has(rest.id),
           };
         }),

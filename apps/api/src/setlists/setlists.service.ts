@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -961,6 +961,7 @@ export class SetlistsService {
 
 export function toSongRef(song: SongRow): SongRef {
   const defaults = (song.documentJson as { defaults?: { key?: unknown; tempo?: unknown; timeSignature?: unknown; durationSeconds?: unknown } } | null)?.defaults;
+  const { artists, ...credit } = artistsAndWriters(song.contributors);
   const signature = defaults?.timeSignature as { numerator?: unknown; denominator?: unknown } | null | undefined;
   return {
     id: song.id,
@@ -970,7 +971,8 @@ export function toSongRef(song: SongRow): SongRef {
     key: typeof defaults?.key === "string" && defaults.key.trim() ? defaults.key.trim() : null,
     ownerScope: song.ownerScope,
     teamName: song.ownerTeam?.name ?? null,
-    artists: song.contributors.flatMap((credit) => (credit.source?.trim() ? [credit.source.trim()] : [])),
+    artists: artists.flatMap((artist) => artist.source?.trim() || []),
+    ...credit,
     tempo: typeof defaults?.tempo === "number" ? defaults.tempo : null,
     timeSignature: typeof signature?.numerator === "number" && typeof signature.denominator === "number" ? { numerator: signature.numerator, denominator: signature.denominator } : null,
     durationSeconds: typeof defaults?.durationSeconds === "number" ? defaults.durationSeconds : null,

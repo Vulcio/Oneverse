@@ -1,5 +1,5 @@
 import { useSongSearch } from "@oneverse/app/song-search";
-import { ApiError, type ImportedBible, type SetlistDetail, type SetlistItem, type SetlistItemPassageRef, type YouVersionBible } from "@oneverse/core";
+import { songCredit, ApiError, type ImportedBible, type SetlistDetail, type SetlistItem, type SetlistItemPassageRef, type YouVersionBible } from "@oneverse/core";
 import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, Music, Plus, Search, Text, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -201,13 +201,13 @@ function itemTitle(item: SetlistItem, untitledText: string, hidden: string): str
   return item.song?.title ?? hidden;
 }
 
-/** A song's artists and key, a text's first line, a passage's Bible. */
+/** A song's artists (who wrote it, with none) and key, a text's first line, a passage's Bible. */
 function itemDetail(item: SetlistItem): string | null {
   if (item.request) return [item.request.artist, item.request.requestedBy?.displayName].filter(Boolean).join(" · ");
   if (item.text) return item.text.title ? (item.text.body.split("\n").find((line) => line.trim()) ?? null) : null;
   if (item.passage) return item.passage.bible?.name ?? null;
   if (!item.song) return null;
-  return [item.song.artists?.join(", "), item.song.versionName, item.song.key].filter(Boolean).join(" · ") || null;
+  return [songCredit(item.song), item.song.versionName, item.song.key].filter(Boolean).join(" · ") || null;
 }
 
 function ItemIcon({ item }: { item: SetlistItem }) {

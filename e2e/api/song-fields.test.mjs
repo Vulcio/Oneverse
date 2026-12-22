@@ -72,6 +72,16 @@ check("a query is checked too", r.status === 400 && r.body.message.includes("pag
 r = await call(admin, "GET", "/song-versions?pageSize=2&favorites=false");
 check("and read as numbers and yes/no", r.status === 200 && r.body.items.length <= 2, String(r.status));
 
+// --- with no artist, who wrote it is given instead (issue #791)
+const written = await song(admin, `Written ${stamp}`, { artists: [], composers: ["Ann Composer"], lyricists: ["Bob Lyricist"] });
+check("a song with no artist comes with its composer, not as an artist", written.artists.length === 0 && written.writtenBy?.join() === "Ann Composer", JSON.stringify(written));
+r = await call(admin, "GET", `/song-versions?q=${encodeURIComponent(`Written ${stamp}`)}`);
+check("...in lists too", r.body.items[0]?.writtenBy?.join() === "Ann Composer", JSON.stringify(r.body.items[0]?.writtenBy));
+r = await call(admin, "GET", `/song-versions/artists?q=${encodeURIComponent("Ann Composer")}`);
+check("...and isn't among the artists", r.body.length === 0, JSON.stringify(r.body));
+r = await call(admin, "GET", `/song-versions/${s1.id}`);
+check("a song with an artist doesn't", !("writtenBy" in r.body), JSON.stringify(r.body.writtenBy));
+
 // --- the last artist can go
 r = await call(admin, "PATCH", `/song-versions/${s1.id}`, { artists: ["Only One"] });
 check("artists can be replaced", r.status === 200 && r.body.artists.length === 1, String(r.status));

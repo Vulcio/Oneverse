@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { songViewStore, useReadingView } from "#/components/chart-or-pdf";
 import { LiveView } from "#/components/live-view";
 import { apiClient } from "#/lib/api-client";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import { setMode } from "#/lib/mode";
 import { deviceStorage } from "#/lib/offline-data";
 import { useSongView } from "#/lib/song-views";
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/_protected/library/$songVersionId_/live")
         return {
           id: version.id,
           title: version.title,
-          artists: artistNames(version.artists),
+          artists: songCredit(version),
           references: memberships.filter((membership) => membership.entryCode).map((membership) => membership.reference),
           document: version.documentJson,
           capo: version.capo,

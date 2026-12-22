@@ -7,7 +7,7 @@ import { Card, CardContent } from "@oneverse/ui/components/card";
 import { Input } from "@oneverse/ui/components/input";
 import { Degrees, useSectionName } from "#/components/song-editor/progressions-card";
 import { apiClient } from "#/lib/api-client";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 
 type Found = { query: string[] | null; songs: (SongVersionSummary & { sections: SectionProgression[] })[] };
 
@@ -84,7 +84,7 @@ function ProgressionsPage() {
                   <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} className="font-medium hover:underline">
                     {song.title}
                   </Link>
-                  {song.artists.length > 0 ? <span className="text-sm text-muted-foreground"> · {artistNames(song.artists)}</span> : null}
+                  {songCredit(song) ? <span className="text-sm text-muted-foreground"> · {songCredit(song)}</span> : null}
                 </span>
                 <ul className="flex flex-col gap-0.5 text-sm">
                   {song.sections.map((section) => (

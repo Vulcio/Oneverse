@@ -1,3 +1,4 @@
+import { songCredit } from "@oneverse/core";
 import type { LibraryHome, SongVersionSummary } from "@oneverse/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Lock, Maximize2, Music2, Star } from "lucide-react";
@@ -12,7 +13,7 @@ import { useIsFavorite } from "#/lib/favorites";
 import { COVER_ARTIST_SIZE, COVER_LINE_HEIGHT, COVER_MARGIN, COVER_TITLE_BOTTOM, coverColors, fitCoverTitle, initialsOf } from "#/lib/song-cover";
 
 /** A song as a card shows it; `imageUrl` for when songs have images of their own. */
-type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
+type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "writtenBy" | "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
 
 /**
  * A song's cover (issue #81): its image when it has one; else a cover of
@@ -57,7 +58,7 @@ function CoverImage({ song, className, size }: { song: CardSong; className?: str
   // The title as big as it fits, sitting on the artist's line at the foot (issue #173): the top corners stay free
   // for the card's buttons and its lock. Sized to the cover's width.
   const title = fitCoverTitle(song.title);
-  const artist = song.artists.map((one) => one.source).filter(Boolean).join(", ");
+  const artist = songCredit(song);
   return (
     <div
       aria-hidden
@@ -102,7 +103,7 @@ const CARD_HOVER = "opacity-0 transition-opacity group-focus-within/card:opacity
  */
 function SongCard({ song, from, onPeek, onFavoriteChange }: { song: CardSong; from?: string; onPeek: () => void; onFavoriteChange: () => void }) {
   const { t } = useTranslation();
-  const artists = song.artists.map((artist) => artist.source).filter(Boolean).join(", ");
+  const artists = songCredit(song);
   const favorite = useIsFavorite(song.id, !!song.isFavorite);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   // A long press opened the preview: the click that ends it isn't the link's.

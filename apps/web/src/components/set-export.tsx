@@ -1,4 +1,5 @@
 import {
+  songCredit,
   CHORD_NOTATIONS,
   defaultSetExportSources,
   setExportInstruments,
@@ -232,7 +233,7 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
           number: index + 1,
           title: setItemTitle(entry.item, t),
           credits:
-            kind === "TEXT" ? t("setExport.text") : kind === "PASSAGE" ? (entry.item.passage?.bible?.name ?? null) : song?.artists?.length ? song.artists.join(", ") : null,
+            kind === "TEXT" ? t("setExport.text") : kind === "PASSAGE" ? (entry.item.passage?.bible?.name ?? null) : song ? songCredit(song) : null,
           key: chart?.key ?? null,
           tempo: chart ? [chart.tempo ? Math.round(chart.tempo) : null, chart.timeSignature ? `${chart.timeSignature.numerator}/${chart.timeSignature.denominator}` : null].filter(Boolean).join(" · ") || null : null,
           sources: chosen(entry),
