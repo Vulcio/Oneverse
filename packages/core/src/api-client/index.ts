@@ -267,7 +267,7 @@ export interface SetlistSummary {
   isGuest: boolean;
   /** Made for a date of its team's calendar (issue #235): shown as its name and date, "Morning service - 12 Oct". Left out by older offline copies. */
   fromEvent?: boolean;
-  /** For an event's set: the viewer signed up for its date (answered Available). */
+  /** For an event's set: the viewer signed up for its date (on its line-up, or joined it), or was let in by its share link. */
   signedUp?: boolean;
   /** Its date is over: an event's in the team's time zone, a set made by hand's on its own date (issue #642). None for an undated set. */
   past?: boolean;

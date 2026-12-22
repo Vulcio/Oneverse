@@ -132,8 +132,10 @@ export class SetlistsService {
     // the date of one of their teams, when the set is several teams'.
     const dateOf = (set: (typeof rows)[number]) => set.eventDates.find((date) => memberTeams.has(date.event.teamId)) ?? set.eventDates[0];
     const eventDates = rows.flatMap((set) => set.eventDates);
-    // Scheduled on it once it has a line-up, else answered Available (signedUpFor).
+    // On its line-up, or joined it (signedUpFor).
     const people = await signedUpFor(this.prisma.client, eventDates.map((date) => ({ eventId: date.eventId, date: date.date.toISOString().slice(0, 10) })));
+    // Let in by a set's share link: theirs to follow too, unless they're its guest and declined their place.
+    const declined = new Set((await this.prisma.client.teamEventAssignment.findMany({ where: { userId: user.id, status: "DECLINED", OR: eventDates.map((date) => ({ eventId: date.eventId, date: date.date })) }, select: { eventId: true, date: true } })).map((row) => signupKey(row.eventId, row.date.toISOString().slice(0, 10))));
     const now = new Date();
     // Who edits it (issues #520, #578): its owner, its team's admins, and the people of the date's editing teams.
     const access = await this.sets.accessAll(user, rows);
@@ -154,7 +156,10 @@ export class SetlistsService {
         canEdit: access.get(set.id)?.canEdit ?? false,
         isGuest,
         ...(date && {
-          signedUp: set.eventDates.some((d) => !!people.get(signupKey(d.eventId, d.date.toISOString().slice(0, 10)))?.includes(user.id)),
+          signedUp: set.eventDates.some((d) => {
+            const key = signupKey(d.eventId, d.date.toISOString().slice(0, 10));
+            return !!people.get(key)?.includes(user.id) || (isGuest && !declined.has(key));
+          }),
         }),
         // Over (issue #642): an event's date in its team's time zone, a set made by hand on its own date (UTC);
         // archived PAST_SET_DAYS after it.

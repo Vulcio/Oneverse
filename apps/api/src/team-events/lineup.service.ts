@@ -46,8 +46,8 @@ export async function placesElsewhere(prisma: Client, places: { id: string; user
 /**
  * Scheduling by part (issue #235, phase 7): a team's admins put members on
  * the parts a date needs; each is told and accepts or declines (declining
- * tells the admins). Once a date has a line-up, the people on it are who
- * signed up for it (signedUpFor).
+ * tells the admins). The people on it signed up for the date, as did
+ * those who joined it without a place (signedUpFor).
  */
 @Injectable()
 export class LineupService {
@@ -321,6 +321,9 @@ export class LineupService {
         // Only while it's still offered: the first one wins.
         const { count } = await tx.teamEventAssignment.deleteMany({ where: { id: row.id, swapRequestedAt: { not: null } } });
         if (count === 0) throw new ConflictException("Someone already took it");
+        // The one replaced can't make it: no longer counted as joined, unless they have another place.
+        const others = await tx.teamEventAssignment.count({ where: { eventId, date: day(date), userId: row.userId, status: { not: "DECLINED" } } });
+        if (others === 0) await tx.teamEventAnswer.updateMany({ where: { eventId, date: day(date), userId: row.userId!, answer: "AVAILABLE" }, data: { answer: "UNAVAILABLE", wishes: [] } });
         return tx.teamEventAssignment.create({ data: { eventId, date: day(date), partKey: row.partKey, userId, status: "ACCEPTED", respondedAt: new Date(), assignedByUserId: row.assignedByUserId } });
       });
     } catch (error) {

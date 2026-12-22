@@ -22,6 +22,8 @@ const [pastIn, pastOut, comingIn, comingOut] = [await setOf(plus(-7)), await set
 // A past date the member took part in (answers for dates that are over aren't taken any more).
 sql(`insert into "TeamEventAnswer" (id, "eventId", date, "userId", answer, "updatedAt") values ('tea${stamp}', '${event.id}', '${plus(-7)}', '${member.id}', 'AVAILABLE', now())`);
 await api(member, "PUT", `/teams/${team.id}/events/${event.id}/dates/${today}/answer`, { answer: "AVAILABLE" });
+// Someone leads it (issue #784): the member, who joined without a place, keeps its set.
+await api(admin, "POST", `/teams/${team.id}/events/${event.id}/dates/${today}/lineup`, { userId: admin.id, part: "LEAD" });
 const byHand = await api(admin, "POST", "/setlists", { name: `By hand ${stamp}`, teamId: team.id });
 // Sets made by hand whose date is over: lately (Past), and long ago (Archive). The API takes no past date.
 const handPast = await api(admin, "POST", "/setlists", { name: `Hand past ${stamp}`, teamId: team.id });
