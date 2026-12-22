@@ -2,7 +2,13 @@ import type { CapoDisplayModeValue, ChordNotationValue, ChordDiagramsValue, AppM
 import type { CreatePushSubscriptionRequest, UpdateNotificationPreferencesRequest } from "../../requests/notifications.js";
 import type { VolunteerRequest, CreateAwayRequest, UpdateAwayRequest } from "../../requests/events.js";
 import type { AttachmentTypeValue } from "../../requests/files.js";
-import type { AddressSuggestion, AppLink, ArchiveOwnerRef, ConnectedApp, AuthPublicConfig, AwayDays, ContentArchive, DisplaySettings, LineupPlace, MyEventDate, MyEventDateDetail, MyNotificationPreferences, NotificationPage, OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, OpenPlace, PeopleOverview, PushDevice, ServerVersionInfo, SignupInvitationPreview, SongOfflineCopy, SongbookOfflineCopy, StorageUsage, TransferPreview, UserProfile } from "../index.js";
+import type { AddressSuggestion, AppLink, AuthPublicConfig, ConnectedApp, ServerVersionInfo, SignupInvitationPreview, TransferPreview, UserProfile } from "../types/account.js";
+import type { DisplaySettings } from "../types/charts.js";
+import type { AwayDays, LineupPlace, MyEventDate, MyEventDateDetail, OpenPlace } from "../types/events.js";
+import type { MyNotificationPreferences, NotificationPage, PushDevice } from "../types/notifications.js";
+import type { OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, SongOfflineCopy, SongbookOfflineCopy } from "../types/offline.js";
+import type { PeopleOverview } from "../types/song-sharing.js";
+import type { ArchiveOwnerRef, ContentArchive, StorageUsage } from "../types/storage.js";
 import type { EndpointContext } from "./context.js";
 
 export function accountEndpoints({ request, baseUrl }: EndpointContext) {

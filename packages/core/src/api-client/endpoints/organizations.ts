@@ -6,7 +6,10 @@ import type { OrganizationDateEditorsRequest } from "../../requests/events.js";
 import type { AskSongbookAccessRequest, DeclineSongbookAccessRequest, SongbookReaders } from "../../requests/songbooks.js";
 import type { AssignRolesRequest, CreateOwnRoleRequest, UpdateOwnRoleRequest } from "../../requests/roles.js";
 import type { AddTeamMemberSchema, CreateTeamSchema, TeamInvitationSchema } from "../../requests/index.js";
-import type { Announcement, CreateInviteLinkInput, MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSongbookAccess, OrganizationSummary, OwnRole, TeamJoinRequestView, MyTeamInvitation, PersonToAdd, TeamMemberInvitationView, OwnStorageSummary, ScopedRolesView, TeamInviteLink, TeamMember, TeamDetail, TeamRole, TeamSummary } from "../index.js";
+import type { Announcement } from "../types/notifications.js";
+import type { MyOrganizationRequests, MyOrganizations, OrganizationDetail, OrganizationMember, OrganizationRequestView, OrganizationSongbookAccess, OrganizationSummary } from "../types/organizations.js";
+import type { OwnStorageSummary } from "../types/storage.js";
+import type { CreateInviteLinkInput, MyTeamInvitation, OwnRole, PersonToAdd, ScopedRolesView, TeamDetail, TeamInviteLink, TeamJoinRequestView, TeamMember, TeamMemberInvitationView, TeamRole, TeamSummary } from "../types/teams.js";
 import { ownerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 

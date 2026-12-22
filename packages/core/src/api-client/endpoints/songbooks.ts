@@ -1,7 +1,7 @@
 import type { BulkUploadFileMatch } from "../../bulk-upload-matching/index.js";
 import type { SongInfoField } from "../../metadata/proposals.js";
 import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
-import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookShare, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../index.js";
+import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookShare, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
 import type { EndpointContext } from "./context.js";
 
 /** Who a songbook is shared with: a person, a team, or an organisation (issue #620). */

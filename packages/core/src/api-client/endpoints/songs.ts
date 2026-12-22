@@ -10,7 +10,12 @@ import type { CreateNoteRequest, UpdateNoteRequest } from "../../requests/notes.
 import type { AnalyseRecordingRequest, StemSeparationParts } from "../../requests/stem-separation.js";
 import type { CreateSongLinkRequest, UpdateSongLinkRequest } from "../../requests/song-links.js";
 import type { LinkRelatedSongRequest, LinkRepeatsRequest } from "../../requests/songs.js";
-import type { ArrangementDetail, ArrangementSummary, ArtistCount, ArtistDetail, ArtworkCandidate, Attachment, AttachmentAudience, AttachmentType, AttachmentVisibility, BinnedSong, ChartReading, ChordShapeChoice, CreateSongVersionInput, CreditSuggestion, CustomInstrument, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, RecordingDetails, SmartList, SmartListFilters, SongLink, SongMatch, SongMoveResult, SongNeighbors, SongNote, SongNotes, SongOrganizationShare, SongOwnershipRequest, SongPage, SongPublication, SongRepeat, SongRevisionDetail, SongRevisionEntry, SongShare, SongTeamShare, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StemSeparation, StemSeparations, StreamingLinkType, Submission, Suggestion, SuggestionDetail, Tag, TagCategory, UpdateSongVersionInput, WorkDetail } from "../index.js";
+import type { ArrangementDetail, ArrangementSummary, ChartReading, ChordShapeChoice, CustomInstrument } from "../types/charts.js";
+import type { Attachment, AttachmentAudience, AttachmentType, AttachmentVisibility, RecordingDetails, StemSeparation, StemSeparations } from "../types/files.js";
+import type { SongNote, SongNotes } from "../types/notes.js";
+import type { SongPublication, SongRevisionDetail, SongRevisionEntry, Submission, Suggestion, SuggestionDetail } from "../types/song-changes.js";
+import type { SongMoveResult, SongOrganizationShare, SongShare, SongTeamShare } from "../types/song-sharing.js";
+import type { ArtistCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, TagCategory, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
 import type { EndpointContext } from "./context.js";
 
 export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetrying }: EndpointContext) {

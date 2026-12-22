@@ -1,7 +1,8 @@
 import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { z } from "zod";
 import type { AddQuickSelectionSchema, AddSetlistItemSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
-import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistOfflineCopy, SetlistSharing, SetlistSongRef, SetlistSongView, SetlistSummary } from "../index.js";
+import type { SetlistOfflineCopy } from "../types/offline.js";
+import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongRef, SetlistSongView, SetlistSummary } from "../types/sets.js";
 import type { EndpointContext } from "./context.js";
 
 export function setsEndpoints({ request }: EndpointContext) {

@@ -1,5 +1,5 @@
 import type { CreateSongRequestRequest, DeclineSongRequestRequest, ListSongRequestsQuery, ReviewSongRequestRequest } from "../../requests/song-requests.js";
-import type { SongRequestTarget, SongRequestView } from "../index.js";
+import type { SongRequestTarget, SongRequestView } from "../types/song-requests.js";
 import type { EndpointContext } from "./context.js";
 
 /** Library > Requests (issue #644). */

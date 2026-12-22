@@ -1,4 +1,4 @@
-import type { ApiError } from "../index.js";
+import type { ApiError } from "../error.js";
 
 /** What every group of endpoints is built on: the client's one way to call the API, and the raw fetch for a download. */
 export interface EndpointContext {

@@ -16,7 +16,13 @@ import type { SaveFileSizeLimitsRequest } from "../../requests/files.js";
 import type { SendTestEmailSchema } from "../../requests/index.js";
 import type { RepeatsBackfillRequest } from "../../requests/songs.js";
 import type { SongProviderSourceInput, SongProviderSourceUpdate } from "../../requests/plugins.js";
-import type { AdminBible, AdminCommandResult, AdminCustomInstrument, AdminOrganization, AdminOrganizationRequests, AdminOrganizations, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, Announcement, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, CustomInstrument, ErrorReportingSummary, FileSizeLimits, JobsStatus, MetadataSettings, NotificationServerSettingsSummary, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SignupInvitationSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, StorageLimits, TransferLink, UnusedFilesReport, UpdateUserByAdminInput, YouVersionAnswer, YouVersionSettings } from "../index.js";
+import type { SignupInvitationSummary, TransferLink } from "../types/account.js";
+import type { AdminCommandResult, AdminCustomInstrument, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, ErrorReportingSummary, JobsStatus, MetadataSettings, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, UnusedFilesReport, UpdateUserByAdminInput } from "../types/admin.js";
+import type { AdminBible, YouVersionAnswer, YouVersionSettings } from "../types/bibles.js";
+import type { CustomInstrument } from "../types/charts.js";
+import type { Announcement, NotificationServerSettingsSummary } from "../types/notifications.js";
+import type { AdminOrganization, AdminOrganizationRequests, AdminOrganizations } from "../types/organizations.js";
+import type { FileSizeLimits, StorageLimits } from "../types/storage.js";
 import { sonicServerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 

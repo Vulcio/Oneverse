@@ -3,7 +3,11 @@ import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, C
 import type { AnswerEventDateRequest, AssignPartRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
-import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary, Booking, BookingRequest, EventLocation, EventRegistration, LineupPlace, MemberEventAnswer, MyEventAnswer, MyRegistration, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList, Resource, TeamAnswerRequest, TeamCalendarSettings, DateRehearsals, TeamEvent, TeamEventDateSummary, TeamEventType, TeamPosition } from "../index.js";
+import type { DateRehearsals, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
+import type { Booking, BookingRequest, EventLocation, Resource } from "../types/places.js";
+import type { EventRegistration, MyRegistration, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList } from "../types/registrations.js";
+import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary } from "../types/series.js";
+import type { TeamPosition } from "../types/teams.js";
 import type { EndpointContext } from "./context.js";
 
 export function planningEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {

@@ -5,7 +5,8 @@ import type { YouVersionSearchQuerySchema } from "../../requests/scriptures.js";
 import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
 import type { ScreenWidgetKind } from "../../screens/theme.js";
 import type { ScreenPartKind } from "../../screens/parts.js";
-import type { BiblePassage, BibleVersionBook, Brand, BrandAsset, DateScreen, ImportedBible, ScreenRequestToAnswer, ScreenPartSummary, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../index.js";
+import type { BiblePassage, BibleVersionBook, ImportedBible, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../types/bibles.js";
+import type { Brand, BrandAsset, DateScreen, ScreenPartSummary, ScreenRequestToAnswer, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks } from "../types/screens.js";
 import type { EndpointContext } from "./context.js";
 
 export function screensEndpoints({ request }: EndpointContext) {
