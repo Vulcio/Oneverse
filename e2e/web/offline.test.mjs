@@ -41,6 +41,8 @@ await step("online: the service worker installs and takes the page", async () =>
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
   if (!cached.includes("/_shell") || !cached.some((path) => path.startsWith("/assets/"))) throw new Error(cached.join(", "));
+  // pdf.js too, for the PDFs kept on the device (issue #805).
+  if (!cached.some((path) => path.startsWith("/assets/pdf-worker"))) throw new Error("pdf.js isn't kept");
   if ((await offlineDatabases()).length !== 1) throw new Error("the session wasn't kept");
   if (await page.getByTestId("offline-banner").count()) throw new Error("an offline banner while online");
 });
