@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
@@ -34,15 +34,22 @@ import { SlideSizeDialog } from "#/components/slide-size";
 import { TemplateChooser, TemplatePicker } from "#/components/template-picker";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { QuizDialog } from "#/components/quiz-dialog";
+import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
 import { apiClient } from "#/lib/api-client";
+import { useDocumentSaver, type DocumentSaving } from "#/lib/use-document-saver";
 
 /** A deck (issue #646): its slides down the side, the one chosen big, what's on it beside. */
 export const Route = createFileRoute("/_protected/decks/$deckId")({
   component: DeckPage,
 });
 
-/** How long after the last change a save goes out. */
-const SAVE_AFTER_MS = 600;
+/** How a deck's document is saved. */
+const DECK_SAVING: DocumentSaving<DeckDocument, DeckDetail> = {
+  send: (id, document) => apiClient.updateDeck(id, { document }),
+  read: (id) => apiClient.getDeck(id),
+  merge: mergeDeckDocuments,
+  changedCode: "DECK_CHANGED",
+};
 /** How often a deck being imported is read again. */
 const IMPORT_POLL_MS = 1500;
 /** Changes to the same field this close together are undone as one. */
@@ -51,6 +58,12 @@ const FIELD_PAUSE_MS = 1500;
 const HISTORY = 200;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** A document to go back or forward to, and how many of others' changes it already had (`mergedIn`). */
+interface Undoable {
+  document: DeckDocument;
+  merges: number;
+}
 
 /** The editor's left panels (issue #690), each one a rail item. */
 type EditorPanelKind = "slides" | "layers" | "layouts" | "media" | "brand";
@@ -71,8 +84,6 @@ function DeckPage() {
   const [error, setError] = useState<string | null>(null);
   const [doc, setDoc] = useState<DeckDocument | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [fontsOpen, setFontsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -81,11 +92,8 @@ function DeckPage() {
   const [sizeOpen, setSizeOpen] = useState(false);
   /** What's chosen once another slide shows (a text gone to from Check contrast). */
   const chooseOnSlide = useRef<string[] | null>(null);
-  // The document as last changed here, and whether it's changed since it was sent.
+  // The document as last changed here.
   const latest = useRef<DeckDocument | null>(null);
-  const changedSince = useRef(false);
-  const inFlight = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pictureInput = useRef<HTMLInputElement>(null);
   const elementPicture = useRef<HTMLInputElement>(null);
   const elementSound = useRef<HTMLInputElement>(null);
@@ -98,8 +106,10 @@ function DeckPage() {
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
-  const past = useRef<DeckDocument[]>([]);
-  const future = useRef<DeckDocument[]>([]);
+  const past = useRef<Undoable[]>([]);
+  const future = useRef<Undoable[]>([]);
+  // What others saved meanwhile (issue #776), put in a step made before it when it's gone back to.
+  const mergedIn = useRef<MergedIn<DeckDocument>[]>([]);
   const lastGesture = useRef<{ key: string; at: number } | null>(null);
   const [history, setHistory] = useState({ undo: false, redo: false });
   // What's chosen on the slide, the text box being typed into and its editor.
@@ -133,20 +143,44 @@ function DeckPage() {
       .catch(() => setBrands([]));
   }, []);
 
-  const opened = useCallback((next: DeckDetail) => {
-    setDeck(next);
-    if (next.passages) setPassages(next.passages);
-    if (next.quizzes) setQuizzes(next.quizzes);
-    setDoc(next.document);
-    latest.current = next.document;
-    changedSince.current = false;
-    setDirty(false);
+  const forgetHistory = useCallback(() => {
     past.current = [];
     future.current = [];
+    mergedIn.current = [];
     lastGesture.current = null;
     setHistory({ undo: false, redo: false });
-    setSelected((current) => (current && next.document.slides.some((slide) => slide.id === current) ? current : (next.document.slides[0]?.id ?? null)));
   }, []);
+  const show = useCallback((document: DeckDocument, next: DeckDetail) => {
+    setDeck({ ...next, document });
+    if (next.passages) setPassages(next.passages);
+    if (next.quizzes) setQuizzes(next.quizzes);
+    setDoc(document);
+    latest.current = document;
+    setSelected((current) => (current && document.slides.some((slide) => slide.id === current) ? current : (document.slides[0]?.id ?? null)));
+  }, []);
+
+  const saves = useDocumentSaver(deckId, DECK_SAVING, (document, saved, merged) => {
+    if (!merged) {
+      setDeck({ ...saved, document });
+      setDoc(document);
+      latest.current = document;
+      return;
+    }
+    show(document, saved);
+    // Going back over what was asked could undo theirs: the steps start again from here.
+    if (merged.asked) forgetHistory();
+    else mergedIn.current.push(merged);
+  });
+  const { saver } = saves;
+
+  const opened = useCallback(
+    (next: DeckDetail) => {
+      saver.current?.open(next.document);
+      forgetHistory();
+      show(next.document, next);
+    },
+    [forgetHistory, saver, show],
+  );
 
   useEffect(() => {
     apiClient
@@ -155,48 +189,14 @@ function DeckPage() {
       .catch((err: unknown) => setError(err instanceof ApiError && err.status === 404 ? t("slidesApp.notFound") : message(err)));
   }, [deckId, opened, t]);
 
-  const save = useCallback(async () => {
-    if (inFlight.current || !latest.current) return;
-    inFlight.current = true;
-    changedSince.current = false;
-    setSaving(true);
-    try {
-      const saved = await apiClient.updateDeck(deckId, { document: latest.current });
-      if (changedSince.current) {
-        // Changed while it was saving: the next save goes from the revision just saved.
-        latest.current = { ...latest.current, revision: saved.document.revision };
-        setDeck({ ...saved, document: latest.current });
-      } else {
-        latest.current = saved.document;
-        setDeck(saved);
-        setDoc(saved.document);
-        setDirty(false);
-      }
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "DECK_CHANGED") {
-        toast(t("slidesApp.changed"));
-        opened(await apiClient.getDeck(deckId));
-      } else {
-        toast.error(message(err));
-      }
-    } finally {
-      inFlight.current = false;
-      setSaving(false);
-      if (changedSince.current) void save();
-    }
-  }, [deckId, opened, t]);
-
   /** The document shown and saved a moment after the last change. */
   const commit = useCallback(
     (next: DeckDocument) => {
       latest.current = next;
-      changedSince.current = true;
       setDoc(next);
-      setDirty(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
+      saver.current?.change(next);
     },
-    [save],
+    [saver],
   );
 
   /**
@@ -214,7 +214,7 @@ function DeckPage() {
       const last = lastGesture.current;
       const same = !!gesture && last?.key === gesture && (gesture.startsWith("drag-") || now - last.at < FIELD_PAUSE_MS);
       if (!same) {
-        past.current = [...past.current.slice(1 - HISTORY), previous];
+        past.current = [...past.current.slice(1 - HISTORY), { document: previous, merges: mergedIn.current.length }];
         future.current = [];
         setHistory({ undo: true, redo: false });
       }
@@ -230,10 +230,12 @@ function DeckPage() {
     (back: boolean) => {
       const from = back ? past.current : future.current;
       const to = back ? future.current : past.current;
-      const target = from.at(-1);
-      if (!target || !latest.current) return;
+      const undoable = from.at(-1);
+      if (!undoable || !latest.current) return;
       from.pop();
-      to.push(latest.current);
+      to.push({ document: latest.current, merges: mergedIn.current.length });
+      // What others changed since stays: only what was done here is undone.
+      const target = mergedIn.current.slice(undoable.merges).reduce((document, { base, theirs }) => mergeDeckDocuments({ base, mine: document, theirs }, "theirs").document, undoable.document);
       lastGesture.current = null;
       setHistory({ undo: past.current.length > 0, redo: future.current.length > 0 });
       setEditing(null);
@@ -257,17 +259,6 @@ function DeckPage() {
     setEditing(null);
   }, [selected]);
 
-  // Unsaved changes go out when the page is left.
-  useEffect(
-    () => () => {
-      if (timer.current && changedSince.current) {
-        clearTimeout(timer.current);
-        void save();
-      }
-    },
-    [save],
-  );
-
   // A PDF being made into slides: read again until it's done, then shown (unless changed here meanwhile).
   const importState = deck?.importing?.state;
   useEffect(() => {
@@ -277,13 +268,13 @@ function DeckPage() {
         .getDeck(deckId)
         .then((next) => {
           if (next.importing?.state === importState && next.importing.done === deck?.importing?.done) return;
-          if (changedSince.current || inFlight.current) setDeck((current) => (current ? { ...current, importing: next.importing } : next));
+          if (!saver.current?.isSaved) setDeck((current) => (current ? { ...current, importing: next.importing } : next));
           else opened(next);
         })
         .catch(() => undefined);
     }, IMPORT_POLL_MS);
     return () => clearInterval(poll);
-  }, [deckId, importState, deck?.importing?.done, opened]);
+  }, [deckId, importState, deck?.importing?.done, opened, saver]);
 
   const addSlide = (slide: DeckSlide) => addSlides([slide]);
   /** Slides added after the chosen one (a template's, issue #680), the first of them chosen. */
@@ -583,7 +574,7 @@ function DeckPage() {
   // The editor's keys (issue #648), unless something else is being typed in.
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   keys.current = (event) => {
-    if (playing) return;
+    if (playing || saves.clash) return;
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     const mod = event.ctrlKey || event.metaKey;
@@ -639,8 +630,10 @@ function DeckPage() {
 
   const importFile = async (file: File) => {
     // Its slides go at the end, on the server: what's changed here is saved first.
-    if (timer.current) clearTimeout(timer.current);
-    if (changedSince.current) await save();
+    if (!(await saver.current?.flush())) {
+      if (!saves.clash) toast.error(t("slidesApp.saves.failedHint"));
+      return;
+    }
     setImporting(true);
     try {
       setDeck(await apiClient.importIntoDeck(deckId, file, file.name));
@@ -659,6 +652,14 @@ function DeckPage() {
     } catch (err) {
       toast.error(message(err));
     }
+  };
+
+  /** A slide by its number and what it says. */
+  const slideTitle = (document: DeckDocument, id: string) => {
+    const index = document.slides.findIndex((one) => one.id === id);
+    const number = t("slidesApp.slide", { n: index + 1 });
+    const name = document.slides[index] ? deckSlideName(document.slides[index], "") : "";
+    return name ? `${number} (${name})` : number;
   };
 
   // The rail's items while a deck is open (issue #690): its panels, the Bible, back to the decks.
@@ -824,10 +825,12 @@ function DeckPage() {
         <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-24 flex-1 basis-40 border-transparent font-medium shadow-none hover:border-input focus-visible:border-input" aria-label={t("slidesApp.name")} data-testid="deck-name" />
           {deck.ownerName ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden">{deck.ownerName}</span> : null}
-          <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saving || dirty ? "saving" : "saved"}>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saves.state}>
             {editable ? (
-              saving || dirty ? (
+              saves.state === "saving" ? (
                 t("slidesApp.saving")
+              ) : saves.state !== "saved" ? (
+                <NotSaved />
               ) : (
                 <>
                   <Check className="size-3.5" />
@@ -921,6 +924,7 @@ function DeckPage() {
                       variant="destructive"
                       onClick={async () => {
                         await apiClient.deleteDeck(deckId);
+                        saver.current?.stop();
                         await navigate({ to: "/decks" });
                       }}
                       data-testid="deck-delete-confirm"
@@ -1175,6 +1179,14 @@ function DeckPage() {
           }}
         />
       ) : null}
+      <SaveDialogs
+        of="deck"
+        clash={saves.clash ? { whole: saves.clash.whole, names: saves.clash.clashes.map((id) => slideTitle(saves.clash!.document, id)) } : null}
+        onResolve={saves.resolve}
+        leaving={saves.leaving}
+        onStay={saves.stay}
+        onLeave={saves.leave}
+      />
     </div>
   );
 }

@@ -20,7 +20,13 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 ## A deck
 
-A deck opens with its slides down the side, the chosen one big in the middle, its notes under it, and what's on it on the right. Every change is saved a moment after you make it: **Saved** at the top says when it's done. If someone else saved the deck meanwhile, it's opened again with their changes, and yours from before are in its history.
+A deck opens with its slides down the side, the chosen one big in the middle, its notes under it, and what's on it on the right. Every change is saved a moment after you make it: **Saved** at the top says when it's done.
+
+### Saving, and several people at once
+
+When a change can't be saved, for example with no network, the top says **Not saved**: the change is kept, and saving is tried again by itself. Leaving the page before then asks first.
+
+If someone else changes the deck while you do, their changes and yours are put together. When you both changed the same slide, Slides asks what to keep: **Keep both** (theirs, with a copy of yours right after), **Keep mine** or **Keep theirs**. **Undo** takes back only what you did.
 
 The rail changes while a deck is open: each item opens its panel beside it, and pressing the one open again closes it, to give the slide more room.
 
@@ -170,7 +176,7 @@ While they're being built, quizzes are for the server's admins only, until an ad
 
 **Quizzes**, on the rail of your decks, lists the quizzes and polls you can open: your own, and your teams' and organisations'. A quiz has right answers; a poll has none and asks what people think. **New quiz** makes one, your own or one for a team or an organisation you run, and opens it.
 
-Each question is a card. Pick its kind: **One answer**, **Several answers**, **True or false**, **In words**, **Word cloud**, **Rating**, **Puzzle**, **Slider** or **Pin answer**. Then write the question and its answers, two to six, each with its letter and colour. The tick beside an answer marks it as right: a question with one answer has only one right answer, and choosing another moves the tick. Leave every tick off for a poll question. **Time** is how long people get to answer (or **No limit**), and **Points** gives a right answer none, the usual number, or double. **Anonymous answers** keeps no names with its answers. The arrows move a question up and down. **Add a question** adds one at the end. Every change is saved as you make it, and kept in the quiz's history.
+Each question is a card. Pick its kind: **One answer**, **Several answers**, **True or false**, **In words**, **Word cloud**, **Rating**, **Puzzle**, **Slider** or **Pin answer**. Then write the question and its answers, two to six, each with its letter and colour. The tick beside an answer marks it as right: a question with one answer has only one right answer, and choosing another moves the tick. Leave every tick off for a poll question. **Time** is how long people get to answer (or **No limit**), and **Points** gives a right answer none, the usual number, or double. **Anonymous answers** keeps no names with its answers. The arrows move a question up and down. **Add a question** adds one at the end. Every change is saved as you make it, and kept in the quiz's history. A change that can't be saved, or a question someone else changed too, works [as in a deck](/slides/#saving-and-several-people-at-once).
 
 A **Puzzle** asks to put tiles in order: write them in their right order, two to six, and use the arrows to move them. Players get them shuffled and put them back in order; only the right order scores. A **Slider** asks for a number on a scale: set **From**, **To**, its **Step** and **Unit**, the **Answer**, and **Right within**, how far from it still counts as right. An answer right on it scores full points, and one at the edge of the margin half. A **Pin answer** asks where something is on a picture: add the picture, then drag across it to mark each right place, up to six. A pin dropped inside one is right.
 

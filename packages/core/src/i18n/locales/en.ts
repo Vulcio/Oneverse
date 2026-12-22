@@ -4010,6 +4010,31 @@ const en = {
   },
   // Oneverse Slides (issue #646): decks of slides for the screens.
   slidesApp: {
+    saves: {
+      failed: "Not saved",
+      failedHint: "Your last changes aren't saved yet. They're kept here and tried again.",
+      couldnt: "Your last changes couldn't be saved. They're kept here and tried again: {{error}}",
+      refused: "Your last changes can't be saved: {{error}}",
+      merged: "Someone else changed this too: their changes are here with yours.",
+      clash: {
+        deckTitle: "Someone else changed the same slides",
+        quizTitle: "Someone else changed the same questions",
+        wholeTitle: "Someone else changed the same settings",
+        slides: "While you were editing, they saved changes to slides you changed too: {{names}}. Which should be kept? Keeping both puts a copy of yours right after theirs. Changes to other slides are kept either way.",
+        questions: "While you were editing, they saved changes to questions you changed too: {{names}}. Which should be kept? Keeping both puts a copy of yours right after theirs. Changes to other questions are kept either way.",
+        wholeDeck: "You both changed the deck's design (its size, theme, layouts or a section's name). Theirs is kept, unless you keep yours.",
+        wholeQuiz: "You both changed the quiz's settings. Theirs are kept, unless you keep yours.",
+        both: "Keep both",
+        mine: "Keep mine",
+        theirs: "Keep theirs",
+      },
+      leave: {
+        title: "Leave without saving?",
+        description: "Your last changes couldn't be saved yet. If you leave now, they're lost.",
+        stay: "Stay",
+        leave: "Leave without saving",
+      },
+    },
     size: {
       title: "Slide size",
       menu: "Slide size",
@@ -4302,7 +4327,6 @@ const en = {
       back: "All quizzes",
       saved: "Saved",
       saving: "Saving…",
-      changed: "Someone saved this quiz since you opened it: open it again to see their changes",
       results: "Results on the screens",
       resultsAfter: "After each question",
       resultsEnd: "At the end only",
@@ -4512,7 +4536,6 @@ const en = {
     moveDown: "Move down",
     saved: "Saved",
     saving: "Saving…",
-    changed: "Someone else saved this deck: it's been opened again with their changes.",
     noSlides: "No slides yet: add one, or import a PowerPoint or a PDF.",
     slideName: "Name",
     slideNameHint: "Left empty, its first words.",
