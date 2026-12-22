@@ -4,6 +4,10 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 
 // What the sync server's parts share (issue #314): a device's connection, and the timings they all keep to.
 
+/** A set's live session, and who's in the set now, in Redis. */
+export const sessionKey = (setId: string) => `songverse:sync:session:${setId}`;
+export const membersKey = (setId: string) => `songverse:sync:members:${setId}`;
+
 /** A session outlasts its leader's last change by this long, then goes. */
 export const SESSION_TTL_S = 12 * 60 * 60;
 /** A device's presence is refreshed this often, and forgotten when older than twice that (its API instance stopped). */
@@ -25,6 +29,8 @@ export interface Connection {
   user: (AuthenticatedUser & { name: string; avatarUrl: string | null }) | null;
   /** A screen (issue #186), signed in by its own token: it follows its set, never leads. */
   screen: SyncScreenInfo | null;
+  /** That screen's other pairings (issue #786), in the order it named them; null for one that's gone. */
+  otherPairings?: (string | null)[];
   setId: string | null;
   /** A set it watches without joining it (issue #521): told when it changes. */
   watchingSet?: string | null;

@@ -2,7 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { SCREEN_BORROW_HOURS, SCREEN_MODES, SCREEN_PAIRING_LENGTHS, SCREEN_PART_KINDS, SCREEN_SWITCHABLE_LAYERS, SCREEN_TEMPLATES, ScreenBackgroundThemeRequestSchema, ScreenContentThemeRequestSchema, ScreenEffectsRequestSchema, ScreenTemplateRequestSchema, ScreenThemeRequestSchema, ScreenWidgetLookRequestSchema } from "../screens/index.js";
 import { isCalendarDate } from "../calendar/index.js";
-import { optional } from "./fields.js";
+import { optional, queryBoolean } from "./fields.js";
 
 /** Screens (issue #186): a screen paired by its code, and changed later by whoever paired it. */
 const screenFields = {
@@ -108,12 +108,14 @@ export type UpdateScreenRequest = z.input<typeof UpdateScreenSchema>;
 export const BorrowScreenSchema = z.strictObject({
   setlistId: z.string().min(1).max(40),
   hours: optional(z.literal(SCREEN_BORROW_HOURS, { error: "hours must be 1, 3, 6 or 12" })).describe("For this many hours: 1, 3 (left out), 6 or 12"),
+  takeOver: optional(z.boolean()).describe("Also while someone else presents on that screen (issue #786); left out, that's refused with 409 SCREEN_BUSY"),
 });
 export type BorrowScreenRequest = z.input<typeof BorrowScreenSchema>;
 
 /** GET /screens/borrowable (issue #480): the screens one may borrow for this set. */
 export const BorrowableScreensQuerySchema = z.strictObject({
   setlistId: z.string().min(1).max(40),
+  all: optional(queryBoolean()).describe("Also those showing the set already (issue #786)"),
 });
 
 const themeName = z.string().trim().min(1, "name must not be empty").max(60);

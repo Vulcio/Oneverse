@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, GoneException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException } from "@nestjs/common";
 import { localDate, localTime, orderScreenSets, pickDaySet, SCREEN_CODE_ALPHABET, SCREEN_CODE_LENGTH, SCREEN_SWITCHABLE_LAYERS, composeBuiltInTemplate, normalizeScreenCode, screenPairingEnds, type ScreenPairingLength, type ScreenTheme, type SetItemPassage, readScreenReport, screenTier, type ScreenMode, type ScreenReport, type ScreenTier, type ScreenOwnerRequest, type ScreenSwitchableLayer, type SetScreenLooks } from "@oneverse/core";
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -13,7 +13,8 @@ import { SetlistsService } from "../setlists/setlists.service.js";
 export const PAIRING_TTL_S = 10 * 60;
 /** A screen on wheels (issue #566) goes to the event its resource is booked for this long before it starts. */
 const WHEELED_LEAD_MINUTES = 60;
-import { SCREEN_CHANNEL, screenOnlineKey, screenReportKey } from "./screen-channel.js";
+import { SCREEN_CHANNEL, screenOnlineKey, screenReportKey, screenStandbyKey } from "./screen-channel.js";
+import { presentedByOther, shownInstead } from "./pairings-shown.js";
 import { giveBackScreen, NOT_BORROWED, type BorrowedFrom } from "./borrowed-screens.js";
 import { templateLayout, templateLook, TEMPLATE_PARTS_SELECT, type TemplateParts } from "./screen-templates.js";
 import { ScreenThemesService } from "./screen-themes.service.js";
@@ -36,6 +37,9 @@ interface Pairing {
 
 type ScreenKind = "SCREEN" | "PULSE";
 type SetMode = "FIXED" | "DAY" | "LOCATION";
+
+/** The most other pairings a screen is asked about (issue #786): far more than one has. */
+const MAX_OTHER_PAIRINGS = 20;
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -230,6 +234,16 @@ export class ScreensService {
     if (!screen || !ended(screen)) return screen;
     await this.prisma.client.screen.deleteMany({ where: { id: screen.id, expiresAt: { lte: new Date() } } });
     return null;
+  }
+
+  /** The pairings a screen keeps besides the one it shows (issue #786), from their tokens, in that order; null for one that's gone, or a Pulse. */
+  async pairingsOf(tokens: unknown): Promise<(string | null)[]> {
+    if (!Array.isArray(tokens)) return [];
+    const hashes = tokens.slice(0, MAX_OTHER_PAIRINGS).map((token) => (typeof token === "string" && token.startsWith("scr_") && token.length <= 100 ? hash(token) : null));
+    const known = hashes.filter((one): one is string => !!one);
+    if (known.length === 0) return [];
+    const screens = await this.prisma.client.screen.findMany({ where: { tokenHash: { in: known }, kind: "SCREEN", ...notEnded() }, select: { id: true, tokenHash: true } });
+    return hashes.map((one) => screens.find((screen) => screen.tokenHash === one)?.id ?? null);
   }
 
   /** What a screen shows: itself, and its set as the person who paired it reads it (null without one, or when they no longer can). */
@@ -517,22 +531,27 @@ export class ScreensService {
   /** A screen on its owner's set of the day: picked on it today, else pickDaySet's; moved there (and told) when it changed. */
   private async followDay<T extends { id: string; setlistId: string | null; setlistPickedOn: string | null } & Owned>(screen: T, today: string, time: string): Promise<T> {
     if (screen.setlistPickedOn === today && screen.setlistId) return screen;
-    const target = pickDaySet(await this.ownerSets(screen), today, time);
+    const target = pickDaySet(await this.ownerSets(screen, today), today, time);
     if (target === screen.setlistId && !screen.setlistPickedOn) return screen;
     const updated = await this.prisma.client.screen.update({ where: { id: screen.id }, data: { setlistId: target, setlistPickedOn: null }, select: SCREEN_SELECT });
     if (target !== screen.setlistId) await redis().publish(SCREEN_CHANNEL, screen.id);
     return { ...screen, setlistId: updated.setlistId, setlistPickedOn: null, setlist: updated.setlist };
   }
 
-  /** Its owner's sets (issue #274): a team's, its organisation's teams', its person's own - with their dates and start times. */
-  private async ownerSets(screen: Owned) {
+  /**
+   * Its owner's sets (issue #274), with their dates and start times: a
+   * team's, its organisation's teams', or (issue #786) its person's own and
+   * those of their teams - made by the team, or for one of its dates. Only
+   * one day's with `on`.
+   */
+  private async ownerSets(screen: Owned, on?: string) {
     const where = screen.ownerTeamId
       ? { ownerTeamId: screen.ownerTeamId }
       : screen.ownerOrganizationId
         ? { ownerTeam: { organizationId: screen.ownerOrganizationId } }
-        : { ownerUserId: screen.ownerUserId ?? "-" };
+        : await this.personSets(screen.ownerUserId ?? "-");
     const sets = await this.prisma.client.setlist.findMany({
-      where,
+      where: on ? { AND: [where, { eventDate: new Date(`${on}T00:00:00.000Z`) }] } : where,
       select: { id: true, name: true, eventDate: true, ownerTeam: { select: { name: true } }, eventDates: { select: { startTime: true, event: { select: { startTime: true } } }, take: 1 } },
       orderBy: { eventDate: "desc" },
       take: 300,
@@ -545,6 +564,12 @@ export class ScreensService {
       fromEvent: set.eventDates.length > 0,
       teamName: set.ownerTeam?.name ?? null,
     }));
+  }
+
+  /** A person's own sets and their teams' (issue #786): what their screen follows and offers. */
+  private async personSets(userId: string) {
+    const teams = (await this.prisma.client.teamMembership.findMany({ where: { userId }, select: { teamId: true } })).map((one) => one.teamId);
+    return { OR: [{ ownerUserId: userId }, { ownerTeamId: { in: teams } }, { eventDates: { some: { event: { teamId: { in: teams } } } } }] };
   }
 
   /**
@@ -570,7 +595,9 @@ export class ScreensService {
     if (setlistId) {
       await this.assertCanWatch(user, setlistId);
       const screens = await this.prisma.client.screen.findMany({ where: { setlistId, ...notEnded() }, select: SCREEN_SELECT, orderBy: { createdAt: "asc" } });
-      return withOnline(screens.map((screen) => present(screen, true)));
+      const shown = await withOnline(screens.map((screen) => present(screen, true)));
+      // Someone's own screen that follows their teams' sets by itself (issue #786) is one of the set's only while it shows it.
+      return shown.filter((screen) => screen.online || !followsAlone(user, screen.owner.kind === "user" ? screen.owner.id : null, screen.setMode));
     }
     const screens = await this.prisma.client.screen.findMany({
       where: { AND: [{ OR: [{ ownerUserId: user.id }, { ownerTeamId: { in: [...scope.teams, ...scope.managedTeams] } }, { ownerOrganizationId: { in: [...scope.organizations, ...scope.managedOrganizations] } }] }, notEnded()] },
@@ -693,9 +720,10 @@ export class ScreensService {
   /**
    * The screens the user may borrow for a set (issue #480): those they may
    * use or manage - theirs, their teams' and organisations' - that show
-   * another set now, or none. Not a Pulse: it runs its set's session.
+   * another set now, or none. Not a Pulse: it runs its set's session. With
+   * `all` (issue #786, Show on a screen), also those showing it already.
    */
-  async borrowable(user: AuthenticatedUser, setlistId: string) {
+  async borrowable(user: AuthenticatedUser, setlistId: string, all = false) {
     await this.assertCanPresent(user, setlistId);
     const scope = await this.scopeOf(user);
     const screens = await this.prisma.client.screen.findMany({
@@ -703,7 +731,6 @@ export class ScreensService {
         AND: [
           { OR: [{ ownerUserId: user.id }, { ownerTeamId: { in: [...scope.teams, ...scope.managedTeams] } }, { ownerOrganizationId: { in: [...scope.organizations, ...scope.managedOrganizations] } }] },
           { kind: "SCREEN" },
-          { OR: [{ setlistId: null }, { setlistId: { not: setlistId } }] },
           notEnded(),
         ],
       },
@@ -712,7 +739,9 @@ export class ScreensService {
     });
     // An organisation's: only those its teams are allowed on, or asked for now (issue #623).
     const usable = screens.filter((screen) => manages(user, scope, screen) || uses(user, scope, screen));
-    return withOnline(usable.map((screen) => present(screen, manages(user, scope, screen), true)));
+    const found = await withOnline(usable.map((screen) => present(screen, manages(user, scope, screen), true)));
+    // Kept on a screen that shows another of its pairings (issue #786), it isn't showing the set, whatever set it's on.
+    return all ? found : found.filter((screen) => screen.setlistId !== setlistId || screen.standby);
   }
 
   /**
@@ -720,14 +749,20 @@ export class ScreensService {
    * user, for `hours`, then what it showed before - kept, even when it's
    * borrowed again meanwhile. Whoever may put a set on it (its managers, its
    * team's or organisation's members), for a set they can edit.
+   * On a screen showing another of its pairings (issue #786), it switches to
+   * this one. While someone else presents on that screen, it's refused
+   * (SCREEN_BUSY) unless `takeOver`; never saying who or what, which may be
+   * another pairing's.
    */
-  async borrow(user: AuthenticatedUser, screenId: string, { setlistId, hours = 3 }: { setlistId: string; hours?: number }) {
+  async borrow(user: AuthenticatedUser, screenId: string, { setlistId, hours = 3, takeOver = false }: { setlistId: string; hours?: number; takeOver?: boolean }) {
     const screen = await this.prisma.client.screen.findUnique({ where: { id: screenId }, select: { ...SCREEN_SELECT, borrowedFrom: true } });
     if (!screen || ended(screen)) throw new NotFoundException("Screen not found");
     const scope = await this.scopeOf(user);
     if (!manages(user, scope, screen) && !uses(user, scope, screen)) throw new NotFoundException("Screen not found");
     if (screen.kind === "PULSE") throw new BadRequestException(["A Pulse runs its own set's session: it isn't borrowed"]);
     await this.assertCanPresent(user, setlistId);
+    const instead = await shownInstead(screen.id);
+    if (!takeOver && (await this.busy(user, screen, instead, setlistId))) throw new ConflictException({ code: "SCREEN_BUSY", message: "Someone else is presenting on this screen" });
     const from: BorrowedFrom = screen.borrowedUntil && screen.borrowedFrom ? (screen.borrowedFrom as unknown as BorrowedFrom) : { setlistId: screen.setlistId, setMode: screen.setMode, setByUserId: screen.setByUserId, locationId: screen.locationId, setlistPickedOn: screen.setlistPickedOn };
     const updated = await this.prisma.client.screen.update({
       where: { id: screen.id },
@@ -735,7 +770,16 @@ export class ScreensService {
       select: SCREEN_SELECT,
     });
     await redis().publish(SCREEN_CHANNEL, screen.id);
+    if (instead) await redis().publish(SCREEN_CHANNEL, `show:${screen.id}`);
     return present(updated, manages(user, scope, screen), true);
+  }
+
+  /** Whether someone else presents another set on the screen now (issue #786): the pairing it shows - `instead` of this one, or this one while it's connected. */
+  private async busy(user: AuthenticatedUser, screen: { id: string; setlistId: string | null }, instead: string | null, setlistId: string): Promise<boolean> {
+    const online = !!instead || !!(await redis().get(screenOnlineKey(screen.id)));
+    if (!online) return false;
+    const shown = instead ? (await this.prisma.client.screen.findUnique({ where: { id: instead }, select: { setlistId: true } }))?.setlistId : screen.setlistId;
+    return !!shown && shown !== setlistId && presentedByOther(shown, user.id);
   }
 
   /** A borrowed screen given back now (issue #480): by whoever may use it, or present the set it was borrowed for. */
@@ -817,7 +861,7 @@ export class ScreensService {
     const scope = await this.scopeOf(user);
     const canManage = manages(user, scope, screen);
     if (canManage || uses(user, scope, screen)) return { screen, canManage };
-    if (screen.setlistId && (await this.canPresent(user, screen.setlistId))) return { screen, canManage: false };
+    if (screen.setlistId && !followsAlone(user, screen.ownerUserId, screen.setMode) && (await this.canPresent(user, screen.setlistId))) return { screen, canManage: false };
     throw new NotFoundException("Screen not found");
   }
 
@@ -910,6 +954,9 @@ const manages = (user: AuthenticatedUser, scope: Scope, screen: Owned) =>
 const uses = (_user: AuthenticatedUser, scope: Scope, screen: Owned & ScreenTeams & { id: string }) =>
   (!!screen.ownerTeamId && scope.teams.has(screen.ownerTeamId)) || (!!screen.ownerOrganizationId && (usesAlways(scope, screen) || scope.granted.has(screen.id)));
 
+/** Someone else's own screen on its day's set (issue #786): it follows their teams' sets by itself, so leading one of those sets doesn't make it one's to change. */
+const followsAlone = (user: AuthenticatedUser, ownerUserId: string | null, setMode: SetMode) => setMode === "DAY" && !!ownerUserId && ownerUserId !== user.id;
+
 /** An organisation's screen one of their teams is allowed on, without asking (issue #623). */
 const usesAlways = (scope: Scope, screen: ScreenTeams) => [...scope.teams].some((teamId) => teamAllowed(screen, teamId));
 
@@ -917,13 +964,13 @@ const usesAlways = (scope: Scope, screen: ScreenTeams) => [...scope.teams].some(
  * Which of the screens are connected now (issue #267), and, for who manages
  * them, each one's latest report about itself with its tier (issue #286).
  */
-async function withOnline<T extends { id: string; canManage: boolean }>(screens: T[]): Promise<(T & { online: boolean; report: (ScreenReport & { at: string; tier: ScreenTier }) | null })[]> {
+async function withOnline<T extends { id: string; canManage: boolean }>(screens: T[]): Promise<(T & { online: boolean; standby: boolean; report: (ScreenReport & { at: string; tier: ScreenTier }) | null })[]> {
   if (screens.length === 0) return [];
-  const keys = [...screens.map((screen) => screenOnlineKey(screen.id)), ...screens.map((screen) => screenReportKey(screen.id))];
+  const keys = [...screens.map((screen) => screenOnlineKey(screen.id)), ...screens.map((screen) => screenReportKey(screen.id)), ...screens.map((screen) => screenStandbyKey(screen.id))];
   const values = await redis()
     .mget(keys)
     .catch(() => [] as (string | null)[]);
-  return screens.map((screen, i) => ({ ...screen, online: values[i] === "1", report: screen.canManage ? storedReport(values[screens.length + i]) : null }));
+  return screens.map((screen, i) => ({ ...screen, online: values[i] === "1", standby: !!values[2 * screens.length + i], report: screen.canManage ? storedReport(values[screens.length + i]) : null }));
 }
 
 function storedReport(json: string | null | undefined): (ScreenReport & { at: string; tier: ScreenTier }) | null {

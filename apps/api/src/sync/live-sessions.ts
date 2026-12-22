@@ -5,7 +5,7 @@ import type { LiveOp } from "@oneverse/core";
 import { JOB_WORKER_OPTIONS, LIVE_SESSIONS_QUEUE } from "../jobs/jobs.constants.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { sessionKey } from "./set-sessions.js";
+import { sessionKey } from "./sync-connection.js";
 import { giveBackDueScreens } from "../screens/borrowed-screens.js";
 
 // A set run live (issue #247, docs/live-session.md): its row, from when it starts until it ends.

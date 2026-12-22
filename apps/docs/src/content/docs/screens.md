@@ -11,7 +11,7 @@ A **screen** shows a set on a big screen: the lyrics for the audience, two lines
 
    ![A screen showing its code](../../assets/screenshots/en/screen-code.jpg)
 
-2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or from the Sync panel in Live (**Screens…**) - and type the code, or press **Scan** beside it and point the camera at the QR code. On an iPhone with Songverse added to the home screen, **Scan** keeps you in Songverse, where the Camera app would open Safari.
+2. On your phone or tablet, scan the QR code, or open **Screens** - on the sidebar's rail, or **Pair another screen** in a set's [Show on a screen](/screens/#show-on-a-screen) - and type the code, or press **Scan** beside it and point the camera at the QR code. On an iPhone with Songverse added to the home screen, **Scan** keeps you in Songverse, where the Camera app would open Safari.
 3. Give the screen a **Name** ("Church TV"), pick the **Set** it shows - one of yours, or **The day's set (automatic)** (see [below](/screens/#the-days-set)) **Paired for** says how long it stays paired: **Unlimited**, or **12 hours**, **1 day** or **1 week** for a guest speaker's laptop or a rented venue's screen (see [For a while, or for several](/screens/#for-a-while-or-for-several)). **Used for** picks the templates it starts with, for songs, for Bible passages and for [decks of slides](/slides/): **Audience** (Classic and Scripture; decks as songs), **Stage** (Stage display, Stage scripture and Presenter), **Stream** (Stream and Stream scripture; decks as songs) or **Band** (Band chart, Stage scripture and Presenter); change them later in its **Settings**. Then **Pair screen**. What it shows - the lyrics or the band's chart - comes from its [template](/screens/#templates).
 
    ![Pairing a screen](../../assets/screenshots/en/screens-pair.jpg)
@@ -22,11 +22,19 @@ The screen remembers it's paired: next time, open the same page and it reconnect
 
 ### The day's set
 
-A screen on **The day's set (automatic)** follows its owner's schedule: a team's screen shows the team's set dated today, an organisation's the set of the day among its teams', and your own screen yours. With two sets on the same day, it shows the one going on (started within three hours), else the next to start. The screen works it out from its own clock each time it loads, so it moves on to the next day's set by itself.
+A screen on **The day's set (automatic)** follows its owner's schedule: a team's screen shows the team's set dated today, an organisation's the set of the day among its teams', and your own screen yours and your teams'. With two sets on the same day, it shows the one going on (started within three hours), else the next to start. The screen works it out from its own clock each time it loads, so it moves on to the next day's set by itself.
 
 On the screen itself, with nothing presented, **OK** on the remote (or Enter on a keyboard) opens the list of the owner's sets: **Today and coming up**, **Without a date**, then **Archive** when you open it. Move with the remote's arrows and pick one with **OK**; it stays until the next day. **Back to the day's set** returns to the day's own, and Back (Escape) closes the list. With no set today, the list shows by itself. It works with a Chromecast with Google TV's remote, or the arrow keys on a computer.
 
 A set put on a screen from **Screens**, in its tile's **Settings**, is fixed instead: the screen shows it until you change it, and OK doesn't open the list. Its tile says which set the day's set is, or that there's none today.
+
+### Show on a screen
+
+**Show on a screen**, on a set's page and in Live (in the Sync panel, under **Screens**, and in the present panel), puts the set on a screen you've already paired. It lists the screens you may put a set on - yours, your teams' and organisations' - with what each one shows now; press **Show** and the screen shows the set at once. You need to be able to edit the set.
+
+It stays for **12 hours**, or for as long as you pick, then the screen goes back to what it showed before, by itself; **Give it back**, on its tile in **Screens**, does so sooner.
+
+A screen [paired by several people](/screens/#for-a-while-or-for-several) switches to your pairing, and stays on it until someone shows a set from theirs or picks another pairing on the screen. If someone else is presenting on it, you're asked first: **Take over**, or **Leave it**. You aren't told who, or what they show. A screen that isn't connected shows the set once it is.
 
 ### Events at a location
 
@@ -84,7 +92,7 @@ Presenting a set that's already on a screen doesn't change: whoever leads it pre
 
 A screen paired for **12 hours**, **1 day** or **1 week** says when it ends on its tile ("Until 14 Oct 2026, 22:00"). Its managers push the end back with **Extend**, on the tile: for that long from now, or **Unlimited**. When it ends, the screen is disconnected by itself: it goes back to showing a new code, and its tile goes from **Screens**.
 
-One screen can also have several pairings - a venue's TV used by two churches, say. Its managers open its **Settings** and press **Show a code again**, or someone by the screen picks **Pairings**, then **Pair it again**, in [its menu](/screens/#the-screens-menu). The screen shows a code, and someone else pairs it as usual, to their own set, template and owner, for as long as they choose; **Back** on the screen returns to the pairing it showed. Each pairing is its own screen in **Screens**: each owner sees and changes only theirs, and **Disconnect** removes only that pairing. The screen switches between its pairings from its menu's **Pairings**, and shows the last one again when it's turned back on. A pairing disconnected, or ended, is forgotten: the screen shows one of the others, or a new code when there's none left. A Pulse has one owner: pair another Pulse instead.
+One screen can also have several pairings - a venue's TV used by two churches, say. Its managers open its **Settings** and press **Show a code again**, or someone by the screen picks **Pairings**, then **Pair it again**, in [its menu](/screens/#the-screens-menu). The screen shows a code, and someone else pairs it as usual, to their own set, template and owner, for as long as they choose; **Back** on the screen returns to the pairing it showed. Each pairing is its own screen in **Screens**: each owner sees and changes only theirs, and **Disconnect** removes only that pairing. The screen switches between its pairings from its menu's **Pairings**, or when someone puts a set on theirs with [Show on a screen](/screens/#show-on-a-screen); in **Screens**, a pairing that isn't the one showing says **On, showing another of its pairings**. It shows the last one again when it's turned back on. A pairing disconnected, or ended, is forgotten: the screen shows one of the others, or a new code when there's none left. A Pulse has one owner: pair another Pulse instead.
 
 ## Presenting from Live
 
@@ -388,7 +396,7 @@ From the top, it has what's on the screens and what's next (above), the layers o
 
 **Screens** draws every screen of the set as it looks now: its own template, the slide on it, its timers and messages, black or not, and the layers it shows. Beside its name, its details: its template, the layers it never shows, and *effects off* on a screen that can't keep up. A screen set to show the set that isn't connected is there too, greyed, with when it was last seen. The icons beside **Screens** show them all in a **Grid**, or **One** at a time with a tab for each, and hide or show the pictures: hidden, each screen is a row with its name and its layers, for a small laptop.
 
-**Borrow a screen**, the screen icon beside **Screens**, puts this set on another of your screens for a while - the lobby TV, or the side screens of a hall another set uses - if you can edit the set. It lists the screens you may put a set on (yours, your teams' and organisations'), with what each one shows now. Pick how long - **1 hour**, **3 hours**, **6 hours** or **12 hours** - then **Borrow**: the screen shows the set at once, and its tile says **Borrowed until** the time. Its arrow gives it back sooner. Either way, it goes back to what it showed before, its set, the day's set or its location's, by itself. In **Screens**, its tile says who borrowed it and until when, with **Give it back**; a change to its set there ends the borrowing.
+**Borrow a screen**, the screen icon beside **Screens**, puts this set on another of your screens for a while - the lobby TV, or the side screens of a hall another set uses - if you can edit the set. It lists the screens you may put a set on (yours, your teams' and organisations'), with what each one shows now. Pick how long - **1 hour**, **3 hours**, **6 hours** or **12 hours** - then **Borrow**: the screen shows the set at once, and its tile says **Borrowed until** the time. Its arrow gives it back sooner. While someone else presents on that screen, you're asked before taking it over. Either way, it goes back to what it showed before, its set, the day's set or its location's, by itself. In **Screens**, its tile says who borrowed it and until when, with **Give it back**; a change to its set there ends the borrowing.
 
 Under each screen, the same row of layers, for that screen alone: the stage monitor without the words for a moment, the lobby without the media. A change for one screen is its own; a change for all screens reaches it too. Its reset icon puts it back like all screens.
 
