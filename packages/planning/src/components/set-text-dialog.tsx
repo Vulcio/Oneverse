@@ -26,6 +26,28 @@ export function TextItemDialog({
   onSave: (text: SetlistItemText) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" data-testid="set-text-dialog">
+        <DialogHeader>
+          <DialogTitle>{text ? t("sets.text.dialogTitleEdit") : t("sets.text.dialogTitleNew")}</DialogTitle>
+          <DialogDescription>{t("sets.text.addHint")}</DialogDescription>
+        </DialogHeader>
+        <TextItemForm
+          text={text}
+          onSave={async (changed) => {
+            await onSave(changed);
+            onOpenChange(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Its fields, on their own: in the dialog, and in Add to the set (issue #803). `text` is what they start with. */
+export function TextItemForm({ text, onSave, submitLabel, autoFocus }: { text: SetlistItemText | null; onSave: (text: SetlistItemText) => Promise<void>; submitLabel?: string; autoFocus?: boolean }) {
+  const { t } = useTranslation();
   const [title, setTitle] = useState(text?.title ?? "");
   const [body, setBody] = useState(text?.body ?? "");
   const [saving, setSaving] = useState(false);
@@ -37,7 +59,6 @@ export function TextItemDialog({
     setError(null);
     try {
       await onSave({ title: title.trim(), body });
-      onOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -46,43 +67,35 @@ export function TextItemDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg" data-testid="set-text-dialog">
-        <DialogHeader>
-          <DialogTitle>{text ? t("sets.text.dialogTitleEdit") : t("sets.text.dialogTitleNew")}</DialogTitle>
-          <DialogDescription>{t("sets.text.addHint")}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="set-text-title">{t("sets.text.title")}</Label>
-            <Input id="set-text-title" value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="set-text-body">{t("sets.text.body")}</Label>
-            <Textarea id="set-text-body" value={body} rows={8} maxLength={SETLIST_TEXT_MAX} onChange={(event) => setBody(event.target.value)} />
-            <p className="text-xs text-muted-foreground">
-              {t("sets.text.bodyHint")}
-              {count > 0 ? ` ${t("sets.text.slides", { count })}` : ""}
-            </p>
-          </div>
-          {error ? (
-            <FieldError>
-              {error}
-            </FieldError>
-          ) : null}
-          <DialogFooter>
-            <Button type="submit" disabled={saving || !body.trim()}>
-              {t("sets.text.save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="set-text-title">{t("sets.text.title")}</Label>
+        <Input id="set-text-title" autoFocus={autoFocus} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="set-text-body">{t("sets.text.body")}</Label>
+        <Textarea id="set-text-body" value={body} rows={8} maxLength={SETLIST_TEXT_MAX} onChange={(event) => setBody(event.target.value)} />
+        <p className="text-xs text-muted-foreground">
+          {t("sets.text.bodyHint")}
+          {count > 0 ? ` ${t("sets.text.slides", { count })}` : ""}
+        </p>
+      </div>
+      {error ? (
+        <FieldError>
+          {error}
+        </FieldError>
+      ) : null}
+      <DialogFooter>
+        <Button type="submit" disabled={saving || !body.trim()}>
+          {submitLabel ?? t("sets.text.save")}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

@@ -39,6 +39,7 @@ import { rankSongbookHits, songbookReferences } from "../songbook-references/ind
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
 import { formatBibleReference, parseBibleReferences, type BibleReference } from "../scriptures/references.js";
+import { defaultPassageBooks, suggestPassages } from "../scriptures/suggest.js";
 import { lyricsLines, lyricsSearchText, matchLyrics, parseLyricsQuery } from "../search-text/lyrics.js";
 import { CreateSongVersionSchema, UpdateSongVersionSchema } from "../requests/songs.js";
 import { AddSetlistItemSchema, CreateSetlistSchema } from "../requests/sets.js";
@@ -2831,6 +2832,13 @@ export const CONFORMANCE: ConformanceArea[] = [
         params: ["text"],
         run: parseBibleReferences,
         cases: ["John 3:16", "John 3:16-18", "John 3", "John 3-4", "John 3:16-4:2", "Jn 3:16, 18; 4:1-3", "Jean 3.16", "Psaume 23,1-4", "Jude 3", "John 3:16; Rom 5:8", "John", "John 3:18-16", "3:16"].map((text) => ({ name: JSON.stringify(text), args: [text] })),
+      },
+      suggestPassages: {
+        about:
+          "What a text typed in a search box may mean in the Bible (issue #803), its books named in a language: the passage it names, read as it's typed (left unfinished, up to there), with the verses of its chapter to pick from; or the books its start may be, two letters at least, three books at most; empty for anything else, or a chapter the book doesn't have.",
+        params: ["text", "locale"],
+        run: (text: string, locale: "en" | "fr") => suggestPassages(text, defaultPassageBooks(locale)),
+        cases: ["Exode 14", "exodus 14", "Exode 14:", "Exode 14:13-14", "Jn 3:16-", "Jn 3:16-1", "Jean 3-4", "Psaume 23,1-4", "exo", "jn", "Jude", "Jude 3", "1 co", "ma", "e", "Exode 41", "Amazing grace", "HY 42", "42"].map((text) => ({ name: JSON.stringify(text), args: [text, "fr"] })),
       },
       formatBibleReference: {
         about: "A reference written as people write it, in English or French, with a colon or a dot between a chapter and its verse.",

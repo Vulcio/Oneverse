@@ -12,10 +12,13 @@ import { PassagePicker } from "#/components/passage-picker";
 import { PassageTemplateSelect } from "#/components/passage-template-select";
 import { PassageVerses } from "#/components/set-passage-item";
 import { apiClient } from "#/lib/api-client";
-import { store, stored, useBibleVersions } from "#/lib/bible-versions";
+import { store, stored } from "@oneverse/app/bible-versions";
+import { useBibleVersions } from "#/lib/bible-versions";
 import { FieldError } from "@oneverse/ui/components/field";
 
 export const Route = createFileRoute("/_protected/bible")({
+  // From the search (issue #803): the passage to read.
+  validateSearch: (search: Record<string, unknown>): { reference?: string } => (typeof search.reference === "string" && search.reference ? { reference: search.reference.slice(0, 200) } : {}),
   component: BiblePage,
 });
 
@@ -42,7 +45,8 @@ function BiblePage() {
   const { t } = useTranslation();
   const bible = useBibleVersions();
   const { version } = bible;
-  const [reference, setReference] = useState("");
+  const { reference: asked } = Route.useSearch();
+  const [reference, setReference] = useState(asked ?? "");
   const [read, setRead] = useState<Read | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +68,14 @@ function BiblePage() {
       setBusy(false);
     }
   }
+
+  // Asked for in the address: read once there's a version to read it in.
+  const ready = version !== null;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    setReference(asked);
+    void readPassage(asked);
+  }, [asked, ready]);
 
   const shownError = error ?? bible.error;
   return (

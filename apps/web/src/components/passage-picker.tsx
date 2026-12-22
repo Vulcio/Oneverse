@@ -1,4 +1,5 @@
-import { BIBLE_BOOKS, bibleBook, bibleBookChapters, bibleBookName, bibleBookVerses, bibleTestament, type BibleBookLocale, type BibleVersionBook, type ImportedBible, type YouVersionBible } from "@oneverse/core";
+import type { PickerLanguage, PickerVersion } from "@oneverse/app/bible-versions";
+import { bibleBookName, bibleTestament } from "@oneverse/core";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -8,106 +9,6 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
-
-/** A version to read: a Bible imported on the server, or one of YouVersion's. */
-export interface PickerVersion {
-  key: string;
-  kind: "imported" | "youversion";
-  id: string;
-  name: string;
-  abbreviation: string | null;
-  /** Its language's tag ("es"), when it says: its books are named and sorted in it. */
-  language: string | null;
-  /** Its books, numbered as BIBLE_BOOKS, with their chapters. */
-  books: PickerBook[];
-}
-
-/** A book as the picker offers it: named as the version names it (issue #507), once its list has come. */
-export interface PickerBook {
-  number: number;
-  name: string;
-  chapters: number;
-  /** Each chapter's verses (index 0: chapter 1); empty when not known. */
-  verses: number[];
-}
-
-/** A language: its tag ("fr") and its name in the reader's language ("French"). */
-export interface PickerLanguage {
-  tag: string;
-  label: string;
-}
-
-/** Languages YouVersion has many versions in, offered besides the reader's and the imported Bibles'. Any other can be typed. */
-const COMMON_LANGUAGES = ["en", "fr", "es", "pt", "de", "it", "nl", "ro", "pl", "ru", "uk", "el", "ar", "he", "tr", "fa", "hi", "zh", "ja", "ko", "vi", "th", "id", "tl", "sw", "am", "yo", "ig", "ha", "ht", "mg", "ln", "sv", "no", "da", "fi", "hu", "cs"];
-
-/** A Bible's language as a tag: "fr" for "fr-FR", "FRA" or "fre". */
-const THREE_LETTER: Record<string, string> = { eng: "en", fra: "fr", fre: "fr", spa: "es", por: "pt", deu: "de", ger: "de", ita: "it", nld: "nl", dut: "nl", ron: "ro", rum: "ro", pol: "pl", rus: "ru", ukr: "uk", ell: "el", gre: "el", ara: "ar", heb: "he", zho: "zh", chi: "zh", kor: "ko", jpn: "ja", swa: "sw", hat: "ht", mlg: "mg", lin: "ln" };
-export function languageTag(language: string | null): string | null {
-  if (!language) return null;
-  const primary = language.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-  return THREE_LETTER[primary] ?? (primary.length === 2 ? primary : null);
-}
-
-/** The languages to offer: the reader's first, then those of the server's Bibles, then the rest by name. */
-export function pickerLanguages(uiLanguage: string, imported: ImportedBible[]): PickerLanguage[] {
-  const names = new Intl.DisplayNames([uiLanguage], { type: "language" });
-  const label = (tag: string) => {
-    try {
-      const name = names.of(tag) ?? tag;
-      return name.charAt(0).toLocaleUpperCase(uiLanguage) + name.slice(1);
-    } catch {
-      return tag;
-    }
-  };
-  const ui = uiLanguage.split("-")[0] ?? "en";
-  const server = imported.map((bible) => languageTag(bible.language)).filter((tag): tag is string => !!tag && tag !== ui);
-  const rest = COMMON_LANGUAGES.filter((tag) => tag !== ui && !server.includes(tag)).map((tag) => ({ tag, label: label(tag) }));
-  rest.sort((a, b) => a.label.localeCompare(b.label, uiLanguage));
-  return [{ tag: ui, label: label(ui) }, ...[...new Set(server)].map((tag) => ({ tag, label: label(tag) })), ...rest];
-}
-
-/** A version as the picker shows it: an imported Bible with its own books, or a YouVersion one with every book. */
-export function importedVersion(bible: ImportedBible, locale: BibleBookLocale): PickerVersion {
-  return {
-    key: `imported:${bible.id}`,
-    kind: "imported",
-    id: bible.id,
-    name: bible.name,
-    abbreviation: bible.abbreviation,
-    language: languageTag(bible.language),
-    // Only books a reference can name, named as the Bible names them (issue #507); verses as most Bibles count them until its own count comes.
-    books: bible.books.filter((book) => bibleBook(book.number)).map((book) => ({ number: book.number, name: book.name.trim() || bibleBookName(book.number, locale), chapters: book.chapters, verses: bibleBookVerses(book.number) ?? [] })),
-  };
-}
-export function youVersionVersion(bible: YouVersionBible, locale: BibleBookLocale): PickerVersion {
-  return {
-    key: `youversion:${bible.id}`,
-    kind: "youversion",
-    id: String(bible.id),
-    name: bible.title,
-    abbreviation: bible.abbreviation,
-    language: languageTag(bible.languageTag),
-    // In the reader's language until the version's own list comes (issue #507).
-    books: BIBLE_BOOKS.filter((book) => book.number <= 66).map((book) => ({ number: book.number, name: book.names[locale], chapters: bibleBookChapters(book.number) ?? 1, verses: bibleBookVerses(book.number) ?? [] })),
-  };
-}
-
-/**
- * A version with its own list of books (issue #507): named as it names them,
- * with its chapters and verses - for YouVersion's, only the books it has.
- */
-export function withVersionBooks(version: PickerVersion, own: BibleVersionBook[] | undefined): PickerVersion {
-  if (!own?.length) return version;
-  const byNumber = new Map(own.map((book) => [book.number, book]));
-  const books = (version.kind === "youversion" ? own.filter((book) => bibleBook(book.number)).sort((a, b) => a.number - b.number) : version.books).flatMap((book): PickerBook[] => {
-    const mine = byNumber.get(book.number);
-    if (!mine) return version.kind === "youversion" ? [] : [book as PickerBook];
-    const known = mine.verses.length > 0 && mine.verses.some((count) => count > 0);
-    const before = version.books.find((one) => one.number === book.number);
-    return [{ number: book.number, name: mine.name || before?.name || bibleBookName(book.number, "en"), chapters: known ? mine.verses.length : (before?.chapters ?? bibleBookChapters(book.number) ?? 1), verses: known ? mine.verses : (before?.verses ?? []) }];
-  });
-  return { ...version, books };
-}
 
 type BookOrder = "bible" | "alphabetical";
 const ORDER_KEY = "oneverse.bible.bookOrder";

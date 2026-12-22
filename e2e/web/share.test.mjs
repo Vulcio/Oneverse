@@ -70,7 +70,7 @@ await step("guest signs in, opens the set and lands on it as a guest", async () 
   await guestPage.getByText("Guest", { exact: true }).first().waitFor();
   await guestPage.getByText(/Olivia Owner shared this set with you/).waitFor();
   if ((await guestPage.getByRole("button", { name: "Save" }).count()) > 0) throw new Error("guest sees the details form");
-  if ((await guestPage.getByText("Add songs").count()) > 0) throw new Error("guest can add songs");
+  if ((await guestPage.getByTestId("set-add").count()) > 0) throw new Error("guest can add songs");
 });
 
 await step("the set shows up in the guest's sidebar", async () => {

@@ -5,7 +5,7 @@
 // declines another with a note; the organisation's admin sets "Song requests
 // per set", and the running order says when the set can't take more.
 import { chromium } from "playwright";
-import { ONEVERSE, PLANIVERSE, WEB, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, PLANIVERSE, WEB, addToSet, call, check, closeAddToSet, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -66,33 +66,31 @@ try {
   await step("the host finds the organisation's song by its songbook number, in the running order", async () => {
     await page.goto(`${ONEVERSE}/sets/${setlistId}`);
     await page.getByTestId("running-order-title").waitFor();
-    await page.getByTestId("running-order-add-song").click();
-    const dialog = page.getByTestId("running-order-song-dialog");
-    await dialog.getByTestId("running-order-song-search").fill("CSW 12");
-    await dialog.getByTestId("running-order-song-result").filter({ hasText: `Great is thy faithfulness ${stamp}` }).click();
-    await dialog.waitFor({ state: "hidden" });
+    await (await addToSet(page, { query: "CSW 12" })).getByTestId("set-add-song").filter({ hasText: `Great is thy faithfulness ${stamp}` }).click();
+    await page.getByTestId("set-add-status").getByText("is in the set.").waitFor();
+    await closeAddToSet(page);
     await page.getByTestId("running-order-item-title").filter({ hasText: `Great is thy faithfulness ${stamp}` }).waitFor();
   });
 
   await step("a song they can't find, they ask for", async () => {
-    await page.getByTestId("running-order-add-song").click();
-    const dialog = page.getByTestId("running-order-song-dialog");
-    await dialog.getByTestId("running-order-song-search").fill(`Oceans ${stamp}`);
-    await dialog.getByText("No song found.").waitFor();
-    await dialog.getByTestId("running-order-request").click();
+    const panel = await addToSet(page, { filter: "songs", query: `Oceans ${stamp}` });
+    await panel.getByText(`Nothing found for “Oceans ${stamp}”`).waitFor();
+    await panel.getByTestId("set-add-request").click();
     const form = page.getByTestId("running-order-request-dialog");
     check("the title is what they typed", (await form.getByTestId("song-request-title").inputValue()) === `Oceans ${stamp}`);
     await form.getByTestId("song-request-artist").fill("Hillsong United");
     await form.getByTestId("song-request-note").fill("For the offering");
     await form.getByTestId("song-request-send").click();
     await form.waitFor({ state: "hidden" });
+    await closeAddToSet(page);
     const line = page.getByTestId("running-order-item").filter({ hasText: `Oceans ${stamp}` });
     await line.waitFor();
     check("a Requested line", (await line.getAttribute("data-kind")) === "REQUEST" && (await line.getByTestId("running-order-requested").count()) === 1);
-    await page.getByTestId("running-order-add-song").click();
-    await dialog.getByTestId("running-order-song-search").fill(`Way maker ${stamp}`);
-    await dialog.getByTestId("running-order-request").click();
+    await addToSet(page, { query: `Way maker ${stamp}` });
+    await panel.getByTestId("set-add-request").click();
     await form.getByTestId("song-request-send").click();
+    await form.waitFor({ state: "hidden" });
+    await closeAddToSet(page);
     await page.getByTestId("running-order-item").filter({ hasText: `Way maker ${stamp}` }).waitFor();
     check("the music leader is told", (await kind(leader, ["SONG_REQUESTED"])).length === 2);
   });
@@ -113,11 +111,10 @@ try {
     check("saved", sql(`select "songRequestsPerSet" from "Organization" where id='${org.id}'`) === "2");
     await adminContext.close();
     await page.reload();
-    await page.getByTestId("running-order-add-song").click();
-    const dialog = page.getByTestId("running-order-song-dialog");
-    await dialog.getByTestId("running-order-requests-left").filter({ hasText: "can't take more" }).waitFor();
-    check("Request a song is off", await dialog.getByTestId("running-order-request").isDisabled());
-    await page.keyboard.press("Escape");
+    const panel = await addToSet(page, { query: `Another ${stamp}` });
+    await panel.getByTestId("set-add-requests-left").filter({ hasText: "can't take more" }).waitFor();
+    check("Request a song is off", await panel.getByTestId("set-add-request").isDisabled());
+    await closeAddToSet(page);
   });
 
   await step("the music leader puts a song in a request's place in Songverse, and declines the other", async () => {

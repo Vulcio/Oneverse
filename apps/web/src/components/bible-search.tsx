@@ -9,7 +9,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
-import type { PickerVersion } from "#/components/passage-picker";
+import type { PickerVersion } from "@oneverse/app/bible-versions";
 import { apiClient } from "#/lib/api-client";
 
 type Intent = "unknown" | "text" | "topical" | "reference";

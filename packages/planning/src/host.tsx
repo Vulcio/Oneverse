@@ -71,6 +71,8 @@ export interface PlanningHost {
    * app without songs of its own: Songverse's addresses, from Oneverse.
    */
   songRequests?: { newSong: (requestId: string) => string; song: (songVersionId: string) => string };
+  /** Oneverse Slides' address (issue #803), where decks and quizzes are made; null or left out on a server without it. */
+  slides?: string | null;
   /** False where the app can't get notifications on the device (no service worker: Oneverse's home); the bell then only links to the settings (issue #568). */
   devicePush?: boolean;
   /** Told when one's notifications change (issue #27): the bell reads its count again at once. Without it, the bell asks every minute. */

@@ -28,6 +28,10 @@ export const planningHost: PlanningHost = {
   sets: { href: (setlistId) => `/sets/${setlistId}`, canMake: true },
   // Library > Requests (issue #644): a song made for a request starts from it.
   songRequests: { newSong: (requestId) => `/library/new?request=${requestId}`, song: (songVersionId) => `/library/${songVersionId}` },
+  // Where decks and quizzes for a set are made (issue #803); read as it's asked, with the page's environment there.
+  get slides() {
+    return publicEnvValue("SLIDES_URL")?.replace(/\/+$/, "") ?? null;
+  },
   // The bell, live (issue #27).
   watchNotifications,
 };

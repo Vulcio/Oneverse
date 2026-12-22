@@ -1,11 +1,13 @@
-import { foldSearchWords, formatSongbookReference, partialEntryDigits, SONGBOOK_HIT_LIMITS, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
+import { defaultPassageBooks, foldSearchWords, formatSongbookReference, partialEntryDigits, SONGBOOK_HIT_LIMITS, suggestPassages, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
 import { useNavigate, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
-import { BookOpen, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, BookText, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useMyOrganizations } from "@oneverse/planning/organizations";
 import { appHref } from "@oneverse/app/apps";
 import { useAppName, useApps } from "@oneverse/app/components/app-switcher";
 import { apiClient } from "#/lib/api-client";
+import { bibleTurnedOn } from "#/lib/bible";
 import { useInLyrics } from "#/lib/lyrics-search";
 import { useSongSearch } from "#/lib/song-search";
 import { LyricsSnippet } from "#/components/lyrics-snippet";
@@ -21,7 +23,7 @@ const OTHER_LIMIT = 5;
 // Songbook references beside a song: the first two, then "+2".
 const SHOWN_REFERENCES = 2;
 
-type Kind = "live" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "sets" | "songbooks" | "teams" | "apps";
+type Kind = "live" | "passages" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "sets" | "songbooks" | "teams" | "apps";
 interface Result {
   kind: Kind;
   id: string;
@@ -37,7 +39,7 @@ interface Result {
   /** Found in the lyrics: the line, shown under the title. */
   lyrics?: LyricsMatch;
 }
-const ICONS: Record<Kind, LucideIcon> = { live: RadioTower, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
+const ICONS: Record<Kind, LucideIcon> = { live: RadioTower, passages: BookText, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
 
 
 /**
@@ -142,6 +144,10 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   // Another search: the first of each group of numbers again.
   useEffect(() => setMoreEntries(false), [q]);
 
+  // "Exode 14" (issue #803): the Bible opens there, for those it's turned on for.
+  const hasBible = bibleTurnedOn(teams, useMyOrganizations());
+  const passages = useMemo(() => (hasBible ? suggestPassages(query, defaultPassageBooks(i18n.language.startsWith("fr") ? "fr" : "en")) : []), [hasBible, query, i18n.language]);
+
   const results = useMemo(() => {
     const go = (open: () => void) => () => {
       onDone();
@@ -187,6 +193,9 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             .filter((action) => action.shown && matches(action.label, t("sync.button"), t("sync.title")))
             .map((action) => ({ kind: "live" as const, id: action.id, label: action.label, detail: null, open: go(action.run) }))
         : []),
+      ...passages.flatMap(({ reference }) =>
+        reference ? [{ kind: "passages" as const, id: reference, label: reference, detail: t("nav.bible"), open: go(() => void navigate({ to: "/bible", search: { reference } })) }] : [],
+      ),
       ...entries.map((entry) => ({
         kind: entry.match === "prefix" ? ("entriesPrefix" as const) : entry.match === "contains" ? ("entriesContains" as const) : ("entries" as const),
         id: `${entry.songbookId}-${entry.entryCode}`,
@@ -266,7 +275,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         : []),
     ];
     return byKind;
-  }, [entries, songs, lyrics, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
+  }, [passages, entries, songs, lyrics, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
 
   function onKeyDown(event: ReactKeyboardEvent) {
     // Alt+L: in the lyrics too, or not (by the key's place: a Mac's Option+L types "¬").
@@ -275,7 +284,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
     event.preventDefault();
   }
 
-  const groups = (["live", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "sets", "songbooks", "teams", "apps"] as const)
+  const groups = (["live", "passages", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "sets", "songbooks", "teams", "apps"] as const)
     .map((kind) => ({ kind, items: results.filter((result) => result.kind === kind) }))
     .filter((group) => group.items.length > 0);
 

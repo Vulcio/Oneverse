@@ -1,11 +1,11 @@
-// Quizzes in sets and Live (issue #709): a quiz added to a set on its own ("Add a quiz"), run from the
+// Quizzes in sets and Live (issue #709): a quiz added to a set on its own ("Add to the set"), run from the
 // operator's console - its join step starts the run, its code on the paired screen, a phone joining and
 // answering, the console counting players and answers, the results on the screen - then "End the quiz",
 // which tells the phones it's over. A word cloud's words are on the console as they come, a bad one
 // already hidden; set to wait, they reach the screen on "Show all", the bad one left out, and one hidden by
 // hand leaves it (issue #713).
 import { chromium } from "playwright";
-import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -35,15 +35,13 @@ try {
   ])
     one.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
 
-  await step("Add a quiz: the set lists the quizzes its editor can open, and adds one", async () => {
+  await step("Add to the set lists the quizzes its editor can open, and adds one", async () => {
     await signIn(desk, host);
     await desk.goto(`${WEB}/sets/${set.id}`);
     await desk.waitForLoadState("networkidle");
-    await desk.getByTestId("set-add-quiz").click();
-    const choices = desk.getByTestId("set-quiz-choices");
-    await choices.getByText(quizName).waitFor();
-    await choices.getByRole("button", { name: `Add ${quizName}` }).click();
+    await (await addToSet(desk, { filter: "quizzes" })).getByTestId("set-add-quiz").filter({ hasText: quizName }).click();
     await desk.getByTestId("set-quiz-row").getByText(quizName).waitFor();
+    await closeAddToSet(desk);
     const items = (await api(host, "GET", `/setlists/${set.id}`)).items;
     if (items.length !== 1 || items[0].kind !== "QUIZ" || items[0].quiz?.id !== quiz.id) throw new Error(`not a quiz item: ${JSON.stringify(items)}`);
   });

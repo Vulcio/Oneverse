@@ -4,11 +4,13 @@
 // kept the same as Songverse's set page while both are open, and where
 // Plan's address for a set leads.
 import { chromium } from "playwright";
-import { ONEVERSE, PLANIVERSE, WEB, api, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, PLANIVERSE, WEB, addToSet, api, check, closeAddToSet, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { importBible } from "../lib/bibles.mjs";
 
 let page;
 const step = stepper(() => page);
 const admin = await user("Running order admin");
+sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const member = await user("Running order member");
 const team = await api(admin, "POST", "/teams", { name: `Running order band ${stamp}` });
 sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmro${stamp}', '${team.id}', '${member.id}', 'MEMBER', now(), now())`);
@@ -16,6 +18,9 @@ const opener = await api(admin, "POST", "/song-versions", { title: `Opening song
 const closer = await api(admin, "POST", "/song-versions", { title: `Closing song ${stamp}`, language: "en", artists: ["Someone else"], teamId: team.id });
 const set = await api(admin, "POST", "/setlists", { name: `Sunday ${stamp}`, teamId: team.id });
 await api(admin, "POST", `/setlists/${set.id}/items`, { songVersionId: opener.id });
+const abbreviation = `R${stamp % 10000}`;
+await importBible(admin, `Running Bible ${stamp}`, abbreviation, {});
+await api(admin, "POST", "/decks", { name: `Notices ${stamp}` });
 const address = `${ONEVERSE}/sets/${set.id}`;
 
 const titles = async (on) => on.getByTestId("running-order-item-title").allInnerTexts();
@@ -36,21 +41,20 @@ try {
   });
 
   await step("a song is added from the search", async () => {
-    await page.getByTestId("running-order-add-song").click();
-    const dialog = page.getByTestId("running-order-song-dialog");
-    await dialog.getByTestId("running-order-song-search").fill(`Closing song ${stamp}`);
-    await dialog.getByTestId("running-order-song-result").filter({ hasText: `Closing song ${stamp}` }).click();
-    await dialog.waitFor({ state: "hidden" });
+    await (await addToSet(page, { query: `Closing song ${stamp}` })).getByTestId("set-add-song").filter({ hasText: `Closing song ${stamp}` }).click();
     await page.getByTestId("running-order-item-title").filter({ hasText: `Closing song ${stamp}` }).waitFor();
+    await closeAddToSet(page);
   });
 
   await step("an announcement is added, then moved first", async () => {
-    await page.getByTestId("running-order-add-text").click();
-    const dialog = page.getByTestId("set-text-dialog");
-    await dialog.locator("#set-text-title").fill(`Welcome ${stamp}`);
-    await dialog.locator("#set-text-body").fill("Good morning!\n\nCoffee after the service.");
-    await dialog.getByRole("button", { name: "Save" }).click();
-    await dialog.waitFor({ state: "hidden" });
+    // From what's typed: "Write a text", its title already there.
+    const panel = await addToSet(page, { query: `Welcome ${stamp}` });
+    await panel.getByTestId("set-add-write").click();
+    check("its title is what was typed", (await panel.locator("#set-text-title").inputValue()) === `Welcome ${stamp}`);
+    await panel.locator("#set-text-body").fill("Good morning!\n\nCoffee after the service.");
+    await panel.getByRole("button", { name: "Add", exact: true }).click();
+    await panel.getByTestId("set-add-status").getByText(`Welcome ${stamp} is in the set.`).waitFor();
+    await closeAddToSet(page);
     const welcome = page.getByTestId("running-order-item").filter({ hasText: `Welcome ${stamp}` });
     await welcome.waitFor();
     check("a text item", (await welcome.getAttribute("data-kind")) === "TEXT");
@@ -61,13 +65,29 @@ try {
     check("saved in that order", order() === `Welcome ${stamp}|Opening song ${stamp}|Closing song ${stamp}`, order());
   });
 
-  await step("the passage dialog offers the server's versions, or says there are none", async () => {
-    await page.getByTestId("running-order-add-passage").click();
-    const dialog = page.getByTestId("running-order-passage-dialog");
-    await dialog.waitFor();
-    await dialog.locator("[data-testid=running-order-version], [data-testid=running-order-no-bibles]").first().waitFor();
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
+  await step("a Bible reference is understood as it's typed, and added, as in Songverse", async () => {
+    const panel = await addToSet(page, { query: "psa" });
+    // Only a book yet: picking it goes on to its chapter.
+    await panel.getByTestId("set-add-filter-bible").click();
+    await panel.getByTestId("set-add-version").selectOption({ label: `${abbreviation} - Running Bible ${stamp}` });
+    await panel.getByTestId("set-add-passage").filter({ hasText: "Psalms" }).click();
+    check("the book is written", (await panel.getByTestId("set-add-search").inputValue()) === "Psalms ");
+    await panel.getByTestId("set-add-search").fill("Psaume 23:1-2");
+    await panel.getByTestId("set-add-passage").getByText("Psalms 23:1-2", { exact: true }).click();
+    // Its Bible may not be shown on screens: said as it's added.
+    await panel.getByTestId("set-add-status").getByText("may not be shown on screens").waitFor();
+    await closeAddToSet(page);
+    const line = page.getByTestId("running-order-item").filter({ hasText: `Psalms 23:1-2 (${abbreviation})` });
+    await line.waitFor();
+    check("a passage", (await line.getAttribute("data-kind")) === "PASSAGE");
+  });
+
+  await step("a deck is added, and named in the running order", async () => {
+    await (await addToSet(page, { filter: "decks" })).getByTestId("set-add-deck").filter({ hasText: `Notices ${stamp}` }).click();
+    await closeAddToSet(page);
+    const line = page.getByTestId("running-order-item").filter({ hasText: `Notices ${stamp}` });
+    await line.waitFor();
+    check("a deck", (await line.getAttribute("data-kind")) === "DECK");
   });
 
   await step("Songverse and the Oneverse app show the same set, live", async () => {
@@ -105,8 +125,8 @@ try {
     await page.goto(address);
     await page.getByTestId("running-order-title").waitFor();
     check("read only", (await page.getByTestId("running-order").getAttribute("data-can-edit")) === "false");
-    check("no tools", (await page.getByTestId("running-order-add-song").count()) === 0 && (await page.getByTestId("running-order-remove").count()) === 0);
-    check("the same items", (await titles(page)).length === 3, (await titles(page)).join("|"));
+    check("no tools", (await page.getByTestId("set-add").count()) === 0 && (await page.getByTestId("running-order-remove").count()) === 0);
+    check("the same items", (await titles(page)).length === 5, (await titles(page)).join("|"));
   });
 } finally {
   await browser.close();

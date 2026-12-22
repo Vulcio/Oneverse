@@ -13,6 +13,9 @@ const step = stepper(() => page);
 const admin = await user("Bibles admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 await api(admin, "DELETE", "/admin/scriptures/youversion");
+// Ctrl K finds passages for people whose team has the Bible turned on.
+const team = await api(admin, "POST", "/teams", { name: `Bibles ${stamp}` });
+await api(admin, "PATCH", `/teams/${team.id}`, { bible: true });
 youversionKey.key = "yvp-e2e-app-key-0123456789";
 
 const browser = await chromium.launch();
@@ -54,6 +57,17 @@ try {
     await passage.getByText("Psalms 23:1-2").waitFor();
     await passage.getByText("He maketh me to lie down.").waitFor();
     await passage.getByText("Public Domain").waitFor();
+  });
+
+  await step("Ctrl K finds a passage as its reference is typed, and opens it on the Bible page (issue #803)", async () => {
+    await page.keyboard.press("Control+k");
+    const search = page.getByRole("dialog");
+    await search.getByRole("combobox").fill("Psaume 23:1-2");
+    await search.getByRole("option").filter({ hasText: "Psalms 23:1-2" }).click();
+    await page.waitForURL("**/bible?reference=**");
+    await page.getByText("Psalms 23:1-2").first().waitFor();
+    await page.goBack();
+    await page.getByTestId("imported-bible").filter({ hasText: `Web Bible ${stamp}` }).waitFor();
   });
 
   await step("the Bible deleted", async () => {

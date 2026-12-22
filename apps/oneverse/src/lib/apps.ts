@@ -4,7 +4,7 @@ import type { PlanningHost } from "@oneverse/planning/host";
 import { apiClient } from "#/lib/api-client";
 
 /** An app's address from the environment, without its trailing slash; given without its scheme, https. Null when it isn't deployed. */
-function appAddress(name: "SONGVERSE_URL" | "PLANIVERSE_URL" | "SCREEN_URL"): string | null {
+function appAddress(name: "SONGVERSE_URL" | "PLANIVERSE_URL" | "SCREEN_URL" | "SLIDES_URL"): string | null {
   const value = publicEnvValue(name)?.trim().replace(/\/+$/, "");
   if (!value) return null;
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`;
@@ -68,6 +68,8 @@ export function planningHost(): PlanningHost {
     sets: { href: (setlistId) => `/sets/${setlistId}`, canMake: false, songverse: (setlistId) => `${songverse}/sets/${setlistId}` },
     // Requests (issue #644) are asked and followed here; a song is made, and opens, in Songverse.
     songRequests: { newSong: (requestId) => `${songverse}/library/new?request=${requestId}`, song: (songVersionId) => `${songverse}/library/${songVersionId}` },
+    // Where decks and quizzes for a set are made (issue #803).
+    slides: appAddress("SLIDES_URL"),
     watchSet,
     // No service worker here: a device gets them from Plan or Songverse.
     devicePush: false,

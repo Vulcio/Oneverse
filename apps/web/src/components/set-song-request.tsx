@@ -10,7 +10,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { SongPicker, type PickedSong } from "#/components/song-picker";
-import { TeamAccessDialog } from "#/components/set-team-access";
+import { TeamAccessDialog } from "@oneverse/planning/components/team-access";
 import { apiClient } from "#/lib/api-client";
 
 /**
