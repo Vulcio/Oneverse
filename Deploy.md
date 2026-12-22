@@ -593,7 +593,7 @@ each release's notes say what changed and what to do. How a release is made:
 
 **Pinning a version.** Each release's images are on GitHub's registry:
 `ghcr.io/vulcio/oneverse-api:0.9.0` (and `oneverse-songverse`,
-`oneverse-planiverse`, `oneverse-oneverse`, `oneverse-screen`, `oneverse-docs`,
+`oneverse-planiverse`, `oneverse-oneverse`, `oneverse-screen`, `oneverse-docs`, and since 1.0 `oneverse-slides`,
 `oneverse-site`), also tagged with the minor version (`0.9`, which follows its
 fixes) and `latest`. In Dokploy, an app built from a **Docker image** instead
 of the repository runs exactly that version: give it the image, keep the same
@@ -602,6 +602,8 @@ repository instead follows `main` (or a tag, set as the branch).
 
 **Upgrading.**
 1. Read the release's notes on GitHub, above all "Changes that need attention".
+   From 0.9 to 1.0: [docs/upgrading-to-1.0.md](docs/upgrading-to-1.0.md), which
+   starts with moving to Postgres 19.
 2. **Back up now** in Admin > Backups, and wait for it to say done.
 3. Deploy the API and the Worker at the new version, together (the same
    image), then the web apps. The API applies the new migrations as it starts

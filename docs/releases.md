@@ -34,7 +34,8 @@ website aren't versioned.
    release), and drafts the GitHub Release from the issues closed since the
    previous release's tag.
 4. Edit the draft: say at the top what matters and what an operator must do
-   (Deploy.md's "Upgrading"), then publish it.
+   (Deploy.md's "Upgrading"), then publish it. `1.0.0`'s notes link
+   [upgrading-to-1.0.md](upgrading-to-1.0.md).
 5. On `main`, set `package.json`'s version to the next one being prepared
    (`0.10.0`, or `0.9.1` for fixes only), in its own commit.
 
