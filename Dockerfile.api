@@ -8,19 +8,17 @@
 # included) default the build context to "the directory the Dockerfile is
 # in" regardless of a separately configured context path — keeping the
 # Dockerfile at the root sidesteps that entirely.
-FROM node:22-slim AS base
-# node:22-slim doesn't ship OpenSSL, which Prisma's schema engine (the
+FROM node:26-slim AS base
+# node:26-slim doesn't ship OpenSSL, which Prisma's schema engine (the
 # migrations; queries go through node-postgres since Prisma 7, #617) needs to
 # detect at runtime to pick the right binary — without it Prisma falls
 # back to a guess ("Defaulting to openssl-1.1.x") that happens to work by
 # luck on some hosts and may not on others.
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
-# Pin pnpm explicitly rather than letting corepack lazily resolve a version
-# from package.json at first use — some base-image corepack versions treat
-# an unhashed "packageManager" pin as advisory and silently fetch latest
-# instead, which broke a monorepo build here (pnpm 10 -> 12 changed
-# workspace resolution behavior).
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+# Pin pnpm to package.json's version, installed with npm: Node no longer comes
+# with corepack (since 25), and a newer pnpm broke a build here (10 -> 12
+# changed workspace resolution).
+RUN npm install -g pnpm@10.33.0
 WORKDIR /repo
 
 FROM base AS deps

@@ -34,7 +34,7 @@
     "@oneverse/tsconfig": "workspace:*",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "i18next": "^26.7.2",

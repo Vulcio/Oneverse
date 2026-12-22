@@ -4,9 +4,9 @@
 #
 # Like the other Dockerfiles, it lives at the repo root and is built with
 # the root as context, since the install needs the workspace's lockfile.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 # Pinned for the same reason as Dockerfile.songverse.
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install -g pnpm@10.33.0
 WORKDIR /repo
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY apps/site/package.json apps/site/
@@ -14,7 +14,7 @@ RUN pnpm install --frozen-lockfile --filter @oneverse/site
 COPY apps/site apps/site
 RUN pnpm --filter @oneverse/site build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 # Where the app lives; links the site doesn't serve are redirected there.
 ENV APP_URL=https://songverse.top
 COPY apps/site/nginx.conf.template /etc/nginx/templates/default.conf.template

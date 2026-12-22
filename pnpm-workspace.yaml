@@ -13,14 +13,14 @@ onlyBuiltDependencies:
 overrides:
   # (pnpm keeps these lines in alphabetical order when it installs, so each
   # comment names what it's about.)
-  # "@types/node": one version (Node 22, what runs everything). Vite+'s core
+  # "@types/node": one version (Node 26, what runs everything). Vite+'s core
   # is installed once per @types/node version, and `vp dev` loading one copy
   # while TanStack Start's plugins load another left the dev server answering 404.
   # fast-uri, js-yaml, postcss-selector-parser, seroval, seroval-plugins and
   # source-map-js: security fixes in packages that others bring in (issue
   # #418), each kept within the version its parent asks for. Drop a line once
   # the parent asks for the fixed version itself.
-  "@types/node": ^22.10.5
+  "@types/node": ^26.6.12
   # effect, minimatch, semver and terser: the same, from the audit of 2026-12-19
   # (Prisma pins effect 3.20.0; @nestjs/cli brings minimatch, bullmq semver,
   # vite-plus terser). css-select and css-what are the exception: svgo 4 (Astro,

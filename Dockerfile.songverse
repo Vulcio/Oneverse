@@ -21,13 +21,11 @@
 # included) default the build context to "the directory the Dockerfile is
 # in" regardless of a separately configured context path — keeping the
 # Dockerfile at the root sidesteps that entirely.
-FROM node:22-slim AS base
-# Pin pnpm explicitly rather than letting corepack lazily resolve a version
-# from package.json at first use — some base-image corepack versions treat
-# an unhashed "packageManager" pin as advisory and silently fetch latest
-# instead, which broke a monorepo build here (pnpm 10 -> 12 changed
-# workspace resolution behavior).
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+FROM node:26-slim AS base
+# Pin pnpm to package.json's version, installed with npm: Node no longer comes
+# with corepack (since 25), and a newer pnpm broke a build here (10 -> 12
+# changed workspace resolution).
+RUN npm install -g pnpm@10.33.0
 WORKDIR /repo
 
 FROM base AS deps

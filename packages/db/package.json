@@ -25,7 +25,7 @@
   "devDependencies": {
     "@oneverse/core": "workspace:*",
     "@oneverse/tsconfig": "workspace:*",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
