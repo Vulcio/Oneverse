@@ -1,7 +1,14 @@
-import type { OperatorHost, OperatorLive } from "@oneverse/operator/host";
+import type { OperatorHost, OperatorLive, ScreenBorrowing } from "@oneverse/operator/host";
 import { leadSync, presentScreens, sendStage, takeScreens, useSync } from "#/lib/sync-client";
 import { useSidePanelRoom } from "#/lib/side-panel";
 import { apiClient } from "#/lib/api-client";
+
+/** The screens one may put a set on for a while (issues #480, #786); `all`: those showing it already too. */
+export const screenBorrowing = (setId: string, all = false): ScreenBorrowing => ({
+  list: () => apiClient.listBorrowableScreens(setId, all),
+  borrow: (screenId, hours, takeOver) => apiClient.borrowScreen(screenId, { setlistId: setId, hours: hours as 1 | 3 | 6 | 12, takeOver }),
+  giveBack: (screenId) => apiClient.giveBackScreen(screenId),
+});
 
 const hosts = new Map<string, OperatorHost>();
 
@@ -27,11 +34,7 @@ export function songverseOperatorHost(setId: string): OperatorHost {
       quizRuns: { load: () => apiClient.listSetQuizRuns(setId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data), clock: (runId, data) => apiClient.quizRunClock(runId, data), removePlayer: (runId, participantId) => apiClient.removeQuizPlayer(runId, participantId) },
       listScreens: () => apiClient.listScreens(setId),
       screenLooks: () => apiClient.getSetScreenLooks(setId),
-      borrowing: {
-        list: () => apiClient.listBorrowableScreens(setId),
-        borrow: (screenId: string, hours: number) => apiClient.borrowScreen(screenId, { setlistId: setId, hours: hours as 1 | 3 | 6 | 12 }),
-        giveBack: (screenId: string) => apiClient.giveBackScreen(screenId),
-      },
+      borrowing: screenBorrowing(setId),
     };
     hosts.set(setId, host);
   }

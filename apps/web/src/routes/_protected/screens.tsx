@@ -615,7 +615,7 @@ function ScreenTile({ screen, sets, themes, owners, onChanged }: { screen: Scree
       <ScreenThemePreview theme={look} assets={saved?.assets} playing={false} slide={0} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className={cn("size-2 shrink-0 rounded-full", screen.online ? "bg-emerald-500" : "bg-muted-foreground/40")} aria-hidden />
+          <span className={cn("size-2 shrink-0 rounded-full", screen.online || screen.standby ? "bg-emerald-500" : "bg-muted-foreground/40")} aria-hidden />
           <p className="min-w-0 flex-1 truncate font-medium">{screen.name}</p>
           {/* A Oneverse Pulse (issue #320): a node of the room, not a screen. */}
           {screen.kind === "PULSE" ? (
@@ -626,7 +626,7 @@ function ScreenTile({ screen, sets, themes, owners, onChanged }: { screen: Scree
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground" data-testid="screen-status">
-          {screen.online ? t("screens.online") : screen.lastSeenAt ? t("screens.lastSeen", { when: new Date(screen.lastSeenAt).toLocaleString(i18n.language) }) : t("screens.offline")}
+          {screen.online ? t("screens.online") : screen.standby ? t("screens.otherPairing") : screen.lastSeenAt ? t("screens.lastSeen", { when: new Date(screen.lastSeenAt).toLocaleString(i18n.language) }) : t("screens.offline")}
           {screen.report ? (
             <span data-testid="screen-tier" data-tier={screen.report.tier} title={t(`screens.device.tierHints.${screen.report.tier}`)}>
               {" · "}

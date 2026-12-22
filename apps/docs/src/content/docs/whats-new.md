@@ -26,6 +26,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Sets and planning
 
+- **Show on a screen**, on a set's page and in Live, puts the set on a screen you've already paired, with one tap. A screen paired by several people switches to yours, asking first if someone is presenting on it. The day's set on your own screen now includes your teams' sets (see [Show on a screen](/screens/#show-on-a-screen)).
 - Registration for events: places by kind with their limits and prices, your own questions, a waiting list, a public page anyone can register on without an account, and emails with a link to change or cancel (see [Registration](/teams/#registration)). A new role right, **Manage registrations**. An event can now last several days: a weekend is one date.
 
 - The set page is a running order: a table on a computer, one line per song on a phone, with each song's settings in a sheet.

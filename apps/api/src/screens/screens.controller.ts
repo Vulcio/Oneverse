@@ -133,7 +133,7 @@ export class ScreensController {
   /** The screens one may borrow for a set (issue #480). */
   @Get("borrowable")
   borrowable(@Query() query: BorrowableScreensQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<ScreensService["borrowable"]> {
-    return this.screens.borrowable(user, query.setlistId);
+    return this.screens.borrowable(user, query.setlistId, query.all);
   }
 
   /** The requests for an organisation's screens waiting for the user's answer (issue #623). */

@@ -247,7 +247,7 @@ What a screen is used for, and so the look it starts with: Audience, Stage, Stre
 _Avoid_: screen role, screen kind
 
 **Pairing**:
-One link between a screen and a person, team or organisation, made with the code the screen shows; a screen can hold several and switch between them.
+One link between a screen and a person, team or organisation, made with the code the screen shows; a screen can hold several and shows one at a time, switched on the screen or by showing a set on another (Show on a screen).
 _Avoid_: profile (for this)
 
 **Template**:

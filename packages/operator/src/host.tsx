@@ -58,11 +58,15 @@ export interface OperatorHost {
   /** The set's quizzes played from Live (issue #709): read, and moved or ended; left out (offline), the Quiz slides show none. */
   quizRuns?: OperatorHostQuizRuns;
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
-  borrowing?: {
-    list: () => Promise<ScreenSummary[]>;
-    borrow: (screenId: string, hours: number) => Promise<unknown>;
-    giveBack: (screenId: string) => Promise<unknown>;
-  };
+  borrowing?: ScreenBorrowing;
+}
+
+/** Screens put on a set for a while (issues #480, #786), and given back. */
+export interface ScreenBorrowing {
+  list: () => Promise<ScreenSummary[]>;
+  /** Refused with the code SCREEN_BUSY while someone else presents on it, unless `takeOver`. */
+  borrow: (screenId: string, hours: number, takeOver: boolean) => Promise<unknown>;
+  giveBack: (screenId: string) => Promise<unknown>;
 }
 
 const OperatorContext = createContext<OperatorHost | null>(null);

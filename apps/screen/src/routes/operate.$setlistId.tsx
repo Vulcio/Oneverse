@@ -51,7 +51,7 @@ function OperatePage() {
       screenLooks: () => apiClient.getSetScreenLooks(setlistId),
       borrowing: {
         list: () => apiClient.listBorrowableScreens(setlistId),
-        borrow: (screenId: string, hours: number) => apiClient.borrowScreen(screenId, { setlistId: setlistId, hours: hours as 1 | 3 | 6 | 12 }),
+        borrow: (screenId: string, hours: number, takeOver: boolean) => apiClient.borrowScreen(screenId, { setlistId, hours: hours as 1 | 3 | 6 | 12, takeOver }),
         giveBack: (screenId: string) => apiClient.giveBackScreen(screenId),
       },
     }),
