@@ -31,6 +31,7 @@
 "api/quizzes": 4,
 "api/quiz-files": 3,
 "api/quiz-runs": 4,
+"api/quiz-joining": 5,
 "api/quiz-kinds": 3,
 "api/quiz-sets": 3,
 "api/quiz-results": 3,

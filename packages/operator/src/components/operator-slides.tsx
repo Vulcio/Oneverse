@@ -1,5 +1,5 @@
 import { deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
-import { ChevronLeft, ChevronRight, EyeOff, ListChecks, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -382,6 +382,14 @@ function QuizPanel({ run, canRun, host, nextLabel, onBack, onNext, onEnd }: { ru
     setBusy(true);
     void host.clock(run.id, data).finally(() => setBusy(false));
   };
+  const joining = () => {
+    if (!host?.joining) return;
+    setBusy(true);
+    void host
+      .joining(run.id, { open: run.joiningClosed })
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
+  };
   const hide = canRun && host?.hide && question ? (word: string, hidden: boolean) => host.hide!(run.id, { questionId: question.id, word, hidden }).catch(() => undefined) : null;
   const time = left === null ? null : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
@@ -393,6 +401,13 @@ function QuizPanel({ run, canRun, host, nextLabel, onBack, onNext, onEnd }: { ru
         <span className="text-muted-foreground" data-testid="operator-quiz-players" data-count={run.participants}>
           {t("screens.operator.quiz.players", { count: run.participants })}
         </span>
+        {canRun && host?.joining ? (
+          // Nobody new gets in while it's closed (issue #783); those in it come back as before.
+          <Button size="sm" variant="outline" disabled={busy} onClick={joining} data-testid="operator-quiz-joining" data-closed={run.joiningClosed || undefined}>
+            {run.joiningClosed ? <LockOpen /> : <Lock />}
+            {t(run.joiningClosed ? "screens.operator.quiz.openJoining" : "screens.operator.quiz.closeJoining")}
+          </Button>
+        ) : null}
         {canRun ? (
           <div className="ml-auto" data-testid="operator-quiz-end">
             <ConfirmButton

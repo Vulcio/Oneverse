@@ -8,7 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { JwtVerifierService } from "../auth/jwt-verifier.service.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { capabilitiesOf } from "../roles/capabilities.js";
+import { userForToken } from "../common/guards/jwt-auth.guard.js";
 import { SCREEN_CHANNEL, ScreensService } from "../screens/screens.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { NOTES_CHANNEL, NotesService } from "../notes/notes.service.js";
@@ -259,15 +259,11 @@ export class SyncServer implements OnModuleDestroy {
   private async signIn(connection: Connection, token: string) {
     try {
       const payload = await this.jwt.verify(String(token));
-      const user = payload.sub
-        ? await this.prisma.client.user.findUnique({
-            where: { id: payload.sub },
-            select: { id: true, email: true, isGlobalAdmin: true, displayName: true, avatarUrl: true, bannedAt: true, deletedAt: true },
-          })
-        : null;
-      if (!user || user.deletedAt || user.bannedAt) throw new Error("No such user");
-      const { canReview } = await capabilitiesOf(this.prisma.client, user.id);
-      connection.user = { id: user.id, email: user.email, isGlobalAdmin: user.isGlobalAdmin, isReviewer: canReview, name: user.displayName, avatarUrl: user.avatarUrl };
+      if (!payload.sub) throw new Error("No such user");
+      // As the API's guard has it: refused when banned, deleted or awaiting approval (issue #783).
+      const user = await userForToken(this.prisma.client, payload.sub);
+      const { displayName, avatarUrl } = await this.prisma.client.user.findUniqueOrThrow({ where: { id: user.id }, select: { displayName: true, avatarUrl: true } });
+      connection.user = { ...user, name: displayName, avatarUrl };
       this.send(connection, { type: "ready", userId: user.id, coEditing: await liveCoEditingEnabled() });
     } catch {
       this.send(connection, { type: "error", code: "unauthorized", message: "Invalid or expired token" });

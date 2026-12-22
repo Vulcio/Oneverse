@@ -24,7 +24,7 @@ export function songverseOperatorHost(setId: string): OperatorHost {
       lead: leadSync,
       usePanelRoom: useSidePanelRoom,
       presets: { load: () => apiClient.getOperatorPresets(setId), save: (data) => apiClient.saveOperatorPresets(setId, data) },
-      quizRuns: { load: () => apiClient.listSetQuizRuns(setId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data), clock: (runId, data) => apiClient.quizRunClock(runId, data), removePlayer: (runId, participantId) => apiClient.removeQuizPlayer(runId, participantId) },
+      quizRuns: { load: () => apiClient.listSetQuizRuns(setId), move: (runId, data) => apiClient.moveQuizRun(runId, data), hide: (runId, data) => apiClient.hideQuizWord(runId, data), clock: (runId, data) => apiClient.quizRunClock(runId, data), joining: (runId, data) => apiClient.quizRunJoining(runId, data), removePlayer: (runId, participantId) => apiClient.removeQuizPlayer(runId, participantId) },
       listScreens: () => apiClient.listScreens(setId),
       screenLooks: () => apiClient.getSetScreenLooks(setId),
       borrowing: {

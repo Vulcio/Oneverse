@@ -3269,6 +3269,8 @@ model SecuritySettings {
   rateLimitPerMinute          Int?
   rateLimitAnonymousPerMinute Int?
   rateLimitHeavyPerMinute     Int?
+  // Quiz joins a minute, per address (issue #783).
+  rateLimitQuizJoinsPerMinute Int?
   // Proxies in front of the API whose X-Forwarded-For is trusted for a client's address.
   trustedProxies              Int?
   // /api/docs for everyone, rather than global admins only.
@@ -4989,6 +4991,8 @@ model QuizRun {
   leftMs     Int?
   /// The question's time spent paused so far, left out of how quick an answer was.
   pausedMs   Int       @default(0)
+  /// Nobody new gets in (issue #783), as whoever runs it chose; those in it come back as before.
+  joiningClosed Boolean @default(false)
   createdAt  DateTime  @default(now())
   endedAt    DateTime?
 

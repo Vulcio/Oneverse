@@ -93,6 +93,15 @@ try {
     await stage.locator('[data-element="join"] [data-joined="2"]').waitFor();
   });
 
+  await step("joining closed from Play's controls, and opened again", async () => {
+    await page.mouse.move(400, 400);
+    await page.getByTestId("deck-player-joining").click();
+    await stage.locator('[data-element="join"][data-closed]').getByText("Joining is closed").waitFor();
+    await page.mouse.move(420, 420);
+    await page.getByRole("button", { name: "Open joining" }).click();
+    await stage.locator('[data-element="join"]:not([data-closed])').waitFor();
+  });
+
   await step("asked: the phones show it with its picture, and the screen's time runs", async () => {
     await page.keyboard.press("ArrowRight");
     await stage.locator('[data-element="question"]', { hasText: "Which flag is this?" }).waitFor();

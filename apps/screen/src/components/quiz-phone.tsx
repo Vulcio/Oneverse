@@ -22,7 +22,7 @@ const tokenKey = (code: string) => `oneverse.quiz.${code}`;
 export function QuizPhone({ code: typed, signedInName }: { code: string; signedInName: string | null }) {
   const { t } = useTranslation();
   const code = normalizeQuizRunCode(typed);
-  const [status, setStatus] = useState<"loading" | "join" | "playing" | "missing" | "full" | "removed">("loading");
+  const [status, setStatus] = useState<"loading" | "join" | "playing" | "missing" | "full" | "closed" | "busy" | "removed">("loading");
   const [quizName, setQuizName] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [run, setRun] = useState<QuizRunView | null>(null);
@@ -53,15 +53,20 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
           if (cancelled) return;
           if (again) return joined(again);
         }
-        setStatus(found.joinable ? "join" : "full");
-      } catch {
-        if (!cancelled) setStatus("missing");
+        if (found.joinable) return setStatus("join");
+        // Full, or joining closed (issue #783): someone signed in who's already playing gets back in.
+        const back = signedInName ? await apiClient.joinQuizRun(code, {}).catch(() => null) : null;
+        if (cancelled) return;
+        if (back) return joined(back);
+        setStatus(found.joiningClosed ? "closed" : "full");
+      } catch (err) {
+        if (!cancelled) setStatus(err instanceof ApiError && err.status === 429 ? "busy" : "missing");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [code, joined]);
+  }, [code, joined, signedInName]);
 
   const join = async (name?: string) => {
     setBusy(true);
@@ -70,6 +75,7 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
       joined(await apiClient.joinQuizRun(code, name ? { name } : {}));
     } catch (err) {
       if (err instanceof ApiError && err.code === "QUIZ_RUN_FULL") setStatus("full");
+      else if (err instanceof ApiError && err.code === "QUIZ_JOINING_CLOSED") setStatus("closed");
       else if (err instanceof ApiError && err.status === 404) setStatus("missing");
       else setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -81,6 +87,8 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
   if (status === "missing") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-missing">{t("screens.quizPhone.notFound")}</p><CodeForm /></Shell>;
   // Taken out by whoever runs it (issue #714).
   if (status === "removed") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-removed">{t("screens.quizPhone.removed")}</p></Shell>;
+  if (status === "closed") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-closed">{t("screens.quizPhone.closed")}</p></Shell>;
+  if (status === "busy") return <Shell><p className="text-center text-lg">{t("screens.quizPhone.busy")}</p></Shell>;
   if (status === "full") return <Shell><p className="text-center text-lg">{t("screens.quizPhone.full")}</p></Shell>;
   if (status === "join") {
     return (

@@ -157,6 +157,12 @@ export const QuizClockSchema = z.strictObject({
 });
 export type QuizClockRequest = z.input<typeof QuizClockSchema>;
 
+/** Whether new people may join (issue #783); those already in come back either way. */
+export const QuizJoiningSchema = z.strictObject({
+  open: z.boolean().describe("false: nobody new gets in; true: they do again"),
+});
+export type QuizJoiningRequest = z.input<typeof QuizJoiningSchema>;
+
 export const JoinQuizRunSchema = z.strictObject({
   name: z.string().trim().min(1).max(QUIZ_RUN_LIMITS.name).optional().describe("The name to play under; left out when signed in, their own"),
   token: z.string().max(100).optional().describe("Joining again from the same phone: the token it was given"),
@@ -198,6 +204,8 @@ export interface QuizRunView {
   /** Whoever runs it (issue #714): who's in, to remove one; null for screens and phones. */
   players: { id: string; name: string }[] | null;
   participants: number;
+  /** Nobody new gets in (issue #783): closed by whoever runs it. */
+  joiningClosed: boolean;
   /** How many answered the question. */
   answered: number;
   /** How many chose each of its choices: always for the presenter, with the results for everyone. Words answered, with the results (hidden ones left out, issue #713). */
@@ -233,6 +241,8 @@ export interface QuizRunAtCode {
   name: string;
   phase: QuizRunPhase;
   joinable: boolean;
+  /** Not joinable because whoever runs it closed joining (issue #783), rather than full. */
+  joiningClosed: boolean;
 }
 
 /** A quiz's run as its Results page lists it (issue #711): when, where it was played, how many played. */

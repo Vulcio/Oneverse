@@ -1,5 +1,5 @@
 import type { CreateQuizRequest, QuizzesQuery, UpdateQuizRequest } from "../../requests/quizzes.js";
-import type { HideQuizWordRequest, QuizClockRequest, JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunResults, QuizRunSummary, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
+import type { HideQuizWordRequest, QuizClockRequest, JoinQuizRunRequest, MoveQuizRunRequest, QuizAnswerRequest, QuizDetail, QuizFileView, QuizJoiningRequest, QuizMediaKind, QuizRunAtCode, QuizRunJoined, QuizRunResults, QuizRunSummary, QuizRunView, QuizSave, QuizSummary, StartQuizRunRequest } from "../../quizzes/index.js";
 import type { EndpointContext } from "./context.js";
 
 /** Quizzes and polls (issue #649). */
@@ -56,6 +56,8 @@ export function quizzesEndpoints({ request, baseUrl, getToken, failed }: Endpoin
     hideQuizWord: (runId: string, data: HideQuizWordRequest) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}/words`, { method: "POST", body: JSON.stringify(data) }),
     /** The question asked paused, started again, given more time, or closed now (issue #714). */
     quizRunClock: (runId: string, data: QuizClockRequest) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}/clock`, { method: "POST", body: JSON.stringify(data) }),
+    /** Joining closed to new people, or open again (issue #783). */
+    quizRunJoining: (runId: string, data: QuizJoiningRequest) => request<QuizRunView>(`/quiz-runs/${encodeURIComponent(runId)}/joining`, { method: "POST", body: JSON.stringify(data) }),
     /** Someone taken out of a run (issue #714). */
     removeQuizPlayer: (runId: string, participantId: string) => request<void>(`/quiz-runs/${encodeURIComponent(runId)}/participants/${encodeURIComponent(participantId)}`, { method: "DELETE" }),
     restoreQuizSave: (quizId: string, revisionId: string) => request<QuizDetail>(`/quizzes/${encodeURIComponent(quizId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
