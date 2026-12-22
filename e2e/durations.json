@@ -95,6 +95,7 @@
 "api/notification-email": 2,
 "api/notification-kinds": 2,
 "api/notifications": 2,
+"api/notification-batches": 6,
 "api/offline-copies": 4,
 "api/organization-events": 3,
 "api/organization-requests": 3,

@@ -18,6 +18,9 @@ export interface DeliverJob {
   planiverseUrl?: string | null;
 }
 
+/** A batch it didn't reach everyone with is tried again for the others (issue #776): after 30 s, then 1, 2 and 4 minutes. */
+export const DELIVER_OPTIONS = { attempts: 5, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 100, removeOnFail: 100 };
+
 /** The web app a notification is about (issue #241): Planiverse's, or null for Songverse. */
 export type NotificationApp = "planiverse" | null;
 
@@ -75,7 +78,7 @@ export class NotificationsService {
     // Their bells, live (issue #27).
     await announceNotifications([...new Set(sent.map((one) => one.userId))]);
     // Already in the bell; the email can wait for the queue, but a queue that's down mustn't fail the change.
-    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: songverseUrl(), planiverseUrl: planiverseUrl() } satisfies DeliverJob, { removeOnComplete: 100, removeOnFail: 100 }).catch((error: unknown) => {
+    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: songverseUrl(), planiverseUrl: planiverseUrl() } satisfies DeliverJob, DELIVER_OPTIONS).catch((error: unknown) => {
       this.logger.warn(`Notifications not queued for email: ${error instanceof Error ? error.message : String(error)}`);
     });
     return sent.length;
