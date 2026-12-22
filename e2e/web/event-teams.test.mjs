@@ -5,7 +5,8 @@
 // they're there with a position (asked, or an extra they play) or none,
 // If needed, and Can't, which asks before leaving one's places. Once
 // answered the line folds to the answer, with Change. A full team takes
-// nobody else. The same on a phone.
+// nobody else. The same on a phone. When joining waits for confirmation
+// (issue #788), Join asks, and the date's leader confirms under the date.
 import { chromium, devices } from "playwright";
 import { PLANIVERSE, api, check, finish, pickDay, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -21,6 +22,8 @@ const team = await api(admin, "POST", "/teams", { name: `Worship ${stamp}` });
 [leader, drummer, late].forEach((who, n) => sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmet${n}${stamp}', '${team.id}', '${who.id}', 'MEMBER', now(), now())`));
 const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 const dateOf = async (who) => (await api(who, "GET", `/teams/${team.id}/event-dates?from=${date}&to=${date}`)).find((one) => one.title === `Sunday ${stamp}`);
+const recordingOf = async (who) => (await api(who, "GET", `/teams/${team.id}/event-dates?from=${date}&to=${date}`)).find((one) => one.title === `Recording ${stamp}`);
+const recording = () => page.getByTestId("team-calendar").locator("[data-event-date]").filter({ hasText: `Recording ${stamp}` });
 const lineOf = () => page.getByTestId("team-calendar").locator("[data-event-date]").filter({ hasText: `Sunday ${stamp}` }).getByTestId("team-answer");
 
 const browser = await chromium.launch();
@@ -126,6 +129,57 @@ try {
     if (!buttons || buttons.width > 390) throw new Error(`the answer buttons overflow the phone: ${JSON.stringify(buttons)}`);
     await line.getByTestId("team-answer-if-needed").filter({ hasText: "Backup" }).click();
     await line.and(page.locator("[data-standing=IF_NEEDED]")).waitFor();
+  });
+  await step("joining waits: ticked in the dialog, Supervised with it", async () => {
+    await page.close();
+    page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, timezoneId: "UTC" });
+    await signIn(page, admin);
+    await page.goto(`${PLANIVERSE}/teams/${team.id}`);
+    await page.getByTestId("calendar-new-event").click();
+    const dialog = page.getByTestId("event-dialog");
+    await dialog.getByLabel("Title").fill(`Recording ${stamp}`);
+    await dialog.getByTestId("event-date").click();
+    await pickDay(page.locator("[data-slot=calendar]").last(), date);
+    await dialog.getByLabel("Start time").fill("18:00");
+    const line = dialog.getByTestId("event-team");
+    await line.getByLabel("Joining waits for confirmation").check();
+    const supervised = line.getByTestId("event-team-supervised");
+    if (!(await supervised.isChecked()) || !(await supervised.isDisabled())) throw new Error("leading doesn't wait too");
+    await line.getByTestId("event-team-toggle").click();
+    const summary = await line.getByTestId("event-team-summary").innerText();
+    if (!summary.startsWith("1 leader ✓ · 1+ person · joining confirmed")) throw new Error(`folded to: ${summary}`);
+    await dialog.getByRole("button", { name: "Save event" }).click();
+    await dialog.waitFor({ state: "detached" });
+    const saved = await recordingOf(admin);
+    check("saved: joining waits", saved?.team.joinSupervised === true, JSON.stringify(saved?.team));
+    await api(admin, "POST", `/teams/${team.id}/events/${saved.eventId}/dates/${date}/lineup`, { userId: leader.id, part: "LEAD", accepted: true });
+  });
+
+  await step("a member asks to join, and waits", async () => {
+    await page.context().clearCookies();
+    await signIn(page, drummer);
+    await page.goto(`${PLANIVERSE}/teams/${team.id}`);
+    const line = recording().getByTestId("team-answer");
+    await line.getByTestId("team-answer-join").filter({ hasText: "Ask to join" }).click();
+    const join = page.getByTestId("team-join");
+    await join.locator("[data-join-part=PIANO]").click();
+    await join.getByTestId("team-join-confirm").filter({ hasText: "Ask to join" }).click();
+    await line.and(page.locator("[data-standing=JOIN_ASKED]")).waitFor();
+    await line.getByText("Asked to join, waiting for confirmation").waitFor();
+    if (await page.getByTestId("join-requests").count()) throw new Error("they see who asked");
+  });
+
+  await step("the date's leader confirms them on the date's page", async () => {
+    await page.context().clearCookies();
+    await signIn(page, leader);
+    const { eventId } = await recordingOf(leader);
+    await page.goto(`${PLANIVERSE}/events/${eventId}/${date}`);
+    const asked = page.getByTestId("join-requests").locator(`[data-asking="${drummer.id}"]`);
+    await asked.filter({ hasText: "Piano" }).waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/confirm.png` });
+    await asked.getByRole("button", { name: "Confirm Event teams drummer" }).click();
+    await page.getByTestId("join-requests").waitFor({ state: "detached" });
+    check("the drummer is in", (await recordingOf(drummer)).myAnswer.waiting === false);
   });
 } finally {
   await browser.close();

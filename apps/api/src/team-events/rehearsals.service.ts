@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { addDays, eventDatePath, eventDates, LEAD, localDate, REHEARSAL_DAYS_BEFORE_MAX, type DateRehearsals, type NotificationKind, type RehearsalOnDate } from "@oneverse/core";
+import { addDays, eventDatePath, eventDates, localDate, REHEARSAL_DAYS_BEFORE_MAX, type DateRehearsals, type NotificationKind, type RehearsalOnDate } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -9,7 +9,7 @@ import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../loca
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { PlanRehearsalDto, UpdateRehearsalDto } from "./dto/team-events.dto.js";
-import { signedUpFor, signupKey } from "./signups.js";
+import { leadersOn, signedUpFor, signupKey } from "./signups.js";
 import { changesOf, dateText, day, rehearsalDatesOf, timingOf, withDates, type EventRow } from "./team-events.service.js";
 
 type Parent = EventRow & { team: { id: string; name: string; rehearsals: boolean } };
@@ -48,7 +48,7 @@ export class RehearsalsService {
   /** The team's admins (or its organisation's) and the date's leaders plan its rehearsals. */
   private async plans(user: AuthenticatedUser, parent: Parent, date: string): Promise<boolean> {
     if (await this.access.runsTeam(user, parent.teamId)) return true;
-    return !!(await this.prisma.client.teamEventAssignment.findFirst({ where: { eventId: parent.id, date: day(date), partKey: LEAD, userId: user.id, status: { not: "DECLINED" } }, select: { id: true } }));
+    return (await leadersOn(this.prisma.client, parent.id, date)).includes(user.id);
   }
 
   /** A date's rehearsals, for the team's members, whoever runs it, and those invited. */

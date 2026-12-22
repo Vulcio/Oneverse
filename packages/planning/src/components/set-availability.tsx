@@ -124,6 +124,7 @@ export function SetAvailabilityCard({ setlistId, refreshKey }: { setlistId: stri
                         <li key={member.userId} className="flex flex-col gap-0.5" data-member={member.userId}>
                           <div className="flex flex-wrap items-center gap-1.5 text-sm">
                             <span className="font-medium">{member.displayName}</span>
+                            {member.waiting ? <span className="text-xs text-amber-600 dark:text-amber-500">{t("eventTeams.askedToJoin")}</span> : null}
                             {member.away ? (
                               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Plane className="size-3" aria-hidden />

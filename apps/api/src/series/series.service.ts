@@ -3,6 +3,7 @@ import { eventDates, eventFallsOn, LEAD, localDate, SERIES_LIMIT, setLeadingKeys
 import { Prisma } from "@oneverse/db";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { offerWaits } from "../team-events/signups.js";
 import { changesOf, dateText, day, partsOf, seriesTag, TeamEventsService, timingOf, withDates, type EventRow } from "../team-events/team-events.service.js";
 
 /** Who's asking: their id, and whether they're one of the server's admins. */
@@ -288,8 +289,8 @@ export class SeriesService {
 
   /** Whether the viewer leads one of the groups' sets that date (a set-leading place on its line-up), or the team's leading place. */
   private async leadsDate(viewer: Viewer, parts: EventRow[], date: string) {
-    const places = await this.prisma.client.teamEventAssignment.findMany({ where: { userId: viewer.id, eventId: { in: parts.map((one) => one.id) }, date: day(date), status: { not: "DECLINED" } }, select: { eventId: true, partKey: true } });
-    return places.some((place) => {
+    const places = await this.prisma.client.teamEventAssignment.findMany({ where: { userId: viewer.id, eventId: { in: parts.map((one) => one.id) }, date: day(date), status: { not: "DECLINED" } }, select: { eventId: true, partKey: true, userId: true, assignedByUserId: true, status: true } });
+    return places.filter((place) => !offerWaits(place)).some((place) => {
       const event = parts.find((one) => one.id === place.eventId);
       return place.partKey === LEAD || (!!event && setLeadingKeys(partsOf(event, date)).includes(place.partKey));
     });

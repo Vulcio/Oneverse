@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, AVAILABILITY_ANSWERS, peopleOn, peopleShort, teamFull, type EventTeam, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange } from "@oneverse/core";
+import { eventDatePath, AVAILABILITY_ANSWERS, peopleOn, peopleShort, teamFull, type EventTeam, REHEARSAL_DAYS_BEFORE_MAX, addDays, missingRequired, volunteerOptions, callAt, wishOptions, coversPart, partCoverage, partKey, type EventPart, daysBetween, effectiveAnswer, eventDates, eventFallsOn, localDate, type AvailabilityAnswer, type AwayRange, type EventJoinRequest } from "@oneverse/core";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js";
+import { JoinsService } from "./joins.service.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type RehearsalOf } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type EventWithTeam, type RehearsalOf } from "./team-events.service.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
@@ -13,7 +14,7 @@ const MAX_RANGE_DAYS = 400;
 const key = (eventId: string, date: string) => `${eventId}|${date}`;
 
 /** A team on a date (TeamEventsService's teamOn), with how many people it has (issue #605): full at its max, short of its min. */
-function withPeople<T extends EventTeam>(team: T | null | undefined, answers: readonly { userId: string; answer: AvailabilityAnswer | null }[], lineup: Parameters<typeof peopleOn>[1]) {
+function withPeople<T extends EventTeam>(team: T | null | undefined, answers: Parameters<typeof peopleOn>[0], lineup: Parameters<typeof peopleOn>[1]) {
   if (!team) return null;
   const on = peopleOn(answers, lineup);
   return { ...team, on, full: teamFull(team, on), short: peopleShort(team, on) };
@@ -35,6 +36,7 @@ export class AvailabilityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly joins: JoinsService,
   ) {}
 
   private async awayOf(userIds: string[], from: string, to: string): Promise<Map<string, (AwayRange & { note: string | null })[]>> {
@@ -75,7 +77,7 @@ export class AvailabilityService {
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, userId: { in: userIds } },
       }),
       // Who joined (issue #605), for how many people each date has.
-      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true } }),
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true } }),
       this.awayOf(userIds, from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) } },
@@ -99,11 +101,13 @@ export class AvailabilityService {
       const k = key(answer.eventId, dateText(answer.date));
       byDate.set(k, [...(byDate.get(k) ?? []), answer]);
     }
+    // Who asked to join and waits (issue #788), for whoever may confirm them.
+    const asking = await this.joins.asking(viewerId, dates.filter((date) => !date.rehearsalFor).map((date) => ({ eventId: date.eventId, date: date.date, runs: isAdmin })));
     return dates.map((date) => {
       const viewer = viewerAt;
       const given = byDate.get(key(date.eventId, date.date)) ?? [];
       const mine = given.find((answer) => answer.userId === viewerId);
-      const myAnswer = { ...effectiveAnswer(mine?.answer ?? null, away.get(viewerId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [] };
+      const myAnswer = { ...effectiveAnswer(mine?.answer ?? null, away.get(viewerId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [], waiting: !!mine?.waiting };
       const placed = lineupRows.filter((row) => row.eventId === date.eventId && dateText(row.date) === date.date);
       let counts: AnswerCounts | null = null;
       let coverage: ReturnType<typeof partCoverage> | null = null;
@@ -161,6 +165,7 @@ export class AvailabilityService {
         counts,
         coverage,
         lineup,
+        asking: asking.get(key(date.eventId, date.date)) ?? [],
         wishOptions: viewer ? wishOptions(date.parts ?? [], viewer, positions) : [],
         missing: missingRequired(date.parts ?? [], placed),
         // Only the places they cover (issue #605); the team's admins name anyone.
@@ -170,8 +175,8 @@ export class AvailabilityService {
     });
   }
 
-  private async eventOn(teamId: string, eventId: string, date: string): Promise<EventRow> {
-    const event = await this.prisma.client.teamEvent.findFirst({ where: { id: eventId, teamId }, include: withDates });
+  private async eventOn(teamId: string, eventId: string, date: string): Promise<EventWithTeam> {
+    const event = await this.prisma.client.teamEvent.findFirst({ where: { id: eventId, teamId }, include: { ...withDates, team: { select: { name: true } } } });
     if (event?.rehearsalForId) throw new BadRequestException(["A rehearsal follows its event's line-up: answer for that event"]);
     if (!event || !eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
     if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
@@ -188,13 +193,22 @@ export class AvailabilityService {
     // The parts they'd like to play (issue #520): among those they may wish for; none when they can't come.
     const wishes = dto.answer === "UNAVAILABLE" ? [] : dto.wishes === undefined ? undefined : await this.checkedWishes(teamId, event, date, userId, dto.wishes);
     // Joining a team with all the people it takes (issue #605) is refused, unless they're on it already.
-    if (dto.answer === "AVAILABLE") await refuseWhenFull(this.prisma.client, event, date, userId);
-    const data = { answer: dto.answer, note: dto.note === undefined ? undefined : dto.note, answeredByUserId: by, ...(wishes !== undefined && { wishes }) };
+    const before = await this.prisma.client.teamEventAnswer.findUnique({ where: { eventId_date_userId: { eventId, date: day(date), userId } }, select: { waiting: true } });
+    // Joining may wait to be confirmed (issue #788); an admin answering for them confirms them.
+    const waiting = dto.answer === "AVAILABLE" && !by && (await this.joins.waits(event, date, userId));
+    if (dto.answer === "AVAILABLE" && !(waiting && before?.waiting)) await refuseWhenFull(this.prisma.client, event, date, userId);
+    // Someone who asked, answering otherwise: what they asked for is taken back, or theirs now.
+    if (before?.waiting && !waiting) {
+      if (dto.answer === "AVAILABLE") await this.prisma.client.$transaction((tx) => this.joins.accept(tx, event, date, userId, { leading: true, offers: true }));
+      else await this.joins.takeBack(this.prisma.client, eventId, date, userId);
+    }
+    const data = { answer: dto.answer, note: dto.note === undefined ? undefined : dto.note, answeredByUserId: by, waiting, ...(wishes !== undefined && { wishes }) };
     const row = await this.prisma.client.teamEventAnswer.upsert({
       where: { eventId_date_userId: { eventId, date: day(date), userId } },
       create: { eventId, date: day(date), userId, ...data, note: dto.note ?? null },
       update: data,
     });
+    if (waiting && !before?.waiting) await this.joins.tellAsked(event, date, userId);
     // Can't make it (issue #605): they leave their places that date - those they took themselves go, the others are declined.
     if (dto.answer === "UNAVAILABLE") await this.leavePlaces(eventId, date, userId);
     if (by) {
@@ -203,7 +217,7 @@ export class AvailabilityService {
       const [shown] = eventDates(timingOf(event), date, date, changesOf(event));
       await this.notifications.notify([{ userId, kind: "ANSWERED_FOR_YOU", data: { event: shown?.title || event.title, date, team: team?.name ?? "", answer: row.answer, by: admin?.displayName ?? "" }, url: eventDatePath(eventId, date), teamId }], by);
     }
-    return { answer: row.answer, note: row.note, away: false, byAdmin: !!row.answeredByUserId, wishes: row.wishes };
+    return { answer: row.answer, note: row.note, away: false, byAdmin: !!row.answeredByUserId, wishes: row.wishes, waiting: row.waiting };
   }
 
   /**
@@ -237,6 +251,9 @@ export class AvailabilityService {
   /** A date's answer taken back: no answer again (or away, if the date is in a range they're away). */
   async clear(teamId: string, eventId: string, date: string, userId: string): Promise<void> {
     await this.eventOn(teamId, eventId, date);
+    // Asking to join (issue #788) taken back, with the places asked for.
+    const asked = await this.prisma.client.teamEventAnswer.count({ where: { eventId, date: day(date), userId, waiting: true } });
+    if (asked > 0) await this.joins.takeBack(this.prisma.client, eventId, date, userId);
     await this.prisma.client.teamEventAnswer.deleteMany({ where: { eventId, date: day(date), userId } });
   }
 
@@ -271,6 +288,7 @@ export class AvailabilityService {
           note: own?.note ?? (shown.away ? (ranges[0]?.note ?? null) : null),
           answeredBy: own?.answeredBy?.displayName ?? null,
           wishes: own?.wishes ?? [],
+          waiting: !!own?.waiting,
         };
       })
       .sort((a, b) => order.indexOf(a.answer) - order.indexOf(b.answer) || a.displayName.localeCompare(b.displayName));
@@ -381,7 +399,7 @@ export class AvailabilityService {
     const [answers, joinedRows, positions, away, lineupRows] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({ where: { userId, eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) } } }),
       // Who joined (issue #605), for how many people each date has.
-      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true } }),
+      this.prisma.client.teamEventAnswer.findMany({ where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) }, answer: "AVAILABLE" }, select: { eventId: true, date: true, userId: true, answer: true, waiting: true } }),
       // Their teams' positions, by name (issue #605): what they may wish to play.
       this.prisma.client.teamPosition.findMany({ where: { teamId: { in: [...memberTeams] } }, select: { id: true, name: true } }),
       this.awayOf([userId], from, to),
@@ -421,16 +439,25 @@ export class AvailabilityService {
           guest: !membership,
           setlistId: row?.setlist?.id ?? null,
           songCount: row?.setlist?._count.items ?? 0,
-          myAnswer: { answer: null, away: false, note: null, byAdmin: false, wishes: [] as string[] },
+          myAnswer: { answer: null, away: false, note: null, byAdmin: false, wishes: [] as string[], waiting: false },
           parts: [],
           team: null as ReturnType<typeof withPeople>,
           wishOptions: [] as EventPart[],
           missing: [] as string[],
           volunteerOptions: [] as string[],
           lineup: [],
+          asking: [] as EventJoinRequest[],
           rehearsalFor: { eventId: parent.id, date: forDate, title: row?.title || parent.title } as RehearsalOf | null,
         };
       });
+    // Who asked to join and waits (issue #788), for whoever may confirm them: each date's admins and leaders.
+    const asking = await this.joins.asking(
+      userId,
+      events.filter((event) => !event.rehearsalForId).flatMap((event) => {
+        const runs = memberships.find((m) => m.teamId === event.teamId)?.role === "ADMIN";
+        return eventDates(timingOf(event), from, to, changesOf(event)).map((date) => ({ eventId: event.id, date: date.date, runs }));
+      }),
+    );
     return [
       ...rehearsalItems,
       ...events.filter((event) => !event.rehearsalForId).flatMap((event) => {
@@ -463,7 +490,7 @@ export class AvailabilityService {
             songCount: row?.setlist?._count.items ?? 0,
             // The series it's in (issue #612), if any.
             series: seriesTag(row),
-            myAnswer: { ...effectiveAnswer(mine?.answer ?? null, away.get(userId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [] },
+            myAnswer: { ...effectiveAnswer(mine?.answer ?? null, away.get(userId) ?? [], date.date), note: mine?.note ?? null, byAdmin: !!mine?.answeredByUserId, wishes: mine?.wishes ?? [], waiting: !!mine?.waiting },
             parts: partsOf(event, date.date),
             // Its team's leaders and people that date (issue #605), and how many it has.
             team: withPeople(teamOn(event, date.date), joinedRows.filter((one) => one.eventId === event.id && dateText(one.date) === date.date), dayLineup),
@@ -473,6 +500,7 @@ export class AvailabilityService {
             // Issue #528: the required parts still to fill, and the open places one may take.
             missing: missingRequired(partsOf(event, date.date), dayLineup),
             volunteerOptions: date.date >= localDate(new Date(), event.timeZone) && me ? volunteerOptions(partsOf(event, date.date), dayLineup, userId, reach, { ...me, positionIds: positionsIn.get(event.teamId) ?? [] }) : [],
+            asking: asking.get(key(event.id, date.date)) ?? [],
             // Who's on which part; one's own place to accept or decline.
             lineup: dayLineup.map((row) => {
                 const part = partsOf(event, date.date).find((one) => partKey(one) === row.partKey);

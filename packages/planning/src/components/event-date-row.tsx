@@ -8,6 +8,7 @@ import { SeriesChip } from "./series";
 import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
 import { EventAnswer } from "./event-answer";
+import { JoinRequests } from "./join-requests";
 import { LineupLine } from "./lineup";
 import { TeamAnswerLines } from "./team-answer";
 
@@ -74,7 +75,7 @@ export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates:
   // Teams answered a line each (issue #605) show their line-up under it.
   const underTeams = new Set(answering.some((one) => one.team) ? answering.map((one) => one.teamId) : []);
   const lineupOf = (one: MyEventDate, inTeam: boolean) => (
-    <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.team && !one.guest ? [] : one.volunteerOptions} inTeam={inTeam} answered={one.myAnswer.answer === "AVAILABLE"} onChanged={() => act(async () => {})} />
+    <LineupLine key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} lineup={one.lineup} partLabel={partLabel} missing={one.missing} volunteerOptions={one.team && !one.guest ? [] : one.volunteerOptions} inTeam={inTeam} answered={one.myAnswer.answer === "AVAILABLE" && !one.myAnswer.waiting} onChanged={() => act(async () => {})} />
   );
   // An organisation's date has one set for all its groups (issue #578); the one with the most in it, should they differ.
   const set = date.cancelled ? null : dates.filter((one) => one.setlistId).sort((a, b) => b.songCount - a.songCount)[0];
@@ -147,6 +148,8 @@ export function EventDateRow({ dates, partLabel, act, withDay = true }: { dates:
             />
           </div>
         ) : null}
+        {/* Who asked to join (issue #788), for those who confirm them. */}
+        {!date.cancelled ? dates.map((one) => <JoinRequests key={one.teamId} teamId={one.teamId} eventId={one.eventId} date={one.date} parts={one.parts} asking={one.asking} partLabel={partLabel} act={act} />) : null}
         {/* Each group's line-up, where it has one or places to take: under its team's line, or here. */}
         {!date.cancelled && !date.rehearsalFor ? dates.filter((one) => !underTeams.has(one.teamId)).map((one) => lineupOf(one, false)) : null}
       </div>

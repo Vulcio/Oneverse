@@ -101,7 +101,7 @@ Depuis la page d'une équipe, les administrateurs de l'organisation font ce que 
 
 **Rejoindre** et **Rejoindre comme admin** les mettent dans l'équipe, pour y jouer ou la mener. Si vous êtes dans une équipe seulement parce que vous l'avez créée, sa page propose **Quitter, continuer à gérer** : vous la quittez et la gérez toujours. Une équipe de l'organisation peut se passer d'admin à elle ; une équipe à part entière, non.
 
-**Les propositions attendent un administrateur**, sur la page d'une équipe, fait vérifier les propositions de ses membres : quand l'un d'eux prend un poste ouvert grâce à elle, il est dans l'équipe du jour **En attente d'un administrateur** jusqu'à ce qu'un administrateur de l'équipe de l'événement ou de l'organisation choisisse **Confirmer** dans l'équipe du jour (ou l'en retire). Les administrateurs sont prévenus, et la personne aussi une fois confirmée.
+**Les propositions attendent un administrateur**, sur la page d'une équipe, fait vérifier les propositions de ses membres : quand l'un d'eux prend un poste ouvert grâce à elle, il est dans l'équipe du jour **En attente de confirmation** jusqu'à ce qu'un administrateur de l'équipe de l'événement ou de l'organisation choisisse **Confirmer** dans l'équipe du jour (ou l'en retire). Les administrateurs sont prévenus, et la personne aussi une fois confirmée.
 
 ## Recueils
 

@@ -110,6 +110,7 @@ r = await call(alice, "PATCH", `${base}/events/${made.id}`, { needs: [{ teamId: 
 check("a group no longer needed loses its part", r.status === 200 && r.body.needs.length === 1 && !(await call(alice, "GET", `/teams/${welcome.id}/events`)).body.some((one) => one.organizationEventId === made.id), JSON.stringify(r.body.needs));
 check("…a group kept keeps its parts", r.body.needs[0].parts.length === 2, JSON.stringify(r.body.needs[0]));
 r = await call(alice, "PATCH", `${base}/events/${made.id}`, { needs: [{ teamId: music.id }, { teamId: welcome.id, parts: [{ position: greeterPosition.id, count: 1 }] }] });
+check("…a team's joining waiting is said there (issue #788)", (await call(alice, "PATCH", `${base}/events/${made.id}`, { needs: [{ teamId: music.id, joinSupervised: true }, { teamId: welcome.id }] })).body.needs.find((one) => one.teamId === music.id)?.joinSupervised === true);
 const back = (await call(alice, "GET", `/teams/${welcome.id}/events`)).body.find((one) => one.organizationEventId === made.id);
 check("a group needed again gets its part, at the event's time", r.status === 200 && back?.startTime === "11:00" && back.parts[0].count === 1, JSON.stringify(back));
 const welcomeSet = (await call(alice, "GET", `/teams/${welcome.id}/event-dates?from=${first}&to=${first}`)).body.find((one) => one.eventId === back.id);

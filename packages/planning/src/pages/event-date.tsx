@@ -11,6 +11,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { TeamAnswerLines } from "../components/team-answer";
 import { EventAnswer } from "../components/event-answer";
+import { JoinRequests } from "../components/join-requests";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
 import { RegistrationCard } from "../components/registration-card";
 import { RehearsalsCard } from "../components/rehearsals";
@@ -213,7 +214,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
                 </Button>
               ) : null}
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-col gap-3">
+              <JoinRequests teamId={date.teamId} eventId={date.eventId} date={date.date} parts={date.parts} asking={date.asking} partLabel={partLabel} act={act} />
               {date.lineup.length === 0 && (date.missing ?? []).length === 0 && (date.volunteerOptions ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("teamCalendar.lineupNobody")}</p>
               ) : (

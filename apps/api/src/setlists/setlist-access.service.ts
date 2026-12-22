@@ -3,6 +3,7 @@ import type { Prisma } from "@oneverse/db";
 import { SHOWN_CREDIT_ROLES, setEditors, setRight, type SetDateTeam } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
+import { offerWaits } from "../team-events/signups.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { requestMemo } from "../common/request-memo.js";
 
@@ -121,7 +122,7 @@ export class SetlistAccessService {
         select: { setlistId: true, eventId: true, date: true, editsSet: true, event: { select: { teamId: true, editsSet: true } } },
       });
       const lineup = rows.length
-        ? await this.prisma.client.teamEventAssignment.findMany({ where: { OR: rows.map((row) => ({ eventId: row.eventId, date: row.date })) }, select: { eventId: true, date: true, userId: true, status: true, partKey: true } })
+        ? await this.prisma.client.teamEventAssignment.findMany({ where: { OR: rows.map((row) => ({ eventId: row.eventId, date: row.date })) }, select: { eventId: true, date: true, userId: true, status: true, partKey: true, assignedByUserId: true } })
         : [];
       const out = new Map<string, SetDate[]>();
       for (const row of rows) {
@@ -132,7 +133,7 @@ export class SetlistAccessService {
           teamId: row.event.teamId,
           editsSet: row.event.editsSet,
           dateEditsSet: row.editsSet,
-          lineup: lineup.filter((place) => place.eventId === row.eventId && place.date.getTime() === row.date.getTime()),
+          lineup: lineup.filter((place) => place.eventId === row.eventId && place.date.getTime() === row.date.getTime()).map((place) => ({ ...place, waiting: offerWaits(place) })),
         });
         out.set(row.setlistId!, dates);
       }

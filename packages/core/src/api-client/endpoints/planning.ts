@@ -125,6 +125,11 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     /** An offer that waits for an admin (issue #559), confirmed by the team's or its organisation's admins. */
     confirmTeamEventOffer: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<{ id: string; status: AssignmentStatus; note: string | null }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/confirm`, { method: "POST" }),
+    /** Someone who asked to join a date (issue #788), confirmed or turned down by the team's admins or the date's leaders. */
+    confirmTeamEventJoin: (teamId: string, eventId: string, date: string, userId: string) =>
+      request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/joins/${userId}/confirm`, { method: "POST" }),
+    declineTeamEventJoin: (teamId: string, eventId: string, date: string, userId: string) =>
+      request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/joins/${userId}`, { method: "DELETE" }),
     respondTeamEventPart: (teamId: string, eventId: string, date: string, assignmentId: string, data: RespondAssignmentRequest) =>
       request<{ id: string; status: AssignmentStatus; note: string | null }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/response`, { method: "PUT", body: JSON.stringify(data) }),
     requestTeamEventSwap: (teamId: string, eventId: string, date: string, assignmentId: string, data: RequestSwapRequest = {}) =>

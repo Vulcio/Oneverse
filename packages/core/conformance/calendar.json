@@ -1235,6 +1235,18 @@
               "email": true,
               "push": true
             },
+            "JOIN_TO_CONFIRM": {
+              "email": true,
+              "push": true
+            },
+            "JOIN_CONFIRMED": {
+              "email": true,
+              "push": true
+            },
+            "JOIN_DECLINED": {
+              "email": true,
+              "push": true
+            },
             "VOLUNTEER_WITHDREW": {
               "email": true,
               "push": true
@@ -1573,6 +1585,18 @@
               "push": true
             },
             "OFFER_CONFIRMED": {
+              "email": true,
+              "push": true
+            },
+            "JOIN_TO_CONFIRM": {
+              "email": true,
+              "push": true
+            },
+            "JOIN_CONFIRMED": {
+              "email": true,
+              "push": true
+            },
+            "JOIN_DECLINED": {
               "email": true,
               "push": true
             },
@@ -1922,6 +1946,18 @@
                 "push": true
               },
               "OFFER_CONFIRMED": {
+                "email": true,
+                "push": true
+              },
+              "JOIN_TO_CONFIRM": {
+                "email": true,
+                "push": true
+              },
+              "JOIN_CONFIRMED": {
+                "email": true,
+                "push": true
+              },
+              "JOIN_DECLINED": {
                 "email": true,
                 "push": true
               },
@@ -2618,6 +2654,32 @@
           "expected": "view"
         },
         {
+          "name": "asking to lead, not confirmed yet (issue #788), views",
+          "args": [
+            {
+              "userId": "lou",
+              "teamRoles": {
+                "worship": "MEMBER"
+              }
+            },
+            [
+              {
+                "teamId": "worship",
+                "editsSet": true,
+                "lineup": [
+                  {
+                    "userId": "lou",
+                    "status": "PENDING",
+                    "partKey": "LEAD",
+                    "waiting": true
+                  }
+                ]
+              }
+            ]
+          ],
+          "expected": "view"
+        },
+        {
           "name": "declining doesn't count",
           "args": [
             {
@@ -3230,6 +3292,7 @@
                 "teamId": "t_worship",
                 "leaders": 1,
                 "leadSupervised": true,
+                "joinSupervised": false,
                 "peopleMin": 5,
                 "peopleMax": 8,
                 "required": true,
@@ -3239,6 +3302,7 @@
                 "teamId": "t_welcome",
                 "leaders": 0,
                 "leadSupervised": false,
+                "joinSupervised": false,
                 "peopleMin": 3,
                 "peopleMax": 4,
                 "required": false,
@@ -3248,6 +3312,7 @@
                 "teamId": "own",
                 "leaders": 1,
                 "leadSupervised": false,
+                "joinSupervised": false,
                 "peopleMin": 1,
                 "peopleMax": null,
                 "required": false,
@@ -3260,6 +3325,7 @@
               "teamId": "t_worship",
               "leaders": 1,
               "leadSupervised": true,
+              "joinSupervised": false,
               "peopleMin": 5,
               "peopleMax": 8,
               "required": true,
@@ -3278,6 +3344,7 @@
               "teamId": "t_welcome",
               "leaders": 0,
               "leadSupervised": false,
+              "joinSupervised": false,
               "peopleMin": 3,
               "peopleMax": 4,
               "required": false,
@@ -3536,6 +3603,40 @@
           ]
         },
         {
+          "name": "asked to join and waiting (issue #788): not yet, with a place asked for or not",
+          "args": [
+            [
+              {
+                "userId": "leader",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "pianist",
+                "answer": "AVAILABLE",
+                "waiting": true
+              },
+              {
+                "userId": "drummer",
+                "answer": "AVAILABLE",
+                "waiting": true
+              }
+            ],
+            [
+              {
+                "userId": "leader",
+                "status": "ACCEPTED"
+              },
+              {
+                "userId": "drummer",
+                "status": "PENDING"
+              }
+            ]
+          ],
+          "expected": [
+            "leader"
+          ]
+        },
+        {
           "name": "a leader on it, someone joined without a place: both",
           "args": [
             [
@@ -3767,12 +3868,35 @@
       ]
     },
     "peopleOn": {
-      "about": "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name.",
+      "about": "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name; someone who asked to join and waits (issue #788) doesn't.",
       "params": [
         "answers",
         "lineup"
       ],
       "cases": [
+        {
+          "name": "asked to join and waiting (issue #788): not counted",
+          "args": [
+            [
+              {
+                "userId": "a",
+                "answer": "AVAILABLE"
+              },
+              {
+                "userId": "b",
+                "answer": "AVAILABLE",
+                "waiting": true
+              }
+            ],
+            [
+              {
+                "userId": "b",
+                "status": "PENDING"
+              }
+            ]
+          ],
+          "expected": 1
+        },
         {
           "name": "joined, placed, both, declined, a guest",
           "args": [
@@ -3921,6 +4045,7 @@
             {
               "leaders": 1,
               "leadSupervised": true,
+              "joinSupervised": false,
               "peopleMin": 5,
               "peopleMax": 8,
               "required": true,
@@ -3935,6 +4060,7 @@
           "expected": {
             "leaders": 2,
             "leadSupervised": true,
+            "joinSupervised": false,
             "peopleMin": 8,
             "peopleMax": 12,
             "required": true,
@@ -3947,6 +4073,7 @@
             {
               "leaders": 1,
               "leadSupervised": false,
+              "joinSupervised": false,
               "peopleMin": 5,
               "peopleMax": 8,
               "required": false,
@@ -3961,6 +4088,7 @@
           "expected": {
             "leaders": 1,
             "leadSupervised": false,
+            "joinSupervised": false,
             "peopleMin": 5,
             "peopleMax": 10,
             "required": false,
@@ -3973,6 +4101,7 @@
             {
               "leaders": 0,
               "leadSupervised": false,
+              "joinSupervised": false,
               "peopleMin": 3,
               "peopleMax": null,
               "required": false,
@@ -3983,11 +4112,50 @@
           "expected": {
             "leaders": 0,
             "leadSupervised": false,
+            "joinSupervised": false,
             "peopleMin": 3,
             "peopleMax": null,
             "required": false,
             "takesGuests": false
           }
+        }
+      ]
+    },
+    "leadingWaits": {
+      "about": "Whether leading waits for one of the team's admins (issues #605, #788): said on its own, or because joining waits.",
+      "params": [
+        "team"
+      ],
+      "cases": [
+        {
+          "name": "anyone leads",
+          "args": [
+            {
+              "leadSupervised": false,
+              "joinSupervised": false
+            }
+          ],
+          "expected": false
+        },
+        {
+          "name": "supervised",
+          "args": [
+            {
+              "leadSupervised": true,
+              "joinSupervised": false
+            }
+          ],
+          "expected": true
+        },
+        {
+          "name": "joining waits",
+          "args": [
+            {
+              "leadSupervised": false,
+              "joinSupervised": true
+            }
+          ],
+          "expected": true
         }
       ]
     },
@@ -4057,6 +4225,7 @@
                 "teamId": "t_worship",
                 "leaders": 2,
                 "leadSupervised": true,
+                "joinSupervised": true,
                 "peopleMin": 5,
                 "peopleMax": 8,
                 "required": true
@@ -4071,6 +4240,7 @@
               "teamId": "t_worship",
               "leaders": 2,
               "leadSupervised": true,
+              "joinSupervised": true,
               "peopleMin": 5,
               "peopleMax": 8,
               "required": true,
@@ -4080,6 +4250,7 @@
               "teamId": "t_welcome",
               "leaders": 1,
               "leadSupervised": false,
+              "joinSupervised": false,
               "peopleMin": 1,
               "peopleMax": null,
               "required": false,

@@ -1752,6 +1752,8 @@ model TeamEvent {
   // it until it has them, and whether a guest may lead (a speaker from outside).
   leaders                   Int       @default(0)
   leadSupervised            Boolean   @default(false)
+  // Joining waits (issue #788) for one of its admins or the date's leaders to confirm; leading, for an admin.
+  joinSupervised            Boolean   @default(false)
   peopleMin                 Int?
   peopleMax                 Int?
   required                  Boolean   @default(false)
@@ -1922,8 +1924,8 @@ model TeamEventType {
   callMinutes     Int?
   // [{ part, position, name, count }], as TeamEvent.parts.
   parts           Json
-  // The teams it needs (issue #605): [{ teamId, leaders, leadSupervised, peopleMin, peopleMax,
-  // required, takesGuests }], teamId "own" for the team using a team's own type.
+  // The teams it needs (issue #605): [{ teamId, leaders, leadSupervised, joinSupervised, peopleMin,
+  // peopleMax, required, takesGuests }], teamId "own" for the team using a team's own type.
   teams           Json     @default("[]")
   withSet         Boolean  @default(true)
   // An organisation's type (issue #578): the groups that edit its events' sets; empty, every group that uses Songverse.
@@ -1966,6 +1968,9 @@ model TeamEventAnswer {
   // date's parts, or their own instruments and roles when it lists none.
   wishes           String[]           @default([])
   answeredByUserId String?
+  // Asked to join (issue #788): Available, but not on the date until a team admin or one of its
+  // leaders confirms. A guest who asked for a place has a row only while they wait.
+  waiting          Boolean            @default(false)
   updatedAt        DateTime           @updatedAt
 
   event      TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)

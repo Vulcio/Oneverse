@@ -46,7 +46,8 @@ export const LEAD = "LEAD";
 /**
  * What an event asks of one of its teams besides positions (issue #605):
  * how many lead it (0: nobody leads, a Welcome team), whether a team admin
- * confirms or names them, how many people it needs at least and at most
+ * confirms or names them, whether joining it waits to be confirmed (issue
+ * #788: by a team admin or one of the date's leaders), how many people it needs at least and at most
  * (leaders and positions included; null: not said), whether the date is
  * missing it until it has them, and whether someone from outside may lead
  * (a guest speaker).
@@ -54,6 +55,7 @@ export const LEAD = "LEAD";
 export interface EventTeam {
   leaders: number;
   leadSupervised: boolean;
+  joinSupervised: boolean;
   peopleMin: number | null;
   peopleMax: number | null;
   required: boolean;
@@ -61,7 +63,7 @@ export interface EventTeam {
 }
 
 /** A team added to an event with nothing else said (issue #605): one leader, one person. */
-export const EVENT_TEAM_DEFAULTS: EventTeam = { leaders: 1, leadSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false };
+export const EVENT_TEAM_DEFAULTS: EventTeam = { leaders: 1, leadSupervised: false, joinSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false };
 
 /** The most leaders a team has on an event, and the most people it needs. */
 export const EVENT_LEADERS_MAX = 10;
@@ -92,6 +94,15 @@ export function eventTeamProblem(team: Pick<EventTeam, "leaders" | "peopleMin" |
 }
 
 /**
+ * Whether leading waits for one of the team's admins (issues #605, #788):
+ * said on its own, or because joining waits - its leaders confirm the
+ * others, so they're confirmed first.
+ */
+export function leadingWaits(team: Pick<EventTeam, "leadSupervised"> & Partial<Pick<EventTeam, "joinSupervised">>): boolean {
+  return team.leadSupervised || !!team.joinSupervised;
+}
+
+/**
  * A team's leading place on a date (issue #605), as a part: its leaders,
  * open to its members. None when it has no leaders.
  */
@@ -102,12 +113,14 @@ export function leadPart(team: Pick<EventTeam, "leaders" | "required">, teamId: 
 /**
  * How many people a team has on a date (issue #605): those on its line-up,
  * not declining, and those who joined it (answered Available) - each once.
- * Someone without an account counts by name.
+ * Someone without an account counts by name; someone who asked to join and
+ * waits to be confirmed (issue #788) doesn't count, whatever place they asked for.
  */
-export function peopleOn(answers: readonly { userId: string; answer: AvailabilityAnswer | null }[], lineup: readonly { userId: string | null; guestName?: string | null; status: AssignmentStatus }[]): number {
+export function peopleOn(answers: readonly { userId: string; answer: AvailabilityAnswer | null; waiting?: boolean }[], lineup: readonly { userId: string | null; guestName?: string | null; status: AssignmentStatus }[]): number {
   const on = new Set<string>();
   for (const place of lineup) if (place.status !== "DECLINED") on.add(place.userId ?? `guest:${place.guestName ?? ""}`);
   for (const answer of answers) if (answer.answer === "AVAILABLE") on.add(answer.userId);
+  for (const answer of answers) if (answer.waiting) on.delete(answer.userId);
   return on.size;
 }
 
@@ -281,7 +294,7 @@ export interface SetDateTeam {
   editsSet: boolean;
   dateEditsSet?: boolean | null;
   /** That team's line-up for the date; `partKey` left out counts as a leading place. */
-  lineup: readonly { userId: string | null; status: AssignmentStatus; partKey?: string }[];
+  lineup: readonly { userId: string | null; status: AssignmentStatus; partKey?: string; /** Offered by themselves, and not confirmed yet (issue #788): they don't lead until it is. */ waiting?: boolean }[];
   /** The parts whose people lead the set (setLeadingKeys()); left out, the team's leading place (issue #605). */
   leadingKeys?: readonly string[];
 }
@@ -291,10 +304,10 @@ export function teamEditsSet(team: Pick<SetDateTeam, "editsSet" | "dateEditsSet"
   return team.dateEditsSet ?? team.editsSet;
 }
 
-/** Whoever leads a team on a date (issue #605): on one of its leading parts, not declining. */
+/** Whoever leads a team on a date (issue #605): on one of its leading parts, not declining, nor waiting to be confirmed. */
 function leadingPlaces(team: SetDateTeam) {
   const keys = team.leadingKeys ?? SET_LEADING_PARTS;
-  return team.lineup.filter((place) => place.status !== "DECLINED" && !!place.userId && (place.partKey === undefined || keys.includes(place.partKey)));
+  return team.lineup.filter((place) => place.status !== "DECLINED" && !place.waiting && !!place.userId && (place.partKey === undefined || keys.includes(place.partKey)));
 }
 
 /**
@@ -333,13 +346,15 @@ export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 /**
  * Who signed up for a date: the people on its line-up - asked or accepted -
  * and those who joined it (answered Available), whether or not they have a
- * place on it; not someone who declined the only places they were given.
+ * place on it; not someone who declined the only places they were given, nor
+ * someone who asked to join and waits to be confirmed (issue #788).
  */
-export function signedUpPeople(answers: { userId: string; answer: AvailabilityAnswer | null }[], lineup: { userId: string; status: AssignmentStatus }[]): string[] {
+export function signedUpPeople(answers: { userId: string; answer: AvailabilityAnswer | null; waiting?: boolean }[], lineup: { userId: string; status: AssignmentStatus }[]): string[] {
   const scheduled = lineup.filter((one) => one.status !== "DECLINED").map((one) => one.userId);
   const declined = new Set(lineup.filter((one) => one.status === "DECLINED").map((one) => one.userId));
   const joined = answers.filter((one) => one.answer === "AVAILABLE" && !declined.has(one.userId)).map((one) => one.userId);
-  return [...new Set([...scheduled, ...joined])];
+  const waiting = new Set(answers.filter((one) => one.waiting).map((one) => one.userId));
+  return [...new Set([...scheduled, ...joined])].filter((userId) => !waiting.has(userId));
 }
 
 /**
@@ -477,6 +492,7 @@ export function teamsFromNeeds(needs: readonly (Partial<EventTeam> & { teamId: s
     teamId: need.teamId,
     leaders: need.leaders ?? EVENT_TEAM_DEFAULTS.leaders,
     leadSupervised: need.leadSupervised ?? false,
+    joinSupervised: need.joinSupervised ?? false,
     peopleMin: need.peopleMin === undefined ? EVENT_TEAM_DEFAULTS.peopleMin : need.peopleMin,
     peopleMax: need.peopleMax ?? null,
     required: need.required ?? false,

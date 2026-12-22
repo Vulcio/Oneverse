@@ -274,6 +274,8 @@ const hiddenTeams = createDeviceStore<string[]>("oneverse.monthHiddenTeams", {
 export function myMark(dates: readonly MyEventDate[]): MonthMark {
   const date = dates[0]!;
   if (date.cancelled) return null;
+  // Asked to join, not confirmed yet (issue #788): not on it, and nothing left to answer.
+  if (dates.some((one) => one.myAnswer.waiting)) return "maybe";
   if (dates.some((one) => one.guest || one.lineup.some((place) => place.mine && place.status !== "DECLINED"))) return "on";
   if (date.rehearsalFor) return null;
   const answers = dates.filter((one) => !one.guest).map((one) => one.myAnswer.answer ?? (one.myAnswer.away ? "UNAVAILABLE" : null));

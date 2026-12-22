@@ -2159,6 +2159,8 @@ export interface TeamEvent {
   /** How many lead the team that date (issue #605); left out by older servers. */
   leaders?: number;
   leadSupervised?: boolean;
+  /** Joining waits to be confirmed (issue #788). */
+  joinSupervised?: boolean;
   peopleMin?: number | null;
   peopleMax?: number | null;
   required?: boolean;
@@ -2442,6 +2444,8 @@ export interface TeamEventDateSummary extends EventDate {
   volunteerOptions?: string[];
   /** Who's on which part (issue #235, phase 7). */
   lineup: LineupPlace[];
+  /** Who asked to join and waits (issue #788), when the viewer may confirm them; left out by older servers. */
+  asking?: EventJoinRequest[];
   /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
   team?: EventTeamOnDateSummary | null;
   /** A rehearsal's date: the event's date it's for. */
@@ -2474,6 +2478,19 @@ export interface MyEventAnswer {
   byAdmin: boolean;
   /** The parts they'd like to play (issue #520), by partKey(); left out by older servers. */
   wishes?: string[];
+  /** Asked to join (issue #788): Available, but not on it until a team admin or one of the date's leaders confirms. */
+  waiting?: boolean;
+}
+
+/** Someone who asked to join a date (issue #788), as those who confirm it see them. */
+export interface EventJoinRequest {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  /** The parts they offered to take or would like to play, by partKey(). */
+  parts: string[];
+  /** They asked to lead: only an admin confirms. */
+  leading: boolean;
 }
 
 /** A member's answer for a date, as the team's admins see it. */
@@ -2493,6 +2510,8 @@ export interface MemberEventAnswer {
   answeredBy: string | null;
   /** The parts they'd like to play (issue #520), by partKey(). */
   wishes?: string[];
+  /** Asked to join (issue #788), waiting to be confirmed. */
+  waiting?: boolean;
 }
 
 /**
@@ -2577,6 +2596,8 @@ export interface MyEventDate extends EventDate {
   /** The open places (issue #528) the viewer may take, by part key. */
   volunteerOptions?: string[];
   lineup: LineupPlace[];
+  /** Who asked to join and waits (issue #788), when the viewer may confirm them; left out by older servers. */
+  asking?: EventJoinRequest[];
   /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
   team?: EventTeamOnDateSummary | null;
   /** On another team's line-up, as a guest. */

@@ -13,6 +13,7 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import { AvailabilityService } from "./availability.service.js";
 import { CalendarFeedService } from "./calendar-feed.service.js";
 import { EventTypesService } from "./event-types.service.js";
+import { JoinsService } from "./joins.service.js";
 import { LineupService } from "./lineup.service.js";
 import { RemindersService } from "./reminders.service.js";
 import { TeamEventsService } from "./team-events.service.js";
@@ -36,6 +37,7 @@ export class TeamEventsController {
     private readonly availability: AvailabilityService,
     private readonly reminders: RemindersService,
     private readonly lineup: LineupService,
+    private readonly joins: JoinsService,
     private readonly access: AccessPolicyService,
     private readonly feeds: CalendarFeedService,
     private readonly types: EventTypesService,
@@ -237,6 +239,20 @@ export class TeamEventsController {
   @Post("events/:eventId/dates/:date/lineup/:assignmentId/confirm")
   confirmOffer(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
     return this.lineup.confirmOffer(teamId, eventId, dateParam(date), assignmentId, user);
+  }
+
+  /** Someone who asked to join a date (issue #788) is confirmed: by the team's admins or the date's leaders (the service checks). */
+  @Post("events/:eventId/dates/:date/joins/:userId/confirm")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  confirmJoin(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("userId") userId: string) {
+    return this.joins.confirm(teamId, eventId, dateParam(date), userId, user);
+  }
+
+  /** …or declined. */
+  @Delete("events/:eventId/dates/:date/joins/:userId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  declineJoin(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("userId") userId: string) {
+    return this.joins.decline(teamId, eventId, dateParam(date), userId, user);
   }
 
   /** The person scheduled accepts or declines their place. */

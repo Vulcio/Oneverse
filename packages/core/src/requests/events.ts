@@ -41,7 +41,7 @@ const eventParts = z
 
 /**
  * What an event asks of a team besides positions (issue #605): its leaders,
- * whether an admin confirms or names them, the people it needs at least and
+ * whether an admin confirms or names them, whether joining waits, the people it needs at least and
  * at most, whether the date misses it without them, and whether a guest may
  * lead. Left out on a new event: one leader, one person; null: no number said.
  */
@@ -50,6 +50,7 @@ const people = (name: string) => z.number().int().min(0).max(EVENT_PEOPLE_MAX).d
 const eventTeamFields = {
   leaders: optional(leaders),
   leadSupervised: optional(z.boolean()).describe("Leading waits for one of the team's admins, who may also name the leaders (issue #605)"),
+  joinSupervised: optional(z.boolean()).describe("Joining waits to be confirmed by one of the team's admins or the date's leaders; leading waits for an admin too (issue #788)"),
   peopleMin: people("peopleMin").nullable().optional(),
   peopleMax: people("peopleMax").nullable().optional(),
   required: optional(z.boolean()).describe("The date says it's missing the team until it has its people (issue #605)"),
@@ -59,6 +60,7 @@ const eventTeamFields = {
 const eventTeamChanges = {
   leaders: leaders.optional(),
   leadSupervised: z.boolean().optional(),
+  joinSupervised: z.boolean().optional(),
   peopleMin: people("peopleMin").nullable().optional(),
   peopleMax: people("peopleMax").nullable().optional(),
   required: z.boolean().optional(),
@@ -70,6 +72,8 @@ const EventTypeTeamSchema = z.strictObject({
   teamId: z.string().trim().min(1).max(64).describe(`A group of the organisation, or "${OWN_TEAM}" for the team using a team's own type`),
   leaders,
   leadSupervised: z.boolean(),
+  // Left out by clients from before issue #788.
+  joinSupervised: z.boolean().default(false),
   peopleMin: people("peopleMin").nullable(),
   peopleMax: people("peopleMax").nullable(),
   required: z.boolean(),

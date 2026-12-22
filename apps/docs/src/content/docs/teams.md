@@ -34,7 +34,7 @@ In **New event**, **Type** picks one: the event takes its name as its title (unl
 Under each date, each of your teams on it has its own line - **Your answer for Worship** - so you answer for each team on its own:
 
 - **Lead** takes one of the team's leading places for that date (named after the team, see [Teams and positions](/teams/#teams-and-positions)): you're on its line-up at once, or, when the event's leaders are **Supervised** (the button then reads **Ask to lead**), as **Asked to lead, waiting for an admin** until one of the team's admins confirms. Taking it also answers that you're there. It's offered while a leading place is free; with none free, the line has three buttons.
-- **Join** says you're there, and lets you pick **Your position (optional)**: one the event asks for that's still **free** (you're put on it), one you play that it doesn't ask for (**extra**: kept as what you'd like to play, for the leaders to see), or none - **None ticked: the leaders place you.** You count toward the team's **People**; once it has as many as it takes, it's **Full** and nobody else can join (**If needed** is still there).
+- **Join** says you're there, and lets you pick **Your position (optional)**: one the event asks for that's still **free** (you're put on it), one you play that it doesn't ask for (**extra**: kept as what you'd like to play, for the leaders to see), or none - **None ticked: the leaders place you.** You count toward the team's **People**; once it has as many as it takes, it's **Full** and nobody else can join (**If needed** is still there). When the event's **Joining waits for confirmation** (see [Teams and positions](/teams/#teams-and-positions)), the button reads **Ask to join**, and you're marked **Asked to join, waiting for confirmation** until one of the team's admins or that date's leaders confirms: you're told either way.
 - **If needed**: free if asked, not first choice.
 - **Can't**: you can't come. If you're on its line-up, **Can't takes you off** your places once you press it again: those you took are freed, those the admins gave you are declined.
 
@@ -72,6 +72,7 @@ An event's dialog has **Teams**: what the team gives that event. Each team on an
 
 - **Leaders**: how many lead the team that date (none for a meeting). Their place is named after the team ("Worship · leads") and any member can take it with **Lead**, or the team's admins put someone on it (in the date's **Line-up**, or on its set's [Who can play](/sets/#who-can-play)). **Supervised**: a member asking to lead waits for an admin to confirm. The date's leaders ask for the positions it needs on its set (see [Who can play](/sets/#who-can-play)) and, with **Leaders edit the set**, change its set.
 - **People**: how many the team needs, at least to at most, leaders included (**People at least**, **People at most**). No max: as many as come. With a max, the team is **Full** once that many are on its line-up or joined.
+- **Joining waits for confirmation**: for an event where you choose who takes part. A member who joins, or offers to take a position, has asked: one of the team's admins or that date's leaders confirms them. See [Joining that waits](/teams/#joining-that-waits). Off by default.
 - **Positions**: what it asks for, and how many. **Ask for…** lists the instruments in a team that uses Songverse, and the team's own positions (see [Positions](/organizations/#positions)); **New position…** adds one to the team ("Coffee", "Greeter"). The **+** and **−** change how many. One person can fill several of them.
 - **Required**: the team must be there: until it has its leaders and people, the date shows what's missing to everyone on the team and on [My calendar](/teams/#availability).
 - **Takes guests**: someone from outside can lead it - a visiting speaker: one of your People, or **Someone without an account…**.
@@ -83,6 +84,16 @@ On a repeating event, **Edit this event**, in a date's **…** menu, has **The t
 The team's admins then see, beside each coming date, what's short: **Short: Drums, Bass guitar** names the positions that not enough members who play them have joined. **Who can play** starts with the positions: who covers each and is available, who would play if needed, or **No one signed up yet**.
 
 A position is open to the members who cover it - who play that instrument, or ticked that position: they see **I'll do it: Drums** beside the date and put themselves on it, accepted at once (unless their team has [offers confirmed](/organizations/#teams)), while places are left; the team's admins are told. In a team of an organisation, a position can be open to its other teams too: their members find the place under **Open places** on **My calendar**, and taking it makes them a guest of that date (they see its set). A place open to a team is open to the teams under it too: open to Tech, it's open to Media, Sound and Lights. Someone who took a place this way can **Give it up**; it's open again and the admins are told.
+
+### Joining that waits
+
+With **Joining waits for confirmation**, those who asked are listed under the date on the team's calendar, **My calendar** and the date's page - **Asked to join**, with what they'd play - for the people who can answer them: **Confirm** or **Decline**. Everyone who can answer is told that someone asked; one answer settles it.
+
+- **Who confirms**: the team's admins (and its organisation's), and the leaders of that date, for their own team. On an organisation's event, each team confirms its own people.
+- **Leading** always waits for an admin: **Supervised** is on with it. The first leader is an admin who takes **Lead** (in at once), someone an admin puts on the leading place, or a member who asked to lead and was confirmed. Until there's a leader, the admins confirm everyone.
+- Someone an admin puts on the line-up, or answers for, is confirmed. An admin joins without asking, and someone who opens the set's [share link](/sets/#sharing-a-set-with-guests) doesn't wait.
+- **While they wait**, they don't count in the team's **People**, and the set in their sidebar, the reminders, the rehearsals and their calendar link come once they're confirmed. They can still open the set from the **Sets** page. If the team is **Full** by then, they can't be confirmed until there's room.
+- Changing it applies from then on: those who joined before stay in, and those who asked still wait for an answer.
 
 ### Line-up
 
@@ -98,7 +109,7 @@ Those who joined without a position are under **Joined, no position yet**, for t
 
 **Can't make it?** Beside your place, **Ask for a replacement**, with a note if you like, then **Ask**. The members who play that part - not on it already, not away or unavailable that date - are told, and see **Take Drums from Alex** on the team's calendar and **My calendar** - those who answered **If needed** for that date first: the others are asked only if none of them takes it within a day (two hours when the date is less than two days away), or straight away when no one answered **If needed**. The first to take it gets the place, accepted (and **Sign up** that date); you and the team's admins are told. Until then the place stays yours, marked **Looking for a replacement**; **Cancel** takes the request back.
 
-**Who's signed up for a date**: the people on its line-up - asked or accepted, not declining - and everyone who joined, whether or not they have a position on it. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
+**Who's signed up for a date**: the people on its line-up - asked or accepted, not declining - and everyone who joined, whether or not they have a position on it; someone who asked to join, once confirmed. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
 
 ### Rehearsals
 

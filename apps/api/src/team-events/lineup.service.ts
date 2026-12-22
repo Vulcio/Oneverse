@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, addDays, coversPart, LEAD, daysBetween, isMembersOnlyPart, placesLeft, type VolunteerRequest, effectiveAnswer, eventDates, eventFallsOn, localDate, partKey, swapCandidates, swapWidensAt, type AssignPartRequest, type EventPart, type NotificationData, type RequestSwapRequest, type RespondAssignmentRequest } from "@oneverse/core";
+import { eventDatePath, addDays, coversPart, LEAD, daysBetween, leadingWaits, isMembersOnlyPart, placesLeft, type VolunteerRequest, effectiveAnswer, eventDates, localDate, partKey, swapCandidates, swapWidensAt, type AssignPartRequest, type EventPart, type NotificationData, type RequestSwapRequest, type RespondAssignmentRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { changesOf, dateText, day, partsOf, refuseWhenFull, TeamEventsService, timingOf, withDates, withGroupsAbove, type EventRow } from "./team-events.service.js";
+import { JoinsService } from "./joins.service.js";
+import { offerWaits } from "./signups.js";
+import { changesOf, comingDate, dateText, day, partsOf, refuseWhenFull, timingOf, titleOn, withDates, withGroupsAbove, type EventRow, type EventWithTeam } from "./team-events.service.js";
 
 type Client = PrismaService["client"];
 
@@ -54,7 +56,7 @@ export class LineupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
-    private readonly events: TeamEventsService,
+    private readonly joins: JoinsService,
     private readonly access: AccessPolicyService,
   ) {}
 
@@ -65,22 +67,6 @@ export class LineupService {
       select: { id: true },
     });
     return !!found;
-  }
-
-  /** A guest with an account (not in the team) sees the date's set, read-only, as a guest of it. */
-  private async letSeeSet(teamId: string, eventId: string, date: string, userId: string) {
-    const { setlistId } = await this.events.ensureDateSet(teamId, eventId, date);
-    if (setlistId) await this.prisma.client.setlistGuest.upsert({ where: { setlistId_userId: { setlistId, userId } }, create: { setlistId, userId }, update: {} });
-  }
-
-  /** The event on a date that's coming and not cancelled: scheduling is for those. */
-  private async comingDate(teamId: string, eventId: string, date: string): Promise<EventRow & { team: { name: string } }> {
-    const event = await this.prisma.client.teamEvent.findFirst({ where: { id: eventId, teamId }, include: { ...withDates, team: { select: { name: true } } } });
-    if (!event || !eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
-    if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
-    const [shown] = eventDates(timingOf(event), date, date, changesOf(event));
-    if (shown?.cancelled) throw new BadRequestException(["That date is cancelled"]);
-    return event;
   }
 
   /** A part as a notification names it: its instrument or role key, else its own name (a team's, or a custom instrument's). */
@@ -94,11 +80,6 @@ export class LineupService {
     if (!part?.part) return { partName: part?.name ?? key.replace(/^name:/, "") };
     const custom = await this.prisma.client.customInstrument.findUnique({ where: { id: part.part }, select: { label: true } });
     return custom ? { partName: custom.label } : { part: part.part };
-  }
-
-  private titleOn(event: EventRow, date: string): string {
-    const [shown] = eventDates(timingOf(event), date, date, changesOf(event));
-    return shown?.title || event.title;
   }
 
   /** Whether someone is in the organisation the team belongs to (none: no). */
@@ -115,7 +96,7 @@ export class LineupService {
    * only (accepted, never told). Admins scheduling themselves: accepted.
    */
   async assign(teamId: string, eventId: string, date: string, dto: AssignPartRequest, by: string) {
-    const event = await this.comingDate(teamId, eventId, date);
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
     const part = partsOf(event, date).find((one) => partKey(one) === dto.part);
     if (!part) throw new BadRequestException(["part isn't one this event needs"]);
     let guest = false;
@@ -154,10 +135,12 @@ export class LineupService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("They're already on that part");
       throw error;
     }
-    if (dto.userId && guest && event.withSet) await this.letSeeSet(teamId, eventId, date, dto.userId);
+    // Put on by an admin, they're confirmed (issue #788): no longer waiting to join; leading they asked for besides still waits.
+    if (dto.userId) await this.prisma.client.$transaction((tx) => this.joins.accept(tx, event, date, dto.userId!, { leading: false, offers: false }));
+    if (dto.userId && guest && event.withSet) await this.joins.letSeeSet(teamId, eventId, date, dto.userId);
     // Told either way: asked, or put on without asking (issue #627).
     if (dto.userId && dto.userId !== by) {
-      await this.notifications.notify([{ userId: dto.userId, kind: "SCHEDULED", data: { event: this.titleOn(event, date), date, team: event.team.name, ...(await this.partData(event, dto.part)) }, url: eventDatePath(eventId, date), teamId }]);
+      await this.notifications.notify([{ userId: dto.userId, kind: "SCHEDULED", data: { event: titleOn(event, date), date, team: event.team.name, ...(await this.partData(event, dto.part)) }, url: eventDatePath(eventId, date), teamId }]);
     }
     return { id: row.id, userId: row.userId, displayName: row.user?.displayName ?? row.guestName ?? "", partKey: row.partKey, status: row.status, guest: row.userId ? (guest ? "account" : null) : "external", guestEmail: row.guestEmail };
   }
@@ -171,10 +154,12 @@ export class LineupService {
     // A guest with no other place that date no longer sees its set.
     const member = await this.prisma.client.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId: row.userId } } });
     const stillOn = await this.prisma.client.teamEventAssignment.count({ where: { eventId, date: day(date), userId: row.userId } });
+    // A guest who asked for it (issue #788) has nothing left to wait for.
+    if (!member && !stillOn) await this.prisma.client.teamEventAnswer.deleteMany({ where: { eventId, date: day(date), userId: row.userId } });
     const setlistId = row.event.dates.find((one) => dateText(one.date) === date)?.setlist?.id;
     if (!member && !stillOn && setlistId) await this.prisma.client.setlistGuest.deleteMany({ where: { setlistId, userId: row.userId } });
     if (row.userId !== by && row.status !== "DECLINED" && date >= localDate(new Date(), row.event.timeZone)) {
-      await this.notifications.notify([{ userId: row.userId, kind: "UNSCHEDULED", data: { event: this.titleOn(row.event, date), date, team: row.event.team.name, ...(await this.partData(row.event, row.partKey)) }, url: eventDatePath(eventId, date), teamId }]);
+      await this.notifications.notify([{ userId: row.userId, kind: "UNSCHEDULED", data: { event: titleOn(row.event, date), date, team: row.event.team.name, ...(await this.partData(row.event, row.partKey)) }, url: eventDatePath(eventId, date), teamId }]);
     }
   }
 
@@ -186,8 +171,13 @@ export class LineupService {
     const row = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, eventId, date: day(date), userId, event: { teamId } } });
     if (!row) throw new NotFoundException("Not on the line-up");
     // One's own offer that waits for an admin (issue #559): an admin confirms it, not oneself.
-    if (row.assignedByUserId === userId && row.status === "PENDING" && dto.status === "ACCEPTED") throw new ForbiddenException("An admin confirms your offer");
-    const event = await this.comingDate(teamId, eventId, date);
+    if (offerWaits(row) && dto.status === "ACCEPTED") throw new ForbiddenException("An admin confirms your offer");
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
+    // Nor by declining it first, then accepting it (issue #788).
+    if (row.assignedByUserId === userId && row.status === "DECLINED" && dto.status === "ACCEPTED") {
+      const waits = row.partKey === LEAD ? leadingWaits(event) && !(await this.joins.runs(userId, teamId)) : await this.joins.waits(event, date, userId);
+      if (waits) throw new ForbiddenException("An admin confirms your offer");
+    }
     const updated = await this.prisma.client.teamEventAssignment.update({
       where: { id: row.id },
       data: { status: dto.status, note: dto.note === undefined ? undefined : dto.note, respondedAt: new Date() },
@@ -196,14 +186,14 @@ export class LineupService {
       await this.prisma.client.teamEventAnswer.upsert({
         where: { eventId_date_userId: { eventId, date: day(date), userId } },
         create: { eventId, date: day(date), userId, answer: "AVAILABLE" },
-        update: { answer: "AVAILABLE", answeredByUserId: null },
+        update: { answer: "AVAILABLE", answeredByUserId: null, waiting: false },
       });
     } else if (row.status !== "DECLINED") {
       const [me, admins] = await Promise.all([
         this.prisma.client.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
         this.access.teamAdminIds(teamId).then((ids) => ids.map((userId) => ({ userId }))),
       ]);
-      const data = { event: this.titleOn(event, date), date, team: event.team.name, by: me?.displayName ?? "", ...(await this.partData(event, row.partKey)) };
+      const data = { event: titleOn(event, date), date, team: event.team.name, by: me?.displayName ?? "", ...(await this.partData(event, row.partKey)) };
       await this.notifications.notify(
         admins.map(({ userId: admin }) => ({ userId: admin, kind: "SCHEDULE_DECLINED" as const, data, url: eventDatePath(eventId, date), teamId })),
         userId,
@@ -250,7 +240,7 @@ export class LineupService {
    */
   async requestSwap(teamId: string, eventId: string, date: string, assignmentId: string, userId: string, dto: RequestSwapRequest) {
     const row = await this.ownPlace(teamId, eventId, date, assignmentId, userId);
-    const event = await this.comingDate(teamId, eventId, date);
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
     const part = partsOf(event, date).find((one) => partKey(one) === row.partKey);
     if (!part) throw new BadRequestException(["That part isn't one this event needs any more"]);
     const candidates = await this.swapCandidatesFor(teamId, eventId, date, part, userId);
@@ -258,7 +248,7 @@ export class LineupService {
     const now = new Date();
     await this.prisma.client.teamEventAssignment.update({ where: { id: row.id }, data: { swapRequestedAt: now, swapNote: dto.note || null, swapWidenedAt: first.length > 0 ? null : now } });
     const me = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-    const data = { event: this.titleOn(event, date), date, team: event.team.name, by: me?.displayName ?? "", ...(await this.partData(event, row.partKey)) };
+    const data = { event: titleOn(event, date), date, team: event.team.name, by: me?.displayName ?? "", ...(await this.partData(event, row.partKey)) };
     const asked = first.length > 0 ? first : candidates;
     const notified = await this.notifications.notify(asked.map((candidate) => ({ userId: candidate.userId, kind: "SWAP_OFFERED" as const, data, url: eventDatePath(eventId, date), teamId })));
     return { id: row.id, swapRequestedAt: now.toISOString(), notified };
@@ -286,7 +276,7 @@ export class LineupService {
       const part = partsOf(row.event, date).find((one) => partKey(one) === row.partKey);
       if (!part) continue;
       const others = (await this.swapCandidatesFor(row.event.teamId, row.eventId, date, part, row.userId!)).filter((one) => one.answer !== "IF_NEEDED");
-      const data = { event: this.titleOn(row.event, date), date, team: row.event.team.name, by: row.user?.displayName ?? "", ...(await this.partData(row.event, row.partKey)) };
+      const data = { event: titleOn(row.event, date), date, team: row.event.team.name, by: row.user?.displayName ?? "", ...(await this.partData(row.event, row.partKey)) };
       told += await this.notifications.notify(others.map((one) => ({ userId: one.userId, kind: "SWAP_OFFERED" as const, data, url: eventDatePath(row.eventId, date), teamId: row.event.teamId })));
     }
     return told;
@@ -302,9 +292,11 @@ export class LineupService {
    * A member takes the place of someone who asked for a replacement: the
    * first to do so gets it (accepted, and available that date); the one
    * replaced and the team's admins are told. Taken already: a conflict.
+   * On an event whose joining waits (issue #788), someone not on the date yet
+   * takes it once confirmed, and the leading place waits for an admin.
    */
   async takeSwap(teamId: string, eventId: string, date: string, assignmentId: string, userId: string) {
-    const event = await this.comingDate(teamId, eventId, date);
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
     const row = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, eventId, date: day(date), event: { teamId } } });
     if (!row || !row.swapRequestedAt || row.status === "DECLINED") throw new ConflictException("Someone already took it, or it's no longer offered");
     if (row.userId === userId) throw new BadRequestException(["It's your own place"]);
@@ -315,6 +307,8 @@ export class LineupService {
     if (!row.swapWidenedAt && !(await this.swapCandidatesFor(teamId, eventId, date, part, row.userId!)).some((one) => one.userId === userId && one.answer === "IF_NEEDED")) {
       throw new BadRequestException(["It's offered to those who answered If needed first"]);
     }
+    const waits = await this.joins.waits(event, date, userId);
+    const confirm = waits || (row.partKey === LEAD && event.joinSupervised && !(await this.joins.runs(userId, teamId)));
     let created;
     try {
       created = await this.prisma.client.$transaction(async (tx) => {
@@ -324,7 +318,7 @@ export class LineupService {
         // The one replaced can't make it: no longer counted as joined, unless they have another place.
         const others = await tx.teamEventAssignment.count({ where: { eventId, date: day(date), userId: row.userId, status: { not: "DECLINED" } } });
         if (others === 0) await tx.teamEventAnswer.updateMany({ where: { eventId, date: day(date), userId: row.userId!, answer: "AVAILABLE" }, data: { answer: "UNAVAILABLE", wishes: [] } });
-        return tx.teamEventAssignment.create({ data: { eventId, date: day(date), partKey: row.partKey, userId, status: "ACCEPTED", respondedAt: new Date(), assignedByUserId: row.assignedByUserId } });
+        return tx.teamEventAssignment.create({ data: { eventId, date: day(date), partKey: row.partKey, userId, ...(confirm ? { status: "PENDING", assignedByUserId: userId } : { status: "ACCEPTED", respondedAt: new Date(), assignedByUserId: row.assignedByUserId }) } });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("You're already on that part");
@@ -332,11 +326,13 @@ export class LineupService {
     }
     await this.prisma.client.teamEventAnswer.upsert({
       where: { eventId_date_userId: { eventId, date: day(date), userId } },
-      create: { eventId, date: day(date), userId, answer: "AVAILABLE" },
-      update: { answer: "AVAILABLE", answeredByUserId: null },
+      create: { eventId, date: day(date), userId, answer: "AVAILABLE", waiting: waits },
+      update: { answer: "AVAILABLE", answeredByUserId: null, waiting: waits },
     });
+    if (row.partKey === LEAD && confirm) await this.tellAdmins(teamId, event, date, LEAD, "OFFER_TO_CONFIRM", member.user.displayName, userId);
+    else if (waits) await this.joins.tellAsked(event, date, userId);
     const admins = (await this.access.teamAdminIds(teamId)).map((userId) => ({ userId }));
-    const data = { event: this.titleOn(event, date), date, team: event.team.name, by: member.user.displayName, ...(await this.partData(event, row.partKey)) };
+    const data = { event: titleOn(event, date), date, team: event.team.name, by: member.user.displayName, ...(await this.partData(event, row.partKey)) };
     const told = [...new Set([row.userId!, ...admins.map((admin) => admin.userId)])];
     await this.notifications.notify(
       told.map((person) => ({ userId: person, kind: "SWAP_TAKEN" as const, data, url: eventDatePath(eventId, date), teamId })),
@@ -404,13 +400,14 @@ export class LineupService {
 
   /**
    * Someone puts themselves on an open place (issue #528): a member of a
-   * team it's open to, while places are left. Accepted straight away; one
-   * from another team becomes a guest of the date (sees its set). The
-   * team's admins are told.
+   * team it's open to, while places are left. Accepted straight away,
+   * unless it waits to be confirmed (issues #559, #605, #788); one from
+   * another team becomes a guest of the date (sees its set). The team's
+   * admins are told.
    */
   async volunteer(userId: string, dto: VolunteerRequest) {
     const { teamId, eventId, date } = dto;
-    const event = await this.comingDate(teamId, eventId, date);
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
     const part = partsOf(event, date).find((one) => partKey(one) === dto.part);
     const { mine, reach } = await this.teamsNear(userId);
     if (!part || !part.openTo?.some((id) => reach.has(id))) throw new BadRequestException(["That place isn't open to you"]);
@@ -425,7 +422,10 @@ export class LineupService {
     }
     // Leading waits for an admin when the event says so (issue #605); a position, when the team has its members' offers confirmed (issue #559).
     const through = part.openTo.filter((id) => reach.has(id));
-    const confirm = part.part === LEAD ? event.leadSupervised : (await this.prisma.client.team.count({ where: { id: { in: through }, confirmOffers: true } })) > 0;
+    // Joining may wait too (issue #788), for whoever isn't on the date yet; a team admin leads without asking.
+    const waits = await this.joins.waits(event, date, userId);
+    const asked = waits && (await this.prisma.client.teamEventAnswer.count({ where: { eventId, date: day(date), userId, waiting: true } })) > 0;
+    const confirm = waits || (part.part === LEAD ? leadingWaits(event) && !(await this.joins.runs(userId, teamId)) : (await this.prisma.client.team.count({ where: { id: { in: through }, confirmOffers: true } })) > 0);
     let row;
     try {
       row = await this.prisma.client.$transaction(async (tx) => {
@@ -443,14 +443,17 @@ export class LineupService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw new ConflictException("Someone took it at the same time: try again");
       throw error;
     }
-    if (member) {
+    if (member || waits) {
       await this.prisma.client.teamEventAnswer.upsert({
         where: { eventId_date_userId: { eventId, date: day(date), userId } },
-        create: { eventId, date: day(date), userId, answer: "AVAILABLE" },
-        update: { answer: "AVAILABLE", answeredByUserId: null },
+        create: { eventId, date: day(date), userId, answer: "AVAILABLE", waiting: waits },
+        update: { answer: "AVAILABLE", answeredByUserId: null, waiting: waits },
       });
-    } else if (event.withSet) await this.letSeeSet(teamId, eventId, date, userId);
-    await this.tellAdmins(teamId, event, date, dto.part, confirm ? "OFFER_TO_CONFIRM" : "VOLUNTEERED", row.user?.displayName ?? "", userId);
+    } else if (event.withSet) await this.joins.letSeeSet(teamId, eventId, date, userId);
+    // Asking to join is told once, to the date's leaders too; asking to lead, to the admins, who confirm it.
+    if (waits && part.part !== LEAD) {
+      if (!asked) await this.joins.tellAsked(event, date, userId);
+    } else await this.tellAdmins(teamId, event, date, dto.part, confirm ? "OFFER_TO_CONFIRM" : "VOLUNTEERED", row.user?.displayName ?? "", userId);
     return { id: row.id, userId, displayName: row.user?.displayName ?? "", partKey: row.partKey, status: row.status, guest: member ? null : ("account" as const) };
   }
 
@@ -459,7 +462,7 @@ export class LineupService {
     const row = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, userId, assignedByUserId: userId }, include: { event: { select: { teamId: true } }, user: { select: { displayName: true } } } });
     if (!row) throw new NotFoundException("Not a place you took");
     const date = dateText(row.date);
-    const event = await this.comingDate(row.event.teamId, row.eventId, date);
+    const event = await comingDate(this.prisma.client, row.event.teamId, row.eventId, date);
     await this.unassign(row.event.teamId, row.eventId, date, row.id, userId);
     if (row.status !== "DECLINED") await this.tellAdmins(row.event.teamId, event, date, row.partKey, "VOLUNTEER_WITHDREW", row.user?.displayName ?? "", userId);
   }
@@ -467,15 +470,21 @@ export class LineupService {
   /**
    * An admin of the event's team, or of its organisation, confirms an offer
    * that waits for one (issue #559): the place is the volunteer's, and
-   * they're told. Declining it is taking them off the line-up.
+   * they're told. Declining it is taking them off the line-up. Someone who
+   * waits to join (issue #788) is confirmed with it.
    */
   async confirmOffer(teamId: string, eventId: string, date: string, assignmentId: string, by: AuthenticatedUser) {
     if (!(await this.confirms(by, teamId))) throw new ForbiddenException("Only the team's or its organisation's admins confirm an offer");
-    const event = await this.comingDate(teamId, eventId, date);
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
     const row = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, eventId, date: day(date), event: { teamId } } });
     if (!row?.userId || row.assignedByUserId !== row.userId || row.status !== "PENDING") throw new NotFoundException("No offer waiting to be confirmed");
+    const joining = await this.prisma.client.teamEventAnswer.count({ where: { eventId, date: day(date), userId: row.userId, waiting: true } });
+    if (joining > 0) {
+      await this.joins.confirm(teamId, eventId, date, row.userId, by, row.partKey === LEAD);
+      return { id: row.id, status: "ACCEPTED" as const, note: row.note };
+    }
     const updated = await this.prisma.client.teamEventAssignment.update({ where: { id: row.id }, data: { status: "ACCEPTED", respondedAt: new Date() } });
-    const data = { event: this.titleOn(event, date), date, team: event.team.name, ...(await this.partData(event, row.partKey)) };
+    const data = { event: titleOn(event, date), date, team: event.team.name, ...(await this.partData(event, row.partKey)) };
     await this.notifications.notify([{ userId: row.userId, kind: "OFFER_CONFIRMED", data, url: eventDatePath(eventId, date), teamId }], by.id);
     return { id: updated.id, status: updated.status, note: updated.note };
   }
@@ -485,9 +494,9 @@ export class LineupService {
     return this.access.runsTeam(user, teamId);
   }
 
-  private async tellAdmins(teamId: string, event: EventRow & { team: { name: string } }, date: string, key: string, kind: "VOLUNTEERED" | "OFFER_TO_CONFIRM" | "VOLUNTEER_WITHDREW", by: string, except: string) {
+  private async tellAdmins(teamId: string, event: EventWithTeam, date: string, key: string, kind: "VOLUNTEERED" | "OFFER_TO_CONFIRM" | "VOLUNTEER_WITHDREW", by: string, except: string) {
     const admins = (await this.access.teamAdminIds(teamId)).map((userId) => ({ userId }));
-    const data = { event: this.titleOn(event, date), date, team: event.team.name, by, ...(await this.partData(event, key)) };
+    const data = { event: titleOn(event, date), date, team: event.team.name, by, ...(await this.partData(event, key)) };
     await this.notifications.notify(admins.map(({ userId: admin }) => ({ userId: admin, kind, data, url: eventDatePath(event.id, date), teamId })), except);
   }
 }

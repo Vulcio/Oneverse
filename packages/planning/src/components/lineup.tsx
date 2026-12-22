@@ -226,7 +226,7 @@ export function LineupLine({
             .map(({ part, people }) => (
               <span key={partKey(part)} data-lineup-part={partKey(part)}>
                 {/* The team's leader: "Leader Elodie", not the place's name. */}
-                <span className="font-medium text-foreground">{part.part === LEAD ? t("eventTeams.leader") : partLabel(part)}</span> {people.map((place) => (inTeam && place.mine ? t("eventTeams.you") : place.displayName)).join(", ")}
+                <span className="font-medium text-foreground">{part.part === LEAD ? t("eventTeams.leader") : partLabel(part)}</span> {people.map((place) => (inTeam && place.mine ? t("eventTeams.you") : place.displayName) + (place.volunteered && place.status === "PENDING" ? ` (${t("eventTeams.asked")})` : "")).join(", ")}
               </span>
             ))}
           {inTeam && mine.some(saidAbove) ? (
@@ -298,13 +298,13 @@ export function LineupDialog({
     }
   };
   const answerWord = (member: MemberEventAnswer) =>
-    member.away ? t("teamCalendar.conflictAway") : member.answer === "AVAILABLE" ? t("teamCalendar.answerSignedUp") : member.answer === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : member.answer === "UNAVAILABLE" ? t("teamCalendar.answerUnavailable") : "–";
+    member.away ? t("teamCalendar.conflictAway") : member.waiting ? t("eventTeams.askedToJoin") : member.answer === "AVAILABLE" ? t("teamCalendar.answerSignedUp") : member.answer === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : member.answer === "UNAVAILABLE" ? t("teamCalendar.answerUnavailable") : "–";
   const conflictWord = { AWAY: t("teamCalendar.conflictAway"), UNAVAILABLE: t("teamCalendar.conflictUnavailable"), ELSEWHERE: t("teamCalendar.conflictElsewhere") } as const;
   // Only members lead, unless the team takes guests (issue #605).
   const membersOnly = (key: string) => isMembersOnlyPart(key) && !(key === LEAD && takesGuests);
   // Who joined with no place yet, and who'd come if needed (issue #605): the leaders place them.
   const placedIds = new Set(lineup.filter((place) => place.status !== "DECLINED").map((place) => place.userId));
-  const unplaced = members.filter((member) => !member.away && member.answer === "AVAILABLE" && !placedIds.has(member.userId));
+  const unplaced = members.filter((member) => !member.away && member.answer === "AVAILABLE" && !member.waiting && !placedIds.has(member.userId));
   const backups = members.filter((member) => !member.away && member.answer === "IF_NEEDED" && !placedIds.has(member.userId));
   const wishText = (member: MemberEventAnswer) => (member.wishes ?? []).map((key) => partLabel(partOf(parts, key))).join(", ");
   const statusWord = { PENDING: t("teamCalendar.lineupPending"), ACCEPTED: t("teamCalendar.lineupAccepted"), DECLINED: t("teamCalendar.lineupDeclined") } as const;

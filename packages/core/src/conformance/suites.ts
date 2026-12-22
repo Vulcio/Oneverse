@@ -49,7 +49,7 @@ import { calendarFeed } from "../calendar/ical.js";
 import { isPushEndpoint, notificationEmail, notificationPush, notificationPreferences, notificationUrl, quietHoursEnd, notificationText, withNotificationChanges, type NotificationData, type NotificationKind } from "../notifications/index.js";
 import enMessages from "../i18n/locales/en.js";
 import frMessages from "../i18n/locales/fr.js";
-import { type AssignmentStatus, type EventPart, coversPart, missingRequired, leadPart, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
+import { type AssignmentStatus, type EventPart, coversPart, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
 import { notePasses, notePresetOf, resolveNoteAnchor, shownNotes } from "../notes/index.js";
 import { CreateNoteSchema, UpdateNoteSchema } from "../requests/notes.js";
 import type { z } from "zod";
@@ -3055,6 +3055,7 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "a member not on the line-up views", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [] }]] },
           { name: "a member leading that date edits", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "PENDING", partKey: "LEAD" }] }]] },
           { name: "a member on a position views", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "ACCEPTED", partKey: "DRUMS" }] }]] },
+          { name: "asking to lead, not confirmed yet (issue #788), views", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "PENDING", partKey: "LEAD", waiting: true }] }]] },
           { name: "declining doesn't count", args: [{ userId: "lou", teamRoles: { worship: "MEMBER" } }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "lou", status: "DECLINED", partKey: "LEAD" }] }]] },
           { name: "a guest leading a team that edits", args: [{ userId: "max", teamRoles: {} }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "max", status: "ACCEPTED", partKey: "LEAD" }] }]] },
           { name: "a guest on a position views", args: [{ userId: "max", teamRoles: {} }, [{ teamId: "worship", editsSet: true, lineup: [{ userId: "max", status: "ACCEPTED", partKey: "BASS_GUITAR" }] }]] },
@@ -3146,9 +3147,9 @@ export const CONFORMANCE: ConformanceArea[] = [
             args: [
               [{ part: "DRUMS", count: 1, openTo: ["t_worship"] }],
               [
-                { teamId: "t_worship", leaders: 1, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false },
-                { teamId: "t_welcome", leaders: 0, leadSupervised: false, peopleMin: 3, peopleMax: 4, required: false, takesGuests: false },
-                { teamId: "own", leaders: 1, leadSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false },
+                { teamId: "t_worship", leaders: 1, leadSupervised: true, joinSupervised: false, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false },
+                { teamId: "t_welcome", leaders: 0, leadSupervised: false, joinSupervised: false, peopleMin: 3, peopleMax: 4, required: false, takesGuests: false },
+                { teamId: "own", leaders: 1, leadSupervised: false, joinSupervised: false, peopleMin: 1, peopleMax: null, required: false, takesGuests: false },
               ],
             ],
           },
@@ -3209,6 +3210,7 @@ export const CONFORMANCE: ConformanceArea[] = [
               ],
             ],
           },
+          { name: "asked to join and waiting (issue #788): not yet, with a place asked for or not", args: [[{ userId: "leader", answer: "AVAILABLE" }, { userId: "pianist", answer: "AVAILABLE", waiting: true }, { userId: "drummer", answer: "AVAILABLE", waiting: true }], [{ userId: "leader", status: "ACCEPTED" }, { userId: "drummer", status: "PENDING" }]] },
           { name: "a leader on it, someone joined without a place: both", args: [[{ userId: "leader", answer: "AVAILABLE" }, { userId: "pianist", answer: "AVAILABLE" }], [{ userId: "leader", status: "ACCEPTED" }]] },
           { name: "declined one place, on another: signed up", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "a", status: "DECLINED" }, { userId: "a", status: "PENDING" }]] },
           { name: "everyone scheduled declined: those available", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "b", status: "DECLINED" }]] },
@@ -3235,10 +3237,11 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       peopleOn: {
-        about: "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name.",
+        about: "How many people a team has on a date (issue #605): those on its line-up, not declining, and those who joined (answered Available), each once; someone without an account counts by name; someone who asked to join and waits (issue #788) doesn't.",
         params: ["answers", "lineup"],
         run: peopleOn,
         cases: [
+          { name: "asked to join and waiting (issue #788): not counted", args: [[{ userId: "a", answer: "AVAILABLE" }, { userId: "b", answer: "AVAILABLE", waiting: true }], [{ userId: "b", status: "PENDING" }]] },
           {
             name: "joined, placed, both, declined, a guest",
             args: [
@@ -3285,9 +3288,19 @@ export const CONFORMANCE: ConformanceArea[] = [
         params: ["team", "date"],
         run: teamOnDate,
         cases: [
-          { name: "Christmas", args: [{ leaders: 1, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false }, { leaders: 2, peopleMin: 8, peopleMax: 12 }] },
-          { name: "only the max changed", args: [{ leaders: 1, leadSupervised: false, peopleMin: 5, peopleMax: 8, required: false, takesGuests: false }, { leaders: null, peopleMin: null, peopleMax: 10 }] },
-          { name: "nothing changed", args: [{ leaders: 0, leadSupervised: false, peopleMin: 3, peopleMax: null, required: false, takesGuests: false }, null] },
+          { name: "Christmas", args: [{ leaders: 1, leadSupervised: true, joinSupervised: false, peopleMin: 5, peopleMax: 8, required: true, takesGuests: false }, { leaders: 2, peopleMin: 8, peopleMax: 12 }] },
+          { name: "only the max changed", args: [{ leaders: 1, leadSupervised: false, joinSupervised: false, peopleMin: 5, peopleMax: 8, required: false, takesGuests: false }, { leaders: null, peopleMin: null, peopleMax: 10 }] },
+          { name: "nothing changed", args: [{ leaders: 0, leadSupervised: false, joinSupervised: false, peopleMin: 3, peopleMax: null, required: false, takesGuests: false }, null] },
+        ],
+      },
+      leadingWaits: {
+        about: "Whether leading waits for one of the team's admins (issues #605, #788): said on its own, or because joining waits.",
+        params: ["team"],
+        run: leadingWaits,
+        cases: [
+          { name: "anyone leads", args: [{ leadSupervised: false, joinSupervised: false }] },
+          { name: "supervised", args: [{ leadSupervised: true, joinSupervised: false }] },
+          { name: "joining waits", args: [{ leadSupervised: false, joinSupervised: true }] },
         ],
       },
       eventTeamProblem: {
@@ -3306,7 +3319,7 @@ export const CONFORMANCE: ConformanceArea[] = [
         params: ["needs"],
         run: teamsFromNeeds,
         cases: [
-          { name: "said and left out", args: [[{ teamId: "t_worship", leaders: 2, leadSupervised: true, peopleMin: 5, peopleMax: 8, required: true }, { teamId: "t_welcome" }]] },
+          { name: "said and left out", args: [[{ teamId: "t_worship", leaders: 2, leadSupervised: true, joinSupervised: true, peopleMin: 5, peopleMax: 8, required: true }, { teamId: "t_welcome" }]] },
         ],
       },
       missingRequired: {

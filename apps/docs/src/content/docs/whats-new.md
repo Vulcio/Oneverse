@@ -38,6 +38,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - An event's date has one set, for every team it needs: the teams that edit it change it (their admins and their people on the date's line-up), the others view it and can **Ask to edit** (see [Who edits a date's set](/sets/#who-edits-a-dates-set)).
 - Oneverse has a home: sign in there and see your apps, your next dates to answer, open places, news, your teams and your organisation's links (see [Oneverse's home](/getting-started/#oneverses-home)).
 - Teams lead their events: each team on an event has its leaders (any member can **Lead**, supervised if you like), how many people it takes and the positions it asks for, and you answer a date team by team - **Lead**, **Join** with a position, **If needed** or **Can't** (see [Teams and positions](/teams/#teams-and-positions)). Host, Speaker, Music and the technical roles are gone; Keyboard is now Synth, and Oboe, French horn and Choir join the instruments.
+- For an event where you choose who takes part, **Joining waits for confirmation**: people ask to join, and a team admin or one of the date's leaders confirms them (see [Joining that waits](/teams/#joining-that-waits)).
 - Planiverse is now [Oneverse Plan](/plan/), at plan.oneverse.top: same app, same pages, under the Oneverse name. Old planiverse.top links lead there.
 
 ### Songs and playing

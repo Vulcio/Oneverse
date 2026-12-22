@@ -1,4 +1,4 @@
-import { EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, EVENT_TEAM_DEFAULTS, INSTRUMENTS, partKey, type CustomInstrument, type EventPart, type EventTeam, type TeamPosition } from "@oneverse/core";
+import { EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, EVENT_TEAM_DEFAULTS, INSTRUMENTS, leadingWaits, partKey, type CustomInstrument, type EventPart, type EventTeam, type TeamPosition } from "@oneverse/core";
 import { ChevronDown, ChevronUp, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,7 @@ export function newTeamOnEvent(teamId: string, from?: Partial<TeamOnEvent> | nul
 
 /** The team's numbers as the API takes them. */
 export function eventTeamBody(team: EventTeam): EventTeam {
-  return { leaders: team.leaders, leadSupervised: team.leadSupervised, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests };
+  return { leaders: team.leaders, leadSupervised: team.leadSupervised, joinSupervised: team.joinSupervised, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests };
 }
 
 /** A position asked of a team (issue #605): open to its members, who offer for it. `openTo`: the team, or "own" on a team's own type. */
@@ -126,9 +126,10 @@ export function EventTeamsSection({
 export function useTeamSummary(partLabel: (part: EventPart) => string, showEditsSet: boolean) {
   const { t } = useTranslation();
   return (team: Pick<TeamOnEvent, keyof EventTeam | "parts" | "editsSet">) => {
-    const bits = [team.leaders === 0 ? t("eventTeams.noLeaders") : `${t("eventTeams.leadersCount", { count: team.leaders })}${team.leadSupervised ? " ✓" : ""}`];
+    const bits = [team.leaders === 0 ? t("eventTeams.noLeaders") : `${t("eventTeams.leadersCount", { count: team.leaders })}${leadingWaits(team) ? " ✓" : ""}`];
     const people = peopleText(team, t);
     if (people) bits.push(people);
+    if (team.joinSupervised) bits.push(t("eventTeams.joinWaits"));
     if (team.parts.length > 0) bits.push(team.parts.map((part) => (part.count > 1 ? `${partLabel(part)} ×${part.count}` : partLabel(part))).join(", "));
     if (team.takesGuests) bits.push(t("eventTeams.guestsToo"));
     if (showEditsSet && team.editsSet && team.leaders > 0) bits.push(t("eventTeams.editsSet"));
@@ -204,7 +205,7 @@ function TeamLine({
             <div className="flex flex-wrap items-center gap-3">
               <Stepper value={team.leaders} min={0} max={EVENT_LEADERS_MAX} label={t("eventTeams.leaders")} onChange={(value) => setLeaders(value ?? 0)} testId="event-team-leaders" />
               <label className={cn("flex items-center gap-1.5 text-sm", team.leaders === 0 && "opacity-50")}>
-                <input type="checkbox" className="size-4" disabled={team.leaders === 0} checked={team.leadSupervised && team.leaders > 0} onChange={(e) => onChange({ leadSupervised: e.target.checked })} data-testid="event-team-supervised" />
+                <input type="checkbox" className="size-4" disabled={team.leaders === 0 || team.joinSupervised} checked={leadingWaits(team) && team.leaders > 0} onChange={(e) => onChange({ leadSupervised: e.target.checked })} data-testid="event-team-supervised" />
                 {t("eventTeams.supervised")}
               </label>
             </div>
@@ -215,6 +216,14 @@ function TeamLine({
               <Stepper value={team.peopleMax} min={Math.max(team.leaders, team.peopleMin ?? 0, 1)} max={EVENT_PEOPLE_MAX} label={t("eventTeams.peopleMax")} empty onChange={(peopleMax) => onChange({ peopleMax })} testId="event-team-people-max" />
             </div>
             <span className="col-start-2 -mt-1 text-xs text-muted-foreground">{t("eventTeams.peopleHint")}</span>
+            {/* Joining waits (issue #788); leading then waits for an admin too, so Supervised is ticked with it. */}
+            <div className="col-start-2 flex flex-col gap-0.5">
+              <label className="flex items-center gap-1.5 text-sm">
+                <input type="checkbox" className="size-4" checked={team.joinSupervised} onChange={(e) => onChange({ joinSupervised: e.target.checked })} data-testid="event-team-join-supervised" />
+                {t("eventTeams.joinSupervised")}
+              </label>
+              {team.joinSupervised ? <span className="text-xs text-muted-foreground">{t("eventTeams.joinSupervisedHint")}</span> : null}
+            </div>
           </div>
           <PositionsField team={team} info={info} customInstruments={customInstruments} partLabel={partLabel} onChange={(parts) => onChange({ parts })} />
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">

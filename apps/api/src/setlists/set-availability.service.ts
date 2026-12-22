@@ -4,6 +4,7 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AvailabilityService } from "../team-events/availability.service.js";
+import { offerWaits } from "../team-events/signups.js";
 import { dateText, partList, partsOf } from "../team-events/team-events.service.js";
 import { SetlistAccessService } from "./setlist-access.service.js";
 
@@ -40,7 +41,7 @@ export class SetAvailabilityService {
       this.availability.answersFor(teamId, row.eventId, date),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: row.eventId, date: row.date },
-        select: { id: true, userId: true, guestName: true, partKey: true, status: true, user: { select: { displayName: true } } },
+        select: { id: true, userId: true, guestName: true, partKey: true, status: true, assignedByUserId: true, user: { select: { displayName: true } } },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -57,7 +58,7 @@ export class SetAvailabilityService {
       parts: withAsks(partsOf({ ...row.event, dates: [row] }, date), []),
       asks,
       // The team's admins and the date's leaders (issue #605) ask for its positions.
-      canAsk: isAdmin || places.some((place) => place.userId === user.id && place.partKey === LEAD && place.status !== "DECLINED"),
+      canAsk: isAdmin || lineup.some((place) => place.userId === user.id && place.partKey === LEAD && place.status !== "DECLINED" && !offerWaits(place)),
       // They choose its leaders on the set's page (issue #627).
       canPlace: isAdmin,
       // Their notes are for the team's admins.

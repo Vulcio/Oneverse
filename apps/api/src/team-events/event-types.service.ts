@@ -91,8 +91,8 @@ export class EventTypesService {
   }
 
   /** The teams a type needs (issue #605): a team's own type, that team ("own"); an organisation's, its groups. Their numbers hold together. */
-  private async checkTeams(owner: EventTypeOwner, teams: EventTypeTeam[] | undefined): Promise<Prisma.InputJsonValue | undefined> {
-    if (teams === undefined) return undefined;
+  private async checkTeams(owner: EventTypeOwner, teams: CreateTeamEventTypeRequest["teams"]): Promise<Prisma.InputJsonValue | undefined> {
+    if (!teams) return undefined;
     for (const team of teams) {
       const problem = eventTeamProblem(team);
       if (problem) throw new BadRequestException([`teams: ${problem}`]);
@@ -103,7 +103,7 @@ export class EventTypesService {
     } else if (ids.length > 0 && (await this.prisma.client.team.count({ where: { organizationId: owner.organizationId, id: { in: ids } } })) !== ids.length) {
       throw new BadRequestException(["teams must be groups of the organisation"]);
     }
-    return teams.map((team) => ({ teamId: team.teamId, leaders: team.leaders, leadSupervised: team.leadSupervised, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests }));
+    return teams.map((team) => ({ teamId: team.teamId, leaders: team.leaders, leadSupervised: team.leadSupervised, joinSupervised: team.joinSupervised ?? false, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests }));
   }
 
   private partsOwner = (owner: EventTypeOwner) => ("teamId" in owner ? owner.teamId : owner);

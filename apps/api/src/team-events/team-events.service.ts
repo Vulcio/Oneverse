@@ -8,14 +8,14 @@ import { clashingDates, eventClashes, refuseClashes } from "../locations/booking
 import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations/booking-approvals.js";
 import { BookingsService } from "../locations/bookings.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { signedUpFor, signupKey } from "./signups.js";
+import { leadersOn, signedUpFor, signupKey } from "./signups.js";
 import type { CreateTeamEventDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;
 
 /** What a group's admins change on an organisation's event, besides its parts (issue #605): their team's leaders and people. */
-const TEAM_FIELDS: readonly string[] = ["leaders", "leadSupervised", "peopleMin", "peopleMax", "required", "takesGuests"];
+const TEAM_FIELDS: readonly string[] = ["leaders", "leadSupervised", "joinSupervised", "peopleMin", "peopleMax", "required", "takesGuests"];
 
 export type EventRow = Prisma.TeamEventGetPayload<{ include: { dates: { include: { setlist: { select: { id: true; _count: { select: { items: true } } } }; series: { select: { id: true; name: true; color: true; avatarUrl: true } } } }; rooms: { select: { id: true; name: true } }; resources: { select: { resourceId: true; quantity: true; resource: { select: { name: true } } } }; bookingApprovals: { select: { status: true; room: { select: { name: true } }; resource: { select: { name: true } } } } } }>;
 
@@ -50,7 +50,7 @@ export function partList(value: Prisma.JsonValue | undefined): EventPart[] {
 
 /** What an event row says of its team (issue #605): its leaders and people. */
 export function eventTeamOf(event: Pick<EventTeam, keyof EventTeam>): EventTeam {
-  return { leaders: event.leaders, leadSupervised: event.leadSupervised, peopleMin: event.peopleMin, peopleMax: event.peopleMax, required: event.required, takesGuests: event.takesGuests };
+  return { leaders: event.leaders, leadSupervised: event.leadSupervised, joinSupervised: event.joinSupervised, peopleMin: event.peopleMin, peopleMax: event.peopleMax, required: event.required, takesGuests: event.takesGuests };
 }
 
 type DateTeamRow = { date: Date; leaders?: number | null; peopleMin?: number | null; peopleMax?: number | null };
@@ -80,17 +80,19 @@ export function partsOf(event: { parts: Prisma.JsonValue; teamId?: string; leade
 /**
  * Refused when the team has all the people it takes that date (issue #605,
  * its max), unless `userId` is one of them already: on its line-up, or
- * joined (answered Available).
+ * joined (answered Available). Those who asked to join and wait (issue #788)
+ * aren't counted: it's checked again when they're confirmed.
  */
 export async function refuseWhenFull(client: Prisma.TransactionClient, event: Pick<EventTeam, keyof EventTeam> & { id: string; dates?: DateTeamRow[] }, date: string, userId: string): Promise<void> {
   const team = teamOn(event, date);
   if (team.peopleMax === null) return;
   const where = { eventId: event.id, date: day(date) };
   const [answers, lineup] = await Promise.all([
-    client.teamEventAnswer.findMany({ where: { ...where, answer: "AVAILABLE" }, select: { userId: true, answer: true } }),
+    client.teamEventAnswer.findMany({ where: { ...where, answer: "AVAILABLE" }, select: { userId: true, answer: true, waiting: true } }),
     client.teamEventAssignment.findMany({ where, select: { userId: true, guestName: true, status: true } }),
   ]);
-  const already = answers.some((one) => one.userId === userId) || lineup.some((one) => one.userId === userId && one.status !== "DECLINED");
+  const waiting = answers.some((one) => one.userId === userId && one.waiting);
+  const already = !waiting && (answers.some((one) => one.userId === userId) || lineup.some((one) => one.userId === userId && one.status !== "DECLINED"));
   if (!already && teamFull(team, peopleOn(answers, lineup))) throw new ConflictException("The team has all the people it takes that date");
 }
 
@@ -116,6 +118,24 @@ type PrismaClientLike = { team: { findMany: (args: { where: { id: { in: string[]
 export function asksOn(event: { dates?: { date: Date; asks?: Prisma.JsonValue }[] }, date: string): EventPart[] {
   const asks = event.dates?.find((row) => dateText(row.date) === date)?.asks;
   return partList(asks);
+}
+
+export type EventWithTeam = EventRow & { team: { name: string } };
+
+/** The event on a date that's coming and not cancelled: joining and scheduling are for those. */
+export async function comingDate(prisma: Prisma.TransactionClient, teamId: string, eventId: string, date: string): Promise<EventWithTeam> {
+  const event = await prisma.teamEvent.findFirst({ where: { id: eventId, teamId }, include: { ...withDates, team: { select: { name: true } } } });
+  if (!event || !eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
+  if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
+  const [shown] = eventDates(timingOf(event), date, date, changesOf(event));
+  if (shown?.cancelled) throw new BadRequestException(["That date is cancelled"]);
+  return event;
+}
+
+/** An event's title on a date: the date's own, else the event's. */
+export function titleOn(event: EventRow, date: string): string {
+  const [shown] = eventDates(timingOf(event), date, date, changesOf(event));
+  return shown?.title || event.title;
 }
 
 /** The organisation's event a group's event is part of (issue #241). */
@@ -376,6 +396,7 @@ export class TeamEventsService {
     const team: EventTeam = {
       leaders: dto.leaders ?? base.leaders,
       leadSupervised: dto.leadSupervised ?? base.leadSupervised,
+      joinSupervised: dto.joinSupervised ?? base.joinSupervised,
       peopleMin: dto.peopleMin === undefined ? base.peopleMin : dto.peopleMin,
       peopleMax: dto.peopleMax === undefined ? base.peopleMax : dto.peopleMax,
       required: dto.required ?? base.required,
@@ -770,8 +791,7 @@ export class TeamEventsService {
     if (!eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
     if (date < localDate(new Date(), event.timeZone)) throw new BadRequestException(["That date is over"]);
     if (!isAdmin) {
-      const lead = await this.prisma.client.teamEventAssignment.findFirst({ where: { eventId, date: day(date), partKey: LEAD, userId, status: { not: "DECLINED" } }, select: { id: true } });
-      if (!lead) throw new ForbiddenException("Only the team's admins and the date's leaders ask for the date's positions");
+      if (!(await leadersOn(this.prisma.client, eventId, date)).includes(userId)) throw new ForbiddenException("Only the team's admins and the date's leaders ask for the date's positions");
     }
     // Checked as the team's parts, open to its members.
     const checked = ((await this.checkParts(dto.parts.map((part) => ({ ...part, openTo: undefined })), teamId)) ?? []) as unknown as EventPart[];

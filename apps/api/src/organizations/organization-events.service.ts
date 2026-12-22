@@ -25,7 +25,7 @@ const withGroups = {
   rooms: { select: { id: true, name: true }, orderBy: { name: "asc" } },
   ...RESOURCES_TAKEN,
   ...AWAITING_APPROVAL,
-  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, leaders: true, leadSupervised: true, peopleMin: true, peopleMax: true, required: true, takesGuests: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
+  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, leaders: true, leadSupervised: true, joinSupervised: true, peopleMin: true, peopleMax: true, required: true, takesGuests: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
 } as const;
 type Row = Prisma.OrganizationEventGetPayload<{ include: typeof withGroups }>;
 
@@ -38,7 +38,7 @@ type Row = Prisma.OrganizationEventGetPayload<{ include: typeof withGroups }>;
  */
 /** What a need says of its group (issue #605): its leaders and people, as given (left out: as they are, or the defaults for a new group). */
 function teamOfNeed(need: Partial<EventTeam>): Partial<EventTeam> {
-  return Object.fromEntries((["leaders", "leadSupervised", "peopleMin", "peopleMax", "required", "takesGuests"] as const).filter((field) => need[field] !== undefined).map((field) => [field, need[field]]));
+  return Object.fromEntries((["leaders", "leadSupervised", "joinSupervised", "peopleMin", "peopleMax", "required", "takesGuests"] as const).filter((field) => need[field] !== undefined).map((field) => [field, need[field]]));
 }
 
 @Injectable()

@@ -7,6 +7,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { EventAnswer } from "./event-answer";
 import { EventTypesDialog, WithSetField } from "./event-types";
+import { JoinRequests } from "./join-requests";
 import { TeamAnswerLines } from "./team-answer";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, peopleText, Stepper, teamPartBody, type TeamOnEvent } from "./event-teams";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -321,7 +322,7 @@ export function TeamCalendar({
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         {/* Lead, Join, If needed, Can't (issue #605). */}
                         {date.team ? (
-                          <TeamAnswerLines dates={[{ ...date, teamId, teamName: teamName, teamColor: null, teamAvatarUrl: null }]} partLabel={partLabel} act={act} />
+                          <TeamAnswerLines dates={[{ ...date, teamId, teamName: teamName, teamColor: null, teamAvatarUrl: null, isAdmin }]} partLabel={partLabel} act={act} />
                         ) : (
                         <EventAnswer
                           value={date.myAnswer}
@@ -341,8 +342,9 @@ export function TeamCalendar({
                         ) : null}
                       </div>
                     ) : null}
+                    {!date.cancelled && !rehearsal ? <JoinRequests teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} asking={date.asking} partLabel={partLabel} act={act} /> : null}
                     {!date.cancelled && !rehearsal ? (
-                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team ? [] : date.volunteerOptions} inTeam={!!date.team} answered={date.myAnswer.answer === "AVAILABLE"} onChanged={() => act(async () => {})} />
+                      <LineupLine teamId={teamId} eventId={date.eventId} date={date.date} parts={date.parts} lineup={date.lineup} partLabel={partLabel} missing={date.missing} volunteerOptions={date.team ? [] : date.volunteerOptions} inTeam={!!date.team} answered={date.myAnswer.answer === "AVAILABLE" && !date.myAnswer.waiting} onChanged={() => act(async () => {})} />
                     ) : null}
                   </div>
                   {!date.cancelled && date.setlistId && setHref ? (
@@ -616,6 +618,7 @@ function AnswersDialog({ teamId, date, title, partLabel, onClose }: { teamId: st
             <li key={member.userId} className="flex flex-col gap-1.5 py-2.5" data-member={member.userId}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-sm font-medium">{member.displayName}</span>
+                {member.waiting ? <span className="text-xs font-medium text-amber-600 dark:text-amber-500" data-testid="answers-waiting">{t("eventTeams.askedToJoin")}</span> : null}
                 {member.answeredBy ? <span className="text-xs text-muted-foreground italic">{t("teamCalendar.answeredBy", { name: member.answeredBy })}</span> : null}
               </div>
               {/* What they'd like to play (issue #520). */}
@@ -929,7 +932,7 @@ function EventDialog({
   const { t } = useTranslation();
   // Its team (issue #605): its leaders and people, the positions asked of it, its call time, whether it edits the sets.
   const [team, setTeam] = useState<TeamOnEvent>(
-    newTeamOnEvent(teamId, event ? { ...(event.leaders !== undefined && { leaders: event.leaders, leadSupervised: !!event.leadSupervised, peopleMin: event.peopleMin ?? null, peopleMax: event.peopleMax ?? null, required: !!event.required, takesGuests: !!event.takesGuests }), parts: event.parts, call: event.callMinutes ? String(event.callMinutes) : "", editsSet: event.editsSet ?? true } : null),
+    newTeamOnEvent(teamId, event ? { ...(event.leaders !== undefined && { leaders: event.leaders, leadSupervised: !!event.leadSupervised, joinSupervised: !!event.joinSupervised, peopleMin: event.peopleMin ?? null, peopleMax: event.peopleMax ?? null, required: !!event.required, takesGuests: !!event.takesGuests }), parts: event.parts, call: event.callMinutes ? String(event.callMinutes) : "", editsSet: event.editsSet ?? true } : null),
   );
   const planned = event?.planned ?? null;
   // A rehearsal tied to another event (issue #235, phase 7): which, and how many days before.

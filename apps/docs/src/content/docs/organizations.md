@@ -101,7 +101,7 @@ From a team's page, the organisation's admins do what its admins do: its name an
 
 **Join** and **Join as admin** put them in the team, to play or lead there. If you're in a team only because you created it, its page offers **Leave, keep managing**: you leave it and still run it. A team of the organisation needn't keep an admin of its own; a team on its own does.
 
-**Offers wait for an admin**, on a team's page, has its members' offers checked: when one of them takes an open place through it, they're on the line-up as **Waiting for an admin** until an admin of the event's team or of the organisation chooses **Confirm** in the line-up (or takes them off it). The admins are told, and so is the one who offered once it's confirmed.
+**Offers wait for an admin**, on a team's page, has its members' offers checked: when one of them takes an open place through it, they're on the line-up as **Waiting for confirmation** until an admin of the event's team or of the organisation chooses **Confirm** in the line-up (or takes them off it). The admins are told, and so is the one who offered once it's confirmed.
 
 ## Songbooks
 

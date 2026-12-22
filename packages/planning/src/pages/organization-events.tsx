@@ -547,7 +547,7 @@ function OrganizationEventDialog({
   const seriesField = useEventSeriesField({ organizationId: organization.id }, event && !event.repeat ? { eventId: event.id, date: event.date } : null);
   const [hostUserId, setHostUserId] = useState(event?.host?.id ?? "");
   // Each group (issue #605): its leaders and people, the positions asked of it, when it's to be there (issue #240: minutes before; blank, none), whether it edits the sets.
-  const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
+  const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, joinSupervised: !!need.joinSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
   // One set per date for all its teams (issue #578); each team edits it or views it.
   const [withSet, setWithSet] = useState(event?.withSet ?? true);
   const [typeName, setTypeName] = useState<string | null>(null);
