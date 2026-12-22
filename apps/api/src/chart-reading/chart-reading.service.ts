@@ -5,6 +5,7 @@ import type { Queue } from "bullmq";
 import { randomUUID } from "node:crypto";
 import { CHART_READING_QUEUE } from "../jobs/jobs.constants.js";
 import type { ChartReadingJob } from "./chart-reading.processor.js";
+import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
 import { isPdfBytes } from "./read-chart.js";
 
 /** A chart file read by the server is at most this big, as on the device (the song form's limit). */
@@ -20,16 +21,17 @@ export class ChartReadingService {
   constructor(@InjectQueue(CHART_READING_QUEUE) private readonly queue: Queue<ChartReadingJob>) {}
 
   /** A PDF or a picture put on the queue to be read; its id, to follow it. */
-  async start(userId: string, file: { buffer: Buffer; originalname: string; size: number }): Promise<{ id: string }> {
+  async start(userId: string, file: UploadedDiskFile): Promise<{ id: string }> {
     if (file.size > CHART_FILE_MAX_BYTES) throw new BadRequestException(["file must be at most 10 MB"]);
-    const head = file.buffer.subarray(0, 4);
-    if (!isPdfBytes(file.buffer) && !IMAGE_SIGNATURES.some((signature) => head.subarray(0, signature.length).equals(signature))) {
+    const bytes = await readUpload(file);
+    const head = bytes.subarray(0, 4);
+    if (!isPdfBytes(bytes) && !IMAGE_SIGNATURES.some((signature) => head.subarray(0, signature.length).equals(signature))) {
       throw new BadRequestException(["file must be a PDF or a picture (PNG, JPEG, WebP, GIF or BMP)"]);
     }
     const id = randomUUID();
     await this.queue.add(
       "read",
-      { userId, name: file.originalname.slice(0, 200), file: file.buffer.toString("base64") },
+      { userId, name: file.originalname.slice(0, 200), file: bytes.toString("base64") },
       { jobId: id, attempts: 1, removeOnComplete: { age: KEPT_SECONDS }, removeOnFail: { age: KEPT_SECONDS } },
     );
     return { id };

@@ -1,10 +1,10 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CreateScreenPartSchema, SCREEN_THEME_ASSET_KINDS, ScreenPartsQuerySchema, UpdateScreenPartSchema, type ScreenThemeAssetKind } from "@oneverse/core";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { zodDto } from "../common/zod-validation.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { SCREEN_THEME_ASSET_LIMITS } from "./screen-theme-assets.js";
@@ -41,7 +41,10 @@ export class ScreenPartsController {
 
   @RateLimit("heavy")
   @Post(":partId/assets")
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: SCREEN_THEME_ASSET_LIMITS.video } }))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: ({ query }) => (query.kind === "font" ? SCREEN_THEME_ASSET_LIMITS.font : SCREEN_THEME_ASSET_LIMITS.video),
+    allowed: { service: ScreenPartsService, check: (parts, { user, params }, bytes) => parts.assertCanAddAsset(user, String(params.partId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary: "Adds a file to a screen part",
@@ -50,7 +53,7 @@ export class ScreenPartsController {
   addAsset(
     @Param("partId") partId: string,
     @Query("kind") kind: string | undefined,
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFile() file: UploadedDiskFile | undefined,
     @SignedIn() user: AuthenticatedUser,
   ): ReturnType<ScreenPartsService["addAsset"]> {
     if (!file) throw new BadRequestException("A file is required");

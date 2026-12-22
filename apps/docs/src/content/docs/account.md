@@ -95,7 +95,7 @@ They're where every mode starts: the [Display](/display/) panel changes them for
 
 ### Storage
 
-Files you upload to your own songs (PDFs, audio, ChordPro files) count toward your storage limit; what you add to a team's songs counts toward the team's pool instead. The **Storage** card shows how much you use. Ask an admin if you need more: they give storage tiers as roles.
+Files you upload to your own songs (PDFs, audio, ChordPro files), decks, quizzes and screen templates count toward your storage limit; what you add to a team's counts toward the team's pool instead. Over your limit, you keep every file but can't add more until you're under it. The **Storage** card shows how much you use. Ask an admin if you need more: they give storage tiers as roles.
 
 ### Backups
 

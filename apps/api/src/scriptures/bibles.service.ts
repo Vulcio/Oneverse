@@ -5,6 +5,7 @@ import type { Bible as BibleRow, BibleStatus } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import { YouVersionService } from "./youversion.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { SCRIPTURES_QUEUE, type BibleImportJobData, type ImportedBibleBook } from "./bibles.types.js";
 
@@ -95,9 +96,9 @@ export class BiblesService {
   ) {}
 
   /** Keeps the file and leaves it to the Worker; the Bible shows as importing until it's read. */
-  async import(file: { buffer: Buffer; originalname: string; mimetype: string }): Promise<AdminBible> {
-    if (file.buffer.length === 0) throw new BadRequestException(["file must not be empty"]);
-    const { hash } = await this.storage.put(file.buffer, file.mimetype || "application/octet-stream");
+  async import(file: UploadedDiskFile): Promise<AdminBible> {
+    if (file.size === 0) throw new BadRequestException(["file must not be empty"]);
+    const { hash } = await this.storage.putUpload(file, file.mimetype || "application/octet-stream");
     const name = file.originalname.replace(/\.[^.]+$/, "").trim().slice(0, 200) || "Bible";
     const row = await this.prisma.client.bible.create({ data: { name, sourceStorageKey: hash } });
     await this.queue.add("import-bible", { bibleId: row.id }, { attempts: 1, removeOnComplete: 100, removeOnFail: 100 });

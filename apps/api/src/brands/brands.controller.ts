@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { BrandsQuerySchema, CreateBrandSchema, UpdateBrandSchema, UploadBrandAssetSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { zodDto } from "../common/zod-validation.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { BRAND_ASSET_LIMITS } from "./brand-assets.js";
@@ -58,14 +58,17 @@ export class BrandsController {
 
   @RateLimit("heavy")
   @Post(":brandId/assets")
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: BRAND_ASSET_LIMITS.video } }))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: ({ query }) => (query.kind === "font" ? BRAND_ASSET_LIMITS.font : BRAND_ASSET_LIMITS.video),
+    allowed: { service: BrandsService, check: (brands, { user, params }, bytes) => brands.assertCanAddAsset(user, String(params.brandId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiOperation({
     summary: "Adds a file to a brand",
     description:
       "`kind`: a logo slot (logo, logo-light, logo-dark, logomark - a PNG, WebP, JPEG or AVIF picture up to 15 MB, an SVG turned into a PNG first; their -animated versions - a WebM or MP4 video up to 150 MB, or an animated GIF, WebP or APNG), which replaces the one there; background (a picture or a video), or font (WOFF2, WOFF, TTF or OTF, up to 5 MB), with an optional `name`.",
   })
-  addAsset(@Param("brandId") brandId: string, @Query() query: UploadBrandAssetDto, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<BrandsService["addAsset"]> {
+  addAsset(@Param("brandId") brandId: string, @Query() query: UploadBrandAssetDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<BrandsService["addAsset"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.brands.addAsset(user, brandId, query.kind, query.name, file);
   }

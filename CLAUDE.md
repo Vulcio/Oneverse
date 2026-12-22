@@ -342,9 +342,13 @@ Storage objects are content-addressed and shared (attachments, avatars,
 song images, artist pictures, team and songbook pictures, Bible files
 waiting to be imported, screen themes' and brands' files with identical
 bytes are one object). Delete them only
-through `StorageService.deleteUnreferenced()`, which checks every one of
-them - a new kind of stored file needs adding there too, and to
-`StorageService.storedKeys()`, the list the backups copy (issue #119).
+through `StorageService.deleteUnreferenced()`. Every kind of stored file is in
+one list, `apps/api/src/storage/stored-files.ts` (issue #780): clean-up, the
+backups' `storedKeys()` and the storage limits all read it, and its test fails
+for a storage key in the schema that isn't there. An upload comes in through
+`UploadInterceptor` (`apps/api/src/uploads/`), a temporary file on disk, and is
+stored with `StorageService.putUpload()`; only a kind with a small limit is
+read into memory (`readUpload`).
 
 ## Versions and backups
 
@@ -354,7 +358,7 @@ was built for a release tag (`.github/workflows/release.yml`). The server's
 backups (issue #119, `apps/api/src/backups/`, Deploy.md's "Backups") are a Worker
 job: the database dumped and encrypted with `SETTINGS_ENCRYPTION_KEY`, the
 stored files copied once, restored with `dist/backups/restore.js`. A new table
-is in the dump on its own; a new kind of stored file needs `storedKeys()`.
+is in the dump on its own; a new kind of stored file goes in `STORED_FILES`.
 
 ## Requests
 

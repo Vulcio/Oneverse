@@ -1,5 +1,4 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
@@ -7,7 +6,8 @@ import { Public } from "../common/decorators/public.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { zodDto } from "../common/zod-validation.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { DECK_FILE_LIMITS } from "./deck-files.js";
@@ -93,10 +93,13 @@ export class DecksController {
 
   @RateLimit("heavy")
   @Post(":deckId/files")
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.video } }))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: ({ query }) => (query.kind === "picture" ? DECK_FILE_LIMITS.picture : query.kind === "sound" ? DECK_FILE_LIMITS.sound : DECK_FILE_LIMITS.video),
+    allowed: { service: DecksService, check: (decks, { user, params }, bytes) => decks.assertCanAddFile(user, String(params.deckId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiOperation({ summary: "Adds a picture, a video or a sound to a deck", description: "`kind` picture: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB; video: MP4 or WebM, up to 300 MB; sound: MP3, AAC, WAV, Ogg or FLAC, up to 100 MB. The document then refers to it by id." })
-  addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
+  addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.addFile(user, deckId, query.kind, file);
   }
@@ -116,10 +119,13 @@ export class DecksController {
 
   @RateLimit("heavy")
   @Post(":deckId/import")
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.pptx } }))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: DECK_FILE_LIMITS.pptx,
+    allowed: { service: DecksService, check: (decks, { user, params }, bytes) => decks.assertCanAddFile(user, String(params.deckId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiOperation({ summary: "Makes slides from a PDF, a PowerPoint or an HTML presentation", description: "A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx) up to 200 MB: its slides as editable ones, with the videos and sounds it holds. Added at the end by the Worker. An HTML presentation (.html, up to 20 MB, issue #768) at once, as one slide showing it as it is, its pages that slide's steps. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
-  importFile(@Param("deckId") deckId: string, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
+  importFile(@Param("deckId") deckId: string, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.importFile(user, deckId, file);
   }

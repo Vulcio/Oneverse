@@ -71,7 +71,7 @@ Si l'on peut connecter des applications d'IA (Claude, ChatGPT, Codex…) à son 
 
 ### Équipes
 
-Chaque équipe, avec ses rôles, ses membres, ses chants et son **espace de stockage** : ce qui est sur les chants d'une équipe y compte, quel que soit qui l'a envoyé, et non pour la personne qui l'a envoyé. **Rôles…** donne des rôles à l'équipe : chacun s'applique à tous ses membres, et un palier de stockage fixe l'espace de l'équipe.
+Chaque équipe, avec ses rôles, ses membres, ses chants et son **espace de stockage** : ce qui est sur les chants, les présentations, les quiz, les marques et les modèles d'écran d'une équipe y compte, quel que soit qui l'a envoyé, et non pour la personne qui l'a envoyé. **Rôles…** donne des rôles à l'équipe : chacun s'applique à tous ses membres, et un palier de stockage fixe l'espace de l'équipe.
 
 ### Organisations
 
@@ -127,7 +127,7 @@ Des nouvelles pour les gens - une nouvelle version, de nouvelles fonctionnalité
 
 ### Stockage
 
-Où sont gardés les fichiers envoyés (un stockage objet comme Cloudflare R2, ou le disque local pour le développement), l'espace utilisé, le plus gros fichier de chaque type (**Taille maximale des fichiers** : PDF, ChordPro, MusicXML, ABC, Texte, Image, Audio, Autre - 25 Mo, audio 50 Mo, sauf réglage ici, jusqu'à 500 Mo, car un envoi est gardé dans la mémoire du serveur jusqu'à son stockage ; **Rétablir** revient à la valeur par défaut ; les administrateurs globaux n'y sont pas tenus, seulement aux 500 Mo), et les limites de stockage par défaut : **Limite par défaut par utilisateur (Mo)** et **Limite par défaut de l'espace d'une équipe (Mo)**, pour qui n'a pas de palier de stockage (voir [Rôles](/fr/admin/#rôles)). Ce qui est sur les chants d'une équipe compte dans l'espace de l'équipe ; le reste de ce qu'on envoie, dans sa propre limite. Les administrateurs globaux n'ont pas de limite.
+Où sont gardés les fichiers envoyés (un stockage objet comme Cloudflare R2, ou le disque local pour le développement), l'espace utilisé, le plus gros fichier de chaque type (**Taille maximale des fichiers** : PDF, ChordPro, MusicXML, ABC, Texte, Image, Audio, Autre - 25 Mo, audio 50 Mo, sauf réglage ici, jusqu'à 500 Mo ; **Rétablir** revient à la valeur par défaut ; les administrateurs globaux n'y sont pas tenus, seulement aux 500 Mo), et les limites de stockage par défaut : **Limite par défaut par utilisateur (Mo)** et **Limite par défaut de l'espace d'une équipe (Mo)**, pour qui n'a pas de palier de stockage (voir [Rôles](/fr/admin/#rôles)). Ce qui est sur les chants, les présentations, les quiz, les marques et les modèles d'écran d'une équipe compte dans l'espace de l'équipe ; le reste de ce qu'on envoie, dans sa propre limite. Une personne ou une équipe au-dessus de sa limite garde tous ses fichiers, mais ne peut plus en ajouter tant qu'elle n'est pas repassée dessous : **Utilisateurs** et **Équipes** les montrent en rouge. Les administrateurs globaux n'ont pas de limite. Un envoi attend dans le dossier temporaire de l'API jusqu'à son stockage : laissez sur ce disque la place de quelques-uns des plus gros fichiers.
 
 ### Sauvegardes
 

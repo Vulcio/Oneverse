@@ -1,3 +1,4 @@
+import { cn } from "@oneverse/ui/lib/utils";
 import type { AdminTeamSummary } from "@oneverse/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -64,7 +65,7 @@ function AdminTeamsPage() {
         accessorKey: "usedBytes",
         header: t("admin.columnTeamStorage"),
         cell: ({ row }) => (
-          <span className="text-sm">
+          <span className={cn("text-sm", row.original.usedBytes > row.original.limitBytes && "font-medium text-destructive")}>
             {formatBytes(row.original.usedBytes)} / {formatBytes(row.original.limitBytes)}
           </span>
         ),

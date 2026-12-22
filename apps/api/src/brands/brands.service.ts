@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { sendFile } from "../files/send-file.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { brandAssetType, isValidBrandAssetSignature, presentBrandAssets } from "./brand-assets.js";
 import { cleanLottie, sanitizeSvg } from "./brand-files.js";
@@ -119,12 +120,17 @@ export class BrandsService {
     await this.storage.deleteUnreferenced(assets.map((asset) => asset.storageKey));
   }
 
+  /** Refused when they can't change the brand, or there's no room for `bytes` more: asked before a file is read. */
+  async assertCanAddAsset(user: AuthenticatedUser, brandId: string, bytes: number): Promise<void> {
+    await this.quota.assertCanStoreOn(user.id, await this.changeable(user, brandId), bytes);
+  }
+
   /**
    * A brand's file (issue #279): a logo put in its slot (the one there before
    * goes), a background, or a font. A team's brand's files count against the
    * team's storage pool, an organisation's against the uploader's own.
    */
-  async addAsset(user: AuthenticatedUser, brandId: string, kind: BrandAssetKind, name: string | undefined, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  async addAsset(user: AuthenticatedUser, brandId: string, kind: BrandAssetKind, name: string | undefined, file: UploadedDiskFile) {
     const brand = await this.changeable(user, brandId);
     const type = brandAssetType(kind, file.mimetype, file.originalname);
     if (!type) {
@@ -140,22 +146,21 @@ export class BrandsService {
     }
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
     // An SVG kept only once cleaned, a Lottie animation once checked (issue #295).
-    const bytes = type.check === "svg" ? sanitizeSvg(file.buffer) : type.check === "lottie" ? cleanLottie(file.buffer) : file.buffer;
-    if (!bytes) throw new BadRequestException(type.check === "svg" ? "This file isn't an SVG picture" : "This file isn't a Lottie animation");
+    const cleaned = type.check === "svg" ? sanitizeSvg(await readUpload(file)) : type.check === "lottie" ? cleanLottie(await readUpload(file)) : null;
+    if (type.check && !cleaned) throw new BadRequestException(type.check === "svg" ? "This file isn't an SVG picture" : "This file isn't a Lottie animation");
     const isLogo = (BRAND_LOGO_KINDS as readonly string[]).includes(kind);
     if (!isLogo) {
       const count = await this.prisma.client.brandAsset.count({ where: { brandId, kind } });
       const most = kind === "font" ? BRAND_LIMITS.fonts : BRAND_LIMITS.backgrounds;
       if (count >= most) throw new BadRequestException(kind === "font" ? `A brand holds ${most} fonts at most` : `A brand holds ${most} backgrounds at most`);
     }
-    if (brand.ownerTeamId) await this.quota.assertCanStoreForTeam(user.id, brand.ownerTeamId, bytes.length);
-    else await this.quota.assertCanStore(user.id, bytes.length);
-    const stored = await this.storage.put(bytes, type.mimeType);
+    await this.quota.assertCanStoreOn(user.id, brand, cleaned?.length ?? file.size);
+    const stored = cleaned ? await this.storage.put(cleaned, type.mimeType) : await this.storage.putUpload(file, type.mimeType);
     const replaced = isLogo ? await this.prisma.client.brandAsset.findMany({ where: { brandId, kind }, select: { id: true, storageKey: true } }) : [];
     const asset = await this.prisma.client.$transaction(async (tx) => {
       if (replaced.length) await tx.brandAsset.deleteMany({ where: { id: { in: replaced.map((one) => one.id) } } });
       return tx.brandAsset.create({
-        data: { brandId, kind, name: isLogo ? null : (name?.trim() || file.originalname.replace(/\.[^.]+$/, "")).slice(0, 80), storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes },
+        data: { brandId, kind, name: isLogo ? null : (name?.trim() || file.originalname.replace(/\.[^.]+$/, "")).slice(0, 80), storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
         select: ASSET_SELECT,
       });
     });

@@ -95,7 +95,7 @@ C'est le point de départ de chaque mode : le panneau [Affichage](/fr/display/) 
 
 ### Stockage
 
-Les fichiers que vous ajoutez à vos propres chants (PDF, audio, fichiers ChordPro) comptent dans votre limite de stockage ; ce que vous ajoutez aux chants d'une équipe compte plutôt dans l'espace de l'équipe. La carte **Stockage** montre ce que vous utilisez. Demandez à un administrateur s'il vous en faut plus : il donne des paliers de stockage sous forme de rôles.
+Les fichiers que vous ajoutez à vos propres chants (PDF, audio, fichiers ChordPro), présentations, quiz et modèles d'écran comptent dans votre limite de stockage ; ce que vous ajoutez à ceux d'une équipe compte plutôt dans l'espace de l'équipe. Au-dessus de votre limite, vous gardez tous vos fichiers, mais ne pouvez plus en ajouter tant que vous n'êtes pas repassé dessous. La carte **Stockage** montre ce que vous utilisez. Demandez à un administrateur s'il vous en faut plus : il donne des paliers de stockage sous forme de rôles.
 
 ### Sauvegardes
 

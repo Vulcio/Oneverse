@@ -5,6 +5,7 @@ import type { Queue } from "bullmq";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongbooksService } from "../songbooks/songbooks.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { BULK_UPLOAD_QUEUE, type BulkUploadJobData } from "./bulk-upload.types.js";
 import type { BulkUploadTypeValue } from "./dto/bulk-upload-commit.dto.js";
@@ -41,7 +42,7 @@ export class BulkUploadService {
     uploaderId: string,
     songbookId: string,
     type: BulkUploadTypeValue,
-    files: Express.Multer.File[],
+    files: UploadedDiskFile[],
   ): Promise<BulkUploadCommitResult> {
     const entryCodes = await this.entryCodesForNumberedSongbook(songbookId);
     const matches = matchFilenamesToEntryCodes(
@@ -52,7 +53,7 @@ export class BulkUploadService {
     const matchByFilename = new Map(matches.map((match) => [match.filename, match]));
 
     const skipped: string[] = [];
-    const accepted: { file: Express.Multer.File; entryCode: string }[] = [];
+    const accepted: { file: UploadedDiskFile; entryCode: string }[] = [];
     for (const file of files) {
       const match = matchByFilename.get(file.originalname);
       if (!match || match.status !== "MATCHED" || !match.entryCode) {
@@ -70,7 +71,7 @@ export class BulkUploadService {
 
     let queued = 0;
     for (const { file, entryCode } of accepted) {
-      const { hash, sizeBytes } = await this.storage.put(file.buffer, file.mimetype);
+      const { hash, sizeBytes } = await this.storage.putUpload(file, file.mimetype);
       // Its row is the Worker's to make: kept until then (BulkUploadProcessor releases it).
       await this.storage.hold(hash);
       await this.queue.add("process-file", {

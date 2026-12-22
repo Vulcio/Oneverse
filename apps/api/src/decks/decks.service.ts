@@ -13,6 +13,7 @@ import { isJobGoing } from "../jobs/job-going.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
@@ -215,15 +216,20 @@ export class DecksService {
     return this.get(user, deckId);
   }
 
+  /** Refused when they can't change the deck, or its files have no room for `bytes` more: asked before a file is read. */
+  async assertCanAddFile(user: AuthenticatedUser, deckId: string, bytes: number): Promise<void> {
+    await this.assertCanStore(user, await this.changeable(user, deckId), bytes);
+  }
+
   /** A picture, a video or a sound for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
-  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound", file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound", file: UploadedDiskFile) {
     const deck = await this.changeable(user, deckId);
     const type = deckFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "sound" ? "A sound is an MP3, AAC, WAV, Ogg or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
     await this.assertCanStore(user, deck, file.size);
-    const size = kind === "picture" ? await pictureSize(file.buffer) : null;
-    const stored = await this.storage.put(file.buffer, type.mimeType);
+    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
+    const stored = await this.storage.putUpload(file, type.mimeType);
     const created = await this.prisma.client.deckFile.create({
       data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
       select: DECK_FILE_SELECT,
@@ -315,17 +321,17 @@ export class DecksService {
    * it holds, added at the end of the deck by the Worker. One at a time per
    * deck; the deck says how far it got (`importing`).
    */
-  async importFile(user: AuthenticatedUser, deckId: string, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  async importFile(user: AuthenticatedUser, deckId: string, file: UploadedDiskFile) {
     const deck = await this.changeable(user, deckId);
     // A PDF, or a PowerPoint (issue #647); other presentations are saved as one of them first.
-    const kind = importKind(file);
+    const kind = importKind(await uploadHead(file, 4096), file.originalname);
     if (!kind) throw new BadRequestException("Slides are made from a PDF, a PowerPoint (.pptx) or an HTML presentation (.html): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
     if (kind === "html") return this.importHtml(user, deckId, file);
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
-    const stored = await this.storage.put(file.buffer, mimeType);
+    const stored = await this.storage.putUpload(file, mimeType);
     const name = file.originalname.slice(0, 200);
     const source = await this.prisma.client.deckFile.create({
       data: { deckId, kind: "source", storageKey: stored.hash, mimeType, filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
@@ -365,9 +371,9 @@ export class DecksService {
    * filling it: kept whole as the deck's file, shown as it is, its pages
    * that slide's steps. Read at once: there's nothing to draw.
    */
-  private async importHtml(user: AuthenticatedUser, deckId: string, file: { buffer: Buffer; originalname: string }) {
-    const outline = readHtmlDeck(file.buffer.toString("utf8"));
-    const stored = await this.storage.put(file.buffer, "text/html");
+  private async importHtml(user: AuthenticatedUser, deckId: string, file: UploadedDiskFile) {
+    const outline = readHtmlDeck((await readUpload(file)).toString("utf8"));
+    const stored = await this.storage.putUpload(file, "text/html");
     const name = file.originalname.slice(0, 200);
     const created = await this.prisma.client.deckFile.create({
       data: { deckId, kind: "html", storageKey: stored.hash, mimeType: "text/html", filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
@@ -452,8 +458,7 @@ export class DecksService {
   }
 
   private async assertCanStore(user: AuthenticatedUser, deck: Pick<DeckRow, "ownerTeamId">, bytes: number) {
-    if (deck.ownerTeamId) await this.quota.assertCanStoreForTeam(user.id, deck.ownerTeamId, bytes);
-    else await this.quota.assertCanStore(user.id, bytes);
+    await this.quota.assertCanStoreOn(user.id, deck, bytes);
   }
 
   /** A document refers only to the deck's own files, each where its kind goes: a font in its fonts, an HTML presentation (issue #768) in its own element, the others on slides. */

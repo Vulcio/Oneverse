@@ -9,7 +9,8 @@ import { ImageService, type ProcessedImage } from "../images/image.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
-import { StorageService } from "../storage/storage.service.js";
+import { type UploadedDiskFile, uploadHead } from "../common/uploads.js";
+import { type StorageLocation, StorageService } from "../storage/storage.service.js";
 import { RECORDINGS_QUEUE, WAVEFORMS_QUEUE } from "../jobs/jobs.constants.js";
 import { waveformsSoon } from "../waveforms/waveforms.processor.js";
 import { audioRights } from "../roles/audio-rights.js";
@@ -173,15 +174,14 @@ export class AttachmentsService {
     viewer: Viewer,
     songVersionId: string,
     type: AttachmentTypeValue,
-    filename: string,
-    mimeType: string,
-    body: Buffer,
+    file: UploadedDiskFile,
     stemPart: StemPart | null = null,
     visibility: AttachmentVisibilityValue = "PRIVATE",
     teamId: string | null = null,
     recording: RecordingChange = {},
     take: { process?: string; otherTake?: boolean; partName?: string } = {},
   ) {
+    const { originalname: filename, mimetype: mimeType } = file;
     if (stemPart && type !== "AUDIO") throw new BadRequestException("Only audio files can be stems");
     // Uploading audio files is a role's (issue #183); what's recorded in Songverse (a take it processes) isn't.
     if (type === "AUDIO" && !take.process && !viewer.isGlobalAdmin && !(await audioRights(this.prisma.client, this.storage, viewer.id, songVersionId)).canUploadAudio) {
@@ -198,14 +198,12 @@ export class AttachmentsService {
     const song = await this.songRights(viewer, songVersionId);
     const canEditSong = song.canEditSong;
     const audience = await this.audience(viewer, song, visibility, teamId, { multitrackSetlistId: details.multitrackSetlistId ?? null, recorded: !!take.process });
-    // In its organisation's own bucket (issue #206), its admins' limits there, not the server's pools.
-    const location = await this.storage.locationForSong(songVersionId);
-    if (location) await this.quota.assertCanStoreInOrganization(location, viewer.id, body.length, songVersionId);
-    else await this.quota.assertCanStore(viewer.id, body.length, songVersionId);
-    const { hash, sizeBytes } = await this.storage.put(body, mimeType, location);
+    const location = await this.assertCanStore(viewer, songVersionId, file.size);
+    const { hash, sizeBytes } = await this.storage.putUpload(file, mimeType, location);
     // Made Opus by the Worker above 320 kbps (issue #182): a WAV says its rate in its header, so it's known now;
     // a FLAC or AIFF always is, for music; anything else, the Worker finds out (null: maybe).
-    const shrinks = type !== "AUDIO" || take.process ? false : wavBitrate(body) !== null ? wavBitrate(body)! > MAX_UPLOAD_BITRATE : LOSSLESS_TYPES.has(mimeType) ? true : null;
+    const bitrate = wavBitrate(await uploadHead(file, 44));
+    const shrinks = type !== "AUDIO" || take.process ? false : bitrate !== null ? bitrate > MAX_UPLOAD_BITRATE : LOSSLESS_TYPES.has(mimeType) ? true : null;
     const row = await this.prisma.client.attachment.create({
       data: {
         songVersionId,
@@ -249,6 +247,20 @@ export class AttachmentsService {
     // Its waveform (issue #388), once it's the file it stays (a take or a big upload waits for the Worker's Opus).
     if (type === "AUDIO" && !row.processing) await waveformsSoon(this.waveformsQueue);
     return present(row, viewer, canEditSong);
+  }
+
+  /** Refused when they can't see the song, or its files have no room for `bytes` more: asked before a file is read. */
+  async assertCanAddFile(viewer: Viewer, songVersionId: string, bytes: number): Promise<void> {
+    await this.access.assertCanSeeSong(viewer, songVersionId);
+    await this.assertCanStore(viewer, songVersionId, bytes);
+  }
+
+  /** Where the song's files go, when there's room: in its organisation's own bucket (issue #206), its admins' limits there, not the server's pools. */
+  private async assertCanStore(viewer: Viewer, songVersionId: string, bytes: number): Promise<StorageLocation> {
+    const location = await this.storage.locationForSong(songVersionId);
+    if (location) await this.quota.assertCanStoreInOrganization(location, viewer.id, bytes, songVersionId);
+    else await this.quota.assertCanStore(viewer.id, bytes, songVersionId);
+    return location;
   }
 
   /**

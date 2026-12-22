@@ -1,10 +1,10 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CreateQuizSchema, QuizFileQuerySchema, StartQuizRunSchema, QuizzesQuerySchema, UpdateQuizSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { QUIZ_FILE_LIMITS } from "./quiz-files.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
@@ -73,10 +73,13 @@ export class QuizzesController {
 
   @RateLimit("heavy")
   @Post(":quizId/files")
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: QUIZ_FILE_LIMITS.video } }))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: ({ query }) => (query.kind === "picture" ? QUIZ_FILE_LIMITS.picture : query.kind === "audio" ? QUIZ_FILE_LIMITS.audio : QUIZ_FILE_LIMITS.video),
+    allowed: { service: QuizzesService, check: (quizzes, { user, params }, bytes) => quizzes.assertCanAddFile(user, String(params.quizId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiOperation({ summary: "Adds a picture, a sound or a video to a quiz", description: "`kind` picture: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB; audio: MP3, M4A, AAC, OGG, WAV, WebM or FLAC, up to 50 MB; video: MP4 or WebM, up to 300 MB. A question then shows it by id (`media`)." })
-  addFile(@Param("quizId") quizId: string, @Query() query: QuizFileQueryDto, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<QuizzesService["addFile"]> {
+  addFile(@Param("quizId") quizId: string, @Query() query: QuizFileQueryDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<QuizzesService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.quizzes.addFile(user, quizId, query.kind, file);
   }

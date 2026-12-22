@@ -5,8 +5,9 @@ import type { ChartReading } from "@oneverse/core";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
-import { SongFileInterceptor } from "../uploads/song-file.interceptor.js";
-import { ChartReadingService } from "./chart-reading.service.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
+import { CHART_FILE_MAX_BYTES, ChartReadingService } from "./chart-reading.service.js";
 
 /**
  * A PDF's or a picture's chart read by the server (issue #124), when the
@@ -22,9 +23,9 @@ export class ChartReadingController {
   @RateLimit("heavy")
   @Post()
   @UseGuards(SongverseGuard)
-  @UseInterceptors(SongFileInterceptor("file"))
+  @UseInterceptors(UploadInterceptor("file", { limit: CHART_FILE_MAX_BYTES }))
   @ApiConsumes("multipart/form-data")
-  start(@UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): Promise<{ id: string }> {
+  start(@UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): Promise<{ id: string }> {
     if (!file) throw new BadRequestException(["file must be sent"]);
     return this.chartReading.start(user.id, file);
   }

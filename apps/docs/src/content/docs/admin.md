@@ -45,7 +45,7 @@ To invite someone, enter their email under **Email to invite** and choose **Invi
 
 ### Teams
 
-Every team, with its roles, members, songs and **storage pool**: what's on a team's songs counts there, whoever uploaded it, not against the uploader. **Roles…** gives the team roles: each one applies to every member, and a storage tier sets the team's pool.
+Every team, with its roles, members, songs and **storage pool**: what's on a team's songs, decks, quizzes, brands and screen templates counts there, whoever uploaded it, not against the uploader. **Roles…** gives the team roles: each one applies to every member, and a storage tier sets the team's pool.
 
 ### Organisations
 
@@ -127,7 +127,7 @@ News for people - a new version, new features - sent as notifications: under the
 
 ### Storage
 
-Where uploaded files are kept (object storage such as Cloudflare R2, or local disk for development), how much is used, the largest song file of each type (**File size limits**: PDF, ChordPro, MusicXML, ABC, Text, Image, Audio, Other - 25 MB, audio 50 MB, unless set here, up to 500 MB, since an upload is held in the server's memory until it's stored; **Reset** goes back to the built-in one; global admins aren't held to them, only to the 500 MB), and the default storage limits: **Default limit per user (MB)** and **Default limit for a team's pool (MB)**, for whoever no storage tier (see [Roles](/admin/#roles)) gives a limit. What's on a team's songs counts toward the team's pool; the rest of what someone uploads, toward their own. Global admins have no limit.
+Where uploaded files are kept (object storage such as Cloudflare R2, or local disk for development), how much is used, the largest song file of each type (**File size limits**: PDF, ChordPro, MusicXML, ABC, Text, Image, Audio, Other - 25 MB, audio 50 MB, unless set here, up to 500 MB; **Reset** goes back to the built-in one; global admins aren't held to them, only to the 500 MB), and the default storage limits: **Default limit per user (MB)** and **Default limit for a team's pool (MB)**, for whoever no storage tier (see [Roles](/admin/#roles)) gives a limit. What's on a team's songs, decks, quizzes, brands and screen templates counts toward the team's pool; the rest of what someone uploads, toward their own. Someone, or a team, over their limit keeps every file but can't add more until they're under it: **Users** and **Teams** show them in red. Global admins have no limit. An upload waits in the API's temporary folder until it's stored, so leave that disk room for a few of the largest files.
 
 ### Backups
 

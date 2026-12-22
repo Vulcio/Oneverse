@@ -254,7 +254,7 @@ What's under the words:
   A screen that can't keep up draws the shader with less detail first, then smaller, and back again once it can: a TV stick still moves smoothly, a mini PC draws it all at full size. A screen without WebGL 2 (some older TV sticks) shows the shader's colours, slowly drifting, instead.
 - **How it answers effects** - how much its **Movement**, **Colour shift**, **Brightness** and **Elements** (blobs, waves, particles, beams) move when effects set them off; for a shader, its **Rotation** and **Scale** too.
 
-Fonts and pictures are added to a saved content or background preset, so save it first; they count toward your storage.
+Fonts and pictures are added to a saved content or background preset, so save it first; they count toward your storage, or the team's for a team's preset.
 
 ### Effects
 

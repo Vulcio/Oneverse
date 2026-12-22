@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, PayloadTooLargeException } from "@nestjs/common";
 import type { Prisma } from "@oneverse/db";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { usedBytesSql } from "./stored-files.js";
 import { capabilitiesOf, ownCapabilities, ownTeamStorageLimitMb, teamStorageLimitMb } from "../roles/capabilities.js";
 
 /** Used when no role and no Admin > Storage setting gives a limit. */
@@ -17,9 +18,10 @@ export interface StorageUsage {
 }
 
 /**
- * Storage limits (issue #160). What's attached to a team's song, and its
- * brands' files (issue #279), count against the team's pool, whoever
- * uploaded them; the rest against whoever uploaded it. Counted logically: two uploads of the same file each count,
+ * Storage limits (issue #160). A file on what's a team's - its songs, brands,
+ * decks, quizzes, screen templates - counts against the team's pool, whoever
+ * uploaded it; the rest against whoever uploaded it. Which kinds count is in
+ * STORED_FILES (issue #780). Counted logically: two uploads of the same file each count,
  * even though content-addressed storage keeps one copy. Avatars don't count.
  * The limits come from storage roles (the largest wins), else Admin >
  * Storage's defaults.
@@ -56,39 +58,20 @@ export class StorageQuotaService {
     await this.prisma.client.storageSettings.upsert({ where: { id: SINGLETON_ID }, create: { id: SINGLETON_ID, ...data }, update: data });
   }
 
-  /** What each user stores themselves: their uploads, except to teams' songs. */
+  /** What each person stores themselves: everything they added that isn't a team's. */
   async usedBytesByUser(): Promise<Map<string, number>> {
-    const rows = await this.prisma.client.attachment.groupBy({
-      by: ["uploadedByUserId"],
-      where: { uploadedByUserId: { not: null }, songVersion: { ownerTeamId: null } },
-      _sum: { sizeBytes: true, originalSizeBytes: true },
-    });
-    // Files they added to decks that aren't a team's (issue #646).
-    const decks = await this.prisma.client.deckFile.groupBy({ by: ["uploadedByUserId"], where: { uploadedByUserId: { not: null }, deck: { ownerTeamId: null } }, _sum: { sizeBytes: true } });
-    // A lossless original kept beside its Opus copy (issue #182) counts too.
-    const used = new Map(rows.map((row) => [row.uploadedByUserId as string, (row._sum.sizeBytes ?? 0) + (row._sum.originalSizeBytes ?? 0)]));
-    for (const row of decks) used.set(row.uploadedByUserId as string, (used.get(row.uploadedByUserId as string) ?? 0) + (row._sum.sizeBytes ?? 0));
-    return used;
+    return this.used("person");
   }
 
-  /** What each team's pool holds: everything on its songs, its brands' files (issue #279) and its decks' (#646). */
+  /** What each team's pool holds: every file on what's the team's, whoever added it. */
   async usedBytesByTeam(): Promise<Map<string, number>> {
-    const rows = await this.prisma.client.$queryRaw<{ teamId: string; bytes: bigint | null }[]>`
-      SELECT "teamId", SUM(bytes) AS bytes FROM (
-        SELECT sv."ownerTeamId" AS "teamId", COALESCE(a."sizeBytes", 0) + COALESCE(a."originalSizeBytes", 0) AS bytes
-        FROM "Attachment" a JOIN "SongVersion" sv ON sv.id = a."songVersionId"
-        WHERE sv."ownerTeamId" IS NOT NULL AND a."storedInOrganizationId" IS NULL
-        UNION ALL
-        SELECT b."ownerTeamId" AS "teamId", ba."sizeBytes" AS bytes
-        FROM "BrandAsset" ba JOIN "Brand" b ON b.id = ba."brandId"
-        WHERE b."ownerTeamId" IS NOT NULL
-        UNION ALL
-        SELECT d."ownerTeamId" AS "teamId", df."sizeBytes" AS bytes
-        FROM "DeckFile" df JOIN "Deck" d ON d.id = df."deckId"
-        WHERE d."ownerTeamId" IS NOT NULL
-      ) used
-      GROUP BY "teamId"`;
-    return new Map(rows.map((row) => [row.teamId, Number(row.bytes ?? 0)]));
+    return this.used("team");
+  }
+
+  /** From the one list of kinds of file (STORED_FILES), so a new kind counts everywhere at once. */
+  private async used(whose: "team" | "person", id?: string): Promise<Map<string, number>> {
+    const rows = await this.prisma.client.$queryRaw<{ owner: string; bytes: bigint | number | { toString(): string } | null }[]>(usedBytesSql(whose, id));
+    return new Map(rows.map((row) => [row.owner, Number(row.bytes ?? 0)]));
   }
 
   /** A user's own limit: their largest storage role's, else the default; none for global admins. */
@@ -105,31 +88,13 @@ export class StorageQuotaService {
   }
 
   async getUsage(userId: string): Promise<StorageUsage> {
-    const [user, aggregate, decks] = await Promise.all([
-      this.prisma.client.user.findUniqueOrThrow({ where: { id: userId }, select: { isGlobalAdmin: true } }),
-      this.prisma.client.attachment.aggregate({
-        where: { uploadedByUserId: userId, songVersion: { ownerTeamId: null } },
-        _sum: { sizeBytes: true, originalSizeBytes: true },
-      }),
-      // What they added to decks that aren't a team's (issue #646).
-      this.prisma.client.deckFile.aggregate({ where: { uploadedByUserId: userId, deck: { ownerTeamId: null } }, _sum: { sizeBytes: true } }),
-    ]);
-    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0) + (decks._sum.sizeBytes ?? 0), limitBytes: await this.userLimitBytes(userId, user.isGlobalAdmin) };
+    const [user, used] = await Promise.all([this.prisma.client.user.findUniqueOrThrow({ where: { id: userId }, select: { isGlobalAdmin: true } }), this.used("person", userId)]);
+    return { usedBytes: used.get(userId) ?? 0, limitBytes: await this.userLimitBytes(userId, user.isGlobalAdmin) };
   }
 
   async getTeamUsage(teamId: string): Promise<StorageUsage> {
-    const [aggregate, brands, decks] = await Promise.all([
-      this.prisma.client.attachment.aggregate({
-        // Not what's in its organisation's own bucket (issue #206): that's theirs to pay for.
-        where: { songVersion: { ownerTeamId: teamId }, storedInOrganizationId: null },
-        _sum: { sizeBytes: true, originalSizeBytes: true },
-      }),
-      // Its brands' logos, backgrounds and fonts (issue #279).
-      this.prisma.client.brandAsset.aggregate({ where: { brand: { ownerTeamId: teamId } }, _sum: { sizeBytes: true } }),
-      // Its decks' files (issue #646).
-      this.prisma.client.deckFile.aggregate({ where: { deck: { ownerTeamId: teamId } }, _sum: { sizeBytes: true } }),
-    ]);
-    return { usedBytes: (aggregate._sum.sizeBytes ?? 0) + (aggregate._sum.originalSizeBytes ?? 0) + (brands._sum.sizeBytes ?? 0) + (decks._sum.sizeBytes ?? 0), limitBytes: await this.teamLimitBytes(teamId) };
+    const [used, limitBytes] = await Promise.all([this.used("team", teamId), this.teamLimitBytes(teamId)]);
+    return { usedBytes: used.get(teamId) ?? 0, limitBytes };
   }
 
   /**
@@ -150,6 +115,11 @@ export class StorageQuotaService {
         limitBytes,
       });
     }
+  }
+
+  /** assertCanStore() for a file on what a team may own (a deck, a quiz, a brand, a screen part): its pool when a team does, else the uploader's own. */
+  async assertCanStoreOn(userId: string, { ownerTeamId }: { ownerTeamId: string | null }, incomingBytes: number): Promise<void> {
+    return ownerTeamId ? this.assertCanStoreForTeam(userId, ownerTeamId, incomingBytes) : this.assertCanStore(userId, incomingBytes);
   }
 
   /** Throws 413 if storing `incomingBytes` more in a team's pool would go over its limit - a team's song's file, a team's brand's (issue #279). */

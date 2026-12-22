@@ -9,6 +9,7 @@ import { toNodeHandler } from "better-auth/node";
 import { openApiDoc, ZodValidationPipe } from "./common/zod-validation.js";
 import compression from "compression";
 import type { Express, NextFunction, Request, Response } from "express";
+import { sweepUploads } from "./common/uploads.js";
 import { AppModule } from "./app.module.js";
 import { getAuth } from "./auth/better-auth.js";
 import { markClientAddress } from "./auth/auth-rate-limit.js";
@@ -149,6 +150,8 @@ async function bootstrap() {
   await registerOAuthClients();
 
   const port = process.env.PORT ? Number(process.env.PORT) : 3001;
+  // What a crash left of the uploads it was taking in (issue #780).
+  await sweepUploads().catch(() => undefined);
   await app.listen(port);
   console.log(`Oneverse API listening on :${port} (docs at /api/docs)`);
   // Background jobs are the Worker's (issue #92); the API runs them too only with JOBS_IN_API (by default, out of production).

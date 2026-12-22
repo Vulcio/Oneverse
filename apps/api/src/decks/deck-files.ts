@@ -14,11 +14,11 @@ export const DECK_PDF_PAGES = 200;
 export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 /** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), an HTML presentation (issue #768), or none. */
-export function importKind(file: { buffer: Buffer; originalname: string }): "pdf" | "pptx" | "html" | null {
-  const head = file.buffer.subarray(0, 5).toString("latin1");
+export function importKind(start: Buffer, filename: string): "pdf" | "pptx" | "html" | null {
+  const head = start.subarray(0, 5).toString("latin1");
   if (head === "%PDF-") return "pdf";
-  if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(file.originalname)) return "pptx";
-  if (/\.html?$/i.test(file.originalname) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(file.buffer.subarray(0, 4096).toString("utf8"))) return "html";
+  if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(filename)) return "pptx";
+  if (/\.html?$/i.test(filename) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(start.subarray(0, 4096).toString("utf8"))) return "html";
   return null;
 }
 

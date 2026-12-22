@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { BiblePassageQuerySchema, BibleUpdateSchema, YouVersionBiblesQuerySchema, YouVersionKeySchema, YouVersionPassageQuerySchema, YouVersionSearchQuerySchema } from "@oneverse/core";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { zodDto } from "../common/zod-validation.js";
 import { GlobalAdminGuard } from "../common/guards/global-admin.guard.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { BiblesService, MAX_BIBLE_FILE_BYTES } from "./bibles.service.js";
 import { YouVersionService } from "./youversion.service.js";
 
@@ -63,10 +63,10 @@ export class ScripturesController {
   /** A Bible file (Zefania, Beblia, OSIS or json-bible), imported by the Worker. */
   @Post("admin/scriptures/bibles")
   @UseGuards(GlobalAdminGuard)
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: MAX_BIBLE_FILE_BYTES } }))
+  @UseInterceptors(UploadInterceptor("file", { limit: MAX_BIBLE_FILE_BYTES }))
   @ApiConsumes("multipart/form-data")
   @ApiBody({ schema: { type: "object", properties: { file: { type: "string", format: "binary" } }, required: ["file"] } })
-  importBible(@UploadedFile() file: Express.Multer.File | undefined) {
+  importBible(@UploadedFile() file: UploadedDiskFile | undefined) {
     if (!file) throw new BadRequestException(["file must be a Bible file"]);
     return this.imported.import(file);
   }

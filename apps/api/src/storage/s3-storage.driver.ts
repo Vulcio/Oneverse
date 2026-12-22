@@ -14,6 +14,23 @@ import { NotFoundException } from "@nestjs/common";
 import { Readable } from "node:stream";
 import type { ByteRange, ObjectStorageDriver } from "./object-storage-driver.js";
 
+/** How often a part of a file is sent before giving up: the SDK can't send a stream again by itself. */
+const ATTEMPTS = 3;
+
+/** Sends what `make` reads from disk, from the start again each time the provider or the network fails. */
+async function sendAgain<T>(make: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await make();
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+      const refused = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
+      if (refused || attempt === ATTEMPTS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+    }
+  }
+}
+
 /** A big file is sent in parts of this size. */
 const PART_BYTES = 64 * 1024 * 1024;
 
@@ -48,6 +65,8 @@ export class S3StorageDriver implements ObjectStorageDriver {
     this.bucket = config.bucket;
     this.client = new S3Client({
       region: config.region ?? "auto",
+      // A streamed file is sent as it is, not in the SDK's chunks with a checksum after them, which not every S3-compatible provider takes.
+      requestChecksumCalculation: "WHEN_REQUIRED",
       ...(config.timeouts && { requestHandler: { connectionTimeout: config.timeouts.connectMs, requestTimeout: config.timeouts.idleMs }, maxAttempts: 2 }),
       endpoint: config.endpoint || `https://${config.accountId}.r2.cloudflarestorage.com`,
       credentials: {
@@ -70,7 +89,7 @@ export class S3StorageDriver implements ObjectStorageDriver {
    */
   async putFile(hash: string, path: string, sizeBytes: number, contentType: string): Promise<void> {
     if (sizeBytes <= PART_BYTES) {
-      await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: hash, Body: createReadStream(path), ContentLength: sizeBytes, ContentType: contentType }));
+      await sendAgain(() => this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: hash, Body: createReadStream(path), ContentLength: sizeBytes, ContentType: contentType })));
       return;
     }
     const { UploadId } = await this.client.send(new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: hash, ContentType: contentType }));
@@ -78,8 +97,8 @@ export class S3StorageDriver implements ObjectStorageDriver {
       const parts: { ETag: string | undefined; PartNumber: number }[] = [];
       for (let start = 0, number = 1; start < sizeBytes; start += PART_BYTES, number += 1) {
         const end = Math.min(start + PART_BYTES, sizeBytes) - 1;
-        const { ETag } = await this.client.send(
-          new UploadPartCommand({ Bucket: this.bucket, Key: hash, UploadId, PartNumber: number, Body: createReadStream(path, { start, end }), ContentLength: end - start + 1 }),
+        const { ETag } = await sendAgain(() =>
+          this.client.send(new UploadPartCommand({ Bucket: this.bucket, Key: hash, UploadId, PartNumber: number, Body: createReadStream(path, { start, end }), ContentLength: end - start + 1 })),
         );
         parts.push({ ETag, PartNumber: number });
       }
