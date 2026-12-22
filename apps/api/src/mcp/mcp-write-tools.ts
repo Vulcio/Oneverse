@@ -95,7 +95,7 @@ export class McpWriteTools {
       "Adds a song to the person's library (or a team's or organisation's, if they may), with its chart from ChordPro or plain text. Search first (search_songs): if the song is there, use it or update it rather than making a copy. Returns its id and address.",
       z.strictObject({
         title: z.string().trim().min(1).max(300),
-        artists: z.array(z.string().trim().min(1).max(200)).min(1).max(10).describe("Who performs it: at least one band or person"),
+        artists: z.array(z.string().trim().min(1).max(200)).max(10).optional().describe("Who performs it, bands or people. Left out when it isn't known: ask, never make one up or write \"Unknown\""),
         language: z.string().trim().min(2).max(3).describe("ISO 639-1 code of its words, like en or fr"),
         teamId: id("A team to own it, from whoami (the person must be a member); left out, it's the person's own").optional(),
         organizationId: id("An organisation to own it, from whoami (its admins only); not with teamId").optional(),
@@ -106,7 +106,7 @@ export class McpWriteTools {
         if (!(await songverseAccess(this.prisma.client, user)).has) throw new ForbiddenException("Turn on your Songverse, or join a team that uses it, to do this");
         const dto = CreateSongVersionSchema.parse({
           title: args.title,
-          artists: args.artists,
+          ...(args.artists && { artists: args.artists }),
           language: args.language,
           ...(args.teamId && { teamId: args.teamId }),
           ...(args.organizationId && { organizationId: args.organizationId }),
@@ -126,7 +126,7 @@ export class McpWriteTools {
         songId: id("The song's id, from search_songs or get_song"),
         revision: z.number().int().min(0).optional().describe("get_song's revision: refused if the song was saved since"),
         title: z.string().trim().min(1).max(300).optional(),
-        artists: z.array(z.string().trim().min(1).max(200)).min(1).max(10).optional().describe("Replaces its artists"),
+        artists: z.array(z.string().trim().min(1).max(200)).max(10).optional().describe("Replaces its artists; empty when they aren't known"),
         language: z.string().trim().min(2).max(3).optional(),
         ...songInput,
       }),

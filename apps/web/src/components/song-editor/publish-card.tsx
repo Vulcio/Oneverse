@@ -1,3 +1,4 @@
+import { songCredit } from "@oneverse/core";
 import type { CatalogueMatch, SongPublication, Submission } from "@oneverse/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -170,7 +171,7 @@ export function MatchList({ matches, action }: { matches: CatalogueMatch[]; acti
               {match.versionName ? ` (${match.versionName})` : ""}
             </Link>
             <p className="text-xs text-muted-foreground">
-              {[match.artists.join(", "), reasons[match.reason]].filter(Boolean).join(" · ")}
+              {[songCredit(match), reasons[match.reason]].filter(Boolean).join(" · ")}
             </p>
           </div>
           {action ? action(match) : null}

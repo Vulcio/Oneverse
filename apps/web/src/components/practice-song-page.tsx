@@ -33,7 +33,7 @@ import { useSongPlayback } from "#/components/song-playback";
 import { songPlaybackStore } from "#/lib/playback";
 import { apiClient } from "#/lib/api-client";
 import { fileLoader } from "#/lib/song-files";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import { shareLink, useCanShareLink } from "@oneverse/ui/lib/share";
 import { setMode } from "#/lib/mode";
 import { useChartNotes } from "#/components/notes";
@@ -150,7 +150,7 @@ export function PracticeSongPage({
   const playback = useSongPlayback({
     songVersionId: version.id,
     title: version.title,
-    artist: artistNames(version.artists),
+    artist: songCredit(version),
     imageUrl: version.imageUrl,
     returnTo,
     attachments,
@@ -228,7 +228,7 @@ export function PracticeSongPage({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className="min-w-0 truncate text-xl font-semibold sm:text-2xl">{version.title}</h1>
             <p className="truncate text-sm text-muted-foreground" data-testid="practice-artists">
-              {artistNames(version.artists)}
+              {songCredit(version)}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

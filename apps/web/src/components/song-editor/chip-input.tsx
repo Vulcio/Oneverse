@@ -25,7 +25,6 @@ export function ChipInput({
   allowCustom = true,
   placeholder,
   noMatches,
-  invalid,
   describedBy,
   avatar,
   removeLabel,
@@ -40,7 +39,6 @@ export function ChipInput({
   placeholder?: string;
   /** Shown when nothing matches and a custom value isn't allowed. */
   noMatches?: string;
-  invalid?: boolean;
   describedBy?: string;
   /** Show initials beside suggestions and chips (people). */
   avatar?: boolean;
@@ -105,7 +103,6 @@ export function ChipInput({
       <div
         className={cn(
           "flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50",
-          invalid && "border-destructive",
         )}
         onClick={() => inputRef.current?.focus()}
       >
@@ -134,7 +131,6 @@ export function ChipInput({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           value={text}
           placeholder={values.length === 0 ? placeholder : undefined}

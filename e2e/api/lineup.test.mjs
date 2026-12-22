@@ -2,8 +2,8 @@
 // the parts a date needs; each is told, then accepts or declines (declining
 // tells the admins; accepting says they're available). The admins see
 // clashes - away, said not available, playing elsewhere then - and what's
-// still short. Once a date has a line-up, the people on it (not declining)
-// are who signed up: the sidebar, the calendar link.
+// still short. The people on it (not declining) and those who joined
+// signed up: the sidebar, the calendar link.
 import { stamp, sql, check, user, call, finish } from "../lib/harness.mjs";
 
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -75,7 +75,8 @@ seen = await dateAs(singer);
 check("members see who's on what, not the clashes", seen.lineup.length === 3 && seen.lineup.every((place) => place.conflicts.length === 0 && !place.mine), JSON.stringify(seen.lineup));
 
 // --- signed up: the line-up
-check("once there's a line-up: Available alone no longer signs up", (await setOf(bassist))?.signedUp === false);
+check("once there's a line-up: who joined without a place is still signed up", (await setOf(bassist))?.signedUp === true);
+check("…If needed doesn't", (await setOf(singer))?.signedUp === false);
 check("…being asked does", (await setOf(drummer))?.signedUp === true);
 
 // --- answering
@@ -86,6 +87,8 @@ check("declined, with a note", r.status === 200 && r.body.status === "DECLINED" 
 const declined = (await notes(admin, "SCHEDULE_DECLINED"))[0];
 check("the admins are told who can't, and what", declined?.data.by === "lineup drummer" && declined.data.part === "DRUMS" && declined.url === `/events/${event.id}/${date}`, JSON.stringify(declined));
 check("declining: no longer signed up", (await setOf(drummer))?.signedUp === false);
+await call(drummer, "PUT", `${base}/answer`, { answer: "AVAILABLE" });
+check("…joining again since: signed up", (await setOf(drummer))?.signedUp === true);
 check("the admins see the note", (await dateAs(admin)).lineup.find((place) => place.id === drums.id).note === "Away that weekend");
 r = await call(drummer, "PUT", `${base}/lineup/${drums.id}/response`, { status: "ACCEPTED" });
 check("changed their mind: accepted", r.body.status === "ACCEPTED" && (await setOf(drummer))?.signedUp === true);
@@ -106,6 +109,12 @@ const feedOf = async (who) => {
   return (await fetch(url)).text();
 };
 check("the calendar link: those on the line-up", (await feedOf(drummer)).includes(`${event.id}-${date}`));
-check("…not those only available", !(await feedOf(bassist)).includes(`${event.id}-${date}`));
+check("…and those who joined without a place", (await feedOf(bassist)).includes(`${event.id}-${date}`));
+check("…not If needed", !(await feedOf(singer)).includes(`${event.id}-${date}`));
+// --- a guest through the set's share link
+const setId = (await setOf(admin)).id;
+const { token } = (await call(admin, "POST", `/setlists/${setId}/share-link`)).body.link;
+r = await call(outsider, "POST", `/set-invites/${token}/join`);
+check("a guest by the share link: the event's set is theirs to follow", (await setOf(outsider))?.isGuest === true && (await setOf(outsider)).signedUp === true, JSON.stringify([r.status, await setOf(outsider)]));
 
 finish();

@@ -49,6 +49,15 @@ await step("used: the ticked ones written, the rest left", async () => {
   if ((await page.getByTestId("songbook-song-info").getByLabel(`Album - Oceans ${stamp}`).inputValue()) !== "Album 1") throw new Error("the table wasn't reloaded");
 });
 
+await step("its artist can be cleared, when nobody knows it (issue #791)", async () => {
+  const card = page.getByTestId("songbook-song-info");
+  await card.getByLabel(`Artist - Oceans ${stamp}`).fill("");
+  await card.getByLabel(`Key - Oceans ${stamp}`).click();
+  await card.getByTestId("song-info-row-state").getByText("Saved").waitFor();
+  const saved = await api(me, "GET", `/song-versions/${song.id}`);
+  if (saved.artists.length) throw new Error(JSON.stringify(saved.artists));
+});
+
 await browser.close();
 fake.close();
 finish();

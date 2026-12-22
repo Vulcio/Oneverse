@@ -242,6 +242,8 @@ export interface SetlistSongRef {
   teamName: string | null;
   /** Its artists' names (issue #68); missing from copies kept offline before then. */
   artists?: string[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   /** From its chart (issue #199); missing from copies kept offline before then. */
   tempo?: number | null;
   timeSignature?: { numerator: number; denominator: number } | null;
@@ -267,7 +269,7 @@ export interface SetlistSummary {
   isGuest: boolean;
   /** Made for a date of its team's calendar (issue #235): shown as its name and date, "Morning service - 12 Oct". Left out by older offline copies. */
   fromEvent?: boolean;
-  /** For an event's set: the viewer signed up for its date (answered Available). */
+  /** For an event's set: the viewer signed up for its date (on its line-up, or joined it), or was let in by its share link. */
   signedUp?: boolean;
   /** Its date is over: an event's in the team's time zone, a set made by hand's on its own date (issue #642). None for an undated set. */
   past?: boolean;
@@ -3150,6 +3152,8 @@ export interface SongVersionSummary {
   createdAt: string;
   updatedAt: string;
   artists: ArtistSummary[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   tags: Tag[];
   /** Where it is in the viewer's numbered songbooks, abbreviations first ("JEM 58", "HY 12"), when asked for (issue #213). */
   songbookReferences?: string[];
@@ -3636,6 +3640,7 @@ export interface SongUsage {
 export interface BinnedSong {
   id: string;
   title: string;
+  /** Its artists, or who wrote it when it has none. */
   artist: string | null;
   team: { id: string; name: string } | null;
   deletedAt: string;
@@ -3711,6 +3716,8 @@ export interface SongMatch {
     teamName: string | null;
     key: string | null;
     artists: string[];
+    /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+    writtenBy?: string[];
     /** This version has the title (the others are its song's other versions). */
     matchesTitle: boolean;
   }[];
@@ -3759,6 +3766,8 @@ export interface CatalogueMatch {
   versionName: string | null;
   language: string;
   artists: string[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   reason: "titleAndArtist" | "title" | "ccli";
 }
 
@@ -3789,6 +3798,8 @@ export interface Submission {
     ownerTeamId: string | null;
     teamName: string | null;
     artists: string[];
+    /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+    writtenBy?: string[];
   };
 }
 

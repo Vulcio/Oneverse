@@ -1,4 +1,4 @@
-import { resolveTranslation, sectionName, type LocaleValue, type SongVersionDetail, type SongVersionSummary } from "@oneverse/core";
+import { songCredit, resolveTranslation, sectionName, type LocaleValue, type SongVersionDetail, type SongVersionSummary } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Headphones, Square } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -19,7 +19,7 @@ import { setFavorite, useIsFavorite } from "#/lib/favorites";
 import { wholeRecordingOf } from "#/lib/stem-files";
 
 /** A song as a shelf has it: enough for its cover and name while the rest is fetched. */
-export type PeekSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "imageUrl" | "private" | "isFavorite" | "tags" | "songbookReferences" | "versionName">>;
+export type PeekSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "writtenBy" | "imageUrl" | "private" | "isFavorite" | "tags" | "songbookReferences" | "versionName">>;
 
 /** A swipe this long (px), and more across than down, turns the page. */
 const SWIPE = 48;
@@ -198,7 +198,7 @@ export function SongPeek({ songs, index, onIndexChange, onClose, from, onFavorit
                         </Link>
                       </Fragment>
                     ))
-                  : t("library.peek.noArtist")}
+                  : ((song && songCredit(song)) ?? t("library.peek.noArtist"))}
                 {versionName ? ` · ${versionName}` : null}
               </DialogDescription>
               <div className="h-5 truncate text-sm font-medium tabular-nums" data-testid="song-peek-facts">

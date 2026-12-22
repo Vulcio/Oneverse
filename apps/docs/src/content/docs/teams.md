@@ -98,7 +98,7 @@ Those who joined without a position are under **Joined, no position yet**, for t
 
 **Can't make it?** Beside your place, **Ask for a replacement**, with a note if you like, then **Ask**. The members who play that part - not on it already, not away or unavailable that date - are told, and see **Take Drums from Alex** on the team's calendar and **My calendar** - those who answered **If needed** for that date first: the others are asked only if none of them takes it within a day (two hours when the date is less than two days away), or straight away when no one answered **If needed**. The first to take it gets the place, accepted (and **Sign up** that date); you and the team's admins are told. Until then the place stays yours, marked **Looking for a replacement**; **Cancel** takes the request back.
 
-**Who's signed up for a date**: once it has a line-up, the people on it - asked or accepted, not declining; until then, those who answered **Sign up**. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
+**Who's signed up for a date**: the people on its line-up - asked or accepted, not declining - and everyone who joined, whether or not they have a position on it. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
 
 ### Rehearsals
 
@@ -156,7 +156,7 @@ An organisation has one too, for all its events (see [Events](/organizations/#ev
 
 ### Which sets you see
 
-A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): answering **Sign up** puts it there, or being put on its line-up, and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Past** for 30 days, then under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself follow the same way once their date is over; one without a date stays in the sidebar. Sets kept for offline use follow the same rule.
+A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): joining the date puts it there, or being put on its line-up, or opening the set's [share link](/sets/#sharing-a-set-with-guests), and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Past** for 30 days, then under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself follow the same way once their date is over; one without a date stays in the sidebar. Sets kept for offline use follow the same rule.
 
 ### Reminders
 

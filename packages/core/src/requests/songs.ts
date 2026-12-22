@@ -7,7 +7,7 @@ import { BEAT_LEVELS, MAX_BEATS_PER_BAR, TEMPO_UNITS } from "../metronome/index.
 import { clearableInt, clearableText, nameList, optional, queryBoolean, queryInt, queryText, requiredText } from "./fields.js";
 
 const credits = (who: string) => nameList({ max: 20, each: 300 }).optional().describe(`Replaces the song's ${who}`);
-const artists = nameList({ min: 1, max: 20, each: 300, minMessage: "A song needs at least one artist" });
+const artists = nameList({ max: 20, each: 300 });
 
 /** An ISRC: dashes and spaces dropped, upper case; "" or null clears it. */
 const isrc = z
@@ -110,7 +110,7 @@ export const CreateSongVersionSchema = z.strictObject({
   teamId: optional(z.string()).describe("Team to own this version under (must be a member). Omit to own it personally."),
   organizationId: optional(z.string().max(40)).describe("Organisation to own it (issue #620): its admins, or the admins of a team that edits one of its songbooks. Not with teamId."),
   title: requiredText(300),
-  artists: artists.describe("Who performs it: at least one artist (band or person)"),
+  artists: optional(artists).describe("Who performs it (bands or people); left out or empty when it isn't known"),
   language: z.enum(ISO_639_1_CODES).describe("ISO 639-1 language code"),
 });
 export type CreateSongVersionRequest = z.input<typeof CreateSongVersionSchema>;
@@ -128,12 +128,13 @@ export type LinkRelatedSongRequest = z.input<typeof LinkRelatedSongSchema>;
 
 /**
  * PATCH /song-versions/:id - a field left out is left alone; null (or "")
- * clears it. Title, language and artists can't be cleared.
+ * clears it, and an empty list clears the artists. Title and language can't be
+ * cleared.
  */
 export const UpdateSongVersionSchema = z.strictObject({
   ...songFields,
   title: optional(requiredText(300)),
-  artists: optional(artists).describe("Replaces the song's artists; at least one"),
+  artists: optional(artists).describe("Replaces the song's artists; empty when they aren't known"),
   language: optional(z.enum(ISO_639_1_CODES)).describe("ISO 639-1 language code"),
   revision: optional(z.number().int().min(0)).describe(
     "The document revision the edit started from; a save is refused (409) if the song was saved since",

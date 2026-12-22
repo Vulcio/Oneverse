@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import { apiClient } from "#/lib/api-client";
 import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
 import { initials } from "@oneverse/ui/lib/initials";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import { OwnershipRequestsCard } from "./-dashboard/ownership-requests-card";
 import { Empty, EmptyContent, EmptyDescription, EmptyMedia } from "@oneverse/ui/components/empty";
 
@@ -140,8 +140,8 @@ function Dashboard() {
                           {version.title}
                           {version.versionName ? <span className="font-normal text-muted-foreground"> — {version.versionName}</span> : null}
                         </p>
-                        {artistNames(version.artists) ? (
-                          <p className="text-sm text-muted-foreground">{artistNames(version.artists)}</p>
+                        {songCredit(version) ? (
+                          <p className="text-sm text-muted-foreground">{songCredit(version)}</p>
                         ) : null}
                       </div>
                       <span className="text-xs whitespace-nowrap text-muted-foreground">

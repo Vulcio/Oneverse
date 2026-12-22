@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import type { FoundSong } from "#/lib/song-search";
 import { SongPicker } from "#/components/song-picker";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
@@ -31,7 +31,7 @@ export function AddSongs({ set, onAdded }: { set: SetlistDetail; onAdded: (set: 
       .listSongVersions({ addableTo: set.id, pageSize: 8, references: true })
       .then((page) =>
         !cancelled &&
-        setRecent(page.items.map((song) => ({ id: song.id, title: song.title, versionName: song.versionName, artists: artistNames(song.artists), references: song.songbookReferences ?? [] }))),
+        setRecent(page.items.map((song) => ({ id: song.id, title: song.title, versionName: song.versionName, artists: songCredit(song), references: song.songbookReferences ?? [] }))),
       )
       .catch((err: unknown) => !cancelled && setLoadError(err instanceof Error ? err.message : String(err)));
     return () => {

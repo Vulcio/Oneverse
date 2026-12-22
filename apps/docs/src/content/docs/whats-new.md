@@ -49,6 +49,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - What plays first loads first, and audio stays ready when you switch songs.
 - Looks for the chart in Live: Plain, Blocks, Rail, High contrast, chosen by each player.
 - Artists with several names are one artist: every name leads there.
+- A song nobody knows the artist of can be saved without one, and shows its composer instead.
 - A built-in list of themes, seasons, occasions and genres to tag songs with.
 
 ### Screens and the Bible

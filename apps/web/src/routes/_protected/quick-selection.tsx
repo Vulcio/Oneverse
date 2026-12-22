@@ -1,3 +1,4 @@
+import { songCredit } from "@oneverse/core";
 import type { QuickSelectionAdded, SetlistSummary } from "@oneverse/core";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ListPlus, Plus, X } from "lucide-react";
@@ -92,7 +93,7 @@ function QuickSelectionPage() {
                 <li key={song.id} className="flex items-center gap-3 py-2">
                   <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{song.versionName ? `${song.title} — ${song.versionName}` : song.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{[song.artists?.join(", "), song.key].filter(Boolean).join(" · ")}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{[songCredit(song), song.key].filter(Boolean).join(" · ")}</span>
                   </Link>
                   <Button
                     type="button"

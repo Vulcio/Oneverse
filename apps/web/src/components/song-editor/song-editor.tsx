@@ -1,5 +1,6 @@
 import { songBeatTempo, timeSignatureOf } from "#/lib/stem-files";
 import {
+  songCredit,
   ApiError,
   ISO_639_1_CODES,
   getLanguageDisplayName,
@@ -470,7 +471,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     setShowErrors(true);
     const problems = validate(current);
     if (Object.keys(problems).length > 0) {
-      if (Object.keys(problems).some((field) => field !== "title" && field !== "artists")) setDetailsOpen(true);
+      if (Object.keys(problems).some((field) => field !== "title")) setDetailsOpen(true);
       onTabChange("info");
       setMessage({ kind: "error", text: t("songEditor.fixErrors") });
       return;
@@ -731,7 +732,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
   const contributor = edit?.version.ownerScope === "GLOBAL" ? (edit.version.contributedByTeam?.name ?? edit.version.contributedBy?.displayName ?? null) : null;
   const subheading = edit
     ? [
-        edit.version.artists.map((a) => a.source).filter(Boolean).join(", "),
+        songCredit(edit.version),
         getLanguageDisplayName(edit.version.language, i18n.language),
         contributor ? t("songEditor.contributedBy", { name: contributor }) : null,
         // Shared with them by its owner (#77), or with one of their teams (#331).

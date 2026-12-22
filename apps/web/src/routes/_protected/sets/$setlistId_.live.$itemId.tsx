@@ -1,4 +1,4 @@
-import { ApiError, keptSetSong, onlineOrKept, setItemDeck, type SetlistSongView } from "@oneverse/core";
+import { songCredit, ApiError, keptSetSong, onlineOrKept, setItemDeck, type SetlistSongView } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -151,7 +151,7 @@ function SetLiveView({ views, readings }: { views: SetlistSongView[]; readings: 
       passage: view.passage ?? null,
       // A deck of slides (issue #646).
       deck: setItemDeck(view),
-      artist: song?.artists?.join(", ") || null,
+      artist: song ? songCredit(song) : null,
       setName: setlistTitle(set, t, i18n.language),
       setId: set.id,
       chartFor: (extraSteps) => (song ? renderPlayerChart(view, undefined, display.chordNotation, display.capoDisplayMode, extraSteps) : null),

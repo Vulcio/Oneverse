@@ -3193,13 +3193,13 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       signedUpPeople: {
-        about: "Who signed up for a date: once it has a line-up (someone scheduled, not declining), the people scheduled - asked or accepted; until then, those who answered Available.",
+        about: "Who signed up for a date: the people on its line-up - asked or accepted - and those who joined it (answered Available), with a place or not; not someone who declined the only places they were given.",
         params: ["answers", "lineup"],
         run: signedUpPeople,
         cases: [
           { name: "no line-up: those available", args: [[{ userId: "a", answer: "AVAILABLE" }, { userId: "b", answer: "IF_NEEDED" }], []] },
           {
-            name: "a line-up: those scheduled, whatever they answered",
+            name: "a line-up: those scheduled, whatever they answered; not the one who declined",
             args: [
               [{ userId: "a", answer: "AVAILABLE" }, { userId: "b", answer: "IF_NEEDED" }],
               [
@@ -3209,7 +3209,9 @@ export const CONFORMANCE: ConformanceArea[] = [
               ],
             ],
           },
-          { name: "everyone scheduled declined: back to those available", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "b", status: "DECLINED" }]] },
+          { name: "a leader on it, someone joined without a place: both", args: [[{ userId: "leader", answer: "AVAILABLE" }, { userId: "pianist", answer: "AVAILABLE" }], [{ userId: "leader", status: "ACCEPTED" }]] },
+          { name: "declined one place, on another: signed up", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "a", status: "DECLINED" }, { userId: "a", status: "PENDING" }]] },
+          { name: "everyone scheduled declined: those available", args: [[{ userId: "a", answer: "AVAILABLE" }], [{ userId: "b", status: "DECLINED" }]] },
         ],
       },
       withAsks: {
@@ -4043,7 +4045,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "no title", args: [{ language: "en", artists: ["X"] }] },
           { name: "fields it doesn't know", args: [{ title: "X", language: "en", artists: ["X"], colour: "red", mood: "happy" }] },
           { name: "a year too early", args: [{ title: "X", language: "en", artists: ["X"], year: 999 }] },
-          { name: "no artist", args: [{ title: "X", language: "en", artists: [] }] },
+          { name: "no known artist", args: [{ title: "X", language: "en" }] },
+          { name: "no artist named", args: [{ title: "X", language: "en", artists: ["  "] }] },
         ],
       },
       UpdateSongVersionSchema: {

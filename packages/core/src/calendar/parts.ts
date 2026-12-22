@@ -331,14 +331,15 @@ export const ASSIGNMENT_STATUSES = ["PENDING", "ACCEPTED", "DECLINED"] as const;
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 
 /**
- * Who signed up for a date: once it has a line-up (someone scheduled and
- * not declining), the people scheduled on it - asked or accepted; until
- * then, those who answered Available.
+ * Who signed up for a date: the people on its line-up - asked or accepted -
+ * and those who joined it (answered Available), whether or not they have a
+ * place on it; not someone who declined the only places they were given.
  */
 export function signedUpPeople(answers: { userId: string; answer: AvailabilityAnswer | null }[], lineup: { userId: string; status: AssignmentStatus }[]): string[] {
   const scheduled = lineup.filter((one) => one.status !== "DECLINED").map((one) => one.userId);
-  if (scheduled.length > 0) return [...new Set(scheduled)];
-  return [...new Set(answers.filter((one) => one.answer === "AVAILABLE").map((one) => one.userId))];
+  const declined = new Set(lineup.filter((one) => one.status === "DECLINED").map((one) => one.userId));
+  const joined = answers.filter((one) => one.answer === "AVAILABLE" && !declined.has(one.userId)).map((one) => one.userId);
+  return [...new Set([...scheduled, ...joined])];
 }
 
 /**

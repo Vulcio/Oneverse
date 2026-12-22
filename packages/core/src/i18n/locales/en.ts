@@ -7514,7 +7514,7 @@ const en = {
     referenceCopied: "Copied",
     loadingEditor: "Loading the editor…",
     createTitle: "Add a song",
-    createDescription: "Title and artist are all it needs; everything else can come later.",
+    createDescription: "A name is all it needs; everything else can come later.",
     save: "Save song",
     saving: "Saving…",
     saved: "Saved.",
@@ -7587,7 +7587,7 @@ const en = {
       history: "History",
     },
     basicInfo: "Basic information",
-    artistsHint: "Required. Pick someone already credited or type a new name; press Enter or ; to add several.",
+    artistsHint: "Pick someone already credited or type a new name; press Enter or ; to add several. Leave it empty if you don't know.",
     fields: {
       title: "Song name",
       artists: "Artist",
@@ -7646,7 +7646,6 @@ const en = {
     },
     errors: {
       titleRequired: "A song needs a name.",
-      artistRequired: "A song needs at least one artist.",
       yearInvalid: "Enter a year like 2006.",
       tempoInvalid: "Tempo is a number of beats per minute, 20 to 400.",
       durationInvalid: "Enter a duration like 3:45.",

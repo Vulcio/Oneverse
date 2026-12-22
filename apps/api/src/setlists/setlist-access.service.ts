@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@oneverse/db";
-import { setEditors, setRight, type SetDateTeam } from "@oneverse/core";
+import { SHOWN_CREDIT_ROLES, setEditors, setRight, type SetDateTeam } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -23,8 +23,8 @@ export const SONG_SELECT = {
   // Its image, for the lock screen while it plays (issue #173).
   imageStorageKey: true,
   ownerTeam: { select: { name: true } },
-  // Its artists, for the Live view's title (issue #68).
-  contributors: { where: { roles: { has: "PERFORMER" } }, select: { source: true }, orderBy: { displayOrder: "asc" } },
+  // Its artists (who wrote it, with none), for the Live view's title (issue #68).
+  contributors: { where: { roles: { hasSome: [...SHOWN_CREDIT_ROLES] } }, select: { source: true, roles: true }, orderBy: { displayOrder: "asc" } },
 } satisfies Prisma.SongVersionSelect;
 
 export type SongRow = Prisma.SongVersionGetPayload<{ select: typeof SONG_SELECT }>;

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -132,8 +132,10 @@ export class SetlistsService {
     // the date of one of their teams, when the set is several teams'.
     const dateOf = (set: (typeof rows)[number]) => set.eventDates.find((date) => memberTeams.has(date.event.teamId)) ?? set.eventDates[0];
     const eventDates = rows.flatMap((set) => set.eventDates);
-    // Scheduled on it once it has a line-up, else answered Available (signedUpFor).
+    // On its line-up, or joined it (signedUpFor).
     const people = await signedUpFor(this.prisma.client, eventDates.map((date) => ({ eventId: date.eventId, date: date.date.toISOString().slice(0, 10) })));
+    // Let in by a set's share link: theirs to follow too, unless they're its guest and declined their place.
+    const declined = new Set((await this.prisma.client.teamEventAssignment.findMany({ where: { userId: user.id, status: "DECLINED", OR: eventDates.map((date) => ({ eventId: date.eventId, date: date.date })) }, select: { eventId: true, date: true } })).map((row) => signupKey(row.eventId, row.date.toISOString().slice(0, 10))));
     const now = new Date();
     // Who edits it (issues #520, #578): its owner, its team's admins, and the people of the date's editing teams.
     const access = await this.sets.accessAll(user, rows);
@@ -154,7 +156,10 @@ export class SetlistsService {
         canEdit: access.get(set.id)?.canEdit ?? false,
         isGuest,
         ...(date && {
-          signedUp: set.eventDates.some((d) => !!people.get(signupKey(d.eventId, d.date.toISOString().slice(0, 10)))?.includes(user.id)),
+          signedUp: set.eventDates.some((d) => {
+            const key = signupKey(d.eventId, d.date.toISOString().slice(0, 10));
+            return !!people.get(key)?.includes(user.id) || (isGuest && !declined.has(key));
+          }),
         }),
         // Over (issue #642): an event's date in its team's time zone, a set made by hand on its own date (UTC);
         // archived PAST_SET_DAYS after it.
@@ -987,6 +992,7 @@ export class SetlistsService {
 
 export function toSongRef(song: SongRow): SongRef {
   const defaults = (song.documentJson as { defaults?: { key?: unknown; tempo?: unknown; timeSignature?: unknown; durationSeconds?: unknown } } | null)?.defaults;
+  const { artists, ...credit } = artistsAndWriters(song.contributors);
   const signature = defaults?.timeSignature as { numerator?: unknown; denominator?: unknown } | null | undefined;
   return {
     id: song.id,
@@ -996,7 +1002,8 @@ export function toSongRef(song: SongRow): SongRef {
     key: typeof defaults?.key === "string" && defaults.key.trim() ? defaults.key.trim() : null,
     ownerScope: song.ownerScope,
     teamName: song.ownerTeam?.name ?? null,
-    artists: song.contributors.flatMap((credit) => (credit.source?.trim() ? [credit.source.trim()] : [])),
+    artists: artists.flatMap((artist) => artist.source?.trim() || []),
+    ...credit,
     tempo: typeof defaults?.tempo === "number" ? defaults.tempo : null,
     timeSignature: typeof signature?.numerator === "number" && typeof signature.denominator === "number" ? { numerator: signature.numerator, denominator: signature.denominator } : null,
     durationSeconds: typeof defaults?.durationSeconds === "number" ? defaults.durationSeconds : null,

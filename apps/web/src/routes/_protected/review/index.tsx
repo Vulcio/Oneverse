@@ -1,4 +1,4 @@
-import { type Suggestion, SUGGESTIONS_PAGE } from "@oneverse/core";
+import { songCredit, type Suggestion, SUGGESTIONS_PAGE } from "@oneverse/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,7 +63,7 @@ function ReviewQueue() {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {[
-                          submission.song.artists.join(", "),
+                          songCredit(submission.song),
                           t("review.submittedBy", { name: submission.submitter.displayName }),
                           new Date(submission.createdAt).toLocaleDateString(i18n.language),
                         ]

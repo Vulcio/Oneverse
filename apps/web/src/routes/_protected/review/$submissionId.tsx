@@ -1,4 +1,4 @@
-import { renderChart, type SongVersionDetail } from "@oneverse/core";
+import { songCredit, renderChart, type SongVersionDetail } from "@oneverse/core";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
@@ -72,7 +72,7 @@ function ReviewSubmission() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {[
-              submission.song.artists.join(", "),
+              songCredit(submission.song),
               owner,
               t("review.submittedBy", { name: submission.submitter.displayName }),
               new Date(submission.createdAt).toLocaleDateString(i18n.language),

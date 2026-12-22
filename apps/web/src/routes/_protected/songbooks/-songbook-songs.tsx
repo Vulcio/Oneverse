@@ -11,7 +11,7 @@ import { AddToSetIconButton, AddToSetPopover } from "#/components/add-to-set";
 import { ColumnsMenu } from "#/components/columns-menu";
 import { FavoriteButton } from "#/components/favorite-button";
 import { SongCover } from "#/components/library-home";
-import { artistNames } from "#/lib/artists";
+import { songCredit } from "@oneverse/core";
 import { columnPrefsStore, tableColumns, type ColumnPrefs } from "#/lib/column-prefs";
 import { songDragProps } from "#/lib/song-drag";
 
@@ -151,7 +151,7 @@ export function SongbookSongs({
       },
       {
         id: "artist",
-        accessorFn: (row) => (row.song ? (artistNames(row.song.artists) ?? undefined) : undefined),
+        accessorFn: (row) => (row.song ? (songCredit(row.song) ?? undefined) : undefined),
         ...sortMissingLast,
         // On a phone: the number, the title, the key and the row's buttons.
         meta: { secondary: true },

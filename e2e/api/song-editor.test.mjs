@@ -69,7 +69,8 @@ r = await call(a, "PATCH", `/song-versions/${songId}`, { lyricists: [] , compose
 const byName3 = Object.fromEntries(r.body.contributors.map((c) => [c.source, c.roles.join(",")]));
 check("clearing composers and lyricists drops a person with no role left", !("John Newton" in byName3), JSON.stringify(byName3));
 r = await call(a, "PATCH", `/song-versions/${songId}`, { artists: [] });
-check("clearing artists refused", r.status === 400);
+check("artists can be cleared too (issue #791)", r.status === 200 && r.body.artists.length === 0, JSON.stringify(r.body.artists));
+await call(a, "PATCH", `/song-versions/${songId}`, { artists: ["Louie Giglio", "Chris Tomlin"] });
 r = await call(a, "PATCH", `/song-versions/${songId}`, { tagIds: [tag2] });
 check("tags replaced", r.body.tags.map((t) => t.id).join() === tag2);
 r = await call(a, "PATCH", `/song-versions/${songId}`, { content: "G   C\nAmazing grace", capo: 0, versionName: "" });

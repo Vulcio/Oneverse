@@ -98,7 +98,7 @@ Ceux qui ont rejoint sans poste sont sous **Inscrits, sans poste pour l'instant*
 
 **Un empêchement ?** À côté de votre place, **Chercher un remplaçant**, avec un mot si vous voulez, puis **Demander**. Les membres qui tiennent ce poste - pas déjà dessus, ni absents ou indisponibles ce jour-là - sont prévenus, et voient **Prendre Batterie à la place de Alex** dans le calendrier de l'équipe et **Mon calendrier** - d'abord ceux qui ont répondu **Si besoin** pour cette date : les autres ne sont sollicités que si aucun d'eux ne la prend dans la journée (deux heures quand la date est dans moins de deux jours), ou tout de suite quand personne n'a répondu **Si besoin**. Le premier qui la prend a la place, acceptée (et **Je m'inscris** ce jour-là) ; vous et les administrateurs de l'équipe êtes prévenus. D'ici là la place reste la vôtre, marquée **Cherche un remplaçant** ; **Annuler** retire la demande.
 
-**Qui est inscrit à une date** : une fois son équipe du jour faite, les personnes placées - sollicitées ou ayant accepté, pas celles qui ont décliné ; jusque-là, ceux qui ont répondu **Je m'inscris**. Ce sont eux qui voient son déroulé dans leur barre latérale, la trouvent dans leur lien de calendrier, et reçoivent rappels et notifications.
+**Qui est inscrit à une date** : les personnes de son équipe du jour - sollicitées ou ayant accepté, pas celles qui ont décliné - et toutes celles qui se sont inscrites, qu'elles y aient un poste ou non. Ce sont eux qui voient son déroulé dans leur barre latérale, la trouvent dans leur lien de calendrier, et reçoivent rappels et notifications.
 
 ### Répétitions
 
@@ -158,7 +158,7 @@ Une organisation en a un aussi, pour tous ses événements (voir [Événements](
 
 ### Les déroulés que vous voyez
 
-Le déroulé d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : répondre **Je m'inscris** l'y met, ou être placé dans son équipe du jour, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Déroulés** et dans le calendrier de l'équipe. Une fois la date passée, son déroulé quitte la barre latérale : ceux des dates auxquelles vous avez participé sont sur la page **Déroulés** sous **Passées** pendant 30 jours, puis sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les déroulés que vous créez vous-même suivent le même chemin une fois leur date passée ; un déroulé sans date reste dans la barre latérale. Les déroulés gardés hors ligne suivent la même règle.
+Le déroulé d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : s'y inscrire l'y met, ou être placé dans son équipe du jour, ou ouvrir le [lien de partage](/fr/sets/#partager-un-déroulé-avec-des-invités) du déroulé, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Déroulés** et dans le calendrier de l'équipe. Une fois la date passée, son déroulé quitte la barre latérale : ceux des dates auxquelles vous avez participé sont sur la page **Déroulés** sous **Passées** pendant 30 jours, puis sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les déroulés que vous créez vous-même suivent le même chemin une fois leur date passée ; un déroulé sans date reste dans la barre latérale. Les déroulés gardés hors ligne suivent la même règle.
 
 ### Rappels
 

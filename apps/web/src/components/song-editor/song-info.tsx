@@ -1,4 +1,5 @@
 import {
+  songCredit,
   formatDuration,
   getLanguageDisplayName,
   resolveTranslation,
@@ -41,7 +42,7 @@ import { PatternEditor } from "#/components/metronome";
 import { FieldError } from "@oneverse/ui/components/field";
 
 
-export type FieldErrors = Partial<Record<TextField | "artists", FormError>>;
+export type FieldErrors = Partial<Record<TextField, FormError>>;
 
 export function Field({
   id,
@@ -99,30 +100,25 @@ export function CreditInput({
   field,
   form,
   onChange,
-  error,
-  required,
   hint,
 }: {
   field: CreditField;
   form: SongForm;
   onChange: (values: string[]) => void;
-  error?: string | null;
-  required?: boolean;
   hint?: string;
 }) {
   const { t } = useTranslation();
   const suggest = useCreditSuggest();
   const id = `song-${field}`;
   return (
-    <Field id={id} label={t(`songEditor.fields.${field}`)} error={error} hint={hint} required={required}>
+    <Field id={id} label={t(`songEditor.fields.${field}`)} hint={hint}>
       <ChipInput
         id={id}
         values={form[field]}
         onChange={onChange}
         suggest={suggest}
         avatar
-        invalid={!!error}
-        describedBy={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        describedBy={hint ? `${id}-hint` : undefined}
         placeholder={t(`songEditor.placeholders.${field}`)}
         removeLabel={(name) => t("songEditor.removeName", { name })}
       />
@@ -142,7 +138,7 @@ export function BasicInfoCard({
   titleMatches?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const error = (field: TextField | "artists") => (errors[field] ? t(`songEditor.errors.${errors[field]}`) : null);
+  const error = (field: TextField) => (errors[field] ? t(`songEditor.errors.${errors[field]}`) : null);
   return (
     <Card>
       <CardHeader>
@@ -165,9 +161,7 @@ export function BasicInfoCard({
           field="artists"
           form={form}
           onChange={(values) => setField("artists", values)}
-          error={error("artists")}
           hint={t("songEditor.artistsHint")}
-          required
         />
       </CardContent>
     </Card>
@@ -501,7 +495,7 @@ export function LibraryMatchPanel({
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{versionLabel(first)}</p>
                 <p className="text-sm text-muted-foreground">
-                  {[first.artists.join(", "), first.key ? t("songEditor.summary.key", { key: first.key }) : null, scope(first)].filter(Boolean).join(" · ")}
+                  {[songCredit(first), first.key ? t("songEditor.summary.key", { key: first.key }) : null, scope(first)].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">

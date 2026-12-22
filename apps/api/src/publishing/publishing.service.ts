@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { foldForSearch } from "@oneverse/core";
+import { artistsAndWriters, SHOWN_CREDIT_ROLES, foldForSearch } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService, OPEN_SUBMISSION_STATES } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -17,6 +17,8 @@ export interface CatalogueMatch {
   versionName: string | null;
   language: string;
   artists: string[];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   /** Why it matched: same title and an artist in common, same title only, or the same CCLI number. */
   reason: "titleAndArtist" | "title" | "ccli";
 }
@@ -40,7 +42,7 @@ const SONG_SUMMARY = {
   ownerTeamId: true,
   ownerOrganizationId: true,
   ownerTeam: { select: { name: true } },
-  contributors: { where: { roles: { has: "PERFORMER" } }, select: { source: true }, orderBy: { displayOrder: "asc" } },
+  contributors: { where: { roles: { hasSome: [...SHOWN_CREDIT_ROLES] } }, select: { source: true, roles: true }, orderBy: { displayOrder: "asc" } },
 } satisfies Prisma.SongVersionSelect;
 
 const SUBMISSION_SELECT = {
@@ -65,10 +67,11 @@ type SubmissionRow = Prisma.SubmissionGetPayload<{ select: typeof SUBMISSION_SEL
 
 function toSubmission({ songVersion, similarityResults, ...rest }: SubmissionRow) {
   const { contributors, ownerTeam, ...song } = songVersion;
+  const { artists, ...credit } = artistsAndWriters(contributors);
   return {
     ...rest,
     matches: (similarityResults ?? []) as unknown as CatalogueMatch[],
-    song: { ...song, teamName: ownerTeam?.name ?? null, artists: contributors.map((c) => c.source ?? "") },
+    song: { ...song, teamName: ownerTeam?.name ?? null, artists: artists.map((c) => c.source ?? ""), ...credit },
   };
 }
 
@@ -361,7 +364,8 @@ export class PublishingService {
     });
     const artists = new Set(song.contributors.map((c) => fold(c.source ?? "")).filter(Boolean));
     return candidates.map((c) => {
-      const theirArtists = c.contributors.map((a) => a.source ?? "");
+      const { artists: theirs, ...credit } = artistsAndWriters(c.contributors);
+      const theirArtists = theirs.map((a) => a.source ?? "");
       const sameCcli = !!song.ccli && c.ccli === song.ccli;
       const sharedArtist = theirArtists.some((a) => artists.has(fold(a)));
       return {
@@ -370,6 +374,7 @@ export class PublishingService {
         versionName: c.versionName,
         language: c.language,
         artists: theirArtists,
+        ...credit,
         reason: sameCcli ? "ccli" : sharedArtist ? "titleAndArtist" : "title",
       } satisfies CatalogueMatch;
     });

@@ -8,9 +8,9 @@ type Client = PrismaService["client"];
 export const signupKey = (eventId: string, date: string) => `${eventId}|${date}`;
 
 /**
- * Who signed up for each of these event dates (issue #235): the people
- * scheduled on it once it has a line-up, else those who answered Available
- * (signedUpPeople in @oneverse/core). The one rule for the sidebar, the
+ * Who signed up for each of these event dates (issue #235): the people on
+ * its line-up and those who joined it, answering Available (signedUpPeople
+ * in @oneverse/core). Joining after declining a place counts: the last word. The one rule for the sidebar, the
  * calendar link, the reminders and the notifications.
  */
 export async function signedUpFor(prisma: Client, dates: { eventId: string; date: string }[]): Promise<Map<string, string[]>> {
@@ -19,14 +19,17 @@ export async function signedUpFor(prisma: Client, dates: { eventId: string; date
   if (unique.length === 0) return out;
   const where = { OR: unique.map((one) => ({ eventId: one.eventId, date: day(one.date) })) };
   const [answers, lineup] = await Promise.all([
-    prisma.teamEventAnswer.findMany({ where, select: { eventId: true, date: true, userId: true, answer: true } }),
+    prisma.teamEventAnswer.findMany({ where, select: { eventId: true, date: true, userId: true, answer: true, updatedAt: true } }),
     // Guests without an account (no userId) fill a part, but aren't anyone to tell.
-    prisma.teamEventAssignment.findMany({ where: { ...where, userId: { not: null } }, select: { eventId: true, date: true, userId: true, status: true } }),
+    prisma.teamEventAssignment.findMany({ where: { ...where, userId: { not: null } }, select: { eventId: true, date: true, userId: true, status: true, respondedAt: true } }),
   ]);
   for (const one of unique) {
     const key = signupKey(one.eventId, one.date);
     const matches = <T extends { eventId: string; date: Date }>(row: T) => row.eventId === one.eventId && dateText(row.date) === one.date;
-    out.set(key, signedUpPeople(answers.filter(matches), lineup.filter(matches).map((row) => ({ ...row, userId: row.userId! }))));
+    const answered = answers.filter(matches);
+    const joinedSince = (place: (typeof lineup)[number]) => answered.some((row) => row.userId === place.userId && row.answer === "AVAILABLE" && !!place.respondedAt && row.updatedAt > place.respondedAt);
+    const places = lineup.filter((row) => matches(row) && !(row.status === "DECLINED" && joinedSince(row)));
+    out.set(key, signedUpPeople(answered, places.map((row) => ({ ...row, userId: row.userId! }))));
   }
   return out;
 }

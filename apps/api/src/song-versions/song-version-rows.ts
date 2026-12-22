@@ -4,8 +4,8 @@
  * rows turned into what the API answers.
  */
 
-import { readSongDocument, type LyricsMatch, type MetadataSource, type SongDocumentV2 } from "@oneverse/core";
-import type { ContributorRole, Prisma } from "@oneverse/db";
+import { artistsAndWriters, SHOWN_CREDIT_ROLES, readSongDocument, type LyricsMatch, type MetadataSource, type SongDocumentV2 } from "@oneverse/core";
+import type { Prisma } from "@oneverse/db";
 import { songImageUrl } from "../artwork/song-image-url.js";
 
 export const LIST_SELECT = {
@@ -28,12 +28,12 @@ export const LIST_SELECT = {
   // Who put it in the catalogue (issue #73).
   contributedBy: { select: { id: true, displayName: true } },
   contributedByTeam: { select: { id: true, name: true } },
-  // Just the artist(s) — enough for the library list to show "Title —
-  // Artist" without pulling in the full contributor list (composer,
-  // lyricist, etc.), which only the detail page needs.
+  // The artist(s), and who wrote it for a song with none (issue #791) —
+  // enough for the library list to show "Title — Artist"; the full
+  // contributor list is the detail page's.
   contributors: {
-    where: { roles: { has: "PERFORMER" as ContributorRole } },
-    select: { id: true, userId: true, source: true },
+    where: { roles: { hasSome: [...SHOWN_CREDIT_ROLES] } },
+    select: { id: true, userId: true, source: true, roles: true },
     orderBy: { displayOrder: "asc" },
   },
   versionTags: {
@@ -96,6 +96,8 @@ export type ListItem = Omit<ListRow, "contributors" | "versionTags" | "imageStor
   /** The song's image, signed for the viewer (issue #85); null when it has none. */
   imageUrl: string | null;
   artists: ListRow["contributors"];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   tags: ListRow["versionTags"][number]["tag"][];
   /** Shared with the viewer by its owner (issue #77). */
   sharedBy: SharedBy | null;
@@ -126,7 +128,7 @@ export function toListItem({ contributors, versionTags, imageStorageKey, ...rest
   return {
     ...rest,
     imageUrl: songImageUrl(rest.id, imageStorageKey),
-    artists: contributors,
+    ...artistsAndWriters(contributors),
     tags: versionTags.map((vt) => vt.tag).filter(seesTag),
     sharedBy,
     ...(privateIds && { private: privateIds.has(rest.id) }),
@@ -152,6 +154,8 @@ export type DetailItem = Omit<DetailRow, "versionTags" | "documentJson" | "image
   /** Always v2 (issue #60). */
   documentJson: SongDocumentV2;
   artists: DetailRow["contributors"];
+  /** Who wrote it (its composers, else its lyricists), only when it has no artist (issue #791): see songCredit(). */
+  writtenBy?: string[];
   tags: DetailRow["versionTags"][number]["tag"][];
   /** Whether the current user may change its chart, details and credits (see SongVersionEditorGuard). */
   canEdit: boolean;
@@ -170,7 +174,7 @@ export function toDetailItem(version: DetailRow, { canEdit, canManage, sharedBy 
     ...rest,
     imageUrl: songImageUrl(rest.id, imageStorageKey),
     documentJson: readSongDocument(documentJson),
-    artists: version.contributors.filter((c) => c.roles.includes("PERFORMER")),
+    ...artistsAndWriters(version.contributors),
     tags: versionTags.map((vt) => vt.tag).filter(seesTag),
     canEdit,
     canManage,

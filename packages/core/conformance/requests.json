@@ -89,19 +89,39 @@
           }
         },
         {
-          "name": "no artist",
+          "name": "no known artist",
+          "args": [
+            {
+              "title": "X",
+              "language": "en"
+            }
+          ],
+          "expected": {
+            "ok": true,
+            "value": {
+              "title": "X",
+              "language": "en"
+            }
+          }
+        },
+        {
+          "name": "no artist named",
           "args": [
             {
               "title": "X",
               "language": "en",
-              "artists": []
+              "artists": [
+                "  "
+              ]
             }
           ],
           "expected": {
-            "ok": false,
-            "messages": [
-              "A song needs at least one artist"
-            ]
+            "ok": true,
+            "value": {
+              "title": "X",
+              "artists": [],
+              "language": "en"
+            }
           }
         }
       ]

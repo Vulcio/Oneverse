@@ -67,6 +67,7 @@ check("…and the team's admins", (await notes(admin, "SWAP_TAKEN")).length === 
 check("taking it says they're available", (await call(winner.who, "GET", `/teams/${team.id}/event-dates?from=${date}&to=${date}`)).body[0].myAnswer.answer === "AVAILABLE");
 const sets = async (who) => (await call(who, "GET", "/setlists")).body.find((set) => set.fromEvent && set.name === "Sunday");
 check("signed up: the one who took it, not the one replaced", (await sets(winner.who))?.signedUp === true && (await sets(alex))?.signedUp === false);
+check("…who had accepted: now can't make it", (await call(alex, "GET", `/teams/${team.id}/event-dates?from=${date}&to=${date}`)).body[0].myAnswer.answer === "UNAVAILABLE");
 
 // --- If needed first (issue #240)
 const later = plus(6);

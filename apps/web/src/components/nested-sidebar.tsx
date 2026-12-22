@@ -2,7 +2,7 @@ import { APP_LOOKS, AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
+import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
 import { keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
@@ -1127,7 +1127,7 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
                 key={song.id}
                 active={pathname === `/library/${song.id}` || pathname.startsWith(`/library/${song.id}/`)}
                 title={song.title}
-                detail={[byNumber ? song.songbookReferences?.[0] : null, song.artists.map((a) => a.source).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+                detail={[byNumber ? song.songbookReferences?.[0] : null, songCredit(song)].filter(Boolean).join(" · ")}
               >
                 {(className, content) => (
                   <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} search={from ? { from } : {}} className={className}>

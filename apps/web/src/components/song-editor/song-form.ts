@@ -187,17 +187,15 @@ export function effectiveFormat(form: Pick<SongForm, "content" | "contentFormat"
 
 export type FormError =
   | "titleRequired"
-  | "artistRequired"
   | "yearInvalid"
   | "tempoInvalid"
   | "durationInvalid"
   | "isrcInvalid";
 
 /** Problems by field, the same rules the API checks. */
-export function validate(form: SongForm): Partial<Record<TextField | "artists", FormError>> {
-  const errors: Partial<Record<TextField | "artists", FormError>> = {};
+export function validate(form: SongForm): Partial<Record<TextField, FormError>> {
+  const errors: Partial<Record<TextField, FormError>> = {};
   if (!form.title.trim()) errors.title = "titleRequired";
-  if (form.artists.length === 0) errors.artists = "artistRequired";
   const year = form.year.trim();
   if (year && (!/^\d{4}$/.test(year) || Number(year) < 1000 || Number(year) > 2999)) errors.year = "yearInvalid";
   const tempo = form.tempo.trim();
