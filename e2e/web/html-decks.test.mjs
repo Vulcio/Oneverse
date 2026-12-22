@@ -59,6 +59,22 @@ try {
     await desk.getByTestId("deck-player").waitFor({ state: "detached" });
   });
 
+  await step("one more imported into the open deck shows at once, and what's changed next is saved", async () => {
+    await desk.getByTestId("deck-import-file").setInputFiles({ name: "Second.html", mimeType: "text/html", buffer: Buffer.from(htmlDeck(API)) });
+    await desk.getByTestId("slide-list-item").nth(1).click();
+    await desk.getByTestId("deck-slide").first().waitFor();
+    await desk.getByTestId("slide-notes").fill("Said here");
+    let kept;
+    for (let i = 0; i < 40 && !kept; i++) {
+      await desk.waitForTimeout(250);
+      const { document } = await api(maker, "GET", `/decks/${deck.id}`);
+      kept = document.slides.length === 2 && document.slides[1].notes === "Said here" ? document : null;
+    }
+    if (!kept) throw new Error("the second presentation's notes weren't saved");
+    // Back to the one presentation the set presents.
+    await api(maker, "PATCH", `/decks/${deck.id}`, { document: { ...kept, slides: kept.slides.slice(0, 1) } });
+  });
+
   await step("a screen paired to the set", async () => {
     page = tv;
     await tv.goto(`${SCREEN}/`);

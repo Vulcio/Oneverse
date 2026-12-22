@@ -636,7 +636,10 @@ function DeckPage() {
     }
     setImporting(true);
     try {
-      setDeck(await apiClient.importIntoDeck(deckId, file, file.name));
+      const next = await apiClient.importIntoDeck(deckId, file, file.name);
+      // An HTML presentation is in at once (issue #768), a PDF or PowerPoint once it's read (below).
+      if (next.importing?.state === "done" && saver.current?.isSaved) opened(next);
+      else setDeck(next);
     } catch (err) {
       toast.error(message(err));
     } finally {
