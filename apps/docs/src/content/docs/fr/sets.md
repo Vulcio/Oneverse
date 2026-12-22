@@ -3,7 +3,7 @@ title: Déroulés
 description: Les chants d'un culte, d'une répétition ou d'un concert - tonalités, versions, partage avec des invités.
 ---
 
-Une **déroulé** rassemble les chants d'un culte, d'une répétition ou d'un concert. Vos déroulés s'affichent sous **Déroulés** dans la barre latérale.
+Un **déroulé** rassemble les chants d'un culte, d'une répétition ou d'un concert. Vos déroulés s'affichent sous **Déroulés** dans la barre latérale.
 
 ## Créer un déroulé
 
@@ -93,7 +93,7 @@ Un déroulé peut aussi contenir des passages de la Bible, lus dans une Bible qu
 
 ### Présentations
 
-Un déroulé peut aussi afficher une présentation - les annonces, les points d'une prédication, un accueil - faite dans [Oneverse Slides](/fr/slides/) quand le serveur l'a. **Présentations**, dans **Ajouter au déroulé**, liste les présentations que vous voyez ; choisissez-en une et elle va à la fin du déroulé. Quiconque peut ouvrir le déroulé voit la présentation qu'elle contient, même si elle ne lui est pas partagée. Ouverte depuis le déroulé ou en Live, elle montre ses diapositives telles que les écrans les affichent, chacune avec ses notes ; **Ouvrir dans Oneverse Slides** y mène pour la modifier. Sur les [écrans](/fr/screens/), chaque diapositive s'affiche telle qu'elle a été faite, en plein écran, avec les widgets du modèle par-dessus ; les masquées sont sautées. Une modification faite dans Oneverse Slides apparaît sur les écrans à la diapositive suivante.
+Un déroulé peut aussi afficher une présentation - les annonces, les points d'une prédication, un accueil - faite dans [Oneverse Slides](/fr/slides/) quand le serveur l'a. **Présentations**, dans **Ajouter au déroulé**, liste les présentations que vous voyez ; choisissez-en une et elle va à la fin du déroulé. Quiconque peut ouvrir le déroulé voit la présentation qu'il contient, même si elle ne lui est pas partagée. Ouverte depuis le déroulé ou en Live, elle montre ses diapositives telles que les écrans les affichent, chacune avec ses notes ; **Ouvrir dans Oneverse Slides** y mène pour la modifier. Sur les [écrans](/fr/screens/), chaque diapositive s'affiche telle qu'elle a été faite, en plein écran, avec les widgets du modèle par-dessus ; les masquées sont sautées. Une modification faite dans Oneverse Slides apparaît sur les écrans à la diapositive suivante.
 
 ### Quiz
 
@@ -164,7 +164,7 @@ Avec la session en direct du déroulé, tous ceux d'un déroulé jouent ensemble
 - Si un appareil perd sa connexion, son métronome garde le tempo seul, et se recale à son retour. Si le meneur perd la sienne, la session continue, et il reprend la main à son retour.
 - Qui mène peut aussi présenter le déroulé sur grand écran, ses paroles pour l'assemblée ou sa grille pour le groupe : voir [Écrans](/fr/screens/).
 - **Terminer pour tous** (deux fois : le second appui confirme) arrête le métronome de chacun.
-- Quelqu'un qui ne peut plus ouvrir le déroulé (retiré de son équipe, par exemple) cesse de la suivre dans la demi-minute, et quelqu'un qui ne peut plus la modifier cesse de la mener.
+- Quelqu'un qui ne peut plus ouvrir le déroulé (retiré de son équipe, par exemple) cesse de le suivre dans la demi-minute, et quelqu'un qui ne peut plus le modifier cesse de le mener.
 
 Après un rechargement, le navigateur ne laisse le métronome jouer qu'après une touche : **Touchez pour entendre le métronome** (sous **Synchro**, ou sur la page Métronome) le permet.
 
@@ -176,11 +176,11 @@ Si un appareil n'est pas en rythme avec les autres, ajoutez `?debug=sync` à l'a
 
 Pour ceux qui préparent un culte sans y jouer - un animateur, un pasteur - un déroulé s'ouvre aussi dans l'app Oneverse (là où l'on se connecte) : ses chants, textes, passages et présentations dans l'ordre, sans rien à travailler ni à jouer. [Oneverse Plan](/fr/plan/), l'accueil de l'app Oneverse et la page d'une date y ouvrent le déroulé d'une date, même sur un serveur sans Songverse.
 
-Si vous modifiez le déroulé, **Ajouter au déroulé** ouvre la même recherche que dans Songverse (voir [Les chants d'un déroulé](#les-chants-dun-déroulé)), pour les chants, le texte, les passages de la Bible, les présentations et les quiz. Ses chants sont ceux que vous pouvez lire et qui peuvent aller dans le déroulé : les vôtres, ceux de vos équipes, les recueils de votre organisation, les recueils partagés avec vous et le catalogue. Pas besoin d'être dans une équipe qui utilise Songverse pour cela. **Monter**, **Descendre** et **Retirer** changent l'ordre. Si vous ne faites que voir le déroulé d'une date, **Demander à modifier** le demande à ceux qui la modifient (voir [Organisations](/fr/organizations/)).
+Si vous modifiez le déroulé, **Ajouter au déroulé** ouvre la même recherche que dans Songverse (voir [Les chants d'un déroulé](#les-chants-dun-déroulé)), pour les chants, le texte, les passages de la Bible, les présentations et les quiz. Ses chants sont ceux que vous pouvez lire et qui peuvent aller dans le déroulé : les vôtres, ceux de vos équipes, les recueils de votre organisation, les recueils partagés avec vous et le catalogue. Pas besoin d'être dans une équipe qui utilise Songverse pour cela. **Monter**, **Descendre** et **Retirer** changent l'ordre. Si vous ne faites que voir le déroulé d'une date, **Demander à modifier** le demande à ceux qui le modifient (voir [Organisations](/fr/organizations/)).
 
 ### Demander un chant
 
-Un chant introuvable, vous le demandez : dans **Ajouter au déroulé**, tapez son titre, et **Demander un chant** prend son **Titre**, son **Artiste (si vous le connaissez)**, et un **Lien** et une **Note** s'ils aident (un enregistrement, « pour l'offrande »). **Envoyer la demande** met une ligne **Demandé** dans le déroulé, et les responsables musique du déroulé - ceux qui la modifient dans une équipe qui utilise Songverse - sont prévenus. Vous êtes prévenu quand ils répondent.
+Un chant introuvable, vous le demandez : dans **Ajouter au déroulé**, tapez son titre, et **Demander un chant** prend son **Titre**, son **Artiste (si vous le connaissez)**, et un **Lien** et une **Note** s'ils aident (un enregistrement, « pour l'offrande »). **Envoyer la demande** met une ligne **Demandé** dans le déroulé, et les responsables musique du déroulé - ceux qui le modifient dans une équipe qui utilise Songverse - sont prévenus. Vous êtes prévenu quand ils répondent.
 
 Dans Songverse, le déroulé montre la demande avec qui l'a faite, le lien et la note. Un responsable musique peut **Choisir le chant** (un chant qui peut aller dans le déroulé, trouvé par la même recherche ; **Ajouter un nouveau chant** d'abord s'il n'est pas encore dans la bibliothèque), qui prend la place de la demande, ou **Refuser**, avec une note pour qui l'a faite. La demande est aussi dans [Demandes](/fr/library/#demandes) de la bibliothèque, où d'autres peuvent la soutenir et tout membre trouver le chant ; une fois validé là, le chant prend sa place dans le déroulé.
 
@@ -204,7 +204,7 @@ Sous **Format**, **PDF** fait un seul PDF du déroulé, ses réglages repliés s
 
 ## Partager un déroulé avec des invités
 
-Sous **Partager**, **Créer un lien de partage** et envoyez-le à qui doit voir le déroulé - un musicien invité, par exemple. Toute personne connectée qui l'ouvre peut lire chaque chant du déroulé, même ceux qui ne sont pas dans sa bibliothèque, et garder ses propres notes. Elle ne peut pas la modifier.
+Sous **Partager**, **Créer un lien de partage** et envoyez-le à qui doit voir le déroulé - un musicien invité, par exemple. Toute personne connectée qui l'ouvre peut lire chaque chant du déroulé, même ceux qui ne sont pas dans sa bibliothèque, et garder ses propres notes. Elle ne peut pas le modifier.
 
 - **Réinitialiser le lien** arrête l'ancien lien ; les personnes déjà inscrites gardent l'accès.
 - **Désactiver le lien** empêche de nouvelles personnes de rejoindre.
@@ -214,4 +214,4 @@ Un invité peut **Quitter le déroulé** à tout moment.
 
 ## Passer un déroulé à une équipe, ou l'inverse
 
-Changez le **Propriétaire** dans **Détails**. Quand un déroulé personnelle passe à une équipe, vos chants personnels y restent : ils sont partagés en lecture seule avec l'équipe et indiqués comme les vôtres. Un administrateur de l'équipe peut **Demander ce chant**, et vous pouvez le **Céder à l'équipe** - le chant devient alors celui de l'équipe.
+Changez le **Propriétaire** dans **Détails**. Quand un déroulé personnel passe à une équipe, vos chants personnels y restent : ils sont partagés en lecture seule avec l'équipe et indiqués comme les vôtres. Un administrateur de l'équipe peut **Demander ce chant**, et vous pouvez le **Céder à l'équipe** - le chant devient alors celui de l'équipe.

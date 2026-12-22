@@ -12,7 +12,7 @@ Avant un concert, ouvrez Songverse une fois tant que vous avez une connexion : i
 Conservés automatiquement sur l'appareil, avec leurs chants :
 
 - **vos déroulés des deux semaines à venir** (les jours sont un [réglage](#stockage-hors-ligne)), ouvertes ou non ;
-- **toute autre déroulé que vous ouvrez** en ligne ;
+- **tout autre déroulé que vous ouvrez** en ligne ;
 - **vos propres chants**.
 
 Vous pouvez en garder davantage :

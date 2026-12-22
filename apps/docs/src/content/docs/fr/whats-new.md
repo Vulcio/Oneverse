@@ -9,7 +9,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Applications d'IA
 
-- Connectez Claude, ChatGPT, Codex ou une autre application d'IA à votre Oneverse : elle peut trouver vos chants et lire leurs grilles, parcourir vos déroulés, vos recueils et vos présentations, et lire votre calendrier, en votre nom et avec vos droits. Si vous l'y autorisez, elle ajoute aussi des chants et prépare vos déroulés, répond pour vos dates, planifie les événements des équipes que vous gérez et qui y joue, et crée des présentations à partir d'un plan, chaque modification d'un chant ou d'une présentation marquée du nom de l'application dans son historique ; elle ne supprime jamais rien. Autorisez-la une fois sur Oneverse, retirez-la quand vous voulez dans **Applications connectées** Des requêtes toutes prêtes la guident pour préparer un déroulé, répondre pour vos dates ou créer une présentation (voir [Applications d'IA](/fr/ai-apps/)).
+- Connectez Claude, ChatGPT, Codex ou une autre application d'IA à votre Oneverse : elle peut trouver vos chants et lire leurs grilles, parcourir vos déroulés, vos recueils et vos présentations, et lire votre calendrier, en votre nom et avec vos droits. Si vous l'y autorisez, elle ajoute aussi des chants et prépare vos déroulés, répond pour vos dates, planifie les événements des équipes que vous gérez et qui y joue, et crée des présentations à partir d'un plan, chaque modification d'un chant ou d'une présentation marquée du nom de l'application dans son historique ; elle ne supprime jamais rien. Autorisez-la une fois sur Oneverse, retirez-la quand vous voulez dans **Applications connectées**. Des requêtes toutes prêtes la guident pour préparer un déroulé, répondre pour vos dates ou créer une présentation (voir [Applications d'IA](/fr/ai-apps/)).
 
 ### Se repérer
 
@@ -51,7 +51,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Des apparences pour la grille en Live : Simple, Blocs, Rail, Contraste élevé, au choix de chaque musicien.
 - Les artistes qui ont plusieurs noms sont un seul artiste : chaque nom y mène.
 - Un chant dont personne ne connaît l'artiste s'enregistre sans artiste, et affiche son compositeur à la place. La recherche trouve les chants par compositeur et parolier, et vous pouvez demander un chant sans nommer son artiste.
-- Un déroulé intégrée de thèmes, saisons, occasions et genres pour classer les chants.
+- Une liste intégrée de thèmes, saisons, occasions et genres pour classer les chants.
 
 ### Écrans et Bible
 

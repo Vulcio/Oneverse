@@ -46,6 +46,8 @@ On a server without organisations, Songverse is everyone's. With organisations, 
 
 Signing in at Oneverse yourself (not from an app) lands you on its home, at the same address you sign in at. It shows what's for you, and each part opens the app where it's done:
 
+![Oneverse's home](../../assets/screenshots/en/home.jpg)
+
 - **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
 - **Your next dates**: the coming dates of your teams, answered right there - Sign up, If needed, Can't make it - as in [My calendar](/teams/#calendar); a date's title opens [its page](/teams/#a-dates-page). **Open the calendar** shows them all.
 - **Calendar**, at the top: your teams' dates a month at a time (see [The month](#the-month)).

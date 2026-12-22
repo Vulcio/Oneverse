@@ -25,6 +25,8 @@ A PowerPoint can be up to 200 MB, and a PDF 100 MB. A PowerPoint is a packed fil
 
 A deck opens with its slides down the side, the chosen one big in the middle, its notes under it, and what's on it on the right. Every change is saved a moment after you make it: **Saved** at the top says when it's done.
 
+![A deck in the editor](../../assets/screenshots/en/slides.jpg)
+
 ### Saving, and several people at once
 
 When a change can't be saved, for example with no network, the top says **Not saved**: the change is kept, and saving is tried again by itself. Leaving the page before then asks first.

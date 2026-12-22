@@ -52,6 +52,8 @@ The team's admins see, beside each date, how many members signed up, answered if
 
 Each date has its own page: its title on the team's calendar, on **My calendar** and in Oneverse's **Your next dates** opens it, and so do the notifications and reminders about that date and its entry in your calendar link. It's the same page in Songverse, Plan and Oneverse: when and where (with **Moved from** if the date moved), the event's note, **Your answer**, its **Line-up** - **You're on Drums** to accept or decline, the places you can take - its **Rehearsals**, and **Open set**. Those who change the set see **Who can play** too. The team's admins have **Edit the line-up** and a link to the team's calendar. A date of a repeating event says how it repeats (every week, the day and time, from when and until when); **Edit all events** (**Edit event** for a one-off) opens the event's editor on the calendar where it's changed - the team's, or the organisation's for one of its events, shown to its admins and its organiser. A date that isn't on your calendar - another team's, or cancelled for good - says so.
 
+![A date's page](../../assets/screenshots/en/date.jpg)
+
 ### Registration
 
 Some events need people to register: a concert with limited seats and a bus, a church weekend counting adults and children, a meal. On a date's page, the event's admins - for an organisation's event, its admins and its organiser - and anyone with the **Manage registrations** right (see [Roles](/admin/#roles)) have **Set up registration**. Registration is for every date of the event, and each date has its own places and its own list:

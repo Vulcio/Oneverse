@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { API, PLANIVERSE, WEB, api, signIn, sql, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, PLANIVERSE, SCREEN, SLIDES, WEB, api, signIn, sql, user } from "../lib/harness.mjs";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../apps/docs/src/assets/screenshots");
 const STEMS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/stems");
@@ -62,8 +62,8 @@ Early in the [Bm]morning our [E]song shall rise to [A]Thee;
 ];
 
 const LOCALES = {
-  en: { user: "Alex Martin", email: "alex.martin@example.com", bandmate: "Sam Taylor", guest: "Jordan Kim", friend: "Chris Lane", asking: "Taylor Reed", reviewer: "Robin Lee", why: "It's 'relieved', with one l.", team: "Morning Band", set: "Sunday service", arrangement: "Sunday band", songbook: "Hymns", note: "Softly, piano only", addedLine: "Sing it a|gain", service: "Morning service", rehearsal: "Rehearsal", hall: "Main hall", zone: "Europe/London", organization: "Grace Church", welcome: "Welcome team", greeter: "Greeter", coffee: "Coffee", brand: "Sunday mornings", brandColors: ["Primary", "Secondary", "Accent"] },
-  fr: { user: "Camille Durand", email: "camille.durand@example.com", bandmate: "Hugo Petit", guest: "Lucas Martin", friend: "Chloe Bernard", asking: "Emma Roux", reviewer: "Alice Moreau", why: "C'est « relieved », avec un seul l.", team: "Groupe du matin", set: "Culte du dimanche", arrangement: "Groupe du dimanche", songbook: "Cantiques", note: "Doucement, piano seul", addedLine: "Chante-le en|core", service: "Culte du matin", rehearsal: "Répétition", hall: "Grande salle", zone: "Europe/Paris", organization: "Église de la Grâce", welcome: "Équipe d'accueil", greeter: "Accueil", coffee: "Café", brand: "Dimanche matin", brandColors: ["Principale", "Secondaire", "Accent"] },
+  en: { deck: { name: "Sunday morning", title: "Welcome", subtitle: "We're glad you're here", news: "This week", items: ["Wednesday 19:30 - Prayer evening", "Saturday 9:00 - Garden morning", "Sunday 12:30 - Lunch together"], end: "Have a good week" }, user: "Alex Martin", email: "alex.martin@example.com", bandmate: "Sam Taylor", guest: "Jordan Kim", friend: "Chris Lane", asking: "Taylor Reed", reviewer: "Robin Lee", why: "It's 'relieved', with one l.", team: "Morning Band", set: "Sunday service", arrangement: "Sunday band", songbook: "Hymns", note: "Softly, piano only", addedLine: "Sing it a|gain", service: "Morning service", rehearsal: "Rehearsal", hall: "Main hall", zone: "Europe/London", organization: "Grace Church", welcome: "Welcome team", greeter: "Greeter", coffee: "Coffee", brand: "Sunday mornings", brandColors: ["Primary", "Secondary", "Accent"] },
+  fr: { deck: { name: "Dimanche matin", title: "Bienvenue", subtitle: "Heureux de vous accueillir", news: "Cette semaine", items: ["Mercredi 19h30 - Soirée de prière", "Samedi 9h - Matinée jardinage", "Dimanche 12h30 - Repas ensemble"], end: "Bonne semaine" }, user: "Camille Durand", email: "camille.durand@example.com", bandmate: "Hugo Petit", guest: "Lucas Martin", friend: "Chloe Bernard", asking: "Emma Roux", reviewer: "Alice Moreau", why: "C'est « relieved », avec un seul l.", team: "Groupe du matin", set: "Culte du dimanche", arrangement: "Groupe du dimanche", songbook: "Cantiques", note: "Doucement, piano seul", addedLine: "Chante-le en|core", service: "Culte du matin", rehearsal: "Répétition", hall: "Grande salle", zone: "Europe/Paris", organization: "Église de la Grâce", welcome: "Équipe d'accueil", greeter: "Accueil", coffee: "Café", brand: "Dimanche matin", brandColors: ["Principale", "Secondaire", "Accent"] },
 };
 
 const nextSunday = () => {
@@ -113,6 +113,9 @@ try {
     sql(`update "User" set locale='${locale}', email='${text.email}' where id='${me.id}'`);
     me.email = text.email;
     const team = await api(me, "POST", "/teams", { name: text.team });
+    // The Grid view and its bars are for admins until they're opened (Admin > Features): only their own pictures show them.
+    const gridView = (audience) => sql(`insert into "FeatureSetting" (key, audience, "updatedAt") values ('gridView', '${audience}', now()) on conflict (key) do update set audience='${audience}'`);
+    gridView("admins");
     const songs = [];
     for (const song of SONGS) {
       songs.push(await api(me, "POST", "/song-versions", { ...song, language: "en", contentFormat: "CHORDPRO", teamId: team.id }));
@@ -217,7 +220,7 @@ try {
     const shoot = async (name, url, ready, options = {}) => {
       try {
         if (url) {
-          await page.goto(`${WEB}${url}`);
+          await page.goto(url.startsWith("http") ? url : `${WEB}${url}`);
           await page.waitForLoadState("networkidle");
         }
         if (ready) await ready();
@@ -272,7 +275,13 @@ try {
       await api(me, "POST", `/notes/${setNote.id}/replies`, { content: fr ? "Je reprends au refrain" : "I'll come back in on the last line" });
       await api(me, "POST", "/notes", { songVersionId: grace.id, content: fr ? "Capo 3, commencer doucement" : "Capo 3, start soft", place: "ME" });
     }
-    await shoot("set-song", `/sets/${set.id}/songs/${items[0].id}`, () => page.locator("[data-note-id]").first().waitFor(), { fullPage: true });
+    // A window as tall as the page: a full-page picture resizes it, and the sidebar's songs load again.
+    await page.setViewportSize({ width: 1280, height: 1140 });
+    await shoot("set-song", `/sets/${set.id}/songs/${items[0].id}`, async () => {
+      await page.locator("[data-note-id]").first().waitFor();
+      await page.getByTestId("sidebar-panel-title").waitFor();
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
     // Notes in the margin (issue #264): numbered, a line to what each is on.
     {
       const margin = { notesPlacement: "margin", notesLook: "minimal", notesSize: "M", notesColor: "amber" };
@@ -339,13 +348,20 @@ try {
     // Screens (issue #186): a big screen showing its code, paired from /screens, then the set presented from Live.
     const tvContext = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: locale === "fr" ? "fr-FR" : "en-US" });
     const tv = await tvContext.newPage();
+    // The address people type is the server's, not this run's port.
+    const ownAddress = (target) =>
+      target.evaluate(() => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) node.data = node.data.replace(/localhost:\d+\/screens/g, "songverse.top/screens").replace(/localhost:\d+/g, "screen.oneverse.top");
+      });
     const shootTv = async (name) => {
       await tv.waitForTimeout(500);
       await tv.screenshot({ path: path.join(dir, `${name}.jpg`), type: "jpeg", quality: 85 });
       console.log(`  ${name}`);
     };
-    await tv.goto(`${WEB}/screen`);
+    await tv.goto(SCREEN);
     await tv.getByTestId("screen-pairing").waitFor();
+    await ownAddress(tv);
     await shootTv("screen-code");
     const screenCode = (await tv.getByTestId("screen-code").innerText()).replace("-", "");
     // A brand (issue #279): its logos, colours and fonts.
@@ -369,7 +385,8 @@ try {
         }
       });
     }
-    // Screen templates (issue #194): the built-in ones, each playing its sample song.
+    // Screen templates (issue #194): the built-in ones, each playing its sample song. Tall enough for all of them, clear of the page's header.
+    await page.setViewportSize({ width: 1280, height: 2200 });
     await shoot(
       "screen-themes",
       "/screens?tab=templates",
@@ -380,6 +397,7 @@ try {
       },
       { element: page.getByTestId("builtin-themes") },
     );
+    await page.setViewportSize({ width: 1280, height: 800 });
     // Widgets on a template's grid (issue #268): the Stage display layout in the editor.
     await page.getByTestId("builtin-theme-stage-display").getByTestId("customize-theme").click();
     await shoot(
@@ -409,12 +427,12 @@ try {
     await page.getByTestId("theme-editor").waitFor({ state: "detached" });
     // Backgrounds that follow the words (issue #296), among the built-in background themes: the four of them.
     {
+      await page.setViewportSize({ width: 1280, height: 1600 });
       await page.goto(`${WEB}/screens?tab=templates`);
       await page.getByTestId("templates-view-background").click();
       const cards = ["flow", "strings", "grid", "bokeh"].map((id) => page.getByTestId(`builtin-part-${id}`));
       await cards[3].scrollIntoViewIfNeeded();
-      await page.evaluate(() => window.scrollBy(0, 400));
-      await page.waitForTimeout(2500);
+      await page.waitForTimeout(1500);
       const boxes = await Promise.all(cards.map((card) => card.boundingBox()));
       const x = Math.min(...boxes.map((one) => one.x)) - 8;
       const y = Math.min(...boxes.map((one) => one.y)) - 8;
@@ -422,6 +440,7 @@ try {
       const bottom = Math.max(...boxes.map((one) => one.y + one.height)) + 8;
       await page.screenshot({ path: path.join(dir, "screen-backgrounds.jpg"), type: "jpeg", quality: 85, clip: { x, y, width: right - x, height: bottom - y } });
       console.log("  screen-backgrounds");
+      await page.setViewportSize({ width: 1280, height: 800 });
     }
     // A shader background (issue #297): the built-in Mesh gradient, customized, its controls.
     await shoot(
@@ -430,7 +449,7 @@ try {
       async () => {
         await page.getByTestId("templates-view-background").click();
         await page.getByTestId("builtin-part-mesh-gradient").getByTestId("customize-part").click();
-        await page.locator('[data-testid="theme-shader-input"][data-name="softness"]').waitFor();
+        await page.locator('[data-testid="theme-shader-input"][data-name="sv_softness"]').waitFor();
         await page.getByTestId("theme-shader-controls").scrollIntoViewIfNeeded();
         await page.waitForTimeout(1500);
       },
@@ -452,16 +471,18 @@ try {
     );
     await page.keyboard.press("Escape");
     await page.getByTestId("part-editor").waitFor({ state: "detached" });
-    await shoot("screens-pair", `/screens?code=${screenCode}&setlistId=${set.id}`, () => page.getByTestId("screen-pair-form").waitFor());
-    await page.getByTestId("screen-pair-form").getByRole("button").first().click();
+    await shoot("screens-pair", `/screens?code=${screenCode}&setlistId=${set.id}`, async () => {
+      await page.getByTestId("screen-pair-form").waitFor();
+      await ownAddress(page);
+    });
+    await page.getByTestId("screen-pair-form").getByRole("button", { name: /^(Pair screen|Associer l'écran)$/ }).click();
     await page.getByTestId("screen-paired").waitFor();
     await tv.locator('[data-testid="screen-display"][data-state="showing"]').waitFor({ timeout: 15000 });
     await page.goto(`${WEB}/sets/${set.id}/live/${items[0].id}`);
+    // The session was left above: leading joins it again. A press before the page is ready is lost.
+    await page.waitForLoadState("networkidle");
     await syncControl.first().click();
-    await syncItem(/^(Join the live session|Rejoindre la session en direct)$/).click();
-    await page.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
-    await syncControl.first().click();
-    await syncItem(/^(Lead the set|Mener la liste)$/).click();
+    await syncItem(/^(Lead the set|Mener le déroulé)$/).click();
     await page.locator('[data-testid="sync-control"][data-state-sync="leading"]').first().waitFor();
     await syncControl.first().click();
     await page.getByTestId("sync-present").click();
@@ -492,7 +513,8 @@ try {
         null,
         async () => {
           await page.getByTestId("operator-drawer-open").click();
-          await page.getByTestId("operator-layer-overlays-clear").click();
+          await page.getByTestId("operator-clear-menu").click();
+          await page.getByTestId("operator-clear-overlays").click();
           await page.locator('[data-testid="operator-layer-overlays"][data-state="cleared"]').waitFor({ timeout: 5000 });
           await page.waitForTimeout(400);
         },
@@ -503,27 +525,27 @@ try {
       page = live;
     }
     await syncControl.first().click();
-    await syncItem(/^(End the session|Terminer la session)$/).click();
-    await syncControl.first().click();
-    await syncItem(/^(Leave the live session|Quitter la session en direct)$/).click();
+    await page.getByTestId("sync-end").click();
+    await page.getByTestId("sync-end").click();
     for (const screen of await api(me, "GET", "/screens")) await api(me, "DELETE", `/screens/${screen.id}`);
     await tvContext.close();
     // Practice: the song's stems, docked at the bottom - minimised, then expanded - one muted.
     await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
     // Practice: a library song is its chart (issue #67).
     await shoot("practice-song", `/library/${grace.id}`, () => page.getByTestId("practice-song").locator("[data-chord]").first().waitFor());
+    gridView("everyone");
     // The bars row (issue #238): the song's chords in bars and beats at the top, the click playing.
     {
       await page.goto(`${WEB}/library/${grace.id}`);
       const row = page.getByTestId("bars-row");
       await row.waitFor();
-      await row.getByTestId("bars-metronome").click();
+      await page.getByTestId("practice-metronome").click();
       await page.locator('[data-testid="bars-row"][data-source="click"]').waitFor();
       await page.waitForTimeout(4200);
       const box = await row.boundingBox();
       await page.screenshot({ path: path.join(dir, "bars.jpg"), type: "jpeg", quality: 85, clip: { x: box.x, y: box.y, width: box.width, height: box.height + 220 } });
       console.log("  bars");
-      await row.getByTestId("bars-metronome").click();
+      await page.getByTestId("practice-metronome").click();
     }
     // The chord grid (issue #238): the song read as its bars, the click playing; then back to the chart, which is kept for the song.
     {
@@ -571,6 +593,7 @@ try {
       await page.getByTestId("chart-view-chart").click();
       await page.getByTestId("song-chart").waitFor();
     }
+    gridView("admins");
     // Chord diagrams (issue #207): the strip of the song's chords, and one chord's card.
     await api(me, "PATCH", "/users/me", { chordDiagrams: "GUITAR" });
     await shoot("chord-diagrams", `/library/${grace.id}`, async () => {
@@ -612,7 +635,7 @@ try {
       await page.locator('[data-testid="tracks-view"][data-state="ready"]').waitFor();
       await dock.getByTestId("stem-play").click();
       await page.locator('[data-testid="stem-player"][data-state="playing"]').waitFor();
-      await page.waitForTimeout(2500);
+      await page.waitForTimeout(1500);
       await dock.getByTestId("stem-play").click();
       await page.locator('[data-testid="stem-player"][data-state="ready"]').waitFor();
       await page.getByTestId("tracks-view").scrollIntoViewIfNeeded();
@@ -657,6 +680,9 @@ try {
     const service = nextSunday();
     await api(me, "POST", `/teams/${team.id}/events`, { title: text.service, date: service, startTime: "10:00", durationMinutes: 120, timeZone: text.zone, place: text.hall, repeat: { everyWeeks: 1 } });
     await api(me, "POST", `/teams/${team.id}/events`, { title: text.rehearsal, date: new Date(Date.parse(`${service}T00:00:00Z`) - 3 * 86400000).toISOString().slice(0, 10), startTime: "19:30", timeZone: text.zone, repeat: { everyWeeks: 2 } });
+    // A date's page (issue #571), in the Oneverse app: two of the team on it.
+    const sunday = (await api(me, "GET", `/teams/${team.id}/event-dates?from=${service}&to=${service}`))[0];
+    for (const person of [me, bandmate]) await api(person, "PUT", `/teams/${team.id}/events/${sunday.eventId}/dates/${service}/answer`, { answer: "AVAILABLE" });
     await shoot("team", `/teams/${team.id}`, () => page.getByTestId("team-calendar").locator("[data-event-date]").first().waitFor());
     // People (issue #77): a guest musician connected, the song shared with them, someone asking.
     // Plain addresses rather than the harness's, since they show on the page.
@@ -687,8 +713,11 @@ try {
     const greeter = await api(me, "POST", `/teams/${welcome.id}/positions`, { name: text.greeter });
     await api(me, "POST", `/teams/${welcome.id}/positions`, { name: text.coffee });
     await api(guest, "PUT", `/teams/${welcome.id}/members/${guest.id}/positions`, { positionIds: [greeter.id] });
-    await shoot("organization", `/organizations/${organization.id}`, () => page.getByTestId("organization-teams").waitFor(), { fullPage: true });
-    await shoot("group", `/teams/${welcome.id}`, () => page.getByTestId("team-positions").waitFor(), { fullPage: true });
+    // Both pages are long: the organisation's from its top, the team's at its positions.
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await shoot("organization", `/organizations/${organization.id}`, () => page.getByTestId("organization-teams").waitFor());
+    await shoot("group", `/teams/${welcome.id}`, () => page.getByTestId("team-positions").evaluate((card) => card.scrollIntoView({ block: "center" })));
+    await page.setViewportSize({ width: 1280, height: 800 });
     // Its events (issue #241): a weekly service needing the team's drums and two greeters, the guest its host.
     await api(me, "POST", `/organizations/${organization.id}/events`, {
       title: text.service,
@@ -712,6 +741,9 @@ try {
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(dir, "planiverse.jpg"), type: "jpeg", quality: 85 });
     console.log("  planiverse");
+    // Oneverse's home (issue #538), and a date's page.
+    await shoot("home", `${ONEVERSE}/`, () => page.getByTestId("home-dates").locator("[data-event-date]").first().waitFor());
+    await shoot("date", `${ONEVERSE}/events/${sunday.eventId}/${service}`, () => page.getByTestId("event-date-page").waitFor(), { fullPage: true });
     await shoot("share-song", `/library/${grace.id}`, async () => {
       await page.getByRole("button", { name: /^(Share|Partager)$/ }).click();
       await page.getByTestId("song-shares").waitFor();
@@ -742,7 +774,29 @@ try {
     await reviewPage.waitForTimeout(300);
     await reviewPage.screenshot({ path: path.join(dir, "suggestion-review.jpg"), type: "jpeg", quality: 85, fullPage: true });
     console.log("  suggestion-review");
+    // Oneverse Slides (issue #646), for admins until it's opened: a deck in the editor.
+    const deck = await api(admin, "POST", "/decks", { name: text.deck.name });
+    const words = (id, y, h, size, ...lines) => ({ id, kind: "text", x: 160, y, w: 1500, h, size, color: "#ffffff", paragraphs: lines.map((line) => ({ runs: [{ text: line }] })) });
+    await api(admin, "PATCH", `/decks/${deck.id}`, {
+      document: {
+        $schema: "deck-document/v1",
+        revision: deck.document.revision,
+        slides: [
+          { id: "sld_welcome", background: { color: "#1d2b4f" }, elements: [{ id: "el_band", kind: "shape", shape: "rect", x: 160, y: 360, w: 180, h: 14, fill: "#e8a33d" }, words("el_title", 420, 200, 120, text.deck.title), words("el_sub", 640, 120, 56, text.deck.subtitle)] },
+          { id: "sld_news", background: { color: "#0f766e" }, elements: [words("el_news", 120, 160, 90, text.deck.news), words("el_items", 380, 460, 60, ...text.deck.items)] },
+          { id: "sld_bye", background: { color: "#402030" }, elements: [words("el_bye", 440, 200, 110, text.deck.end)] },
+        ],
+      },
+    });
+    await reviewPage.goto(`${SLIDES}/decks/${deck.id}`);
+    await reviewPage.getByTestId("deck-stage").waitFor();
+    await reviewPage.waitForLoadState("networkidle");
+    await reviewPage.waitForTimeout(500);
+    await reviewPage.screenshot({ path: path.join(dir, "slides.jpg"), type: "jpeg", quality: 85 });
+    console.log("  slides");
     await reviewing.close();
+    // Out of the catalogue again, so the next language's library doesn't list it.
+    await api(admin, "DELETE", `/song-versions/${hymn.id}`);
   }
 } finally {
   await browser.close();

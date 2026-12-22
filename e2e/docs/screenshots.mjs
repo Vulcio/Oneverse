@@ -22,13 +22,18 @@ const WEB_PORT = 3100;
 const PLANIVERSE_PORT = 3102;
 const ONEVERSE_PORT = 3103;
 const SCREEN_PORT = 3104;
+const SLIDES_PORT = 3105;
 const API_LOG = "/tmp/docs-api.log";
 const run = (cmd, env = {}) => execSync(cmd, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
 
 console.log("Fresh database songverse_docs");
 run(`psql ${PG}/postgres -c "drop database if exists songverse_docs" -c "create database songverse_docs"`);
 run("pnpm --filter @oneverse/db exec prisma migrate deploy", { DATABASE_URL });
-if (!process.argv.includes("--no-build")) run("pnpm vp run --filter @oneverse/api --filter @oneverse/web --filter @oneverse/planiverse --filter @oneverse/oneverse --filter @oneverse/screen-app build");
+if (!process.argv.includes("--no-build")) {
+  // The packages first: the apps build from their dist.
+  run("pnpm vp run --filter @oneverse/core --filter @oneverse/db build");
+  run("pnpm vp run --filter @oneverse/api --filter @oneverse/web --filter @oneverse/planiverse --filter @oneverse/oneverse --filter @oneverse/screen-app --filter @oneverse/slides build");
+}
 run("pnpm --filter @oneverse/db seed", { DATABASE_URL });
 
 const env = {
@@ -44,6 +49,10 @@ const env = {
   ONEVERSE_URL: `http://localhost:${ONEVERSE_PORT}`,
   // The screen app (issue #305): what big screens open.
   SCREEN_URL: `http://localhost:${SCREEN_PORT}`,
+  // Oneverse Slides (issue #646), for the demo's admin.
+  SLIDES_URL: `http://localhost:${SLIDES_PORT}`,
+  // Signs the pictures' addresses; the demo's own.
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "docs-screenshots-only-not-a-secret",
   // A Redis database of its own, the API running the jobs (issue #92): none of
   // another Worker's, on another database, pick them up.
   REDIS_URL: process.env.DOCS_REDIS_URL ?? "redis://localhost:6379/15",
@@ -55,15 +64,16 @@ const servers = [
   spawn("sh", ["-c", "node server.mjs > /tmp/docs-planiverse.log 2>&1"], { cwd: path.join(root, "apps/planiverse"), env: { ...env, PORT: String(PLANIVERSE_PORT) }, detached: true }),
   spawn("sh", ["-c", "node server.mjs > /tmp/docs-oneverse.log 2>&1"], { cwd: path.join(root, "apps/oneverse"), env: { ...env, PORT: String(ONEVERSE_PORT) }, detached: true }),
   spawn("sh", ["-c", "node server.mjs > /tmp/docs-screen.log 2>&1"], { cwd: path.join(root, "apps/screen"), env: { ...env, PORT: String(SCREEN_PORT) }, detached: true }),
+  spawn("sh", ["-c", "node server.mjs > /tmp/docs-slides.log 2>&1"], { cwd: path.join(root, "apps/slides"), env: { ...env, PORT: String(SLIDES_PORT) }, detached: true }),
 ];
 const stop = () => servers.forEach((server) => { try { process.kill(-server.pid); } catch {} });
 process.on("exit", stop);
 
 try {
   for (let i = 0; ; i++) {
-    const up = await Promise.all([`http://localhost:${API_PORT}/health`, `http://localhost:${WEB_PORT}/`, `http://localhost:${PLANIVERSE_PORT}/`, `http://localhost:${ONEVERSE_PORT}/sign-in`, `http://localhost:${SCREEN_PORT}/`].map((url) => fetch(url).then((r) => r.ok, () => false)));
+    const up = await Promise.all([`http://localhost:${API_PORT}/health`, `http://localhost:${WEB_PORT}/`, `http://localhost:${PLANIVERSE_PORT}/`, `http://localhost:${ONEVERSE_PORT}/sign-in`, `http://localhost:${SCREEN_PORT}/`, `http://localhost:${SLIDES_PORT}/`].map((url) => fetch(url).then((r) => r.ok, () => false)));
     if (up.every(Boolean)) break;
-    if (i > 60) throw new Error(`The API or a web app didn't start: see ${API_LOG}, /tmp/docs-web.log, /tmp/docs-planiverse.log, /tmp/docs-oneverse.log and /tmp/docs-screen.log`);
+    if (i > 60) throw new Error(`The API or a web app didn't start: see ${API_LOG}, /tmp/docs-web.log, /tmp/docs-planiverse.log, /tmp/docs-oneverse.log, /tmp/docs-screen.log and /tmp/docs-slides.log`);
     await new Promise((r) => setTimeout(r, 1000));
   }
   const e2e = {
@@ -72,6 +82,7 @@ try {
     E2E_PLANIVERSE_URL: `http://localhost:${PLANIVERSE_PORT}`,
     E2E_ONEVERSE_URL: `http://localhost:${ONEVERSE_PORT}`,
     E2E_SCREEN_URL: `http://localhost:${SCREEN_PORT}`,
+    E2E_SLIDES_URL: `http://localhost:${SLIDES_PORT}`,
     E2E_API_LOG: API_LOG,
     E2E_DATABASE_URL: `${PG}/songverse_docs`,
   };

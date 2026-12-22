@@ -25,6 +25,8 @@ Un PowerPoint peut faire jusqu'à 200 Mo, et un PDF 100 Mo. Un PowerPoint est un
 
 Une présentation s'ouvre avec ses diapositives sur le côté, celle choisie en grand au milieu, ses notes dessous, et ce qu'elle contient à droite. Chaque modification est enregistrée un instant après : **Enregistré**, en haut, dit quand c'est fait.
 
+![Une présentation dans l'éditeur](../../../assets/screenshots/fr/slides.jpg)
+
 ### Enregistrement, et à plusieurs
 
 Quand une modification ne peut pas être enregistrée, sans réseau par exemple, le haut de la page dit **Non enregistré** : la modification est gardée, et l'enregistrement est réessayé tout seul. Quitter la page avant demande d'abord confirmation.
