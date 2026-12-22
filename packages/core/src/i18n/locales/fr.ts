@@ -11,6 +11,7 @@ const fr: typeof en = {
     loading: "Chargement…",
     share: "Partager…",
     tooManyRequests: "Trop de requêtes, réessayez dans un instant.",
+    codeNotLoaded: "Cette partie de l'application n'a pas pu être chargée. Elle a peut-être été mise à jour depuis l'ouverture de cette page : rechargez la page, puis réessayez.",
     qrScan: "Scanner",
     qrScanTitle: "Scanner le code QR",
     qrScanHint: "Pointez la caméra vers le code QR.",

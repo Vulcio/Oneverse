@@ -4,6 +4,7 @@ import type { ArchiveScopeName } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import { AccessPolicyService } from "../access/access-policy.service.js";
+import { songverseAccess } from "../access/songverse-access.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 import { isJobGoing } from "../jobs/job-going.js";
@@ -135,6 +136,10 @@ export class ArchivesService {
     if (!file) throw new BadRequestException(["file is needed: the archive to import"]);
     const owner = await this.ownerFor(user, scope, id);
     if (file.size === 0) throw new BadRequestException(["The file is empty"]);
+    // It makes songs of their own: what SongverseGuard asks of every other way to (issue #622).
+    if (owner.scope === "USER" && !(await songverseAccess(this.prisma.client, user)).has) {
+      throw new ForbiddenException({ code: "SONGVERSE_OFF", message: "Turn on your Songverse, or join a team that uses it, to do this" });
+    }
     const { hash } = await this.storage.putUpload(file, "application/zip");
     const row = await this.prisma.client.contentArchive.create({
       data: { kind: "IMPORT", scope: owner.scope, ...ownerColumns(owner), requestedByUserId: user.id, storageKey: hash, sizeBytes: BigInt(file.size), filename: file.originalname.slice(0, 200) },
@@ -204,10 +209,10 @@ export class ArchivesService {
     try {
       if (!row.storageKey || !row.requestedByUserId) throw new Error("The archive to import is gone");
       const size = Number(row.sizeBytes ?? 0);
-      const present = new Set<string>();
+      const present = new Map<string, number>();
       const content = await readArchiveContent(await this.storage.stream(row.storageKey), folder.path, size * 4 + 256 * 1024 * 1024, async (sha256, path, bytes) => {
         await this.storage.putFile(path, sha256, bytes, "application/octet-stream");
-        present.add(sha256);
+        present.set(sha256, bytes);
         stored.push(sha256);
       });
       // Someone who can't manage the destination any more can't bring anything in.

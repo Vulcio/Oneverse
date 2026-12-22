@@ -167,6 +167,9 @@ const MATCH_VERSION_SELECT = {
   },
 } satisfies Prisma.SongVersionSelect;
 
+/** Names by letter, ignoring case and accents. Made once: localeCompare with options makes one per comparison, 0.3 s for 5,000 artists (issue #804). */
+const byLetter = new Intl.Collator(undefined, { sensitivity: "base" });
+
 /** A library list's order: its sort, newest first by default; ties (same title, say) in a stable order. */
 /** How many songs with the words searched are checked line by line (issue #221). */
 const LYRICS_CANDIDATES = 300;
@@ -370,7 +373,7 @@ export class SongVersionsService {
     // Their pictures (issue #86).
     const pictures = await this.artists.picturesByKey([...byName.keys()]);
     for (const [key, entry] of byName) entry.imageUrl = pictures.get(key) ?? null;
-    return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    return [...byName.values()].sort((a, b) => byLetter.compare(a.name, b.name));
   }
 
   /** How many songs, and distinct artists, the user can see - for the dashboard. */

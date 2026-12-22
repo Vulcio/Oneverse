@@ -7,7 +7,7 @@
 // Plan. The migration turns it on for everyone with songs of their own or in
 // no team.
 import { readFileSync } from "node:fs";
-import { call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+import { API, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
 const admin = await user("Songverse access global admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
@@ -55,6 +55,11 @@ try {
   check("no Songverse: making a song is refused", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));
   r = await call(host, "POST", "/songbooks", { name: `Host book ${stamp}`, kind: "SIMPLE" });
   check("…and a songbook", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));
+  const archive = new FormData();
+  archive.append("scope", "user");
+  archive.append("file", new Blob(["an archive"], { type: "application/zip" }), "archive.zip");
+  const imported = await fetch(`${API}/archives/import`, { method: "POST", headers: { Authorization: `Bearer ${host.bearer}` }, body: archive });
+  check("…and importing an archive of songs (issue #808)", imported.status === 403 && (await imported.json()).code === "SONGVERSE_OFF", String(imported.status));
   const orgSong = (await song(planner, "Organisation hymn", { organizationId: org.id })).body;
   r = await call(host, "POST", `/song-versions/${orgSong.id}/arrangements`, { name: "Mine" });
   check("…and an arrangement", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));

@@ -31,6 +31,6 @@ A team's admins find **Backups** on the team's page: the archive holds what the 
 - a songbook whose name you already use comes in as "… (imported)";
 - in an organisation, each team's content goes to its team there (the same team, or one with the same name), or to a new team made for it, with you as its admin.
 
-When it's done, the card says what came in, what was already there, and what couldn't come in and why - a song in a set that isn't on this server, say, or one you can't see. Notes others wrote come in as yours, starting with their name.
+When it's done, the card says what came in, what was already there, and what couldn't come in and why - a song in a set that isn't on this server, say, or one you can't see, or an audio file when your role doesn't let you upload audio (what you recorded in Songverse comes back). Notes others wrote come in as yours, starting with their name.
 
 If the server stops during an import, the card says that it stopped before it finished. Import the same archive again: what came in already is used as it is, and the rest comes in.

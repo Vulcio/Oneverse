@@ -30,6 +30,20 @@ export class Summary {
   }
 }
 
+/** The files an archive held (already stored): their hash, and how big they really are. */
+export type PresentFiles = ReadonlyMap<string, number>;
+
+/** An address as an archive gives it, if a page may link to it: never a "javascript:" one. */
+export function webAddress(address: string | null | undefined): string | null {
+  if (!address || !URL.canParse(address)) return null;
+  return /^https?:$/.test(new URL(address).protocol) ? address : null;
+}
+
+/** Whether a file is audio that took the right to upload it (issue #183), as an upload has it: what's recorded in Songverse doesn't. */
+export function isUploadedAudio(file: Pick<ArchiveAttachment, "type" | "mimeType" | "origin">): boolean {
+  return (file.type === "AUDIO" || file.mimeType.startsWith("audio/")) && file.origin !== "RECORDED";
+}
+
 /** Seen by a team: the owner's team, or the archive's when the importer is in it; else private. */
 export function visibilityFor(owner: Owner, visibility: string, teamId: string | null | undefined, importerTeams: ReadonlySet<string>): { visibility: Visibility; visibleToTeamId: string | null } {
   if (visibility !== "TEAM") return { visibility: visibility as Exclude<Visibility, "TEAM">, visibleToTeamId: null };
@@ -65,7 +79,7 @@ export function usableIdentifiers(identifiers: ArchiveSong["identifiers"]): Arch
 }
 
 /** A new song's row: `present` the files the archive held (its picture only if it did). */
-export function songData(song: ArchiveSong, document: SongDocumentV2, owner: Owner, workId: string, parentId: string | undefined, present: ReadonlySet<string>) {
+export function songData(song: ArchiveSong, document: SongDocumentV2, owner: Owner, workId: string, parentId: string | undefined, present: PresentFiles) {
   const image = !!song.imageSha256 && present.has(song.imageSha256);
   return {
     ...owner,
@@ -77,7 +91,7 @@ export function songData(song: ArchiveSong, document: SongDocumentV2, owner: Own
     language: song.language,
     trustLabel: song.trustLabel ?? null,
     imageStorageKey: image ? song.imageSha256! : null,
-    imageSourceUrl: image ? (song.imageSourceUrl ?? null) : null,
+    imageSourceUrl: image ? webAddress(song.imageSourceUrl) : null,
     copyright: song.copyright ?? null,
     copyrightYear: song.copyrightYear ?? null,
     publisher: song.publisher ?? null,
@@ -97,7 +111,7 @@ export function songData(song: ArchiveSong, document: SongDocumentV2, owner: Own
 }
 
 /** A song's file's row, its original kept only if the archive held it. */
-export function attachmentData(file: ArchiveAttachment, songVersionId: string, uploadedByUserId: string, visibility: ReturnType<typeof visibilityFor>, present: ReadonlySet<string>) {
+export function attachmentData(file: ArchiveAttachment, songVersionId: string, uploadedByUserId: string, visibility: ReturnType<typeof visibilityFor>, present: PresentFiles) {
   const original = !!file.originalSha256 && present.has(file.originalSha256);
   const chords = readRecordingChords(file.recordingChords);
   return {
@@ -106,8 +120,9 @@ export function attachmentData(file: ArchiveAttachment, songVersionId: string, u
     filename: file.filename,
     mimeType: file.mimeType,
     storageKey: file.sha256,
-    sizeBytes: file.sizeBytes,
-    ...(original && { originalStorageKey: file.originalSha256, originalMimeType: file.originalMimeType ?? null, originalSizeBytes: file.originalSizeBytes ?? null }),
+    // Its real size, never the archive's word for it: it counts against the storage limit.
+    sizeBytes: present.get(file.sha256) ?? file.sizeBytes,
+    ...(original && { originalStorageKey: file.originalSha256, originalMimeType: file.originalMimeType ?? null, originalSizeBytes: present.get(file.originalSha256!) ?? null }),
     stemPart: file.stemPart ?? null,
     pitchOffset: file.pitchOffset ?? null,
     ...(file.cuePoints !== undefined && file.cuePoints !== null && { cuePoints: file.cuePoints as object }),

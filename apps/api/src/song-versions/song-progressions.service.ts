@@ -1,15 +1,23 @@
 import { Injectable } from "@nestjs/common";
 import { findProgression, parseProgressionQuery, progressionGrams, progressionSimilarity, readSongDocument, songProgressions, type SectionProgression } from "@oneverse/core";
-import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { ListItem } from "./song-version-rows.js";
 import { SongVersionsService } from "./song-versions.service.js";
 
+/** How many songs are compared with one, at most, to find those like it. */
+const SIMILAR_CANDIDATES = 3000;
+/** How long the count of each run in the library is good for. */
+const COUNTED_FOR_MS = 60_000;
+/** How many songs' progressions are worked out and stored at a time. */
+const MISSING_BATCH = 500;
+
 /** Songs by chord progression (issue #204): searched, and alike. Out of `SongVersionsService` (issue #427). */
 @Injectable()
 export class SongProgressionsService {
+  private counted: { at: number; counts: Map<string, number>; songs: number } | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
@@ -25,9 +33,7 @@ export class SongProgressionsService {
     const query = parseProgressionQuery(text);
     if (!query) return { query: null, songs: [] };
     const visibleWhere = await this.access.songsVisibleTo(user);
-    const visible = await this.prisma.client.songVersion.findMany({ where: visibleWhere, select: { id: true } });
-    const ids = visible.map((row) => row.id);
-    await this.refreshProgressions(ids);
+    await this.workOutMissing();
     // The runs of 3 and 4 in the query must all be in a song's runs; shorter queries are checked one by one.
     const runs = new Set<string>();
     for (const size of [4, 3]) {
@@ -62,28 +68,34 @@ export class SongProgressionsService {
   /**
    * A song's progressions, and the songs the user can see that move most
    * like it (issue #204): the runs of chords they share, each weighted by
-   * how rare it is among those songs - 1-4-5 is everywhere, so sharing it
+   * how rare it is in the library - 1-4-5 is everywhere, so sharing it
    * says little. At most 10, alike enough to be worth showing.
    */
   async progressionsOf(user: AuthenticatedUser, id: string) {
     await this.access.assertCanSeeSong(user, id);
     const visibleWhere = await this.access.songsVisibleTo(user);
-    const visible = await this.prisma.client.songVersion.findMany({ where: visibleWhere, select: { id: true } });
-    const ids = [...new Set([id, ...visible.map((row) => row.id)])];
-    await this.refreshProgressions(ids);
-    const rows = await this.prisma.client.songProgression.findMany({
-      where: { OR: [{ songVersionId: id }, { songVersion: visibleWhere }] },
-      select: { songVersionId: true, sections: true, grams: true },
-    });
-    const own = rows.find((row) => row.songVersionId === id);
+    await this.workOutMissing();
+    const own = await this.prisma.client.songProgression.findUnique({ where: { songVersionId: id }, select: { sections: true, grams: true } });
     const sections = (own?.sections as unknown as SectionProgression[] | undefined) ?? [];
     if (!own || own.grams.length === 0) return { sections, similar: [] };
-    // How many songs have each run: the rarer, the more it counts.
-    const counts = new Map<string, number>();
-    for (const row of rows) for (const gram of row.grams) counts.set(gram, (counts.get(gram) ?? 0) + 1);
-    const weight = (gram: string) => Math.log(1 + rows.length / (counts.get(gram) ?? 1));
+    const { counts, songs: librarySize } = await this.gramCounts();
+    // The rarer a run, the more it counts.
+    const weight = (gram: string) => Math.log(1 + librarySize / (counts.get(gram) ?? 1));
+    // Every song with one of its runs, in a library of a few thousand. In a bigger one, those with its rarest
+    // runs: songs that share only the ones found everywhere are hardly alike.
+    const rarest: string[] = [];
+    let expected = 0;
+    for (const gram of [...own.grams].sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0))) {
+      expected += counts.get(gram) ?? 0;
+      if (rarest.length > 0 && expected > SIMILAR_CANDIDATES) break;
+      rarest.push(gram);
+    }
+    const rows = await this.prisma.client.songProgression.findMany({
+      where: { grams: { hasSome: rarest }, songVersionId: { not: id }, songVersion: visibleWhere },
+      select: { songVersionId: true, grams: true },
+      take: SIMILAR_CANDIDATES,
+    });
     const scored = rows
-      .filter((row) => row.songVersionId !== id && row.grams.length > 0)
       .map((row) => ({
         id: row.songVersionId,
         score: progressionSimilarity(own.grams, row.grams, weight),
@@ -105,36 +117,48 @@ export class SongProgressionsService {
     return { sections, similar };
   }
 
+  /** How many songs have each run, over the whole library: counted again after a minute, as a big one takes a moment. */
+  private async gramCounts(): Promise<{ counts: Map<string, number>; songs: number }> {
+    if (this.counted && Date.now() - this.counted.at < COUNTED_FOR_MS) return this.counted;
+    const [rows, songs] = await Promise.all([
+      this.prisma.client.$queryRaw<{ gram: string; songs: number }[]>`
+        SELECT gram, count(*)::int AS songs FROM "SongProgression", unnest(grams) AS gram GROUP BY gram`,
+      this.prisma.client.songProgression.count(),
+    ]);
+    this.counted = { at: Date.now(), counts: new Map(rows.map((row) => [row.gram, row.songs])), songs };
+    return this.counted;
+  }
+
   /**
-   * Works out again the progressions of those songs whose chart has moved on
-   * since (or never had them): whichever way a chart was changed, the next
-   * search sees it.
+   * Works out the progressions of the songs that have none: new ones, and
+   * those whose chart changed since (the database forgets theirs, whichever
+   * way it was changed), so the next search sees it.
    */
-  private async refreshProgressions(ids: string[]): Promise<void> {
-    if (ids.length === 0) return;
-    const stale = await this.prisma.client.$queryRaw<{ id: string }[]>`
-      SELECT sv.id FROM "SongVersion" sv
-      LEFT JOIN "SongProgression" p ON p."songVersionId" = sv.id
-      WHERE sv.id = ANY(${ids}::text[])
-        AND (p."songVersionId" IS NULL OR p.revision <> COALESCE((sv."documentJson"->>'revision')::int, 0))`;
-    for (let i = 0; i < stale.length; i += 200) {
-      const batch = await this.prisma.client.songVersion.findMany({
-        where: { id: { in: stale.slice(i, i + 200).map((row) => row.id) } },
-        select: { id: true, documentJson: true },
-      });
-      for (const song of batch) {
-        let revision = 0;
+  private async workOutMissing(): Promise<void> {
+    const missing = await this.prisma.client.$queryRaw<{ id: string }[]>`
+      SELECT sv.id FROM "SongVersion" sv WHERE NOT EXISTS (SELECT 1 FROM "SongProgression" p WHERE p."songVersionId" = sv.id)`;
+    for (let i = 0; i < missing.length; i += MISSING_BATCH) {
+      const ids = missing.slice(i, i + MISSING_BATCH).map((row) => row.id);
+      const batch = await this.prisma.client.$queryRaw<{ id: string; revision: string | null; documentJson: unknown }[]>`
+        SELECT id, "documentJson"->>'revision' AS revision, "documentJson" FROM "SongVersion" WHERE id = ANY(${ids}::text[])`;
+      const worked = batch.map((song) => {
         let sections: SectionProgression[] = [];
         try {
-          const doc = readSongDocument(song.documentJson);
-          revision = doc.revision;
-          sections = songProgressions(doc);
+          sections = songProgressions(readSongDocument(song.documentJson));
         } catch {
           // Not a chart it can read: no progressions.
         }
-        const data = { revision, sections: sections as unknown as Prisma.InputJsonValue, grams: progressionGrams(sections) };
-        await this.prisma.client.songProgression.upsert({ where: { songVersionId: song.id }, create: { songVersionId: song.id, ...data }, update: data });
-      }
+        return { id: song.id, revision: song.revision, sections, grams: progressionGrams(sections) };
+      });
+      // Only for a chart that's still the one read: locked, so a save at the same moment comes before (and it's skipped) or after (and forgets it).
+      await this.prisma.client.$executeRaw`
+        INSERT INTO "SongProgression" ("songVersionId", revision, sections, grams, "updatedAt")
+        SELECT sv.id, COALESCE(w.revision::int, 0), w.sections, ARRAY(SELECT jsonb_array_elements_text(w.grams)), now()
+          FROM jsonb_to_recordset(${JSON.stringify(worked)}::jsonb) AS w(id text, revision text, sections jsonb, grams jsonb)
+          JOIN "SongVersion" sv ON sv.id = w.id AND sv."documentJson"->>'revision' IS NOT DISTINCT FROM w.revision
+         ORDER BY sv.id
+           FOR SHARE OF sv
+        ON CONFLICT ("songVersionId") DO NOTHING`;
     }
   }
 }
