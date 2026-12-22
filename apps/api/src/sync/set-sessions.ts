@@ -9,16 +9,15 @@ import { endLiveSession, recordLiveOp, startLiveSession } from "./live-sessions.
 import { issueLivePass, livePassKey, pulseRoomAddress } from "./live-pass.js";
 import type { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import type { ScreensService } from "../screens/screens.service.js";
-import { SCREEN_ONLINE_TTL_S, SCREEN_REPORT_TTL_S, screenOnlineKey, screenReportKey } from "../screens/screen-channel.js";
+import { markStandby } from "../screens/pairings-shown.js";
+import { SCREEN_ONLINE_TTL_S, SCREEN_REPORT_TTL_S, screenOnlineKey, screenReportKey, screenStandbyKey } from "../screens/screen-channel.js";
 import type { SetlistAccessService } from "../setlists/setlist-access.service.js";
-import { ACCESS_RECHECK_MS, PRESENCE_MS, SESSION_TTL_S, type Connection, type SyncHub } from "./sync-connection.js";
+import { ACCESS_RECHECK_MS, membersKey, PRESENCE_MS, SESSION_TTL_S, sessionKey, type Connection, type SyncHub } from "./sync-connection.js";
 
 /** A set's session or who's in it changed: announced to every instance, each sending it to its own connections in the set. */
 export const CHANNEL = "songverse:sync:changed";
-export const sessionKey = (setId: string) => `songverse:sync:session:${setId}`;
 /** The commands applied to a set's session (issue #247), by id: the revision each left it at, to acknowledge a resend without applying it again. */
 const commandsKey = (setId: string) => `songverse:sync:commands:${setId}`;
-const membersKey = (setId: string) => `songverse:sync:members:${setId}`;
 /**
  * One change to a set's session at a time (issue #305), across the API's
  * instances: each reads the session, checks it and writes it back under this
@@ -69,8 +68,8 @@ export class SetSessions {
     void (ended ? this.quizRuns.endForSet(setId) : this.quizRuns.followLive(setId, after, userId)).catch((err: unknown) => this.logger.warn(`Quiz of ${setId} not followed: ${String(err)}`));
   }
 
-  /** A screen signing in (issue #186): its token, then its set, joined at once. */
-  async signInScreen(connection: Connection, token: string) {
+  /** A screen signing in (issue #186): its token, then its set, joined at once. `others`: the tokens of its other pairings (issue #786), so one of them can be asked for. */
+  async signInScreen(connection: Connection, token: string, others?: unknown) {
     const found = await this.screens.byToken(String(token));
     if (!found) return this.hub.send(connection, { type: "error", code: "disconnected", message: "This screen was disconnected" });
     // Following a location (issue #320): on the set of the event on there now.
@@ -79,7 +78,8 @@ export class SetSessions {
     // A Pulse's device in its sets: its own, whatever connection it's on.
     if (screen.kind === "PULSE") connection.device = `p:${screen.id}`;
     connection.accessCheckedAt = Date.now();
-    void this.screenOnline(screen.id, true);
+    connection.otherPairings = await this.screens.pairingsOf(others);
+    void this.screenOnline(screen.id, true, connection.otherPairings);
     this.hub.send(connection, { type: "screen", screen: connection.screen });
     if (screen.setlistId) await this.joinAsScreen(connection, screen.setlistId);
   }
@@ -108,8 +108,11 @@ export class SetSessions {
   }
 
   /** Whether a screen is connected (issue #267), for Screens to show: set with each of its pings, gone when it goes. */
-  async screenOnline(screenId: string, online: boolean) {
+  async screenOnline(screenId: string, online: boolean, others: readonly (string | null)[] = []) {
     try {
+      // Its other pairings (issue #786): on this screen too, not shown. The one shown isn't one of them any more.
+      if (online) await redis().del(screenStandbyKey(screenId));
+      await markStandby(others, screenId, online);
       if (online) await redis().set(screenOnlineKey(screenId), "1", "EX", SCREEN_ONLINE_TTL_S);
       // Another connection of the same screen (a reload) renews it with its next ping.
       else await redis().del(screenOnlineKey(screenId));
@@ -147,6 +150,14 @@ export class SetSessions {
   /** A screen asked to show a pairing code again (issue #284): its connections here are told. */
   screenPairAgain(screenId: string) {
     for (const connection of this.hub.connections()) if (connection.screen?.id === screenId) this.hub.send(connection, { type: "pair-again" });
+  }
+
+  /** A set put on a pairing its screen isn't showing (issue #786): the screen, connected here by another of its pairings, is told to show it - by its place in the list it gave. */
+  showPairing(screenId: string) {
+    for (const connection of this.hub.connections()) {
+      const index = connection.screen ? (connection.otherPairings?.indexOf(screenId) ?? -1) : -1;
+      if (index >= 0) this.hub.send(connection, { type: "show-pairing", index });
+    }
   }
 
   private async refreshScreen(connection: Connection, screen: ScreenInfoRow | null) {
