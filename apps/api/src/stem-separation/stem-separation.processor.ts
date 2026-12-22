@@ -18,6 +18,7 @@ import { detailsWithAnalysis, hintsFor, recordingAnalysisOf, sectionsAgainOf, wo
 import { DemucsError, demucsHealth, downloadDemucsFile, getDemucsJob, submitDemucsJob, takesHints, type DemucsAnalysis, type DemucsFile, type DemucsJob } from "./demucs-client.js";
 import { serverOfSeparation, type SeparationServer } from "./sonic-servers.js";
 import { partOfStem, twoStemsOf } from "./stem-parts.js";
+import { keepUploads } from "../storage/keep-uploads.js";
 
 export interface SubmitSeparationJob {
   separationId: string;
@@ -71,7 +72,12 @@ export class StemSeparationProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job): Promise<unknown> {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job): Promise<unknown> {
     if (job.name === POLL_SCHEDULER_ID) return this.pollAll();
     if (job.name === "submit") return this.submit(job as Job<SubmitSeparationJob>);
     // A song saved (issue #452): its stems separated without words, if it has some now.

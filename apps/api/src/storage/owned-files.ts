@@ -1,0 +1,27 @@
+import type { Prisma } from "@oneverse/db";
+
+/** Who is about to be deleted, one of them. */
+type Owner = { userId: string } | { teamId: string } | { organizationId: string };
+
+/**
+ * The stored files of what the database deletes with a person, a team or an
+ * organisation (`onDelete: Cascade`, issue #794): screen templates' and their
+ * parts' (issues #194, #281), brands' (#279), series' pictures (#612) and
+ * archives (#351). Read before the delete, given to deleteUnreferenced()
+ * after it. What they own that isn't deleted that way is its own service's.
+ */
+export async function filesGoneWith(db: Prisma.TransactionClient, owner: Owner): Promise<string[]> {
+  const userId = "userId" in owner ? owner.userId : null;
+  const teamId = "teamId" in owner ? owner.teamId : null;
+  const organizationId = "organizationId" in owner ? owner.organizationId : null;
+  const planned = teamId ? { teamId } : organizationId ? { organizationId } : null;
+  const branded = teamId ? { ownerTeamId: teamId } : organizationId ? { ownerOrganizationId: organizationId } : null;
+  const screens = teamId ? { ownerTeamId: teamId } : userId ? { ownerUserId: userId } : null;
+  const [parts, brands, series, archives] = await Promise.all([
+    screens ? db.screenThemeAsset.findMany({ where: { OR: [{ theme: screens }, { part: screens }] }, select: { storageKey: true } }) : [],
+    branded ? db.brandAsset.findMany({ where: { brand: branded }, select: { storageKey: true } }) : [],
+    planned ? db.eventSeries.findMany({ where: planned, select: { avatarStorageKey: true } }) : [],
+    db.contentArchive.findMany({ where: planned ?? { userId }, select: { storageKey: true } }),
+  ]);
+  return [...parts, ...brands, ...archives].map((row) => row.storageKey).concat(series.map((row) => row.avatarStorageKey)).filter((key): key is string => !!key);
+}

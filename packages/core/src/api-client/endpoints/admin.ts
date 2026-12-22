@@ -16,7 +16,7 @@ import type { SaveFileSizeLimitsRequest } from "../../requests/files.js";
 import type { SendTestEmailSchema } from "../../requests/index.js";
 import type { RepeatsBackfillRequest } from "../../requests/songs.js";
 import type { SongProviderSourceInput, SongProviderSourceUpdate } from "../../requests/plugins.js";
-import type { AdminBible, AdminCommandResult, AdminCustomInstrument, AdminOrganization, AdminOrganizationRequests, AdminOrganizations, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, Announcement, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, CustomInstrument, ErrorReportingSummary, FileSizeLimits, JobsStatus, MetadataSettings, NotificationServerSettingsSummary, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SignupInvitationSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, StorageLimits, TransferLink, UpdateUserByAdminInput, YouVersionAnswer, YouVersionSettings } from "../index.js";
+import type { AdminBible, AdminCommandResult, AdminCustomInstrument, AdminOrganization, AdminOrganizationRequests, AdminOrganizations, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, Announcement, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, CustomInstrument, ErrorReportingSummary, FileSizeLimits, JobsStatus, MetadataSettings, NotificationServerSettingsSummary, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SignupInvitationSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, StorageLimits, TransferLink, UnusedFilesReport, UpdateUserByAdminInput, YouVersionAnswer, YouVersionSettings } from "../index.js";
 import { sonicServerPath } from "../paths.js";
 import type { EndpointContext } from "./context.js";
 
@@ -96,6 +96,9 @@ export function adminEndpoints({ request }: EndpointContext) {
     adminGetStorageConfig: () => request<StorageConfigSummary>("/admin/storage/config"),
     adminSaveStorageConfig: (data: SaveStorageConfigInput) =>
       request<void>("/admin/storage/config", { method: "PUT", body: JSON.stringify(data) }),
+    adminGetUnusedFiles: () => request<{ report: UnusedFilesReport | null }>("/admin/storage/unused-files"),
+    adminLookForUnusedFiles: () => request<void>("/admin/storage/unused-files/look", { method: "POST" }),
+    adminDeleteUnusedFiles: (reportId: string) => request<void>("/admin/storage/unused-files/delete", { method: "POST", body: JSON.stringify({ reportId }) }),
     adminClearStorageConfig: () => request<void>("/admin/storage/config", { method: "DELETE" }),
     adminListSignupInvitations: () => request<SignupInvitationSummary[]>("/admin/invitations"),
     adminCreateSignupInvitation: (data: CreateSignupInvitationRequest) => request<SignupInvitationSummary>("/admin/invitations", { method: "POST", body: JSON.stringify(data) }),

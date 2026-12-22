@@ -13,6 +13,7 @@ import { AgentsModule } from "./agents/agents.module.js";
 import { AppController } from "./app.controller.js";
 import { BackupsModule } from "./backups/backups.module.js";
 import { ArchivesModule } from "./archives/archives.module.js";
+import { UnusedFilesModule } from "./storage/unused-files.module.js";
 import { OwnStorageModule } from "./own-storage/own-storage.module.js";
 import { AttachmentsModule } from "./attachments/attachments.module.js";
 import { SongLinksModule } from "./song-links/song-links.module.js";
@@ -80,6 +81,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     BackupsModule,
     ArchivesModule,
     OwnStorageModule,
+    UnusedFilesModule,
     AccessModule,
     JobsModule,
     LookupsModule,

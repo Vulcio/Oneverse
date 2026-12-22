@@ -1722,6 +1722,27 @@ export interface AdminStorageStats {
   byType: Record<string, number>;
 }
 
+/** Stored files nothing uses (Admin > Storage, issue #794): being looked for, found and waiting for the admin, being deleted, deleted - or what stopped. */
+export interface UnusedFilesReport {
+  id: string;
+  state: "looking" | "ready" | "deleting" | "deleted" | "failed" | "stopped";
+  askedAt: string;
+  changedAt: string;
+  /** Made about the storage used before another was chosen: it can only be made again. */
+  otherStorage: boolean;
+  /** Every file of Oneverse's there. */
+  checkedFiles: number;
+  checkedBytes: number;
+  /** Those nothing uses. */
+  files: number;
+  bytes: number;
+  oldest: string | null;
+  newest: string | null;
+  largest: { key: string; bytes: number; storedAt: string }[];
+  deletedFiles: number;
+  deletedBytes: number;
+}
+
 export interface StorageConfigSummary {
   source: StorageConfigSource;
   driver: "s3" | "local";

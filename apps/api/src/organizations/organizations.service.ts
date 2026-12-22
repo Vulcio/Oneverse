@@ -5,6 +5,8 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { filesGoneWith } from "../storage/owned-files.js";
+import { StorageService } from "../storage/storage.service.js";
 import type { CreateInviteLinkDto } from "../teams/dto/create-invite-link.dto.js";
 import type { UpdateOrganizationDto } from "./dto/update-organization.dto.js";
 import { ownServersPolicy } from "../stem-separation/sonic-servers.js";
@@ -59,6 +61,7 @@ export class OrganizationsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly access: AccessPolicyService,
+    private readonly storage: StorageService,
   ) {}
 
   async mode() {
@@ -670,11 +673,15 @@ export class OrganizationsService {
     if (songs + songbooks > 0) throw new ConflictException("This organisation has songbooks and songs of its own: delete them first, then delete it");
     if (decks > 0) throw new ConflictException("This organisation has decks of slides of its own: delete them first, then delete it");
     if (quizzes > 0) throw new ConflictException("This organisation has quizzes of its own: delete them first, then delete it");
-    await this.prisma.client.$transaction(async (tx) => {
+    const files = await this.prisma.client.$transaction(async (tx) => {
       const teams = await tx.team.findMany({ where: { organizationId }, select: { id: true } });
       await leaveOrganization(tx, teams.map((team) => team.id));
+      // Its brands, series and archives go with it (cascading), and their files with those (issue #794).
+      const gone = await filesGoneWith(tx, { organizationId });
       await tx.organization.delete({ where: { id: organizationId } });
+      return gone;
     });
+    await this.storage.deleteUnreferenced(files);
   }
 }
 

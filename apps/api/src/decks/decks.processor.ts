@@ -19,6 +19,7 @@ import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE, pptxMediaType } from "./de
 import { importingWhere, isImporting, lockDeck, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
+import { keepUploads } from "../storage/keep-uploads.js";
 
 /** What an import made so far: its pictures and fonts (removed again if it fails), its slides, its fonts' faces, and the page shape an empty deck takes. */
 interface Made {
@@ -55,7 +56,12 @@ export class DecksProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<DeckImportJob>): Promise<{ slides: number }> {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job<DeckImportJob>): Promise<{ slides: number }> {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job<DeckImportJob>): Promise<{ slides: number }> {
     const { deckId, fileId, userId, name } = job.data;
     const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true, mimeType: true } });
     if (!source) return { slides: 0 };

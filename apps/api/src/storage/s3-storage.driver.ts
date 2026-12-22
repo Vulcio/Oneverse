@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  paginateListObjectsV2,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -12,7 +13,7 @@ import {
 import { createReadStream } from "node:fs";
 import { NotFoundException } from "@nestjs/common";
 import { Readable } from "node:stream";
-import type { ByteRange, ObjectStorageDriver } from "./object-storage-driver.js";
+import type { ByteRange, ListedObject, ObjectStorageDriver } from "./object-storage-driver.js";
 
 /** How often a part of a file is sent before giving up: the SDK can't send a stream again by itself. */
 const ATTEMPTS = 3;
@@ -139,5 +140,11 @@ export class S3StorageDriver implements ObjectStorageDriver {
 
   async deleteObject(hash: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: hash }));
+  }
+
+  async *listObjects(): AsyncIterable<ListedObject> {
+    for await (const page of paginateListObjectsV2({ client: this.client }, { Bucket: this.bucket })) {
+      for (const one of page.Contents ?? []) if (one.Key && one.LastModified) yield { key: one.Key, sizeBytes: one.Size ?? 0, storedAt: one.LastModified };
+    }
   }
 }

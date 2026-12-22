@@ -77,9 +77,18 @@ export function isUsedSql(hash: string): Prisma.Sql {
   return Prisma.sql`SELECT ${Prisma.join(each, " OR ")} AS used`;
 }
 
+/** Every object in the server's storage something names (issue #794): rows of `key`. */
+export function usedKeysSql(): Prisma.Sql {
+  return keysSql(STORED_FILES);
+}
+
 /** Every object a backup copies: rows of `key`. */
 export function backedUpKeysSql(): Prisma.Sql {
-  const each = STORED_FILES.filter((kind) => !kind.notBackedUp).flatMap((kind) => kind.keys.map((key) => `SELECT f."${key}" AS key FROM "${kind.table}" f WHERE ${kind.onServer ?? "true"} AND f."${key}" IS NOT NULL`));
+  return keysSql(STORED_FILES.filter((kind) => !kind.notBackedUp));
+}
+
+function keysSql(kinds: StoredFileKind[]): Prisma.Sql {
+  const each = kinds.flatMap((kind) => kind.keys.map((key) => `SELECT f."${key}" AS key FROM "${kind.table}" f WHERE ${kind.onServer ?? "true"} AND f."${key}" IS NOT NULL`));
   return Prisma.raw(`${each.join(" UNION ")} ORDER BY key`);
 }
 

@@ -9,6 +9,7 @@ import { joinTeamOrganization } from "../organizations/organizations.service.js"
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { filesGoneWith } from "../storage/owned-files.js";
 import { destroySong } from "../song-versions/song-bin.service.js";
 import { leaveTeams } from "./leave-teams.js";
 import type { CreateInviteLinkDto } from "./dto/create-invite-link.dto.js";
@@ -302,8 +303,8 @@ export class TeamsService {
     const binned = await this.prisma.client.songVersion.findMany({ where: { ownerTeamId: teamId, deletedAt: { not: null } }, select: { id: true } });
     for (const { id } of binned) await destroySong(this.prisma, this.storage, id);
 
-    // Its screen templates and their parts go with it (issues #194, #281, cascading), and their files with those.
-    const themeFiles = await this.prisma.client.screenThemeAsset.findMany({ where: { OR: [{ theme: { ownerTeamId: teamId } }, { part: { ownerTeamId: teamId } }] }, select: { storageKey: true } });
+    // Its screen templates, brands, series and archives go with it (cascading), and their files with those.
+    const files = await filesGoneWith(this.prisma.client, { teamId });
     const { avatarStorageKey } = await this.prisma.client.team.delete({ where: { id: teamId }, select: { avatarStorageKey: true } }).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
         throw new ConflictException("This team still has content referencing it - move or delete it first.");
@@ -311,7 +312,7 @@ export class TeamsService {
       throw error;
     });
     // Its picture (issue #161), unless something else holds the same bytes.
-    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...themeFiles.map((file) => file.storageKey)]);
+    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...files]);
   }
 
   /** A team keeps an admin; an organisation's group needn't: its organisation's admins run it (issue #619). */

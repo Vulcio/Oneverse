@@ -6,10 +6,11 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { LocalDiskStorageDriver } from "./local-disk-storage.driver.js";
-import type { ByteRange, ObjectStorageDriver } from "./object-storage-driver.js";
+import { whenStored } from "./keep-uploads.js";
+import type { ByteRange, ListedObject, ObjectStorageDriver } from "./object-storage-driver.js";
 import type { Readable } from "node:stream";
 import { S3StorageDriver } from "./s3-storage.driver.js";
-import { backedUpKeysSql, isUsedSql } from "./stored-files.js";
+import { backedUpKeysSql, isUsedSql, usedKeysSql } from "./stored-files.js";
 import { ownStorageDriver } from "./own-storage.js";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import { redis } from "../jobs/redis.js";
@@ -47,15 +48,18 @@ export interface SaveStorageConfigInput {
 const SINGLETON_ID = "singleton";
 
 /**
- * An object stored before what references it is written (a bulk upload's
- * files: stored at once, their rows made by the Worker, maybe much later on
- * a busy day) is held (hold()) until then (release()), or HELD_S at most:
+ * An object stored before what references it is written (every upload, until
+ * its request or job is over; a bulk upload's files longer: their rows are
+ * made by the Worker, maybe much later on a busy day) is held (hold()) until then (release()), or HELD_S at most:
  * deleteUnreferenced() leaves it alone meanwhile. Without it, removing a
  * file with the same bytes in that time deleted the object the new rows
  * then pointed at.
  */
 const HELD_S = 24 * 60 * 60;
 const heldKey = (hash: string, location: StorageLocation) => `songverse:storage:held:${location ?? ""}:${hash}`;
+/** What deleteUnreferenced() is deleting right now: storing it again waits until that's over (issue #794). */
+const deletingKey = (hash: string, location: StorageLocation) => `songverse:storage:deleting:${location ?? ""}:${hash}`;
+const DELETING_S = 60;
 /** Objects deleteUnreferenced() left because they were held, looked at again by sweepDeferred(): "location|hash". */
 const DEFERRED_KEY = "songverse:storage:deferred";
 
@@ -160,12 +164,14 @@ export class StorageService {
 
   async put(body: Buffer, contentType: string, location: StorageLocation = null): Promise<StoredObject> {
     const hash = createHash("sha256").update(body).digest("hex");
+    await this.keep(hash, location);
     await this.on(location, (driver) => driver.putObject(hash, body, contentType));
     return { hash, sizeBytes: body.length };
   }
 
   /** A file on disk, stored by the hash of its bytes (given: taken as it was written), streamed (issue #351). */
   async putFile(path: string, sha256: string, sizeBytes: number, contentType: string, location: StorageLocation = null): Promise<StoredObject> {
+    await this.keep(sha256, location);
     await this.on(location, (driver) => driver.putFile(sha256, path, sizeBytes, contentType));
     return { hash: sha256, sizeBytes };
   }
@@ -173,6 +179,13 @@ export class StorageService {
   /** An upload (issue #780), stored from its temporary file. */
   async putUpload(file: Pick<UploadedDiskFile, "path" | "sha256" | "size">, contentType: string, location: StorageLocation = null): Promise<StoredObject> {
     return this.putFile(file.path, file.sha256, file.size, contentType, location);
+  }
+
+  /** What's about to be stored, held until the request or job storing it is over (keepUploads(), issue #794) and any deletion of the same bytes has finished. */
+  private async keep(hash: string, location: StorageLocation): Promise<void> {
+    await this.hold(hash, location);
+    whenStored(() => this.release(hash, location));
+    while (await isBeingDeleted(hash, location)) await new Promise((resolve) => setTimeout(resolve, 20));
   }
 
   async get(hash: string, location: StorageLocation = null): Promise<Buffer> {
@@ -234,23 +247,35 @@ export class StorageService {
   /**
    * Deletes whichever of `hashes` nothing references any more. Objects are
    * content-addressed and shared, so an attachment and an avatar (or two
-   * attachments) with identical bytes point at the same object.
+   * attachments) with identical bytes point at the same object. What's held
+   * is looked at again once it no longer is. Gives back what it deleted.
    */
-  async deleteUnreferenced(hashes: string[], location: StorageLocation = null): Promise<void> {
+  async deleteUnreferenced(hashes: string[], location: StorageLocation = null): Promise<string[]> {
+    const deleted: string[] = [];
     for (const hash of new Set(hashes)) {
       // Its waveform (issue #388) goes once no file anywhere has these bytes.
       if ((await this.prisma.client.attachment.count({ where: { OR: [{ storageKey: hash }, { originalStorageKey: hash }] } })) === 0) {
         await this.prisma.client.audioWaveform.deleteMany({ where: { storageKey: hash } });
       }
-      // In an organisation's bucket (issue #206), only its files are there.
-      if (location) {
-        const files = await this.prisma.client.attachment.count({ where: { storedInOrganizationId: location, OR: [{ storageKey: hash }, { originalStorageKey: hash }] } });
-        if (files === 0 && !(await deferIfHeld(hash, location))) await this.delete(hash, location);
-        continue;
+      if (await this.isUsed(hash, location)) continue;
+      // Said first, then looked at once more: whoever stores the same bytes now either is seen here, or waits and stores them again (issue #794).
+      await markDeleting(hash, location);
+      try {
+        if ((await deferIfHeld(hash, location)) || (await this.isUsed(hash, location))) continue;
+        await this.delete(hash, location);
+        deleted.push(hash);
+      } finally {
+        await unmarkDeleting(hash, location);
       }
-      const [{ used } = { used: true }] = await this.prisma.client.$queryRaw<{ used: boolean }[]>(isUsedSql(hash));
-      if (!used && !(await deferIfHeld(hash, null))) await this.delete(hash);
     }
+    return deleted;
+  }
+
+  private async isUsed(hash: string, location: StorageLocation): Promise<boolean> {
+    // In an organisation's bucket (issue #206), only its files are there.
+    if (location) return (await this.prisma.client.attachment.count({ where: { storedInOrganizationId: location, OR: [{ storageKey: hash }, { originalStorageKey: hash }] } })) > 0;
+    const [{ used } = { used: true }] = await this.prisma.client.$queryRaw<{ used: boolean }[]>(isUsedSql(hash));
+    return used;
   }
 
   /** Keeps `hash` from deleteUnreferenced() until release() (see HELD_S). Without Redis, it isn't held. */
@@ -264,10 +289,13 @@ export class StorageService {
       .catch(() => undefined);
   }
 
-  /** What hold() kept: deleteUnreferenced() may take it again (sweepDeferred(), if it was asked to meanwhile). */
+  /** What hold() kept: deleted now if deleteUnreferenced() was asked to meanwhile and nothing uses it. */
   async release(hash: string, location: StorageLocation = null): Promise<void> {
     try {
-      if ((await redis().decr(heldKey(hash, location))) <= 0) await redis().del(heldKey(hash, location));
+      if ((await redis().decr(heldKey(hash, location))) > 0) return;
+      await redis().del(heldKey(hash, location));
+      if ((await redis().srem(DEFERRED_KEY, `${location ?? ""}|${hash}`)) === 0) return;
+      await this.deleteUnreferenced([hash], location);
     } catch {
       // Without Redis, nothing was held.
     }
@@ -306,6 +334,23 @@ export class StorageService {
   async storedKeys(): Promise<string[]> {
     const rows = await this.prisma.client.$queryRaw<{ key: string }[]>(backedUpKeysSql());
     return rows.map((row) => row.key);
+  }
+
+  /** Every object in the server's storage something names (issue #794). */
+  async usedKeys(): Promise<Set<string>> {
+    return new Set((await this.prisma.client.$queryRaw<{ key: string }[]>(usedKeysSql())).map((row) => row.key));
+  }
+
+  /** What's in the server's storage, whatever put it there, and which storage that is (issue #794). */
+  async contents(): Promise<{ where: string; objects: AsyncIterable<ListedObject> }> {
+    const { driver } = await this.resolveDriver();
+    return { where: await this.whichStorage(), objects: driver.listObjects() };
+  }
+
+  /** Names the storage in use: another once an admin points it at another bucket. */
+  async whichStorage(): Promise<string> {
+    const { driver, bucket, endpoint, accountId } = await this.getConfigSummary();
+    return JSON.stringify(driver === "local" ? [driver] : bucket ? [driver, bucket, endpoint ?? accountId] : [driver, this.config.get("R2_BUCKET"), this.config.get("R2_ENDPOINT") ?? this.config.get("R2_ACCOUNT_ID")]);
   }
 
   /** An object put back under its key, from a backup (issue #119): refused unless the bytes are the ones the key names. */
@@ -391,6 +436,32 @@ async function isHeld(hash: string, location: StorageLocation): Promise<boolean>
     return Number((await redis().get(heldKey(hash, location))) ?? 0) > 0;
   } catch {
     return false;
+  }
+}
+
+async function isBeingDeleted(hash: string, location: StorageLocation): Promise<boolean> {
+  try {
+    return Number((await redis().get(deletingKey(hash, location))) ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Counted, as hold() is: two may be deleting the same bytes. */
+async function markDeleting(hash: string, location: StorageLocation): Promise<void> {
+  await redis()
+    .multi()
+    .incr(deletingKey(hash, location))
+    .expire(deletingKey(hash, location), DELETING_S)
+    .exec()
+    .catch(() => undefined);
+}
+
+async function unmarkDeleting(hash: string, location: StorageLocation): Promise<void> {
+  try {
+    if ((await redis().decr(deletingKey(hash, location))) <= 0) await redis().del(deletingKey(hash, location));
+  } catch {
+    // Without Redis, nothing was marked.
   }
 }
 

@@ -12,6 +12,7 @@ import { StorageService } from "../storage/storage.service.js";
 import { encodeUpload, FfmpegMissingError, isLosslessCodec, losslessOriginal, MAX_UPLOAD_BITRATE, probeAudio, processTake } from "./ffmpeg.js";
 import { writeFile } from "node:fs/promises";
 import { forgetDueSetRecordings } from "./set-recordings.js";
+import { keepUploads } from "../storage/keep-uploads.js";
 
 /** The daily job deleting sets' recordings once their time is up (issue #728). */
 export const FORGET_SET_RECORDINGS = "forget-set-recordings";
@@ -56,7 +57,12 @@ export class RecordingsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<ProcessTakeJob | ShrinkUploadJob>): Promise<{ attachmentId: string; bytes: number } | { skipped: string } | { deleted: number }> {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job<ProcessTakeJob | ShrinkUploadJob>): Promise<{ attachmentId: string; bytes: number } | { skipped: string } | { deleted: number }> {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job<ProcessTakeJob | ShrinkUploadJob>): Promise<{ attachmentId: string; bytes: number } | { skipped: string } | { deleted: number }> {
     if (job.name === FORGET_SET_RECORDINGS) return { deleted: await forgetDueSetRecordings(this.prisma, this.storage) };
     try {
       if (job.name === "shrink-upload") return await this.shrink(job as Job<ShrinkUploadJob>);

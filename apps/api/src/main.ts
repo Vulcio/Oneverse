@@ -21,6 +21,7 @@ import { requirePostgres } from "./common/postgres-version.js";
 import { serverVersion } from "./common/version.js";
 import { prisma } from "@oneverse/db";
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { KeepUploadsInterceptor, keepUploads } from "./storage/keep-uploads.js";
 import { McpService } from "./mcp/mcp.service.js";
 import { apiResource } from "./auth/oauth-clients.js";
 import { sendWebResponse, toWebRequest } from "./common/web-fetch.js";
@@ -117,11 +118,13 @@ async function bootstrap() {
   // The MCP endpoint itself: Streamable HTTP, a POST per message (GET and DELETE answer 405).
   const mcp = app.get(McpService);
   expressApp.all("/mcp", (req, res, next) => {
-    mcp.handle(req, res).catch(next);
+    keepUploads(() => mcp.handle(req, res)).catch(next);
   });
 
   // Requests are checked against @oneverse/core's zod schemas (issue #118).
   app.useGlobalPipes(new ZodValidationPipe());
+  // What a request stores is kept from the clean-up until its rows are written (issue #794).
+  app.useGlobalInterceptors(new KeepUploadsInterceptor());
 
   const config = new DocumentBuilder()
     .setTitle("Oneverse API")
