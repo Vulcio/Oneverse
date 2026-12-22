@@ -35,7 +35,7 @@ export async function replaceAutoAttachedArtist(tx: Prisma.TransactionClient, so
   const auto = performers.filter((p) => p.isAutoAttached);
   const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
-  const wanted = artist !== null && !manual.some((p) => same(p.source, artist));
+  const wanted = !!artist && !manual.some((p) => same(p.source, artist));
   if (wanted && auto.length === 1 && same(auto[0]!.source, artist)) return;
   for (const row of auto) {
     const roles = row.roles.filter((role) => role !== "PERFORMER");
