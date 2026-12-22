@@ -1,5 +1,5 @@
 import { parseLyricsQuery, tagLabel, tagPickerGroups, type LocaleValue, type LyricsMatch, type SongSort, type SongVersionSummary, type Tag } from "@oneverse/core";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ListFilter, Quote, Search, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
@@ -128,6 +128,12 @@ function LibraryIndex() {
 
   const sort = search.sort ?? "updatedAt";
   const desc = (search.dir ?? (sort === "updatedAt" || sort === "createdAt" ? "desc" : "asc")) === "desc";
+  // What's asked for now: the address and the search box, which are ahead of `search` while the songs load.
+  const router = useRouter();
+  const askedNow = (): LibrarySearch => {
+    const asked = parseLibrarySearch(router.latestLocation.search);
+    return { ...(asked.list === search.list ? asked : search), q: query.trim() || undefined };
+  };
   const lists = useSmartLists();
   const list = search.list ? lists.find((candidate) => candidate.id === search.list) : undefined;
   const filtered = Object.keys(filtersOf({ ...search, sort: undefined, dir: undefined })).length > 0 || !!search.favorites;
@@ -144,7 +150,7 @@ function LibraryIndex() {
       </div>
 
 
-      <SmartListBar search={search} filtered={filtered} />
+      <SmartListBar search={search} askedNow={askedNow} filtered={filtered} />
 
       {songs.total === 0 && !filtered ? (
         <Empty variant="card">{t("library.noSongsYet")}</Empty>
@@ -248,7 +254,7 @@ function LibraryIndex() {
  * Saving the current filters as a smart list (issue #58); on a smart list,
  * saving changes to it, renaming it or deleting it.
  */
-function SmartListBar({ search, filtered }: { search: LibrarySearch; filtered: boolean }) {
+function SmartListBar({ search, askedNow, filtered }: { search: LibrarySearch; askedNow: () => LibrarySearch; filtered: boolean }) {
   const { t } = useTranslation();
   const navigate = Route.useNavigate();
   const lists = useSmartLists();
@@ -287,8 +293,9 @@ function SmartListBar({ search, filtered }: { search: LibrarySearch; filtered: b
               if (naming === "rename" && list) {
                 await apiClient.updateSmartList(list.id, { name: trimmed });
               } else {
-                const created = await apiClient.createSmartList(trimmed, filtersOf(search));
-                void navigate({ search: { ...filtersOf(search), list: created.id } });
+                const filters = filtersOf(askedNow());
+                const created = await apiClient.createSmartList(trimmed, filters);
+                void navigate({ search: { ...filters, list: created.id } });
               }
             });
           }}
@@ -304,7 +311,7 @@ function SmartListBar({ search, filtered }: { search: LibrarySearch; filtered: b
       ) : list ? (
         <>
           {changed ? (
-            <Button size="sm" disabled={busy} onClick={() => void run(async () => void (await apiClient.updateSmartList(list.id, { filters: filtersOf(search) })))}>
+            <Button size="sm" disabled={busy} onClick={() => void run(async () => void (await apiClient.updateSmartList(list.id, { filters: filtersOf(askedNow()) })))}>
               {t("library.updateSmartList")}
             </Button>
           ) : null}

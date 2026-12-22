@@ -117,6 +117,33 @@ await step("a changed list can be saved again; the sidebar opens it with its fil
     });
 });
 
+await step("a list saved while the songs still load keeps the search just typed", async () => {
+  const list = await api(me, "POST", "/smart-lists", { name: `Quick ${stamp}`, filters: { tagId: tag.id, artist: anna } });
+  await page.goto(`${WEB}/library/songs?list=${list.id}&tagId=${tag.id}&artist=${encodeURIComponent(anna)}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("artist-filter").getByRole("button", { name: "Show every artist" }).click();
+  const save = page.getByRole("button", { name: "Save changes to the list" });
+  await save.waitFor();
+  // The songs found take their time, so the page still shows the ones before.
+  const slow = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue().catch(() => {});
+  };
+  await page.route(/\/song-versions\?/, slow);
+  await page.getByRole("searchbox").fill(stamp.toString());
+  const sent = page.waitForRequest((request) => request.method() === "PATCH" && request.url().includes(list.id));
+  await save.click();
+  const { filters } = (await sent).postDataJSON();
+  await page.unroute(/\/song-versions\?/, slow);
+  if (filters.q !== stamp.toString() || filters.tagId !== tag.id || filters.artist) throw new Error(JSON.stringify(filters));
+  await save.waitFor({ state: "detached" });
+  await api(me, "DELETE", `/smart-lists/${list.id}`);
+  await page.goto(`${WEB}/library/songs`);
+  await page.waitForLoadState("networkidle");
+  await sections().getByRole("link", { name: `Anna tagged ${stamp}` }).click();
+  await page.getByRole("heading", { name: `Anna tagged ${stamp}` }).waitFor();
+});
+
 await step("renamed, then deleted", async () => {
   await page.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Name of the list").fill(`Tagged ${stamp}`);
