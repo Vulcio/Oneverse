@@ -46,6 +46,8 @@ export function recordingClickSettings(own: MetronomeSettings, beat: NonNullable
 export function recordingClickTimes(beat: NonNullable<StemState["beat"]>, anchorPosition: number) {
   const grid = clickGrid({ tempo: beat.tempo, firstBeat: beat.firstBeat, map: beat.map });
   return {
+    /** The same for the same grid: what's placed on it can stay (issue #817). */
+    key: JSON.stringify([beat.tempo, beat.firstBeat, beat.map, anchorPosition]),
     secondsAt: (position: number) => grid.secondsAt(position - anchorPosition),
     positionAt: (seconds: number) => grid.beatAt(seconds) + anchorPosition,
   };

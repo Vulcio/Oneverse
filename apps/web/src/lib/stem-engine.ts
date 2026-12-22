@@ -104,10 +104,15 @@ let startedAt = 0;
 let lastStartAt = 0;
 let offset = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
-// Looping (issue #162): the next pass, scheduled ahead of the loop's end on the audio clock -
-// the timer that schedules it, and the time the song's 0:00 moves to (switchAt) once it's heard.
+// Counts the starts, so the metronome with the recording knows whether they're still where it placed its clicks.
+let starts = 0;
+// Stopped while a new speed is made ready (issue #817): still `playing`, but standing at `offset` until it starts again.
+let standing = false;
+// Looping (issue #162): the next passes, scheduled ahead on the audio clock - the timer that schedules
+// more, when the last one scheduled ends, and the time the song's 0:00 moves to (switchAt) as each is heard.
 let loopTimer: ReturnType<typeof setTimeout> | null = null;
-let nextLoop: { switchAt: number; startedAt: number } | null = null;
+let loopUntil: number | null = null;
+let nextLoops: { switchAt: number; startedAt: number }[] = [];
 // Bumped by each load, so a load that's been replaced drops its results.
 let generation = 0;
 // The load under way, so Play during a prefetch waits for it rather than starting over.
@@ -168,31 +173,38 @@ function stopTimer() {
 
 /** Where it is in the recording (s): the audio clock since its 0:00, at the speed it plays. */
 function now(): number {
-  if (!context) return offset;
-  // The loop's next pass has begun: the song's 0:00 is now that pass's.
-  if (nextLoop && context.currentTime >= nextLoop.switchAt) {
-    startedAt = nextLoop.startedAt;
-    const heard = { epoch: clock ? clock.epochOf(nextLoop.switchAt) : Number.NaN, position: state.loop?.start ?? 0 };
-    nextLoop = null;
+  if (!context || standing) return offset;
+  // The loop's next pass has begun (or several, the page busy meanwhile): the song's 0:00 is now that pass's.
+  let begun: (typeof nextLoops)[number] | undefined;
+  while (nextLoops[0] && context.currentTime >= nextLoops[0].switchAt) begun = nextLoops.shift();
+  if (begun) {
+    startedAt = begun.startedAt;
+    const heard = { epoch: clock ? clock.epochOf(begun.switchAt) : Number.NaN, position: state.loop?.start ?? 0 };
     // Sync play's followers take it as the leader seeking back.
     set({ anchor: heard });
   }
-  return Math.min(state.duration, Math.max(0, (context.currentTime - startedAt) * state.speed));
+  // Started a moment ahead (more with the stretch nodes' latency): not before where it starts, or each press goes back a little (issue #817).
+  return positionAt(Math.max(context.currentTime, lastStartAt));
+}
+
+/** Where in the recording a time on the audio clock is (s), as it plays now. */
+function positionAt(time: number): number {
+  return Math.min(state.duration, Math.max(0, (time - startedAt) * state.speed));
 }
 
 function clearLoopTimer() {
   if (loopTimer) clearTimeout(loopTimer);
   loopTimer = null;
-  nextLoop = null;
+  loopUntil = null;
+  nextLoops = [];
 }
 
-/** The parts from `from` (s), heard at `when` on the audio clock. */
-function startSources(from: number, when: number): AudioBufferSourceNode[] {
-  if (!context) return [];
-  const started: AudioBufferSourceNode[] = [];
+/** The parts (or only these) from `from` (s), heard at `when` on the audio clock, until `until` there (a loop's end) or their own. */
+function startSources(from: number, when: number, until: number | null = null, only?: string) {
+  if (!context) return;
   for (const [id, buffer] of buffers) {
     const gain = gains.get(id);
-    if (!gain || from >= buffer.duration) continue;
+    if (!gain || from >= buffer.duration || (only !== undefined && id !== only)) continue;
     const source = context.createBufferSource();
     source.buffer = buffer;
     // Slower or faster (issue #139): resampled, its pitch put back by the stretch nodes.
@@ -200,48 +212,45 @@ function startSources(from: number, when: number): AudioBufferSourceNode[] {
     source.connect(gain);
     // Early by the transposing's latency: heard at `when`.
     source.start(when - latency, from);
-    started.push(source);
+    if (until !== null) source.stop(until - latency);
+    source.onended = () => (sources = sources.filter((other) => other !== source));
+    sources.push(source);
   }
-  return started;
 }
+
+/** How far ahead a loop's passes are scheduled (s): longer than the page is ever busy, or the next starts late (issue #817). */
+const LOOP_AHEAD = 1.5;
 
 /**
  * Looping (issue #162): the parts stop exactly at the loop's end, and the
- * next pass starts then - both scheduled on the audio clock a moment ahead,
- * so it goes round without a gap. `zero` is the audio clock's time of the
- * song's 0:00 for the pass playing, `pass` its sources (a source's stop,
- * set again, replaces the first: the previous pass's are left to stop at
- * their own end). Not while following Sync play's leader: theirs to loop,
- * heard as their seeks.
+ * next pass starts then - both scheduled on the audio clock well ahead, so
+ * it goes round without a gap, however busy the page. Called again, it only
+ * schedules what's missing. Not while following Sync play's leader: theirs
+ * to loop, heard as their seeks.
  */
-function armLoop(zero = startedAt, pass = sources) {
-  clearLoopTimer();
+function armLoop() {
+  if (loopTimer) clearTimeout(loopTimer);
+  loopTimer = null;
   const loop = state.loop;
-  if (!context || !state.playing || !loop || state.following) return;
-  const endAt = zero + loop.end / state.speed;
-  if (endAt <= context.currentTime) return;
-  for (const source of pass) {
-    try {
-      source.stop(endAt - latency);
-    } catch {
-      // Never started.
-    }
+  if (!context || !state.playing || standing || !loop || state.following) return;
+  const length = (loop.end - loop.start) / state.speed;
+  if (loopUntil === null) {
+    const endAt = startedAt + loop.end / state.speed;
+    if (endAt <= context.currentTime) return;
+    for (const source of sources) source.stop(endAt - latency);
+    loopUntil = endAt;
   }
-  loopTimer = setTimeout(
-    () => {
-      loopTimer = null;
-      if (!context || !state.playing || state.loop !== loop) return;
-      const next = startSources(loop.start, endAt);
-      // The previous pass's, stopping at the loop's end, are dropped once they have.
-      sources = [...sources.filter((source) => (source as AudioBufferSourceNode & { ended?: boolean }).ended !== true), ...next];
-      for (const source of next) source.onended = () => ((source as AudioBufferSourceNode & { ended?: boolean }).ended = true);
-      const nextZero = endAt - loop.start / state.speed;
-      armLoop(nextZero, next);
-      // Set after arming (which clears it): the song's 0:00 moves when the next pass is heard.
-      nextLoop = { switchAt: endAt, startedAt: nextZero };
-    },
-    Math.max(0, (endAt - context.currentTime - 0.3) * 1000),
-  );
+  while (loopUntil < context.currentTime + LOOP_AHEAD + latency) {
+    if (loopUntil - latency < context.currentTime) {
+      // The page was busy for longer than that: from where the loop would be by now.
+      const when = context.currentTime + 0.05 + latency;
+      return startAt(loop.start + (((when - loopUntil) * state.speed) % (loop.end - loop.start)), when);
+    }
+    startSources(loop.start, loopUntil, loopUntil + length);
+    nextLoops.push({ switchAt: loopUntil, startedAt: loopUntil - loop.start / state.speed });
+    loopUntil += length;
+  }
+  loopTimer = setTimeout(armLoop, Math.max(0, (loopUntil - context.currentTime - LOOP_AHEAD - latency) * 1000));
 }
 
 /**
@@ -253,10 +262,15 @@ export function setStemLoop(loop: { start: number; end: number } | null) {
   if (state.following) return;
   const next = loop && loop.end - loop.start > 0.2 ? { start: Math.max(0, loop.start), end: Math.min(state.duration || loop.end, loop.end) } : null;
   set({ loop: next });
+  if (standing) {
+    if (next && (offset < next.start || offset >= next.end)) offset = next.start;
+    return;
+  }
   if (!state.playing || !context) return;
   const ahead = 0.05 + latency;
   // Scheduled a moment ahead: from where it'll be then, or - outside the loop - from the loop's start.
-  const then = now() + ahead * state.speed;
+  now();
+  const then = positionAt(context.currentTime + ahead);
   const from = next && (then < next.start || then >= next.end) ? next.start : then;
   startAt(from, context.currentTime + ahead);
 }
@@ -272,13 +286,15 @@ function startAt(from: number, at?: number, anchor?: { epoch: number; position: 
   if (!context) return;
   stopSources();
   stopTimer();
+  standing = false;
+  starts++;
   // A moment ahead, so every part is scheduled before the first one starts.
   const when = Math.max(at ?? 0, context.currentTime + 0.05 + latency);
   // Asked to start at `at` and pushed later (the clock moved on by a block
   // since `at` was worked out): from where the same timeline is by then,
   // or a restart (a transposition's) puts it a few ms behind its own.
   if (at !== undefined && when > at) from = Math.min(state.duration, from + (when - at) * state.speed);
-  sources = startSources(from, when);
+  startSources(from, when);
   lastStartAt = when;
   startedAt = when - from / state.speed;
   const heard = { epoch: clock ? clock.epochOf(when) : Number.NaN, position: from };
@@ -492,6 +508,7 @@ export function unloadStems(keep = false) {
   delay = null;
   latency = 0;
   offset = 0;
+  standing = false;
   // Following Sync play's leader carries on through the next song's load.
   set({ ...EMPTY, docked: state.docked, following: state.following });
   updateMediaSession();
@@ -683,19 +700,17 @@ async function join(stem: StemFile, buffer: AudioBuffer | null, empty: boolean, 
   set({ duration });
   applyGains(true);
   if (!state.playing || !context) return;
+  // Standing for a new speed: it starts with the others.
+  if (standing) return;
   // The transposing's latency changed: everything again, in place.
   if (latency !== before) return replay();
   const when = context.currentTime + 0.05 + latency;
   const from = (when - startedAt) * state.speed;
-  if (from >= buffer.duration) return;
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.playbackRate.value = state.speed;
-  source.connect(gain);
-  source.start(when - latency, Math.max(0, from));
-  sources.push(source);
-  // Looping: its end, and the next pass, with the others.
-  if (state.loop) armLoop();
+  // Looping: up to its end, and in the passes scheduled already, with the others.
+  const passes = nextLoops;
+  const ends = [...passes.map((pass) => pass.switchAt), loopUntil];
+  if (ends[0] === null || when < ends[0]!) startSources(Math.max(0, from), when, ends[0], stem.id);
+  for (const [index, pass] of passes.entries()) if (pass.switchAt - latency > context.currentTime) startSources(state.loop?.start ?? 0, pass.switchAt, ends[index + 1], stem.id);
 }
 
 // --- transposing (issue #129)
@@ -855,7 +870,7 @@ export async function setStemsTranspose(steps: number, parts: Record<string, boo
   set({ transpose: steps, transposeParts: parts, transposeFailed: false });
   if (!context || state.status !== "ready") return;
   await route();
-  if (latency !== before) replay();
+  if (latency !== before && !standing) replay();
 }
 
 function sameParts(a: Record<string, boolean>, b: Record<string, boolean>): boolean {
@@ -875,18 +890,22 @@ export async function setStemsSpeed(rate: number) {
   const speed = stemSpeed(rate);
   if (state.speed === speed) return;
   if (!context || state.status !== "ready") return set({ speed });
-  const wasPlaying = state.playing;
-  if (wasPlaying) {
+  if (state.playing) {
     offset = now();
+    standing = true;
     stopSources();
     stopTimer();
   }
   set({ speed, transposeFailed: false });
   applyGains(true);
+  const mine = generation;
   await route();
+  if (mine !== generation) return;
   updateMediaSession();
-  if (!wasPlaying || !state.playing || !context) return;
-  if (state.following) return replay();
+  // Changed again meanwhile: that change starts it. Paused, it stays where it stood (issue #817).
+  if (!state.playing || state.speed !== (state.transposeFailed ? 1 : speed)) return;
+  // Paused and played again meanwhile, before the parts were routed for the speed: the same place, on the new route.
+  if (state.following || !standing) return replay();
   startAt(offset);
 }
 
@@ -984,6 +1003,7 @@ export function pauseStems() {
 function pause() {
   if (!state.playing) return;
   offset = now();
+  standing = false;
   stopSources();
   stopTimer();
   element?.pause();
@@ -997,7 +1017,7 @@ export function seekStems(to: number) {
   // Somewhere else than the loop: no longer looping (issue #162).
   if (state.loop && (offset < state.loop.start - 0.05 || offset >= state.loop.end)) set({ loop: null });
   set({ position: offset });
-  if (state.playing) startAt(offset);
+  if (state.playing && !standing) startAt(offset);
   updateMediaSession();
 }
 
@@ -1161,7 +1181,7 @@ export function unfollowStems() {
  * audio and device clocks drift apart (the leader's and the followers').
  */
 export function realignStems() {
-  if (!context || !clock || !state.playing || !state.anchor) return;
+  if (!context || !clock || !state.playing || standing || !state.anchor) return;
   const zero = clock.timeOf(state.anchor.epoch) - state.anchor.position / state.speed;
   if (Math.abs(zero - startedAt) < REPLACE_BEYOND) return;
   noteStemsCorrection(zero - startedAt);
@@ -1223,30 +1243,30 @@ export function useStemsValue<T extends string | number | boolean | null>(pick: 
  * recording's beat (`secondsAt` and `positionAt`: its click grid): the same
  * clock and the same mix, so what the click plays with is what's heard,
  * whatever the output's delay. Null while they don't play (or follow Sync
- * play's leader).
+ * play's leader), or stand for a new speed.
  */
-export function stemsMetronomeHost(grid: { secondsAt(position: number): number; positionAt(seconds: number): number }): MetronomeHost | null {
-  if (!context || !bus || !clock || !state.playing || state.following) return null;
+export function stemsMetronomeHost(grid: { key: string; secondsAt(position: number): number; positionAt(seconds: number): number }): MetronomeHost | null {
+  if (!context || !bus || !clock || !state.playing || standing || state.following) return null;
   const ctx = context;
   return {
     context: ctx,
     output: bus,
     clock,
     speed: state.speed,
+    placed: `${starts} ${grid.key}`,
     secondsAt: grid.secondsAt,
     positionAt: grid.positionAt,
     passes(from, to) {
-      if (!state.playing || context !== ctx) return [];
-      // Past the song's end, nothing; across a loop's end, the next pass from there.
+      if (!state.playing || standing || context !== ctx) return [];
+      // Past the song's end, nothing; across a loop's end, the next passes from there, as far as they're scheduled.
       const end = startedAt + state.duration / state.speed;
+      const stop = loopUntil ?? (state.loop ? Math.min(end, startedAt + state.loop.end / state.speed) : end);
+      const passes = [{ switchAt: from, startedAt }, ...nextLoops];
       const out: { from: number; to: number; zero: number }[] = [];
-      const loop = nextLoop;
-      if (loop && to > loop.switchAt) {
-        if (from < loop.switchAt) out.push({ from, to: loop.switchAt, zero: startedAt });
-        out.push({ from: Math.max(from, loop.switchAt), to, zero: loop.startedAt });
-      } else {
-        const stop = state.loop ? Math.min(end, startedAt + state.loop.end / state.speed) : end;
-        if (from < stop) out.push({ from, to: Math.min(to, stop), zero: startedAt });
+      for (const [index, pass] of passes.entries()) {
+        const begin = Math.max(from, pass.switchAt);
+        const until = Math.min(to, passes[index + 1]?.switchAt ?? stop);
+        if (begin < until) out.push({ from: begin, to: until, zero: pass.startedAt });
       }
       return out;
     },
@@ -1337,7 +1357,11 @@ export async function setStemsTake(take: { samples: Float32Array; part: StemPart
   await route();
   applyGains(true);
   // Playing: heard from where it is, the take with it.
-  if (state.playing) startAt(now() + (0.05 + latency) * state.speed, context.currentTime + 0.05 + latency);
+  if (state.playing && !standing) {
+    now();
+    const when = context.currentTime + 0.05 + latency;
+    startAt(positionAt(when), when);
+  }
 }
 
 /**

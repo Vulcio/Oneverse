@@ -18,8 +18,8 @@ import { refusedWhileRecording } from "#/lib/recording-lock";
  */
 
 const STORAGE_KEY = "songverse.metronome";
-/** How far ahead clicks are scheduled: a hidden tab's timers slow to one a second, so much further then. */
-const LOOKAHEAD = 0.15;
+/** How far ahead clicks are scheduled: longer than a page change keeps a slow phone busy (measured: 0.44 s), or beats are lost (issue #817). A hidden tab's timers slow to one a second, so much further then. */
+const LOOKAHEAD = 0.6;
 const HIDDEN_LOOKAHEAD = 1.5;
 const TICK_MS = 25;
 /** Time to start after a press, so the first click isn't late; longer when leading Sync play, for the others to hear it too (issue #13). */
@@ -161,6 +161,8 @@ export interface MetronomeHost {
   /** The stems' pairing of that clock with the device's, so both say the same of when a sound is heard. */
   clock: OutputClock;
   speed: number;
+  /** Changes when the stems start again somewhere, or on another grid: while it's the same, the clicks placed are still right. */
+  placed: string;
   passes(from: number, to: number): { from: number; to: number; zero: number }[];
   secondsAt(position: number): number;
   positionAt(seconds: number): number;
@@ -189,7 +191,7 @@ function audio(): AudioContext {
 
 /** Plays through the stems' audio from now on (or, with null, its own again), what was scheduled silenced. */
 function useHost(next: MetronomeHost | null) {
-  if (next === host && (next === null || context === next.context)) {
+  if (next === host || (next && host?.context === next.context)) {
     host = next;
     return;
   }
@@ -323,9 +325,10 @@ function scheduleHosted(ctx: AudioContext, horizon: number) {
       scheduled.push({ source, time });
       log?.clicks.push({ time, heardAt: epochFromAudioTime(time), outputAt: epochFromAudioTime(time), clockAt: deviceNow() + (time - ctx.currentTime) * 1000, position: click.position, bar: click.bar, beat: click.beat, sub: click.sub, level: click.level, recording: (time - pass.zero) * host.speed });
     }
+    // As far as the recording's passes are known: past that (a loop's next one), once they are.
+    hostScheduledUntil = pass.to;
   }
   if (log && log.clicks.length > 200) log.clicks.splice(0, log.clicks.length - 200);
-  hostScheduledUntil = horizon;
   scheduled = scheduled.filter((entry) => entry.time > ctx.currentTime - 1);
 }
 
@@ -667,8 +670,10 @@ export function updateMetronome(change: Partial<MetronomeSettings>) {
     emit({ settings: kept });
     return schedule();
   }
-  const nextBeat = Math.floor(positionAt(context.currentTime)) + 1;
-  const at = timeOf(nextBeat);
+  // Changed again before the beat the last change waits for (a slider dragged): still that beat, or it's heard twice (issue #817).
+  const waiting = anchorTime > context.currentTime;
+  const nextBeat = waiting ? anchorPosition : Math.floor(positionAt(context.currentTime)) + 1;
+  const at = waiting ? anchorTime : timeOf(nextBeat);
   cancelFrom(at);
   const oldCount = previous.countIn * previous.numerator;
   const newCount = next.countIn * next.numerator;
@@ -844,8 +849,10 @@ export function playMetronomeWithRecording(timeline: FollowedTimeline, through: 
   load();
   if (state.following) return;
   const settings = normalizeMetronome({ ...timeline.settings, sound: state.settings.sound, volume: state.settings.volume });
+  // The same clicks in the same places (a loop gone round): left as they are, or the one sounding is cut (issue #817).
+  const kept = state.playing && host?.context === through.context && host.placed === through.placed && JSON.stringify(settings) === JSON.stringify(state.settings);
   useHost(through);
-  cancelFrom(0);
+  if (!kept) cancelFrom(0);
   const ctx = through.context;
   state = { ...state, settings };
   output!.gain.value = settings.volume;
@@ -853,7 +860,7 @@ export function playMetronomeWithRecording(timeline: FollowedTimeline, through: 
   anchorTime = timeOf(anchorPosition);
   anchorEpoch = epochFromAudioTime(anchorTime);
   scheduledUntil = Math.max(0, positionAt(ctx.currentTime));
-  hostScheduledUntil = ctx.currentTime;
+  if (!kept) hostScheduledUntil = ctx.currentTime;
   adopted = timeline;
   placing = null;
   followed = null;
