@@ -1404,7 +1404,12 @@ model SongVersion {
   @@index([ownerUserId])
   @@index([ownerOrganizationId])
   @@index([ownerTeamId])
-  @@index([ownerScope, publicationState])
+  // Everything that says who sees a song: the library is counted from this index alone, without reading the songs (issue #804).
+  @@index([ownerScope, publicationState, deletedAt, ownerOrganizationId, ownerUserId, ownerTeamId, id], map: "SongVersion_visibility_idx")
+  // The bin.
+  @@index([deletedAt])
+  // A song deleted for good looks for the ones made from it.
+  @@index([parentVersionId])
   @@index([language])
   @@index([ccli])
   // The library's sorts (issue #341): a page of 50 read in order, not all of them sorted.
