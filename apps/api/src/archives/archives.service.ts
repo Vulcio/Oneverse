@@ -3,9 +3,6 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import type { ArchiveScopeName } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { rm, stat } from "node:fs/promises";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
@@ -14,6 +11,7 @@ import { ARCHIVES_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongHistoryService } from "../song-versions/song-history.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { exportArchive, fileName, type ArchiveOwner } from "./archive-export.js";
 import { importArchiveContent, readArchiveContent } from "./archive-import.js";
@@ -132,23 +130,17 @@ export class ArchivesService {
     return { weekly };
   }
 
-  /** An uploaded archive (a file on disk, removed here), stored and queued to be imported. */
-  async requestImport(user: AuthenticatedUser, scope: ArchiveScopeName, id: string | undefined, file: { path: string; originalname: string } | undefined): Promise<ArchiveSummary> {
+  /** An uploaded archive (on disk), stored and queued to be imported. */
+  async requestImport(user: AuthenticatedUser, scope: ArchiveScopeName, id: string | undefined, file: UploadedDiskFile | undefined): Promise<ArchiveSummary> {
     if (!file) throw new BadRequestException(["file is needed: the archive to import"]);
-    try {
-      const owner = await this.ownerFor(user, scope, id);
-      const { size } = await stat(file.path);
-      if (size === 0) throw new BadRequestException(["The file is empty"]);
-      const sha256 = await hashFile(file.path);
-      await this.storage.putFile(file.path, sha256, size, "application/zip");
-      const row = await this.prisma.client.contentArchive.create({
-        data: { kind: "IMPORT", scope: owner.scope, ...ownerColumns(owner), requestedByUserId: user.id, storageKey: sha256, sizeBytes: BigInt(size), filename: file.originalname.slice(0, 200) },
-      });
-      await this.queue.add(IMPORT_JOB, { archiveId: row.id }, { jobId: jobIdOf(row), removeOnComplete: 100, removeOnFail: 100 });
-      return this.summary(row);
-    } finally {
-      await rm(file.path, { force: true });
-    }
+    const owner = await this.ownerFor(user, scope, id);
+    if (file.size === 0) throw new BadRequestException(["The file is empty"]);
+    const { hash } = await this.storage.putUpload(file, "application/zip");
+    const row = await this.prisma.client.contentArchive.create({
+      data: { kind: "IMPORT", scope: owner.scope, ...ownerColumns(owner), requestedByUserId: user.id, storageKey: hash, sizeBytes: BigInt(file.size), filename: file.originalname.slice(0, 200) },
+    });
+    await this.queue.add(IMPORT_JOB, { archiveId: row.id }, { jobId: jobIdOf(row), removeOnComplete: 100, removeOnFail: 100 });
+    return this.summary(row);
   }
 
   /** An archive's file deleted, and the archive with it. */
@@ -358,14 +350,4 @@ function describeHttp(error: Error): string {
     return Array.isArray(message) ? message.join("; ") : String(message);
   }
   return error.message;
-}
-
-function hashFile(path: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = createHash("sha256");
-    createReadStream(path)
-      .on("data", (chunk) => hash.update(chunk))
-      .on("error", reject)
-      .on("end", () => resolve(hash.digest("hex")));
-  });
 }

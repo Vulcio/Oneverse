@@ -11,7 +11,8 @@ import { BulkUploadPreviewDto } from "./dto/bulk-upload-preview.dto.js";
 import { BulkUploadCommitResultDto, BulkUploadFileMatchDto } from "./dto/bulk-upload-response.dto.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { BYTES_PER_MB, fileSizeLimitsFor } from "../uploads/file-size-limits.js";
-import { SongFileInterceptor } from "../uploads/song-file.interceptor.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { largestSongFile, UploadInterceptor } from "../uploads/upload.interceptor.js";
 
 
 @ApiTags("bulk-upload")
@@ -33,13 +34,13 @@ export class BulkUploadController {
 
   @RateLimit("heavy")
   @Post()
-  @UseInterceptors(SongFileInterceptor("files", BULK_UPLOAD_MAX_FILES_PER_REQUEST))
+  @UseInterceptors(UploadInterceptor("files", { limit: largestSongFile, maxCount: BULK_UPLOAD_MAX_FILES_PER_REQUEST }))
   @ApiConsumes("multipart/form-data")
   @ApiCreatedResponse({ type: BulkUploadCommitResultDto })
   async commit(
     @Param("songbookId") songbookId: string,
     @Body() dto: BulkUploadCommitDto,
-    @UploadedFiles() files: Express.Multer.File[] | undefined,
+    @UploadedFiles() files: UploadedDiskFile[] | undefined,
     @SignedIn() user: AuthenticatedUser,
   ): Promise<Awaited<ReturnType<BulkUploadService["commit"]>>> {
     // Each file within its type's limit (issue #163), set in Admin > Storage.

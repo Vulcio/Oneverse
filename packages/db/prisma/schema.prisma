@@ -390,6 +390,7 @@ model User {
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
   quizFiles                 QuizFile[]               @relation("QuizFileUploader")
+  brandAssets               BrandAsset[]             @relation("BrandAssetUploader")
   hostedQuizRuns            QuizRun[]                @relation("QuizRunHost")
   quizParticipations        QuizParticipant[]        @relation("QuizParticipantUser")
   deckFiles                 DeckFile[]
@@ -4250,11 +4251,15 @@ model BrandAsset {
   mimeType   String
   filename   String
   sizeBytes  Int
+  // Whose storage it counts against, for an organisation's brand (issue #780); a team's counts in its pool.
+  uploadedByUserId String?
   createdAt  DateTime @default(now())
 
-  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  brand      Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  uploadedBy User? @relation("BrandAssetUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
 
   @@index([brandId])
+  @@index([uploadedByUserId])
   @@index([storageKey])
 }
 

@@ -254,7 +254,7 @@ Ce qu'il y a sous les paroles :
   Un écran qui ne suit pas dessine le shader avec moins de détails d'abord, puis plus petit, et revient dès qu'il peut : une clé TV bouge encore sans à-coups, un mini PC le dessine entièrement en pleine taille. Un écran sans WebGL 2 (certaines anciennes clés TV) montre les couleurs du shader, qui dérivent lentement, à la place.
 - **Sa réponse aux effets** - à quel point son **Mouvement**, son **Changement de couleur**, sa **Luminosité** et ses **Éléments** (taches, vagues, particules, faisceaux) bougent quand des effets les déclenchent ; pour un shader, sa **Rotation** et son **Échelle** aussi.
 
-Les polices et les images s'ajoutent à un préréglage de contenu ou d'arrière-plan enregistré : enregistrez-le d'abord ; elles comptent dans votre stockage.
+Les polices et les images s'ajoutent à un préréglage de contenu ou d'arrière-plan enregistré : enregistrez-le d'abord ; elles comptent dans votre stockage, ou dans celui de l'équipe pour un préréglage d'équipe.
 
 ### Effets
 

@@ -34,8 +34,7 @@ export async function getFileSizeLimits(): Promise<FileSizeLimits> {
 
 /**
  * The limits someone's uploads are held to: Admin > Storage's, except for a
- * global admin (issue #183), held only to the server's own ceiling - an
- * upload is in its memory until it's stored.
+ * global admin (issue #183), held only to the server's own ceiling.
  */
 export async function fileSizeLimitsFor(user: { isGlobalAdmin: boolean } | undefined): Promise<Record<AttachmentTypeValue, number>> {
   if (user?.isGlobalAdmin) return Object.fromEntries(ATTACHMENT_TYPES.map((type) => [type, MAX_FILE_SIZE_LIMIT_MB])) as Record<AttachmentTypeValue, number>;

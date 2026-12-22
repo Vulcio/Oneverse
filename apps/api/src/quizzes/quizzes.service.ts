@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { sendFile } from "../files/send-file.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import type { Request, Response } from "express";
 import { isValidQuizFileSignature, presentQuizFiles, QUIZ_FILE_LIMITS, QUIZ_FILE_SELECT, quizFileType } from "./quiz-files.js";
@@ -149,16 +150,20 @@ export class QuizzesService {
     }));
   }
 
+  /** Refused when they can't change the quiz, or its files have no room for `bytes` more: asked before a file is read. */
+  async assertCanAddFile(user: AuthenticatedUser, quizId: string, bytes: number): Promise<void> {
+    await this.quota.assertCanStoreOn(user.id, await this.changeable(user, quizId), bytes);
+  }
+
   /** A picture, a sound or a video for its questions (issue #700); a question then shows it by id. Counts against the quiz's team's pool, else the uploader's. */
-  async addFile(user: AuthenticatedUser, quizId: string, kind: QuizMediaKind, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }): Promise<QuizFileView> {
+  async addFile(user: AuthenticatedUser, quizId: string, kind: QuizMediaKind, file: UploadedDiskFile): Promise<QuizFileView> {
     const quiz = await this.changeable(user, quizId);
     const type = quizFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "audio" ? "A sound is an MP3, M4A, AAC, OGG, WAV, WebM or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
-    if (quiz.ownerTeamId) await this.quota.assertCanStoreForTeam(user.id, quiz.ownerTeamId, file.size);
-    else await this.quota.assertCanStore(user.id, file.size);
-    const size = kind === "picture" ? await pictureSize(file.buffer) : null;
-    const stored = await this.storage.put(file.buffer, type);
+    await this.quota.assertCanStoreOn(user.id, quiz, file.size);
+    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
+    const stored = await this.storage.putUpload(file, type);
     const created = await this.prisma.client.quizFile.create({
       data: { quizId, kind, storageKey: stored.hash, mimeType: type, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
       select: QUIZ_FILE_SELECT,

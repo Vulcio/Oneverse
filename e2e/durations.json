@@ -27,6 +27,7 @@
 "api/decks": 4,
 "api/html-decks": 4,
 "api/imports-stopped": 15,
+"api/upload-storage": 6,
 "api/quizzes": 4,
 "api/quiz-files": 3,
 "api/quiz-runs": 4,

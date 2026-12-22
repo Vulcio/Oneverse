@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { BINNED_TOO, type StorageSettings } from "@oneverse/db";
+import type { StorageSettings } from "@oneverse/db";
 import { decryptSecret, encryptSecret, maskSecret } from "@oneverse/secret-crypto";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -9,7 +9,9 @@ import { LocalDiskStorageDriver } from "./local-disk-storage.driver.js";
 import type { ByteRange, ObjectStorageDriver } from "./object-storage-driver.js";
 import type { Readable } from "node:stream";
 import { S3StorageDriver } from "./s3-storage.driver.js";
+import { backedUpKeysSql, isUsedSql } from "./stored-files.js";
 import { ownStorageDriver } from "./own-storage.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import { redis } from "../jobs/redis.js";
 
 /** Where an object is: the server's storage (null), or an organisation's own bucket by its id (issue #206). */
@@ -168,6 +170,11 @@ export class StorageService {
     return { hash: sha256, sizeBytes };
   }
 
+  /** An upload (issue #780), stored from its temporary file. */
+  async putUpload(file: Pick<UploadedDiskFile, "path" | "sha256" | "size">, contentType: string, location: StorageLocation = null): Promise<StoredObject> {
+    return this.putFile(file.path, file.sha256, file.size, contentType, location);
+  }
+
   async get(hash: string, location: StorageLocation = null): Promise<Buffer> {
     return this.on(location, (driver) => driver.getObject(hash));
   }
@@ -241,35 +248,8 @@ export class StorageService {
         if (files === 0 && !(await deferIfHeld(hash, location))) await this.delete(hash, location);
         continue;
       }
-      const [attachments, avatars, songImages, artistPictures, teamPictures, songbookPictures, seriesPictures, themeFiles, brandFiles, bibleFiles, archives, deckFiles, quizFiles] = await Promise.all([
-        // A file, or a lossless original kept beside one (issue #182).
-        this.prisma.client.attachment.count({ where: { storedInOrganizationId: null, OR: [{ storageKey: hash }, { originalStorageKey: hash }] } }),
-        this.prisma.client.user.count({ where: { avatarStorageKey: hash } }),
-        // Song artwork (issue #85): the same album's is often shared by several songs.
-        this.prisma.client.songVersion.count({ where: { imageStorageKey: hash, ...BINNED_TOO } }),
-        // Artist pictures (issue #86).
-        this.prisma.client.artist.count({ where: { imageStorageKey: hash } }),
-        // Teams' and songbooks' pictures (issue #161).
-        this.prisma.client.team.count({ where: { avatarStorageKey: hash } }),
-        this.prisma.client.songbook.count({ where: { avatarStorageKey: hash } }),
-        // Series' pictures (issue #612).
-        this.prisma.client.eventSeries.count({ where: { avatarStorageKey: hash } }),
-        // Screen themes' pictures, videos and fonts (issue #194).
-        this.prisma.client.screenThemeAsset.count({ where: { storageKey: hash } }),
-        // Brands' logos, backgrounds and fonts (issue #279).
-        this.prisma.client.brandAsset.count({ where: { storageKey: hash } }),
-        // Bible files waiting to be imported (issue #301).
-        this.prisma.client.bible.count({ where: { sourceStorageKey: hash } }),
-        // People's, teams' and organisations' archives, and ones waiting to be imported (issue #351).
-        this.prisma.client.contentArchive.count({ where: { storageKey: hash } }),
-        // Decks' pictures, videos and the PDFs they came from (issue #646).
-        this.prisma.client.deckFile.count({ where: { storageKey: hash } }),
-        // Quizzes' pictures, sounds and videos (issue #700).
-        this.prisma.client.quizFile.count({ where: { storageKey: hash } }),
-      ]);
-      if (attachments === 0 && avatars === 0 && songImages === 0 && artistPictures === 0 && teamPictures === 0 && songbookPictures === 0 && seriesPictures === 0 && themeFiles === 0 && brandFiles === 0 && bibleFiles === 0 && archives === 0 && deckFiles === 0 && quizFiles === 0) {
-        if (!(await deferIfHeld(hash, null))) await this.delete(hash);
-      }
+      const [{ used } = { used: true }] = await this.prisma.client.$queryRaw<{ used: boolean }[]>(isUsedSql(hash));
+      if (!used && !(await deferIfHeld(hash, null))) await this.delete(hash);
     }
   }
 
@@ -320,32 +300,11 @@ export class StorageService {
 
   /**
    * Every stored object something references (issue #119): what a backup copies
-   * and a restore brings back. The same columns deleteUnreferenced() checks - a
-   * new kind of stored file goes in both. Binned songs' artwork too.
-   *
-   * Not people's archives (issue #351, ContentArchive): each is a copy of
-   * files the backup already has, made again weekly, and kept two weeks -
-   * a restored server shows them as gone, and the next ones are made.
-   * Nor files in an organisation's own bucket (issue #206): the
-   * organisation keeps those.
+   * and a restore brings back, from the one list of kinds of file (STORED_FILES).
+   * Files in an organisation's own bucket (issue #206) aren't: it keeps those.
    */
   async storedKeys(): Promise<string[]> {
-    const rows = await this.prisma.client.$queryRaw<{ key: string }[]>`
-      SELECT key FROM (
-        SELECT "storageKey" AS key FROM "Attachment" WHERE "storedInOrganizationId" IS NULL
-        UNION SELECT "originalStorageKey" FROM "Attachment" WHERE "storedInOrganizationId" IS NULL
-        UNION SELECT "avatarStorageKey" FROM "User"
-        UNION SELECT "imageStorageKey" FROM "SongVersion"
-        UNION SELECT "imageStorageKey" FROM "Artist"
-        UNION SELECT "avatarStorageKey" FROM "Team"
-        UNION SELECT "avatarStorageKey" FROM "Songbook"
-        UNION SELECT "avatarStorageKey" FROM "EventSeries"
-        UNION SELECT "storageKey" FROM "ScreenThemeAsset"
-        UNION SELECT "storageKey" FROM "BrandAsset"
-        UNION SELECT "sourceStorageKey" FROM "Bible"
-        UNION SELECT "storageKey" FROM "DeckFile"
-        UNION SELECT "storageKey" FROM "QuizFile"
-      ) keys WHERE key IS NOT NULL ORDER BY key`;
+    const rows = await this.prisma.client.$queryRaw<{ key: string }[]>(backedUpKeysSql());
     return rows.map((row) => row.key);
   }
 

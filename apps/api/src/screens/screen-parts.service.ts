@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from "../common/types/authenticated-request.js
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import { presentScreenThemeAssets, screenThemeAssetType } from "./screen-theme-assets.js";
 import { ASSET_SELECT } from "./screen-templates.js";
@@ -84,12 +85,17 @@ export class ScreenPartsService {
     await this.storage.deleteUnreferenced(assets.map((asset) => asset.storageKey));
   }
 
+  /** Refused when they can't change the part, or there's no room for `bytes` more: asked before a file is read. */
+  async assertCanAddAsset(user: AuthenticatedUser, partId: string, bytes: number): Promise<void> {
+    await this.quota.assertCanStoreOn(user.id, await this.changeable(user, partId), bytes);
+  }
+
   /**
    * A part's own file: a content theme's font, a background theme's picture,
-   * looping video or ISF shader. Counts against the uploader's storage; the part's
+   * looping video or ISF shader. Counts against its team's pool, or its owner's storage; the part's
    * document then refers to it by id (text.customFont, background.media, background.shader.asset).
    */
-  async addAsset(user: AuthenticatedUser, partId: string, kind: ScreenThemeAssetKind, file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+  async addAsset(user: AuthenticatedUser, partId: string, kind: ScreenThemeAssetKind, file: UploadedDiskFile) {
     const part = await this.changeable(user, partId);
     if (!ASSET_KINDS[part.kind as ScreenPartKind].includes(kind)) throw new BadRequestException(part.kind === "content" ? "A content theme takes fonts" : part.kind === "background" ? "A background theme takes pictures, videos and shaders" : "Effects take no files");
     const type = screenThemeAssetType(kind, file.mimetype, file.originalname);
@@ -97,11 +103,11 @@ export class ScreenPartsService {
     if (file.size > type.limit) throw new PayloadTooLargeException(type.limit < 1024 * 1024 ? `This file is over ${Math.round(type.limit / 1024)} KB` : `This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
     if (kind === "shader") {
       // Checked as every screen will read it: a shader without a usable ISF header isn't kept.
-      const shader = readIsf(file.buffer.toString("utf8"));
+      const shader = readIsf((await readUpload(file)).toString("utf8"));
       if ("error" in shader) throw new BadRequestException(shader.error);
     }
-    await this.quota.assertCanStore(user.id, file.size);
-    const stored = await this.storage.put(file.buffer, type.mimeType);
+    await this.quota.assertCanStoreOn(user.id, part, file.size);
+    const stored = await this.storage.putUpload(file, type.mimeType);
     const asset = await this.prisma.client.screenThemeAsset.create({
       data: { partId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes },
       select: ASSET_SELECT,

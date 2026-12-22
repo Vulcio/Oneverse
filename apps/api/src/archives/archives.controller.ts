@@ -1,14 +1,12 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Param, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { ArchiveOwnerSchema, ArchiveScheduleSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
-import multer from "multer";
-import { tmpdir } from "node:os";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Public } from "../common/decorators/public.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { UPLOAD_OPTIONS } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import { zodDto } from "../common/zod-validation.js";
 import { sendFile } from "../files/send-file.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
@@ -52,9 +50,8 @@ export class ArchivesController {
   @Post("import")
   @RateLimit("heavy")
   @ApiConsumes("multipart/form-data")
-  // Written to a temporary file as it comes, never held in memory: an archive can be big.
-  @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, storage: multer.diskStorage({ destination: tmpdir() }), limits: { fileSize: ARCHIVE_IMPORT_MAX_BYTES } }))
-  import(@SignedIn() user: AuthenticatedUser, @Body() body: ArchiveOwnerDto, @UploadedFile() file: Express.Multer.File | undefined) {
+  @UseInterceptors(UploadInterceptor("file", { limit: ARCHIVE_IMPORT_MAX_BYTES }))
+  import(@SignedIn() user: AuthenticatedUser, @Body() body: ArchiveOwnerDto, @UploadedFile() file: UploadedDiskFile | undefined) {
     return this.archives.requestImport(user, body.scope, body.id, file);
   }
 

@@ -35,7 +35,8 @@ import { StorageService } from "../storage/storage.service.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 
 import { BYTES_PER_MB, fileSizeLimitsFor } from "../uploads/file-size-limits.js";
-import { SongFileInterceptor } from "../uploads/song-file.interceptor.js";
+import { type UploadedDiskFile, uploadHead } from "../common/uploads.js";
+import { largestSongFile, UploadInterceptor } from "../uploads/upload.interceptor.js";
 
 /** How a type is called in a message. */
 const FILE_TYPE_NAMES: Record<AttachmentTypeValue, string> = {
@@ -87,13 +88,16 @@ export class AttachmentsController {
   @RateLimit("heavy")
   @Post()
   @UseGuards(SongverseGuard)
-  @UseInterceptors(SongFileInterceptor("file"))
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: largestSongFile,
+    allowed: { service: AttachmentsService, check: (attachments, { user, params }, bytes) => attachments.assertCanAddFile(user, String(params.songVersionId), bytes) },
+  }))
   @ApiConsumes("multipart/form-data")
   @ApiCreatedResponse({ type: AttachmentResponseDto })
   async upload(
     @Param("songVersionId") songVersionId: string,
     @Body() dto: UploadAttachmentDto,
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFile() file: UploadedDiskFile | undefined,
     @SignedIn() user: AuthenticatedUser,
   ): ReturnType<AttachmentsService["upload"]> {
     if (!file) throw new BadRequestException("A file is required");
@@ -104,18 +108,16 @@ export class AttachmentsController {
     let mimeType = file.mimetype;
     if (dto.type === "AUDIO") {
       // Browsers give some audio files (.opus, say) no type or a generic one: then the bytes decide.
-      if (!mimeType.startsWith("audio/")) mimeType = sniffAudioType(file.buffer) ?? mimeType;
+      if (!mimeType.startsWith("audio/")) mimeType = sniffAudioType(await uploadHead(file, 16)) ?? mimeType;
       if (!mimeType.startsWith("audio/")) throw new UnsupportedMediaTypeException("That isn't an audio file");
       // A WAV with nothing after its header (a take where nothing was captured) can't be played anywhere.
-      if (file.buffer.length <= 44 && file.buffer.toString("ascii", 0, 4) === "RIFF") throw new BadRequestException("The recording is empty");
+      if (file.size <= 44 && (await uploadHead(file, 4)).toString("ascii") === "RIFF") throw new BadRequestException("The recording is empty");
     }
     return this.attachmentsService.upload(
       user,
       songVersionId,
       dto.type,
-      file.originalname,
-      mimeType,
-      file.buffer,
+      { ...file, mimetype: mimeType },
       dto.stemPart ?? null,
       dto.visibility ?? "PRIVATE",
       dto.teamId ?? null,

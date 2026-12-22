@@ -133,7 +133,7 @@ export function useUsersColumns(currentUserId: string, onAction: (action: UserAc
           const user = row.original;
           return (
             <div className="text-sm">
-              <p>
+              <p className={cn(user.limitBytes !== null && user.usedBytes > user.limitBytes && "font-medium text-destructive")}>
                 {formatBytes(user.usedBytes)} / {user.limitBytes === null ? t("admin.storageUnlimited") : formatBytes(user.limitBytes)}
               </p>
             </div>
