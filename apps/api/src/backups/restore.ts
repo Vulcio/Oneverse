@@ -21,7 +21,8 @@ import { parseArgs } from "node:util";
 import { decryptStream, dumpPassphrase } from "./backup-crypto.js";
 import { destinationFromEnv, targetFor } from "./backup-settings.js";
 import { readAll, type BackupTarget } from "./backup-target.js";
-import { libpqUrl, majorOf, pgToolFor, run } from "./pg-tools.js";
+import { postgresMajor, postgresTooOld } from "../common/postgres-version.js";
+import { libpqUrl, pgToolFor, run } from "./pg-tools.js";
 import { dumpTime } from "./rotation.js";
 
 const { values } = parseArgs({
@@ -55,6 +56,8 @@ async function restoreDatabase(target: BackupTarget, databaseUrl: string) {
   say(`Restoring the database from ${dump.key} (${dump.at.toISOString()}, ${dump.size} bytes)`);
 
   const { tables, major } = await inspect(databaseUrl);
+  const tooOld = postgresTooOld(major);
+  if (tooOld) throw new Error(tooOld);
   if (tables > 0) throw new Error(`The database already has ${tables} table(s): restore into an empty one (create it, then point --database-url at it)`);
 
   const dir = await mkdtemp(join(tmpdir(), "oneverse-restore-"));
@@ -76,8 +79,7 @@ async function inspect(databaseUrl: string): Promise<{ tables: number; major: nu
   const client = prismaClientFor(databaseUrl);
   try {
     const rows = await client.$queryRaw<{ count: bigint }[]>`SELECT count(*) AS count FROM information_schema.tables WHERE table_schema = 'public'`;
-    const version = await client.$queryRaw<{ server_version_num: string }[]>`SHOW server_version_num`;
-    return { tables: Number(rows[0]?.count ?? 0), major: majorOf(version[0]?.server_version_num) };
+    return { tables: Number(rows[0]?.count ?? 0), major: await postgresMajor(client) };
   } finally {
     await client.$disconnect();
   }

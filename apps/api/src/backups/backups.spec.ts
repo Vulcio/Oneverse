@@ -8,7 +8,7 @@ import { createWriteStream, createReadStream } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { decryptStream, encryptStream } from "./backup-crypto.js";
 import { DirBackupTarget, readAll } from "./backup-target.js";
-import { libpqUrl, majorOf, pgToolFor } from "./pg-tools.js";
+import { libpqUrl, pgToolFor } from "./pg-tools.js";
 import { mkdirSync } from "node:fs";
 import { dumpKey, dumpsToKeep, dumpTime, isoWeek } from "./rotation.js";
 
@@ -129,9 +129,6 @@ describe("pgToolFor", () => {
       expect(pgToolFor("pg_dump", null, root)).toBe(join(root, "19", "bin", "pg_dump"));
       expect(pgToolFor("pg_restore", 18, root)).toBe("pg_restore");
       expect(pgToolFor("pg_dump", 18, join(root, "missing"))).toBe("pg_dump");
-      expect(majorOf("180006")).toBe(18);
-      expect(majorOf("190000")).toBe(19);
-      expect(majorOf(undefined)).toBeNull();
     } finally {
       await rm(root, { recursive: true, force: true });
     }

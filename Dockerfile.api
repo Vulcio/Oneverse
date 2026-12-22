@@ -49,10 +49,11 @@ ENV NODE_ENV=production
 # Only the runtime image needs it; without it, takes stay as recorded (WAV).
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # pg_dump and pg_restore for the backups (issue #119), from PostgreSQL's own
-# packages, one per major version: pg_dump refuses a server newer than itself,
-# and the backup picks the one matching the server (pg-tools.ts's pgToolFor).
-# Add a major here when Postgres gets a new one.
-ARG POSTGRES_CLIENTS="16 17 18 19"
+# packages: pg_dump refuses a server newer than itself, and reads older ones.
+# 19 is the oldest server Oneverse runs on (issue #772). Add a major here when
+# Postgres gets a new one: the backup picks the one fitting the server
+# (pg-tools.ts's pgToolFor).
+ARG POSTGRES_CLIENTS="19"
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
  && apt-get install -y --no-install-recommends $(for major in ${POSTGRES_CLIENTS}; do echo postgresql-client-$major; done) \
@@ -71,9 +72,10 @@ WORKDIR /repo/apps/api
 EXPOSE 3001
 # Applies pending Prisma migrations before the API starts (the database's
 # address from prisma.config.ts, which reads DATABASE_URL), so a deploy never
-# runs new code against an old schema. Safe when several instances start at
+# runs new code against an old schema. A PostgreSQL too old for Oneverse is
+# refused first (check-postgres.ts), before anything in it changes. Safe when several instances start at
 # once (Prisma takes a database lock), and a failed migration keeps the new
 # version from starting. The Worker's command override (`node
 # dist/worker.js`) replaces this line, so only the API migrates. `exec` makes
 # node PID 1 so it receives the container's stop signal.
-CMD ["sh", "-c", "/repo/packages/db/node_modules/.bin/prisma migrate deploy --config /repo/packages/db/prisma.config.ts && exec node dist/main.js"]
+CMD ["sh", "-c", "node dist/check-postgres.js && /repo/packages/db/node_modules/.bin/prisma migrate deploy --config /repo/packages/db/prisma.config.ts && exec node dist/main.js"]

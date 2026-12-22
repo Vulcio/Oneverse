@@ -35,8 +35,8 @@ const PG_LIB = "/usr/lib/postgresql";
  * The pg_dump or pg_restore that fits a server of this major version: the
  * same major if installed, else the lowest newer one (pg_dump refuses a server
  * newer than itself, and reads older ones), else whichever is on the PATH. The
- * image installs several (Dockerfile.api's POSTGRES_CLIENTS), so a server
- * upgraded from 16 to 18 keeps being backed up.
+ * image can install several (Dockerfile.api's POSTGRES_CLIENTS), so a server
+ * moved to a newer major keeps being backed up.
  */
 export function pgToolFor(tool: "pg_dump" | "pg_restore", serverMajor: number | null, root = PG_LIB): string {
   let installed: number[] = [];
@@ -51,10 +51,4 @@ export function pgToolFor(tool: "pg_dump" | "pg_restore", serverMajor: number | 
   if (installed.length === 0) return tool;
   const pick = serverMajor === null ? installed.at(-1)! : (installed.find((major) => major >= serverMajor) ?? installed.at(-1)!);
   return join(root, String(pick), "bin", tool);
-}
-
-/** server_version_num (180006) → 18. */
-export function majorOf(versionNum: string | number | null | undefined): number | null {
-  const value = Number(versionNum);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value / 10000) : null;
 }

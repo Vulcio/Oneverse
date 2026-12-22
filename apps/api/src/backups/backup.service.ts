@@ -12,7 +12,8 @@ import { StorageService } from "../storage/storage.service.js";
 import { dumpPassphrase, encryptStream } from "./backup-crypto.js";
 import { getEffectiveBackupSettings, targetFor, type BackupSchedule } from "./backup-settings.js";
 import { bufferStream, readAll, type BackupTarget } from "./backup-target.js";
-import { libpqUrl, majorOf, pgToolFor, run } from "./pg-tools.js";
+import { postgresMajor } from "../common/postgres-version.js";
+import { libpqUrl, pgToolFor, run } from "./pg-tools.js";
 import { dumpKey, dumpsToKeep, dumpTime } from "./rotation.js";
 
 /** A file deleted from the main storage, kept in the backup since this date until its retention ends. */
@@ -132,9 +133,8 @@ export class BackupService {
   }
 
   /** The database server's major version, for the pg_dump that fits it. */
-  private async serverMajor(): Promise<number | null> {
-    const rows = await this.prisma.client.$queryRaw<{ server_version_num: string }[]>`SHOW server_version_num`.catch(() => []);
-    return majorOf(rows[0]?.server_version_num);
+  private serverMajor(): Promise<number | null> {
+    return postgresMajor(this.prisma.client).catch(() => null);
   }
 
   private async copyFiles(target: BackupTarget, keys: string[], schedule: BackupSchedule) {
