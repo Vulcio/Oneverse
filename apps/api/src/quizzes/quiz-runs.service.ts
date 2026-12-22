@@ -31,6 +31,7 @@ import {
   type HideQuizWordRequest,
   type QuizClockRequest,
   type QuizRunSummary,
+  type QuizJoiningRequest,
   type QuizRunView,
   type StartQuizRunRequest,
   type SyncPresenting,
@@ -71,6 +72,7 @@ const RUN_SELECT = {
   pausedAt: true,
   leftMs: true,
   pausedMs: true,
+  joiningClosed: true,
   quiz: {
     select: {
       name: true,
@@ -208,6 +210,17 @@ export class QuizRunsService {
     return this.view(await this.run(runId), { host: true });
   }
 
+  /** Joining closed to new people, or open again (issue #783), by whoever runs it. */
+  async joining(user: AuthenticatedUser, runId: string, data: QuizJoiningRequest): Promise<QuizRunView> {
+    const run = await this.hosted(user, runId);
+    if (!run.open) throw new ConflictException({ code: "QUIZ_RUN_ENDED", message: "This run is over" });
+    if (run.joiningClosed === data.open) {
+      await this.prisma.client.quizRun.update({ where: { id: runId }, data: { joiningClosed: !data.open } });
+      await this.announce(runId, run.setlistId);
+    }
+    return this.view(await this.run(runId), { host: true });
+  }
+
   /** Someone taken out of a run by whoever runs it (issue #714), their answers with them: a name that can't be shown. */
   async removePlayer(user: AuthenticatedUser, runId: string, participantId: string): Promise<void> {
     const run = await this.hosted(user, runId);
@@ -279,7 +292,7 @@ export class QuizRunsService {
   async atCode(typed: string): Promise<QuizRunAtCode> {
     const run = await this.byCode(typed);
     const participants = await this.prisma.client.quizParticipant.count({ where: { runId: run.id } });
-    return { code: run.code, name: run.quiz.name, phase: run.phase as QuizRunPhase, joinable: participants < QUIZ_RUN_LIMITS.participants };
+    return { code: run.code, name: run.quiz.name, phase: run.phase as QuizRunPhase, joinable: !run.joiningClosed && participants < QUIZ_RUN_LIMITS.participants, joiningClosed: run.joiningClosed };
   }
 
   /**
@@ -304,17 +317,34 @@ export class QuizRunsService {
     }
     const name = user ? user.firstName : data.name;
     if (!name) throw new BadRequestException(["name is required"]);
-    if ((await this.prisma.client.quizParticipant.count({ where: { runId: run.id } })) >= QUIZ_RUN_LIMITS.participants) {
-      throw new ConflictException({ code: "QUIZ_RUN_FULL", message: `This run is full: ${QUIZ_RUN_LIMITS.participants} people play at most` });
-    }
-    const participant = await this.prisma.client.quizParticipant
-      .create({ data: { runId: run.id, name: name.slice(0, QUIZ_RUN_LIMITS.name), userId: user?.id ?? null, tokenHash: hash(token) }, select: PARTICIPANT_SELECT })
+    const participant = await this.addPlayer({ runId: run.id, name: name.slice(0, QUIZ_RUN_LIMITS.name), userId: user?.id ?? null, tokenHash: hash(token) })
       .catch((err: unknown) => {
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ConflictException("Already joined: join again from the same device");
         throw err;
       });
     this.announceSoon(run.id, run.setlistId);
     return { token, run: await this.view(await this.run(run.id), { host: false, participant }) };
+  }
+
+  /**
+   * A new player, if there's room and joining is open. The run's row is held
+   * while they're counted, so people joining at once are let in one after
+   * the other and never go past the limit (issue #783).
+   */
+  private async addPlayer(data: Prisma.QuizParticipantUncheckedCreateInput): Promise<ParticipantRow> {
+    return this.prisma.client.$transaction(
+      async (tx) => {
+        const [run] = await tx.$queryRaw<{ open: boolean; joiningClosed: boolean }[]>`SELECT open, "joiningClosed" FROM "QuizRun" WHERE id = ${data.runId} FOR NO KEY UPDATE`;
+        if (!run?.open) throw new NotFoundException({ code: "QUIZ_RUN_NOT_FOUND", message: "No quiz is running with this code" });
+        if (run.joiningClosed) throw new ConflictException({ code: "QUIZ_JOINING_CLOSED", message: "Joining is closed for this quiz" });
+        if ((await tx.quizParticipant.count({ where: { runId: data.runId } })) >= QUIZ_RUN_LIMITS.participants) {
+          throw new ConflictException({ code: "QUIZ_RUN_FULL", message: `This run is full: ${QUIZ_RUN_LIMITS.participants} people play at most` });
+        }
+        return tx.quizParticipant.create({ data, select: PARTICIPANT_SELECT });
+      },
+      // A whole room joins at once: they wait their turn.
+      { maxWait: 20_000, timeout: 20_000 },
+    );
   }
 
   /** A phone's answer to the question asked: once, while its time runs; scored by how right and how quick. */
@@ -545,6 +575,7 @@ export class QuizRunsService {
       paused: run.pausedAt && phase === "asking" ? { left: run.leftMs } : null,
       players,
       participants,
+      joiningClosed: run.joiningClosed,
       answered: answers.length,
       counts,
       words,

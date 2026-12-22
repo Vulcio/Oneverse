@@ -1,4 +1,4 @@
-import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -90,6 +90,8 @@ export interface OperatorHostQuizRuns {
   hide?: (runId: string, data: HideQuizWordRequest) => Promise<void>;
   /** The question asked paused, started again, given more time or closed (issue #714). */
   clock?: (runId: string, data: QuizClockRequest) => Promise<QuizRunView>;
+  /** Joining closed to new people, or open again (issue #783). */
+  joining?: (runId: string, data: QuizJoiningRequest) => Promise<QuizRunView>;
   /** Someone taken out of the run (issue #714). */
   removePlayer?: (runId: string, participantId: string) => Promise<void>;
 }

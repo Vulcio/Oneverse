@@ -213,6 +213,10 @@ A quiz goes in a set too, in a deck or on its own with **Add a quiz** (see [Sets
 
 In the console, a quiz's tiles are named by step (**Join**, **1 · Asking**, **1 · Results**, **Leaderboard**…), and its **Quiz** panel shows the question asked with its answers, how many have answered and the time left. **Pause** stops the clock on every screen and phone, and answers wait until **Resume**; **+10 s** gives more time, **Close answers now** ends the question's time at once, and **Back** returns to the step before. The list of players (**3 players: see who**) can take one out: **Remove**, then **Remove** again, and their phone shows they're no longer in the quiz.
 
+### Closing joining
+
+**Close joining**, in the console's **Quiz** panel or among the controls of Slides' **Play** on a Quiz slide, stops anyone new getting in: the screens say **Joining is closed** instead of showing the code. Everyone already playing carries on, and gets back in if their phone reloads. **Open joining** lets people in again. A quiz takes 500 people at most.
+
 ## HTML presentations
 
 An HTML presentation imported (see [Your decks](/slides/#your-decks)) is one slide showing the file as it is, its pages that slide's steps: in the slide list it's one slide, in Live and the console's tiles one tile a page, named by its heading.

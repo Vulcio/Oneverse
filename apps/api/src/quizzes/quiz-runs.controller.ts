@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, Headers, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { HideQuizWordSchema, JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema, QuizClockSchema } from "@oneverse/core";
+import { HideQuizWordSchema, JoinQuizRunSchema, MoveQuizRunSchema, QuizAnswerSchema, QuizClockSchema, QuizJoiningSchema } from "@oneverse/core";
 import { Public } from "../common/decorators/public.decorator.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -14,6 +14,7 @@ class JoinQuizRunDto extends zodDto(JoinQuizRunSchema) {}
 class QuizAnswerDto extends zodDto(QuizAnswerSchema) {}
 class HideQuizWordDto extends zodDto(HideQuizWordSchema) {}
 class QuizClockDto extends zodDto(QuizClockSchema) {}
+class QuizJoiningDto extends zodDto(QuizJoiningSchema) {}
 
 const PARTICIPANT = { name: "X-Quiz-Participant", required: false, description: "A phone's token, given when it joined" } as const;
 
@@ -21,8 +22,9 @@ const PARTICIPANT = { name: "X-Quiz-Participant", required: false, description: 
  * A quiz's runs (issue #700). Phones join and answer without an account, so
  * these routes aren't behind the quizzes feature: whoever runs one had it.
  * Starting one is `POST /quizzes/:quizId/runs`. A room's phones share one
- * address on its wifi, so the per-address limit would stop them: what bounds
- * these is the run's own (500 people, one answer each per question).
+ * address on its wifi, so the per-address limit would stop them: a code looked
+ * up and a run joined have a higher limit of their own (issue #783), and the
+ * rest is bounded by the run (500 people, one answer each per question).
  */
 @ApiTags("quizzes")
 @Controller("quiz-runs")
@@ -30,7 +32,7 @@ export class QuizRunsController {
   constructor(private readonly runs: QuizRunsService) {}
 
   @Public()
-  @RateLimit("none")
+  @RateLimit("quiz")
   @Get("code/:code")
   @ApiOperation({ summary: "A run by its code", description: "Its quiz's name and whether it takes people, before joining." })
   atCode(@Param("code") code: string): ReturnType<QuizRunsService["atCode"]> {
@@ -38,10 +40,10 @@ export class QuizRunsController {
   }
 
   @Public()
-  @RateLimit("none")
+  @RateLimit("quiz")
   @Post("code/:code/join")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Joins a run", description: "Signed in (a Bearer token): under their first name, the same player from any device. Otherwise under `name`. Gives the token the phone answers with; `token` joins again as the same player." })
+  @ApiOperation({ summary: "Joins a run", description: "Signed in (a Bearer token): under their first name, the same player from any device. Otherwise under `name`. Gives the token the phone answers with; `token` joins again as the same player. 409 QUIZ_RUN_FULL with 500 people in, QUIZ_JOINING_CLOSED once whoever runs it closed joining." })
   join(@Param("code") code: string, @Body() dto: JoinQuizRunDto, @Headers("authorization") bearer: string | undefined): ReturnType<QuizRunsService["join"]> {
     return this.runs.join(code, dto, bearer);
   }
@@ -114,6 +116,14 @@ export class QuizRunsController {
   @ApiOperation({ summary: "Pauses the question asked, starts it again, gives it more time, or closes its answers now", description: "Issue #714: for whoever runs it. Paused, answers wait (409 QUIZ_PAUSED) and its time left is kept; 409 QUIZ_NOT_ASKING when no question is asked." })
   clock(@Param("runId") runId: string, @Body() dto: QuizClockDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["clock"]> {
     return this.runs.clock(user, runId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Feature("quizzes")
+  @Post(":runId/joining")
+  @ApiOperation({ summary: "Closes joining, or opens it again", description: "Issue #783: for whoever runs it. Closed, nobody new gets in (409 QUIZ_JOINING_CLOSED); those already in come back as before." })
+  joining(@Param("runId") runId: string, @Body() dto: QuizJoiningDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizRunsService["joining"]> {
+    return this.runs.joining(user, runId, dto);
   }
 
   @ApiBearerAuth()

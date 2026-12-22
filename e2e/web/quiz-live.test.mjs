@@ -83,6 +83,27 @@ try {
     await desk.locator('[data-testid="operator-quiz-players"][data-count="1"]').waitFor({ timeout: 10000 });
   });
 
+  await step("joining closed from the console: the screen and a new phone say so, the player gets back in; then open again", async () => {
+    await desk.getByTestId("operator-quiz-joining").getByText("Close joining").click();
+    page = tv;
+    await tv.locator('[data-element="join"][data-closed]').getByText("Joining is closed").waitFor({ timeout: 10000 });
+    const late = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true });
+    page = late;
+    await late.goto(`${SCREEN}/j/${code}`);
+    await late.getByTestId("quiz-phone-closed").waitFor();
+    page = phone;
+    await phone.reload();
+    await phone.getByTestId("quiz-phone-in").waitFor();
+    page = desk;
+    await desk.getByTestId("operator-quiz-joining").getByText("Open joining").click();
+    page = tv;
+    await tv.locator('[data-element="join"]:not([data-closed])').waitFor({ timeout: 10000 });
+    page = late;
+    await late.reload();
+    await late.getByTestId("quiz-phone-nickname").waitFor();
+    await late.close();
+  });
+
   await step("the question asked from the console: on the screen and the phone, the answer counted", async () => {
     await tiles.nth(1).click();
     await desk.locator('[data-testid="operator-quiz-run"][data-phase="asking"]').waitFor({ timeout: 10000 });

@@ -16,7 +16,7 @@ export interface QuizShown {
   counts: number[];
   sample: boolean;
   /** The run it's played with (issue #700): where to join, its time, how many are in. */
-  run: { code: string; joinUrl: string; closesAt: number | null; offset: number; participants: number; answered: number; /** Paused (issue #714): the time left, standing still. */ paused: { left: number | null } | null } | null;
+  run: { code: string; joinUrl: string; closesAt: number | null; offset: number; participants: number; answered: number; /** Nobody new gets in (issue #783). */ joiningClosed: boolean; /** Paused (issue #714): the time left, standing still. */ paused: { left: number | null } | null } | null;
   /** The question's picture, sound or video (issue #700), with its address; null without one. */
   media: (QuizFileView & { fit: "contain" | "cover" }) | null;
   /** A Slider's numbers and a Pin answer's spots answered, and how many got it right (issue #702): the run's, or samples. */
@@ -58,7 +58,7 @@ export function useQuizShown(slide: DeckSlide, quizzes: DeckQuizzes | undefined,
       counts: live ?? (run ? at.question.choices.map(() => 0) : quizSampleCounts(at.question)),
       sample: !run,
       media: file ? { ...file, fit: at.question.media!.fit } : null,
-      run: run ? { code: run.code, joinUrl: run.joinUrl, closesAt: run.question?.id === at.question.id ? run.closesAt : null, offset: clockOffset(run), participants: run.participants, answered: run.question?.id === at.question.id ? run.answered : 0, paused: run.question?.id === at.question.id ? (run.paused ?? null) : null } : null,
+      run: run ? { code: run.code, joinUrl: run.joinUrl, closesAt: run.question?.id === at.question.id ? run.closesAt : null, offset: clockOffset(run), participants: run.participants, joiningClosed: !!run.joiningClosed, answered: run.question?.id === at.question.id ? run.answered : 0, paused: run.question?.id === at.question.id ? (run.paused ?? null) : null } : null,
     };
   }, [quiz, step, run]);
 }
@@ -98,8 +98,8 @@ export function DeckQuizElement({ element, place, text, color, placeholders, pla
   if (element.kind === "media") return <Media element={element} place={place} shown={shown} placeholders={placeholders} plays={plays} />;
   if (element.kind === "choices") return <Choices element={element} place={place} text={text} color={color} placeholders={placeholders} shown={shown} />;
   if (element.kind === "countdown") return <Countdown element={element} place={place} text={text} color={color} placeholders={placeholders} shown={shown} />;
-  if (shown?.run) return <Join element={element} place={place} color={color} label={t("screens.quizSlide.join")} run={shown.run} joined={t("screens.quizSlide.joined", { count: shown.run.participants })} />;
-  return placeholders ? <Join element={element} place={place} color={color} label={t("screens.quizSlide.join")} run={null} joined="" /> : null;
+  if (shown?.run) return <Join element={element} place={place} color={color} label={t("screens.quizSlide.join")} closed={t("screens.quizSlide.closed")} run={shown.run} joined={t("screens.quizSlide.joined", { count: shown.run.participants })} />;
+  return placeholders ? <Join element={element} place={place} color={color} label={t("screens.quizSlide.join")} closed="" run={null} joined="" /> : null;
 }
 
 /** A question's time: the run's seconds left while it's asked (by the server's clock), else how long it's given. */
@@ -358,10 +358,19 @@ function Letter({ letter, color }: { letter: string | undefined; color: string |
 }
 
 /** How to join (issue #649): the run's address as a QR code, its code and how many are in (issue #700); without a run, a faded sample in the editor. */
-function Join({ element, place, color, label, run, joined }: { element: Extract<DeckElement, { kind: "join" }>; place: CSSProperties; color: (value: string | undefined) => string | undefined; label: string; run: QuizShown["run"]; joined: string }) {
+function Join({ element, place, color, label, closed, run, joined }: { element: Extract<DeckElement, { kind: "join" }>; place: CSSProperties; color: (value: string | undefined) => string | undefined; label: string; closed: string; run: QuizShown["run"]; joined: string }) {
   const address = run?.joinUrl ?? "https://oneverse.top";
   const svg = useMemo(() => renderSVG(address, { pixelSize: 8, whiteColor: "#ffffff", blackColor: "#000000" }), [address]);
   const size = Math.min(Number(place.width) || 0, Number(place.height) || 0);
+  // Joining closed (issue #783): no way in to show, only that and who's in.
+  if (run?.joiningClosed) {
+    return (
+      <div style={{ ...place, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: size * 0.04, padding: size * 0.06, background: color(element.fill), borderRadius: size * 0.06, color: color(element.color) }} data-element="join" data-closed="" data-code={run.code}>
+        <div style={{ font: `600 ${Math.max(10, size * 0.09)}px/1.15 system-ui, sans-serif`, textAlign: "center" }}>{closed}</div>
+        <div style={{ font: `500 ${Math.max(9, size * 0.06)}px/1 system-ui, sans-serif`, opacity: 0.8 }} data-joined={run.participants}>{joined}</div>
+      </div>
+    );
+  }
   return (
     <div style={{ ...place, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: size * 0.04, background: color(element.fill), borderRadius: size * 0.06, color: color(element.color), opacity: run ? undefined : 0.45 }} data-element="join" data-empty={run ? undefined : ""} data-code={run?.code}>
       <div style={{ width: size * 0.58, height: size * 0.58, padding: size * 0.03, background: "#ffffff", borderRadius: size * 0.04 }} dangerouslySetInnerHTML={{ __html: svg.replace("<svg", '<svg width="100%" height="100%"') }} />

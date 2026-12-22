@@ -16,8 +16,8 @@ export const Route = createFileRoute("/_protected/admin/security")({
   component: AdminSecurityPage,
 });
 
-type NumberKey = "rateLimitPerMinute" | "rateLimitAnonymousPerMinute" | "rateLimitHeavyPerMinute" | "trustedProxies";
-const NUMBERS: NumberKey[] = ["rateLimitPerMinute", "rateLimitAnonymousPerMinute", "rateLimitHeavyPerMinute", "trustedProxies"];
+type NumberKey = "rateLimitPerMinute" | "rateLimitAnonymousPerMinute" | "rateLimitHeavyPerMinute" | "rateLimitQuizJoinsPerMinute" | "trustedProxies";
+const NUMBERS: NumberKey[] = ["rateLimitPerMinute", "rateLimitAnonymousPerMinute", "rateLimitHeavyPerMinute", "rateLimitQuizJoinsPerMinute", "trustedProxies"];
 
 /**
  * Admin > Security (issue #113): the API's rate limits - per signed-in

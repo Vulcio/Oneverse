@@ -59,6 +59,20 @@ sql(`delete from "OrganizationRequest" where street = '12 rue de la Paix' or str
 sql(`delete from "Organization" where street = '12 rue de la Paix'`);
 
 const providers = await startFakeProviders();
+/** What /sync answers someone signing in on it: "ready", or an error's code. */
+function hello(who) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${API.replace(/^http/, "ws")}/sync`);
+    ws.onopen = () => ws.send(JSON.stringify({ type: "hello", token: who.bearer }));
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      resolve(message.type === "error" ? message.code : message.type);
+      ws.close();
+    };
+    ws.onerror = () => reject(new Error("/sync didn't answer"));
+  });
+}
+
 try {
   await call(admin, "DELETE", "/admin/organizations/settings");
   await call(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI" });
@@ -141,6 +155,7 @@ try {
   check("…and nothing else is open to it", r.status === 403 && r.body.code === "ACCOUNT_AWAITING_APPROVAL", JSON.stringify(r.body));
   r = await call(marie, "POST", "/teams", { name: "Sneaky team" });
   check("…not even making a team", r.status === 403, String(r.status));
+  check("…nor the live connection (issue #783)", (await hello(marie)) === "unauthorized");
   r = await call(marie, "PATCH", "/users/me", { displayName: "Marie S. Curie" });
   check("their own profile is", r.status === 200 && r.body.displayName === "Marie S. Curie", JSON.stringify(r.body));
   r = await call(marie, "GET", "/organizations/requests/mine");
@@ -182,6 +197,7 @@ try {
   check("…they run it, with its address and the person responsible", r.status === 200 && r.body.currentUserRole === "ADMIN" && r.body.street === "12 rue de la Paix" && r.body.postalCode === "75002" && r.body.country === "FR" && r.body.responsibleLastName === "Curie" && r.body.phone === "+33142600000", JSON.stringify(r.body));
   r = await call(marie, "GET", "/teams");
   check("…and everything else", r.status === 200, String(r.status));
+  check("…the live connection too", (await hello(marie)) === "ready");
   r = await ask(details({ name: `Grace Chapel ${stamp}` }));
   check("one like it now here is refused", r.status === 409 && r.body.code === "ORGANIZATION_EXISTS" && r.body.looksLike.some((one) => one.source === "organization" && one.id === organizationId), JSON.stringify(r.body));
 
