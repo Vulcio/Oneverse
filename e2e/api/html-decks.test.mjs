@@ -45,6 +45,16 @@ changed.slides[0].elements[0].pages = 0;
 r = await call(maker, "PATCH", `/decks/${deck.id}`, { document: changed });
 check("a presentation with no pages is refused", r.status === 400, `${r.status}`);
 
+const kept = (await api(maker, "GET", `/decks/${deck.id}`)).document;
+const noted = structuredClone(kept);
+noted.slides[0].notes = "Tap the button";
+r = await call(maker, "PATCH", `/decks/${deck.id}`, { document: noted });
+check("a deck with one is changed and saved as any other", r.status === 200 && r.body.document.slides[0].notes === "Tap the button", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+const wrong = structuredClone(r.status === 200 ? r.body.document : kept);
+wrong.slides[0].elements = [{ id: "el_wrong_picture", kind: "picture", file: html.file, x: 0, y: 0, w: 100, h: 100 }];
+r = await call(maker, "PATCH", `/decks/${deck.id}`, { document: wrong });
+check("its file isn't shown as a picture", r.status === 400, `${r.status}`);
+
 // --- the page it's shown in: every web app's, walled off by its own policy
 for (const [name, origin] of [["Slides", SLIDES], ["the screen app", SCREEN], ["Songverse", WEB]]) {
   const frame = await fetch(`${origin}/html-deck-frame`);

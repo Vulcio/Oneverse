@@ -424,13 +424,15 @@ export class DecksService {
     else await this.quota.assertCanStore(user.id, bytes);
   }
 
-  /** A document refers only to the deck's own pictures, videos and sounds, and its fonts to its own fonts. */
+  /** A document refers only to the deck's own files, each where its kind goes: a font in its fonts, an HTML presentation (issue #768) in its own element, the others on slides. */
   private async assertOwnFiles(deckId: string, document: DeckDocument) {
     const ids = deckFileIds(document);
     if (ids.length === 0) return;
     const fonts = new Set((document.fonts ?? []).map((face) => face.file));
-    const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: ["picture", "video", "sound", "font"] } }, select: { id: true, kind: true } });
-    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id))) throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds or fonts"]);
+    const html = new Set([...document.slides, ...(document.layouts ?? [])].flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "html" ? [element.file] : []))));
+    const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: DECK_SHOWN_KINDS } }, select: { id: true, kind: true } });
+    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id) || (file.kind === "html") !== html.has(file.id)))
+      throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds, fonts or HTML presentations"]);
   }
 }
 
