@@ -170,6 +170,33 @@ check("a set's offline copy has the notes seen in it", r.status === 200 && r.bod
 r = await call(member, "POST", "/offline/songs", { ids: [tune.id] });
 check("a song's offline copy has the notes seen outside sets", r.status < 300 && r.body[0]?.notes.notes.some((n) => n.id === mine.id) && !r.body[0].notes.notes.some((n) => n.id === setNote.id), JSON.stringify(r.body[0]?.notes?.notes?.map((n) => n.id)));
 
+// Many songs' notes are read together (issue #799): each still gets its own, as its page gives them. The second
+// song has a note in the songbook it was taken out of, which the first is still in.
+const second = (await call(owner, "POST", "/song-versions", { title: `Notes Second ${stamp}`, language: "en", artists: ["Someone"], content: "[G]Second\n", contentFormat: "CHORDPRO", teamId: team.id })).body;
+await call(owner, "POST", `/songbooks/${book.id}/entries`, { songVersionId: second.id });
+await call(owner, "POST", `/setlists/${set.id}/items`, { songVersionId: second.id });
+const onSecond = async (who, body) => (await call(who, "POST", "/notes", { songVersionId: second.id, ...body })).body;
+const secondNotes = [
+  await onSecond(member, { content: "Second, me", place: "ME" }),
+  await onSecond(member, { content: "Second, team", place: "TEAM", teamId: team.id }),
+  await onSecond(member, { content: "Second, set", place: "SET", setlistId: set.id }),
+];
+const hidden = await onSecond(owner, { content: "Second, songbook", place: "SONGBOOK", songbookId: book.id });
+const entry = (await call(owner, "GET", `/songbooks/${book.id}`)).body.entries.find((one) => one.songVersionId === second.id);
+await call(owner, "DELETE", `/songbooks/${book.id}/entries/${entry.id}`);
+r = await call(member, "GET", `/setlists/${set.id}/offline`);
+const secondIds = r.body.notes[second.id].notes.map((n) => n.id);
+check("each song of a set has its own notes, and none of a songbook it left", secondNotes.every((note) => note.id && secondIds.includes(note.id)) && hidden.id && !secondIds.includes(hidden.id) && !secondIds.includes(teamNote.id), JSON.stringify(secondIds));
+for (const [who, label] of [[owner, "its owner"], [member, "a member"], [guest, "a guest"]]) {
+  const kept = (await call(who, "GET", `/setlists/${set.id}/offline`)).body.notes;
+  const pages = {};
+  for (const id of [tune.id, second.id]) pages[id] = (await notes(who, id, `?setlistId=${set.id}`)).body;
+  check(`a set's copy has the notes and places its songs' pages give ${label}`, JSON.stringify(kept) === JSON.stringify(pages), JSON.stringify({ kept, pages }).slice(0, 600));
+}
+r = await call(member, "POST", "/offline/songs", { ids: [second.id, tune.id] });
+const alone = [(await notes(member, second.id)).body, (await notes(member, tune.id)).body];
+check("…and so do songs kept outside sets", JSON.stringify(r.body.map((copy) => copy.notes)) === JSON.stringify(alone), JSON.stringify(r.body.map((copy) => copy.notes)).slice(0, 400));
+
 // --- the Display setting
 r = await call(member, "PATCH", "/users/me", { displaySettings: { LIVE: { notes: "MINE" } } });
 check("each mode keeps whether it shows notes", r.status === 200 && (await call(member, "GET", "/users/me")).body.displaySettings?.LIVE?.notes === "MINE", JSON.stringify(r.body));

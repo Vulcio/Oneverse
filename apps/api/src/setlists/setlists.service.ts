@@ -708,13 +708,13 @@ export class SetlistsService {
     return { access, set, readable, inViewersLibrary, viewer };
   }
 
-  /** One item's song view, from its set's context; `references`: the songbook references, when read for the whole set. */
+  /** One item's song view, from its set's context; `whole`: the songbook references, arrangements and preferences, when read for the whole set. */
   private async songViewIn(
     user: AuthenticatedUser,
     { access, set, readable, inViewersLibrary, viewer }: Awaited<ReturnType<SetlistsService["songViewContext"]>>,
     itemId: string,
     passages: PassageUse,
-    references?: Map<string, string[]>,
+    whole?: { references: Map<string, string[]>; charts: Awaited<ReturnType<ArrangementsService["forCharts"]>> },
     held?: ReadonlySet<string>,
   ) {
     const index = set.items.findIndex((item) => item.id === itemId);
@@ -725,8 +725,8 @@ export class SetlistsService {
     const shown = !!song && (readable.has(item.id) || inViewersLibrary(song));
     const document = shown ? readSongDocument(song.documentJson) : null;
     // Played as the set says: anyone who can open the set sees the arrangement it plays.
-    const arrangement = document && item.arrangementId ? await this.arrangements.forChart(item.arrangementId, document) : null;
-    const preferences = shown ? await this.arrangements.preferences(user.id, song.id, arrangement?.id ?? null) : null;
+    const arrangement = document && item.arrangementId ? (whole ? whole.charts.arrangement(item.arrangementId, document) : await this.arrangements.forChart(item.arrangementId, document)) : null;
+    const preferences = shown ? (whole ? whole.charts.preferences(song.id, arrangement?.id ?? null) : await this.arrangements.preferences(user.id, song.id, arrangement?.id ?? null)) : null;
     // The next item's title: a song's, as the viewer may read it, or a text's (issue #305).
     const nextTitle = !next
       ? null
@@ -789,7 +789,7 @@ export class SetlistsService {
       sharedBy: shown && item.sharedBy ? { id: item.sharedBy.id, displayName: item.sharedBy.displayName } : null,
       previousItemId: set.items[index - 1]?.id ?? null,
       // "JEM 855 · JEM3", for Live's header (issue #59).
-      songbookReferences: shown ? ((references ?? (await this.songbookReferences(user, [song.id]))).get(song.id) ?? []) : [],
+      songbookReferences: shown ? ((whole?.references ?? (await this.songbookReferences(user, [song.id]))).get(song.id) ?? []) : [],
       nextItemId: next?.id ?? null,
       // What's coming, for Perform mode - unless the viewer can't read that song.
       nextTitle,
@@ -830,12 +830,14 @@ export class SetlistsService {
     const set = await this.findOne(user, setlistId);
     // What every song's view needs, read once for the whole set (issue #341).
     const context = await this.songViewContext(user, setlistId);
-    const references = await this.songbookReferences(user, context.set.items.flatMap((item) => (item.songVersionId ? [item.songVersionId] : [])));
+    const [references, charts] = await Promise.all([this.songbookReferences(user, context.set.items.flatMap((item) => (item.songVersionId ? [item.songVersionId] : []))), this.arrangements.forCharts(user.id, context.set.items)]);
     const songs = [];
-    for (const item of set.items) songs.push(await this.songViewIn(user, context, item.id, passages, references, held));
+    for (const item of set.items) songs.push(await this.songViewIn(user, context, item.id, passages, { references, charts }, held));
     // The notes one sees on each song in this set (issue #256), by song.
-    const notes: Record<string, SongNotes> = {};
-    if (withNotes) for (const view of songs) if (view.song && !notes[view.song.id]) notes[view.song.id] = await this.notes.list(user, view.song.id, { setlistId });
+    const songIds = [...new Set(songs.flatMap((view) => (view.song ? [view.song.id] : [])))];
+    const listed = withNotes ? await this.notes.listForSongs(user, songIds, setlistId) : new Map<string, SongNotes>();
+    // In the set's order: the copy's version reads them as they come.
+    const notes = Object.fromEntries(songIds.flatMap((id) => (listed.has(id) ? [[id, listed.get(id)!]] : []))) as Record<string, SongNotes>;
     // Not the songs' image addresses: signed again each day, they'd make every copy new daily (the device keeps the old one).
     const version = createHash("sha256")
       .update(JSON.stringify({ set, songs, notes }, (key, value: unknown) => (key === "imageUrl" ? undefined : value)))

@@ -2415,6 +2415,9 @@ model SetlistItem {
   @@index([setlistId, position])
   @@index([deckId])
   @@index([quizId])
+  @@index([songVersionId])
+  @@index([arrangementId])
+  @@index([songRequestId])
 }
 
 // ============================================================

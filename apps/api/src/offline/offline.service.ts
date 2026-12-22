@@ -97,8 +97,7 @@ export class OfflineService {
       [...details.values()].map((song) => ({ id: song.id, canEditSong: song.canManage })),
     );
     // The notes one sees on each (issue #256), outside any set.
-    const notesBySong = new Map<string, SongNotes>();
-    for (const id of details.keys()) notesBySong.set(id, await this.notes.list(user, id, {}));
+    const notesBySong = await this.notes.listForSongs(user, [...details.keys()], null);
     const stamps = await this.notesStamps([...details.keys()]);
     return new Map(
       [...details.values()].map((song) => {

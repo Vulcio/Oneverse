@@ -16,6 +16,11 @@ export function requestMemoMiddleware(request: { method: string }, _response: un
   else next();
 }
 
+/** Runs `read` with a memo of its own, for a request that only reads but comes as a POST for its long lists (issue #799). Never around a write. */
+export function readingOnce<T>(read: () => Promise<T>): Promise<T> {
+  return memos.run(memos.getStore() ?? new Map(), read);
+}
+
 /** `load()`'s answer, read once per request under `key` (or each time outside a reading request). */
 export function requestMemo<T>(key: string, load: () => Promise<T>): Promise<T> {
   const memo = memos.getStore();

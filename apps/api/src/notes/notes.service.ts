@@ -33,12 +33,15 @@ type NoteRow = Prisma.NoteGetPayload<{ include: typeof NOTE_INCLUDE }>;
 /** Where a note is saved, as its row has it. */
 type NotePlacement = { place: NotePlace; teamId: string | null; songbookId: string | null; setlistId: string | null };
 
+const SONG_FOR_NOTES = { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, documentJson: true } as const;
+
 type SongForNotes = {
   id: string;
   title: string;
   ownerScope: string;
   ownerUserId: string | null;
   ownerTeamId: string | null;
+  ownerOrganizationId: string | null;
   publicationState: string;
   documentJson: unknown;
 };
@@ -77,17 +80,66 @@ export class NotesService {
   /** The notes the viewer sees on a song, opened in a set or a songbook (or neither), and where a new one may go. */
   async list(user: AuthenticatedUser, songVersionId: string, context: { setlistId?: string; songbookId?: string }): Promise<SongNotes> {
     const { song, set } = await this.reach(user, songVersionId, context.setlistId);
-    const rows = await this.prisma.client.note.findMany({
-      where: await this.visibleWhere(user, songVersionId, set?.set.id ?? null),
+    return (await this.listFor(user, [song], set?.set.id ?? null, !!set?.itemId, context.songbookId)).get(song.id)!;
+  }
+
+  /**
+   * list() for many songs at once, with a few queries in all (issue #799):
+   * outside any set, or all in one set. Only for songs the caller has read
+   * for this user already, there: it doesn't check again that they see them.
+   */
+  async listForSongs(user: AuthenticatedUser, songVersionIds: string[], setlistId: string | null): Promise<Map<string, SongNotes>> {
+    if (songVersionIds.length === 0) return new Map();
+    const songs = await this.prisma.client.songVersion.findMany({ where: { id: { in: songVersionIds } }, select: SONG_FOR_NOTES });
+    return this.listFor(user, songs, setlistId, true);
+  }
+
+  /** The notes on songs the user sees, by song, opened in a set or not; `inSet`: they're among its songs, so a note may be saved there. */
+  private async listFor(user: AuthenticatedUser, songs: SongForNotes[], setlistId: string | null, inSet: boolean, songbookId?: string): Promise<Map<string, SongNotes>> {
+    const ids = songs.map((song) => song.id);
+    const [teamIds, songbooksSeen] = await Promise.all([this.policy.teamIds(user.id), this.policy.songbooksVisibleTo(user)]);
+    const [memberships, entries, edited, setRow] = await Promise.all([
+      this.prisma.client.teamMembership.findMany({ where: { userId: user.id, team: { usesSongverse: true } }, select: { team: { select: { id: true, name: true } } }, orderBy: { team: { name: "asc" } } }),
+      this.prisma.client.songbookEntry.findMany({ where: { songVersionId: { in: ids }, songbook: songbooksSeen }, select: { songVersionId: true, songbook: { select: { id: true, name: true } } }, orderBy: { songbook: { name: "asc" } } }),
+      this.editedAmong(user, songs),
+      setlistId && inSet ? this.prisma.client.setlist.findUnique({ where: { id: setlistId }, select: { id: true, name: true, eventDate: true } }) : null,
+    ]);
+    // Each song's songbooks the viewer sees, once each (a song may be in one twice).
+    const booksOf = new Map(ids.map((id) => [id, new Map<string, string>()]));
+    for (const { songVersionId, songbook } of entries) booksOf.get(songVersionId)!.set(songbook.id, songbook.name);
+
+    const found = await this.prisma.client.note.findMany({
+      where: {
+        songVersionId: { in: ids },
+        OR: [
+          { place: "ME", authorUserId: user.id, OR: [{ setlistId: null }, ...(setlistId ? [{ setlistId }] : [])] },
+          { place: "TEAM", teamId: { in: teamIds } },
+          { place: "SONGBOOK", songbookId: { in: [...new Set(entries.map((entry) => entry.songbook.id))] } },
+          ...(setlistId ? [{ place: "SET" as const, setlistId }] : []),
+          { place: "SONG" },
+        ],
+      },
       include: NOTE_INCLUDE,
       orderBy: { createdAt: "asc" },
     });
-    const document = readSongDocument(song.documentJson);
-    const moderates = this.moderator(user, song);
-    const moderatesReplies = this.moderator(user, song, { author: false });
-    const notes: SongNote[] = [];
-    for (const row of rows) notes.push(this.view(row, document, await moderates(row), user.id, await moderatesReplies(row)));
-    return { notes, places: await this.places(user, song, set, context.songbookId) };
+    // While the song is in the songbook: taken out, its notes are hidden but kept.
+    const rows = found.filter((row) => row.place !== "SONGBOOK" || booksOf.get(row.songVersionId)!.has(row.songbookId!));
+
+    const listed = new Map<string, SongNotes>();
+    for (const song of songs) {
+      const editsSong = edited.has(song.id);
+      const own = rows.filter((row) => row.songVersionId === song.id);
+      const notes: SongNote[] = [];
+      if (own.length > 0) {
+        const document = readSongDocument(song.documentJson);
+        const moderates = this.moderator(user, song, { editsSong });
+        const moderatesReplies = this.moderator(user, song, { author: false, editsSong });
+        for (const row of own) notes.push(this.view(row, document, await moderates(row), user.id, await moderatesReplies(row)));
+      }
+      const books = [...booksOf.get(song.id)!].map(([id, name]) => ({ id, name }));
+      listed.set(song.id, { notes, places: places({ teams: memberships.map(({ team }) => team), books, set: setRow, editsSong, songbookId }) });
+    }
+    return listed;
   }
 
   async create(user: AuthenticatedUser, dto: CreateNoteDto): Promise<SongNote> {
@@ -218,7 +270,7 @@ export class NotesService {
   private async reach(user: AuthenticatedUser, songVersionId: string, setlistId: string | undefined, throughSet = true): Promise<{ song: SongForNotes; set: SetContext | null }> {
     const song = await this.prisma.client.songVersion.findUnique({
       where: { id: songVersionId },
-      select: { id: true, title: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, publicationState: true, documentJson: true },
+      select: SONG_FOR_NOTES,
     });
     if (!song) throw new NotFoundException("Song version not found");
     let set: SetContext | null = null;
@@ -287,7 +339,7 @@ export class NotesService {
    * place's moderators (answers kept per place). Someone's reply: its
    * author or the moderators, not the note's author (`author: false`).
    */
-  private moderator(user: AuthenticatedUser, song: SongForNotes, { author = true } = {}): (row: NoteRow) => Promise<boolean> {
+  private moderator(user: AuthenticatedUser, song: SongForNotes, { author = true, editsSong }: { author?: boolean; editsSong?: boolean } = {}): (row: NoteRow) => Promise<boolean> {
     const known = new Map<string, Promise<boolean>>();
     const once = (key: string, decide: () => Promise<boolean>) => {
       if (!known.has(key)) known.set(key, decide());
@@ -303,41 +355,18 @@ export class NotesService {
         case "SET":
           return once(`set:${row.setlistId}`, async () => (await this.sets.access(user, row.setlist!)).canEdit);
         case "SONG":
-          return once("song", () => this.policy.canEditContent(user, song));
+          return editsSong ?? once("song", () => this.policy.canEditContent(user, song));
         default:
           return false;
       }
     };
   }
 
-  /** Where the viewer may save a new note; the first is where they came from (a set, a songbook), else just them. */
-  private async places(user: AuthenticatedUser, song: SongForNotes, set: SetContext | null, songbookId: string | undefined): Promise<NotePlaceChoice[]> {
-    const [memberships, songbooks, editsSong] = await Promise.all([
-      this.prisma.client.teamMembership.findMany({ where: { userId: user.id, team: { usesSongverse: true } }, select: { team: { select: { id: true, name: true } } }, orderBy: { team: { name: "asc" } } }),
-      this.prisma.client.songbook.findMany({
-        where: { AND: [await this.policy.songbooksVisibleTo(user), { entries: { some: { songVersionId: song.id } } }] },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
-      this.policy.canEditContent(user, song),
-    ]);
-    const me: NotePlaceChoice = { place: "ME", id: null, name: null };
-    const inSet: NotePlaceChoice[] = [];
-    if (set?.itemId) {
-      const row = await this.prisma.client.setlist.findUnique({ where: { id: set.set.id }, select: { name: true, eventDate: true } });
-      inSet.push({ place: "SET", id: set.set.id, name: setName(row) });
-    }
-    const books: NotePlaceChoice[] = songbooks.map((book) => ({ place: "SONGBOOK", id: book.id, name: book.name }));
-    const opened = books.findIndex((book) => book.id === songbookId);
-    const first = inSet.length > 0 ? inSet : opened >= 0 ? books.splice(opened, 1) : [];
-    const rest = inSet.length > 0 ? [me] : [me, ...inSet];
-    return [
-      ...first,
-      ...rest,
-      ...memberships.map(({ team }): NotePlaceChoice => ({ place: "TEAM", id: team.id, name: team.name })),
-      ...books,
-      ...(editsSong ? [{ place: "SONG" as const, id: null, name: null }] : []),
-    ];
+  /** Which of `songs` the viewer may edit (canEditContent, for many). */
+  private async editedAmong(user: AuthenticatedUser, songs: SongForNotes[]): Promise<Set<string>> {
+    const owned = songs.filter((song) => song.ownerScope !== "GLOBAL").map((song) => song.id);
+    const edited = owned.length > 0 ? await this.prisma.client.songVersion.findMany({ where: { AND: [{ id: { in: owned } }, await this.policy.contentEditableBy(user.id)] }, select: { id: true } }) : [];
+    return new Set([...edited.map((song) => song.id), ...(user.isGlobalAdmin ? songs.filter((song) => song.ownerScope === "GLOBAL").map((song) => song.id) : [])]);
   }
 
   // --- Views
@@ -406,4 +435,19 @@ export async function announceNotes(songVersionId: string): Promise<void> {
 /** A set's name, or its date when it has none. */
 function setName(set: { name: string | null; eventDate: Date | null } | null): string | null {
   return set?.name ?? set?.eventDate?.toISOString().slice(0, 10) ?? null;
+}
+
+/** Where the viewer may save a new note on a song; the first is where they came from (a set, a songbook), else just them. */
+function places({ teams, books: seen, set, editsSong, songbookId }: { teams: { id: string; name: string }[]; books: { id: string; name: string }[]; set: { id: string; name: string | null; eventDate: Date | null } | null; editsSong: boolean; songbookId: string | undefined }): NotePlaceChoice[] {
+  const me: NotePlaceChoice = { place: "ME", id: null, name: null };
+  const books: NotePlaceChoice[] = seen.map((book) => ({ place: "SONGBOOK", id: book.id, name: book.name }));
+  const opened = set ? -1 : books.findIndex((book) => book.id === songbookId);
+  const first: NotePlaceChoice[] = set ? [{ place: "SET", id: set.id, name: setName(set) }] : opened >= 0 ? books.splice(opened, 1) : [];
+  return [
+    ...first,
+    me,
+    ...teams.map((team): NotePlaceChoice => ({ place: "TEAM", id: team.id, name: team.name })),
+    ...books,
+    ...(editsSong ? [{ place: "SONG" as const, id: null, name: null }] : []),
+  ];
 }

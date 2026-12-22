@@ -319,7 +319,25 @@ export class ArrangementsService {
   /** An arrangement as a set shows it: its document, read against the song. */
   async forChart(arrangementId: string, song: SongDocumentV2) {
     const row = await this.prisma.client.arrangement.findUnique({ where: { id: arrangementId }, select: SELECT });
-    if (!row) return null;
+    return row && this.chartOf(row, song);
+  }
+
+  /** What a whole set's charts are read with, in two queries rather than two a song (issue #799): its arrangements, and the player's own preferences. */
+  async forCharts(userId: string, items: { songVersionId: string | null; arrangementId: string | null }[]) {
+    const ids = (values: (string | null)[]) => [...new Set(values.filter((id): id is string => !!id))];
+    const [rows, saved] = await Promise.all([
+      this.prisma.client.arrangement.findMany({ where: { id: { in: ids(items.map((item) => item.arrangementId)) } }, select: SELECT }),
+      this.prisma.client.chartPreference.findMany({ where: { userId, songVersionId: { in: ids(items.map((item) => item.songVersionId)) } }, select: { songVersionId: true, arrangementKey: true, preferencesJson: true } }),
+    ]);
+    const arrangements = new Map(rows.map((row) => [row.id, row]));
+    const preferences = new Map(saved.map((row) => [`${row.songVersionId}|${row.arrangementKey}`, row.preferencesJson]));
+    return {
+      arrangement: (id: string, song: SongDocumentV2) => (arrangements.has(id) ? this.chartOf(arrangements.get(id)!, song) : null),
+      preferences: (songVersionId: string, arrangementId: string | null) => readPreferences(preferences.get(`${songVersionId}|${arrangementId ?? ""}`)),
+    };
+  }
+
+  private chartOf(row: Row, song: SongDocumentV2) {
     const { document } = readArrangementDocument(row.documentJson, song, row.songVersionId, itemId);
     // What it plays along to (issue #346), for the set's song page.
     return { id: row.id, name: row.name, document, linkId: row.linkId, multitrackId: row.multitrackId };
@@ -332,8 +350,7 @@ export class ArrangementsService {
       where: { userId_songVersionId_arrangementKey: { userId, songVersionId, arrangementKey: arrangementId ?? "" } },
       select: { preferencesJson: true },
     });
-    const parsed = ChartPreferencesSchema.safeParse(row?.preferencesJson ?? { $schema: "chart-preferences/v1" });
-    return parsed.success ? parsed.data : ChartPreferencesSchema.parse({ $schema: "chart-preferences/v1" });
+    return readPreferences(row?.preferencesJson);
   }
 
   /**
@@ -451,4 +468,10 @@ export class ArrangementsService {
 
 function staleArrangement(): ConflictException {
   return new ConflictException("This version was changed somewhere else since you opened it. Reload it to see the changes.");
+}
+
+/** Saved chart preferences, or the defaults when there are none (or they can't be read). */
+function readPreferences(json: unknown): ChartPreferences {
+  const parsed = ChartPreferencesSchema.safeParse(json ?? { $schema: "chart-preferences/v1" });
+  return parsed.success ? parsed.data : ChartPreferencesSchema.parse({ $schema: "chart-preferences/v1" });
 }
