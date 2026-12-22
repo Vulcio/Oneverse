@@ -983,8 +983,9 @@ export class SongVersionsService {
    * history entry credited to `authorUserId` - an accepted suggestion
    * (issue #74). Refused if the song moved on since `expected` was read.
    */
-  async saveSnapshot(user: AuthenticatedUser, id: string, snapshot: SongSnapshot, authorUserId: string, expected: SongSnapshot): Promise<void> {
+  async saveSnapshot(user: AuthenticatedUser, id: string, snapshot: SongSnapshot, authorUserId: string, expected: SongSnapshot, first?: (tx: Prisma.TransactionClient) => Promise<void>): Promise<void> {
     await this.prisma.client.$transaction(async (tx) => {
+      await first?.(tx);
       const before = await this.history.before(tx, id);
       if (!before) throw new NotFoundException("Song version not found");
       if (snapshotChanges(expected, before.snapshot).length > 0) throw staleRevision();

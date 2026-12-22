@@ -138,6 +138,14 @@ try {
   r = await call(presider, "DELETE", `/setlists/${setlistId}/items/${goodness.id}`);
   check("who asked takes their request out like any line", r.status === 200, String(r.status));
 
+  // --- two music leaders answering at once (issue #789): the song goes in once
+  r = await ask(presider, { title: `At once ${stamp}`, artist: "Both" });
+  const contested = r.body.items.find((item) => item.kind === "REQUEST");
+  const had = r.body.items.length;
+  const answers = await Promise.all([1, 2, 3].map(() => call(leader, "POST", `/setlists/${setlistId}/items/${contested.id}/answer`, { songVersionId: song.id })));
+  const left = (await set(leader)).items;
+  check("answered three times at once: one goes through, the song put once", answers.filter((one) => one.status === 200).length === 1 && answers.every((one) => [200, 404, 409].includes(one.status)) && left.length === had && !left.some((item) => item.kind === "REQUEST"), JSON.stringify({ statuses: answers.map((one) => one.status), had, now: left.length }));
+
   // Its artist may not be known (issue #796).
   r = await ask(presider, { title: `Trad ${stamp}`, artist: " " });
   const trad = r.body.items?.find((item) => item.request?.title === `Trad ${stamp}`);

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { readPhone, slugify, type OrganizationLookalike, type CreateOrganizationRequest, type DeclineOrganizationRequestRequest, type RequestOrganizationRequest, type TeamRoleValue } from "@oneverse/core";
-import type { Prisma, PrismaClient } from "@oneverse/db";
+import { Prisma, type PrismaClient } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -563,14 +563,23 @@ export class OrganizationsService {
     await this.mode();
     const link = await this.prisma.client.organizationInviteLink.findUnique({ where: { token } });
     if (!link) throw new NotFoundException("Invite link not found or revoked");
-    if (link.expiresAt && link.expiresAt < new Date()) throw new ForbiddenException("This invite link has expired");
-    if (link.maxUses !== null && link.usedCount >= link.maxUses) throw new ForbiddenException("This invite link has reached its usage limit");
-    const existing = await this.prisma.client.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId: link.organizationId, userId: viewer.id } } });
+    const member = () => this.prisma.client.organizationMembership.findUnique({ where: { organizationId_userId: { organizationId: link.organizationId, userId: viewer.id } } });
+    // Already in it: the organisation, not an error, as for a team's link.
+    let existing = await member();
     if (!existing) {
-      await this.prisma.client.$transaction([
-        this.prisma.client.organizationMembership.create({ data: { organizationId: link.organizationId, userId: viewer.id, role: link.role } }),
-        this.prisma.client.organizationInviteLink.update({ where: { id: link.id }, data: { usedCount: { increment: 1 } } }),
-      ]);
+      if (link.expiresAt && link.expiresAt < new Date()) throw new ForbiddenException("This invite link has expired");
+      try {
+        await this.prisma.client.$transaction(async (tx) => {
+          // Counted first, only while uses are left: people joining at once are let in one after the other (issue #789).
+          const { count } = await tx.organizationInviteLink.updateMany({ where: { id: link.id, ...(link.maxUses !== null && { usedCount: { lt: link.maxUses } }) }, data: { usedCount: { increment: 1 } } });
+          if (count === 0) throw new ForbiddenException("This invite link has reached its usage limit");
+          await tx.organizationMembership.create({ data: { organizationId: link.organizationId, userId: viewer.id, role: link.role } });
+        });
+      } catch (error) {
+        // The same person joining by two requests at once: the other one did.
+        existing = error instanceof ForbiddenException || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") ? await member() : null;
+        if (!existing) throw error;
+      }
     }
     const organization = await this.prisma.client.organization.findUniqueOrThrow({ where: { id: link.organizationId }, include: OrganizationsService.counts });
     return this.summary(organization, existing?.role ?? link.role);

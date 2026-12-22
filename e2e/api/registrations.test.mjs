@@ -212,4 +212,30 @@ check("a member can't turn registration off", r.status === 403, String(r.status)
 r = await call(admin, "DELETE", `/registration-forms/${saved.id}`);
 check("the admin turns it off: its link goes", r.status === 204 && (await anonymous("GET", `/public/registrations/${saved.publicId}`)).status === 404, String(r.status));
 
+// --- a raised limit gives places to those waiting, in order (issue #789)
+r = await call(admin, "POST", `/teams/${team.id}/events`, { title: "Harvest meal", date: plus(12), startTime: "18:00", timeZone: "UTC", repeat: { everyWeeks: 1, until: plus(19) } });
+const meal = r.body;
+const mealForm = { teamEventId: meal.id, limit: 2, placeKinds: [{ name: "Adult" }, { name: "Child", limit: 1 }] };
+r = await call(admin, "PUT", "/registration-forms", mealForm);
+const mealSaved = r.body;
+const [grown, kid] = mealSaved.placeKinds.map((kind) => kind.id);
+const takePlace = async (date, name, places) => (await anonymous("POST", `/public/registrations/${mealSaved.publicId}/${date}`, { name, email: `${name.toLowerCase()}-${stamp}@example.com`, places })).body;
+await takePlace(plus(12), "Abe", { [grown]: 1, [kid]: 1 });
+await takePlace(plus(12), "Bea", { [grown]: 3 });
+await takePlace(plus(12), "Cleo", { [kid]: 1 });
+await takePlace(plus(12), "Dan", { [grown]: 1 });
+await takePlace(plus(19), "Eve", { [grown]: 2 });
+await takePlace(plus(19), "Fay", { [grown]: 1 });
+const mealAt = async (date) => statuses((await call(admin, "GET", `/registration-forms/${mealSaved.id}/dates/${date}`)).body);
+check("(full on both dates, the others waiting)", (await mealAt(plus(12))) === "Abe:CONFIRMED,Bea:WAITING,Cleo:WAITING,Dan:WAITING" && (await mealAt(plus(19))) === "Eve:CONFIRMED,Fay:WAITING", `${await mealAt(plus(12))} / ${await mealAt(plus(19))}`);
+const beforeRaise = workerLog().length;
+await call(admin, "PUT", "/registration-forms", { ...mealForm, limit: 5, placeKinds: mealSaved.placeKinds });
+check("a raised limit: whoever fits gets a place, in order, on every coming date", (await mealAt(plus(12))) === "Abe:CONFIRMED,Bea:CONFIRMED,Cleo:WAITING,Dan:WAITING" && (await mealAt(plus(19))) === "Eve:CONFIRMED,Fay:CONFIRMED", `${await mealAt(plus(12))} / ${await mealAt(plus(19))}`);
+for (const name of ["bea", "fay"]) {
+  [mail] = await emailsTo(`${name}-${stamp}@example.com`, beforeRaise);
+  check(`…${name} is told by email`, !!mail && /There's a place for you/.test(mail), mail ?? "no email");
+}
+await call(admin, "PUT", "/registration-forms", { ...mealForm, limit: null, placeKinds: [mealSaved.placeKinds[0], { ...mealSaved.placeKinds[1], limit: 2 }] });
+check("no limit any more, and more places for children: the rest too", (await mealAt(plus(12))) === "Abe:CONFIRMED,Bea:CONFIRMED,Cleo:CONFIRMED,Dan:CONFIRMED", await mealAt(plus(12)));
+
 finish();

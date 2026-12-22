@@ -15,7 +15,7 @@ Un relecteur - qui a un rôle qui permet de relire, comme le rôle intégré **R
 
 Vous ne pouvez pas relire vos propres propositions. Les administrateurs globaux peuvent aussi **Publier maintenant** leurs propres chants sans relecture.
 
-La page **Relecture** liste aussi les **Modifications proposées** pour les chants du catalogue (voir [Proposer une modification](/fr/library/#proposer-une-modification)). Chacune montre ce qu'elle change, depuis le chant tel qu'il était quand elle a été proposée ; **Accepter** l'enregistre dans le chant au nom de son auteur, **Refuser** demande une note. Si le chant a été modifié depuis au même endroit, elle dit où, et ne peut qu'être refusée.
+La page **Relecture** liste aussi les **Modifications proposées** pour les chants du catalogue (voir [Proposer une modification](/fr/library/#proposer-une-modification)). Chacune montre ce qu'elle change, depuis le chant tel qu'il était quand elle a été proposée ; **Accepter** l'enregistre dans le chant au nom de son auteur, **Refuser** demande une note. Si le chant a été modifié depuis au même endroit, elle dit où, et ne peut qu'être refusée. La liste en montre 50 à la fois, les plus anciennes d'abord : **Afficher plus** amène les suivantes. Quand deux relecteurs répondent en même temps à la même proposition ou au même envoi, la première réponse compte et le second en est averti.
 
 ![Une modification proposée, pour le relecteur](../../../assets/screenshots/fr/suggestion-review.jpg)
 

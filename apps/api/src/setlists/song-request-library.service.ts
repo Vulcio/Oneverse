@@ -13,6 +13,8 @@ const REQUESTS_PATH = "/library/requests";
 type Target = { kind: "team"; id: string } | { kind: "organization"; id: string };
 type Rights = { see: boolean; fulfil: boolean; review: boolean };
 
+const NOT_OPEN = "This request isn't open any more";
+
 const person = { select: { id: true, displayName: true } } as const;
 const ROW = {
   include: {
@@ -152,7 +154,7 @@ export class SongRequestLibraryService {
 
   async vote(user: AuthenticatedUser, id: string, on: boolean): Promise<SongRequestView> {
     const { row } = await this.find(user, id);
-    if (row.status !== "OPEN" && row.status !== "FULFILLED") throw new ConflictException("This request isn't open any more");
+    if (row.status !== "OPEN" && row.status !== "FULFILLED") throw new ConflictException(NOT_OPEN);
     if (row.requestedByUserId === user.id) throw new BadRequestException("You asked for it: your vote is counted");
     if (on) await this.prisma.client.songRequestVote.upsert({ where: { requestId_userId: { requestId: id, userId: user.id } }, create: { requestId: id, userId: user.id }, update: {} });
     else await this.prisma.client.songRequestVote.deleteMany({ where: { requestId: id, userId: user.id } });
@@ -163,15 +165,11 @@ export class SongRequestLibraryService {
   async fulfil(user: AuthenticatedUser, id: string, songVersionId: string): Promise<SongRequestView> {
     const { row, rights } = await this.find(user, id);
     if (!rights.fulfil) throw new ForbiddenException("Only its team's members fulfil a request");
-    if (row.status !== "OPEN") throw new ConflictException("This request isn't open any more");
+    if (row.status !== "OPEN") throw new ConflictException(NOT_OPEN);
     await this.policy.assertCanSeeSong(user, songVersionId);
     const now = new Date();
     const done = rights.review;
-    const moved = await this.prisma.client.songRequest.updateMany({
-      where: { id, status: "OPEN" },
-      data: { songVersionId, fulfilledByUserId: user.id, fulfilledAt: now, status: done ? "DONE" : "FULFILLED", reviewNote: null, ...(done && { reviewedByUserId: user.id, reviewedAt: now }) },
-    });
-    if (moved.count === 0) throw new ConflictException("This request isn't open any more");
+    await this.answer(id, ["OPEN"], { songVersionId, fulfilledByUserId: user.id, fulfilledAt: now, status: done ? "DONE" : "FULFILLED", reviewNote: null, ...(done && { reviewedByUserId: user.id, reviewedAt: now }) });
     if (done) await this.done(user, id);
     else {
       const by = await this.nameOf(user.id);
@@ -190,10 +188,10 @@ export class SongRequestLibraryService {
     if (row.status !== "FULFILLED") throw new ConflictException("This request has no song waiting for review");
     const now = new Date();
     if (dto.accept) {
-      await this.prisma.client.songRequest.update({ where: { id }, data: { status: "DONE", reviewedByUserId: user.id, reviewedAt: now, reviewNote: dto.note ?? null } });
+      await this.answer(id, ["FULFILLED"], { status: "DONE", reviewedByUserId: user.id, reviewedAt: now, reviewNote: dto.note ?? null });
       await this.done(user, id);
     } else {
-      await this.prisma.client.songRequest.update({ where: { id }, data: { status: "OPEN", songVersionId: null, fulfilledByUserId: null, fulfilledAt: null, reviewedByUserId: user.id, reviewedAt: now, reviewNote: dto.note ?? null } });
+      await this.answer(id, ["FULFILLED"], { status: "OPEN", songVersionId: null, fulfilledByUserId: null, fulfilledAt: null, reviewedByUserId: user.id, reviewedAt: now, reviewNote: dto.note ?? null });
       if (row.fulfilledByUserId)
         await this.notifications.notify([{ userId: row.fulfilledByUserId, kind: "SONG_REQUEST_SENT_BACK", data: { by: await this.nameOf(user.id), song: songName(row), note: dto.note ?? "" }, url: REQUESTS_PATH, ...(row.teamId && { teamId: row.teamId }) }], user.id);
     }
@@ -204,11 +202,17 @@ export class SongRequestLibraryService {
   async decline(user: AuthenticatedUser, id: string, dto: DeclineSongRequestRequest): Promise<SongRequestView> {
     const { row, rights } = await this.find(user, id);
     if (!rights.review) throw new ForbiddenException("Only its team's admins decline a request");
-    if (row.status !== "OPEN" && row.status !== "FULFILLED") throw new ConflictException("This request isn't open any more");
-    await this.prisma.client.songRequest.update({ where: { id }, data: { status: "DECLINED", declineReason: dto.reason, reviewNote: dto.note ?? null, reviewedByUserId: user.id, reviewedAt: new Date() } });
+    if (row.status !== "OPEN" && row.status !== "FULFILLED") throw new ConflictException(NOT_OPEN);
+    await this.answer(id, ["OPEN", "FULFILLED"], { status: "DECLINED", declineReason: dto.reason, reviewNote: dto.note ?? null, reviewedByUserId: user.id, reviewedAt: new Date() });
     await this.leaveSets(id);
     await this.tellAskers(user, row, "SONG_REQUEST_REFUSED");
     return this.get(user, id);
+  }
+
+  /** Changes a request that's still in one of `from`: of two answers at once, the first counts (issue #789). */
+  private async answer(id: string, from: Row["status"][], data: Prisma.SongRequestUncheckedUpdateManyInput): Promise<void> {
+    const { count } = await this.prisma.client.songRequest.updateMany({ where: { id, status: { in: from } }, data });
+    if (count === 0) throw new ConflictException(NOT_OPEN);
   }
 
   /** Whoever asked takes it back while it's open; its reviewers may remove it. Sets keep their item, as a plain ask. */
@@ -216,7 +220,9 @@ export class SongRequestLibraryService {
     const { row, rights } = await this.find(user, id);
     const mine = row.requestedByUserId === user.id && row.status === "OPEN";
     if (!mine && !rights.review) throw new ForbiddenException("Only whoever asked, or its team's admins, take a request back");
-    await this.prisma.client.songRequest.delete({ where: { id } });
+    // Fulfilled or declined a moment ago: no longer theirs to take back.
+    const { count } = await this.prisma.client.songRequest.deleteMany({ where: { id, ...(!rights.review && { status: "OPEN" }) } });
+    if (count === 0) throw new ConflictException(NOT_OPEN);
   }
 
   /** A set's music leader answered the ask on the set (issue #621): the request follows. */
@@ -274,7 +280,7 @@ export class SongRequestLibraryService {
     const row = await this.prisma.client.songRequest.findUniqueOrThrow({ where: { id }, ...ROW });
     const items = await this.prisma.client.setlistItem.findMany({ where: { songRequestId: id, kind: "REQUEST" }, select: { id: true, setlistId: true } });
     if (row.songVersionId && items.length > 0) {
-      await this.prisma.client.setlistItem.updateMany({ where: { id: { in: items.map((item) => item.id) } }, data: { kind: "SONG", songVersionId: row.songVersionId, request: Prisma.DbNull } });
+      await this.prisma.client.setlistItem.updateMany({ where: { id: { in: items.map((item) => item.id) }, kind: "REQUEST" }, data: { kind: "SONG", songVersionId: row.songVersionId, request: Prisma.DbNull } });
       for (const setlistId of new Set(items.map((item) => item.setlistId))) await announceSetChanged(setlistId);
     }
     await this.tellAskers(user, row, "SONG_REQUEST_FULFILLED");

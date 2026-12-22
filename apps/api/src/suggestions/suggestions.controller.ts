@@ -26,12 +26,13 @@ export class SuggestionsController {
   /** The open suggestions on this song you review: as its reviewer, or as who can edit it (issue #754). */
   @Get("song-versions/:songVersionId/suggestions/to-review")
   toReview(@SignedIn() user: AuthenticatedUser, @Param("songVersionId") songVersionId: string) {
-    return this.suggestions.list(user, "open", songVersionId);
+    return this.suggestions.list(user, "open", { songVersionId });
   }
 
+  /** The ones you review, 50 at a time: the next page is `after` the last one's ID. */
   @Get("suggestions")
   list(@SignedIn() user: AuthenticatedUser, @Query() query: ListSuggestionsQueryDto) {
-    return this.suggestions.list(user, query.state ?? "open");
+    return this.suggestions.list(user, query.state ?? "open", { after: query.after });
   }
 
   @Get("suggestions/mine")

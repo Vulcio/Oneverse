@@ -202,4 +202,19 @@ r = await call(admin, "POST", `/admin/users/${reviewer.id}/delete`, { contentAct
 check("deleting a reviewer", r.status === 201, String(r.status));
 check("their reviews stay, unattributed", sql(`select coalesce("reviewerId", 'none') from "Submission" where id='${sub1}'`) === "none");
 
+// --- two reviewers answering at once (issue #789): the first answer counts
+const [first, second] = [await user("Pub first reviewer"), await user("Pub second reviewer")];
+for (const who of [first, second]) await call(admin, "PUT", `/admin/users/${who.id}/roles`, { roleIds: [reviewerRole.id] });
+for (let round = 1; round <= 3; round++) {
+  const sent = await api(alice, "POST", "/song-versions", { title: `At once ${round} ${stamp}`, language: "en", artists: ["Alice Band"], content: "[G]At once" });
+  const submission = (await api(alice, "POST", `/song-versions/${sent.id}/submissions`, {})).id;
+  const answers = await Promise.all([
+    call(first, "POST", `/submissions/${submission}/approve`, {}),
+    call(second, "POST", `/submissions/${submission}/reject`, { notes: "Not this one" }),
+  ]);
+  const won = answers.find((one) => one.status < 300)?.body.state;
+  const row = sql(`select state || ',' || (select "ownerScope" from "SongVersion" where id='${sent.id}') || ',' || (select "publicationState" from "SongVersion" where id='${sent.id}') from "Submission" where id='${submission}'`);
+  check(`approved and rejected at once (${round}): only the first goes through`, answers.filter((one) => one.status < 300).length === 1 && answers.some((one) => one.status === 409) && row === (won === "APPROVED" ? "APPROVED,GLOBAL,APPROVED" : "REJECTED,USER,REJECTED"), JSON.stringify({ statuses: answers.map((one) => one.status), won, row }));
+}
+
 finish();

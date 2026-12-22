@@ -23,6 +23,15 @@ export interface CatalogueMatch {
   reason: "titleAndArtist" | "title" | "ccli";
 }
 
+/** A submission a reviewer can answer. */
+const TO_REVIEW: readonly SubmissionState[] = ["SUBMITTED", "UNDER_REVIEW"];
+
+/** Changes a submission still in one of `from`: of two answers at once, the first counts and the second changes nothing (issue #789). */
+async function moveSubmission(tx: Tx, id: string, from: readonly SubmissionState[], data: Prisma.SubmissionUncheckedUpdateManyInput): Promise<void> {
+  const { count } = await tx.submission.updateMany({ where: { id, state: { in: [...from] } }, data });
+  if (count === 0) throw new ConflictException("Someone else just answered this submission");
+}
+
 const SONG_SUMMARY = {
   id: true,
   title: true,
@@ -181,7 +190,7 @@ export class PublishingService {
     const submission = await this.ownSubmission(user, submissionId);
     if (!isOpen(submission.state)) throw new ConflictException("This submission is no longer open");
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.submission.update({ where: { id: submissionId }, data: { state: "WITHDRAWN" } });
+      await moveSubmission(tx, submissionId, OPEN_SUBMISSION_STATES, { state: "WITHDRAWN" });
       await tx.songVersion.update({ where: { id: submission.songVersionId }, data: { publicationState: "DRAFT" } });
       await audit(tx, "WITHDRAWN", submissionId, user.id, submission.songVersionId);
     });
@@ -194,13 +203,10 @@ export class PublishingService {
     if (submission.state !== "NEEDS_CHANGES") throw new ConflictException("Only a submission sent back for changes can be resubmitted");
     const matches = await this.findMatches(submission.songVersionId);
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.submission.update({
-        where: { id: submissionId },
-        data: {
-          state: "SUBMITTED",
-          ...(input.message?.trim() && { submitterMessage: input.message.trim() }),
-          similarityResults: matches as unknown as Prisma.InputJsonValue,
-        },
+      await moveSubmission(tx, submissionId, ["NEEDS_CHANGES"], {
+        state: "SUBMITTED",
+        ...(input.message?.trim() && { submitterMessage: input.message.trim() }),
+        similarityResults: matches as unknown as Prisma.InputJsonValue,
       });
       await tx.songVersion.update({ where: { id: submission.songVersionId }, data: { publicationState: "SUBMITTED" } });
       await audit(tx, "SUBMITTED", submissionId, user.id, submission.songVersionId, { resubmitted: true });
@@ -242,14 +248,14 @@ export class PublishingService {
   async startReview(user: AuthenticatedUser, submissionId: string) {
     const submission = await this.reviewable(user, submissionId, ["SUBMITTED"]);
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.submission.update({ where: { id: submissionId }, data: { state: "UNDER_REVIEW", reviewerId: user.id } });
+      await moveSubmission(tx, submissionId, ["SUBMITTED"], { state: "UNDER_REVIEW", reviewerId: user.id });
       await tx.songVersion.update({ where: { id: submission.songVersionId }, data: { publicationState: "UNDER_REVIEW" } });
     });
     return this.findOneRow(submissionId);
   }
 
   async approve(user: AuthenticatedUser, submissionId: string, input: { notes?: string; trustLabel?: string }) {
-    const submission = await this.reviewable(user, submissionId, ["SUBMITTED", "UNDER_REVIEW"]);
+    const submission = await this.reviewable(user, submissionId, TO_REVIEW);
     await this.assertNotPublished(submission.songVersionId);
     await this.prisma.client.$transaction((tx) =>
       this.approveIn(tx, user, submissionId, submission.songVersionId, { notes: input.notes, trustLabel: input.trustLabel }),
@@ -265,7 +271,7 @@ export class PublishingService {
    * becoming a second catalogue song or staying a copy.
    */
   async merge(user: AuthenticatedUser, submissionId: string, input: { targetId: string; notes?: string }) {
-    const submission = await this.reviewable(user, submissionId, ["SUBMITTED", "UNDER_REVIEW"]);
+    const submission = await this.reviewable(user, submissionId, TO_REVIEW);
     await this.assertNotPublished(submission.songVersionId);
     const target = await this.prisma.client.songVersion.findUnique({
       where: { id: input.targetId },
@@ -276,16 +282,13 @@ export class PublishingService {
     }
     await this.prisma.client.$transaction(
       async (tx) => {
-        await tx.submission.update({
-          where: { id: submissionId },
-          data: {
-            state: "APPROVED",
-            reviewerId: user.id,
-            reviewedAt: new Date(),
-            reviewNotes: input.notes?.trim() || null,
-            mergeTargetId: input.targetId,
-            publishedVersionId: input.targetId,
-          },
+        await moveSubmission(tx, submissionId, TO_REVIEW, {
+          state: "APPROVED",
+          reviewerId: user.id,
+          reviewedAt: new Date(),
+          reviewNotes: input.notes?.trim() || null,
+          mergeTargetId: input.targetId,
+          publishedVersionId: input.targetId,
         });
         await audit(tx, "APPROVED", submissionId, user.id, submission.songVersionId, { mergedInto: input.targetId });
         // The submission moves with the song, to the catalogue one.
@@ -307,12 +310,9 @@ export class PublishingService {
 
   private async close(user: AuthenticatedUser, submissionId: string, state: "NEEDS_CHANGES" | "REJECTED", notes: string) {
     if (!notes.trim()) throw new BadRequestException("Say what needs changing, or why it's rejected");
-    const submission = await this.reviewable(user, submissionId, ["SUBMITTED", "UNDER_REVIEW"]);
+    const submission = await this.reviewable(user, submissionId, TO_REVIEW);
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.submission.update({
-        where: { id: submissionId },
-        data: { state, reviewerId: user.id, reviewedAt: new Date(), reviewNotes: notes.trim() },
-      });
+      await moveSubmission(tx, submissionId, TO_REVIEW, { state, reviewerId: user.id, reviewedAt: new Date(), reviewNotes: notes.trim() });
       await tx.songVersion.update({ where: { id: submission.songVersionId }, data: { publicationState: state } });
       await audit(tx, state === "REJECTED" ? "REJECTED" : "UPDATED", submissionId, user.id, submission.songVersionId, { state });
     });
@@ -323,17 +323,14 @@ export class PublishingService {
   /** Moves the song into the catalogue and closes the submission. */
   private async approveIn(tx: Tx, user: AuthenticatedUser, submissionId: string, songVersionId: string, input: { notes?: string; trustLabel?: string }) {
     const { submitterId } = await tx.submission.findUniqueOrThrow({ where: { id: submissionId }, select: { submitterId: true } });
-    await promoteToGlobal(tx, songVersionId, input.trustLabel?.trim() || null, submitterId);
-    await tx.submission.update({
-      where: { id: submissionId },
-      data: {
-        state: "APPROVED",
-        reviewerId: user.id,
-        reviewedAt: new Date(),
-        reviewNotes: input.notes?.trim() || null,
-        publishedVersionId: songVersionId,
-      },
+    await moveSubmission(tx, submissionId, TO_REVIEW, {
+      state: "APPROVED",
+      reviewerId: user.id,
+      reviewedAt: new Date(),
+      reviewNotes: input.notes?.trim() || null,
+      publishedVersionId: songVersionId,
     });
+    await promoteToGlobal(tx, songVersionId, input.trustLabel?.trim() || null, submitterId);
     await audit(tx, "APPROVED", submissionId, user.id, songVersionId);
     await tx.auditEvent.create({
       data: { action: "PROMOTED_TO_GLOBAL", entityType: "SongVersion", entityId: songVersionId, actorUserId: user.id, songVersionId, metadata: { submissionId } },
@@ -440,7 +437,7 @@ export class PublishingService {
   }
 
   /** A submission in one of `states` that `user` may review (not their own, unless they're a global admin). */
-  private async reviewable(user: AuthenticatedUser, submissionId: string, states: SubmissionState[]) {
+  private async reviewable(user: AuthenticatedUser, submissionId: string, states: readonly SubmissionState[]) {
     assertReviewer(user);
     const submission = await this.prisma.client.submission.findUnique({
       where: { id: submissionId },

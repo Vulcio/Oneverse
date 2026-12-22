@@ -131,6 +131,9 @@ const kindsOf = (form: { placeKinds: Prisma.JsonValue }) => json<PlaceKind[]>(fo
 const questionsOf = (form: { questions: Prisma.JsonValue }) => json<RegistrationQuestion[]>(form.questions, []);
 const placesOf = (row: { places: Prisma.JsonValue }) => json<Places>(row.places, {});
 
+/** What decides who fits on a date. */
+type FormLimits = { limit: number | null; placeKinds: PlaceKind[]; waitingList: boolean };
+
 /** A new id for a place kind or a question: short, unique in its form. */
 function newId(taken: Set<string>): string {
   for (;;) {
@@ -282,6 +285,7 @@ export class RegistrationsService {
       intro: dto.intro ?? null,
     };
     const form = await this.prisma.client.registrationForm.upsert({ where, update: data, create: { ...where, ...data, publicId: randomBytes(9).toString("base64url") } });
+    await this.promoteWaiting(form.id);
     return this.view(form);
   }
 
@@ -388,19 +392,37 @@ export class RegistrationsService {
     return this.entry(form, (await this.prisma.client.registration.findUnique({ where: { id: row.id } }))!);
   }
 
-  /** Runs `work` alone among the changes to one date's registrations. */
-  private async locked<T>(formId: string, date: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  /** Runs `work` alone among the changes to one date's registrations, with the form's limits as they are then. */
+  private async locked<T>(formId: string, date: string, work: (tx: Prisma.TransactionClient, limits: FormLimits) => Promise<T>): Promise<T> {
     return this.prisma.client.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`registration:${formId}:${date}`}))`;
-      return work(tx);
+      const form = await tx.registrationForm.findUnique({ where: { id: formId }, select: { limit: true, placeKinds: true, waitingList: true } });
+      if (!form) throw new NotFoundException("Registration not found");
+      return work(tx, { limit: form.limit, placeKinds: kindsOf(form), waitingList: form.waitingList });
     });
   }
 
+  /** The form's limits changed (issue #789): on each coming date, those waiting who fit now get in, in the order they came, and are told. */
+  private async promoteWaiting(formId: string, now = new Date()): Promise<void> {
+    const waiting = await this.prisma.client.registration.findMany({ where: { formId, status: "WAITING" }, distinct: ["date"], select: { date: true }, orderBy: { date: "asc" } });
+    if (waiting.length === 0) return;
+    const form = await this.loadForm({ id: formId });
+    if (!form) return;
+    const event = eventOf(form);
+    for (const row of waiting) {
+      const date = dateText(row.date);
+      const found = this.dateOf(event, date);
+      if (!found || new Date(found.startsAt) <= now) continue;
+      const promoted = await this.locked(formId, date, (tx, limits) => this.promote(tx, formId, limits, date));
+      for (const id of promoted) await this.email(id, "promoted");
+    }
+  }
+
   /** Waiting registrations that now fit, confirmed (inside the date's lock). */
-  private async promote(tx: Prisma.TransactionClient, form: FormRow, date: string): Promise<string[]> {
-    const rows = await tx.registration.findMany({ where: { formId: form.id, date: day(date), status: { in: ["CONFIRMED", "WAITING"] } }, orderBy: { createdAt: "asc" } });
+  private async promote(tx: Prisma.TransactionClient, formId: string, limits: FormLimits, date: string): Promise<string[]> {
+    const rows = await tx.registration.findMany({ where: { formId, date: day(date), status: { in: ["CONFIRMED", "WAITING"] } }, orderBy: { createdAt: "asc" } });
     const chosen = promotions(
-      { limit: form.limit, placeKinds: kindsOf(form) },
+      limits,
       rows.filter((row) => row.status === "CONFIRMED").map((row) => ({ places: placesOf(row) })),
       rows.filter((row) => row.status === "WAITING").map((row) => ({ id: row.id, places: placesOf(row) })),
     );
@@ -410,9 +432,9 @@ export class RegistrationsService {
 
   private async cancel(form: FormRow, row: RegistrationRow): Promise<void> {
     const date = dateText(row.date);
-    const promoted = await this.locked(form.id, date, async (tx) => {
+    const promoted = await this.locked(form.id, date, async (tx, limits) => {
       await tx.registration.update({ where: { id: row.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-      return this.promote(tx, form, date);
+      return this.promote(tx, form.id, limits, date);
     });
     await this.email(row.id, "cancelled");
     for (const id of promoted) await this.email(id, "promoted");
@@ -471,13 +493,13 @@ export class RegistrationsService {
     if (state !== "open") throw new ConflictException({ statusCode: 409, code: state === "notYet" ? "REGISTRATION_NOT_OPEN_YET" : "REGISTRATION_CLOSED", message: state === "notYet" ? "Registration for this date isn't open yet" : "Registration for this date is closed" });
     const places = this.checked(form, dto.places, dto.answers);
     const token = randomBytes(24).toString("base64url");
-    const row = await this.locked(form.id, date, async (tx) => {
+    const row = await this.locked(form.id, date, async (tx, limits) => {
       const rows = await tx.registration.findMany({ where: { formId: form.id, date: day(date), status: "CONFIRMED" }, select: { places: true, status: true } });
       const taken = placesTaken(rows.map((one) => ({ places: placesOf(one), status: one.status })));
       // Others already wait: a newcomer waits behind them, even when it would fit.
       const waitingAhead = await tx.registration.count({ where: { formId: form.id, date: day(date), status: "WAITING" } });
-      const fits = placesFit({ limit: form.limit, placeKinds: kindsOf(form) }, taken, places) && waitingAhead === 0;
-      if (!fits && !form.waitingList) throw new ConflictException({ statusCode: 409, code: "REGISTRATION_FULL", message: "There aren't enough places left for this date" });
+      const fits = placesFit(limits, taken, places) && waitingAhead === 0;
+      if (!fits && !limits.waitingList) throw new ConflictException({ statusCode: 409, code: "REGISTRATION_FULL", message: "There aren't enough places left for this date" });
       return tx.registration.create({
         data: { formId: form.id, date: day(date), name: dto.name, email: dto.email, userId, places, count: placesCount(places), answers: dto.answers as Prisma.InputJsonValue, status: fits ? "CONFIRMED" : "WAITING", manageToken: token, locale: dto.locale },
       });
@@ -532,18 +554,18 @@ export class RegistrationsService {
     const current = await this.mine(row, form, now);
     if (!current.canChange) throw new ConflictException({ statusCode: 409, code: "REGISTRATION_CLOSED", message: "This registration can't be changed any more" });
     const places = this.checked(form, dto.places ?? placesOf(row), dto.answers ?? current.answers);
-    const promoted = await this.locked(form.id, date, async (tx) => {
+    const promoted = await this.locked(form.id, date, async (tx, limits) => {
       const fresh = (await tx.registration.findUnique({ where: { id: row.id } }))!;
       if (fresh.status === "CONFIRMED" && dto.places) {
         const others = await tx.registration.findMany({ where: { formId: form.id, date: row.date, status: "CONFIRMED", id: { not: row.id } }, select: { places: true, status: true } });
         const taken = placesTaken(others.map((one) => ({ places: placesOf(one), status: one.status })));
-        if (!placesFit({ limit: form.limit, placeKinds: kindsOf(form) }, taken, places)) throw new ConflictException({ statusCode: 409, code: "REGISTRATION_FULL", message: "There aren't enough places left for this date" });
+        if (!placesFit(limits, taken, places)) throw new ConflictException({ statusCode: 409, code: "REGISTRATION_FULL", message: "There aren't enough places left for this date" });
       }
       await tx.registration.update({
         where: { id: row.id },
         data: { ...(dto.name !== undefined && { name: dto.name }), places, count: placesCount(places), ...(dto.answers !== undefined && { answers: dto.answers as Prisma.InputJsonValue }) },
       });
-      return this.promote(tx, form, date);
+      return this.promote(tx, form.id, limits, date);
     });
     await this.email(row.id, "changed");
     for (const id of promoted) if (id !== row.id) await this.email(id, "promoted");

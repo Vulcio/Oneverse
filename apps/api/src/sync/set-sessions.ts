@@ -52,6 +52,8 @@ export class SetSessions {
   /** Each set's broadcasts, one after another, and those waiting to start (see queueBroadcast). */
   private readonly broadcasts = new Map<string, Promise<void>>();
   private readonly waiting = new Set<string>();
+  /** Each set's quizzes following what's presented, one step after another (see followQuizzes). */
+  private readonly quizzes = new Map<string, Promise<void>>();
 
   constructor(
     private readonly hub: SyncHub,
@@ -65,7 +67,13 @@ export class SetSessions {
   private followQuizzes(setId: string, op: LiveOp, before: SyncPresenting | null | undefined, after: SyncPresenting | null | undefined, userId: string | null) {
     const ended = op.kind === "end";
     if (!ended && JSON.stringify(before ?? null) === JSON.stringify(after ?? null)) return;
-    void (ended ? this.quizRuns.endForSet(setId) : this.quizRuns.followLive(setId, after, userId)).catch((err: unknown) => this.logger.warn(`Quiz of ${setId} not followed: ${String(err)}`));
+    // One after the other (issue #789): a session ending, then another starting, never ends the new one's quiz.
+    const step = async () => (ended ? this.quizRuns.endForSet(setId) : this.quizRuns.followLive(setId, async () => (await this.read(setId))?.presenting, userId));
+    const following = (this.quizzes.get(setId) ?? Promise.resolve()).then(step).catch((err: unknown) => this.logger.warn(`Quiz of ${setId} not followed: ${String(err)}`));
+    this.quizzes.set(setId, following);
+    void following.then(() => {
+      if (this.quizzes.get(setId) === following) this.quizzes.delete(setId);
+    });
   }
 
   /** A screen signing in (issue #186): its token, then its set, joined at once. `others`: the tokens of its other pairings (issue #786), so one of them can be asked for. */

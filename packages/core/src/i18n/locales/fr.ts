@@ -7356,6 +7356,7 @@ const fr: typeof en = {
     toReviewTitle: "Propositions à examiner",
     toReviewDescription: "Les modifications proposées par ceux qui lisent ce chant. Ouvrez-en une pour l'accepter ou la refuser.",
     queueEmpty: "Aucune modification proposée en attente.",
+    showMore: "Afficher plus",
     queueEmptyClosed: "Aucune proposition relue pour l'instant.",
     by: "Proposée par {{name}}",
     theirMessage: "Son message",

@@ -31,7 +31,13 @@ export const CreateSuggestionSchema = UpdateSongVersionSchema.extend({
 
 export const ReviewSuggestionSchema = z.strictObject({ notes: optional(z.string().max(2000)) });
 
-export const ListSuggestionsQuerySchema = z.strictObject({ state: optional(z.enum(["open", "closed"])) });
+/** How many suggestions GET /suggestions gives at a time (issue #789). */
+export const SUGGESTIONS_PAGE = 50;
+
+export const ListSuggestionsQuerySchema = z.strictObject({
+  state: optional(z.enum(["open", "closed"])),
+  after: optional(z.string().max(100)).describe("The next page: the ID of the last suggestion of the page before"),
+});
 
 export const SearchRecordingsQuerySchema = z.strictObject({
   title: z.string().min(1),
