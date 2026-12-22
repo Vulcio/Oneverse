@@ -11,6 +11,12 @@ import { encodeWav, WaveformMeter, type Waveform } from "@oneverse/core";
  */
 
 const FFMPEG = "ffmpeg";
+/**
+ * What ffmpeg may read a file as: sound and video files, whatever the file
+ * says it is. Not a playlist or a list of files (HLS, DASH, concat…), which
+ * would have it open other files and addresses than the one it was given.
+ */
+const READS = ["-format_whitelist", "wav,w64,aiff,au,caf,flac,ogg,mp3,aac,ac3,eac3,dts,amr,wv,ape,tta,mpc,mpc8,asf,avi,mov,matroska,mpeg,mpegts,flv"];
 /** A take is a few minutes of audio at most: a run that takes longer than this has hung. */
 const RUN_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -83,7 +89,7 @@ export async function filterDelay(filter: string, sampleRate: number, otherwise 
   }
   const at = sampleRate / 2;
   for (let i = 0; i < sampleRate / 100; i++) samples[at + i] = 0.6 * Math.sin((2 * Math.PI * 1000 * i) / sampleRate);
-  const { stdout } = await runFfmpeg(["-f", "wav", "-i", "pipe:0", "-af", filter, "-f", "s16le", "-ac", "1", "pipe:1"], Buffer.from(encodeWav(samples, sampleRate)));
+  const { stdout } = await runFfmpeg(["-f", "wav", ...READS, "-i", "pipe:0", "-af", filter, "-f", "s16le", "-ac", "1", "pipe:1"], Buffer.from(encodeWav(samples, sampleRate)));
   const pcm = new Int16Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.length / 2));
   let peak = 0;
   for (const value of pcm) peak = Math.max(peak, Math.abs(value));
@@ -125,7 +131,7 @@ export async function processTake(audio: Buffer, dir: string, options: TakeProce
   let wav = audio;
   if (!wavSampleRate(audio)) {
     await writeFile(`${dir}/source`, audio);
-    await runFfmpeg(["-y", "-i", `${dir}/source`, "-c:a", "pcm_s16le", "-f", "wav", input]);
+    await runFfmpeg(["-y", ...READS, "-i", `${dir}/source`, "-c:a", "pcm_s16le", "-f", "wav", input]);
     wav = await readFile(input);
   } else {
     await writeFile(input, wav);
@@ -149,7 +155,7 @@ export async function processTake(audio: Buffer, dir: string, options: TakeProce
     filters.push(...undelay(delay));
   }
   if (options.level) {
-    const { stderr } = await runFfmpeg(["-i", input, "-af", [...filters, `loudnorm=${LOUDNESS}:print_format=json`].join(","), "-f", "null", "-"]);
+    const { stderr } = await runFfmpeg([...READS, "-i", input, "-af", [...filters, `loudnorm=${LOUDNESS}:print_format=json`].join(","), "-f", "null", "-"]);
     const json = /\{[^{}]*"input_i"[^{}]*\}/.exec(stderr)?.[0];
     const measured = json ? (JSON.parse(json) as Record<string, string>) : null;
     // Silence (or too short to measure) gives -inf: nothing to even out.
@@ -161,7 +167,7 @@ export async function processTake(audio: Buffer, dir: string, options: TakeProce
   }
   // Mono at 96 kbps (a recorded take); a stereo file stays stereo, at 160.
   const encode = (chain: string[]) =>
-    runFfmpeg(["-y", "-i", input, "-af", chain.join(",") || "anull", "-ar", "48000", "-ac", String(channels), "-c:a", "libopus", "-b:a", channels === 1 ? "96k" : "160k", "-f", "ogg", output]);
+    runFfmpeg(["-y", ...READS, "-i", input, "-af", chain.join(",") || "anull", "-ar", "48000", "-ac", String(channels), "-c:a", "libopus", "-b:a", channels === 1 ? "96k" : "160k", "-f", "ogg", output]);
   // A take that's silence throughout is trimmed to nothing - an Opus file no
   // browser can play, if the encoder makes one at all: kept as long as it was, untrimmed.
   const trimmed = await encode(filters).then(
@@ -186,7 +192,7 @@ export async function encodeStem(audio: Buffer, dir: string): Promise<Buffer> {
   const output = `${dir}/stem.opus`;
   await writeFile(input, audio);
   const channels = wavSampleRate(audio) ? Math.max(1, Math.min(2, audio.readUInt16LE(22))) : 2;
-  await runFfmpeg(["-y", "-i", input, "-ar", "48000", "-ac", String(channels), "-c:a", "libopus", "-b:a", channels === 1 ? "96k" : "160k", "-f", "ogg", output]);
+  await runFfmpeg(["-y", ...READS, "-i", input, "-ar", "48000", "-ac", String(channels), "-c:a", "libopus", "-b:a", channels === 1 ? "96k" : "160k", "-f", "ogg", output]);
   return readFile(output);
 }
 
@@ -200,7 +206,7 @@ export const MAX_UPLOAD_BITRATE = 320_000;
  */
 export async function probeAudio(file: string): Promise<{ seconds: number; channels: number; codec: string } | null> {
   const stdout = await new Promise<string | null>((resolve) => {
-    const child = spawn("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration:stream=channels,codec_name", "-of", "json", file], { stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "format=duration:stream=channels,codec_name", "-of", "json", ...READS, file], { stdio: ["ignore", "pipe", "ignore"] });
     let out = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
     child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
@@ -234,7 +240,7 @@ export async function encodeUpload(audio: Buffer, dir: string, channels: number)
   const output = `${dir}/upload.opus`;
   await writeFile(input, audio);
   const mono = channels === 1;
-  await runFfmpeg(["-y", "-i", input, "-vn", "-ar", "48000", "-ac", mono ? "1" : "2", "-c:a", "libopus", "-b:a", mono ? "96k" : "160k", "-f", "ogg", output]);
+  await runFfmpeg(["-y", ...READS, "-i", input, "-vn", "-ar", "48000", "-ac", mono ? "1" : "2", "-c:a", "libopus", "-b:a", mono ? "96k" : "160k", "-f", "ogg", output]);
   return readFile(output);
 }
 
@@ -255,14 +261,14 @@ export async function losslessOriginal(audio: Buffer, dir: string, codec: string
   const output = `${dir}/original.flac`;
   await writeFile(input, audio);
   const float = /^pcm_f(32|64)/.test(codec);
-  await runFfmpeg(["-y", "-i", input, "-map", "0:a:0", "-c:a", "flac", "-compression_level", "8", ...(float ? ["-sample_fmt", "s32", "-bits_per_raw_sample", "24"] : []), "-f", "flac", output]);
+  await runFfmpeg(["-y", ...READS, "-i", input, "-map", "0:a:0", "-c:a", "flac", "-compression_level", "8", ...(float ? ["-sample_fmt", "s32", "-bits_per_raw_sample", "24"] : []), "-f", "flac", output]);
   return readFile(output);
 }
 
 /** How long an audio file lasts (s), as ffmpeg reads it through. */
 export async function audioSeconds(file: string): Promise<number> {
   // An Ogg file with no audio in it can't even be opened: none.
-  const stderr = await runFfmpeg(["-i", file, "-f", "null", "-"]).then(
+  const stderr = await runFfmpeg([...READS, "-i", file, "-f", "null", "-"]).then(
     (result) => result.stderr,
     () => "",
   );
@@ -287,7 +293,7 @@ export async function measureWaveform(file: string): Promise<Waveform> {
   const frame = channels * 2;
   const meter = new WaveformMeter(WAVEFORM_SAMPLE_RATE, channels);
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(FFMPEG, ["-hide_banner", "-nostdin", "-i", file, "-vn", "-map", "0:a:0", "-ac", String(channels), "-ar", String(WAVEFORM_SAMPLE_RATE), "-f", "s16le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(FFMPEG, ["-hide_banner", "-nostdin", ...READS, "-i", file, "-vn", "-map", "0:a:0", "-ac", String(channels), "-ar", String(WAVEFORM_SAMPLE_RATE), "-f", "s16le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
     let err = "";
     // A byte left over from the last chunk (a sample split between two).
     let rest: Buffer | null = null;

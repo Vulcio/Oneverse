@@ -175,6 +175,43 @@ const forgedDeck = sql(`select id from "Deck" where "ownerUserId"='${stranger.id
 check("a deck whose picture it only names: the deck, without the picture", !!forgedDeck && count("DeckFile", `"deckId"='${forgedDeck}'`) === 0 && fake.summary.leftOut.some((line) => line.includes("named.png")) && !JSON.stringify((await api(stranger, "GET", `/decks/${forgedDeck}`)).document).includes(picture.id), JSON.stringify(fake.summary));
 check("nor someone else's deck put in their set by its id", count("SetlistItem", `"deckId"='${deck.id}'`) === 1 && fake.summary.leftOut.some((line) => line.includes("Someone's deck")), JSON.stringify(fake.summary));
 check("nor a song they can't see put in their set", count("SetlistItem", `"songVersionId"='${secret.id}'`) === 0 && fake.summary.leftOut.some((line) => line.includes("Not yours")), JSON.stringify(fake.summary));
+// One made to get around the rules (issue #808): its files said to weigh nothing, audio the importer couldn't upload, an address that isn't one.
+const sound = Buffer.from(`not really a song ${stamp}`);
+const soundSha = createHash("sha256").update(sound).digest("hex");
+const theFile = songs[0].attachments[0];
+const aLink = { id: "l1", service: "OTHER", visibility: "PRIVATE" };
+const crafted = await zip({
+  "manifest.json": JSON.stringify({ format: "oneverse-archive", version: 1, createdAt: new Date().toISOString(), scope: { kind: "USER", id: "x", name: "Forger" } }),
+  [`files/${fileSha}`]: fileBytes,
+  [`files/${soundSha}`]: sound,
+  "songs.json": JSON.stringify([
+    {
+      id: "s1",
+      title: `Crafted ${stamp}`,
+      language: "en",
+      documentJson: songs[0].documentJson,
+      attachments: [
+        { ...theFile, id: "a1", sizeBytes: 0 },
+        { ...theFile, id: "a2", type: "AUDIO", filename: "mix.mp3", mimeType: "audio/mpeg", sha256: soundSha, origin: "UPLOADED" },
+        { ...theFile, id: "a3", type: "OTHER", filename: "hidden.mp3", mimeType: "audio/mpeg", sha256: soundSha, origin: "UPLOADED" },
+        { ...theFile, id: "a4", type: "AUDIO", filename: "take.ogg", mimeType: "audio/ogg", sha256: soundSha, origin: "RECORDED" },
+      ],
+      links: [{ ...aLink, label: "A script", url: "javascript:alert(1)" }, { ...aLink, id: "l2", label: "A page", url: "https://example.com/song" }],
+    },
+  ]),
+});
+const noAudio = await user("Archives no audio");
+sql(`delete from "RoleAssignment" where "userId"='${noAudio.id}'`);
+const sly = await importZip(noAudio, "user", crafted);
+const mine = (where) => count("Attachment", `"uploadedByUserId"='${noAudio.id}' and ${where}`);
+check("a file counts for what it weighs, whatever the archive says", sly.status === "DONE" && mine(`filename='${theFile.filename}' and "sizeBytes"=${fileBytes.length}`) === 1, JSON.stringify(sly));
+check("audio files are left out for who can't upload them, saying why", mine(`filename in ('mix.mp3','hidden.mp3')`) === 0 && sly.summary.leftOut.some((line) => line.includes("mix.mp3") && /role/.test(line)), JSON.stringify(sly.summary));
+check("what they recorded in Songverse comes back", mine(`filename='take.ogg'`) === 1);
+const linksOf = (id) => sql(`select string_agg(l.url, ',') from "SongLink" l join "SongVersion" s on s.id=l."songVersionId" where s."ownerUserId"='${id}'`);
+check("a link that isn't a web address is left out", linksOf(noAudio.id) === "https://example.com/song" && sly.summary.leftOut.some((line) => line.includes("A script")), linksOf(noAudio.id));
+const withAudio = await importZip(other, "user", crafted);
+check("who may upload audio gets it", withAudio.status === "DONE" && count("Attachment", `"uploadedByUserId"='${other.id}' and filename='mix.mp3'`) === 1, JSON.stringify(withAudio.summary));
+
 const notZip = await importZip(stranger, "user", Buffer.from("not a zip at all"));
 check("what isn't an archive fails, saying why", notZip.status === "FAILED" && /zip|archive/i.test(notZip.error ?? ""), JSON.stringify(notZip));
 const newer = await importZip(stranger, "user", await zip({ "manifest.json": JSON.stringify({ format: "oneverse-archive", version: 99, createdAt: "", scope: { kind: "USER", id: "x", name: "Later" } }) }));

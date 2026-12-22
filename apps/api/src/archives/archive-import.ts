@@ -7,6 +7,7 @@ import type { z } from "zod";
 import type { AccessPolicyService } from "../access/access-policy.service.js";
 import { joinTeamOrganization } from "../organizations/organizations.service.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
+import { capabilitiesOf } from "../roles/capabilities.js";
 import type { SongHistoryService } from "../song-versions/song-history.service.js";
 import type { StorageQuotaService } from "../storage/storage-quota.service.js";
 import type { StorageService } from "../storage/storage.service.js";
@@ -41,7 +42,10 @@ import {
   Summary,
   usableIdentifiers,
   visibilityFor,
+  webAddress,
+  isUploadedAudio,
   type Owner,
+  type PresentFiles,
   type ServerTag,
 } from "./archive-import-rules.js";
 import { readArchive } from "./archive-zip.js";
@@ -116,11 +120,12 @@ export async function readArchiveContent(
  * `present` is the files the archive held (already stored); a file it only
  * names is left out.
  */
-export async function importArchiveContent(deps: ImportDeps, content: ArchiveContent, destination: ArchiveOwner, importerId: string, present: ReadonlySet<string>): Promise<ArchiveImportSummary> {
+export async function importArchiveContent(deps: ImportDeps, content: ArchiveContent, destination: ArchiveOwner, importerId: string, present: PresentFiles): Promise<ArchiveImportSummary> {
   const db = deps.prisma.client;
   const summary = new Summary();
   const importer = await db.user.findUniqueOrThrow({ where: { id: importerId }, select: { id: true, isGlobalAdmin: true } });
   const importerTeams = new Set(await deps.policy.teamIds(importer.id));
+  const mayUploadAudio = importer.isGlobalAdmin || (await capabilitiesOf(db, importer.id)).canUploadAudio;
 
   // Where each of the archive's teams' content goes.
   const teamMap = await planTeams(deps, content, destination);
@@ -141,6 +146,7 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
         destination,
         importerId: importer.id,
         importerTeams,
+        mayUploadAudio,
         present,
         summary,
         teamMap,
@@ -178,8 +184,10 @@ interface ImportRun {
   destination: ArchiveOwner;
   importerId: string;
   importerTeams: ReadonlySet<string>;
+  /** Whether they may upload audio files (issue #183): an archive is no way around it. */
+  mayUploadAudio: boolean;
   /** The files the archive held (already stored). */
-  present: ReadonlySet<string>;
+  present: PresentFiles;
   summary: Summary;
   teamMap: TeamMap;
   songs: SongResolver;
@@ -196,15 +204,20 @@ interface ImportRun {
 }
 
 /** Refuses an import whose files don't fit where they go (a team made by the import has nothing to count yet). */
-async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: TeamMap, importerId: string, present: ReadonlySet<string>) {
+async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: TeamMap, importerId: string, present: PresentFiles) {
   const bytesByOwner = new Map<string, number>();
+  // The bytes the archive really held: its own sizes are whatever whoever made it wrote.
+  const bytesOf = (file: { sha256: string; originalSha256?: string | null }) => {
+    const size = present.get(file.sha256);
+    return size === undefined ? 0 : size + ((file.originalSha256 && present.get(file.originalSha256)) || 0);
+  };
   for (const song of content.songs) {
     const key = teamMap.ownerOf(song.teamId).ownerTeamId ?? "me";
-    for (const file of song.attachments) if (present.has(file.sha256)) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + file.sizeBytes);
+    for (const file of song.attachments) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
   }
   for (const deck of content.decks) {
     const key = teamMap.ownerOf(deck.teamId).ownerTeamId ?? "me";
-    for (const file of deck.files) if (present.has(file.sha256)) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + file.sizeBytes);
+    for (const file of deck.files) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
   }
   for (const [key, bytes] of bytesByOwner) {
     if (key === "me") await deps.quota.assertCanStore(importerId, bytes);
@@ -287,13 +300,17 @@ async function importSongParts(run: ImportRun, song: ArchiveSong, owner: Owner, 
         songVersionId,
         type: identifier.type as never,
         value: identifier.value,
-        sourceUrl: identifier.sourceUrl ?? null,
+        sourceUrl: webAddress(identifier.sourceUrl),
         note: identifier.note ?? null,
         ...(identifier.details !== undefined && identifier.details !== null && { details: identifier.details as object }),
       },
     });
   }
   for (const link of song.links) {
+    if (!webAddress(link.url)) {
+      summary.leave(`Link "${link.label}" of "${song.title}": its address isn't a web address`);
+      continue;
+    }
     const made = await tx.songLink.create({
       data: {
         songVersionId,
@@ -312,6 +329,10 @@ async function importSongParts(run: ImportRun, song: ArchiveSong, owner: Owner, 
   for (const file of song.attachments) {
     if (!run.present.has(file.sha256)) {
       summary.leave(`File "${file.filename}" of "${song.title}": not in the archive`);
+      continue;
+    }
+    if (!run.mayUploadAudio && isUploadedAudio(file)) {
+      summary.leave(`File "${file.filename}" of "${song.title}": uploading audio files needs a role that allows it`);
       continue;
     }
     const visibility = visibilityFor(owner, file.visibility, file.visibleToTeamId, run.importerTeams);
@@ -551,7 +572,7 @@ async function importDecks(run: ImportRun) {
           storageKey: file.sha256,
           mimeType: file.mimeType,
           filename: file.filename.slice(0, 200),
-          sizeBytes: file.sizeBytes,
+          sizeBytes: run.present.get(file.sha256)!,
           width: file.width ?? null,
           height: file.height ?? null,
           uploadedByUserId: run.importerId,
