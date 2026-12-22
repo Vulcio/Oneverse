@@ -10,8 +10,13 @@ describe("request schemas (issue #118)", () => {
 
   it("trims names, drops blanks, then counts them", () => {
     expect(UpdateSongVersionSchema.parse({ composers: [" A ", "", "B"] }).composers).toEqual(["A", "B"]);
-    const noArtist = CreateSongVersionSchema.safeParse({ title: "T", language: "en", artists: ["  "] });
-    expect(noArtist.success ? [] : noArtist.error.issues.map((issue) => issue.message)).toEqual(["A song needs at least one artist"]);
+    expect(UpdateSongVersionSchema.safeParse({ artists: Array.from({ length: 21 }, (_, i) => `A${i}`) }).success).toBe(false);
+  });
+
+  it("takes a song with no known artist (issue #791)", () => {
+    expect(CreateSongVersionSchema.parse({ title: "T", language: "en" }).artists).toBeUndefined();
+    expect(CreateSongVersionSchema.parse({ title: "T", language: "en", artists: ["  "] }).artists).toEqual([]);
+    expect(UpdateSongVersionSchema.parse({ artists: [] }).artists).toEqual([]);
   });
 
   it("normalizes an ISRC before checking it", () => {

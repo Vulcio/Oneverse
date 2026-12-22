@@ -39,6 +39,10 @@ res = await fetchImage(url.replace(/expires=\d+/, `expires=${Date.now() - 1000}`
 check("nor an expired address", res.status === 403, String(res.status));
 check("the list has it too", (await api(owner, "GET", `/song-versions?q=${encodeURIComponent(`Artful ${stamp}`)}`)).items[0]?.imageUrl?.startsWith(`${API}/song-versions/${song.id}/image/`));
 
+// --- with no known artist, a title alone isn't enough to pick one (issue #791)
+const nobody = await api(owner, "POST", "/song-versions", { title: `Artful ${stamp}`, language: "en" });
+check("a song with no artist gets no artwork on its own", (await imageOf(owner, nobody.id, 12)) === null);
+
 // --- only who can see the song gets its address
 check("someone who can't see the song gets no address", (await call(stranger, "GET", `/song-versions/${song.id}`)).status === 403);
 check("nor can find its artwork", (await call(stranger, "GET", `/song-versions/${song.id}/artwork/candidates`)).status === 403);

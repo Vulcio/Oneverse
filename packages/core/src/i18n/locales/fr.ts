@@ -7503,7 +7503,7 @@ const fr: typeof en = {
     referenceCopied: "Copié",
     loadingEditor: "Chargement de l'éditeur…",
     createTitle: "Ajouter un chant",
-    createDescription: "Un titre et un artiste suffisent ; le reste peut attendre.",
+    createDescription: "Un titre suffit ; le reste peut attendre.",
     save: "Enregistrer le chant",
     saving: "Enregistrement…",
     saved: "Enregistré.",
@@ -7576,7 +7576,7 @@ const fr: typeof en = {
       history: "Historique",
     },
     basicInfo: "Informations principales",
-    artistsHint: "Obligatoire. Choisissez une personne déjà créditée ou tapez un nouveau nom ; Entrée ou ; pour en ajouter plusieurs.",
+    artistsHint: "Choisissez une personne déjà créditée ou tapez un nouveau nom ; Entrée ou ; pour en ajouter plusieurs. Laissez vide si vous ne savez pas.",
     fields: {
       title: "Titre",
       artists: "Artiste",
@@ -7635,7 +7635,6 @@ const fr: typeof en = {
     },
     errors: {
       titleRequired: "Un chant a besoin d'un titre.",
-      artistRequired: "Un chant a besoin d'au moins un artiste.",
       yearInvalid: "Saisissez une année comme 2006.",
       tempoInvalid: "Le tempo est un nombre de battements par minute, de 20 à 400.",
       durationInvalid: "Saisissez une durée comme 3:45.",

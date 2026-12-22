@@ -123,14 +123,13 @@ export class ArtworkService {
 
   /**
    * Finds a song's artwork on its own: of the matches whose title is the
-   * song's and whose artist is one of its artists (or any, when it has
-   * none), the earliest release's - the song's first, not a later
+   * song's and whose artist is one of its artists, the earliest release's - the song's first, not a later
    * compilation (issue #22) - from the first provider (in the admin's
    * order) with one. Says how it went (issue #93): "found"; "nomatch" when
    * the providers answered and none was close enough; "failed" when a
    * provider or the download failed, so it may be found next time;
-   * "skipped" when artwork is off, no provider is asked for it, or the song
-   * has an image. Never throws.
+   * "skipped" when artwork is off, no provider is asked for it, the song has
+   * an image, or no known artist: a title alone finds other songs' (issue #791). Never throws.
    */
   async autoFind(songVersionId: string): Promise<ArtworkOutcome> {
     try {
@@ -139,11 +138,12 @@ export class ArtworkService {
       if (song.hasImage) return "skipped";
       const title = fold(song.title);
       const artists = song.artists.map(fold).filter(Boolean);
+      if (artists.length === 0) return "skipped";
       const year = (candidate: ArtworkCandidate) => candidate.releaseDate?.slice(0, 4) ?? "9999";
       const { candidates, failed, asked } = await this.metadata.artworkSearch(song.title, song.artist);
       if (asked === 0) return "skipped";
       const close = candidates.filter(
-        (candidate) => fold(candidate.title) === title && (artists.length === 0 || artists.some((artist) => fold(candidate.artist).includes(artist) || artist.includes(fold(candidate.artist)))),
+        (candidate) => fold(candidate.title) === title && artists.some((artist) => fold(candidate.artist).includes(artist) || artist.includes(fold(candidate.artist))),
       );
       const provider = close[0]?.provider;
       const match = close.filter((candidate) => candidate.provider === provider).sort((a, b) => year(a).localeCompare(year(b)))[0];
@@ -157,13 +157,13 @@ export class ArtworkService {
   }
 
   /**
-   * Finds artwork for songs without an image, a few at a time (the providers
+   * Finds artwork for songs with an artist and no image, a few at a time (the providers
    * limit how fast they're asked). A song with no close match isn't tried
    * again; one whose lookup failed is, next time (issue #93).
    */
   async backfill(limit = 50): Promise<{ tried: number; found: number; failed: number }> {
     const songs = await this.prisma.client.songVersion.findMany({
-      where: { imageStorageKey: null, imageSourceUrl: null },
+      where: { imageStorageKey: null, imageSourceUrl: null, contributors: { some: { roles: { has: "PERFORMER" }, source: { not: null } } } },
       select: { id: true },
       orderBy: { createdAt: "desc" },
       take: limit,

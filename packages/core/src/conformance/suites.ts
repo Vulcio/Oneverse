@@ -4043,7 +4043,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "no title", args: [{ language: "en", artists: ["X"] }] },
           { name: "fields it doesn't know", args: [{ title: "X", language: "en", artists: ["X"], colour: "red", mood: "happy" }] },
           { name: "a year too early", args: [{ title: "X", language: "en", artists: ["X"], year: 999 }] },
-          { name: "no artist", args: [{ title: "X", language: "en", artists: [] }] },
+          { name: "no known artist", args: [{ title: "X", language: "en" }] },
+          { name: "no artist named", args: [{ title: "X", language: "en", artists: ["  "] }] },
         ],
       },
       UpdateSongVersionSchema: {

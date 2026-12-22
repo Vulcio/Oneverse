@@ -22,31 +22,27 @@ export function mergeCredits(entries: readonly (readonly [string, ContributorRol
  * Swaps the artist a MusicBrainz link added (isAutoAttached) for `artist`
  * - or removes it, for null. A previous link's row is replaced so
  * re-linking doesn't leave the old artist alongside the new one, and rows
- * added by hand (a composer, say) aren't touched. Two rules on top: no
- * second copy of an artist the song already credits, and a song never
- * ends up with no artist - the old one is then kept, as an ordinary one.
+ * added by hand (a composer, say) aren't touched, nor what else the old
+ * artist is since credited for. There's no second copy of an artist the
+ * song already credits. A song may end up with no artist (issue #791).
  */
 export async function replaceAutoAttachedArtist(tx: Prisma.TransactionClient, songVersionId: string, artist: string | null): Promise<void> {
   const performers = await tx.versionContributor.findMany({
     where: { songVersionId, roles: { has: "PERFORMER" } },
-    select: { id: true, source: true, isAutoAttached: true },
+    select: { id: true, source: true, roles: true, isAutoAttached: true },
   });
   const manual = performers.filter((p) => !p.isAutoAttached);
   const auto = performers.filter((p) => p.isAutoAttached);
   const same = (a: string | null, b: string) => a?.toLowerCase() === b.toLowerCase();
 
-  if (artist && !manual.some((p) => same(p.source, artist))) {
-    if (auto.length === 1 && same(auto[0]!.source, artist)) return;
-    await tx.versionContributor.deleteMany({ where: { songVersionId, isAutoAttached: true } });
-    await tx.versionContributor.create({ data: { songVersionId, userId: null, source: artist, roles: ["PERFORMER"], isAutoAttached: true } });
-    return;
+  const wanted = artist !== null && !manual.some((p) => same(p.source, artist));
+  if (wanted && auto.length === 1 && same(auto[0]!.source, artist)) return;
+  for (const row of auto) {
+    const roles = row.roles.filter((role) => role !== "PERFORMER");
+    if (roles.length > 0) await tx.versionContributor.update({ where: { id: row.id }, data: { roles, isAutoAttached: false } });
+    else await tx.versionContributor.delete({ where: { id: row.id } });
   }
-  if (manual.length > 0 || auto.length === 0) {
-    await tx.versionContributor.deleteMany({ where: { songVersionId, isAutoAttached: true } });
-    return;
-  }
-  // The link's artist is the only one: keep it, now as the song's own.
-  await tx.versionContributor.updateMany({ where: { songVersionId, isAutoAttached: true }, data: { isAutoAttached: false } });
+  if (wanted) await tx.versionContributor.create({ data: { songVersionId, userId: null, source: artist, roles: ["PERFORMER"], isAutoAttached: true } });
 }
 
 /** The credits a DTO lists, by role; roles it leaves out aren't there. */

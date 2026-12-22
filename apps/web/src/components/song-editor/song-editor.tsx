@@ -470,7 +470,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
     setShowErrors(true);
     const problems = validate(current);
     if (Object.keys(problems).length > 0) {
-      if (Object.keys(problems).some((field) => field !== "title" && field !== "artists")) setDetailsOpen(true);
+      if (Object.keys(problems).some((field) => field !== "title")) setDetailsOpen(true);
       onTabChange("info");
       setMessage({ kind: "error", text: t("songEditor.fixErrors") });
       return;

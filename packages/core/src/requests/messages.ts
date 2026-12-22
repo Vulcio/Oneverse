@@ -5,7 +5,7 @@ import type { z } from "zod";
  * How the API words a request's problems (issue #118): one message per
  * problem, as class-validator did ("year must not be less than 1000"), so
  * clients and their messages carry on as before. A message a schema sets
- * itself ("A song needs at least one artist") is used as it is. Here, not
+ * itself ("ISRC must be 12 characters like USRC17607839") is used as it is. Here, not
  * in the API, so every client checks a form the same way (issue #170).
  */
 

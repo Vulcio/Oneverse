@@ -135,7 +135,7 @@ export class SongVersionsController {
     const created = await this.songVersionsService.create(user, dto);
     // Its artwork (issue #85) and its artists' pictures and bios (issue #86), found by the Worker (issue #92): the song doesn't wait.
     await this.lookups.songArtwork(created.id);
-    await this.lookups.artists(dto.artists);
+    if (dto.artists?.length) await this.lookups.artists(dto.artists);
     return created;
   }
 

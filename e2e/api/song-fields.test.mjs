@@ -1,4 +1,4 @@
-// API-level checks for song fields, required artists and full catalogue carry-over.
+// API-level checks for song fields, songs with no known artist and full catalogue carry-over.
 import { stamp, sql, check, user, call, finish } from "../lib/harness.mjs";
 
 const song = async (who, title, extra = {}) => (await call(who, "POST", "/song-versions", { title, language: "en", artists: ["Test Artist"], ...extra })).body;
@@ -8,11 +8,13 @@ const isoDate = (offsetDays) => new Date(Date.now() + offsetDays * 86400000).toI
 const admin = await user("admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 
-// --- creating requires an artist
+// --- a song whose artist isn't known (issue #791)
 let r = await call(admin, "POST", "/song-versions", { title: `No artist ${stamp}`, language: "en" });
-check("creating a song without an artist is refused", r.status === 400, JSON.stringify(r.body?.message));
+check("a song can be made without an artist", r.status === 201 && r.body.artists.length === 0, JSON.stringify(r.body));
+r = await call(admin, "PATCH", `/song-versions/${r.body.id}`, { artists: [], key: "G" });
+check("...and edited, still without one", r.status === 200 && r.body.artists.length === 0 && r.body.documentJson.defaults.key === "G", JSON.stringify(r.body).slice(0, 300));
 r = await call(admin, "POST", "/song-versions", { title: `Blank artist ${stamp}`, language: "en", artists: ["  "] });
-check("...including blank names", r.status === 400 && /at least one artist/.test(JSON.stringify(r.body.message)));
+check("a blank name is no artist", r.status === 201 && r.body.artists.length === 0, JSON.stringify(r.body));
 r = await call(admin, "POST", "/song-versions", { title: `Two artists ${stamp}`, language: "en", artists: ["Hillsong Worship", "Brooke Ligertwood", "hillsong worship"] });
 const s1 = r.body;
 check("a song can have several artists (repeats merged)", r.status === 201 && s1.artists.map((a) => a.source).join("|") === "Hillsong Worship|Brooke Ligertwood", JSON.stringify(s1.artists));
@@ -70,19 +72,20 @@ check("a query is checked too", r.status === 400 && r.body.message.includes("pag
 r = await call(admin, "GET", "/song-versions?pageSize=2&favorites=false");
 check("and read as numbers and yes/no", r.status === 200 && r.body.items.length <= 2, String(r.status));
 
-// --- the last artist stays
+// --- the last artist can go
 r = await call(admin, "PATCH", `/song-versions/${s1.id}`, { artists: ["Only One"] });
-check("artists can be replaced while one remains", r.status === 200 && r.body.artists.length === 1, String(r.status));
+check("artists can be replaced", r.status === 200 && r.body.artists.length === 1, String(r.status));
 r = await call(admin, "PATCH", `/song-versions/${s1.id}`, { artists: [] });
-check("the last artist can't be removed", r.status === 400 && /at least one artist/.test(JSON.stringify(r.body.message)), JSON.stringify(r.body));
+check("the last artist can be removed", r.status === 200 && r.body.artists.length === 0, JSON.stringify(r.body));
 
-// --- unlinking the song info (issue #22) never strips the only artist
-const solo = await song(admin, `Solo ${stamp}`);
+// --- unlinking the song info (issue #22) takes the artist it added, not what else they're credited for
+const solo = await song(admin, `Solo ${stamp}`, { artists: ["Test Artist", "Both Roles"], composers: ["Both Roles"] });
 sql(`update "VersionContributor" set "isAutoAttached"=true where "songVersionId"='${solo.id}'`);
 sql(`insert into "SongVersionIdentifier" (id, "songVersionId", type, value, "updatedAt") values ('mb${stamp}', '${solo.id}', 'MUSICBRAINZ_RECORDING', '00000000-0000-0000-0000-000000000000', now())`);
 r = await call(admin, "DELETE", `/song-versions/${solo.id}/metadata-link`);
-const soloArtists = (await call(admin, "GET", `/song-versions/${solo.id}`)).body.artists;
-check("unlinking the song info keeps a song's only artist", (r.status === 204 || r.status === 200) && soloArtists.length === 1 && soloArtists[0].source === "Test Artist", `${r.status} ${JSON.stringify(soloArtists)}`);
+const soloNow = (await call(admin, "GET", `/song-versions/${solo.id}`)).body;
+check("unlinking the song info removes the artist it added, even the only one", (r.status === 204 || r.status === 200) && soloNow.artists.length === 0, `${r.status} ${JSON.stringify(soloNow.artists)}`);
+check("...and keeps them as composer", soloNow.contributors.length === 1 && soloNow.contributors[0].source === "Both Roles" && soloNow.contributors[0].roles.join() === "COMPOSER", JSON.stringify(soloNow.contributors));
 
 // --- full carry-over from a catalogue entry
 const abbrEn = `EN${stamp % 100000}`;

@@ -1,4 +1,4 @@
-// Browser test for song fields and required artists.
+// Browser test for song fields, and songs with no known artist.
 import { chromium } from "playwright";
 import { WEB, SP, stamp, tag, sql, stepper, user, api, call, signIn, finish } from "../lib/harness.mjs";
 
@@ -51,7 +51,9 @@ await step("add page shows the tabs and basic information", async () => {
 await step("saving empty shows what's required", async () => {
   await page.getByRole("button", { name: "Save song" }).click();
   await page.getByText("A song needs a name.").waitFor();
-  await page.getByText("A song needs at least one artist.").waitFor();
+  // Its artist may not be known (issue #791): nothing asks for one.
+  await page.getByText("Leave it empty if you don't know.").waitFor();
+  if (await page.locator("#song-artists-error").count()) throw new Error("an artist is asked for");
 });
 
 await step("a title already in the library shows the match panel", async () => {
@@ -394,6 +396,19 @@ await step("mobile: the song page and its tabs fit", async () => {
   await page.getByRole("tab", { name: "Editor" }).click();
   await noOverflow();
   await page.screenshot({ path: `${SP}/editor-mobile-editor.png`, fullPage: true });
+});
+
+await step("a song with no artist, as imports make them, is edited and saved without one (issue #791)", async () => {
+  const orphan = await api(me, "POST", "/song-versions", { title: `No artist ${tag}`, language: "en" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${WEB}/library/${orphan.id}`);
+  await page.waitForLoadState("networkidle");
+  await page.fill("#song-title", `Nobody knows ${tag}`);
+  await page.screenshot({ path: `${SP}/editor-no-artist.png` });
+  await page.getByRole("button", { name: "Save song" }).click();
+  await page.getByText("Saved.").waitFor();
+  const saved = await api(me, "GET", `/song-versions/${orphan.id}`);
+  if (saved.title !== `Nobody knows ${tag}` || saved.artists.length) throw new Error(`${saved.title} ${JSON.stringify(saved.artists)}`);
 });
 
 await step("no page errors", async () => {

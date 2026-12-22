@@ -11,7 +11,7 @@ import { z, type ZodError } from "zod";
  * A failed request answers 400 with `message: string[]`, one per problem,
  * worded as class-validator did ("year must not be less than 1000") so
  * clients and their messages carry on as before. A message a schema sets
- * itself ("A song needs at least one artist") is used as it is.
+ * itself ("ISRC must be 12 characters like USRC17607839") is used as it is.
  */
 
 /** A class made by nestjs-zod's createZodDto (it marks them so). */

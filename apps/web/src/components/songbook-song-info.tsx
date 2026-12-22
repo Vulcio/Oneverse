@@ -26,10 +26,8 @@ function changeOf(column: Column, text: string): UpdateSongVersionInput | null {
   switch (column) {
     case "title":
       return value ? { title: value } : null;
-    case "artists": {
-      const names = splitNames(value);
-      return names.length ? { artists: names } : null;
-    }
+    case "artists":
+      return { artists: splitNames(value) };
     case "year":
     case "tempo":
       if (value && !/^\d+$/.test(value)) return null;

@@ -698,7 +698,7 @@ export class SongVersionsService {
   }
 
   /**
-   * Creates a new Song Version, with its artist(s). Without a `workId`,
+   * Creates a new Song Version, with its artist(s), when known. Without a `workId`,
    * this also creates a new Work with this version set as its preferred
    * original — a Work has no title of its own (it's just the grouping of
    * versions of "the same song"), so a version is the smallest thing a

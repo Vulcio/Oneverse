@@ -32,14 +32,13 @@ export const requiredText = (max: number) => z.string().trim().min(1).max(max);
 export const clearableInt = (min: number, max: number) => z.number().int().min(min).max(max).nullable().optional();
 
 /** Names (artists, composers…): each trimmed, blanks dropped, then counted. */
-export const nameList = (options: { min?: number; max: number; each: number; minMessage?: string }) =>
+export const nameList = (options: { max: number; each: number }) =>
   z
     .array(z.string().trim())
     .transform((names) => names.filter((name) => name !== ""))
     .pipe(
       z
         .array(z.string().max(options.each))
-        .min(options.min ?? 0, options.minMessage)
         .max(options.max),
     );
 
