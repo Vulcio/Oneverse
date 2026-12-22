@@ -60,9 +60,9 @@ try {
   });
 
   await step("the summary lists only the font drawn with a stand-in", async () => {
-    await page.getByTestId("deck-import-summary").waitFor();
-    await page.locator('[data-testid="import-font"][data-font="Calibri"]').waitFor();
-    if (await page.locator('[data-testid="import-font"][data-font="Silkscreen"]').count()) throw new Error("Silkscreen listed");
+    await page.getByTestId("deck-import-review").click();
+    await page.locator('[data-testid="check-item"][data-check="font:calibri"]').waitFor();
+    if (await page.locator('[data-testid="check-item"][data-check="font:silkscreen"]').count()) throw new Error("Silkscreen listed");
     if (errors.length) throw new Error(errors.join("\n"));
   });
 } finally {

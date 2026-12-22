@@ -377,14 +377,64 @@ export function deckFontsUsed(document: Pick<DeckDocument, "slides">): DeckFontU
   return [...found.values()].sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 }
 
-/** The deck with every text box, passage and run that names `from` (in any case) naming `to` instead. */
+/** A font's name in two: its family, and the words after it that say its weight or that it leans ("Gotham", "Bold Italic"). */
+export function deckFontFamily(name: string): { family: string; style: string } {
+  const words = name.trim().replace(/[-_]+/g, " ").split(/\s+/).filter(Boolean);
+  let family = words.length;
+  while (family > 1) {
+    const last = words[family - 1]!.toLowerCase();
+    const pair = family > 2 ? `${words[family - 2]!.toLowerCase()} ${last}` : "";
+    if (pair && WEIGHTS.some(([pattern]) => pattern.test(pair))) family -= 2;
+    else if (last === "italic" || last === "oblique" || WEIGHTS.some(([pattern]) => pattern.test(last))) family -= 1;
+    else break;
+  }
+  if (family === words.length) return { family: name.trim(), style: "" };
+  return { family: words.slice(0, family).join(" "), style: words.slice(family).filter((word) => !/^(regular|normal)$/i.test(word)).join(" ") };
+}
+
+/** The fonts a deck names by family (issue #685): "Gotham", its bold and its book are one font to choose. */
+export function deckFontFamiliesUsed(document: Pick<DeckDocument, "slides">): DeckFontUse[] {
+  const found = new Map<string, DeckFontUse>();
+  const order = new Map(document.slides.map((slide, index) => [slide.id, index]));
+  for (const use of deckFontsUsed(document)) {
+    const { family } = deckFontFamily(use.name);
+    const had = found.get(fontKey(family));
+    found.set(fontKey(family), had ? { ...had, uses: had.uses + use.uses, slideIds: [...new Set([...had.slideIds, ...use.slideIds])].sort((a, b) => order.get(a)! - order.get(b)!) } : { ...use, name: family });
+  }
+  return [...found.values()].sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
+}
+
+/**
+ * The deck with every text box, passage and run in the family `from` (in any
+ * case, any weight) in `to` instead, each keeping its weight ("Gotham Light"
+ * becomes "Lato Light"). A brand's font (`brand:heading`) has no weight in
+ * its name: words that were semi-bold or more are made bold.
+ */
 export function deckReplaceFont<T extends Pick<DeckDocument, "slides">>(document: T, from: string, to: string): T {
-  const key = fontKey(from);
-  const swap = <V extends { font?: string }>(value: V): V => (value.font !== undefined && fontKey(value.font) === key ? { ...value, font: to } : value);
+  const key = fontKey(deckFontFamily(from).family);
+  const brand = to.startsWith("brand:");
+  const named = (font: string | undefined) => (font && !font.startsWith("brand:") && fontKey(deckFontFamily(font).family) === key ? font : null);
+  const next = (font: string) => {
+    const { style } = deckFontFamily(font);
+    return brand || !style ? to : `${to} ${style}`;
+  };
+  const strong = (font: string | null) => !!font && brand && (deckFont(font).weight ?? 400) >= 600;
   const element = (one: DeckElement): DeckElement => {
-    if (one.kind === "passage") return swap(one);
-    if (one.kind !== "text") return one;
-    return { ...swap(one), paragraphs: one.paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run: DeckTextRun) => swap(run)) })) };
+    if (one.kind !== "text" && one.kind !== "passage") return one;
+    const box = named(one.font);
+    const swapped = box ? { ...one, font: next(box) } : one;
+    if (swapped.kind === "passage") return swapped;
+    return {
+      ...swapped,
+      paragraphs: swapped.paragraphs.map((paragraph) => ({
+        ...paragraph,
+        runs: paragraph.runs.map((run: DeckTextRun) => {
+          const own = named(run.font);
+          if (!own && !(box && !run.font)) return run;
+          return { ...run, ...(own ? { font: next(own) } : {}), ...(strong(own ?? box) ? { bold: true } : {}) };
+        }),
+      })),
+    };
   };
   return { ...document, slides: document.slides.map((slide) => ({ ...slide, elements: slide.elements.map(element) })) };
 }

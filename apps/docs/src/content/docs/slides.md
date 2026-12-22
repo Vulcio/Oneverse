@@ -49,10 +49,10 @@ At the top:
 - **One slide** or **All slides**, the whole deck at once (see [Sections](/slides/#sections));
 - **Undo** and **Redo** (Ctrl Z and Ctrl Shift Z, ⌘ on a Mac), back through every change since the deck opened;
 - **Play** (see [Playing it](/slides/#playing-it));
-- under **More** (**…**): **Import a presentation**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **N things to check** opens what to do about the rest (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
+- under **More** (**…**): **Import a presentation**: its slides go at the end of the deck, while a line under the top says how far it got. Once done, the line says how many slides came in, and **Review** opens what there is to check (see [After importing a PowerPoint](/slides/#after-importing-a-powerpoint)); close it with its **×**. One file at a time;
   **Slide size**, to change the deck's: **Lay out again** draws the slides made from a layout again for the new size (their columns stacked on a slide taller than wide), with what you typed and put in them, and scales the others to fit, centred; **Scale to fit** keeps every slide as it is, smaller or larger, with bands of its background colour;
   **Check contrast** (see [Words that can be read](/slides/#words-that-can-be-read));
-  **Fonts**, which lists the deck's fonts that screens draw with another, as after an import;
+  **Fonts**, which lists the deck's fonts that screens draw with another, to try others in their place, as after an import;
   and **Delete the deck**, after asking: sets that show it lose it.
 
 At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures**, a **Bible passage** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
@@ -168,12 +168,12 @@ A deck can use one of your teams' or organisations' [brand kits](/brands/): **Br
 
 ### After importing a PowerPoint
 
-Once a PowerPoint has come in, **N things to check**, on the line under the top, opens what didn't come in as it was:
+Once a PowerPoint has come in, a line under the top says how many slides it made and how many things there are to check. **Review** opens them beside the slide, where the Design panel is, and a dot marks each slide with something to check. Choose one to go to a slide it's on; the numbers go to the others. Close the panel and **N to check**, at the top, opens it again.
 
-- **Fonts**: each font the screens draw with another, and which: one made to the same widths, or one that looks like it. The numbers after it are the slides it's on: click one to go there. **Replace** draws it with one of the editor's fonts everywhere in the deck, from a short list by kind (**Sans serif**, **Serif**, **Display**, **Script**, **Mono**), its own kind first; **Keep** leaves it as it is.
-- **Not brought in**: charts other than columns, bars, lines and pies, videos and sounds only linked to or in a format browsers can't play (WMV, AVI, WMA), pictures in a kind screens can't show (EMF, WMF), shapes shown as their box, texts cut for length, animations Slides has nothing close to, fonts the PowerPoint carries that couldn't be used, each with the slides it was on. **Mark the spots** puts a dashed box where each chart, video or picture was, with what was there, to put a picture in. The **×** at the end of a row takes it off the list.
+- **A font** the screens draw with another: one made to the same widths, or one that looks like it. Its weights (light, bold) count as one font. Choose another to try it: the slide shows it at once, with **Trying …, not saved yet** above it, and so do the thumbnails. The brand kit's fonts come first, then those close to it, then the other kinds. **Use … on N slides** changes it everywhere in the deck, each weight kept; **Keep …** leaves it as it is.
+- **What wasn't brought in**: charts other than columns, bars, lines and pies, videos and sounds only linked to or in a format browsers can't play (WMV, AVI, WMA), pictures in a kind screens can't show (EMF, WMF), shapes shown as their box, texts cut for length, animations Slides has nothing close to, fonts the PowerPoint carries that couldn't be used. **Put a picture in its place** fills the spot where a chart, a video or a picture was; **Mark the spots** puts a dashed box there, with what was there; **Leave out** takes it off the list.
 
-**Replace** and **Mark the spots** are undone like any other change.
+Changes made here are undone like any other. What you keep or leave out isn't asked again on this device; **Fonts**, under **More** (**…**), lists the fonts again at any time.
 
 ## Quizzes and polls
 
