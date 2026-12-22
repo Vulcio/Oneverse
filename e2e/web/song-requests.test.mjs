@@ -92,7 +92,6 @@ try {
     await page.getByTestId("running-order-add-song").click();
     await dialog.getByTestId("running-order-song-search").fill(`Way maker ${stamp}`);
     await dialog.getByTestId("running-order-request").click();
-    await form.getByTestId("song-request-artist").fill("Sinach");
     await form.getByTestId("song-request-send").click();
     await page.getByTestId("running-order-item").filter({ hasText: `Way maker ${stamp}` }).waitFor();
     check("the music leader is told", (await kind(leader, ["SONG_REQUESTED"])).length === 2);

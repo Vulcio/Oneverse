@@ -84,9 +84,9 @@ export class McpTools {
     tool(
       "search_songs",
       "Search songs",
-      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Returns ids for get_song.",
+      "Searches the songs the person can see: their own, their teams', songbooks shared with them and the catalogue. Matches titles, artists, composers, lyricists and CCLI numbers (ignoring accents and punctuation, and forgiving misspellings), or the words of the songs with inLyrics. Returns ids for get_song.",
       z.strictObject({
-        query: z.string().trim().max(200).optional().describe("What to look for: a title, an artist, a CCLI number, or words of the song with inLyrics"),
+        query: z.string().trim().max(200).optional().describe("What to look for: a title, an artist or writer, a CCLI number, or words of the song with inLyrics"),
         inLyrics: z.boolean().optional().describe("Search the songs' words instead (at least three letters)"),
         artist: z.string().trim().max(200).optional().describe("Only songs by this artist (the whole name)"),
         language: z.string().trim().max(10).optional().describe("Only songs in this language (ISO 639-1, like en or fr)"),

@@ -70,6 +70,15 @@ check("its name changed on its own, the revision kept", r.status === 200 && r.bo
 // --- who sees them
 let seen = await api(member, "GET", "/decks");
 check("a member sees the team's decks, read-only, with the first slide for its card", seen.some((one) => one.id === teams.id && !one.canEdit && one.slides === 1 && one.firstSlide?.id === "sld_welcome") && !seen.some((one) => one.id === mine.id), JSON.stringify(seen.map((one) => [one.name, one.canEdit])));
+// Its card is the first slide shown (issue #799): a hidden one is counted, not shown.
+const hiddenFirst = await api(lead, "POST", "/decks", { name: `Hidden first ${stamp}`, teamId: team.id });
+await call(lead, "PATCH", `/decks/${hiddenFirst.id}`, { document: { ...hiddenFirst.document, slides: [{ id: "sld_hidden", hidden: true }, { ...slide, id: "sld_shown" }] } });
+const empty = await api(lead, "POST", "/decks", { name: `No slides ${stamp}`, teamId: team.id });
+const listed = await api(member, "GET", `/decks?teamId=${team.id}`);
+const card = listed.find((one) => one.id === hiddenFirst.id);
+check("a deck's card skips a hidden slide", card?.slides === 2 && card.firstSlide?.id === "sld_shown" && card.firstSlide.elements.length === 2 && card.size.width === 1920, JSON.stringify(card));
+check("…and a deck without slides has none", listed.some((one) => one.id === empty.id && one.slides === 0 && one.firstSlide === null && one.firstSlideFiles.length === 0));
+for (const one of [hiddenFirst, empty]) await call(lead, "DELETE", `/decks/${one.id}`);
 check("…and opens one", (await call(member, "GET", `/decks/${teams.id}`)).status === 200);
 check("someone else sees none of them", (await api(stranger, "GET", "/decks")).length === 0);
 check("…nor one by its id", (await call(stranger, "GET", `/decks/${teams.id}`)).status === 404);

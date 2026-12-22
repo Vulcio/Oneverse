@@ -76,6 +76,20 @@ try {
     await row(title).getByTestId("song-request-done").getByText(`Goodness of God ${stamp}`).waitFor();
   });
 
+  await step("a song asked for without its artist: its title alone, and already asked for the next one", async () => {
+    await page.goto(`${WEB}/library/requests`);
+    const dialog = page.getByTestId("song-request-new-dialog");
+    const untitled = `Old hymn ${stamp}`;
+    await page.getByTestId("song-requests-new").click();
+    await dialog.getByTestId("song-request-new-title").fill(untitled);
+    await dialog.getByTestId("song-request-new-send").click();
+    await row(untitled).waitFor();
+    await page.getByTestId("song-requests-new").click();
+    await dialog.getByTestId("song-request-new-title").fill(untitled);
+    await dialog.getByTestId("song-request-already-asked").waitFor();
+    await page.keyboard.press("Escape");
+  });
+
   const second = (await api(asker, "POST", "/song-requests", { teamId: team.id, title: `Gratitude ${stamp}`, artist: "Brandon Lake" })).request;
   const third = (await api(asker, "POST", "/song-requests", { teamId: team.id, title: `Not this one ${stamp}`, artist: "Someone" })).request;
 

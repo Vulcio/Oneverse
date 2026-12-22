@@ -27,6 +27,11 @@ export function artistsAndWriters<T extends Credit>(contributors: readonly T[]):
   return { artists, ...(writtenBy.length > 0 && { writtenBy }) };
 }
 
+/** Everyone a search finds the song by (issue #795), as the API's does: its artists, composers and lyricists. */
+export function searchedCredits(contributors: readonly Credit[]): string[] {
+  return contributors.filter((one) => one.source && one.roles.some((role) => (SHOWN_CREDIT_ROLES as readonly string[]).includes(role))).map((one) => one.source!);
+}
+
 /** The line under a song's title: its artists, else who wrote it; null when nobody's known. */
 export function songCredit(song: { artists?: readonly (string | { source: string | null })[] | null; writtenBy?: readonly string[] | null }): string | null {
   const artists = (song.artists ?? []).map((one) => (typeof one === "string" ? one : one.source)?.trim()).filter(Boolean);

@@ -1,4 +1,4 @@
-import { songCredit } from "../song-credit/index.js";
+import { searchedCredits, songCredit } from "../song-credit/index.js";
 import type {
   Attachment,
   DisplaySettings,
@@ -107,6 +107,8 @@ export interface FoundSong {
   artists: string | null;
   /** The other names its artists are credited under (issue #512): found by them too. */
   artistOtherNames?: string[];
+  /** Its artists and who wrote it: found by any of them (issue #795). */
+  creditedNames?: string[];
   document: SongDocumentV2;
   /** The song's own capo: a suggestion. */
   capo: number | null;
@@ -123,6 +125,7 @@ export async function allFoundSongs(storage: OfflineStorage): Promise<FoundSong[
       versionName: song.versionName,
       artists: songCredit(song),
       ...(song.artistOtherNames?.length && { artistOtherNames: song.artistOtherNames }),
+      creditedNames: searchedCredits(song.contributors ?? []),
       document: song.documentJson,
       capo: song.capo,
     });
@@ -137,11 +140,11 @@ export async function allFoundSongs(storage: OfflineStorage): Promise<FoundSong[
   return [...found.values()];
 }
 
-/** The songs readable offline whose title, version or artists match `query` (case and accents ignored). */
+/** The songs readable offline whose title, version, artists or writers match `query` (case and accents ignored). */
 export async function searchKeptSongs(storage: OfflineStorage, query: string, limit = 8): Promise<FoundSong[]> {
   const q = foldSearchWords(query);
   return (await allFoundSongs(storage))
-    .filter((song) => !q || [song.title, song.versionName, song.artists, ...(song.artistOtherNames ?? [])].some((text) => text && foldSearchWords(text).includes(q)))
+    .filter((song) => !q || [song.title, song.versionName, song.artists, ...(song.artistOtherNames ?? []), ...(song.creditedNames ?? [])].some((text) => text && foldSearchWords(text).includes(q)))
     .sort((a, b) => a.title.localeCompare(b.title))
     .slice(0, limit);
 }

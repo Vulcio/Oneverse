@@ -50,7 +50,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Ce qui joue en premier se charge en premier, et l'audio reste prêt quand vous changez de chant.
 - Des apparences pour la grille en Live : Simple, Blocs, Rail, Contraste élevé, au choix de chaque musicien.
 - Les artistes qui ont plusieurs noms sont un seul artiste : chaque nom y mène.
-- Un chant dont personne ne connaît l'artiste s'enregistre sans artiste, et affiche son compositeur à la place.
+- Un chant dont personne ne connaît l'artiste s'enregistre sans artiste, et affiche son compositeur à la place. La recherche trouve les chants par compositeur et parolier, et vous pouvez demander un chant sans nommer son artiste.
 - Un déroulé intégrée de thèmes, saisons, occasions et genres pour classer les chants.
 
 ### Écrans et Bible

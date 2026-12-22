@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -44,10 +44,10 @@ const DECK_SELECT = {
 const importJobId = (fileId: string) => `import-${fileId}`;
 type DeckRow = Prisma.DeckGetPayload<{ select: typeof DECK_SELECT }>;
 
+/** A deck in a list: everything but its document, of which only deckCards() is read. */
 const SUMMARY_SELECT = {
   id: true,
   name: true,
-  document: true,
   ownerScope: true,
   ownerUserId: true,
   ownerTeamId: true,
@@ -57,9 +57,9 @@ const SUMMARY_SELECT = {
   updatedAt: true,
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
-  files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } },
 } as const satisfies Prisma.DeckSelect;
 type DeckSummaryRow = Prisma.DeckGetPayload<{ select: typeof SUMMARY_SELECT }>;
+type DeckCard = { size: DeckDocument["size"]; slides: number; first: DeckSlide | null; files: Parameters<typeof presentDeckFiles>[0] };
 
 
 /**
@@ -87,8 +87,24 @@ export class DecksService {
     const visible = await this.access.decksVisibleTo(user);
     const only: Prisma.DeckWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
     const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
-    const canEdit = await this.access.editChecker(user);
-    return decks.map((deck) => summary(deck, canEdit(deck)));
+    const [canEdit, cards] = await Promise.all([this.access.editChecker(user), this.cards(decks.map((deck) => deck.id))]);
+    return decks.map((deck) => summary(deck, cards.get(deck.id)!, canEdit(deck)));
+  }
+
+  /**
+   * What each deck's card shows of its document: its size, how many slides
+   * and the first one shown, with the files on it. Taken out by the database,
+   * so a list of long decks doesn't read every slide of each.
+   */
+  private async cards(deckIds: string[]): Promise<Map<string, DeckCard>> {
+    const rows = await this.prisma.client.$queryRaw<{ id: string; size: DeckDocument["size"]; slides: number; first: unknown }[]>`
+      SELECT id, document->'size' AS size, jsonb_array_length(document->'slides') AS slides,
+        (SELECT slide FROM jsonb_array_elements(document->'slides') WITH ORDINALITY AS s(slide, n) WHERE slide->'hidden' IS DISTINCT FROM 'true'::jsonb ORDER BY n LIMIT 1) AS first
+      FROM "Deck" WHERE id = ANY(${deckIds})`;
+    const cards = rows.map((row) => ({ ...row, first: row.first ? DeckSlideSchema.parse(row.first) : null }));
+    const shown = new Map(cards.map((card) => [card.id, card.first ? deckFileIds({ slides: [card.first] }) : []]));
+    const files = await this.prisma.client.deckFile.findMany({ where: { id: { in: [...shown.values()].flat() }, kind: { in: DECK_SHOWN_KINDS } }, select: { ...DECK_FILE_SELECT, deckId: true } });
+    return new Map(cards.map(({ id, size, slides, first }) => [id, { size, slides, first, files: files.filter((file) => file.deckId === id && shown.get(id)!.includes(file.id)) }]));
   }
 
   /** A deck as it's opened, with its Bible passages' verses (issue #648) and its Quiz slides' quizzes (issue #649) as its reader may see them. */
@@ -514,19 +530,16 @@ function owner(deck: Pick<DeckSummaryRow, "ownerScope" | "ownerUserId" | "ownerT
   };
 }
 
-function summary(deck: DeckSummaryRow, canEdit: boolean) {
-  const document = readDeckDocument(deck.document);
-  const first = document.slides.find((slide) => !slide.hidden) ?? null;
-  const shown = new Set(first ? deckFileIds({ slides: [first] }) : []);
+function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
   return {
     id: deck.id,
     name: deck.name,
     ...owner(deck),
-    size: document.size,
-    slides: document.slides.length,
+    size: card.size,
+    slides: card.slides,
     // Its first slide shown, for a deck's card: drawn by the client like any slide, with the files it shows.
-    firstSlide: first,
-    firstSlideFiles: presentDeckFiles(deck.files.filter((file) => shown.has(file.id))),
+    firstSlide: card.first,
+    firstSlideFiles: presentDeckFiles(card.files),
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,

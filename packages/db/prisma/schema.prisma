@@ -1325,10 +1325,10 @@ model SongVersion {
   ccli String?
 
   // What library search matches, "contains" and ignoring case: the title,
-  // subtitle, version name and performers' names in one column, so a
+  // subtitle, version name, performers' and writers' names in one column, so a
   // trigram index can serve it, without accents (issue #56). Maintained by
   // database triggers on SongVersion and VersionContributor (migrations
-  // 20260929090000, 20261003110000) - never written by the app.
+  // 20260929090000, 20261003110000, 20270327000000) - never written by the app.
   searchText String @default("")
 
   // The sung lines, folded as a lyrics search compares them, one per line
@@ -2420,6 +2420,9 @@ model SetlistItem {
   @@index([setlistId, position])
   @@index([deckId])
   @@index([quizId])
+  @@index([songVersionId])
+  @@index([arrangementId])
+  @@index([songRequestId])
 }
 
 // ============================================================
@@ -4760,7 +4763,8 @@ model SongRequest {
   teamId            String?
   organizationId    String?
   title             String
-  artist            String
+  // Null when who asks doesn't know it (issue #796).
+  artist            String?
   // The song picked at the metadata providers (MetadataMatch: sources, artwork, release date), to make sure it's the right one; null when asked by name.
   match             Json?
   link              String?

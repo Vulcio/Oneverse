@@ -94,7 +94,7 @@ const pages = [
   ["sets", "/setlists", 40],
   ["set page", `/setlists/${set}`, 60],
   ["set's song", `/setlists/${set}/items/${item}/song`, 50],
-  ["set kept offline", `/setlists/${set}/offline`, 250],
+  ["set kept offline", `/setlists/${set}/offline`, 150],
   ["songbook", `/songbooks/${book.id}`, 80],
 ];
 const hasStats = (() => {
