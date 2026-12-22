@@ -345,8 +345,8 @@ function AddSongDialog({ set, onClose, onAdded }: { set: SetlistDetail; onClose:
 }
 
 /**
- * Request a song (issue #621): its title and artist, and a link and a note
- * if they help. It goes in the set as a Requested line; the set's music
+ * Request a song (issue #621): its title, its artist when it's known, and a
+ * link and a note if they help. It goes in the set as a Requested line; the set's music
  * leaders are told.
  */
 function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }: { set: SetlistDetail; title: string; left: number | null; onBack: () => void; onClose: () => void; onAdded: (set: SetlistDetail) => void }) {
@@ -363,7 +363,7 @@ function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }
     setBusy(true);
     setError(null);
     try {
-      onAdded(await api.addSetlistItem(set.id, { request: { title: title.trim(), artist: artist.trim(), ...(link.trim() && { link: link.trim() }), ...(note.trim() && { note: note.trim() }) } }));
+      onAdded(await api.addSetlistItem(set.id, { request: { title: title.trim(), ...(artist.trim() && { artist: artist.trim() }), ...(link.trim() && { link: link.trim() }), ...(note.trim() && { note: note.trim() }) } }));
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === "SONG_REQUEST_LIMIT") setError(t("songRequests.noneLeft"));
@@ -392,7 +392,10 @@ function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="song-request-artist">{t("songRequests.artist")}</Label>
-            <Input id="song-request-artist" required maxLength={200} value={artist} onChange={(event) => setArtist(event.target.value)} data-testid="song-request-artist" />
+            <Input id="song-request-artist" aria-describedby="song-request-artist-hint" maxLength={200} value={artist} onChange={(event) => setArtist(event.target.value)} data-testid="song-request-artist" />
+            <p id="song-request-artist-hint" className="text-xs text-muted-foreground">
+              {t("songRequests.artistUnknownHint")}
+            </p>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="song-request-link">{t("songRequests.link")}</Label>
@@ -408,7 +411,7 @@ function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }
             <Button type="button" variant="ghost" onClick={onBack}>
               {t("songRequests.back")}
             </Button>
-            <Button type="submit" disabled={busy || !title.trim() || !artist.trim()} data-testid="song-request-send">
+            <Button type="submit" disabled={busy || !title.trim()} data-testid="song-request-send">
               {t("songRequests.send")}
             </Button>
           </DialogFooter>

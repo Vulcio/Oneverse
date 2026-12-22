@@ -31,7 +31,7 @@ Pour chercher, utilisez **Rechercher** en haut de chaque page, ou le champ au-de
 ![Chants, la liste complète](../../../assets/screenshots/fr/songs.jpg)
 
 
-- **Recherchez** par titre, artiste, numéro CCLI ou numéro de recueil (**JEM 42**, ou simplement **42**).
+- **Recherchez** par titre, artiste, compositeur, parolier, numéro CCLI ou numéro de recueil (**JEM 42**, ou simplement **42**).
 - **Filtrez** par langue (**Toutes les langues**) et étiquette (**Toutes les étiquettes**), ou n'affichez que vos **Favoris**.
 - **Triez** par colonne en cliquant sur son titre.
 - La colonne **Statut** dit où en est un chant : **Personnel** ou **Équipe** s'il n'a jamais été proposé au catalogue global, puis où en est sa proposition (**En attente de relecture**, **Publié**…).
@@ -139,7 +139,7 @@ Si un chant n'est pas à vous (un chant global, ou un chant d'équipe dont vous 
 
 **Demandes**, sous **Bibliothèque** dans la barre latérale, rassemble les chants demandés pour vos équipes (celles qui utilisent Songverse) et vos organisations : ceux demandés dans un déroulé (voir [Déroulés](/fr/sets/#demander-un-chant)) et ceux demandés ici. Le nombre à côté dit combien vous attendent.
 
-- **Nouvelle demande** en fait une. Choisissez **Pour** qui quand vous êtes dans plusieurs équipes ou organisations, tapez son **Titre** (et son **Artiste** pour préciser), et choisissez le bon parmi ce que les services de musique ont trouvé, avec sa pochette, son année et ses services ; **Demander**. Introuvable ? Remplissez l'artiste et **Demander par son nom**. Un chant déjà dans la bibliothèque le signale, et un chant déjà demandé affiche **Déjà demandé** : **Ajouter mon soutien** au lieu de demander à nouveau.
+- **Nouvelle demande** en fait une. Choisissez **Pour** qui quand vous êtes dans plusieurs équipes ou organisations, tapez son **Titre** (et son **Artiste** pour préciser), et choisissez le bon parmi ce que les services de musique ont trouvé, avec sa pochette, son année et ses services ; **Demander**. Introuvable ? **Demander par son nom**, avec l'artiste si vous le connaissez, ou une note qui aide à le trouver. Un chant déjà dans la bibliothèque le signale, et un chant déjà demandé affiche **Déjà demandé** : **Ajouter mon soutien** au lieu de demander à nouveau.
 - **+1**, sur la demande de quelqu'un d'autre, dit que vous le voulez aussi. Les demandes ouvertes sont classées des plus voulues aux moins voulues.
 - Tout membre peut en remplir une : **Créer le chant** ouvre un nouveau chant rempli depuis la demande - son titre, son artiste et ce que les services de musique ont trouvé, à cocher - qui appartient à l'équipe (ou à l'organisation), et l'enregistrer remplit la demande ; **Il est dans la bibliothèque** choisit un chant déjà là.
 - Un chant trouvé par un membre attend d'être validé : les admins de l'équipe le **Valider** ou le **Renvoyer** avec une note. Trouvé par un admin, il n'en a pas besoin. Une fois validé, le chant prend la place de la demande dans les déroulés où il a été demandé, et qui l'a demandé ou soutenu est prévenu.

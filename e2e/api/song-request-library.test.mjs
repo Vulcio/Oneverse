@@ -40,6 +40,17 @@ r = await call(helper, "POST", "/song-requests", { teamId: team.id, title: `firm
 check("the same song asked again is a vote for the first", r.status === 201 && r.body.joined === true && r.body.request.id === first.id && r.body.request.votes === 1 && r.body.request.voted === true, JSON.stringify(r.body));
 r = await call(asker, "POST", "/song-requests", { teamId: team.id, title: "Another title", artist: "Someone", match: match(1) });
 check("…found by the providers' ID too", r.body.joined === true && r.body.request.id === first.id && r.body.request.votes === 1, JSON.stringify(r.body));
+// Without its artist (issue #796): shown and told by its title, the same request when asked again.
+r = await call(asker, "POST", "/song-requests", { teamId: team.id, title: `Traditional ${stamp}`, artist: "" });
+const unnamed = r.body.request;
+check("a song asked for without its artist", r.status === 201 && unnamed?.artist === null, JSON.stringify(r.body));
+check("…told by its title alone", (await notified(lead, "SONG_REQUEST_NEW")).some((one) => one.data.song === `Traditional ${stamp}`));
+r = await call(helper, "POST", "/song-requests", { teamId: team.id, title: `traditional ${stamp}` });
+check("…asked again, a vote", r.body.joined === true && r.body.request.id === unnamed.id, JSON.stringify(r.body));
+r = await call(helper, "POST", "/song-requests", { teamId: team.id, title: `Traditional ${stamp}`, artist: "A band" });
+check("…with an artist, another song", r.status === 201 && r.body.joined === false, JSON.stringify(r.body));
+await call(helper, "DELETE", `/song-requests/${r.body.request.id}`);
+await call(asker, "DELETE", `/song-requests/${unnamed.id}`);
 r = await call(asker, "PUT", `/song-requests/${first.id}/vote`);
 check("whoever asked doesn't vote for it", r.status === 400, JSON.stringify(r.body));
 r = await call(helper, "DELETE", `/song-requests/${first.id}/vote`);

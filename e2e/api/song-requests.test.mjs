@@ -71,8 +71,8 @@ try {
 
   // --- asking for a song
   const ask = (who, request) => call(who, "POST", `/setlists/${setlistId}/items`, { request });
-  r = await ask(presider, { title: "Oceans" });
-  check("a request needs its artist", r.status === 400 && r.body.message.some((line) => line.includes("artist")), JSON.stringify(r.body));
+  r = await ask(presider, { artist: "Hillsong United" });
+  check("a request needs its title", r.status === 400 && r.body.message.some((line) => line.includes("title")), JSON.stringify(r.body));
   r = await ask(presider, { title: "Oceans", artist: "Hillsong United", link: "javascript:alert(1)" });
   check("…and a link that's a web address", r.status === 400, JSON.stringify(r.body));
   r = await ask(techie, { title: "Oceans", artist: "Hillsong United" });
@@ -137,6 +137,12 @@ try {
   const goodness = r.body.items.find((item) => item.kind === "REQUEST");
   r = await call(presider, "DELETE", `/setlists/${setlistId}/items/${goodness.id}`);
   check("who asked takes their request out like any line", r.status === 200, String(r.status));
+
+  // Its artist may not be known (issue #796).
+  r = await ask(presider, { title: `Trad ${stamp}`, artist: " " });
+  const trad = r.body.items?.find((item) => item.request?.title === `Trad ${stamp}`);
+  check("a song asked for without its artist", !!trad && !trad.request.artist, JSON.stringify(r.body).slice(0, 300));
+  check("…told by its title alone", (await notes(leader, "SONG_REQUESTED")).some((one) => one.data?.song === `Trad ${stamp}`));
 } finally {
   await call(admin, "DELETE", "/admin/organizations/settings");
 }
