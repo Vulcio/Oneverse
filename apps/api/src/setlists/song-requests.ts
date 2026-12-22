@@ -79,4 +79,4 @@ export class SongRequests {
   }
 }
 
-const songName = (request: SetlistItemRequest) => `${request.title} (${request.artist})`;
+const songName = (request: SetlistItemRequest) => (request.artist ? `${request.title} (${request.artist})` : request.title);

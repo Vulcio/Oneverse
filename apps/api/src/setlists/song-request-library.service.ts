@@ -136,7 +136,7 @@ export class SongRequestLibraryService {
    * A song asked for in a set (issue #621) is a request too: the set's team's,
    * if it uses Songverse, else its organisation's. Null when it has neither.
    */
-  async fromSet(tx: Prisma.TransactionClient, userId: string, setlistId: string, request: { title: string; artist: string; link?: string | undefined; note?: string | undefined }): Promise<{ id: string; joined: boolean } | null> {
+  async fromSet(tx: Prisma.TransactionClient, userId: string, setlistId: string, request: { title: string; artist?: string | null | undefined; link?: string | undefined; note?: string | undefined }): Promise<{ id: string; joined: boolean } | null> {
     const target = await this.targetOfSet(tx, setlistId);
     return target ? this.ask(tx, userId, target, request) : null;
   }
@@ -236,7 +236,7 @@ export class SongRequestLibraryService {
     });
   }
 
-  private async ask(tx: Prisma.TransactionClient, userId: string, target: Target, dto: { title: string; artist: string; match?: MetadataMatch | null | undefined; link?: string | null | undefined; note?: string | null | undefined }): Promise<{ id: string; joined: boolean }> {
+  private async ask(tx: Prisma.TransactionClient, userId: string, target: Target, dto: { title: string; artist?: string | null | undefined; match?: MetadataMatch | null | undefined; link?: string | null | undefined; note?: string | null | undefined }): Promise<{ id: string; joined: boolean }> {
     const where = target.kind === "team" ? { teamId: target.id } : { organizationId: target.id };
     const open = await tx.songRequest.findMany({ where: { ...where, status: { in: ["OPEN", "FULFILLED"] } }, select: { id: true, title: true, artist: true, match: true, requestedByUserId: true } });
     const same = open.find((one) => sameSong(one, dto));
@@ -245,7 +245,7 @@ export class SongRequestLibraryService {
       return { id: same.id, joined: true };
     }
     const created = await tx.songRequest.create({
-      data: { ...where, title: dto.title, artist: dto.artist, match: dto.match ?? Prisma.DbNull, link: dto.link ?? null, note: dto.note ?? null, requestedByUserId: userId },
+      data: { ...where, title: dto.title, artist: dto.artist ?? null, match: dto.match ?? Prisma.DbNull, link: dto.link ?? null, note: dto.note ?? null, requestedByUserId: userId },
       select: { id: true },
     });
     return { id: created.id, joined: false };
@@ -355,16 +355,16 @@ function keyOf(row: { teamId: string | null; organizationId: string | null }): s
   return `${target.kind}:${target.id}`;
 }
 
-const songName = (row: { title: string; artist: string }) => (row.artist ? `${row.title} (${row.artist})` : row.title);
+const songName = (row: { title: string; artist: string | null }) => (row.artist ? `${row.title} (${row.artist})` : row.title);
 const forName = (row: Row) => row.team?.name ?? row.organization?.name ?? "";
 
-/** The same song: one of the providers' IDs in common, else the same title and artist as typed. */
-function sameSong(a: { title: string; artist: string; match: unknown }, b: { title: string; artist: string; match?: MetadataMatch | null | undefined }): boolean {
+/** The same song: one of the providers' IDs in common, else the same title and artist as typed (or no artist for both). */
+function sameSong(a: { title: string; artist: string | null; match: unknown }, b: { title: string; artist?: string | null | undefined; match?: MetadataMatch | null | undefined }): boolean {
   const sources = (value: unknown) => {
     const match = MetadataMatchSchema.safeParse(value);
     return match.success ? match.data.sources.map((source) => `${source.provider}:${source.id}`) : [];
   };
   const theirs = new Set(sources(a.match));
   if (b.match?.sources.some((source) => theirs.has(`${source.provider}:${source.id}`))) return true;
-  return fold(a.title) === fold(b.title) && fold(a.artist) === fold(b.artist);
+  return fold(a.title) === fold(b.title) && fold(a.artist ?? "") === fold(b.artist ?? "");
 }

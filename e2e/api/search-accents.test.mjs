@@ -25,4 +25,15 @@ check(
   JSON.stringify(r.body).slice(0, 200),
 );
 
+// By who wrote it too (issue #795): composers and lyricists, artist or not.
+const written = await api(me, "POST", "/song-versions", { title: `Grâce ${tag}`, language: "fr", artists: ["Someone"], composers: [`Zoé Mélodie ${tag}`], lyricists: [`Yves Parole ${tag}`], translators: [`Xavier Traduit ${tag}`] });
+const translation = await api(me, "POST", "/song-versions", { title: `Traduction ${tag}`, language: "fr", composers: [`Zoé Mélodie ${tag}`] });
+const byComposer = await search(`zoe melodie ${tag}`);
+check("a composer finds their songs, with an artist or without", [written.id, translation.id].every((id) => byComposer.includes(id)) && byComposer.length === 2, byComposer.join());
+check("a lyricist too", (await search(`yves parole ${tag}`)).includes(written.id));
+await api(me, "PATCH", `/song-versions/${translation.id}`, { composers: [`Will Autre ${tag}`] });
+check("a changed credit is followed", (await search(`will autre ${tag}`)).includes(translation.id) && !(await search(`zoe melodie ${tag}`)).includes(translation.id));
+const asArtist = (await call(me, "GET", `/song-versions?artist=${encodeURIComponent(`Zoé Mélodie ${tag}`)}`)).body.items;
+check("they aren't an artist for that", asArtist.length === 0, JSON.stringify(asArtist));
+
 finish();

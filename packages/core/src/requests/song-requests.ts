@@ -1,7 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { MetadataMatchSchema } from "../schemas/metadata.js";
-import { optional, queryText } from "./fields.js";
+import { optional, queryText, optionalText } from "./fields.js";
 
 /**
  * Library > Requests (issue #644): a song asked for, for a team that uses
@@ -24,7 +24,7 @@ export const CreateSongRequestSchema = z
   .strictObject({
     ...target,
     title: z.string().trim().min(1).max(200),
-    artist: z.string().trim().min(1).max(200),
+    artist: optionalText(200).describe("Left out when it isn't known; a link or a note then helps find the song"),
     match: optional(MetadataMatchSchema).describe("The song picked at the metadata providers (GET /metadata/search), to make sure it's the right one; leave out to ask by name"),
     link: optional(z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))).describe("Where to hear it: a video, a streaming page"),
     note: optional(z.string().trim().max(1000)),

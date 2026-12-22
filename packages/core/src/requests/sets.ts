@@ -1,7 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { SET_TRANSITIONS } from "../constants/index.js";
-import { clearableInt, clearableText, optional, requiredText } from "./fields.js";
+import { clearableInt, clearableText, optional, requiredText, optionalText } from "./fields.js";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const eventDate = z.string().regex(DATE_ONLY, "eventDate must be YYYY-MM-DD");
@@ -88,7 +88,7 @@ export function readItemScreenTemplate(value: unknown): SetlistItemScreenTemplat
  */
 export const SetlistItemRequestSchema = z.strictObject({
   title: z.string().trim().min(1).max(200),
-  artist: z.string().trim().min(1).max(200),
+  artist: optionalText(200).describe("Left out when it isn't known; a link or a note then helps find the song"),
   link: optional(z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))).describe("Where to hear it: a video, a streaming page"),
   note: optional(z.string().trim().max(1000)),
 });

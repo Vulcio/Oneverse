@@ -35,7 +35,7 @@ function alreadyAsked(open: SongRequestView[], forKey: string, title: string, ar
     open.find(
       (one) =>
         targetKey(one.for) === forKey &&
-        ((one.match?.sources.some((source) => sources.has(`${source.provider}:${source.id}`)) ?? false) || (fold(one.title) === fold(title) && fold(one.artist) === fold(artist))),
+        ((one.match?.sources.some((source) => sources.has(`${source.provider}:${source.id}`)) ?? false) || (fold(one.title) === fold(title) && fold(one.artist ?? "") === fold(artist))),
     ) ?? null
   );
 }
@@ -197,7 +197,7 @@ function RequestRow({ request, newSong, songHref, onChanged, onGone }: { request
             <span className="font-medium" data-testid="song-request-row-title">
               {request.title}
             </span>
-            <span className="text-muted-foreground"> · {request.artist}</span>
+            {request.artist ? <span className="text-muted-foreground"> · {request.artist}</span> : null}
           </span>
           <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">{request.for.name}</span>
@@ -471,7 +471,7 @@ function NewRequestDialog({ targets, initialFor, onClose, onAsked }: { targets: 
 
   const askedTitle = picked?.title ?? title.trim();
   const askedArtist = picked?.artist ?? artist.trim();
-  const existing = useMemo(() => (askedTitle && askedArtist ? alreadyAsked(open, forKey, askedTitle, askedArtist, picked) : null), [open, forKey, askedTitle, askedArtist, picked]);
+  const existing = useMemo(() => (askedTitle ? alreadyAsked(open, forKey, askedTitle, askedArtist, picked) : null), [open, forKey, askedTitle, askedArtist, picked]);
   const target = targets.find((one) => targetKey(one) === forKey);
 
   async function ask() {
@@ -482,7 +482,7 @@ function NewRequestDialog({ targets, initialFor, onClose, onAsked }: { targets: 
       await api.createSongRequest({
         ...(target.kind === "team" ? { teamId: target.id } : { organizationId: target.id }),
         title: askedTitle,
-        artist: askedArtist,
+        ...(askedArtist && { artist: askedArtist }),
         ...(picked && { match: picked }),
         ...(note.trim() && { note: note.trim() }),
       });
@@ -546,8 +546,12 @@ function NewRequestDialog({ targets, initialFor, onClose, onAsked }: { targets: 
                 setArtist(event.target.value);
                 setPicked(null);
               }}
+              aria-describedby="song-request-new-artist-hint"
               data-testid="song-request-new-artist"
             />
+            <p id="song-request-new-artist-hint" className="text-xs text-muted-foreground">
+              {t("songRequests.artistUnknownHint")}
+            </p>
           </div>
         </div>
 
@@ -624,7 +628,7 @@ function NewRequestDialog({ targets, initialFor, onClose, onAsked }: { targets: 
               {existing.voted ? t("requests.voted") : t("requests.addVote")}
             </Button>
           ) : (
-            <Button disabled={busy || !!existing || !askedTitle || !askedArtist} onClick={() => void ask()} data-testid="song-request-new-send">
+            <Button disabled={busy || !!existing || !askedTitle} onClick={() => void ask()} data-testid="song-request-new-send">
               {picked ? t("requests.ask") : t("requests.askByName")}
             </Button>
           )}

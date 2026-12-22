@@ -25,6 +25,9 @@ export const clearableText = (max: number) =>
     .nullable()
     .optional();
 
+/** Trimmed text that may be left out; "" or null is the same as left out. */
+export const optionalText = (max: number) => optional(z.string().trim().max(max)).transform((value) => value || undefined).optional();
+
 /** Text that must be there: trimmed, then at least one character. */
 export const requiredText = (max: number) => z.string().trim().min(1).max(max);
 

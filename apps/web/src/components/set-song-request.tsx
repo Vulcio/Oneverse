@@ -33,7 +33,7 @@ export function SongRequestLine({ setlistId, item, teamName, canEdit, onAnswered
         <span className="font-medium" data-testid="set-request-title">
           {request.title}
         </span>
-        <span className="text-muted-foreground">· {request.artist}</span>
+        {request.artist ? <span className="text-muted-foreground">· {request.artist}</span> : null}
         <Badge variant="muted">{t("songRequests.requested")}</Badge>
       </span>
       <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

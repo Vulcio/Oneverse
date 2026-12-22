@@ -147,7 +147,7 @@ export type SongSort = (typeof SONG_SORTS)[number];
 
 /** GET /song-versions: one page of the songs you can see, optionally searched and filtered. */
 export const ListSongVersionsQuerySchema = z.strictObject({
-  q: optional(queryText(200)).describe("Matches title, subtitle, version name, artist (ignoring case, accents and punctuation), or an exact CCLI number"),
+  q: optional(queryText(200)).describe("Matches title, subtitle, version name, artist, composer, lyricist (ignoring case, accents and punctuation), or an exact CCLI number"),
   language: optional(z.string().max(10)).describe("ISO 639-1 language code"),
   tagId: optional(z.string()).describe("Only songs with this tag"),
   favorites: optional(queryBoolean()).describe("Only your favorites (issue #81)"),

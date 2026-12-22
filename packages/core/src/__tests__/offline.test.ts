@@ -169,6 +169,12 @@ describe("songs, songbooks and files kept offline", () => {
     expect(sent).toEqual([[], [], []]);
     expect((await keptSongbook(storage, "b1"))?.name).toBe("Hymns");
     expect((await searchKeptSongs(storage, "newton")).map((s) => s.songVersionId)).toEqual(["v1"]);
+    // By who wrote it too (issue #795), beside its artist.
+    const written = songCopy("v3", "Written", [], "A band");
+    await syncKeptSets(storage, async () => ({ ...base, songbooks: [], goneSongbooks: [], goneSongs: [], songs: [{ id: "v1", version: "1", audio: false }, { id: "v2", version: "1", audio: false }, { id: "v3", version: "1", audio: false, copy: { ...written, song: { ...written.song, contributors: [{ source: "Ann Composer", roles: ["COMPOSER"] }, { source: "Cat Translator", roles: ["TRANSLATOR"] }] } } as never }] }));
+    expect((await searchKeptSongs(storage, "ann comp")).map((s) => [s.songVersionId, s.artists])).toEqual([["v3", "A band"]]);
+    expect(await searchKeptSongs(storage, "translator")).toEqual([]);
+    await syncKeptSets(storage, async () => ({ ...base, songbooks: [], goneSongbooks: [], goneSongs: ["v3"], songs: [{ id: "v1", version: "1", audio: false }, { id: "v2", version: "1", audio: false }] }));
     expect((await findKeptSong(storage, "v1"))?.capo).toBe(2);
     expect((await offlineViewer(storage))?.chordNotation).toBe("SOLFEGE");
 

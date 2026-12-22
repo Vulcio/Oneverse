@@ -31,7 +31,7 @@ To search, use **Search** at the top of every page, or the box above **Songs**.
 ![Songs, the whole list](../../assets/screenshots/en/songs.jpg)
 
 
-- **Search** by title, artist, CCLI number or songbook number (**HY 42**, or just **42**).
+- **Search** by title, artist, composer, lyricist, CCLI number or songbook number (**HY 42**, or just **42**).
 - **Filter** by language (**All languages**) and tag (**All tags**), or show only your **Favorites**.
 - **Sort** by a column by clicking its heading.
 - The **Status** column says where a song stands: **Personal** or **Team** for one never offered to the global catalogue, then where its submission is (**Waiting for review**, **Published**...).
@@ -139,7 +139,7 @@ If a song isn't yours to change (a global song, or a team song when you're not o
 
 **Requests**, under **Library** in the sidebar, gathers the songs asked for your teams (those that use Songverse) and your organisations: the ones asked for in a set (see [Sets](/sets/#requesting-a-song)) and the ones asked for here. Its count, beside it, is how many wait for you.
 
-- **New request** asks for one. Pick who it's **For** when you're in more than one team or organisation, type its **Title** (and its **Artist** to narrow it down), and pick the right one among what the music services found, with its cover, year and services; **Ask**. Not found? Fill in the artist and **Ask by name**. A song already in the library says so, and one already asked for shows **Already asked**: **Add my vote** instead of asking again.
+- **New request** asks for one. Pick who it's **For** when you're in more than one team or organisation, type its **Title** (and its **Artist** to narrow it down), and pick the right one among what the music services found, with its cover, year and services; **Ask**. Not found? **Ask by name**, with the artist if you know it, or a note that helps find it. A song already in the library says so, and one already asked for shows **Already asked**: **Add my vote** instead of asking again.
 - **+1**, on someone else's request, says you want it too. Open requests are listed the most wanted first.
 - Any member can fulfil one: **Create the song** opens a new song filled in from the request - its title, artist and what the music services found, to tick - owned by the team (or the organisation), and saving it fulfils the request; **It's in the library** picks a song already there.
 - A song found by a member waits for review: the team's admins **Confirm** it or **Send back** with a note. Found by an admin, it needs none. Once confirmed, the song takes the request's place in the sets it was asked for in, and whoever asked and voted is told.

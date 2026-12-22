@@ -59,10 +59,10 @@ check(
     !(await found(`searchable ${stamp}`)).includes(tracked.id) && !(await found(`zephyr quill ${stamp}`)).includes(tracked.id),
 );
 check(
-  "a composer isn't what the library search matches",
+  "a composer added finds it (issue #795)",
   !(await found(`Nobody Composer ${stamp}`)).length &&
     (await call(me, "PATCH", `/song-versions/${tracked.id}`, { composers: [`Nobody Composer ${stamp}`] })).status === 200 &&
-    !(await found(`Nobody Composer ${stamp}`)).includes(tracked.id),
+    (await found(`Nobody Composer ${stamp}`)).includes(tracked.id),
 );
 
 // --- credit autocomplete: every matching credit counted, names starting with the query first

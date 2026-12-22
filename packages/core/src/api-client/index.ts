@@ -338,7 +338,8 @@ export interface SongRequestView {
   id: string;
   for: { kind: "team" | "organization"; id: string; name: string };
   title: string;
-  artist: string;
+  /** Null when who asked didn't know it (issue #796). */
+  artist: string | null;
   match: MetadataMatch | null;
   link: string | null;
   note: string | null;
@@ -3186,7 +3187,7 @@ export interface SongVersionSummary {
 
 
 export interface ListSongVersionsQuery {
-  /** Matches title, subtitle, version name or artist (ignoring case, accents and punctuation), or a CCLI number exactly. */
+  /** Matches title, subtitle, version name, artist, composer or lyricist (ignoring case, accents and punctuation), or a CCLI number exactly. */
   q?: string;
   /** "lyrics": q searches the songs' words instead (issue #221), each song with the line found. */
   in?: "lyrics";
