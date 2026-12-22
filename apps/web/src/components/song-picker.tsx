@@ -41,8 +41,6 @@ interface SongPickerProps {
   addableTo?: string;
   /** The "In lyrics" switch (issue #221); without it, the words aren't searched. */
   lyrics?: boolean;
-  /** Shown while nothing is typed: the songs edited last, say. */
-  suggestions?: FoundSong[] | null;
   /** Songs left out: those already there. */
   exclude?: ReadonlySet<string>;
   /** At the end of each row: an Add button, say. A click on it picks the row. */
@@ -67,7 +65,7 @@ interface SongPickerProps {
  * songbook number, misspelt words, and the songs' words when asked) and its
  * keys: the arrows move, Enter picks.
  */
-export function SongPicker({ onPick, placeholder, query: givenQuery, onQueryChange, addableTo, lyrics: withLyrics = false, suggestions, exclude, action, empty, closed = false, disabled, limit = 20, autoFocus, id, className, testIds }: SongPickerProps) {
+export function SongPicker({ onPick, placeholder, query: givenQuery, onQueryChange, addableTo, lyrics: withLyrics = false, exclude, action, empty, closed = false, disabled, limit = 20, autoFocus, id, className, testIds }: SongPickerProps) {
   const { t } = useTranslation();
   const [ownQuery, setOwnQuery] = useState("");
   const query = givenQuery ?? ownQuery;
@@ -82,7 +80,7 @@ export function SongPicker({ onPick, placeholder, query: givenQuery, onQueryChan
   const results: Candidate[] | null = closed
     ? null
     : !q
-      ? (suggestions?.map(fromSong).filter(once) ?? null)
+      ? null
       : [
           ...entries.map((entry) => ({ key: `entry-${entry.songbookId}-${entry.entryCode}`, id: entry.songVersionId, label: entry.title, detail: entry.abbreviation ? entry.songbookName : null, reference: formatSongbookReference(entry) })),
           ...songs.map(fromSong),

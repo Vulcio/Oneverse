@@ -8,7 +8,8 @@ import { BibleSearch } from "#/components/bible-search";
 import { PassagePicker } from "#/components/passage-picker";
 import { PassageTemplateSelect, templateRef } from "#/components/passage-template-select";
 import { apiClient } from "#/lib/api-client";
-import { useBibleVersions, versionOfPassage } from "#/lib/bible-versions";
+import { versionOfPassage } from "@oneverse/app/bible-versions";
+import { useBibleVersions } from "#/lib/bible-versions";
 import { FieldError } from "@oneverse/ui/components/field";
 
 type Preview = { kind: "imported"; passage: BiblePassage } | { kind: "youversion"; passage: YouVersionPassage };

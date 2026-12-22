@@ -1,12 +1,12 @@
 // A set's Bible passages (issue #301), in two browsers: the leader adds one
-// from the set's page ("Add a passage": an imported Bible, a reference,
-// previewed), changes it, reads it in the set with its Bible's copyright; a
+// from the set's page ("Add to the set": an imported Bible, a reference
+// typed, its verses tapped), changes it, reads it in the set with its Bible's copyright; a
 // paired screen shows its verses when they're presented, the copyright under
 // them; the operator's page steps through them - until the admin says the
 // Bible may not be shown on screens. A YouVersion passage (issue #310) is
 // picked the same way and read live, with its attribution and link.
 import { chromium } from "playwright";
-import { SCREEN, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { importBible } from "../lib/bibles.mjs";
 import { startFakeProviders, youversionKey } from "../lib/fake-providers.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
@@ -33,22 +33,27 @@ try {
   for (const one of [desk, tv]) one.on("pageerror", (error) => errors.push(error.message));
   let passageId;
 
-  await step("the leader adds a passage from the set's page: a Bible, a reference, previewed", async () => {
+  await step("the leader adds a passage from the set's page: a Bible, a reference typed, its verses tapped", async () => {
     page = desk;
     await signIn(desk, leader);
     await desk.goto(`${WEB}/sets/${set.id}`);
     await desk.waitForLoadState("networkidle");
-    await desk.getByTestId("set-add-passage").click();
-    const dialog = desk.getByTestId("set-passage-dialog");
-    await dialog.getByRole("heading", { name: "Add a passage" }).waitFor();
-    await desk.waitForLoadState("networkidle");
-    await dialog.getByTestId("bible-version").click();
-    await desk.getByRole("option", { name: new RegExp(`Web Passages ${stamp}`) }).click();
-    await dialog.locator("#bible-reference").fill("Jn 3:16-17");
-    await dialog.getByTestId("bible-read").click();
-    await dialog.getByTestId("set-passage-preview").getByText("For God sent not his Son into the world to condemn the world.").waitFor();
-    await dialog.getByTestId("set-passage-save").click();
-    await dialog.waitFor({ state: "detached" });
+    // A reference as it's typed (issue #803): the version picked there, some of the chapter's verses tapped.
+    const panel = await addToSet(desk, { filter: "bible", query: "jn 3" });
+    await panel.getByTestId("set-add-version").selectOption({ label: `${abbreviation} - Web Passages ${stamp}` });
+    // One this Bible doesn't have is said so, its version still there to change.
+    await panel.getByTestId("set-add-filter-all").click();
+    await panel.getByTestId("set-add-search").fill("Exode 14");
+    await panel.getByTestId("set-add-not-in-version").getByText(`${abbreviation} doesn't have Exodus 14.`).waitFor();
+    await panel.getByTestId("set-add-search").fill("jn 3");
+    await panel.getByTestId("set-add-passage").getByText("John 3", { exact: true }).waitFor();
+    await panel.getByTestId("set-add-verses").getByRole("button", { name: "16", exact: true }).click();
+    await panel.getByTestId("set-add-verses").getByRole("button", { name: "17", exact: true }).click();
+    if ((await panel.getByTestId("set-add-search").inputValue()) !== "John 3:16-17") throw new Error(await panel.getByTestId("set-add-search").inputValue());
+    await panel.getByTestId("set-add-passage").getByText("John 3:16-17", { exact: true }).waitFor();
+    await panel.getByTestId("set-add-search").press("Enter");
+    await panel.getByTestId("set-add-status").getByText(`John 3:16-17 (${abbreviation}) is in the set.`).waitFor();
+    await closeAddToSet(desk);
     await desk.getByTestId("set-passage-row").getByText(`John 3:16-17 (${abbreviation})`).waitFor();
     passageId = (await api(leader, "GET", `/setlists/${set.id}`)).items.find((item) => item.kind === "PASSAGE")?.id;
     if (!passageId) throw new Error("no passage item");
@@ -75,23 +80,28 @@ try {
     await api(admin, "PUT", "/admin/scriptures/youversion", { appKey: youversionKey.key });
     await desk.goto(`${WEB}/sets/${set.id}`);
     await desk.waitForLoadState("networkidle");
-    await desk.getByTestId("set-add-passage").click();
+    // Words are searched in YouVersion's version when they're asked for, and a verse found is added.
+    const panel = await addToSet(desk, { filter: "bible", query: "love" });
+    await panel.getByTestId("set-add-version").selectOption({ label: await panel.getByTestId("set-add-version").locator("option", { hasText: "BSB" }).innerText() });
+    await panel.getByTestId("set-add-search-bible").click();
+    await panel.getByTestId("set-add-verse").filter({ hasText: "John 3:17" }).click();
+    await panel.getByTestId("set-add-status").getByText("John 3:17 (BSB) is in the set.").waitFor();
+    // In All too: the passage comes first, Enter adds it.
+    await addToSet(desk, { filter: "all", query: "Jean 3:16" });
+    await panel.getByTestId("set-add-passage").getByText("John 3:16", { exact: true }).waitFor();
+    await panel.getByTestId("set-add-search").press("Enter");
+    await panel.getByTestId("set-add-status").getByText("John 3:16 (BSB) is in the set.").waitFor();
+    await closeAddToSet(desk);
+    // Changing one: the Bible page's search, and the text before it's kept.
+    await desk.getByRole("button", { name: "Edit John 3:17 (BSB)" }).click();
     const dialog = desk.getByTestId("set-passage-dialog");
-    await desk.waitForLoadState("networkidle");
-    await dialog.getByTestId("bible-version").click();
-    await desk.getByRole("option", { name: /BSB/ }).click();
-    // The Bible page's search, here too: a verse found is written in and previewed.
     const search = dialog.getByTestId("bible-search");
     await search.getByTestId("bible-search-query").fill("love");
     await search.getByTestId("bible-search-button").click();
     await search.getByTestId("bible-search-verses").getByRole("button", { name: "John 3:17" }).click();
     await dialog.getByTestId("set-passage-preview").getByText("BSB text of John 3:17.").waitFor();
-    if ((await dialog.locator("#bible-reference").inputValue()) !== "John 3:17") throw new Error(await dialog.locator("#bible-reference").inputValue());
-    await dialog.locator("#bible-reference").fill("John 3:16");
-    await dialog.getByTestId("bible-read").click();
-    await dialog.getByTestId("set-passage-preview").getByText("BSB text of John 3:16.").waitFor();
     if (await dialog.getByTestId("set-passage-not-projected").count()) throw new Error("a YouVersion passage said to be kept off the screens");
-    await dialog.getByTestId("set-passage-save").click();
+    await desk.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
     await desk.getByTestId("set-passage-row").getByRole("link", { name: "John 3:16 (BSB)" }).click();
     const reading = desk.getByTestId("set-passage-reading");

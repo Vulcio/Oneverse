@@ -1,10 +1,10 @@
 // A set's text items (issue #305), in two browsers: the leader adds one from
-// the set's page ("Add text": a title, and paragraphs that are its slides),
+// the set's page ("Add to the set", Text: a title, and paragraphs that are its slides),
 // edits it, opens it in the set; a paired screen shows its slides when it's
 // presented, its title in the set's item widget, and the operator's page
 // steps through them like a song's.
 import { chromium } from "playwright";
-import { SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
 
 let page;
@@ -28,14 +28,14 @@ try {
     await signIn(desk, leader);
     await desk.goto(`${WEB}/sets/${set.id}`);
     await desk.waitForLoadState("networkidle");
-    await desk.getByTestId("set-add-text").click();
-    const dialog = desk.getByTestId("set-text-dialog");
+    const dialog = await addToSet(desk, { filter: "text" });
     await dialog.getByRole("heading", { name: "Add text" }).waitFor();
     await dialog.locator("#set-text-title").fill("Welcome");
     await dialog.locator("#set-text-body").fill("Welcome, everyone\n\nCoffee after the service");
     await dialog.getByText("2 slides").waitFor();
-    await dialog.getByRole("button", { name: "Save" }).click();
-    await dialog.waitFor({ state: "detached" });
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await dialog.getByTestId("set-add-status").getByText("Welcome is in the set.").waitFor();
+    await closeAddToSet(desk);
     await desk.getByTestId("set-text-row").getByText("Welcome").waitFor();
     const { items } = await api(leader, "GET", `/setlists/${set.id}`);
     textId = items.find((item) => item.kind === "TEXT")?.id;

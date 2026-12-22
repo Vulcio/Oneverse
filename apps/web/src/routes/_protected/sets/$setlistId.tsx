@@ -18,8 +18,7 @@ import { setMode, useMode } from "#/lib/mode";
 import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progress";
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
-import { AddPassage, AddSongs, AddText } from "./-add-songs";
-import { AddDeck, AddQuiz } from "#/components/set-deck-item";
+import { AddToSet } from "@oneverse/planning/components/add-to-set";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { ShowOnScreenButton } from "#/components/show-on-screen";
@@ -201,7 +200,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
         </div>
       ) : null}
 
-      {/* With room (issue #177): the set's songs, and beside them adding songs, sharing and its details. */}
+      {/* With room (issue #177): the set's songs, with what adds to them, and beside them sharing and its details. */}
       <div className="grid grid-cols-1 items-start gap-6 @6xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Card>
         <CardHeader>
@@ -224,6 +223,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               teamName={set.teamName ?? null}
             />
           )}
+          {/* Songs, text, passages, decks and quizzes (issue #803): one button, as in the Oneverse app. */}
+          {set.canEdit ? <AddToSet set={set} features={session.features} onAdded={added} /> : null}
           {error ? <FieldError>{error}</FieldError> : null}
         </CardContent>
       </Card>
@@ -237,32 +238,6 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
           {set.fromEvent && set.teamId ? <SetAvailabilityCard setlistId={set.id} /> : null}
           {/* Those asking to edit it (issue #578), for the people who edit it through its date. */}
           {set.fromEvent ? <SetEditRequestsCard setlistId={set.id} /> : null}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("sets.addSongs")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <AddSongs set={set} onAdded={added} />
-              <div className="mt-4 border-t pt-4">
-                <AddText set={set} onAdded={added} />
-              </div>
-              <div className="mt-4 border-t pt-4">
-                <AddPassage set={set} onAdded={added} />
-              </div>
-              {/* Oneverse Slides isn't for everyone yet (Admin > Features). */}
-              {session.features?.includes("slides") ? (
-                <div className="mt-4 border-t pt-4">
-                  <AddDeck set={set} onAdded={added} />
-                </div>
-              ) : null}
-              {/* Quizzes aren't for everyone yet either (issue #709). */}
-              {session.features?.includes("quizzes") ? (
-                <div className="mt-4 border-t pt-4">
-                  <AddQuiz set={set} onAdded={added} />
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
           <ShareCard setlistId={set.id} title={setlistTitle(set, t, i18n.language)} />
           <DetailsCard
             set={set}

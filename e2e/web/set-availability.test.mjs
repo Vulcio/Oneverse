@@ -87,7 +87,7 @@ try {
     await page.goto(`${WEB}/sets/${setlistId}`);
     const card = page.getByTestId("set-availability");
     await card.locator('[data-leading="LEAD"]').getByText(`Who plays ${stamp} · leads: Ana Leader`).waitFor();
-    await page.getByText("Add songs").first().waitFor();
+    await page.getByTestId("set-add").waitFor();
     if (await page.getByRole("button", { name: "Delete set" }).count()) throw new Error("the date's leader can delete the set");
     if (shots) await page.screenshot({ path: `${shots}/leader-set-page.png` });
   });

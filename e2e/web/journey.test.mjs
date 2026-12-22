@@ -4,7 +4,7 @@
 // a bandmate on a computer joining by the team's link (signing up there) and
 // reading the set and its song. Every step through the app, no API shortcut.
 import { chromium } from "playwright";
-import { API, WEB, check, finish, logOffset, sql, stamp, stepper, tag, waitForLog } from "../lib/harness.mjs";
+import { API, WEB, addToSet, check, closeAddToSet, finish, logOffset, sql, stamp, stepper, tag, waitForLog } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -109,9 +109,9 @@ await step("Plan the team's set, from Getting started, and add the song", async 
   await page.getByRole("button", { name: "Create set" }).click();
   await page.waitForURL(/\/sets\/(?!new)[^/]+$/);
   setUrl = page.url();
-  // The box: the list of songs under it has the same label (getByLabel would find both once it shows).
-  await page.getByPlaceholder("Search by title, artist, number or CCLI…").fill(songTitle);
-  await page.getByTestId("set-song-results").getByRole("option").filter({ hasText: songTitle }).getByRole("button", { name: "Add" }).click();
+  await (await addToSet(page, { query: songTitle })).getByTestId("set-add-song").filter({ hasText: songTitle }).click();
+  await page.getByTestId("set-add-status").getByText("is in the set.").waitFor();
+  await closeAddToSet(page);
   await page.getByRole("link", { name: songTitle }).first().waitFor();
 });
 

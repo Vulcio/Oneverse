@@ -309,3 +309,25 @@ export async function chooseView(p, view) {
     await on.waitFor({ timeout: 1000 }).catch(() => {});
   }
 }
+
+/**
+ * Add to the set (issue #803), on Songverse's set page or Oneverse's running
+ * order: opens it (once the page answers its click), on a filter when one is given - "songs", "text",
+ * "bible", "decks", "quizzes" - and types `query`. Returns the panel.
+ */
+export async function addToSet(page, { filter, query } = {}) {
+  const panel = page.getByTestId("set-add-panel");
+  await page.getByTestId("set-add").waitFor();
+  await page.waitForLoadState("networkidle");
+  if (!(await panel.count())) await page.getByTestId("set-add").click();
+  await panel.waitFor();
+  if (filter) await panel.getByTestId(`set-add-filter-${filter}`).click();
+  if (query !== undefined) await panel.getByTestId("set-add-search").fill(query);
+  return panel;
+}
+
+/** Closes it: it stays open after each thing added. */
+export async function closeAddToSet(page) {
+  await page.getByTestId("set-add-done").click();
+  await page.getByTestId("set-add-panel").waitFor({ state: "detached" });
+}

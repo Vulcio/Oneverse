@@ -242,6 +242,7 @@ API_URL=https://api.oneverse.top
 SONGVERSE_URL=https://songverse.top
 PLANIVERSE_URL=https://plan.oneverse.top   # only with Oneverse Plan
 SCREEN_URL=https://screen.oneverse.top     # only with the screen app: the home's Screen tile
+SLIDES_URL=https://slides.oneverse.top     # only with Oneverse Slides: where a set's decks are made
 # Its own address (the API's ONEVERSE_URL), and its old hosts sent on to it (#538).
 ONEVERSE_URL=https://app.oneverse.top
 REDIRECT_HOSTS=account.oneverse.top
@@ -367,7 +368,7 @@ PORT=3000
 Then:
 1. **DNS:** nothing new when the domain has a wildcard record (step 1); otherwise add `slides` there. Check `dig +short slides.oneverse.top`.
 2. **API:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy it, and the **Worker** with it (same image). Until then the API refuses Oneverse Slides' calls and sign-ins. The new migrations add the decks' tables and the features' settings.
-3. **Songverse:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy, so its sets link decks there.
+3. **Songverse:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy, so its sets link decks there; Oneverse too, so a set's running order links to making one.
 4. **Worker:** nothing else to set. It makes the slides: a PDF's pages drawn as pictures, a PowerPoint read into editable slides, its pictures converted with sharp (EMF and WMF pictures can't be, and are left out). Imports wait in the `decks` queue (Admin > Metadata > **Background jobs**) while no Worker runs.
 5. **Check,** signed in as a global admin: `https://slides.oneverse.top` opens **Decks**; **Import PowerPoint or PDF** with a small .pptx ends with "N slides made from …"; the deck goes in a set with **Add a deck**, and a screen shows it. Signed in as someone else, it says Oneverse Slides is coming.
 6. **Open it to everyone** when ready: Admin > Features > Oneverse Slides > **Everyone** > **Save configuration**. Nothing to redeploy.

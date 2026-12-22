@@ -1,10 +1,10 @@
-import { deckSlideName, type DeckSummary, type QuizSummary, type SetItemDeck, type SetlistDetail } from "@oneverse/core";
+import { deckSlideName, type SetItemDeck } from "@oneverse/core";
 import { publicEnvValue } from "@oneverse/app/public-env";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { Button } from "@oneverse/ui/components/button";
 import { FieldError } from "@oneverse/ui/components/field";
-import { ListChecks, Presentation, WandSparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { WandSparkles } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
 
@@ -40,140 +40,6 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
           </li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-/** A deck for the screens (issue #646): one of the decks the person sees. */
-export function AddDeck({ set, onAdded }: { set: SetlistDetail; onAdded: (set: SetlistDetail) => void }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [decks, setDecks] = useState<DeckSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open || decks) return;
-    apiClient
-      .listDecks()
-      .then(setDecks)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [open, decks]);
-  const add = async (deck: DeckSummary) => {
-    setAdding(deck.id);
-    setError(null);
-    try {
-      onAdded(await apiClient.addSetlistItem(set.id, { deckId: deck.id }));
-      setOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAdding(null);
-    }
-  };
-  const make = slidesUrl();
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <p className="text-xs text-muted-foreground">{t("sets.deck.addHint")}</p>
-      <Button size="sm" variant="outline" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="set-add-deck">
-        {t("sets.deck.add")}
-      </Button>
-      {open && decks ? (
-        decks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {make ? (
-              <a href={make} className="text-primary hover:underline">
-                {t("sets.deck.none")}
-              </a>
-            ) : (
-              t("sets.deck.none")
-            )}
-          </p>
-        ) : (
-          <ul className="flex w-full flex-col divide-y rounded-md border" data-testid="set-deck-choices">
-            {decks.map((deck) => (
-              <li key={deck.id} className="flex items-center gap-2 px-3 py-2">
-                <Presentation className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {deck.name}
-                  {deck.ownerName ? <span className="text-muted-foreground"> · {deck.ownerName}</span> : null}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">{t("sets.deck.slides", { count: deck.slides })}</span>
-                <Button size="sm" variant="outline" disabled={adding !== null} aria-label={t("sets.deck.addThis", { name: deck.name })} onClick={() => void add(deck)}>
-                  {t("sets.add")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
-      {error ? <FieldError>{error}</FieldError> : null}
-    </div>
-  );
-}
-
-/** A quiz for the screens on its own (issue #709): one of the quizzes the person sees, drawn as a Quiz slide. */
-export function AddQuiz({ set, onAdded }: { set: SetlistDetail; onAdded: (set: SetlistDetail) => void }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open || quizzes) return;
-    apiClient
-      .listQuizzes()
-      .then(setQuizzes)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [open, quizzes]);
-  const add = async (quiz: QuizSummary) => {
-    setAdding(quiz.id);
-    setError(null);
-    try {
-      onAdded(await apiClient.addSetlistItem(set.id, { quizId: quiz.id }));
-      setOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAdding(null);
-    }
-  };
-  const make = slidesUrl(undefined, "quizzes");
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <p className="text-xs text-muted-foreground">{t("sets.quiz.addHint")}</p>
-      <Button size="sm" variant="outline" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="set-add-quiz">
-        {t("sets.quiz.add")}
-      </Button>
-      {open && quizzes ? (
-        quizzes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {make ? (
-              <a href={make} className="text-primary hover:underline">
-                {t("sets.quiz.none")}
-              </a>
-            ) : (
-              t("sets.quiz.none")
-            )}
-          </p>
-        ) : (
-          <ul className="flex w-full flex-col divide-y rounded-md border" data-testid="set-quiz-choices">
-            {quizzes.map((quiz) => (
-              <li key={quiz.id} className="flex items-center gap-2 px-3 py-2">
-                <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {quiz.name}
-                  {quiz.ownerName ? <span className="text-muted-foreground"> · {quiz.ownerName}</span> : null}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">{t("sets.quiz.questions", { count: quiz.questions })}</span>
-                <Button size="sm" variant="outline" disabled={adding !== null} aria-label={t("sets.quiz.addThis", { name: quiz.name })} onClick={() => void add(quiz)}>
-                  {t("sets.add")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
-      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

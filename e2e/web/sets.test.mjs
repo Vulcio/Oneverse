@@ -1,6 +1,6 @@
 // Browser test for Sets (issue #1).
 import { chromium } from "playwright";
-import { api, finish, pickDay, sidebarEntry, signIn, SP, sql, stamp, stepper, tag, user, WEB } from "../lib/harness.mjs";
+import { SP, WEB, addToSet, api, closeAddToSet, finish, pickDay, sidebarEntry, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -51,13 +51,15 @@ await step("create a dated set without a name; it's titled by its date", async (
 });
 
 await step("add songs by searching", async () => {
-  const search = page.getByPlaceholder("Search by title, artist, number or CCLI…");
+  // It stays open, to add several in a row (issue #803).
+  const panel = await addToSet(page);
   for (const title of [`Amazing Grace ${tag}`, `How Great ${tag}`, `Holy Holy ${tag}`]) {
-    await search.fill(title);
-    const result = page.getByTestId("set-song-results").getByRole("option").filter({ has: page.getByText(title, { exact: true }) });
-    await result.getByRole("button", { name: "Add" }).click();
+    await panel.getByTestId("set-add-search").fill(title);
+    await panel.getByTestId("set-add-song").filter({ has: page.getByText(title, { exact: true }) }).click();
+    await panel.getByTestId("set-add-status").getByText(`${title} is in the set.`).waitFor();
     await rows().filter({ hasText: title }).first().waitFor();
   }
+  await closeAddToSet(page);
   if ((await rows().count()) !== 3) throw new Error(`expected 3 rows, got ${await rows().count()}`);
 });
 
@@ -134,19 +136,18 @@ await step("create a team set with a team-only song", async () => {
   await page.waitForURL((url) => /^\/sets\/(?!new$)[^/]+$/.test(url.pathname));
   await page.waitForLoadState("networkidle");
   teamSetUrl = page.url();
-  await page.getByText("A team's set holds the team's songs").waitFor();
+  await (await addToSet(page, { filter: "songs" })).getByText("A team's set holds the team's songs").waitFor();
   // One's own personal song is offered, and adding it asks to share it with the team or move it (issue #331).
-  await page.getByPlaceholder("Search by title, artist, number or CCLI…").fill(`Amazing Grace ${tag}`);
-  await page.getByTestId("set-song-results").getByRole("button", { name: "Add" }).first().click();
+  await (await addToSet(page, { query: `Amazing Grace ${tag}` })).getByTestId("set-add-song").filter({ hasText: `Amazing Grace ${tag}` }).first().click();
   const asking = page.getByTestId("set-team-access");
   await asking.getByRole("button", { name: `Share with Worship ${tag}` }).waitFor();
   await asking.getByRole("button", { name: `Move to Worship ${tag}` }).waitFor();
   await asking.getByRole("button", { name: "Cancel" }).click();
   await asking.waitFor({ state: "detached" });
   if ((await rows().count()) !== 0) throw new Error("added without sharing");
-  await page.getByPlaceholder("Search by title, artist, number or CCLI…").fill(`How Great ${tag}`);
-  await page.getByTestId("set-song-results").getByRole("option").filter({ hasText: `How Great ${tag}` }).getByRole("button", { name: "Add" }).click();
+  await (await addToSet(page, { query: `How Great ${tag}` })).getByTestId("set-add-song").filter({ hasText: `How Great ${tag}` }).click();
   await rows().filter({ hasText: `How Great ${tag}` }).waitFor();
+  await closeAddToSet(page);
 });
 
 await step("a team member sees the team set read-only (in French)", async () => {

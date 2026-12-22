@@ -77,7 +77,7 @@ await step("offline: the set opens, read-only", async () => {
   await page.getByRole("heading", { name: `Kept gig ${stamp}` }).waitFor();
   await page.getByTestId("offline-banner").waitFor();
   await page.getByTestId("set-song-row").filter({ hasText: `Closer ${stamp}` }).waitFor();
-  if (await page.getByText("Add songs").count()) throw new Error("editing offline");
+  if (await page.getByTestId("set-add").count()) throw new Error("editing offline");
 });
 
 await step("offline: a song of the set opens, with its chords", async () => {

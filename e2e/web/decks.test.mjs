@@ -1,12 +1,12 @@
 // Decks of slides in a set (Oneverse Slides, issue #646), in two browsers: the leader adds a deck from the
-// set's page ("Add a deck"), reads it in the set as the screens show it, each slide with its notes; a paired
+// set's page ("Add to the set"), reads it in the set as the screens show it, each slide with its notes; a paired
 // screen draws a presented slide as it was made (its words, its picture, its colours) over the template, the
 // next coming in when it's presented; the operator's page shows the deck's slides as tiles, their sections' names
 // (issue #690) and their notes.
 // A text item turned into slides from its page shows the deck made from it.
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { API, SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, SCREEN, WEB, addToSet, api, closeAddToSet, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
 
 let page;
@@ -48,10 +48,10 @@ try {
     await signIn(desk, leader);
     await desk.goto(`${WEB}/sets/${set.id}`);
     await desk.waitForLoadState("networkidle");
-    await desk.getByTestId("set-add-deck").click();
-    await desk.getByTestId("set-deck-choices").getByRole("button", { name: `Add Notices ${stamp}` }).click();
+    await (await addToSet(desk, { filter: "decks" })).getByTestId("set-add-deck").filter({ hasText: `Notices ${stamp}` }).click();
     await desk.getByTestId("set-deck-row").getByText(`Notices ${stamp}`).waitFor();
     await desk.getByTestId("set-deck-row").getByText("3 slides").waitFor();
+    await closeAddToSet(desk);
     itemId = (await api(leader, "GET", `/setlists/${set.id}`)).items.find((item) => item.kind === "DECK")?.id;
     if (!itemId) throw new Error("no deck item");
   });

@@ -3,7 +3,7 @@
 // by a member and accepted by an admin from the home page; adding one's own
 // song to the team's set, shared with the team as it's added.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, tag, user, showStatusColumn } from "../lib/harness.mjs";
+import { WEB, addToSet, api, finish, showStatusColumn, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -75,8 +75,7 @@ await step("adding one's own song to the team's set shares it with the team", as
   page = leaderPage;
   await page.goto(`${WEB}/sets/${teamSet.id}`);
   await page.waitForLoadState("networkidle");
-  await page.getByPlaceholder("Search by title, artist, number or CCLI…").fill(`Leader's own ${tag}`);
-  await page.getByTestId("set-song-results").getByRole("option").filter({ hasText: `Leader's own ${tag}` }).getByRole("button", { name: "Add" }).click();
+  await (await addToSet(page, { query: `Leader's own ${tag}` })).getByTestId("set-add-song").filter({ hasText: `Leader's own ${tag}` }).click();
   await page.getByTestId("set-team-access").getByRole("button", { name: `Share with Choir ${tag}` }).click();
   await page.getByTestId("set-song-row").filter({ hasText: `Leader's own ${tag}` }).waitFor();
   const teams = await api(leader, "GET", `/song-versions/${mine.id}/shares/teams`);
