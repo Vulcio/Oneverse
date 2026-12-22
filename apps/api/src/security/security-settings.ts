@@ -14,6 +14,8 @@ export interface EffectiveSecuritySettings {
   rateLimitAnonymousPerMinute: number;
   /** Requests a minute on the expensive routes (uploads, lookups, joins), per user or address. */
   rateLimitHeavyPerMinute: number;
+  /** Quiz joins a minute, per address (issue #783): a room's phones share one. */
+  rateLimitQuizJoinsPerMinute: number;
   /** Proxies in front of the API whose X-Forwarded-For is trusted. */
   trustedProxies: number;
   /** /api/docs for everyone, else global admins only. */
@@ -36,6 +38,8 @@ const FIELDS: { [K in Key]: { env: string; parse: (raw: string) => EffectiveSecu
   rateLimitPerMinute: { env: "RATE_LIMIT_PER_MINUTE", parse: int, fallback: () => 600 },
   rateLimitAnonymousPerMinute: { env: "RATE_LIMIT_ANONYMOUS_PER_MINUTE", parse: int, fallback: () => 120 },
   rateLimitHeavyPerMinute: { env: "RATE_LIMIT_HEAVY_PER_MINUTE", parse: int, fallback: () => 30 },
+  // Above a full quiz (500 people): a whole room joins from one Wi-Fi address.
+  rateLimitQuizJoinsPerMinute: { env: "RATE_LIMIT_QUIZ_JOINS_PER_MINUTE", parse: int, fallback: () => 600 },
   trustedProxies: { env: "TRUSTED_PROXIES", parse: int, fallback: () => (production() ? 1 : 0) },
   apiDocsPublic: { env: "API_DOCS_PUBLIC", parse: bool, fallback: () => !production() },
   contentSecurityPolicy: { env: "CONTENT_SECURITY_POLICY", parse: cspMode, fallback: () => "ENFORCE" },

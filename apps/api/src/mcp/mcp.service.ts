@@ -10,6 +10,8 @@ import { serverVersion } from "../common/version.js";
 import { getEffectiveAgentSettings } from "../agents/agent-settings.js";
 import { ConnectedAppsService, appHost } from "../agents/connected-apps.service.js";
 import { asAgent } from "../agents/agent-context.js";
+import { countRequests, tooManyRequests } from "../security/rate-limit.js";
+import { getEffectiveSecuritySettings } from "../security/security-settings.js";
 import { openFeatures } from "../features/features.js";
 import { McpTools, type AgentCaller } from "./mcp-tools.js";
 import { registerPrompts } from "./mcp-prompts.js";
@@ -18,6 +20,12 @@ const INSTRUCTIONS = `Oneverse is where a church or band keeps its songs (Songve
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+/** How many messages a request carries: each one of a batch counts. */
+async function messagesIn(request: Request): Promise<number> {
+  const body: unknown = await request.clone().json().catch(() => null);
+  return Array.isArray(body) ? Math.max(1, body.length) : 1;
 }
 
 /**
@@ -83,6 +91,14 @@ export class McpService implements OnModuleDestroy {
     } catch (error) {
       if (error instanceof HttpException) return json(error.getStatus(), { error: "access_denied", error_description: error.message });
       throw error;
+    }
+    // The person's limit (Admin > Security), counted apart from their own requests: a busy agent never stops them using the apps.
+    const limits = await getEffectiveSecuritySettings();
+    const retryAfter = limits.rateLimitEnabled ? await countRequests("agents", `user:${caller.user.id}`, limits.rateLimitPerMinute, await messagesIn(request)) : null;
+    if (retryAfter !== null) {
+      const refused = json(429, { error: "too_many_requests", error_description: tooManyRequests(retryAfter) });
+      refused.headers.set("Retry-After", String(retryAfter));
+      return refused;
     }
     // Removed from their Connected apps: its tokens stop working now, not when they expire.
     if (!(await this.connectedApps.allowed(caller.user.id, caller.clientId))) return json(401, { error: "invalid_token", error_description: "This app was removed from the person's connected apps" });

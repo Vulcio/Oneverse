@@ -1,11 +1,12 @@
 import { composeBuiltInTemplate, deckSlides, type DeckDocument, type DeckSlide, type DeckTransition } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
-import { ChevronLeft, ChevronRight, MonitorPlay, PanelRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, LockOpen, MonitorPlay, PanelRight, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useQuizRuns } from "#/components/quiz-runs";
+import { apiClient } from "#/lib/api-client";
 import { DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
 
 /** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
@@ -58,6 +59,8 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
   const look = useMemo(() => ({ ...editorLook, placeholders: false, quizRuns }), [editorLook, quizRuns]);
   const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
   const current = at ? (shown[at.passIndex] ?? null) : null;
+  // The Quiz slide's run, to close joining (issue #783): told it changed, useQuizRuns reads it again.
+  const quizRun = current?.quiz ? quizRuns[current.quiz.quizId] : undefined;
   const last = cut.length - 1;
   // The next slide, past the rest of this one's steps.
   const nextSlide = cut.findIndex((one, i) => i > index && one.passIndex !== at?.passIndex);
@@ -199,6 +202,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
           <ChevronRight />
         </Control>
         <span className="mx-1 h-5 w-px bg-white/20" />
+        {quizRun ? (
+          <Control label={t(quizRun.joiningClosed ? "screens.operator.quiz.openJoining" : "screens.operator.quiz.closeJoining")} onClick={() => void apiClient.quizRunJoining(quizRun.id, { open: quizRun.joiningClosed }).catch(() => undefined)} testId="deck-player-joining">
+            {quizRun.joiningClosed ? <LockOpen /> : <Lock />}
+          </Control>
+        ) : null}
         <Control label={presenter ? t("slidesApp.playAudience") : t("slidesApp.playPresenter")} onClick={() => setPresenter((on) => !on)} pressed={presenter} testId="deck-player-presenter-toggle">
           {presenter ? <MonitorPlay /> : <PanelRight />}
         </Control>

@@ -157,6 +157,25 @@ await api(admin, "PUT", "/admin/features", { slides: "admins" });
 }
 await api(admin, "DELETE", "/admin/features");
 
+// --- Limits (issue #783): Admin > Security's per person, each message of a batch counted, apart from the person's own requests
+{
+  const post = (body) => fetch(MCP, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify(body) });
+  const list = (id) => ({ jsonrpc: "2.0", id, method: "tools/list" });
+  try {
+    await api(admin, "PUT", "/admin/security", { rateLimitEnabled: true, rateLimitPerMinute: 10 });
+    // Early in a minute, so the counts aren't split over two.
+    if (Date.now() % 60_000 > 50_000) await new Promise((done) => setTimeout(done, 60_100 - (Date.now() % 60_000)));
+    const statuses = [];
+    for (let i = 0; i < 6; i++) statuses.push((await post(list(i))).status);
+    const batch = await post(Array.from({ length: 5 }, (_, i) => list(i)));
+    check("an agent's requests count against the person's limit, a batch as many as it holds", statuses.every((status) => status === 200) && batch.status === 429 && Number(batch.headers.get("retry-after")) > 0, `${statuses.join()} ${batch.status}`);
+    check("and it's told when to try again", /try again in \d+ seconds/.test(await batch.text()));
+    check("the person's own requests aren't used up", (await call(owner, "GET", "/users/me")).status === 200);
+  } finally {
+    await call(admin, "DELETE", "/admin/security");
+  }
+}
+
 // --- Refreshing keeps the agent in; a banned person's token stops working at once
 const refreshed = await json(
   await fetch(server.token_endpoint, {

@@ -215,6 +215,10 @@ Un quiz va aussi dans un déroulé, dans une présentation ou tout seul avec **A
 
 Dans la console, les vignettes d'un quiz portent le nom de leur étape (**Participer**, **1 · Question**, **1 · Résultats**, **Classement**…), et son panneau **Quiz** montre la question posée avec ses réponses, combien ont répondu et le temps restant. **Pause** arrête le chrono sur chaque écran et téléphone, et les réponses attendent **Reprendre** ; **+10 s** donne plus de temps, **Clore les réponses** termine tout de suite le temps de la question, et **Retour** revient à l'étape d'avant. La liste des joueurs (**3 joueurs : voir qui**) permet d'en retirer un : **Retirer**, puis **Retirer** encore, et son téléphone indique qu'il ne fait plus partie du quiz.
 
+### Fermer les arrivées
+
+**Fermer les arrivées**, dans le panneau **Quiz** de la console ou parmi les commandes de **Lire**, dans Slides, sur une diapositive Quiz, empêche toute nouvelle personne d'entrer : les écrans indiquent **Les arrivées sont fermées** à la place du code. Ceux qui jouent déjà continuent, et reviennent dans le quiz si leur téléphone recharge la page. **Rouvrir les arrivées** laisse à nouveau entrer. Un quiz accueille 500 personnes au plus.
+
 ## Présentations HTML
 
 Une présentation HTML importée (voir [Vos présentations](/fr/slides/#vos-présentations)) est une diapositive qui montre le fichier tel quel, ses pages les étapes de cette diapositive : dans la liste des diapositives, c'est une diapositive ; dans le Live et les vignettes de la console, une vignette par page, nommée par son titre.

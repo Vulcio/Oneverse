@@ -180,6 +180,7 @@ export const SaveSecuritySettingsSchema = z.strictObject({
   rateLimitPerMinute: z.number().int().min(10).max(100_000).nullable().optional(),
   rateLimitAnonymousPerMinute: z.number().int().min(10).max(100_000).nullable().optional(),
   rateLimitHeavyPerMinute: z.number().int().min(1).max(10_000).nullable().optional(),
+  rateLimitQuizJoinsPerMinute: z.number().int().min(10).max(100_000).nullable().optional().describe("Quiz joins a minute per address (issue #783); a room's phones share one"),
   trustedProxies: z.number().int().min(0).max(10).nullable().optional(),
   apiDocsPublic: z.boolean().nullable().optional(),
   contentSecurityPolicy: z.enum(["ENFORCE", "REPORT_ONLY", "OFF"]).nullable().optional(),

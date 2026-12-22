@@ -1678,6 +1678,7 @@ export interface SecuritySettingsSummary {
     rateLimitPerMinute: SecuritySetting<number>;
     rateLimitAnonymousPerMinute: SecuritySetting<number>;
     rateLimitHeavyPerMinute: SecuritySetting<number>;
+    rateLimitQuizJoinsPerMinute: SecuritySetting<number>;
     trustedProxies: SecuritySetting<number>;
     apiDocsPublic: SecuritySetting<boolean>;
     contentSecurityPolicy: SecuritySetting<"ENFORCE" | "REPORT_ONLY" | "OFF">;
