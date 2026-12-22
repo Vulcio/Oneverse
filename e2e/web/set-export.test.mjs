@@ -2,12 +2,16 @@
 // then each item as picked: a song's chart in the set's key (chords over its words), a text, a passage, and
 // a song changed to print its own PDF file, whose pages come in as they are. Print prints that same file.
 // Export > ChordPro downloads a .zip with one ChordPro file per song, in the set's key. No page errors.
+// A page opened before an update still exports, its code kept on the device; without it, it says to reload (issue #805).
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { chromium } from "playwright";
 import { API, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { importBible } from "../lib/bibles.mjs";
+
+// With this, a route also sees the service worker's own requests: the server's files can be "gone" for it too.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+const { chromium } = await import("playwright");
 
 let page;
 const step = stepper(() => page);
@@ -171,6 +175,39 @@ try {
 
   await step("no page errors", async () => {
     if (errors.length) throw new Error(errors.join("\n"));
+  });
+
+  // An update: the server has only the new build's files, so the open page's are gone from it.
+  const update = (context) => context.route("**/assets/**", (route) => route.fulfill({ status: 404, body: "Not found" }));
+
+  await step("a page opened before an update still makes the PDF, from the code kept on the device", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    page = await context.newPage();
+    await signIn(page, leader);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.goto(`${WEB}/sets/${set.id}`);
+    await page.waitForLoadState("networkidle");
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30_000 });
+    await update(context);
+    await page.getByTestId("set-export").click();
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByTestId("set-export-pdf").click()]);
+    const made = await pdfText(fs.readFileSync(await download.path()));
+    if (!made[0].includes(`Amazing Grace ${stamp}`)) throw new Error(JSON.stringify(made));
+    await context.close();
+  });
+
+  await step("with no code kept, it says to reload the page rather than the browser's message", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+    page = await context.newPage();
+    await signIn(page, leader);
+    await page.goto(`${WEB}/sets/${set.id}`);
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("set-export").click();
+    await page.getByTestId("set-export-pdf").waitFor();
+    await update(context);
+    await page.getByTestId("set-export-pdf").click();
+    await page.getByTestId("set-export-dialog").getByText("reload the page, then try again", { exact: false }).waitFor();
+    await context.close();
   });
 } finally {
   await browser.close();

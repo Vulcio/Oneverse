@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { isNetworkError, OfflineError, onlineOrKept, sessionOnlineOrSaved, withTimeout } from "../offline/network.js";
+import { isCodeNotLoaded, isNetworkError, OfflineError, onlineOrKept, sessionOnlineOrSaved, withTimeout } from "../offline/network.js";
 
 const noNetwork = () => Promise.reject(new TypeError("Failed to fetch"));
 
@@ -12,6 +12,16 @@ describe("onlineOrKept", () => {
 
   it("a server's error isn't a missing network", async () => {
     await expect(onlineOrKept(() => Promise.reject(new Error("HTTP 500")), async () => "kept")).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("isCodeNotLoaded", () => {
+  it("each browser's words for code that didn't come, and nothing else", () => {
+    expect(isCodeNotLoaded(new TypeError("Failed to fetch dynamically imported module: https://songverse.top/assets/pdf-CRxzWMCe.js"))).toBe(true);
+    expect(isCodeNotLoaded(new TypeError("error loading dynamically imported module: https://songverse.top/assets/pdf-CRxzWMCe.js"))).toBe(true);
+    expect(isCodeNotLoaded(new TypeError("Importing a module script failed."))).toBe(true);
+    expect(isCodeNotLoaded(new TypeError("Failed to fetch"))).toBe(false);
+    expect(isCodeNotLoaded("Failed to fetch dynamically imported module")).toBe(false);
   });
 });
 

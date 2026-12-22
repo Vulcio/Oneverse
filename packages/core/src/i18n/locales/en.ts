@@ -11,6 +11,7 @@ const en = {
     loading: "Loading…",
     share: "Share…",
     tooManyRequests: "Too many requests, try again in a moment.",
+    codeNotLoaded: "This part of the app couldn't be loaded. It may have been updated since you opened this page: reload the page, then try again.",
     qrScan: "Scan",
     qrScanTitle: "Scan the QR code",
     qrScanHint: "Point the camera at the QR code.",

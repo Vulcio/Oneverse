@@ -26,6 +26,16 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof OfflineError || error instanceof TypeError || deviceOffline();
 }
 
+/**
+ * A part of a web app loaded on demand (`import()`) that didn't come: no
+ * network, or an update since the page opened, its old files gone from the
+ * server (issue #805). Each browser words it its own way (Chrome, Firefox,
+ * Safari, then Vite for a stylesheet).
+ */
+export function isCodeNotLoaded(error: unknown): boolean {
+  return error instanceof Error && /^(Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS)/i.test(error.message);
+}
+
 /** `promise`, or an OfflineError after `ms`: a network that hangs is as good as down. */
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {

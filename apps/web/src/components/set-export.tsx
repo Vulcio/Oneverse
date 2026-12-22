@@ -2,6 +2,7 @@ import {
   songCredit,
   CHORD_NOTATIONS,
   defaultSetExportSources,
+  isCodeNotLoaded,
   setExportInstruments,
   setExportFileId,
   type Attachment,
@@ -44,6 +45,12 @@ const notationStore = deviceChoice<"own" | ChordNotationValue>("songverse.setExp
 function localPaper(): "a4" | "letter" {
   const region = (globalThis.navigator?.language ?? "").split("-")[1]?.toUpperCase();
   return region && ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "PR"].includes(region) ? "letter" : "a4";
+}
+
+/** Why an export failed; its code not loaded is said in words, not the browser's (issue #805). */
+function exportError(error: unknown, t: TFunction): string {
+  if (isCodeNotLoaded(error)) return t("common.codeNotLoaded");
+  return error instanceof Error ? error.message : String(error);
 }
 
 type Format = "pdf" | "chordpro";
@@ -274,7 +281,7 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
       if (kind === "print") printBlob(blob);
       else await shareOrDownload(blob, name);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(exportError(err, t));
     } finally {
       setBusy(null);
     }
@@ -461,7 +468,7 @@ function ChordProExport({ set, items }: { set: SetlistDetail; items: ExportItem[
       const name = `${setlistTitle(set, t, i18n.language).replace(/[\\/:*?"<>|]+/g, " ").trim() || "Set"}.zip`;
       downloadBlob(blob, name);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(exportError(err, t));
     }
   }
 

@@ -14,8 +14,8 @@ declare const __TESSERACT_ASSETS__: string;
  * header and footer out, reads columns, places each chord on the letter
  * printed under it and takes the title, artist, key… as details.
  *
- * pdf.js and Tesseract are loaded only when needed (they're big, and kept
- * out of the offline precache). When the device can't (an old browser,
+ * pdf.js and Tesseract are loaded only when needed (they're big; Tesseract
+ * is kept out of the offline precache too). When the device can't (an old browser,
  * too little memory), `readChartOnServer` asks the API to.
  */
 
