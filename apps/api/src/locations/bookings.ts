@@ -248,13 +248,25 @@ async function holderOf(db: Prisma.TransactionClient, event: { teamEventId: stri
 }
 
 /**
+ * Holds these rooms and resources until the transaction ends (issue #774): a
+ * change taking one of them at the same moment waits here, then sees this one.
+ * Taken in one order, so two changes taking the same ones never wait for each other.
+ */
+async function holdBookings(db: Prisma.TransactionClient, holder: Holder): Promise<void> {
+  const taken = [...holder.rooms.map((room) => `booking:room:${room.id}`), ...holder.resources.map((use) => `booking:resource:${use.resourceId}`)].sort();
+  for (const one of taken) await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${one}))`;
+}
+
+/**
  * Where an event's coming dates clash with other bookings, as it is in
  * `db` (inside the transaction that changed it, so a refusal undoes the
- * change). Dates already over aren't checked.
+ * change). Dates already over aren't checked. Its rooms and resources are
+ * held till the transaction ends, so nothing else books them in between.
  */
 export async function eventClashes(db: Prisma.TransactionClient, event: { teamEventId: string } | { organizationEventId: string }, now = new Date()): Promise<Clashes> {
   const found = await holderOf(db, event, (timeZone) => localDate(now, timeZone));
   if (!found || (found.holder.rooms.length === 0 && found.holder.resources.length === 0)) return Object.assign([], { dates: 0 });
+  await holdBookings(db, found.holder);
   const coming = { ...found.holder, dates: found.holder.dates.filter((date) => at(date.endsAt) > now.getTime()) };
   return Object.assign(bookingClashes(coming, await othersTaking(db, coming, found.from, found.to)), { dates: coming.dates.length });
 }

@@ -86,4 +86,24 @@ check("changing it doesn't clash with its own groups' parts", r.status === 200, 
 r = await call(lead, "POST", events, { ...base, title: "Prayer night", date: orgDay, startTime: "20:00", hostUserId: lead.id, needs: [{ teamId: worship.id }], roomIds: [hall.id] });
 check("another organisation event in the hall then is refused", r.status === 409, JSON.stringify(r.body));
 
+// --- saved at the same moment (issue #774): each is checked against the other
+const both = async (days, one, other) => {
+  const saved = await Promise.all([call(lead, "POST", ...one(plus(days))), call(lead, "POST", ...other(plus(days)))]);
+  return saved.map((answer) => answer.status).sort().join();
+};
+const taking = (team, title, what) => (date) => [at(team), { ...base, title, date, startTime: "10:00", ...what }];
+const orgTaking = (title, what) => (date) => [events, { ...base, title, date, startTime: "10:00", hostUserId: lead.id, needs: [{ teamId: worship.id }], ...what }];
+const inKids = { roomIds: [kids.id, hall.id] };
+const inHall = { roomIds: [hall.id, kids.id] };
+const twoVans = { resources: [{ resourceId: vans.id, quantity: 2 }] };
+// Sundays are the weekly service's in the hall: other days of the week, far enough on.
+const free = Array.from({ length: 12 }, (_, index) => 60 + index).filter((days) => days % 7 !== 0);
+const rounds = { rooms: [], resources: [], organisation: [] };
+for (const days of free) {
+  rounds.rooms.push(await both(days, taking(worship, "Choir", inKids), taking(youth, "Games", inHall)));
+  rounds.resources.push(await both(days, taking(worship, "Food run", twoVans), taking(youth, "Camp", twoVans)));
+  rounds.organisation.push(await both(days + 14, orgTaking("Conference", inKids), taking(youth, "Games", inHall)));
+}
+for (const [what, answers] of Object.entries(rounds)) check(`two events saved at once (${what}): one saved, one refused`, answers.every((one) => one === "201,409"), answers.join(" "));
+
 finish();
