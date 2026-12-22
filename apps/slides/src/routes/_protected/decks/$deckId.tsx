@@ -308,6 +308,8 @@ function DeckPage() {
 
   // What's on the chosen slide: changed, added, copied, stacked.
   const slide = doc?.slides.find((one) => one.id === selected) ?? null;
+  // What's chosen on this slide: going to another one, the last one's choice is still there for a moment.
+  const chosenHere = slide?.elements.filter((element) => selection.includes(element.id)) ?? [];
   // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
   const files = deck?.files;
   const brand = deck?.brand ?? null;
@@ -1173,9 +1175,9 @@ function DeckPage() {
               onPreview={setPreview}
               className="flex-1"
             />
-          ) : selection.length && editable ? (
+          ) : editable && chosenHere.length ? (
             <ElementPanel
-              elements={slide.elements.filter((element) => selection.includes(element.id))}
+              elements={chosenHere}
               brand={deck.brand}
               theme={doc.theme ?? null}
               advanced={advanced}
