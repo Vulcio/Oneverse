@@ -225,6 +225,12 @@ export const SendTestEmailSchema = z.strictObject({
   to: optional(z.string().trim().max(320).pipe(z.email())),
 });
 
+/** How old a stored file nothing uses must be to be reported (Admin > Storage > Unused files, issue #794). */
+export const UNUSED_AFTER_DAYS = 7;
+
+/** The report the admin read: only what it lists is deleted. */
+export const DeleteUnusedFilesSchema = z.strictObject({ reportId: z.string().min(1).max(100) });
+
 export const SaveStorageConfigSchema = z.strictObject({
   accountId: optional(z.string().max(200)),
   accessKeyId: optional(z.string().max(200)),

@@ -11,16 +11,18 @@ import { Label } from "@oneverse/ui/components/label";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
+import { UnusedFilesCard } from "./-unused-files";
 
 export const Route = createFileRoute("/_protected/admin/storage")({
   loader: async () => {
-    const [stats, config, limits, fileSizes] = await Promise.all([
+    const [stats, config, limits, fileSizes, unused] = await Promise.all([
       apiClient.adminStorageStats(),
       apiClient.adminGetStorageConfig(),
       apiClient.adminGetStorageLimits(),
       apiClient.adminGetFileSizeLimits(),
+      apiClient.adminGetUnusedFiles(),
     ]);
-    return { stats, config, limits, fileSizes };
+    return { stats, config, limits, fileSizes, unused: unused.report };
   },
   component: AdminStoragePage,
 });
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/_protected/admin/storage")({
 function AdminStoragePage() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { stats, config, limits, fileSizes } = Route.useLoaderData();
+  const { stats, config, limits, fileSizes, unused } = Route.useLoaderData();
 
   const [accountId, setAccountId] = useState(config.accountId ?? "");
   const [accessKeyId, setAccessKeyId] = useState("");
@@ -191,6 +193,7 @@ function AdminStoragePage() {
 
       <StorageLimitsCard limits={limits} />
       <FileSizeLimitsCard limits={fileSizes} />
+      <UnusedFilesCard initial={unused} />
 
       <Card>
         <CardHeader>

@@ -15,6 +15,13 @@ export interface ByteRange {
   end: number;
 }
 
+/** An object as a listing gives it. */
+export interface ListedObject {
+  key: string;
+  sizeBytes: number;
+  storedAt: Date;
+}
+
 export interface ObjectStorageDriver {
   putObject(hash: string, body: Buffer, contentType: string): Promise<void>;
   /** An object from a file on disk, streamed rather than read whole (an archive, issue #351). */
@@ -28,4 +35,6 @@ export interface ObjectStorageDriver {
   /** The object's size in bytes. */
   objectSize(hash: string): Promise<number>;
   deleteObject(hash: string): Promise<void>;
+  /** Everything there, whatever put it there (issue #794). */
+  listObjects(): AsyncIterable<ListedObject>;
 }

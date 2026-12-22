@@ -3,6 +3,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import type { Job, Queue } from "bullmq";
 import { ARCHIVES_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { ARCHIVE_TICK, ArchivesService, EXPORT_JOB, IMPORT_JOB } from "./archives.service.js";
+import { keepUploads } from "../storage/keep-uploads.js";
 
 /**
  * People's, teams' and organisations' archives (issue #351): made, imported,
@@ -15,7 +16,12 @@ export class ArchivesProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<{ archiveId?: string }>) {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job<{ archiveId?: string }>) {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job<{ archiveId?: string }>) {
     if (job.name === ARCHIVE_TICK) return this.archives.tick();
     if (!job.data.archiveId) return { skipped: true };
     if (job.name === EXPORT_JOB) return this.archives.runExport(job.data.archiveId);

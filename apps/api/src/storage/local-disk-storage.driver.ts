@@ -1,9 +1,9 @@
 import { NotFoundException } from "@nestjs/common";
 import { createReadStream } from "node:fs";
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
-import type { ByteRange, ObjectStorageDriver } from "./object-storage-driver.js";
+import type { ByteRange, ListedObject, ObjectStorageDriver } from "./object-storage-driver.js";
 
 /**
  * Dev/test fallback when R2 isn't configured (see StorageService) - a real
@@ -51,5 +51,13 @@ export class LocalDiskStorageDriver implements ObjectStorageDriver {
 
   async deleteObject(hash: string): Promise<void> {
     await rm(this.pathFor(hash), { force: true });
+  }
+
+  async *listObjects(): AsyncIterable<ListedObject> {
+    for (const key of await readdir(this.rootDir).catch(() => [])) {
+      // Gone since the folder was read: not there.
+      const file = await stat(this.pathFor(key)).catch(() => null);
+      if (file?.isFile()) yield { key, sizeBytes: file.size, storedAt: file.mtime };
+    }
   }
 }

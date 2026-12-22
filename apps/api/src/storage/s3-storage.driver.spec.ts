@@ -33,11 +33,11 @@ describe("a file sent to an S3-compatible provider (issue #780)", () => {
     await rm(folder, { recursive: true, force: true });
   });
 
+  const driver = () => new S3StorageDriver({ accountId: "a", accessKeyId: "k", secretAccessKey: "s", bucket: "b", endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
   const send = async (bytes: Buffer) => {
     const path = join(folder, "file");
     await writeFile(path, bytes);
-    const driver = new S3StorageDriver({ accountId: "a", accessKeyId: "k", secretAccessKey: "s", bucket: "b", endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
-    await driver.putFile("hash", path, bytes.length, "video/mp4");
+    await driver().putFile("hash", path, bytes.length, "video/mp4");
   };
 
   it("goes as its own bytes, not in chunks some providers refuse", async () => {
@@ -58,5 +58,23 @@ describe("a file sent to an S3-compatible provider (issue #780)", () => {
     answers = [403, 403, 403];
     await expect(send(bytes)).rejects.toThrow();
     expect(requests).toHaveLength(1);
+  });
+
+  it("lists a bucket page by page, each object with its size and when it was stored (issue #794)", async () => {
+    const page = (keys: string[], next?: string) =>
+      `<?xml version="1.0"?><ListBucketResult><IsTruncated>${!!next}</IsTruncated>${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ""}${keys.map((key) => `<Contents><Key>${key}</Key><Size>12</Size><LastModified>2026-12-01T10:00:00.000Z</LastModified></Contents>`).join("")}</ListBucketResult>`;
+    const asked: string[] = [];
+    server.removeAllListeners("request");
+    server.on("request", (request, response) => {
+      const token = new URL(request.url!, "http://bucket").searchParams.get("continuation-token");
+      asked.push(token ?? "first");
+      response.setHeader("Content-Type", "application/xml");
+      response.end(token ? page(["c"]) : page(["a", "b"], "more"));
+    });
+    const objects = [];
+    for await (const object of driver().listObjects()) objects.push(object);
+    expect(asked).toEqual(["first", "more"]);
+    expect(objects.map((object) => object.key)).toEqual(["a", "b", "c"]);
+    expect(objects[0]).toEqual({ key: "a", sizeBytes: 12, storedAt: new Date("2026-12-01T10:00:00.000Z") });
   });
 });

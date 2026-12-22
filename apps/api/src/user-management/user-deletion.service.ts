@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { BINNED_TOO, type Prisma } from "@oneverse/db";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { filesGoneWith } from "../storage/owned-files.js";
 import { StorageService } from "../storage/storage.service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -192,7 +193,7 @@ export class UserDeletionService {
     ];
   }
 
-  /** Removes the user row and personal activity. Returns the keys of their avatar and screen themes' files, for storage cleanup. */
+  /** Removes the user row and personal activity. Returns the keys of their avatar and of the files that went with them, for storage cleanup. */
   private async removeAccount(tx: Tx, userId: string): Promise<string[]> {
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { displayName: true, avatarStorageKey: true } });
 
@@ -211,13 +212,13 @@ export class UserDeletionService {
     await tx.versionContributor.updateMany({ where: { userId }, data: { userId: null } });
 
     await this.handOverTeamAdminRoles(tx, userId);
-    // Their own screen templates and parts go with them (issues #194, #281, cascading), and their files with those.
-    const themeFiles = await tx.screenThemeAsset.findMany({ where: { OR: [{ theme: { ownerUserId: userId } }, { part: { ownerUserId: userId } }] }, select: { storageKey: true } });
+    // Their own screen templates and archives go with them (cascading), and their files with those.
+    const files = await filesGoneWith(tx, { userId });
     // Sessions, accounts, passkeys, memberships, a pending ContentTransfer,
     // screens and screen themes and other per-user rows cascade;
     // Attachment.uploadedByUserId nulls.
     await tx.user.delete({ where: { id: userId } });
 
-    return [...(user.avatarStorageKey ? [user.avatarStorageKey] : []), ...themeFiles.map((file) => file.storageKey)];
+    return [...(user.avatarStorageKey ? [user.avatarStorageKey] : []), ...files];
   }
 }

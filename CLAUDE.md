@@ -345,7 +345,10 @@ bytes are one object). Delete them only
 through `StorageService.deleteUnreferenced()`. Every kind of stored file is in
 one list, `apps/api/src/storage/stored-files.ts` (issue #780): clean-up, the
 backups' `storedKeys()` and the storage limits all read it, and its test fails
-for a storage key in the schema that isn't there. An upload comes in through
+for a storage key in the schema that isn't there. What the database deletes with a person,
+a team or an organisation (`onDelete: Cascade`) gives its files' keys through `filesGoneWith()`
+(`storage/owned-files.ts`, issue #794): a new kind owned by one goes there too. What a request stores is kept
+from the clean-up until it's over; a new processor that stores files runs its job in `keepUploads()`. An upload comes in through
 `UploadInterceptor` (`apps/api/src/uploads/`), a temporary file on disk, and is
 stored with `StorageService.putUpload()`; only a kind with a small limit is
 read into memory (`readUpload`).

@@ -9,6 +9,7 @@ import { backfillRepeats } from "../song-versions/repeats-backfill.js";
 import { backfillMetadataMatches } from "../song-versions/metadata-match-backfill.js";
 import { MusicBrainzService } from "../musicbrainz/musicbrainz.service.js";
 import { BACKFILLS_QUEUE, JOB_WORKER_OPTIONS, LOOKUPS_QUEUE } from "../jobs/jobs.constants.js";
+import { keepUploads } from "../storage/keep-uploads.js";
 
 export type LookupJob =
   | { name: "artwork"; data: { songVersionId: string } }
@@ -35,7 +36,12 @@ export class LookupsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job): Promise<unknown> {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job): Promise<unknown> {
     switch (job.name as LookupJob["name"]) {
       case "artwork":
         return { outcome: await this.artwork.autoFind((job.data as { songVersionId: string }).songVersionId) };
@@ -66,7 +72,12 @@ export class BackfillsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
+  /** What it stores is kept from the clean-up until the job is over (issue #794). */
+  process(job: Job): Promise<unknown> {
+    return keepUploads(() => this.handle(job));
+  }
+
+  private async handle(job: Job): Promise<unknown> {
     switch (job.name) {
       case "metadata-match-backfill":
         return backfillMetadataMatches(this.prisma, this.musicBrainz);
