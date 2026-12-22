@@ -117,6 +117,25 @@ desk.send({ type: "command", id: `end-q-${stamp}`, op: { kind: "end" } });
 await desk.next((m) => m.type === "ack" && m.id === `end-q-${stamp}`);
 runs = await runsWhere(member, (all) => all.length === 0);
 check("the set's Live ending ends its quizzes", runs !== null && (await anonymous("GET", `/quiz-runs/code/${live.code}`)).status === 404, JSON.stringify(runs));
+
+// --- quick steps (issue #789): one run, on the last step sent
+let hurried = null;
+for (let round = 0; round < 6 && !hurried; round++) {
+  desk.send({ type: "command", id: `lead-${round}-${stamp}`, op: { kind: "lead" } });
+  await desk.next((m) => m.type === "ack" && m.id === `lead-${round}-${stamp}`);
+  // Pressed one after the other, without waiting for the answers.
+  const steps = [0, 1, 2, 1, 2];
+  steps.forEach((slide, at) => desk.send({ type: "command", id: `quick-${round}-${at}-${stamp}`, op: { kind: "present", presenting: { itemId: quizItem.id, slide, black: false }, basedOn: at } }));
+  const last = await desk.next((m) => (m.type === "ack" || m.type === "error") && m.id === `quick-${round}-4-${stamp}`);
+  if (last?.type !== "ack") hurried = { round, last };
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const all = await api(member, "GET", `/setlists/${set.id}/quiz-runs`);
+  if (all.length !== 1 || all[0].phase !== "results") hurried = { round, runs: all.map((one) => one.phase) };
+  desk.send({ type: "command", id: `end-${round}-${stamp}`, op: { kind: "end" } });
+  await desk.next((m) => m.type === "ack" && m.id === `end-${round}-${stamp}`);
+  if (!(await runsWhere(member, (left) => left.length === 0))) hurried ??= { round, left: true };
+}
+check("steps sent in a hurry: one run for the set, on the last one", hurried === null, JSON.stringify(hurried));
 desk.close?.();
 
 // --- deleted: gone from the set

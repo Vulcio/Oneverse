@@ -384,6 +384,24 @@ export class AccessPolicyService {
     return (await this.prisma.client.accessGrant.count({ where: { songVersionId: song.id, ...(await this.editGrantTo(viewer.id)) } })) > 0;
   }
 
+  /** canEditContent as a database filter, for lists (issue #789): the songs of people, teams and organisations - never the catalogue's - the user can edit. */
+  async contentEditableBy(userId: string): Promise<Prisma.SongVersionWhereInput> {
+    const [adminTeams, organizations, edits, editGrant] = await Promise.all([this.adminTeamIds(userId), this.organizationRoles(userId), this.editsAsTeam(userId), this.editGrantTo(userId)]);
+    const adminOf = [...organizations].filter(([, role]) => role === "ADMIN").map(([id]) => id);
+    // A songbook their team edits counts for its own organisation's songs only.
+    const editedAsTeam = edits ? await this.prisma.client.songbook.findMany({ where: edits, select: { id: true, ownerOrganizationId: true } }) : [];
+    const editedIn = [...new Set(editedAsTeam.map((book) => book.ownerOrganizationId))];
+    return {
+      OR: [
+        { ownerScope: "USER", ownerUserId: userId },
+        { ownerScope: "TEAM", ownerTeamId: { in: adminTeams } },
+        { ownerScope: "ORGANIZATION", ownerOrganizationId: { in: adminOf } },
+        ...editedIn.map((ownerOrganizationId) => ({ ownerScope: "ORGANIZATION" as const, ownerOrganizationId, songbookEntries: { some: { songbookId: { in: editedAsTeam.filter((book) => book.ownerOrganizationId === ownerOrganizationId).map((book) => book.id) } } } })),
+        { ownerScope: { not: "GLOBAL" }, accessGrants: { some: editGrant } },
+      ],
+    };
+  }
+
   /**
    * Who may change a song's chart, details and credits (canEditContent),
    * as people to tell (issue #754): its owner, the owning team's or

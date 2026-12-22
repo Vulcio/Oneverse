@@ -15,7 +15,7 @@ A reviewer - someone with a role that allows reviewing, such as the built-in **R
 
 You can't review your own submissions. Global admins can also **Publish now** their own songs without a review.
 
-The **Review** page also lists **Suggested changes** to catalogue songs (see [Suggesting a change](/library/#suggesting-a-change)). Each shows what it changes, from the song as it was when it was suggested; **Accept** saves it to the song in its author's name, **Decline** needs a note. If the song was changed since in the same place, it says where, and it can only be declined.
+The **Review** page also lists **Suggested changes** to catalogue songs (see [Suggesting a change](/library/#suggesting-a-change)). Each shows what it changes, from the song as it was when it was suggested; **Accept** saves it to the song in its author's name, **Decline** needs a note. If the song was changed since in the same place, it says where, and it can only be declined. The list shows 50 at a time, the oldest first: **Show more** brings the next ones. When two reviewers answer the same suggestion or submission at once, the first answer counts and the second reviewer is told.
 
 ![A suggested change, for the reviewer](../../assets/screenshots/en/suggestion-review.jpg)
 

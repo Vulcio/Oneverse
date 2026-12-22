@@ -449,7 +449,12 @@ export class SetlistsService {
     return songs.map(toSongRef);
   }
 
-  async addItem(user: AuthenticatedUser, setlistId: string, dto: AddSetlistItemDto) {
+  addItem(user: AuthenticatedUser, setlistId: string, dto: AddSetlistItemDto) {
+    return this.putItem(user, setlistId, dto);
+  }
+
+  /** Adds an item; a song answering the request `answers` (issue #621) takes its place, once. */
+  private async putItem(user: AuthenticatedUser, setlistId: string, dto: AddSetlistItemDto, answers?: string) {
     const set = await this.sets.findEditable(user, setlistId);
     if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
@@ -471,6 +476,7 @@ export class SetlistsService {
         position = after.position + 1;
         await tx.setlistItem.updateMany({ where: { setlistId, position: { gte: position } }, data: { position: { increment: 1 } } });
       }
+      if (answers) position = await this.takeRequest(tx, setlistId, answers);
       // A Bible passage (issue #301): its Bible and reference, as that Bible names the book.
       if (passage) {
         await tx.setlistItem.create({ data: { setlistId, kind: "PASSAGE", passage, position, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
@@ -515,20 +521,41 @@ export class SetlistsService {
 
   /**
    * A music leader's answer to a song asked for (issue #621): the song put in
-   * its place - added as any song is, right after it, then the request taken
-   * out - or declined, the request taken out. Who asked is told either way.
+   * its place, added as any song is, or declined, the request taken out. Who asked is told either way.
    */
   async answerRequest(user: AuthenticatedUser, setlistId: string, itemId: string, dto: AnswerSongRequestDto) {
     const set = await this.sets.findEditable(user, setlistId);
     const item = await this.prisma.client.setlistItem.findFirst({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { request: true, requestedByUserId: true, songRequestId: true } });
     if (!item) throw new NotFoundException("That song request isn't in this set any more.");
     const request = readItemRequest(item.request);
-    if (dto.songVersionId) await this.addItem(user, setlistId, { songVersionId: dto.songVersionId, afterItemId: itemId, ...(dto.teamAccess && { teamAccess: dto.teamAccess }) });
+    if (dto.songVersionId) await this.putItem(user, setlistId, { songVersionId: dto.songVersionId, ...(dto.teamAccess && { teamAccess: dto.teamAccess }) }, itemId);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for a song put in the request's place");
-    await this.removeItem(user, setlistId, itemId);
+    else {
+      await this.prisma.client.$transaction(async (tx) => {
+        await this.takeRequest(tx, setlistId, itemId);
+        await this.closeGaps(tx, setlistId);
+      });
+      await announceSetChanged(setlistId);
+    }
     if (item.songRequestId) await this.requestLibrary.answeredOnSet(user, item.songRequestId, dto.songVersionId, dto.note);
     if (request) await this.songRequests.answered(user, set, item.requestedByUserId, request, !!dto.songVersionId, dto.note);
     return this.findOne(user, setlistId);
+  }
+
+  /** Takes a request out of the set and gives its place, for the first to answer it (issue #789). */
+  private async takeRequest(tx: Prisma.TransactionClient, setlistId: string, itemId: string): Promise<number> {
+    try {
+      return (await tx.setlistItem.delete({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { position: true } })).position;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") throw new ConflictException("Someone else just answered this song request.");
+      throw error;
+    }
+  }
+
+  /** The set's items numbered from 0 again, after one was taken out. */
+  private async closeGaps(tx: Prisma.TransactionClient, setlistId: string): Promise<void> {
+    const remaining = await tx.setlistItem.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
+    await setOrder(tx, "SetlistItem", remaining.map(({ id }) => id));
   }
 
   async updateItem(user: AuthenticatedUser, setlistId: string, itemId: string, dto: UpdateSetlistItemDto) {
@@ -628,8 +655,7 @@ export class SetlistsService {
     await this.findItem(setlistId, itemId);
     await this.prisma.client.$transaction(async (tx) => {
       await tx.setlistItem.delete({ where: { id: itemId } });
-      const remaining = await tx.setlistItem.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
-      await setOrder(tx, "SetlistItem", remaining.map(({ id }) => id));
+      await this.closeGaps(tx, setlistId);
     });
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);

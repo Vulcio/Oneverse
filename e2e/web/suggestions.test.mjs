@@ -107,5 +107,23 @@ await step("the team's admin reviews it from the song's page, and goes back to t
   await context.close();
 });
 
+await step("Review shows 50 at a time; Show more brings the rest (issue #789)", async () => {
+  const { id } = await api(alice, "POST", `/song-versions/${song.id}/suggestions`, { key: "E" });
+  sql(`insert into "ChangeProposal" (id, "songVersionId", "proposerId", state, type, title, "proposedChange", "createdAt", "updatedAt") select 'cpsw' || lpad(n::text, 4, '0') || '${stamp}', "songVersionId", "proposerId", 'OPEN', type, title, "proposedChange", "createdAt" + n * interval '1 second', now() from "ChangeProposal", generate_series(1, 59) n where id = '${id}'`);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  page = await context.newPage();
+  await signIn(page, reviewer);
+  await page.goto(`${WEB}/review`);
+  const rows = page.getByTestId("suggestion-queue").getByRole("listitem");
+  await rows.nth(49).waitFor();
+  if ((await rows.count()) !== 50) throw new Error(`${await rows.count()} at first`);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await rows.nth(59).waitFor();
+  // The last page, when nothing else waits on this server: nothing more to show.
+  if ((await rows.count()) < 100) await page.getByRole("button", { name: "Show more" }).waitFor({ state: "detached" });
+  await context.close();
+  sql(`delete from "ChangeProposal" where id like 'cpsw%${stamp}'`);
+});
+
 await browser.close();
 finish();

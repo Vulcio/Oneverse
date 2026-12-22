@@ -237,7 +237,8 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     listSongSuggestions: (songVersionId: string) => request<Suggestion[]>(`/song-versions/${songVersionId}/suggestions`),
     /** The open suggestions on a song you review (issue #754). */
     listSongSuggestionsToReview: (songVersionId: string) => request<Suggestion[]>(`/song-versions/${songVersionId}/suggestions/to-review`),
-    listSuggestions: (state: "open" | "closed" = "open") => request<Suggestion[]>(`/suggestions?state=${state}`),
+    /** SUGGESTIONS_PAGE at a time; the next page is `after` the last one's ID (issue #789). */
+    listSuggestions: (state: "open" | "closed" = "open", after?: string) => request<Suggestion[]>(`/suggestions?state=${state}${after ? `&after=${encodeURIComponent(after)}` : ""}`),
     mySuggestions: () => request<Suggestion[]>("/suggestions/mine"),
     getSuggestion: (id: string) => request<SuggestionDetail>(`/suggestions/${id}`),
     acceptSuggestion: (id: string, notes?: string) =>

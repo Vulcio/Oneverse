@@ -131,4 +131,18 @@ check("a member of its songbooks' editing team fulfils it, without reviewing", r
 r = await call(boss, "GET", `/song-requests/${orgRequest.id}`);
 check("…its admins review", r.body.canReview === true, JSON.stringify(r.body));
 
+// --- one answer each (issue #789): two admins at the same moment
+const coLead = await user("Requests co-lead");
+sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmrlco${stamp}', '${team.id}', '${coLead.id}', 'ADMIN', now(), now())`);
+for (let round = 1; round <= 3; round++) {
+  const waiting = (await call(asker, "POST", "/song-requests", { teamId: team.id, title: `At once ${round} ${stamp}`, artist: "Both" })).body.request;
+  await call(helper, "POST", `/song-requests/${waiting.id}/fulfil`, { songVersionId: wayMaker.id });
+  const answers = await Promise.all([
+    call(lead, "POST", `/song-requests/${waiting.id}/review`, { accept: true }),
+    call(coLead, "POST", `/song-requests/${waiting.id}/decline`, { reason: "NOT_SUITABLE" }),
+  ]);
+  const after = (await call(asker, "GET", `/song-requests/${waiting.id}`)).body;
+  check(`confirmed and declined at once (${round}): only the first goes through`, answers.map((one) => one.status).sort().join() === "200,409" && after.status === answers.find((one) => one.status === 200).body.status, JSON.stringify({ statuses: answers.map((one) => one.status), after: after.status }));
+}
+
 finish();

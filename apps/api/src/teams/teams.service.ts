@@ -19,6 +19,8 @@ import type { UpdateTeamDto } from "./dto/update-team.dto.js";
 /** The organisation a team is part of (issue #241). */
 const withOrganization = { organization: { select: { id: true, name: true, color: true, bible: true } } } as const;
 
+const LINK_USED_UP = "This invite link has reached its usage limit";
+
 @Injectable()
 export class TeamsService {
   constructor(
@@ -372,21 +374,23 @@ export class TeamsService {
       throw new ForbiddenException("This invite link has expired");
     }
     if (link.maxUses !== null && link.usedCount >= link.maxUses) {
-      throw new ForbiddenException("This invite link has reached its usage limit");
+      throw new ForbiddenException(LINK_USED_UP);
     }
 
     try {
       await this.prisma.client.$transaction(async (tx) => {
+        // Counted first, only while uses are left: people joining at once are let in one after the other (issue #789).
+        const { count } = await tx.teamInviteLink.updateMany({ where: { id: link.id, ...(link.maxUses !== null && { usedCount: { lt: link.maxUses } }) }, data: { usedCount: { increment: 1 } } });
+        if (count === 0) throw new ForbiddenException(LINK_USED_UP);
         await tx.teamMembership.create({ data: { teamId: link.teamId, userId, role: link.role } });
-        await tx.teamInviteLink.update({ where: { id: link.id }, data: { usedCount: { increment: 1 } } });
         // A team's members are its organisation's too (issue #241).
         await joinTeamOrganization(tx, link.teamId, [userId]);
         // Joining a team asks again what they play or do, if they haven't said (issue #109).
         await tx.user.updateMany({ where: { id: userId, instruments: { isEmpty: true }, techRoles: { isEmpty: true } }, data: { profilePromptSkippedAt: null } });
       });
     } catch (error) {
-      // The same person joining by two requests at once: the other one did.
-      const raced = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" ? await member() : null;
+      // The same person joining by two requests at once: the other one did (and may have had the link's last use).
+      const raced = error instanceof ForbiddenException || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") ? await member() : null;
       if (raced) return raced;
       throw error;
     }

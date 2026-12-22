@@ -7343,6 +7343,7 @@ const en = {
     toReviewTitle: "Suggestions to review",
     toReviewDescription: "Changes people who read this song suggest. Open one to accept or decline it.",
     queueEmpty: "No suggested changes waiting.",
+    showMore: "Show more",
     queueEmptyClosed: "No reviewed suggestions yet.",
     by: "Suggested by {{name}}",
     theirMessage: "Their message",

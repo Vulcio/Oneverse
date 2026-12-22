@@ -138,11 +138,11 @@ export class QuizRunsService {
   }
 
   /** A new run with a code no open run has. */
-  private async create(data: { quizId: string; hostUserId: string | null; deckId: string | null; setlistId: string | null }): Promise<string> {
+  private async create(data: { quizId: string; hostUserId: string | null; deckId: string | null; setlistId: string | null }, db: Prisma.TransactionClient = this.prisma.client): Promise<string> {
     for (let attempt = 0; attempt < 20; attempt++) {
       const code = Array.from({ length: QUIZ_RUN_CODE_LENGTH }, () => QUIZ_RUN_CODE_ALPHABET[randomInt(QUIZ_RUN_CODE_ALPHABET.length)]).join("");
-      if (await this.prisma.client.quizRun.findFirst({ where: { code, open: true }, select: { id: true } })) continue;
-      return (await this.prisma.client.quizRun.create({ data: { ...data, code }, select: { id: true } })).id;
+      if (await db.quizRun.findFirst({ where: { code, open: true }, select: { id: true } })) continue;
+      return (await db.quizRun.create({ data: { ...data, code }, select: { id: true } })).id;
     }
     throw new ConflictException("No code is free: try again");
   }
@@ -151,12 +151,12 @@ export class QuizRunsService {
   async move(user: AuthenticatedUser, runId: string, data: MoveQuizRunRequest): Promise<QuizRunView> {
     const run = await this.hosted(user, runId);
     if (!run.open) throw new ConflictException({ code: "QUIZ_RUN_ENDED", message: "This run is over" });
-    await this.moveRun(run, data);
+    if (await this.moveRun(run, data)) await this.announce(runId, run.setlistId);
     return this.view(await this.run(runId), { host: true });
   }
 
-  /** A run moved, whoever moves it: its presenter, or Live following what's presented (issue #709). */
-  private async moveRun(run: RunRow, data: MoveQuizRunRequest): Promise<void> {
+  /** A run moved, whoever moves it: its presenter, or Live following what's presented (issue #709). Whether it changed, for the caller to announce once it's saved. */
+  private async moveRun(run: RunRow, data: MoveQuizRunRequest, db: Prisma.TransactionClient = this.prisma.client): Promise<boolean> {
     const runId = run.id;
     const now = new Date();
     let change: Prisma.QuizRunUpdateInput;
@@ -165,7 +165,7 @@ export class QuizRunsService {
       if (!question) throw new BadRequestException(["questionId must be one of the quiz's questions"]);
       if (data.phase === "asking") {
         // Already asked: as it is, paused or given more time (issue #714). Asked again later: its time starts again; answers given stay.
-        if (run.phase === "asking" && run.questionId === question.id) return;
+        if (run.phase === "asking" && run.questionId === question.id) return false;
         change = { phase: "asking", questionId: question.id, openedAt: now, closesAt: question.seconds ? new Date(now.getTime() + question.seconds * 1000) : null, pausedAt: null, leftMs: null, pausedMs: 0 };
       } else {
         // Its results, or the leaderboard after them (issue #711): answering stops.
@@ -177,8 +177,8 @@ export class QuizRunsService {
       change = { phase: "podium", questionId: null, openedAt: null, closesAt: null, pausedAt: null, leftMs: null };
     } else if (data.phase === "ended") change = { phase: "ended", open: false, endedAt: now };
     else change = { phase: "lobby", questionId: null, openedAt: null, closesAt: null, pausedAt: null, leftMs: null };
-    await this.prisma.client.quizRun.update({ where: { id: runId }, data: change });
-    await this.announce(runId, run.setlistId);
+    await db.quizRun.update({ where: { id: runId }, data: change });
+    return true;
   }
 
   /**
@@ -234,30 +234,45 @@ export class QuizRunsService {
    * starts its quiz's run for the set (once: one open run per quiz and set),
    * and each step moves it - people joining, a question asked, its results.
    * Whoever may present the set runs its quizzes; the run's host is who
-   * first showed it (none for a screen's remote).
+   * first showed it (none for a screen's remote). Steps come in quick
+   * succession, to any of the API's instances: they're followed one at a
+   * time for a set, each going to what's `shown` when its turn comes, so the
+   * run ends up on the last one (issue #789).
    */
-  async followLive(setId: string, presenting: SyncPresenting | null | undefined, userId: string | null): Promise<void> {
-    if (!presenting || presenting.black) return;
-    const item = await this.prisma.client.setlistItem.findFirst({ where: { id: presenting.itemId, setlistId: setId }, select: { id: true, deck: { select: { id: true, document: true } }, quiz: { select: { id: true } } } });
+  async followLive(setId: string, shown: () => Promise<SyncPresenting | null | undefined>, userId: string | null): Promise<void> {
+    const changed = await this.prisma.client.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`quiz-live:${setId}`}))`;
+        return this.followStep(tx, setId, await shown(), userId);
+      },
+      { maxWait: 20_000, timeout: 20_000 },
+    );
+    if (changed) await this.announce(changed, setId);
+  }
+
+  /** The set's quiz put where what's presented says: the run that changed, if one did. */
+  private async followStep(tx: Prisma.TransactionClient, setId: string, presenting: SyncPresenting | null | undefined, userId: string | null): Promise<string | null> {
+    if (!presenting || presenting.black) return null;
+    const item = await tx.setlistItem.findFirst({ where: { id: presenting.itemId, setlistId: setId }, select: { id: true, deck: { select: { id: true, document: true } }, quiz: { select: { id: true } } } });
     const document = item?.deck ? readDeckDocument(item.deck.document) : item?.quiz ? setItemQuizDocument(item.quiz.id, item.id) : null;
-    if (!item || !document) return;
+    if (!item || !document) return null;
     const quizIds = deckQuizIds(document);
-    if (quizIds.length === 0) return;
-    const rows = await this.prisma.client.quiz.findMany({ where: { id: { in: quizIds } }, select: { id: true, name: true, document: true } });
+    if (quizIds.length === 0) return null;
+    const rows = await tx.quiz.findMany({ where: { id: { in: quizIds } }, select: { id: true, name: true, document: true } });
     const quizzes: DeckQuizzes = Object.fromEntries(rows.map((row) => [row.id, { name: row.name, document: readQuizDocument(row.document), files: [] }]));
     const shown = deckSlides({ slides: document.slides, quizzes })[presenting.slide]?.deck;
     const quizId = shown && document.slides.find((slide) => slide.id === shown.slideId)?.quiz?.quizId;
     const quiz = quizId ? quizzes[quizId] : null;
-    if (!quizId || !quiz) return;
+    if (!quizId || !quiz) return null;
     const target = quizRunTarget(quiz.document, shown.step ?? 0);
-    if (!target) return;
-    const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "desc" } });
-    const run = await this.run(open?.id ?? (await this.create({ quizId, hostUserId: userId, deckId: item.deck?.id ?? null, setlistId: setId })));
-    // A new run is announced at once, even when it starts where it should be (the join step).
-    if (!open) await this.announce(run.id, setId);
+    if (!target) return null;
+    const open = await tx.quizRun.findFirst({ where: { quizId, setlistId: setId, open: true }, select: { id: true }, orderBy: { createdAt: "desc" } });
+    const run = await this.run(open?.id ?? (await this.create({ quizId, hostUserId: userId, deckId: item.deck?.id ?? null, setlistId: setId }, tx)), tx);
     // Already there (the same slide sent again, a screen reconnecting): its time keeps running.
-    if (run.phase === target.phase && (target.phase === "lobby" || target.phase === "podium" || run.questionId === target.questionId)) return;
-    await this.moveRun(run, target);
+    const there = run.phase === target.phase && (target.phase === "lobby" || target.phase === "podium" || run.questionId === target.questionId);
+    const moved = !there && (await this.moveRun(run, target, tx));
+    // A new run is announced at once, even when it starts where it should be (the join step).
+    return moved || !open ? run.id : null;
   }
 
   /** A set's quizzes played from Live and still open (issue #709), as its screens and console see them. */
@@ -600,8 +615,8 @@ export class QuizRunsService {
     };
   }
 
-  private async run(runId: string): Promise<RunRow> {
-    const run = await this.prisma.client.quizRun.findUnique({ where: { id: runId }, select: RUN_SELECT });
+  private async run(runId: string, db: Prisma.TransactionClient = this.prisma.client): Promise<RunRow> {
+    const run = await db.quizRun.findUnique({ where: { id: runId }, select: RUN_SELECT });
     if (!run) throw new NotFoundException("Run not found");
     return run;
   }

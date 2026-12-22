@@ -153,4 +153,83 @@ const stranger = await user("Sugg stranger");
 r = await call(stranger, "POST", `/song-versions/${bandSong.id}/suggestions`, { key: "E" });
 check("someone who can't read it can't suggest", r.status === 403 || r.status === 404, String(r.status));
 
+// --- one answer each (issue #789): two people answering at the same moment
+const secondAdmin = await user("Sugg second admin");
+sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmsg3${stamp}', '${band.id}', '${secondAdmin.id}', 'ADMIN', now(), now())`);
+for (const key of ["F", "A", "B"]) {
+  const asked = await api(reader, "POST", `/song-versions/${bandSong.id}/suggestions`, { key });
+  const answers = await Promise.all([
+    call(owner, "POST", `/suggestions/${asked.id}/accept`, {}),
+    call(secondAdmin, "POST", `/suggestions/${asked.id}/decline`, { notes: "No" }),
+    call(reader, "POST", `/suggestions/${asked.id}/withdraw`),
+  ]);
+  const statuses = answers.map((one) => one.status).sort().join();
+  const after = await api(reader, "GET", `/suggestions/${asked.id}`);
+  const won = answers.find((one) => one.status === 200)?.body.state;
+  const now = (await api(owner, "GET", `/song-versions/${bandSong.id}`)).documentJson.defaults.key;
+  check(`accepted, declined and withdrawn at once (${key}): only the first goes through`, statuses === "200,409,409" && after.state === won && (won === "ACCEPTED") === (now === key), JSON.stringify({ statuses, won, state: after.state, now }));
+}
+
+// --- one's own to review, whatever waits elsewhere on the server (issue #789)
+const other = await user("Sugg other owner");
+const otherSong = await api(other, "POST", "/song-versions", { title: `Other song ${stamp}`, language: "en", artists: ["Other"], key: "C", content: chart("Elsewhere") });
+const mine = await api(reader, "POST", `/song-versions/${bandSong.id}/suggestions`, { copyright: "The band" });
+const copies = (songId, prefix, count, age) =>
+  sql(`insert into "ChangeProposal" (id, "songVersionId", "proposerId", state, type, title, "proposedChange", "createdAt", "updatedAt") select '${prefix}' || lpad(n::text, 4, '0') || '${stamp}', '${songId}', "proposerId", 'OPEN', type, title, "proposedChange", now() - interval '${age}' + n * interval '1 second', now() from "ChangeProposal", generate_series(1, ${count}) n where id = '${mine.id}'`);
+copies(otherSong.id, "cpold", 510, "300 days");
+try {
+  const ownerList = await api(owner, "GET", "/suggestions");
+  check("500 older ones on other people's songs don't hide one's own", ownerList.length === 1 && ownerList[0].id === mine.id, JSON.stringify(ownerList.length));
+  // Page by page, oldest first.
+  const seen = [];
+  let after = "";
+  for (let page = 0; page < 20; page++) {
+    const found = await api(other, "GET", `/suggestions?state=open${after}`);
+    seen.push(...found.map((one) => one.id));
+    if (found.length < 50) break;
+    after = `&after=${found.at(-1).id}`;
+    // Answered meanwhile: the next page goes on from there, none skipped.
+    if (page === 0) await api(other, "POST", `/suggestions/${found.at(-1).id}/decline`, { notes: "No" });
+  }
+  check("someone with many reads them all, 50 at a time, each once and in order", seen.length === 510 && new Set(seen).size === 510 && seen.join() === [...seen].sort().join(), String(seen.length));
+  r = await call(other, "GET", "/suggestions?after=nothing");
+  check("a page after a suggestion there isn't is refused", r.status === 400, JSON.stringify(r.body));
+  r = await call(other, "GET", `/suggestions?after=${mine.id}`);
+  check("…as is one after a suggestion one can't see", r.status === 400, JSON.stringify(r.body).slice(0, 200));
+} finally {
+  sql(`delete from "ChangeProposal" where "songVersionId"='${otherSong.id}'`);
+}
+// Those a song is shared with to edit review its suggestions; to view, they don't.
+const friend = await user("Sugg friend");
+sql(`insert into "AccessGrant" (id, "songVersionId", "grantedToUserId", "canEdit", "grantedByUserId") values ('agsg${stamp}', '${bandSong.id}', '${friend.id}', false, '${owner.id}')`);
+check("shared with to view: none to review", (await api(friend, "GET", "/suggestions")).length === 0);
+sql(`update "AccessGrant" set "canEdit"=true where id='agsg${stamp}'`);
+check("shared with to edit: theirs to review", (await api(friend, "GET", "/suggestions")).some((one) => one.id === mine.id));
+
+// An organisation's song: its admins', and those of the team editing a songbook it's in (issue #620).
+await call(admin, "PUT", "/admin/organizations/settings", { mode: "MULTI", anyoneCreates: true, reviewRequests: false });
+try {
+  const church = await api(admin, "POST", "/organizations", { name: `Sugg church ${stamp}` });
+  const group = await api(admin, "POST", `/organizations/${church.id}/groups`, { name: `Sugg group ${stamp}`, usesSongverse: true });
+  const [editor, singer] = [await user("Sugg group admin"), await user("Sugg group singer")];
+  for (const [who, role, n] of [[editor, "ADMIN", 4], [singer, "MEMBER", 5]]) {
+    sql(`insert into "OrganizationMembership" (id, "organizationId", "userId", role, "joinedAt", "updatedAt") values ('omsg${n}${stamp}', '${church.id}', '${who.id}', 'MEMBER', now(), now())`);
+    sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmsg${n}${stamp}', '${group.id}', '${who.id}', '${role}', now(), now())`);
+  }
+  const [edited, kept] = [await api(admin, "POST", "/songbooks", { name: `Sugg edited ${stamp}`, kind: "SIMPLE", organizationId: church.id }), await api(admin, "POST", "/songbooks", { name: `Sugg kept ${stamp}`, kind: "SIMPLE", organizationId: church.id })];
+  await call(admin, "PUT", `/songbooks/${edited.id}/editor-teams`, { teamIds: [group.id] });
+  const suggested = [];
+  for (const book of [edited, kept]) {
+    const one = await api(admin, "POST", "/song-versions", { title: `Church song ${stamp}`, language: "en", artists: ["Church"], key: "C", organizationId: church.id });
+    await api(admin, "POST", `/songbooks/${book.id}/entries`, { songVersionId: one.id });
+    suggested.push((await api(singer, "POST", `/song-versions/${one.id}/suggestions`, { key: "D" })).id);
+  }
+  const listed = async (who) => (await api(who, "GET", "/suggestions?state=open")).map((one) => one.id).filter((id) => suggested.includes(id)).join();
+  check("an organisation's songs: its admins review them all", (await listed(admin)) === suggested.join(), await listed(admin));
+  check("…a team editing one of its songbooks, those in it", (await listed(editor)) === suggested[0], await listed(editor));
+  check("…its other members, none", (await listed(singer)) === "", await listed(singer));
+} finally {
+  await call(admin, "DELETE", "/admin/organizations/settings");
+}
+
 finish();

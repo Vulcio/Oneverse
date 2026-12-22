@@ -1,10 +1,14 @@
+import { type Suggestion, SUGGESTIONS_PAGE } from "@oneverse/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { stateVariant } from "#/components/song-editor/publish-card";
 import { suggestionVariant } from "#/components/song-editor/my-suggestions-card";
 import { Badge } from "@oneverse/ui/components/badge";
+import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { Tabs, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
+import { toast } from "@oneverse/ui/components/toast";
 import { apiClient } from "#/lib/api-client";
 
 type ReviewTab = "open" | "closed";
@@ -82,41 +86,73 @@ function ReviewQueue() {
       {/* Suggested changes to catalogue songs (issue #74). */}
       <div className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("suggestions.queueTitle")}</h2>
-        <Card>
-          <CardContent>
-            {suggestions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{tab === "open" ? t("suggestions.queueEmpty") : t("suggestions.queueEmptyClosed")}</p>
-            ) : (
-              <ul className="flex flex-col divide-y" data-testid="suggestion-queue">
-                {suggestions.map((suggestion) => (
-                  <li key={suggestion.id}>
-                    <Link
-                      to="/review/suggestions/$suggestionId"
-                      params={{ suggestionId: suggestion.id }}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 hover:text-primary"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {suggestion.song.title}
-                          {suggestion.song.versionName ? ` (${suggestion.song.versionName})` : ""}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {[
-                            t("history.changed", { what: suggestion.changes.map((change) => t(`history.changes.${change}`)).join(t("history.and")) }),
-                            t("suggestions.by", { name: suggestion.proposer.displayName }),
-                            new Date(suggestion.createdAt).toLocaleDateString(i18n.language),
-                          ].join(" · ")}
-                        </p>
-                      </div>
-                      <Badge variant={suggestionVariant(suggestion.state)}>{t(`suggestions.state${suggestion.state}`)}</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <SuggestionQueue key={tab} tab={tab} first={suggestions} />
       </div>
     </div>
+  );
+}
+
+/** The suggestions to review, a page at a time (issue #789). */
+function SuggestionQueue({ tab, first }: { tab: ReviewTab; first: Suggestion[] }) {
+  const { t, i18n } = useTranslation();
+  const [more, setMore] = useState<{ from: Suggestion[]; pages: Suggestion[][] }>({ from: first, pages: [] });
+  const [loading, setLoading] = useState(false);
+  // The list loaded again (one was answered): from its first page.
+  const pages = more.from === first ? more.pages : [];
+  const items = [first, ...pages].flat();
+  const hasMore = (pages.at(-1) ?? first).length === SUGGESTIONS_PAGE;
+
+  async function loadMore() {
+    setLoading(true);
+    try {
+      const page = await apiClient.listSuggestions(tab, items.at(-1)?.id);
+      setMore({ from: first, pages: [...pages, page] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{tab === "open" ? t("suggestions.queueEmpty") : t("suggestions.queueEmptyClosed")}</p>
+        ) : (
+          <ul className="flex flex-col divide-y" data-testid="suggestion-queue">
+            {items.map((suggestion) => (
+              <li key={suggestion.id}>
+                <Link
+                  to="/review/suggestions/$suggestionId"
+                  params={{ suggestionId: suggestion.id }}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 hover:text-primary"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {suggestion.song.title}
+                      {suggestion.song.versionName ? ` (${suggestion.song.versionName})` : ""}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {[
+                        t("history.changed", { what: suggestion.changes.map((change) => t(`history.changes.${change}`)).join(t("history.and")) }),
+                        t("suggestions.by", { name: suggestion.proposer.displayName }),
+                        new Date(suggestion.createdAt).toLocaleDateString(i18n.language),
+                      ].join(" · ")}
+                    </p>
+                  </div>
+                  <Badge variant={suggestionVariant(suggestion.state)}>{t(`suggestions.state${suggestion.state}`)}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {hasMore ? (
+          <Button variant="outline" size="sm" className="mt-3 self-center" disabled={loading} onClick={() => void loadMore()} data-testid="suggestions-more">
+            {t("suggestions.showMore")}
+          </Button>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

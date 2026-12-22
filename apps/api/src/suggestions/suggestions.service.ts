@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { mergeSnapshots, snapshotChanges, type SongSnapshot } from "@oneverse/core";
+import { mergeSnapshots, snapshotChanges, type SongSnapshot, SUGGESTIONS_PAGE } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -33,6 +33,10 @@ const SELECT = {
 type Row = Prisma.ChangeProposalGetPayload<{ select: typeof SELECT }>;
 
 const OPEN = ["OPEN", "UNDER_REVIEW"] as const;
+const NOT_OPEN = "This suggestion is no longer open";
+
+/** What answering a suggestion writes. */
+const review = (user: AuthenticatedUser, state: "ACCEPTED" | "REJECTED", notes?: string) => ({ state, reviewerId: user.id, reviewedAt: new Date(), reviewNotes: notes?.trim() || null });
 
 function readChange(json: Prisma.JsonValue): SuggestedChange {
   const change = json as unknown as SuggestedChange | null;
@@ -111,20 +115,30 @@ export class SuggestionsService {
   /**
    * The ones `user` reviews, open ones oldest first, or closed ones newest
    * first: a reviewer's, the catalogue's; anyone's, those on songs they can
-   * edit (issue #754), the song's whole list when `songVersionId` is given.
+   * edit (issue #754), on one song when `songVersionId` is given. A page at
+   * a time (SUGGESTIONS_PAGE), the next one asked for `after` the last
+   * suggestion of the page before.
    */
-  async list(user: AuthenticatedUser, state: "open" | "closed", songVersionId?: string) {
+  async list(user: AuthenticatedUser, state: "open" | "closed", { songVersionId, after }: { songVersionId?: string; after?: string } = {}) {
+    const where = await this.reviewedBy(user);
+    const last = after ? await this.prisma.client.changeProposal.findFirst({ where: { AND: [where, { id: after }] }, select: { id: true, createdAt: true } }) : null;
+    if (after && !last) throw new BadRequestException(["after must be a suggestion of this list"]);
+    const next = state === "open" ? "gt" : "lt";
     const rows = await this.prisma.client.changeProposal.findMany({
       where: {
-        state: state === "open" ? { in: [...OPEN] } : { notIn: [...OPEN] },
-        ...(songVersionId ? { songVersionId } : isReviewer(user) ? {} : { songVersion: { ownerScope: { not: "GLOBAL" } } }),
+        AND: [
+          where,
+          { state: state === "open" ? { in: [...OPEN] } : { notIn: [...OPEN] } },
+          ...(songVersionId ? [{ songVersionId }] : []),
+          // By date rather than by row: the last one may have been answered since.
+          ...(last ? [{ OR: [{ createdAt: { [next]: last.createdAt } }, { createdAt: last.createdAt, id: { [next]: last.id } }] }] : []),
+        ],
       },
-      orderBy: { createdAt: state === "open" ? "asc" : "desc" },
-      take: state === "open" ? 500 : 200,
+      orderBy: state === "open" ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+      take: SUGGESTIONS_PAGE,
       select: SELECT,
     });
-    const reviewable = await Promise.all(rows.map((row) => this.canReview(user, row.songVersion)));
-    return rows.filter((_, index) => reviewable[index]).slice(0, state === "open" ? undefined : 100).map(summary);
+    return rows.map(summary);
   }
 
   /** The user's own, newest first; on one song when `songVersionId` is given. */
@@ -164,36 +178,40 @@ export class SuggestionsService {
     if (conflicts.length > 0) {
       throw new ConflictException({ message: "The song was changed in the same place since this was suggested", conflicts });
     }
-    await this.songs.saveSnapshot(user, row.songVersion.id, merged, row.proposer.id, current);
-    return this.close(user, id, "ACCEPTED", notes);
+    // Answered and saved together (issue #789): of two answers at once, the second changes nothing.
+    await this.songs.saveSnapshot(user, row.songVersion.id, merged, row.proposer.id, current, (tx) => this.answer(tx, id, review(user, "ACCEPTED", notes)));
+    return this.answered(user, id);
   }
 
   async decline(user: AuthenticatedUser, id: string, notes?: string) {
     if (!notes?.trim()) throw new BadRequestException("Say why it's declined");
     await this.reviewable(user, id);
-    return this.close(user, id, "REJECTED", notes);
+    await this.answer(this.prisma.client, id, review(user, "REJECTED", notes));
+    return this.answered(user, id);
   }
 
   async withdraw(user: AuthenticatedUser, id: string) {
     const row = await this.find(user, id);
     if (row.proposer.id !== user.id) throw new ForbiddenException("Only who suggested it can withdraw it");
-    if (!(OPEN as readonly string[]).includes(row.state)) throw new ConflictException("This suggestion is no longer open");
-    const updated = await this.prisma.client.changeProposal.update({ where: { id }, data: { state: "WITHDRAWN" }, select: SELECT });
-    return summary(updated);
+    if (!(OPEN as readonly string[]).includes(row.state)) throw new ConflictException(NOT_OPEN);
+    await this.answer(this.prisma.client, id, { state: "WITHDRAWN" });
+    return summary(await this.prisma.client.changeProposal.findUniqueOrThrow({ where: { id }, select: SELECT }));
   }
 
-  private async close(user: AuthenticatedUser, id: string, state: "ACCEPTED" | "REJECTED", notes?: string) {
-    const updated = await this.prisma.client.changeProposal.update({
-      where: { id },
-      data: { state, reviewerId: user.id, reviewedAt: new Date(), reviewNotes: notes?.trim() || null },
-      select: SELECT,
-    });
-    // Who suggested it told (issue #149).
+  /** Closes a suggestion that's still open: the first answer counts (issue #789). */
+  private async answer(db: Prisma.TransactionClient, id: string, data: Prisma.ChangeProposalUncheckedUpdateManyInput): Promise<void> {
+    const { count } = await db.changeProposal.updateMany({ where: { id, state: { in: [...OPEN] } }, data });
+    if (count === 0) throw new ConflictException(NOT_OPEN);
+  }
+
+  /** Who suggested it told how it was answered (issue #149). */
+  private async answered(user: AuthenticatedUser, id: string) {
+    const updated = await this.prisma.client.changeProposal.findUniqueOrThrow({ where: { id }, select: SELECT });
     await this.notifications.notify(
       [
         {
           userId: updated.proposer.id,
-          kind: state === "ACCEPTED" ? "SUGGESTION_ACCEPTED" : "SUGGESTION_DECLINED",
+          kind: updated.state === "ACCEPTED" ? "SUGGESTION_ACCEPTED" : "SUGGESTION_DECLINED",
           data: { by: updated.reviewer?.displayName ?? "", song: updated.songVersion.title, ...(updated.reviewNotes ? { note: updated.reviewNotes } : {}) },
           url: `/library/${updated.songVersion.id}`,
         },
@@ -220,12 +238,18 @@ export class SuggestionsService {
     return song.ownerScope === "GLOBAL" ? isReviewer(user) : this.access.canEditContent(user, song);
   }
 
+  /** canReview as a database filter, for lists (issue #789). */
+  private async reviewedBy(user: AuthenticatedUser): Promise<Prisma.ChangeProposalWhereInput> {
+    const editable = await this.access.contentEditableBy(user.id);
+    return { songVersion: isReviewer(user) ? { OR: [{ ownerScope: "GLOBAL" }, editable] } : editable };
+  }
+
   /** An open suggestion `user` may review: not their own, unless they're a global admin. */
   private async reviewable(user: AuthenticatedUser, id: string) {
     const row = await this.find(user, id);
     if (!(await this.canReview(user, row.songVersion))) throw new ForbiddenException(row.songVersion.ownerScope === "GLOBAL" ? "Reviewer role required" : "Only who can edit the song reviews its suggestions");
     if (row.proposer.id === user.id && !user.isGlobalAdmin) throw new ForbiddenException("Someone else has to review your own suggestion");
-    if (!(OPEN as readonly string[]).includes(row.state)) throw new ConflictException("This suggestion is no longer open");
+    if (!(OPEN as readonly string[]).includes(row.state)) throw new ConflictException(NOT_OPEN);
     return row;
   }
 }
