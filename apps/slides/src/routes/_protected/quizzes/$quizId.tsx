@@ -1,4 +1,4 @@
-import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizIsScored, quizQuestionIsScored, quizStep, quizStepOf, quizSteps, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
+import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, mergeQuizDocuments, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizIsScored, quizQuestionIsScored, quizStep, quizStepOf, quizSteps, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, Film, GalleryHorizontal, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
@@ -15,14 +15,22 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { toast } from "@oneverse/ui/components/toast";
 import { cn } from "@oneverse/ui/lib/utils";
 import { browseRailItems, Rail } from "#/components/rail";
+import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
 import { apiClient } from "#/lib/api-client";
+import { useDocumentSaver, type DocumentSaving } from "#/lib/use-document-saver";
 
 /** A quiz's questions (issue #649), edited and saved as they change, beside a preview of its Quiz slide. */
 export const Route = createFileRoute("/_protected/quizzes/$quizId")({
   component: QuizEditor,
 });
 
-const SAVE_AFTER_MS = 600;
+/** How a quiz's document is saved. */
+const QUIZ_SAVING: DocumentSaving<QuizDocument, QuizDetail> = {
+  send: (id, document) => apiClient.updateQuiz(id, { document }),
+  read: (id) => apiClient.getQuiz(id),
+  merge: mergeQuizDocuments,
+  changedCode: "QUIZ_CHANGED",
+};
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const PREVIEW_SIZE = { width: 1920, height: 1080 };
 
@@ -34,60 +42,31 @@ function QuizEditor() {
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [doc, setDoc] = useState<QuizDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [focused, setFocused] = useState(0);
   const [phase, setPhase] = useState<PreviewPhase>("asking");
   const [deleting, setDeleting] = useState(false);
   const latest = useRef<QuizDocument | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef(false);
-  const changedSince = useRef(false);
   const words = useMemo(() => ({ true: t("slidesApp.quizzes.trueWord"), false: t("slidesApp.quizzes.falseWord") }), [t]);
 
-  const opened = useCallback((next: QuizDetail) => {
-    setQuiz(next);
-    setDoc(next.document);
-    latest.current = next.document;
-    changedSince.current = false;
-    setDirty(false);
+  const show = useCallback((document: QuizDocument, next: QuizDetail) => {
+    setQuiz({ ...next, document });
+    setDoc(document);
+    latest.current = document;
   }, []);
+  const saves = useDocumentSaver(quizId, QUIZ_SAVING, show);
+  const { saver } = saves;
+  const opened = useCallback(
+    (next: QuizDetail) => {
+      saver.current?.open(next.document);
+      show(next.document, next);
+    },
+    [saver, show],
+  );
   useEffect(() => {
     apiClient
       .getQuiz(quizId)
       .then(opened)
       .catch((err: unknown) => setError(err instanceof ApiError && err.status === 404 ? t("slidesApp.notFound") : message(err)));
-  }, [quizId, opened, t]);
-
-  const save = useCallback(async () => {
-    if (inFlight.current || !latest.current) return;
-    inFlight.current = true;
-    changedSince.current = false;
-    setSaving(true);
-    try {
-      const saved = await apiClient.updateQuiz(quizId, { document: latest.current });
-      if (changedSince.current) {
-        // Changed while it was saving: the next save goes from the revision just saved.
-        latest.current = { ...latest.current, revision: saved.document.revision };
-        setQuiz({ ...saved, document: latest.current });
-      } else {
-        latest.current = saved.document;
-        setQuiz(saved);
-        setDoc(saved.document);
-        setDirty(false);
-      }
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "QUIZ_CHANGED") {
-        toast(t("slidesApp.quizzes.changed"));
-        opened(await apiClient.getQuiz(quizId));
-      } else {
-        toast.error(message(err));
-      }
-    } finally {
-      inFlight.current = false;
-      setSaving(false);
-      if (changedSince.current) void save();
-    }
   }, [quizId, opened, t]);
 
   /** A change: shown at once, saved a moment after the last one. */
@@ -96,20 +75,10 @@ function QuizEditor() {
       if (!latest.current) return;
       const next = edit(latest.current);
       latest.current = next;
-      changedSince.current = true;
       setDoc(next);
-      setDirty(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
+      saver.current?.change(next);
     },
-    [save],
-  );
-  // What isn't saved yet is saved on leaving.
-  useEffect(
-    () => () => {
-      if (timer.current && changedSince.current && latest.current) void apiClient.updateQuiz(quizId, { document: latest.current }).catch(() => undefined);
-    },
-    [quizId],
+    [saver],
   );
 
   const changeQuestion = (id: string, edit: (question: QuizQuestion) => QuizQuestion) => change((document) => ({ ...document, questions: document.questions.map((question) => (question.id === id ? edit(question) : question)) }));
@@ -139,6 +108,7 @@ function QuizEditor() {
     setDeleting(true);
     try {
       await apiClient.deleteQuiz(quizId);
+      saver.current?.stop();
       await navigate({ to: "/quizzes" });
     } catch (err) {
       toast.error(message(err));
@@ -172,8 +142,8 @@ function QuizEditor() {
             <ArrowLeft />
           </Button>
           <Input key={quiz.name} defaultValue={quiz.name} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} disabled={!editable} maxLength={QUIZ_LIMITS.name} className="h-9 max-w-sm font-medium" aria-label={t("slidesApp.name")} data-testid="quiz-name" />
-          <span className="text-xs text-muted-foreground" data-testid="quiz-save-state">
-            {saving || dirty ? t("slidesApp.quizzes.saving") : t("slidesApp.quizzes.saved")}
+          <span className="text-xs text-muted-foreground" data-testid="quiz-save-state" data-state={saves.state}>
+            {saves.state === "saved" ? t("slidesApp.quizzes.saved") : saves.state === "saving" ? t("slidesApp.quizzes.saving") : <NotSaved />}
           </span>
           <span className="flex-1" />
           <Button variant="outline" size="sm" render={<Link to="/quizzes/$quizId/results" params={{ quizId }} data-testid="quiz-results-open" />}>
@@ -274,8 +244,23 @@ function QuizEditor() {
           </aside>
         </div>
       </main>
+      <SaveDialogs
+        of="quiz"
+        clash={saves.clash ? { whole: saves.clash.whole, names: saves.clash.clashes.map((id) => questionTitle(saves.clash!.document, id)) } : null}
+        onResolve={saves.resolve}
+        leaving={saves.leaving}
+        onStay={saves.stay}
+        onLeave={saves.leave}
+      />
     </div>
   );
+}
+
+/** A question by its place and what it asks. */
+function questionTitle(document: QuizDocument, id: string): string {
+  const index = document.questions.findIndex((one) => one.id === id);
+  const prompt = document.questions[index]?.prompt;
+  return prompt ? `${index + 1} (${prompt})` : String(index + 1);
 }
 
 /** The steps of a question the preview shows (issue #711), and their names. */

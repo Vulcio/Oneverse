@@ -25,7 +25,8 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
-function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
+/** `closable={false}`: a question one of its own buttons answers, without the corner's close button. */
+function DialogContent({ className, children, closable = true, ...props }: DialogPrimitive.Popup.Props & { closable?: boolean }) {
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -38,10 +39,12 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-hidden disabled:pointer-events-none">
-          <XIcon className="size-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
+        {closable ? (
+          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-hidden disabled:pointer-events-none">
+            <XIcon className="size-4" />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        ) : null}
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
   );

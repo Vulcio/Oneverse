@@ -4016,6 +4016,31 @@ const fr: typeof en = {
   },
   // Oneverse Slides (issue #646) : des présentations pour les écrans.
   slidesApp: {
+    saves: {
+      failed: "Non enregistré",
+      failedHint: "Vos dernières modifications ne sont pas encore enregistrées. Elles sont gardées ici, et l'enregistrement est réessayé.",
+      couldnt: "Vos dernières modifications n'ont pas pu être enregistrées. Elles sont gardées ici, et l'enregistrement est réessayé : {{error}}",
+      refused: "Vos dernières modifications ne peuvent pas être enregistrées : {{error}}",
+      merged: "Quelqu'un d'autre a aussi fait des modifications : elles sont ici avec les vôtres.",
+      clash: {
+        deckTitle: "Quelqu'un d'autre a modifié les mêmes diapositives",
+        quizTitle: "Quelqu'un d'autre a modifié les mêmes questions",
+        wholeTitle: "Quelqu'un d'autre a modifié les mêmes réglages",
+        slides: "Pendant que vous travailliez, cette personne a enregistré des modifications sur des diapositives que vous avez aussi modifiées : {{names}}. Que faut-il garder ? Garder les deux place une copie de la vôtre juste après la sienne. Les modifications des autres diapositives sont gardées dans tous les cas.",
+        questions: "Pendant que vous travailliez, cette personne a enregistré des modifications sur des questions que vous avez aussi modifiées : {{names}}. Que faut-il garder ? Garder les deux place une copie de la vôtre juste après la sienne. Les modifications des autres questions sont gardées dans tous les cas.",
+        wholeDeck: "Vous avez tous les deux modifié l'aspect de la présentation (sa taille, son thème, ses mises en page ou le nom d'une section). Le sien est gardé, sauf si vous gardez les vôtres.",
+        wholeQuiz: "Vous avez tous les deux modifié les réglages du quiz. Les siens sont gardés, sauf si vous gardez les vôtres.",
+        both: "Garder les deux",
+        mine: "Garder les miennes",
+        theirs: "Garder les siennes",
+      },
+      leave: {
+        title: "Quitter sans enregistrer ?",
+        description: "Vos dernières modifications n'ont pas encore pu être enregistrées. Si vous quittez maintenant, elles sont perdues.",
+        stay: "Rester",
+        leave: "Quitter sans enregistrer",
+      },
+    },
     size: {
       title: "Taille des diapositives",
       menu: "Taille des diapositives",
@@ -4311,7 +4336,6 @@ const fr: typeof en = {
       back: "Tous les quiz",
       saved: "Enregistré",
       saving: "Enregistrement…",
-      changed: "Quelqu'un a enregistré ce quiz depuis que vous l'avez ouvert : rouvrez-le pour voir ses changements",
       results: "Résultats sur les écrans",
       resultsAfter: "Après chaque question",
       resultsEnd: "À la fin seulement",
@@ -4521,7 +4545,6 @@ const fr: typeof en = {
     moveDown: "Descendre",
     saved: "Enregistré",
     saving: "Enregistrement…",
-    changed: "Quelqu'un d'autre a enregistré cette présentation : elle a été rouverte avec ses modifications.",
     noSlides: "Aucune diapositive : ajoutez-en une, ou importez un PowerPoint ou un PDF.",
     slideName: "Nom",
     slideNameHint: "Laissé vide, ses premiers mots.",

@@ -21,7 +21,13 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 
 ## Une présentation
 
-Une présentation s'ouvre avec ses diapositives sur le côté, celle choisie en grand au milieu, ses notes dessous, et ce qu'elle contient à droite. Chaque modification est enregistrée un instant après : **Enregistré**, en haut, dit quand c'est fait. Si quelqu'un d'autre l'a enregistrée entre-temps, elle est rouverte avec ses modifications, et les vôtres d'avant sont dans son historique.
+Une présentation s'ouvre avec ses diapositives sur le côté, celle choisie en grand au milieu, ses notes dessous, et ce qu'elle contient à droite. Chaque modification est enregistrée un instant après : **Enregistré**, en haut, dit quand c'est fait.
+
+### Enregistrement, et à plusieurs
+
+Quand une modification ne peut pas être enregistrée, sans réseau par exemple, le haut de la page dit **Non enregistré** : la modification est gardée, et l'enregistrement est réessayé tout seul. Quitter la page avant demande d'abord confirmation.
+
+Si quelqu'un d'autre modifie la présentation en même temps que vous, ses modifications et les vôtres sont réunies. Quand vous avez modifié la même diapositive, Slides demande quoi garder : **Garder les deux** (la sienne, avec une copie de la vôtre juste après), **Garder les miennes** ou **Garder les siennes**. **Annuler** ne défait que ce que vous avez fait.
 
 Le rail change quand une présentation est ouverte : chaque élément ouvre son panneau à côté, et un nouvel appui sur celui qui est ouvert le ferme, pour laisser plus de place à la diapositive.
 
@@ -171,7 +177,7 @@ Tant qu'ils sont en construction, les quiz sont réservés aux administrateurs d
 
 **Quiz**, dans le rail de vos présentations, liste les quiz et sondages que vous pouvez ouvrir : les vôtres, et ceux de vos équipes et organisations. Un quiz a des bonnes réponses ; un sondage n'en a pas et demande l'avis de chacun. **Nouveau quiz** en crée un, à vous ou à une équipe ou organisation que vous gérez, et l'ouvre.
 
-Chaque question est une carte. Choisissez son type : **Une réponse**, **Plusieurs réponses**, **Vrai ou faux**, **En mots**, **Nuage de mots**, **Note**, **Puzzle**, **Curseur** ou **Épingle**. Écrivez ensuite la question et ses réponses, de deux à six, chacune avec sa lettre et sa couleur. La coche à côté d'une réponse la marque comme bonne : une question à une réponse n'a qu'une bonne réponse, et en cocher une autre déplace la coche. Ne cochez rien pour une question de sondage. **Temps** est le temps laissé pour répondre (ou **Sans limite**), et **Points** donne à une bonne réponse aucun point, le nombre habituel, ou le double. **Réponses anonymes** ne garde aucun nom avec ses réponses. Les flèches montent ou descendent une question. **Ajouter une question** en ajoute une à la fin. Chaque changement est enregistré aussitôt, et gardé dans l'historique du quiz.
+Chaque question est une carte. Choisissez son type : **Une réponse**, **Plusieurs réponses**, **Vrai ou faux**, **En mots**, **Nuage de mots**, **Note**, **Puzzle**, **Curseur** ou **Épingle**. Écrivez ensuite la question et ses réponses, de deux à six, chacune avec sa lettre et sa couleur. La coche à côté d'une réponse la marque comme bonne : une question à une réponse n'a qu'une bonne réponse, et en cocher une autre déplace la coche. Ne cochez rien pour une question de sondage. **Temps** est le temps laissé pour répondre (ou **Sans limite**), et **Points** donne à une bonne réponse aucun point, le nombre habituel, ou le double. **Réponses anonymes** ne garde aucun nom avec ses réponses. Les flèches montent ou descendent une question. **Ajouter une question** en ajoute une à la fin. Chaque changement est enregistré aussitôt, et gardé dans l'historique du quiz. Un changement qui ne peut pas être enregistré, ou une question que quelqu'un d'autre a aussi modifiée, fonctionne [comme dans une présentation](/fr/slides/#enregistrement-et-à-plusieurs).
 
 Un **Puzzle** demande de remettre des tuiles en ordre : écrivez-les dans le bon ordre, de deux à six, et déplacez-les avec les flèches. Les joueurs les reçoivent mélangées et les remettent en ordre ; seul le bon ordre rapporte des points. Un **Curseur** demande un nombre sur une échelle : réglez **De**, **À**, son **Pas** et son **Unité**, la **Réponse**, et **Juste à moins de**, l'écart qui compte encore comme juste. Une réponse pile dessus rapporte tous les points, une au bord de la marge la moitié. Une **Épingle** demande où se trouve quelque chose sur une image : ajoutez l'image, puis faites glisser dessus pour marquer chaque bon endroit, jusqu'à six. Une épingle posée dedans est juste.
 

@@ -2,9 +2,6 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
-auditConfig:
-  ignoreCves:
-    - GHSA-7589-6fvf-x4pw
 onlyBuiltDependencies:
   - "@prisma/client"
   - "@prisma/engines"
@@ -38,6 +35,9 @@ overrides:
   js-yaml@4: ^4.3.2
   minimatch@11: ^11.0.10
   postcss-selector-parser@6: ^6.1.5
+  # mysql2: the CLI Prisma brings asks 3.24.4 exactly (issue #776). Oneverse's
+  # database is Postgres: it's never connected with. Drop once Prisma moves.
+  mysql2@3: ^3.25.0
   # prosemirror-view: held at 1.42.5 (#615). From 1.42.6 (the selection and
   # focus changes through 1.43), typing together loses where one person's
   # cursor was when the other types in the same line (e2e web/live-typing,

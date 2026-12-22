@@ -9,7 +9,7 @@ import { sendNotificationEmail } from "../auth/email.js";
 import { JOB_WORKER_OPTIONS, NOTIFICATIONS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { getEffectiveNotificationSettings, getPushConfigOrError, type PushConfig } from "./notification-settings.js";
-import { announceNotifications, type DeliverJob, type TestPushJob } from "./notifications.service.js";
+import { announceNotifications, DELIVER_OPTIONS, type DeliverJob, type TestPushJob } from "./notifications.service.js";
 import { pushSubject, sendPush, type PushPayload } from "./push-sender.js";
 import { announcementApp, announcementFrom, announcementKind, announcementRecipients } from "../announcements/announcement-recipients.js";
 import type { AnnounceJob } from "../announcements/announcements.service.js";
@@ -27,6 +27,15 @@ function linkOf(job: DeliverJob, app: string | null, url: string): string {
 /** Old notifications deleted once a day (issue #149). */
 export const CLEAN_UP_SCHEDULER_ID = "clean-up-notifications";
 
+/** How long failing emails may hold a batch up before the rest of it waits for the next try. */
+const EMAIL_FAILING_MS = 60_000;
+
+/** How many people a batch reached, and why it didn't reach others. */
+interface Delivered {
+  reached: number;
+  errors: string[];
+}
+
 type Rows = Awaited<ReturnType<NotificationsProcessor["load"]>>;
 
 /** Where a notification's link goes (issue #241): Planiverse's address for its own, when it's deployed; Songverse's otherwise. */
@@ -43,7 +52,9 @@ function appUrl(job: DeliverJob, app: string | null): string {
  *   up and they want that kind pushed; during their quiet hours, held
  *   until they end (a "push" job, delayed).
  * Each notification is marked once looked at for each, sent or not, so a
- * retried job never sends it twice. "test": a test push to someone's devices.
+ * retried job never sends it twice: someone it couldn't email is left
+ * unmarked, the others get theirs, and the job tries again (issue #776).
+ * "test": a test push to someone's devices.
  * Why a push failed is kept on its device and logged (issue #237); a test
  * that reaches no device, and push that's set up but can't be used here (a
  * key this Worker can't decrypt), fail the job with the reason.
@@ -64,10 +75,14 @@ export class NotificationsProcessor extends WorkerHost {
     if (job.name === "announce") return { announced: await this.announce(job.data as AnnounceJob) };
     if (job.name === "test") return { emailed: 0, pushed: await this.test(job.data as TestPushJob) };
     const data = job.data as DeliverJob;
-    const emailed = job.name === "deliver" ? await this.email(data) : 0;
-    const pushed = await this.push(data);
-    if (emailed + pushed > 0) this.logger.log(`Notifications: emailed ${emailed}, pushed to ${pushed} person(s)`);
-    return { emailed, pushed };
+    // Each on its own (issue #776): emails that fail don't hold back the pushes.
+    const email = job.name === "deliver" ? await this.email(data) : { reached: 0, errors: [] };
+    const push = await this.push(data, job.id);
+    if (email.reached + push.reached > 0) this.logger.log(`Notifications: emailed ${email.reached}, pushed to ${push.reached} person(s)`);
+    // Tried again (DELIVER_OPTIONS), for the people it didn't reach only: the others' are marked.
+    const errors = [...email.errors, ...push.errors];
+    if (errors.length > 0) throw new Error(`Not delivered to ${errors.length} person(s): ${[...new Set(errors)].slice(0, 3).join("; ")}`);
+    return { emailed: email.reached, pushed: push.reached };
   }
 
   /** Old notifications deleted (issue #149): read ones after 90 days, unread ones after a year. */
@@ -114,7 +129,7 @@ export class NotificationsProcessor extends WorkerHost {
       });
       made += rows.length;
       await announceNotifications(users.map((user) => user.id));
-      await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, { removeOnComplete: 100, removeOnFail: 100 });
+      await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, DELIVER_OPTIONS);
       if (users.length < ANNOUNCE_BATCH) break;
     }
     const total = await this.prisma.client.notification.count({ where: { announcementId: announcement.id } });
@@ -137,70 +152,102 @@ export class NotificationsProcessor extends WorkerHost {
     return [...groups.values()];
   }
 
-  private async email(job: DeliverJob): Promise<number> {
+  /** Each person's email. One that fails is left to the job's next try, and the others go out (issue #776). */
+  private async email(job: DeliverJob): Promise<Delivered> {
     const rows = await this.load(job.ids, { emailedAt: null });
-    if (rows.length === 0) return 0;
     const { emailEnabled } = await getEffectiveNotificationSettings();
-    let emailed = 0;
+    const errors: string[] = [];
+    let reached = 0;
+    let failingMs = 0;
     for (const list of this.byUser(rows)) {
-      const user = list[0]!.user;
-      const choices = notificationPreferences(user.notificationSettings);
-      const wanted = emailEnabled && user.emailVerified ? list.filter((row) => choices[row.kind as NotificationKind]?.email) : [];
-      if (wanted.length > 0) {
-        const messages = MESSAGES[user.locale] ?? en;
-        const email = notificationEmail(wanted.map((row) => ({ kind: row.kind as NotificationKind, data: row.data as NotificationData })), messages, user.locale);
-        // One link: the first one's (they're about the same thing), else My calendar - in its app (issue #241).
-        const linkFor = (row: (typeof wanted)[number]) => notificationUrl({ kind: row.kind as NotificationKind, data: row.data as NotificationData, url: row.url }, user.locale);
-        const first = wanted.find((row) => linkFor(row)) ?? wanted[0]!;
-        const path = linkFor(first) ?? "/calendar";
-        await sendNotificationEmail(user.email, {
-          ...email,
-          open: messages.notifications.email.open.replace("{{app}}", first.app === "planiverse" && job.planiverseUrl ? "Oneverse Plan" : "Songverse"),
-          url: linkOf(job, first.app, path),
-          why: messages.notifications.email.why,
-          settingsUrl: `${appUrl(job, first.app)}/settings/notifications`,
-        });
-        emailed += 1;
+      // A mail server that hangs, rather than an address it refuses: the rest wait for the next try.
+      if (failingMs > EMAIL_FAILING_MS) {
+        errors.push("The email service doesn't answer");
+        continue;
       }
-      await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { emailedAt: new Date() } });
+      const started = Date.now();
+      try {
+        if (await this.emailPerson(job, list, emailEnabled)) reached += 1;
+      } catch (error) {
+        failingMs += Date.now() - started;
+        errors.push(error instanceof Error ? error.message : String(error));
+        this.logger.warn(`Notifications not emailed to user ${list[0]!.userId}: ${errors.at(-1)}`);
+      }
     }
-    return emailed;
+    return { reached, errors };
   }
 
-  private async push(job: DeliverJob): Promise<number> {
-    const rows = await this.load(job.ids, { pushedAt: null });
-    if (rows.length === 0) return 0;
-    const { config, error } = await getPushConfigOrError();
-    let pushed = 0;
-    for (const list of this.byUser(rows)) {
-      const user = list[0]!.user;
-      const choices = notificationPreferences(user.notificationSettings);
-      const wanted = config || error ? list.filter((row) => choices[row.kind as NotificationKind]?.push) : [];
-      const all = wanted.length > 0 ? await this.prisma.client.pushSubscription.findMany({ where: { userId: list[0]!.userId } }) : [];
-      // Its app's devices (issue #241: Planiverse's, Songverse's), or every one when they have none of that app's.
+  /** Someone's notifications of the batch in one email, if they want it; then marked. Whether one was sent. */
+  private async emailPerson(job: DeliverJob, list: Rows, emailEnabled: boolean): Promise<boolean> {
+    const user = list[0]!.user;
+    const choices = notificationPreferences(user.notificationSettings);
+    const wanted = emailEnabled && user.emailVerified ? list.filter((row) => choices[row.kind as NotificationKind]?.email) : [];
+    if (wanted.length > 0) {
+      const messages = MESSAGES[user.locale] ?? en;
+      const email = notificationEmail(wanted.map((row) => ({ kind: row.kind as NotificationKind, data: row.data as NotificationData })), messages, user.locale);
+      // One link: the first one's (they're about the same thing), else My calendar - in its app (issue #241).
       const linkFor = (row: (typeof wanted)[number]) => notificationUrl({ kind: row.kind as NotificationKind, data: row.data as NotificationData, url: row.url }, user.locale);
-      const first = wanted.find((row) => linkFor(row)) ?? wanted[0];
-      const theirs = all.filter((device) => (device.app ?? null) === (first?.app ?? null));
-      const devices = theirs.length > 0 ? theirs : all;
-      // Set up, but this Worker can't use it: the job fails with why, these left to push once it can.
-      if (devices.length > 0 && !config) throw new Error(error ?? "Push isn't set up");
-      if (devices.length > 0) {
-        const end = quietHoursEnd(quietHoursOf(user.notificationSettings), new Date());
-        if (end) {
-          // Quiet hours: held until they end, then looked at again (they may have changed).
-          await this.queue.add("push", { ids: list.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, { delay: Math.max(0, new Date(end).getTime() - Date.now()), removeOnComplete: 100, removeOnFail: 100 });
-          continue;
-        }
-        const messages = MESSAGES[user.locale] ?? en;
-        const text = notificationPush(wanted.map((row) => ({ kind: row.kind as NotificationKind, data: row.data as NotificationData })), messages, user.locale);
-        // The number on the app's icon (issue #407), as the bell counts it.
-        const unread = await this.prisma.client.notification.count({ where: { userId: list[0]!.userId, readAt: null } });
-        const sent = await this.toDevices(devices, { ...text, url: (first && linkFor(first)) ?? "/calendar", tag: wanted.length === 1 ? wanted[0]!.id : undefined, unread }, config!, job.webUrl);
-        if (sent.sent > 0) pushed += 1;
-      }
-      await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { pushedAt: new Date() } });
+      const first = wanted.find((row) => linkFor(row)) ?? wanted[0]!;
+      const path = linkFor(first) ?? "/calendar";
+      await sendNotificationEmail(user.email, {
+        ...email,
+        open: messages.notifications.email.open.replace("{{app}}", first.app === "planiverse" && job.planiverseUrl ? "Oneverse Plan" : "Songverse"),
+        url: linkOf(job, first.app, path),
+        why: messages.notifications.email.why,
+        settingsUrl: `${appUrl(job, first.app)}/settings/notifications`,
+      });
     }
-    return pushed;
+    await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { emailedAt: new Date() } });
+    return wanted.length > 0;
+  }
+
+  private async push(job: DeliverJob, jobId: string | undefined): Promise<Delivered> {
+    const rows = await this.load(job.ids, { pushedAt: null });
+    if (rows.length === 0) return { reached: 0, errors: [] };
+    const setup = await getPushConfigOrError();
+    const errors: string[] = [];
+    let reached = 0;
+    for (const list of this.byUser(rows)) {
+      try {
+        if (await this.pushPerson(job, jobId, list, setup)) reached += 1;
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    return { reached, errors };
+  }
+
+  /** Someone's notifications of the batch in one push to their devices, if they want it; then marked. Whether it reached one. */
+  private async pushPerson(job: DeliverJob, jobId: string | undefined, list: Rows, { config, error }: Awaited<ReturnType<typeof getPushConfigOrError>>): Promise<boolean> {
+    const user = list[0]!.user;
+    const choices = notificationPreferences(user.notificationSettings);
+    const wanted = config || error ? list.filter((row) => choices[row.kind as NotificationKind]?.push) : [];
+    const all = wanted.length > 0 ? await this.prisma.client.pushSubscription.findMany({ where: { userId: list[0]!.userId } }) : [];
+    // Its app's devices (issue #241: Planiverse's, Songverse's), or every one when they have none of that app's.
+    const linkFor = (row: (typeof wanted)[number]) => notificationUrl({ kind: row.kind as NotificationKind, data: row.data as NotificationData, url: row.url }, user.locale);
+    const first = wanted.find((row) => linkFor(row)) ?? wanted[0];
+    const theirs = all.filter((device) => (device.app ?? null) === (first?.app ?? null));
+    const devices = theirs.length > 0 ? theirs : all;
+    // Set up, but this Worker can't use it: the job fails with why, these left to push once it can.
+    if (devices.length > 0 && !config) throw new Error(error ?? "Push isn't set up");
+    let reached = false;
+    if (devices.length > 0) {
+      const end = quietHoursEnd(quietHoursOf(user.notificationSettings), new Date());
+      if (end) {
+        // Quiet hours: held until they end, then looked at again (they may have changed).
+        // Named after this job, so its next try doesn't hold them twice.
+        await this.queue.add("push", { ids: list.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, { delay: Math.max(0, Date.parse(end) - Date.now()), jobId: `held-${jobId}-${list[0]!.id}`, ...DELIVER_OPTIONS });
+        return false;
+      }
+      const messages = MESSAGES[user.locale] ?? en;
+      const text = notificationPush(wanted.map((row) => ({ kind: row.kind as NotificationKind, data: row.data as NotificationData })), messages, user.locale);
+      // The number on the app's icon (issue #407), as the bell counts it.
+      const unread = await this.prisma.client.notification.count({ where: { userId: list[0]!.userId, readAt: null } });
+      const sent = await this.toDevices(devices, { ...text, url: (first && linkFor(first)) ?? "/calendar", tag: wanted.length === 1 ? wanted[0]!.id : undefined, unread }, config!, job.webUrl);
+      reached = sent.sent > 0;
+    }
+    await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { pushedAt: new Date() } });
+    return reached;
   }
 
   /**
