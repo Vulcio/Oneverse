@@ -2,6 +2,7 @@ import { chartBars, drumsSections, drumsWordsAt, passName, type EffectiveDisplay
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { GrooveGrid } from "#/components/groove-grid";
 import { songGrooves } from "#/lib/song-groove";
@@ -57,7 +58,7 @@ export function DrumsView({ songId, chart, document, settings, live = false }: {
     if (following) return;
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
-      if (document_().querySelector("[role=dialog]")) return;
+      if (dialogOpen()) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
       if (event.key === "PageDown" || event.key === "ArrowDown") step(1);
@@ -185,6 +186,3 @@ export function DrumsView({ songId, chart, document, settings, live = false }: {
     </section>
   );
 }
-
-/** The page's document (the `document` prop is the song's). */
-const document_ = () => globalThis.document;

@@ -29,6 +29,15 @@ const browser = await chromium.launch();
 try {
   const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const tablet = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  // How long the tablet waits for each session the server sends (ms); its answers to commands come at once.
+  let sessionDelay = 0;
+  await tablet.routeWebSocket(/\/sync/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      if (sessionDelay && JSON.parse(message).type === "session") setTimeout(() => socket.send(message), sessionDelay);
+      else socket.send(message);
+    });
+  });
   const errors = [];
   tv.on("pageerror", (error) => errors.push(error.message));
   tablet.on("pageerror", (error) => errors.push(error.message));
@@ -149,6 +158,38 @@ try {
     await tablet.waitForURL(`**/live/${items[0].id}`);
     page = tv;
     await tv.locator(`[data-testid="screen-showing"][data-item="${items[0].id}"][data-slide="2"]`).waitFor();
+  });
+
+  await step("pressed twice before the session with the first comes back: two slides (issue #813)", async () => {
+    page = tablet;
+    sessionDelay = 500;
+    await tablet.keyboard.press("ArrowUp");
+    // Answered by now, the session with it still to come.
+    await tablet.waitForTimeout(250);
+    await tablet.keyboard.press("ArrowUp");
+    page = tv;
+    await tv.locator('[data-testid="screen-showing"][data-slide="0"]').waitFor();
+    sessionDelay = 0;
+    page = tablet;
+    await tablet.locator('[data-testid="present-panel"][data-slide="0"]').waitFor();
+    await tablet.waitForTimeout(700);
+  });
+
+  await step("a key right as the Sync panel closes is Live's, not the panel's (issue #813)", async () => {
+    page = tablet;
+    await tablet.getByTestId("sync-control").first().click();
+    await tablet.getByTestId("sync-menu").waitFor();
+    const closing = await tablet.evaluate(async () => {
+      document.querySelector('[data-testid="sync-control"]').click();
+      const panel = document.querySelector('[data-testid="sync-menu"]');
+      while (panel.isConnected && !panel.hasAttribute("data-closed")) await new Promise((next) => requestAnimationFrame(next));
+      const still = panel.isConnected;
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      return still;
+    });
+    if (!closing) throw new Error("the panel was gone already");
+    page = tv;
+    await tv.locator('[data-testid="screen-showing"][data-slide="1"]').waitFor();
   });
 
   await step("a section picked on the tablet, then Black: the screen shows nothing", async () => {

@@ -39,6 +39,7 @@ import { useJoinLiveSession, useSync, useSyncLevel } from "#/lib/sync-client";
 import { SidebarTrigger } from "@oneverse/ui/components/sidebar";
 import { chartDisplayProps, changeDisplaySettings, stepChartSizes, stepTextSize } from "#/lib/display-settings";
 import { PinchZoomLabel, usePinchZoom } from "#/lib/pinch-zoom";
+import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useBarsClock } from "#/lib/bars-clock";
 import { songLengthText, useAutoscroll } from "#/lib/autoscroll";
@@ -341,7 +342,7 @@ export function LiveView({
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       // The search dialog, say, has its own keys.
-      if (document.querySelector("[role=dialog]")) return;
+      if (dialogOpen()) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
       // A song of the set's being moved by its handle, with the keyboard (issue #199).

@@ -47,6 +47,28 @@ describe("LiveCommands", () => {
     expect(commands.view(SESSION)?.presenting).toEqual(SESSION.presenting);
   });
 
+  it("shows a slide the server took until the session with it comes: not the one before, not a later start", () => {
+    const { commands } = setup();
+    const asked = { itemId: "item_1", slide: 3, black: false };
+    commands.view(SESSION);
+    const id = commands.submit({ kind: "present", presenting: asked, basedOn: 3 });
+    commands.receive({ type: "ack", id, rev: 5 });
+    // The session from before it (issue #813): a second press goes on from the slide asked for.
+    expect(commands.sending).toBe(false);
+    expect(commands.ahead(SESSION)).toBe(true);
+    expect(commands.view(SESSION)?.presenting).toEqual(asked);
+    // The session with it, then whatever it says next.
+    const later = { ...SESSION, rev: 6, presenting: { itemId: "item_1", slide: 0, black: false } };
+    expect(commands.ahead({ ...SESSION, rev: 5, presenting: asked })).toBe(false);
+    expect(commands.view(later)).toBe(later);
+    // Ended, started again or gone on elsewhere: its revisions are its own.
+    expect(commands.view(null)).toBeNull();
+    const again = { ...SESSION, sessionId: "another", rev: 1 };
+    expect(commands.view(again)).toBe(again);
+    const handedBack = { ...SESSION, epoch: 1, rev: 4 };
+    expect(commands.view(handedBack)).toBe(handedBack);
+  });
+
   it("the last of several on their way is what's shown; stopping shows nothing", () => {
     const { commands } = setup();
     commands.submit({ kind: "present", presenting: { itemId: "item_1", slide: 3, black: false }, basedOn: 3 });

@@ -3,6 +3,7 @@ import { AudioLines, ChevronLeft, ChevronRight, MonitorOff } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
+import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
 import { useDeckAdvance } from "../lib/deck-advance";
@@ -302,7 +303,7 @@ function useSlideKeys(on: boolean, go: (by: 1 | -1) => void) {
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable=true]") || document.querySelector("[role=dialog]")) return;
+      if (target?.closest("input, textarea, select, [contenteditable=true]") || dialogOpen()) return;
       if (event.key === "ArrowDown" || event.key === "PageDown") goRef.current(1);
       else if (event.key === "ArrowUp" || event.key === "PageUp") goRef.current(-1);
       else return;

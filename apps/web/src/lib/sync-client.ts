@@ -274,8 +274,8 @@ function receive(message: SyncServerMessage) {
         commands.rejoined();
       }
       // What the screens show, as the server has it (issue #305): what this device's next command is based on -
-      // unless slides from here are still on their way, then those.
-      if (!commands.sending) {
+      // unless slides from here are still on their way, or were taken since, then those.
+      if (!commands.ahead(message.session)) {
         presentRev = message.session?.presentingRev ?? 0;
         presentShown = message.session?.presenting ?? null;
       }

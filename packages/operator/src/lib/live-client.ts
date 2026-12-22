@@ -119,7 +119,7 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
           commands.rejoined();
         }
         // While slides are on their way, the next is based on them, not on the session from before them.
-        if (!commands.sending) {
+        if (!commands.ahead(message.session)) {
           presentRev = message.session?.presentingRev ?? 0;
           presentShown = message.session?.presenting ?? null;
         }
