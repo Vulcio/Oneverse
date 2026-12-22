@@ -636,7 +636,10 @@ function DeckPage() {
     }
     setImporting(true);
     try {
-      setDeck(await apiClient.importIntoDeck(deckId, file, file.name));
+      const next = await apiClient.importIntoDeck(deckId, file, file.name);
+      // An HTML presentation is in at once (issue #768), a PDF or PowerPoint once it's read (below).
+      if (next.importing?.state === "done" && saver.current?.isSaved) opened(next);
+      else setDeck(next);
     } catch (err) {
       toast.error(message(err));
     } finally {
@@ -936,7 +939,7 @@ function DeckPage() {
               </Dialog>
               {/* The file inputs the toolbar, the panels and the menu open: outside menus, which close as they open them. */}
               <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
-              <input ref={importInput} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
+              <input ref={importInput} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,text/html,.html,.htm" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
               <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
               <input ref={elementSound} type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,audio/flac,.mp3,.m4a,.wav,.ogg,.flac" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertSound(file); }} data-testid="insert-sound-file" />
               <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />

@@ -583,6 +583,10 @@ const fr: typeof en = {
       masks: "Masques",
     },
     operator: {
+      html: {
+        live: "La page à l'écran : touchez, saisissez et naviguez ici, les écrans font de même.",
+        watch: "La page à l'écran.",
+      },
       quiz: {
         players_one: "{{count}} joueur",
         players_other: "{{count}} joueurs",
@@ -4236,6 +4240,8 @@ const fr: typeof en = {
         transitions_other: "{{count}} transitions",
         fonts_one: "{{count}} police incorporée",
         fonts_other: "{{count}} polices incorporées",
+        outside_one: "{{count}} élément venant d'internet",
+        outside_other: "{{count}} éléments venant d'internet",
       },
       hint: {
         charts: "Mettez une image du graphique à sa place.",
@@ -4247,10 +4253,11 @@ const fr: typeof en = {
         animations: "Des effets dont Slides n'a pas d'équivalent (changements de couleur, effets lancés par un clic sur une forme, sons) : le reste est arrivé.",
         transitions: "Slides ne joue pas encore les transitions.",
         fonts: "Des polices incorporées au PowerPoint qui n'ont pas pu servir (leur auteur ne le permet pas, ou Slides ne sait pas encore les décompresser) : leur texte est dessiné avec une police de remplacement, listée plus haut.",
+        outside: "Une présentation HTML est affichée sans rien venant d'internet (images, polices, scripts vers lesquels elle renvoie) : demandez qu'ils soient mis dans le fichier lui-même.",
       },
       markSpots: "Marquer les emplacements",
       marked: "Marqués",
-      mark: { charts: "Il y avait un graphique ici", media: "Il y avait une vidéo ou un son ici", pictures: "Il y avait une image ici", elements: "Il y avait quelque chose ici", shapes: "", text: "", animations: "", transitions: "", fonts: "" },
+      mark: { charts: "Il y avait un graphique ici", media: "Il y avait une vidéo ou un son ici", pictures: "Il y avait une image ici", elements: "Il y avait quelque chose ici", shapes: "", text: "", animations: "", transitions: "", fonts: "", outside: "" },
       dismiss: "Ignorer",
     },
     notOpenTitle: "Oneverse Slides arrive bientôt",
@@ -4263,8 +4270,8 @@ const fr: typeof en = {
     owner: "À qui",
     mine: "À moi",
     create: "Créer",
-    importFile: "Importer un PowerPoint ou un PDF",
-    importFileHint: "Un PowerPoint (.pptx) arrive modifiable : ses textes, formes, images et notes. Les pages d'un PDF arrivent en images, leurs mots gardés pour l'écran de scène et la recherche.",
+    importFile: "Importer une présentation",
+    importFileHint: "Un PowerPoint (.pptx) arrive modifiable : ses textes, formes, images et notes. Les pages d'un PDF arrivent en images, leurs mots gardés pour l'écran de scène et la recherche. Une présentation HTML (.html) est affichée telle quelle, ses boutons en état de marche.",
     empty: "Aucune présentation pour l'instant. Créez-en une, ou importez un PowerPoint ou un PDF.",
     slides_one: "{{count}} diapositive",
     slides_other: "{{count}} diapositives",

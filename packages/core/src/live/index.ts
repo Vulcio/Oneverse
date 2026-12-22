@@ -2,6 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { STEM_SPEED_MAX, STEM_SPEED_MIN } from "../stems/index.js";
 import { PLAYBACK_SOURCES } from "../playback/index.js";
+import { HTML_DECK_LIMITS, HtmlActSchema } from "../slides/html.js";
 import type { SyncPresenting, SyncSession } from "../sync/index.js";
 import { cueTarget, type CueItem } from "./cue.js";
 
@@ -64,7 +65,14 @@ export const LIVE_PRESENTERS_MAX = 20;
 const id = z.string().max(64);
 
 /** A slide of a set item, or black (issue #186). */
-export const SyncPresentingSchema = z.object({ itemId: id, slide: z.int().min(0).max(9_999), line: z.int().min(0).max(99).optional(), black: z.boolean(), slideKey: z.string().max(32).optional() });
+export const SyncPresentingSchema = z.object({
+  itemId: id,
+  slide: z.int().min(0).max(9_999),
+  line: z.int().min(0).max(99).optional(),
+  black: z.boolean(),
+  slideKey: z.string().max(32).optional(),
+  acts: z.array(HtmlActSchema).max(HTML_DECK_LIMITS.acts).optional(),
+});
 
 /** The leader's metronome: its timeline, and its settings as the metronome reads them (the rest kept as sent). */
 export const SyncMetronomeSchema = z.object({
@@ -208,7 +216,8 @@ export function mayRoute(session: LiveSessionState | null, actor: LiveActor): bo
 /** Whether two "this item, slide N" say the same: the same slide, black or not, of the same words (issue #247). */
 export function samePresenting(a: SyncPresenting | null, b: SyncPresenting | null): boolean {
   if (!a || !b) return a === b;
-  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey;
+  // What the presenter did on an HTML presentation's page (issue #768) counts too.
+  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []);
 }
 
 const refuse = (code: LiveRefusal, message: string): LiveResult => ({ ok: false, code, message });

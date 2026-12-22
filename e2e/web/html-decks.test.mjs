@@ -1,0 +1,144 @@
+// HTML presentations played as they are (issue #768). In Play: the page runs walled off (nothing from the
+// network, what it keeps lasting while it's shown), its own button jumping to another of its pages moves
+// Play there, a key it doesn't use (a clicker's Page Up) moves the slides. In a set: the operator's
+// console shows the page on the screens live; what's tapped and typed there the paired screen does too, a
+// jump from its own button is presented, a clicker key pressed in it moves the slides; no page errors.
+import { chromium } from "playwright";
+import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { htmlDeck } from "../lib/html-deck.mjs";
+
+let page;
+const step = stepper(() => page);
+const maker = await user("HTML deck presenter");
+const deck = await api(maker, "POST", "/decks", { name: `Guide ${stamp}` });
+const form = new FormData();
+form.append("file", new Blob([htmlDeck(API)], { type: "text/html" }), "Guide.html");
+const imported = await (await fetch(`${API}/decks/${deck.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: form })).json();
+if (imported.document?.slides?.[0]?.elements?.[0]?.pages !== 3) throw new Error(`not imported: ${JSON.stringify(imported).slice(0, 300)}`);
+const set = await api(maker, "POST", "/setlists", { name: `Guide night ${stamp}` });
+await api(maker, "POST", `/setlists/${set.id}/items`, { deckId: deck.id });
+
+const browser = await chromium.launch();
+try {
+  const desk = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const tv = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  page = desk;
+  const errors = [];
+  for (const [name, one] of [
+    ["desk", desk],
+    ["tv", tv],
+  ])
+    one.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+  const shown = (where, text) => where.frameLocator('[data-element="html"]').first().locator(".slide.active", { hasText: text }).waitFor({ timeout: 10000 });
+
+  await step("Play: the presentation runs walled off, on its first page", async () => {
+    await desk.goto(`${SLIDES}/decks/${deck.id}`);
+    await desk.waitForURL(`${ONEVERSE}/sign-in**`);
+    await desk.waitForLoadState("networkidle");
+    await desk.fill("#signin-email", maker.email);
+    await desk.fill("#signin-password", "hunter2pass");
+    await desk.getByRole("button", { name: "Sign in", exact: true }).click();
+    await desk.waitForURL(`${SLIDES}/decks/${deck.id}`);
+    await desk.getByTestId("deck-play").click();
+    const stage = desk.getByTestId("deck-player-stage");
+    await stage.waitFor();
+    const frame = stage.frameLocator('[data-element="html"]');
+    await shown(stage, "Welcome");
+    await frame.locator("#net", { hasText: "blocked" }).waitFor({ timeout: 10000 });
+    await frame.locator("#kept", { hasText: "kept" }).waitFor();
+  });
+
+  await step("Play: its own button jumps to its last page, a clicker's Page Up comes back one", async () => {
+    const stage = desk.getByTestId("deck-player-stage");
+    await stage.frameLocator('[data-element="html"]').locator("#jump").click();
+    await desk.locator('[data-testid="deck-player-stage"][data-step="2"]').waitFor({ timeout: 5000 });
+    await desk.keyboard.press("PageUp");
+    await desk.locator('[data-testid="deck-player-stage"][data-step="1"]').waitFor({ timeout: 5000 });
+    await shown(stage, "Middle");
+    await desk.keyboard.press("Escape");
+    await desk.getByTestId("deck-player").waitFor({ state: "detached" });
+  });
+
+  await step("one more imported into the open deck shows at once, and what's changed next is saved", async () => {
+    await desk.getByTestId("deck-import-file").setInputFiles({ name: "Second.html", mimeType: "text/html", buffer: Buffer.from(htmlDeck(API)) });
+    await desk.getByTestId("slide-list-item").nth(1).click();
+    await desk.getByTestId("deck-slide").first().waitFor();
+    await desk.getByTestId("slide-notes").fill("Said here");
+    let kept;
+    for (let i = 0; i < 40 && !kept; i++) {
+      await desk.waitForTimeout(250);
+      const { document } = await api(maker, "GET", `/decks/${deck.id}`);
+      kept = document.slides.length === 2 && document.slides[1].notes === "Said here" ? document : null;
+    }
+    if (!kept) throw new Error("the second presentation's notes weren't saved");
+    // Back to the one presentation the set presents.
+    await api(maker, "PATCH", `/decks/${deck.id}`, { document: { ...kept, slides: kept.slides.slice(0, 1) } });
+  });
+
+  await step("a screen paired to the set", async () => {
+    page = tv;
+    await tv.goto(`${SCREEN}/`);
+    const code = (await tv.getByTestId("screen-code").innerText()).replace("-", "");
+    await api(maker, "POST", `/screens/pairings/${code}/confirm`, { name: `Guide TV ${stamp}`, mode: "LYRICS", setlistId: set.id });
+    await tv.getByTestId("screen-code").waitFor({ state: "detached", timeout: 15000 });
+  });
+
+  const tiles = desk.getByTestId("operator-slide");
+  const panel = desk.getByTestId("operator-html");
+  await step("the console: a tile a page, the one presented live above them", async () => {
+    page = desk;
+    await desk.goto(`${WEB}/sets/${set.id}/operate`);
+    await desk.waitForURL(`${WEB}/sets/${set.id}/operate`);
+    await desk.getByTestId("operator-tab-slides").click();
+    await tiles.nth(2).waitFor();
+    await desk.getByTestId("operator-take-shared").click();
+    await desk.locator('[data-testid="operator-control"][data-control="shared"]').waitFor();
+    await tiles.first().click();
+    await panel.waitFor({ timeout: 10000 });
+    await shown(panel, "Welcome");
+    page = tv;
+    await shown(tv, "Welcome");
+  });
+
+  await step("what's tapped and typed in the console, the screen does too", async () => {
+    page = desk;
+    const live = panel.frameLocator('[data-element="html"]');
+    await live.locator("#open").click();
+    await live.locator("#box").waitFor();
+    page = tv;
+    await tv.frameLocator('[data-element="html"]').locator("#box").waitFor({ timeout: 10000 });
+  });
+
+  await step("its own button's jump is presented: the screen goes there", async () => {
+    page = desk;
+    await panel.frameLocator('[data-element="html"]').locator("#jump").click();
+    await desk.locator('[data-testid="operator-slide"][data-current]').nth(0).waitFor({ timeout: 5000 }).catch(() => undefined);
+    page = tv;
+    await shown(tv, "The end");
+    await tv.locator('[data-testid="screen-showing"][data-slide="2"]').waitFor({ timeout: 10000 });
+  });
+
+  await step("a clicker's Page Up pressed in the page moves the slides back", async () => {
+    page = desk;
+    const live = panel.frameLocator('[data-element="html"]');
+    await live.locator("h1", { hasText: "The end" }).click();
+    await desk.keyboard.press("PageUp");
+    page = tv;
+    await tv.locator('[data-testid="screen-showing"][data-slide="1"]').waitFor({ timeout: 10000 });
+    await shown(tv, "Middle");
+  });
+
+  await step("typed on the presenter's page, shown on the screen", async () => {
+    page = desk;
+    await panel.frameLocator('[data-element="html"]').locator("#name").fill("Ada");
+    page = tv;
+    await tv.frameLocator('[data-element="html"]').locator("#echo", { hasText: "Ada" }).waitFor({ timeout: 10000 });
+  });
+
+  await step("no page errors", async () => {
+    if (errors.length) throw new Error(errors.join("\n"));
+  });
+} finally {
+  await browser.close();
+}
+finish();

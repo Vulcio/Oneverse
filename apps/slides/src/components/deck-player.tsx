@@ -6,6 +6,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useQuizRuns } from "#/components/quiz-runs";
+import { DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+
+/** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
+function pressKey(key: string) {
+  globalThis.document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+}
 
 /** How long the controls stay after the pointer last moved. */
 const CONTROLS_MS = 2500;
@@ -56,6 +62,21 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
   // The next slide, past the rest of this one's steps.
   const nextSlide = cut.findIndex((one, i) => i > index && one.passIndex !== at?.passIndex);
 
+  // An HTML presentation (issue #768) is played under the hand: another of its pages gone to is that step; the keys it doesn't use move the slides.
+  const placeRef = useRef({ cut, slideId: at?.deck?.slideId });
+  placeRef.current = { cut, slideId: at?.deck?.slideId };
+  const htmlControl = useMemo<DeckHtmlControl>(
+    () => ({
+      interactive: true,
+      onPage: (page) => {
+        const { cut, slideId } = placeRef.current;
+        const to = cut.findIndex((one) => one.deck?.slideId === slideId && (one.deck?.step ?? 0) === page);
+        if (to >= 0) setIndex(to);
+      },
+      onKey: pressKey,
+    }),
+    [],
+  );
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
   const go = useCallback((to: number) => {
     setBlack(false);
@@ -152,7 +173,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
       data-step={at?.deck?.step}
       data-black={black || undefined}
     >
-      {current && !black ? <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} /> : null}
+      {current && !black ? (
+        <DeckHtmlHere.Provider value={htmlControl}>
+          <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />
+        </DeckHtmlHere.Provider>
+      ) : null}
     </div>
   );
   return (

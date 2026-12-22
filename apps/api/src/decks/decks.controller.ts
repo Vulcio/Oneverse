@@ -118,7 +118,7 @@ export class DecksController {
   @Post(":deckId/import")
   @UseInterceptors(FileInterceptor("file", { ...UPLOAD_OPTIONS, limits: { fileSize: DECK_FILE_LIMITS.pptx } }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Makes slides from a PDF or a PowerPoint", description: "A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx) up to 200 MB: its slides as editable ones, with the videos and sounds it holds. Added at the end by the Worker. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
+  @ApiOperation({ summary: "Makes slides from a PDF, a PowerPoint or an HTML presentation", description: "A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx) up to 200 MB: its slides as editable ones, with the videos and sounds it holds. Added at the end by the Worker. An HTML presentation (.html, up to 20 MB, issue #768) at once, as one slide showing it as it is, its pages that slide's steps. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
   importFile(@Param("deckId") deckId: string, @UploadedFile() file: Express.Multer.File | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.importFile(user, deckId, file);

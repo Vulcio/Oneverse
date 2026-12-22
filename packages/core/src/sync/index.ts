@@ -4,6 +4,7 @@ import { beatsPerMinute, type MetronomeSettings } from "../metronome/index.js";
 import type { PlaybackSource } from "../playback/index.js";
 import type { LiveCommandOp, LiveSessionState } from "../live/index.js";
 import type { LiveHandback } from "../live/engine.js";
+import type { HtmlAct } from "../slides/html.js";
 
 /**
  * Sync play (issue #13): the messages between a device and the API's
@@ -89,6 +90,11 @@ export interface SyncPresenting {
    * no words rather than another slide's. Left out by older clients.
    */
   slideKey?: string;
+  /**
+   * On an HTML presentation's page (issue #768): what the presenter did on it
+   * since it came up, in order, so the screens do the same. Left out: nothing.
+   */
+  acts?: HtmlAct[];
 }
 
 /** A screen as it's told what it is (issue #186). */

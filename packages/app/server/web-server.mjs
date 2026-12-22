@@ -17,6 +17,7 @@ import { createServerAdapter } from "@whatwg-node/server";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, extname, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { HTML_DECK_FRAME, HTML_DECK_FRAME_PATH } from "@oneverse/core";
 
 /**
  * Serves a built TanStack Start app from `dir` (its dist/): `name` in the
@@ -171,7 +172,8 @@ export async function serveWebApp({ dir, name, scriptSources = [], frameSources 
       `connect-src 'self' blob: ${apiOrigin} ${apiSocket}`,
       "font-src 'self' data:",
       "worker-src 'self' blob:",
-      frameSources.length ? `frame-src ${frameSources.join(" ")}` : "frame-src 'none'",
+      // 'self': the page an HTML presentation is shown in (issue #768), walled off by its own policy.
+      `frame-src 'self'${frameSources.map((source) => ` ${source}`).join("")}`,
       "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'self'",
@@ -299,6 +301,12 @@ export async function serveWebApp({ dir, name, scriptSources = [], frameSources 
 
     if (request.method === "GET" || request.method === "HEAD") {
       const { pathname } = new URL(request.url);
+      // The page an HTML presentation is shown in (issue #768): walled off by its own policy, not the app's.
+      if (pathname === HTML_DECK_FRAME_PATH) {
+        return new Response(request.method === "HEAD" ? null : HTML_DECK_FRAME.body, {
+          headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": HTML_DECK_FRAME.policy, "Cache-Control": "no-cache" },
+        });
+      }
       const offline = await offlineResponse(pathname);
       if (offline) return offline;
       const staticResponse = await tryServeStatic(decodeURIComponent(pathname));

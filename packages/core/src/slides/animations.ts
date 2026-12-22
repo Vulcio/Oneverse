@@ -143,6 +143,9 @@ export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">
 
 /** How many steps a slide has: 1 when none of its animations waits for a click. */
 export function deckSlideSteps(slide: Pick<DeckSlide, "elements" | "animations">): number {
+  // An HTML presentation's pages are its slide's steps (issue #768).
+  const html = slide.elements.find((element) => element.kind === "html");
+  if (html?.kind === "html") return html.pages;
   return slide.animations?.length ? deckSlideBuild(slide).steps : 1;
 }
 

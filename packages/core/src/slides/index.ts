@@ -5,6 +5,7 @@ import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
+import { HTML_DECK_LIMITS } from "./html.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./text-doc.js";
@@ -17,6 +18,7 @@ export * from "./animations.js";
 export * from "./morph.js";
 export * from "./outline.js";
 export * from "./youtube.js";
+export * from "./html.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -212,6 +214,18 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     ...placed,
+    /**
+     * An HTML presentation (issue #768), one `.html` file shown as it is: its
+     * own scripts and buttons, walled off (`htmlDeckSource`). Its `pages` are
+     * its slide's steps, named by their `titles`, found when it came in.
+     */
+    kind: z.literal("html"),
+    file: fileId,
+    pages: z.number().int().min(1).max(HTML_DECK_LIMITS.pages),
+    titles: z.array(z.string().max(HTML_DECK_LIMITS.title)).max(HTML_DECK_LIMITS.pages).default([]),
+  }),
+  z.strictObject({
+    ...placed,
     kind: z.literal("shape"),
     shape: z.enum(["rect", "ellipse", "line", "path"]),
     /** A path's drawing (SVG path data), in a box `pathBox` wide and high stretched over the element's. */
@@ -346,7 +360,7 @@ export const DeckSlideSchema = z.strictObject({
   quiz: z.strictObject({ quizId: z.string().min(1).max(40) }).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
   source: z
-    .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
+    .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx", "html"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
     .nullable()
     .default(null),
 });
@@ -548,11 +562,24 @@ export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: 
     }
     // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
     // Its last step moves on by itself after the slide's `seconds`, when it has some.
+    // An HTML presentation's slide is a screen slide a page (issue #768), each named by its title.
+    const html = deckHtmlElement(slide);
+    if (html) {
+      return Array.from({ length: html.pages }, (_, step) => {
+        const title = html.titles[step]?.trim();
+        return { ...one, lines: title ? [title] : one.lines, part: step, deck: { slideId: slide.id, step } };
+      });
+    }
     const steps = deckSlideSteps(slide);
     const advance = typeof slide.seconds === "number" ? { advance: slide.seconds } : {};
     if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
     return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
   });
+}
+
+/** A slide's HTML presentation (issue #768), when it shows one. */
+export function deckHtmlElement(slide: Pick<DeckSlide, "elements">): Extract<DeckElement, { kind: "html" }> | null {
+  return (slide.elements.find((element) => element.kind === "html") as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
 }
 
 /** A colour as a screen draws it: a brand's from `brandColors` (by id), else as written; an unknown brand colour is null. */
@@ -573,7 +600,7 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
   for (const face of document.fonts ?? []) ids.add(face.file);
   for (const slide of [...document.slides, ...(document.layouts ?? [])]) {
     if (slide.background.file) ids.add(slide.background.file);
-    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video" || element.kind === "sound") ids.add(element.file);
+    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video" || element.kind === "sound" || element.kind === "html") ids.add(element.file);
   }
   return [...ids];
 }
@@ -592,7 +619,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     const file = slide.background.file ? rename(slide.background.file) : undefined;
     const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
     const elements = slide.elements.flatMap((element): DeckElement[] => {
-      if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound") return [element];
+      if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound" && element.kind !== "html") return [element];
       const name = rename(element.file);
       return name ? [{ ...element, file: name }] : [];
     });
@@ -609,7 +636,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;
-  kind: "picture" | "video" | "sound" | "source" | "font";
+  kind: "picture" | "video" | "sound" | "source" | "font" | "html";
   mimeType: string;
   filename: string;
   sizeBytes: number;
@@ -644,7 +671,7 @@ export interface DeckLeftOutPlace {
 }
 
 /** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length; animations and slides' transitions. */
-export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions" | "fonts", number>>;
+export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions" | "fonts" | "outside", number>>;
 
 interface DeckOwner {
   ownerScope: "USER" | "TEAM" | "ORGANIZATION";

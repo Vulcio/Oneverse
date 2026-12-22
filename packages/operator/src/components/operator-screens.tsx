@@ -1,6 +1,6 @@
 import { readSyncLayers, SCREEN_SWITCHABLE_LAYERS, type QuizRunView, type ScreenSummary, type ScreenSwitchableLayer, type SetlistOfflineCopy, type SetScreenLooks, type SyncMember, type SyncStageCommand } from "@oneverse/core";
 import { ChevronDown, CornerUpLeft, Eraser, MonitorUp, Eye, EyeOff, Image, Layers2, LayoutGrid, MonitorOff, Presentation, RotateCcw, SquareDashed, TvMinimal, Type, Undo2, Video, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@oneverse/ui/lib/utils";
 import { ScreenStage } from "@oneverse/screen/components/screen-stage";
 import { DeckPlaysOnline } from "@oneverse/screen/components/deck-slide";
+import { DeckHtmlHere } from "@oneverse/screen/components/deck-html";
 import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
@@ -154,6 +155,9 @@ function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGive
   const { session, stage, offset } = useLive();
   const presenting = session?.presenting ?? null;
   const own = !!readSyncLayers(stage?.layers).screens?.[screen.id];
+  // What the presenter did on an HTML presentation's page (issue #768), done in the preview too.
+  const actsKey = JSON.stringify(presenting?.acts ?? []);
+  const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
   const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes, quizRuns });
   const details = look
     ? [
@@ -180,7 +184,7 @@ function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGive
         <div className={cn("relative overflow-hidden rounded-md bg-black ring-1 ring-border [container-type:size]", !screen.connected && "opacity-50")} style={{ aspectRatio: "16/9" }}>
           {screen.connected ? (
             <DeckPlaysOnline.Provider value={false}>
-              <ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} />
+              <DeckHtmlHere.Provider value={htmlControl}><ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} /></DeckHtmlHere.Provider>
             </DeckPlaysOnline.Provider>
           ) : (
             <div className="flex size-full items-center justify-center text-neutral-500" data-testid="operator-screen-missing">
