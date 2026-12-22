@@ -103,7 +103,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
     <div className="flex max-w-3xl flex-col gap-6" data-testid="event-date-page" data-event-id={date.eventId} data-event-date={date.date}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {/* Wide enough for its title: the buttons go under it rather than squeeze it. */}
+          <div className="flex min-w-0 grow basis-64 flex-wrap items-center gap-2">
           <h1 className={date.cancelled ? "text-2xl font-semibold line-through" : "text-2xl font-semibold"} data-testid="event-date-title">
             {date.title}
           </h1>

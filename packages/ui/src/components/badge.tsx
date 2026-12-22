@@ -14,7 +14,7 @@ function Badge({ className, variant = "default", ...props }: ComponentProps<"spa
   return (
     <span
       data-slot="badge"
-      className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", VARIANTS[variant], className)}
+      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-3", VARIANTS[variant], className)}
       {...props}
     />
   );
