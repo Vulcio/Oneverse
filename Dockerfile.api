@@ -52,7 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -r
 # packages, one per major version: pg_dump refuses a server newer than itself,
 # and the backup picks the one matching the server (pg-tools.ts's pgToolFor).
 # Add a major here when Postgres gets a new one.
-ARG POSTGRES_CLIENTS="16 17 18"
+ARG POSTGRES_CLIENTS="16 17 18 19"
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
  && apt-get install -y --no-install-recommends $(for major in ${POSTGRES_CLIENTS}; do echo postgresql-client-$major; done) \

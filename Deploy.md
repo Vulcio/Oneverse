@@ -504,9 +504,9 @@ that fails is retried 12 hours later; one missed while the Worker was down runs
 as soon as it's back.
 
 **pg_dump's version.** `Dockerfile.api` installs PostgreSQL's own client for
-majors 16, 17 and 18, and each backup and restore uses the one matching the
+majors 16 to 19, and each backup and restore uses the one matching the
 server (`pg_dump` refuses a server newer than itself). For a newer Postgres,
-rebuild with `--build-arg POSTGRES_CLIENTS="16 17 18 19"` (in Dokploy: the
+rebuild with `--build-arg POSTGRES_CLIENTS="16 17 18 19 20"` (in Dokploy: the
 app's build arguments), or the backups fail with "server version mismatch" in
 Admin > Backups.
 
@@ -548,6 +548,34 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -md sha256 -pass env:SETTINGS_E
 pg_restore --no-owner --no-acl -d postgresql://…/new_db oneverse.dump
 ```
 The files are plain copies, named by the SHA-256 of their bytes.
+
+### Moving to a new Postgres major
+
+Oneverse is tested on Postgres 19 (CI and `docker-compose.yml`) and works on
+16 and newer. A new major can't open an older one's data, so changing the
+database's image tag in Dokploy isn't enough: move the data with a backup.
+
+1. Deploy an API image that has the new major's client (16 to 19 are built in).
+2. In Dokploy, create a **new** Postgres database with the new image
+   (`postgres:19`). Leave the old one running.
+3. At a quiet time, press **Back up now** in Admin > Backups and wait for it:
+   it's the copy to go back to if anything goes wrong.
+4. Stop the API and the Worker, so nothing is written from here on.
+5. Copy the database into the new one, from a one-off container of the API's
+   image (its newest client reads the old server and writes the new one):
+   ```
+   pg=/usr/lib/postgresql/19/bin
+   $pg/pg_dump --format=custom --no-owner --no-acl -d postgresql://…/old_db \
+     | $pg/pg_restore --no-owner --no-acl --exit-on-error -d postgresql://…/new_db
+   ```
+   (Or `restore.js --skip-files --database-url …/new_db` from step 3's backup,
+   if nothing was written since.)
+6. Point `DATABASE_URL` on the API and the Worker at the new database and
+   redeploy both. Sign in, open a song and its file, check Admin > Backups'
+   next run.
+7. Keep the old database until you're sure, then delete it.
+
+Expect a few minutes of downtime, most of it the dump and the restore.
 
 ## 6. Versions, upgrading and rolling back
 
