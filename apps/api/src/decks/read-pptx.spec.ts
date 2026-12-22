@@ -3,6 +3,7 @@ import type { Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, gradientOf, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
+import { openPptx } from "./pptx-package.js";
 import { outlines, pptxMotion, preparePptx, unpaintedLines } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
@@ -216,7 +217,8 @@ describe("A PowerPoint made ready to read (#647)", () => {
       "ppt\\slideLayouts\\slideLayout1.xml",
       slideXml(sp('<p:ph type="body" idx="20"/>', '<p:spPr><a:xfrm rot="16200000"><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm></p:spPr>', '<a:lstStyle><a:lvl1pPr><a:defRPr cap="all"/></a:lvl1pPr></a:lstStyle><a:p/>')),
     );
-    const ready = await JSZip.loadAsync(await preparePptx((await zip.generateAsync({ type: "uint8array" })).buffer as ArrayBuffer));
+    const ready = await openPptx(await zip.generateAsync({ type: "uint8array" }));
+    await preparePptx(ready);
     const slide = await ready.file("ppt/slides/slide1.xml")!.async("string");
     expect(slide).toContain('<p:spPr><a:xfrm rot="16200000">');
     expect(slide).toContain("<a:t>SEPTEMBER</a:t>");
@@ -235,7 +237,8 @@ describe("A PowerPoint made ready to read (#647)", () => {
     ].join("")));
     zip.file("ppt/slides/_rels/slide1.xml.rels", '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>');
     zip.file("ppt/slideLayouts/slideLayout1.xml", slideXml(sp('<p:ph type="pic" idx="14"/>', `<p:spPr>${custom}</p:spPr>`, "<a:p/>") + sp('<p:ph type="pic" idx="15"/>', '<p:spPr><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom></p:spPr>', "<a:p/>")));
-    const ready = await JSZip.loadAsync(await preparePptx((await zip.generateAsync({ type: "uint8array" })).buffer as ArrayBuffer));
+    const ready = await openPptx(await zip.generateAsync({ type: "uint8array" }));
+    await preparePptx(ready);
     const slide = await ready.file("ppt/slides/slide1.xml")!.async("string");
     expect(slide).toContain(`<p:sp><p:nvSpPr><p:cNvPr id="4" name="oneverse:crop 10000 -35 0 0"/><p:cNvSpPr/><p:nvPr><p:ph type="pic" idx="14"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="1" y="2"/><a:ext cx="3" cy="4"/></a:xfrm>${custom}<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:spPr></p:sp>`);
     // An oval: pptxtojson reads it from the picture, given it here.
@@ -256,7 +259,7 @@ describe("a PowerPoint's animations and transitions (issue #652)", () => {
     );
     zip.file("ppt/slides/slide1.xml", `<p:sld>${fade("4")}</p:sld>`);
     zip.file("ppt/slides/slide2.xml", '<p:sld><mc:AlternateContent><mc:Choice><p:transition><p14:vortex/></p:transition></mc:Choice><mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>');
-    const motion = await pptxMotion(await zip.generateAsync({ type: "arraybuffer" }));
+    const motion = await pptxMotion(zip);
     expect(motion.map((one) => [one.transition?.effect ?? null, one.effects.map((effect) => `${effect.target.spid} ${effect.effect}`)])).toEqual([
       ["fade", []],
       [null, ["4 fade"]],

@@ -4,18 +4,19 @@ import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, De
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
 import { pptxTheme, withLayoutSlides, type PptxLayout } from "./pptx-layouts.js";
 import { withMotion } from "./pptx-motion.js";
+import { openPptx, PptxTooBig } from "./pptx-package.js";
 import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
-import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { importingWhere, isImporting, lockDeck, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 
@@ -58,6 +59,10 @@ export class DecksProcessor extends WorkerHost {
     const { deckId, fileId, userId, name } = job.data;
     const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true, mimeType: true } });
     if (!source) return { slides: 0 };
+    // Taken up again after its Worker stopped (issue #778): done already, given up on, or begun and left halfway.
+    const { importing } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } });
+    if (!isImporting(importing, fileId)) return { slides: 0 };
+    if (job.data.kept?.length) await this.discard(job.data.kept);
     const pptx = source.mimeType === PPTX_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
     const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null };
@@ -79,12 +84,15 @@ export class DecksProcessor extends WorkerHost {
           select: { id: true },
         });
         made.files.push({ id: file.id, storageKey: stored.hash });
+        await job.updateData({ ...job.data, kept: made.files });
         return file.id;
       };
       const { leftOut, places } = pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
       await this.prisma.client.$transaction(async (tx) => {
-        // Someone may have saved meanwhile: the slides go at the end of what's saved now.
-        const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
+        // Someone may have saved meanwhile: the slides go at the end of what's saved now, which nobody changes until they're in.
+        await lockDeck(tx, deckId);
+        const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, importing: true } });
+        if (!isImporting(row.importing, fileId)) throw new UnrecoverableError("Another file is being imported since");
         const now = readDeckDocument(row.document);
         const size = now.slides.length === 0 && made.page ? made.page : now.size;
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
@@ -106,14 +114,17 @@ export class DecksProcessor extends WorkerHost {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Couldn't make slides from ${name}: ${message}`);
       // The pictures kept so far aren't: the deck is as it was.
-      if (made.files.length > 0) {
-        await this.prisma.client.deckFile.deleteMany({ where: { id: { in: made.files.map((one) => one.id) } } });
-        await this.storage.deleteUnreferenced(made.files.map((one) => one.storageKey));
-      }
+      await this.discard(made.files);
       await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError ? message : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
     }
+  }
+
+  private async discard(files: { id: string; storageKey: string }[]) {
+    if (files.length === 0) return;
+    await this.prisma.client.deckFile.deleteMany({ where: { id: { in: files.map((one) => one.id) } } });
+    await this.storage.deleteUnreferenced(files.map((one) => one.storageKey));
   }
 
   /** Each page drawn as a picture, and a slide showing it whole with the words it holds. */
@@ -133,14 +144,18 @@ export class DecksProcessor extends WorkerHost {
    * deck takes the PowerPoint's shape. Each picture kept once, as the deck's.
    */
   private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
-    const ready = await preparePptx(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-    // Its slide layouts read as slides after its own (issue #720), to become the deck's layouts.
-    const design = await withLayoutSlides(ready).catch(() => ({ bytes: ready, slides: Number.MAX_SAFE_INTEGER, layouts: [] as PptxLayout[] }));
-    const read = await parsePptx(design.bytes, { imageMode: "base64", videoMode: "none", audioMode: "none" });
-    made.theme = await pptxTheme(ready).catch(() => null);
-    const motion = await pptxMotion(ready).catch(() => []);
+    // Unpacked once, for all that reads it (issue #778).
+    const zip = await openPptx(bytes).catch((error: unknown) => {
+      throw error instanceof PptxTooBig ? new UnrecoverableError(error.message) : error;
+    });
+    await preparePptx(zip);
+    made.theme = await pptxTheme(zip).catch(() => null);
+    const motion = await pptxMotion(zip).catch(() => []);
     // Its sections as the deck's (issue #719): a run of slides under one name is one section.
-    const sectionNames = await pptxSections(ready).catch(() => []);
+    const sectionNames = await pptxSections(zip).catch(() => []);
+    // Its slide layouts read as slides after its own (issue #720), to become the deck's layouts.
+    const design = await withLayoutSlides(zip).catch(() => ({ slides: Number.MAX_SAFE_INTEGER, layouts: [] as PptxLayout[] }));
+    const read = await parsePptx(await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), { imageMode: "base64", videoMode: "none", audioMode: "none" });
     const sectionOf = (index: number): string | undefined => {
       const name = sectionNames[index]?.slice(0, DECK_LIMITS.name);
       if (!name) return undefined;
@@ -157,14 +172,13 @@ export class DecksProcessor extends WorkerHost {
     const size = { width: page.width * place.scale, height: page.height * place.scale };
     const pictures = new Map<string, string | null>();
     const slides = read.slides.slice(0, Math.min(room, design.slides));
-    // Its videos and sounds (issue #722), read from the package as they're needed.
-    const zip = await JSZip.loadAsync(ready);
     const leftOut: PptxLeftOut = {};
     const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
       }
+      // Its videos and sounds (issue #722), read from the package as they're needed.
       for (const ref of pptxMedia(slide)) {
         if (!pictures.has(ref)) pictures.set(ref, await this.keepMedia(zip, ref, keep));
       }
@@ -191,7 +205,7 @@ export class DecksProcessor extends WorkerHost {
       // A plain white page with nothing on it is the blank slide the deck already has.
       if (one && (one.elements.length || one.background.file || one.background.gradient || one.background.color !== "#ffffff")) made.layouts.push(one);
     }
-    await this.keepFonts(ready, name, made, keep, leftOut);
+    await this.keepFonts(zip, name, made, keep, leftOut);
     if (Object.keys(leftOut).length) this.logger.log(`${name}: left out ${JSON.stringify(leftOut)}`);
     return { leftOut, places: places.slice(0, LEFT_OUT_PLACES) };
   }
@@ -202,8 +216,8 @@ export class DecksProcessor extends WorkerHost {
    * OpenType file. A face its maker doesn't allow, or that can't be read, is
    * left out and counted; its text keeps its stand-in.
    */
-  private async keepFonts(bytes: ArrayBuffer, name: string, made: Made, keep: Keep, leftOut: PptxLeftOut) {
-    const files = await pptxFonts(bytes).catch(() => []);
+  private async keepFonts(zip: JSZip, name: string, made: Made, keep: Keep, leftOut: PptxLeftOut) {
+    const files = await pptxFonts(zip).catch(() => []);
     const seen = new Set<string>();
     for (const file of files) {
       const read = fontFromEot(file, this.unpack);
@@ -253,8 +267,9 @@ export class DecksProcessor extends WorkerHost {
     }
   }
 
+  /** How far the import got, unless the deck has moved on to another one (or gave up on it). */
   private async setImporting(deckId: string, importing: DeckImporting) {
-    await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: importing as unknown as Prisma.InputJsonValue } });
+    await this.prisma.client.deck.updateMany({ where: importingWhere(deckId, importing.fileId), data: { importing: importing as unknown as Prisma.InputJsonValue } });
   }
 }
 

@@ -86,7 +86,7 @@ describe("a PowerPoint's embedded fonts", () => {
     );
     zip.file("ppt/fonts/font1.fntdata", eot(TRUETYPE));
     zip.file("ppt/fonts/font2.fntdata", eot(TRUETYPE, { weight: 700 }));
-    const found = await pptxFonts(await zip.generateAsync({ type: "arraybuffer" }));
+    const found = await pptxFonts(zip);
     expect(found.map((one) => [one.family, one.face, one.data.length])).toEqual([
       ["Brand & Co", "regular", 116],
       ["Brand & Co", "bold", 116],

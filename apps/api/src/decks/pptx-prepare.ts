@@ -1,11 +1,9 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { motionOf, type PptxMotion } from "./pptx-motion.js";
 
 /**
  * A PowerPoint made ready for pptxtojson (issue #647), fixing what real decks
  * showed it misses:
- * - a package whose parts are named with backslashes (some tools write them
- *   so): renamed with slashes, or nothing in it is found;
  * - a placeholder that takes its place from the slide's layout takes its turn
  *   and mirroring from there too (pptxtojson takes only the place);
  * - a placeholder left empty isn't shown, as in PowerPoint's slide show (only
@@ -22,19 +20,9 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   masters and in shapes that inherit from nothing.
  * - a chart's categories written on several levels are given as one
  *   (chartCategories), or pptxtojson reads none.
- * Everything else is left as it is.
+ * Everything else is left as it is. The package (`openPptx`) is changed in place.
  */
-export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
-  let zip = await JSZip.loadAsync(bytes);
-  const names = Object.keys(zip.files);
-  if (names.some((name) => name.includes("\\"))) {
-    const renamed = new JSZip();
-    for (const name of names) {
-      const entry = zip.files[name]!;
-      if (!entry.dir) renamed.file(name.replace(/\\/g, "/"), await entry.async("uint8array"));
-    }
-    zip = renamed;
-  }
+export async function preparePptx(zip: JSZip): Promise<void> {
   const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
   const layouts = new Map<string, Placeholders>();
   const placeholdersOf = async (name: string | null): Promise<Placeholders> => {
@@ -91,7 +79,6 @@ export async function preparePptx(bytes: ArrayBuffer): Promise<ArrayBuffer> {
     });
     if (shaped !== original) zip.file(name, shaped);
   }
-  return zip.generateAsync({ type: "arraybuffer", compression: "STORE" });
 }
 
 interface Placeholder {
@@ -239,8 +226,7 @@ export function relTarget(rels: string | null, kind: string, from: string): stri
 }
 
 /** Each slide's transition and animations (issue #652), in the PowerPoint's order (as pptxtojson reads its slides). */
-export async function pptxMotion(bytes: ArrayBuffer): Promise<PptxMotion[]> {
-  const zip = await JSZip.loadAsync(bytes);
+export async function pptxMotion(zip: JSZip): Promise<PptxMotion[]> {
   const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
   const presentation = (await read("ppt/presentation.xml")) ?? "";
   const rels = (await read("ppt/_rels/presentation.xml.rels")) ?? "";
@@ -266,8 +252,7 @@ export async function pptxMotion(bytes: ArrayBuffer): Promise<PptxMotion[]> {
  * by the slides' order: its name, or null for a slide in none. Empty when it
  * has none.
  */
-export async function pptxSections(bytes: ArrayBuffer): Promise<(string | null)[]> {
-  const zip = await JSZip.loadAsync(bytes);
+export async function pptxSections(zip: JSZip): Promise<(string | null)[]> {
   const presentation = (await zip.file("ppt/presentation.xml")?.async("string")) ?? "";
   const sections = /<p14:sectionLst\b[^>]*>([\s\S]*?)<\/p14:sectionLst>/.exec(presentation)?.[1];
   if (!sections) return [];

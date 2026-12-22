@@ -9,13 +9,14 @@ import { BrandsService } from "../brands/brands.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { sendFile } from "../files/send-file.js";
 import { fetchProviderImage, ProviderImageError } from "../images/provider-image.js";
+import { isJobGoing } from "../jobs/job-going.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
-import { saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { importingWhere, isImporting, lockDeck, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
@@ -37,6 +38,8 @@ const DECK_SELECT = {
   ownerOrganization: { select: { name: true } },
   files: { select: DECK_FILE_SELECT, orderBy: { createdAt: "asc" } },
 } as const satisfies Prisma.DeckSelect;
+/** An import's job, named after the file it reads. */
+const importJobId = (fileId: string) => `import-${fileId}`;
 type DeckRow = Prisma.DeckGetPayload<{ select: typeof DECK_SELECT }>;
 
 const SUMMARY_SELECT = {
@@ -96,7 +99,7 @@ export class DecksService {
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */
   private async saved(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
     const deck = await this.visible(user, deckId);
-    return present(deck, await this.access.canEdit(user, deck));
+    return present({ ...deck, importing: (await this.importingNow(deckId, deck.importing)) as unknown as Prisma.JsonValue }, await this.access.canEdit(user, deck));
   }
 
   /**
@@ -195,13 +198,17 @@ export class DecksService {
 
   /** A save from its history brought back, as a new save (the current one kept in the history too). Files since removed are left out. */
   async restore(user: AuthenticatedUser, deckId: string, revisionId: string) {
-    const deck = await this.changeable(user, deckId);
+    await this.changeable(user, deckId);
     const revision = await this.prisma.client.deckRevision.findFirst({ where: { id: revisionId, deckId }, select: { name: true, document: true } });
     if (!revision) throw new NotFoundException("This save isn't in the deck's history");
     const files = new Set((await this.prisma.client.deckFile.findMany({ where: { deckId }, select: { id: true } })).map((file) => file.id));
-    const current = readDeckDocument(deck.document);
     const old = withoutMissingFiles(readDeckDocument(revision.document), files);
-    await this.prisma.client.$transaction((tx) => saveDeckDocument(tx, deckId, { ...old, revision: current.revision }, user.id, { name: revision.name }));
+    await this.prisma.client.$transaction(async (tx) => {
+      // On top of what's saved now, even a moment ago: that's in the history too.
+      await lockDeck(tx, deckId);
+      const now = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
+      await saveDeckDocument(tx, deckId, { ...old, revision: readDeckDocument(now.document).revision }, user.id, { name: revision.name });
+    });
     return this.get(user, deckId);
   }
 
@@ -295,8 +302,8 @@ export class DecksService {
   /** An import's summary (or failure) closed; one still being made goes on. */
   async closeImport(user: AuthenticatedUser, deckId: string): Promise<void> {
     const deck = await this.changeable(user, deckId);
-    const importing = deck.importing as DeckImporting | null;
-    if (!importing || (importing.state !== "done" && importing.state !== "failed")) return;
+    const importing = await this.importingNow(deckId, deck.importing);
+    if (!importing || isImporting(importing)) return;
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: Prisma.DbNull } });
   }
 
@@ -311,8 +318,7 @@ export class DecksService {
     const kind = importKind(file);
     if (!kind) throw new BadRequestException("Slides are made from a PDF or a PowerPoint (.pptx): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
-    const importing = deck.importing as DeckImporting | null;
-    if (importing && importing.state !== "failed" && importing.state !== "done") throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
+    if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
     const stored = await this.storage.put(file.buffer, mimeType);
@@ -323,8 +329,31 @@ export class DecksService {
     });
     const state: DeckImporting = { fileId: source.id, name, state: "waiting", done: 0, pages: 0 };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
-    await this.queue.add("import", { deckId, fileId: source.id, userId: user.id, name }, { removeOnComplete: 50, removeOnFail: 50 });
+    await this.queue.add("import", { deckId, fileId: source.id, userId: user.id, name }, { jobId: importJobId(source.id), removeOnComplete: 50, removeOnFail: 50 });
     return this.get(user, deckId);
+  }
+
+  /**
+   * The deck's import as it really is (issue #778): one that says it's going
+   * but whose job is gone - its Worker stopped, twice - has failed, and the
+   * deck can import again.
+   */
+  private async importingNow(deckId: string, stored: Prisma.JsonValue): Promise<DeckImporting | null> {
+    const importing = stored as unknown as DeckImporting | null;
+    if (!importing || !isImporting(importing)) return importing;
+    const { fileId, name } = importing;
+    const source = await this.prisma.client.deckFile.findUnique({ where: { id: fileId }, select: { createdAt: true } });
+    if (source && (await isJobGoing(this.queue, importJobId(fileId), source.createdAt, (data) => data.fileId === fileId))) return importing;
+    const kept = (await this.queue.getJob(importJobId(fileId)))?.data.kept ?? [];
+    const failed: DeckImporting = { fileId, name, state: "failed", done: 0, pages: 0, error: "It stopped before it finished. Import it again" };
+    const { count } = await this.prisma.client.deck.updateMany({ where: importingWhere(deckId, fileId), data: { importing: failed as unknown as Prisma.InputJsonValue } });
+    if (count === 0) return (await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } })).importing as unknown as DeckImporting | null;
+    // What it had made so far, on no slide.
+    if (kept.length > 0) {
+      await this.prisma.client.deckFile.deleteMany({ where: { id: { in: kept.map((one) => one.id) } } });
+      await this.storage.deleteUnreferenced(kept.map((one) => one.storageKey));
+    }
+    return failed;
   }
 
   /** A deck in a set (issue #646): what a set item shows, for someone who can see it. Null when they can't. */

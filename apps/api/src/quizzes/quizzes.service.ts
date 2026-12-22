@@ -9,7 +9,7 @@ import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import type { Request, Response } from "express";
 import { isValidQuizFileSignature, presentQuizFiles, QUIZ_FILE_LIMITS, QUIZ_FILE_SELECT, quizFileType } from "./quiz-files.js";
-import { saveQuizDocument } from "./quiz-history.js";
+import { lockQuiz, saveQuizDocument } from "./quiz-history.js";
 
 const QUIZ_SELECT = {
   id: true,
@@ -110,10 +110,14 @@ export class QuizzesService {
     const quiz = await this.changeable(user, quizId);
     const revision = await this.prisma.client.quizRevision.findFirst({ where: { id: revisionId, quizId }, select: { name: true, document: true } });
     if (!revision) throw new NotFoundException("This save isn't in the quiz's history");
-    const current = readQuizDocument(quiz.document);
     // Media removed since is left out.
     const old = quizWithoutMissingFiles(readQuizDocument(revision.document), new Set(quiz.files.map((file) => file.id)));
-    await this.prisma.client.$transaction((tx) => saveQuizDocument(tx, quizId, { ...old, revision: current.revision }, user.id, { name: revision.name }));
+    await this.prisma.client.$transaction(async (tx) => {
+      // On top of what's saved now, even a moment ago: that's in the history too.
+      await lockQuiz(tx, quizId);
+      const now = await tx.quiz.findUniqueOrThrow({ where: { id: quizId }, select: { document: true } });
+      await saveQuizDocument(tx, quizId, { ...old, revision: readQuizDocument(now.document).revision }, user.id, { name: revision.name });
+    });
     return this.get(user, quizId);
   }
 

@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import { relsOf, relTarget } from "./pptx-prepare.js";
 
 /** A slide layout a PowerPoint's slides use (issue #720), read as a slide of its own at the end of the package. */
@@ -34,10 +34,10 @@ const PROMPTS: Record<string, string> = { title: "Title", ctrTitle: "Title", sub
  * its layout's and master's own shapes and background, and a placeholder a
  * slide fills in as a shape with its prompt (a picture's too, to be told
  * apart by its id). Their slides are read as the deck's layouts, never as
- * its slides.
+ * its slides. The package is changed in place, so what lists its own slides
+ * (motion, sections) is read before.
  */
-export async function withLayoutSlides(bytes: ArrayBuffer): Promise<{ bytes: ArrayBuffer; slides: number; layouts: PptxLayout[] }> {
-  const zip = await JSZip.loadAsync(bytes);
+export async function withLayoutSlides(zip: JSZip): Promise<{ slides: number; layouts: PptxLayout[] }> {
   const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
   let presentation = (await read("ppt/presentation.xml")) ?? "";
   let presentationRels = (await read("ppt/_rels/presentation.xml.rels")) ?? "";
@@ -56,7 +56,7 @@ export async function withLayoutSlides(bytes: ArrayBuffer): Promise<{ bytes: Arr
     if (layout && !used.includes(layout) && zip.file(layout)) used.push(layout);
   }
   const slides = entries.length;
-  if (!used.length) return { bytes, slides, layouts: [] };
+  if (!used.length) return { slides, layouts: [] };
 
   let types = (await read("[Content_Types].xml")) ?? "";
   let nextId = Math.max(255, ...[...list.matchAll(/\bid="(\d+)"/g)].map((match) => Number(match[1]))) + 1;
@@ -99,7 +99,7 @@ export async function withLayoutSlides(bytes: ArrayBuffer): Promise<{ bytes: Arr
   zip.file("ppt/presentation.xml", presentation);
   zip.file("ppt/_rels/presentation.xml.rels", presentationRels);
   zip.file("[Content_Types].xml", types);
-  return { bytes: await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), slides, layouts };
+  return { slides, layouts };
 }
 
 const COLOR_NAMES: [string, string][] = [
@@ -116,8 +116,7 @@ const COLOR_NAMES: [string, string][] = [
 ];
 
 /** The theme of a PowerPoint's first master (issue #720): its colours and its headings' and body's fonts. Null when it has none. */
-export async function pptxTheme(bytes: ArrayBuffer): Promise<PptxTheme | null> {
-  const zip = await JSZip.loadAsync(bytes);
+export async function pptxTheme(zip: JSZip): Promise<PptxTheme | null> {
   const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
   const master = Object.keys(zip.files)
     .filter((name) => /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(name))

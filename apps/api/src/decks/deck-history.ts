@@ -1,4 +1,4 @@
-import { readDeckDocument, type DeckDocument } from "@oneverse/core";
+import { readDeckDocument, type DeckDocument, type DeckImporting } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { currentAgent } from "../agents/agent-context.js";
 
@@ -11,6 +11,24 @@ export interface DeckImportJob {
   fileId: string;
   userId: string;
   name: string;
+  /** The deck's files made so far, taken away if it starts again. */
+  kept?: { id: string; storageKey: string }[];
+}
+
+/** Whether the deck is making slides from this file: it waits for the Worker, or the Worker is at it. */
+export function isImporting(importing: unknown, fileId?: string): boolean {
+  const one = importing as DeckImporting | null;
+  return !!one && (one.state === "waiting" || one.state === "working") && (fileId === undefined || one.fileId === fileId);
+}
+
+/** The same, as a condition on a deck. */
+export function importingWhere(deckId: string, fileId: string): Prisma.DeckWhereInput {
+  return { id: deckId, AND: [{ importing: { path: ["fileId"], equals: fileId } }, { OR: ["waiting", "working"].map((state) => ({ importing: { path: ["state"], equals: state } })) }] };
+}
+
+/** The deck's row held until the transaction ends: what's read from it now is what's saved until then. */
+export async function lockDeck(tx: Prisma.TransactionClient, deckId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Deck" WHERE id = ${deckId} FOR UPDATE`;
 }
 
 /**
@@ -21,7 +39,7 @@ export interface DeckImportJob {
  * both pass the check.
  */
 export async function saveDeckDocument(tx: Prisma.TransactionClient, deckId: string, document: DeckDocument, userId: string | null, options: { name?: string } = {}): Promise<boolean> {
-  await tx.$queryRaw`SELECT id FROM "Deck" WHERE id = ${deckId} FOR UPDATE`;
+  await lockDeck(tx, deckId);
   const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { name: true, document: true } });
   const current = readDeckDocument(deck.document);
   if (current.revision !== document.revision) return false;

@@ -25,6 +25,7 @@
 "api/deck-passages": 3,
 "api/deck-templates": 3,
 "api/decks": 4,
+"api/imports-stopped": 15,
 "api/quizzes": 4,
 "api/quiz-files": 3,
 "api/quiz-runs": 4,

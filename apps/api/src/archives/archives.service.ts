@@ -9,6 +9,7 @@ import { rm, stat } from "node:fs/promises";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
+import { isJobGoing } from "../jobs/job-going.js";
 import { ARCHIVES_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { SongHistoryService } from "../song-versions/song-history.service.js";
@@ -33,6 +34,10 @@ export const IMPORT_JOB = "import";
 export const ARCHIVE_TICK = "archive-tick";
 
 type Row = Prisma.ContentArchiveGetPayload<object>;
+
+const isGoing = (row: Row) => row.status === "PENDING" || row.status === "RUNNING";
+/** An archive's job, named after it. */
+const jobIdOf = (row: Row) => `${row.kind === "EXPORT" ? EXPORT_JOB : IMPORT_JOB}-${row.id}`;
 
 export interface ArchiveSummary {
   id: string;
@@ -96,24 +101,24 @@ export class ArchivesService {
       this.prisma.client.contentArchive.findMany({ where: whereOwner(owner), orderBy: { createdAt: "desc" }, take: 20 }),
       this.prisma.client.archiveSchedule.findFirst({ where: whereOwner(owner), select: { id: true } }),
     ]);
-    return { weekly: !!schedule, archives: rows.map((row) => this.summary(row)) };
+    return { weekly: !!schedule, archives: (await Promise.all(rows.map((row) => this.asItIs(row)))).map((row) => this.summary(row)) };
   }
 
   async get(user: AuthenticatedUser, archiveId: string): Promise<ArchiveSummary> {
-    return this.summary(await this.ownRow(user, archiveId));
+    return this.summary(await this.asItIs(await this.ownRow(user, archiveId)));
   }
 
   /** An archive made now; the one already being made, if there's one. */
   async requestExport(user: AuthenticatedUser, scope: ArchiveScopeName, id?: string): Promise<ArchiveSummary> {
     const owner = await this.ownerFor(user, scope, id);
     const going = await this.prisma.client.contentArchive.findFirst({ where: { ...whereOwner(owner), kind: "EXPORT", status: { in: ["PENDING", "RUNNING"] } } });
-    if (going) return this.summary(going);
+    if (going && isGoing(await this.asItIs(going))) return this.summary(going);
     return this.summary(await this.queueExport(owner, "MANUAL", user.id));
   }
 
   async queueExport(owner: ArchiveOwner, trigger: "MANUAL" | "WEEKLY", requestedByUserId: string | null): Promise<Row> {
     const row = await this.prisma.client.contentArchive.create({ data: { kind: "EXPORT", trigger, scope: owner.scope, ...ownerColumns(owner), requestedByUserId } });
-    await this.queue.add(EXPORT_JOB, { archiveId: row.id }, { removeOnComplete: 100, removeOnFail: 100 });
+    await this.queue.add(EXPORT_JOB, { archiveId: row.id }, { jobId: jobIdOf(row), removeOnComplete: 100, removeOnFail: 100 });
     return row;
   }
 
@@ -139,7 +144,7 @@ export class ArchivesService {
       const row = await this.prisma.client.contentArchive.create({
         data: { kind: "IMPORT", scope: owner.scope, ...ownerColumns(owner), requestedByUserId: user.id, storageKey: sha256, sizeBytes: BigInt(size), filename: file.originalname.slice(0, 200) },
       });
-      await this.queue.add(IMPORT_JOB, { archiveId: row.id }, { removeOnComplete: 100, removeOnFail: 100 });
+      await this.queue.add(IMPORT_JOB, { archiveId: row.id }, { jobId: jobIdOf(row), removeOnComplete: 100, removeOnFail: 100 });
       return this.summary(row);
     } finally {
       await rm(file.path, { force: true });
@@ -148,7 +153,7 @@ export class ArchivesService {
 
   /** An archive's file deleted, and the archive with it. */
   async remove(user: AuthenticatedUser, archiveId: string): Promise<void> {
-    const row = await this.ownRow(user, archiveId);
+    const row = await this.asItIs(await this.ownRow(user, archiveId));
     if (row.status === "RUNNING") throw new BadRequestException(["This archive is being made or imported: wait for it to finish"]);
     await this.prisma.client.contentArchive.delete({ where: { id: row.id } });
     if (row.storageKey) await this.storage.deleteUnreferenced([row.storageKey]);
@@ -165,7 +170,8 @@ export class ArchivesService {
   // The Worker's side.
 
   async runExport(archiveId: string): Promise<unknown> {
-    const row = await this.start(archiveId);
+    // Its Worker may have stopped halfway: made again from the start.
+    const row = await this.start(archiveId, ["PENDING", "RUNNING"]);
     if (!row) return { skipped: true };
     const folder = await workFolder();
     try {
@@ -196,7 +202,11 @@ export class ArchivesService {
 
   async runImport(archiveId: string): Promise<unknown> {
     const row = await this.start(archiveId);
-    if (!row) return { skipped: true };
+    if (!row) {
+      // Taken up again after its Worker stopped halfway: some of it may be in, so it isn't done twice.
+      await this.stopped(archiveId);
+      return { skipped: true };
+    }
     const folder = await workFolder();
     const stored: string[] = [];
     try {
@@ -243,13 +253,31 @@ export class ArchivesService {
     }
     // What's left of old ones, after three months.
     await db.contentArchive.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 90 * DAY) }, status: { in: ["DONE", "FAILED"] }, storageKey: null } });
-    // One stuck (its process gone), failed after a day.
-    await db.contentArchive.updateMany({ where: { status: { in: ["PENDING", "RUNNING"] }, createdAt: { lt: new Date(now.getTime() - DAY) } }, data: { status: "FAILED", error: "It stopped before it finished" } });
+    // Those stuck (their process gone) that nobody looked at.
+    for (const row of await db.contentArchive.findMany({ where: { status: { in: ["PENDING", "RUNNING"] } }, orderBy: { createdAt: "asc" }, take: 200 })) await this.asItIs(row);
     return { queued: due.length, expired: expired.length };
   }
 
-  private async start(archiveId: string): Promise<Row | null> {
-    const claimed = await this.prisma.client.contentArchive.updateMany({ where: { id: archiveId, status: "PENDING" }, data: { status: "RUNNING", startedAt: new Date() } });
+  /** The archive as it really is (issue #778): one that says it's going but whose job is gone has failed. */
+  private async asItIs(row: Row): Promise<Row> {
+    if (!isGoing(row) || (await isJobGoing<{ archiveId?: string }>(this.queue, jobIdOf(row), row.createdAt, (data) => data.archiveId === row.id))) return row;
+    await this.stopped(row.id);
+    return (await this.prisma.client.contentArchive.findUnique({ where: { id: row.id } })) ?? row;
+  }
+
+  /** Failed, unless it ended by itself meanwhile; an import's uploaded file goes with it. */
+  private async stopped(archiveId: string): Promise<void> {
+    const db = this.prisma.client;
+    const { count } = await db.contentArchive.updateMany({ where: { id: archiveId, status: { in: ["PENDING", "RUNNING"] } }, data: { status: "FAILED", error: "It stopped before it finished", finishedAt: new Date() } });
+    if (count === 0) return;
+    const row = await db.contentArchive.findUnique({ where: { id: archiveId }, select: { kind: true, storageKey: true } });
+    if (row?.kind !== "IMPORT" || !row.storageKey) return;
+    await db.contentArchive.update({ where: { id: archiveId }, data: { storageKey: null } });
+    await this.storage.deleteUnreferenced([row.storageKey]);
+  }
+
+  private async start(archiveId: string, from: ("PENDING" | "RUNNING")[] = ["PENDING"]): Promise<Row | null> {
+    const claimed = await this.prisma.client.contentArchive.updateMany({ where: { id: archiveId, status: { in: from } }, data: { status: "RUNNING", startedAt: new Date() } });
     if (claimed.count === 0) return null;
     return this.prisma.client.contentArchive.findUniqueOrThrow({ where: { id: archiveId } });
   }

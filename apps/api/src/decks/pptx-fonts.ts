@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import type JSZip from "jszip";
 
 /** One face of a font a PowerPoint carries (`ppt/fonts/*.fntdata`), as its text names it. */
 export interface PptxFontFile {
@@ -30,8 +30,7 @@ const FACES = ["regular", "bold", "italic", "boldItalic"] as const;
  * its presentation lists, with the family its text names, read from the
  * part its relationship points to. Nothing when it carries none.
  */
-export async function pptxFonts(bytes: ArrayBuffer): Promise<PptxFontFile[]> {
-  const zip = await JSZip.loadAsync(bytes);
+export async function pptxFonts(zip: JSZip): Promise<PptxFontFile[]> {
   const read = async (name: string) => (await zip.file(name)?.async("string")) ?? null;
   const presentation = (await read("ppt/presentation.xml")) ?? "";
   const list = /<p:embeddedFontLst\b[^>]*>([\s\S]*?)<\/p:embeddedFontLst>/.exec(presentation)?.[1];

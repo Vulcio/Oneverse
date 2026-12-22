@@ -32,3 +32,5 @@ Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'a
 - dans une organisation, le contenu de chaque équipe va à son équipe (la même, ou une du même nom), ou à une nouvelle équipe faite pour lui, dont vous êtes l'admin.
 
 Une fois fini, la carte indique ce qui est arrivé, ce qui était déjà là, et ce qui n'a pas pu être importé et pourquoi - un chant d'un déroulé qui n'est pas sur ce serveur, par exemple, ou que vous ne pouvez pas voir. Les notes écrites par d'autres arrivent à votre nom, commençant par le leur.
+
+Si le serveur s'arrête pendant une importation, la carte dit qu'elle s'est arrêtée avant la fin. Importez à nouveau la même archive : ce qui est déjà arrivé est utilisé tel quel, et le reste arrive.

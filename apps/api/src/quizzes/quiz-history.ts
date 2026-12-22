@@ -11,7 +11,7 @@ export const QUIZ_HISTORY_KEPT = 100;
  * transaction, the row locked first, as saveDeckDocument does.
  */
 export async function saveQuizDocument(tx: Prisma.TransactionClient, quizId: string, document: QuizDocument, userId: string | null, options: { name?: string } = {}): Promise<boolean> {
-  await tx.$queryRaw`SELECT id FROM "Quiz" WHERE id = ${quizId} FOR UPDATE`;
+  await lockQuiz(tx, quizId);
   const quiz = await tx.quiz.findUniqueOrThrow({ where: { id: quizId }, select: { name: true, document: true } });
   const current = readQuizDocument(quiz.document);
   if (current.revision !== document.revision) return false;
@@ -21,4 +21,9 @@ export async function saveQuizDocument(tx: Prisma.TransactionClient, quizId: str
   const old = await tx.quizRevision.findMany({ where: { quizId }, select: { id: true }, orderBy: { revision: "desc" }, skip: QUIZ_HISTORY_KEPT });
   if (old.length > 0) await tx.quizRevision.deleteMany({ where: { id: { in: old.map((one) => one.id) } } });
   return true;
+}
+
+/** The quiz's row held until the transaction ends: what's read from it now is what's saved until then. */
+export async function lockQuiz(tx: Prisma.TransactionClient, quizId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Quiz" WHERE id = ${quizId} FOR UPDATE`;
 }
