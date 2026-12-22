@@ -22,6 +22,7 @@ import { AddPassage, AddSongs, AddText } from "./-add-songs";
 import { AddDeck, AddQuiz } from "#/components/set-deck-item";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
+import { ShowOnScreenButton } from "#/components/show-on-screen";
 import { SetExportButton } from "#/components/set-export";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { OfflinePinButton } from "#/components/offline-pin-button";
@@ -175,6 +176,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               {resuming ? t("live.resume") : t("live.start")}
             </Button>
           ) : null}
+          {/* On a screen paired before, with one tap (issue #786). */}
+          {set.canEdit ? <ShowOnScreenButton setId={set.id} /> : null}
           {/* The operator's view (issues #269, #358): the screens, their slides, timers and messages. */}
           {set.canEdit ? (
             <Button variant="outline" render={<Link to="/sets/$setlistId/operate" params={{ setlistId: set.id }} />} data-testid="set-operate">

@@ -2,10 +2,9 @@ import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chart
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides } from "#/components/set-deck-item";
-import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, MonitorUp, Plus, Rabbit, Shrink, Turtle } from "lucide-react";
+import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Rabbit, Shrink, Turtle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type TouchEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "@tanstack/react-router";
 import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
 import { CommandSearch, openCommandSearch } from "#/components/command-search";
 import { DropdownMenuItem } from "@oneverse/ui/components/dropdown-menu";
@@ -15,6 +14,7 @@ import { useGridControls } from "#/lib/grid-controls";
 import { ChordGrid } from "#/components/chord-grid";
 import { StructureBar, useCurrentPass } from "#/components/structure-bar";
 import { WordsView } from "#/components/words-view";
+import { ShowOnScreenLink } from "#/components/show-on-screen";
 import { useWordsOnScreen } from "#/lib/words-view";
 import { useDrumsOnScreen, usePageBeat } from "#/lib/song-beat";
 import { DrumsView } from "#/components/drums-view";
@@ -581,12 +581,7 @@ export function LiveView({
             previous={previous}
             onSlidePass={goToPass}
             music={music}
-            manage={
-              <Link to="/screens" search={{ setlistId: song.setId }} className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:underline" data-testid="present-add-screen">
-                <MonitorUp className="size-3.5" />
-                {t("screens.manage")}
-              </Link>
-            }
+            manage={sync.canLead ? <ShowOnScreenLink setId={song.setId} /> : null}
           />
         </OperatorProvider>
       ) : null}

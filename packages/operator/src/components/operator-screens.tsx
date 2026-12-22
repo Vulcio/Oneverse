@@ -3,7 +3,6 @@ import { ChevronDown, CornerUpLeft, Eraser, MonitorUp, Eye, EyeOff, Image, Layer
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -15,6 +14,7 @@ import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
 import { changeOperatorDisplay, useOperatorDisplay } from "../lib/display-options";
 import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
+import { ScreenChoices } from "./screen-choices";
 import { ProgramCard } from "./operator-stage";
 import type { OperatorItem } from "./operator-rundown";
 
@@ -99,7 +99,7 @@ export function ScreensView({ copy, items, itemId, expected, send, onScreensChan
         <h3 className="text-sm font-semibold">{t("screens.operator.screensView.title")}</h3>
         <span className="text-xs text-muted-foreground">{t("screens.operator.screensView.count", { count: screens.filter((screen) => screen.connected).length })}</span>
         <div className="ml-auto flex items-center gap-0.5">
-          <BorrowScreen onBorrowed={onScreensChanged} />
+          <BorrowScreen setId={copy.set.id} onBorrowed={onScreensChanged} />
           {display.previews ? (
             <>
               <IconToggle icon={LayoutGrid} label={t("screens.operator.screensView.grid")} on={display.screens === "grid"} onClick={() => changeOperatorDisplay({ screens: "grid" })} testid="operator-screens-grid" />
@@ -297,50 +297,11 @@ export function LayerBar({ send, screen }: { send: (command: SyncStageCommand) =
  * that show something else now - a lobby TV, the side screens - each put on
  * this set for an hour or a few, then back to what it showed by itself.
  */
-function BorrowScreen({ onBorrowed }: { onBorrowed?: () => void }) {
-  const { t, i18n } = useTranslation();
+function BorrowScreen({ setId, onBorrowed }: { setId: string; onBorrowed?: () => void }) {
+  const { t } = useTranslation();
   const { borrowing } = useOperatorHost();
   const [open, setOpen] = useState(false);
-  const [screens, setScreens] = useState<ScreenSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [hours, setHours] = useState(3);
-  const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open || !borrowing) return;
-    let live = true;
-    setError(null);
-    borrowing
-      .list()
-      .then((list) => live && setScreens(list))
-      .catch(() => live && setError(t("screens.operator.borrow.notAllowed")));
-    return () => {
-      live = false;
-    };
-  }, [open, borrowing, t]);
   if (!borrowing) return null;
-  const shows = (screen: ScreenSummary) =>
-    screen.borrowed
-      ? t("screens.operator.borrow.borrowedBy", { name: screen.borrowed.by, setName: screen.setlist?.name ?? t("screens.operator.borrow.aSet") })
-      : screen.setMode === "LOCATION" && screen.location
-        ? t("screens.operator.borrow.atLocation", { location: screen.location.name })
-        : screen.setMode === "DAY"
-          ? t("screens.operator.borrow.daysSet")
-          : screen.setlist
-            ? (screen.setlist.name ?? t("screens.operator.borrow.aSet"))
-            : t("screens.operator.borrow.noSet");
-  const borrow = async (screen: ScreenSummary) => {
-    setBusy(screen.id);
-    try {
-      await borrowing.borrow(screen.id, hours);
-      setOpen(false);
-      onBorrowed?.();
-    } catch {
-      setError(t("screens.operator.borrow.failed"));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const until = new Date(Date.now() + hours * 3600_000).toLocaleTimeString(i18n.language, { timeStyle: "short" });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button size="icon" variant="ghost" className="size-7" aria-label={t("screens.operator.borrow.button")} title={t("screens.operator.borrow.button")} data-testid="operator-borrow" />}>
@@ -349,34 +310,15 @@ function BorrowScreen({ onBorrowed }: { onBorrowed?: () => void }) {
       <PopoverContent align="end" className="flex w-80 flex-col gap-2 p-3" data-testid="operator-borrow-list">
         <p className="text-sm font-semibold">{t("screens.operator.borrow.title")}</p>
         <p className="text-xs text-muted-foreground">{t("screens.operator.borrow.hint")}</p>
-        <label className="flex items-center justify-between gap-2 text-sm">
-          <span>{t("screens.operator.borrow.for")}</span>
-          <NativeSelect compact value={String(hours)} onChange={(event) => setHours(Number(event.target.value))} data-testid="operator-borrow-hours">
-            {[1, 3, 6, 12].map((one) => (
-              <option key={one} value={one}>
-                {t("screens.operator.borrow.hours", { count: one })}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <p className="text-xs text-muted-foreground">{t("screens.operator.borrow.until", { time: until })}</p>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {screens === null && !error ? <p className="text-sm text-muted-foreground">{t("screens.operator.connecting")}</p> : null}
-        {screens?.length === 0 ? <p className="text-sm text-muted-foreground">{t("screens.operator.borrow.none")}</p> : null}
-        <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-          {screens?.map((screen) => (
-            <li key={screen.id} className="flex items-center gap-2 rounded-md border px-2 py-1.5" data-testid="operator-borrow-screen" data-screen={screen.id}>
-              <span className={cn("size-2 shrink-0 rounded-full", screen.online ? "bg-emerald-500" : "bg-muted-foreground/40")} aria-label={screen.online ? t("screens.operator.borrow.online") : t("screens.operator.notConnected")} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{screen.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{shows(screen)}</span>
-              </span>
-              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy !== null} onClick={() => void borrow(screen)} data-testid="operator-borrow-go">
-                {t("screens.operator.borrow.go")}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <ScreenChoices
+          setId={setId}
+          borrowing={borrowing}
+          action={t("screens.operator.borrow.go")}
+          onShown={() => {
+            setOpen(false);
+            onBorrowed?.();
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

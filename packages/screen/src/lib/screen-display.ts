@@ -409,9 +409,11 @@ export function useScreenDisplay(): ScreenDisplayState {
     function connect() {
       const ws = new WebSocket(`${getApiUrl().replace(/^http/, "ws").replace(/\/$/, "")}${SYNC_PATH}`);
       socket = ws;
+      // Its other pairings (issue #786), named so that a set put on one of them brings it up here.
+      const others = storedProfiles().flatMap((one) => (one.token === kept ? [] : [one.token]));
       ws.onopen = () => {
         retries = 0;
-        ws.send(JSON.stringify({ type: "screen", token }));
+        ws.send(JSON.stringify({ type: "screen", token, ...(others.length && { others }) }));
         ws.send(JSON.stringify({ type: "ping", id: Date.now(), sent: Date.now() }));
         pinger = setInterval(() => ws.send(JSON.stringify({ type: "ping", id: Date.now(), sent: Date.now() })), PING_EVERY_MS);
         // What it is and how it's drawing (issue #286): once it has drawn a little, then every half minute.
@@ -429,6 +431,11 @@ export function useScreenDisplay(): ScreenDisplayState {
         if (message.type === "error" && message.code === "disconnected") return forget();
         // Paired again from Screens (issue #284): a code shown for another profile.
         if (message.type === "pair-again") return setAdding(true);
+        // A set put on another of its pairings (issue #786): that one, as if picked from its menu.
+        if (message.type === "show-pairing") {
+          const wanted = others[message.index];
+          return showScreenProfile(storedProfiles().findIndex((one) => one.token === wanted));
+        }
         if (message.type === "screen") {
           // Another set, mode or name: loaded again.
           online = true;

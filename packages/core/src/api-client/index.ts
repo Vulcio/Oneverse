@@ -1082,6 +1082,8 @@ export interface ScreenSummary {
   resource?: { id: string; name: string } | null;
   /** Connected now (issue #267); left out where it isn't known (a screen's own view of itself). */
   online?: boolean;
+  /** Its screen is connected, showing another of its pairings (issue #786); left out by an older API. */
+  standby?: boolean;
   createdAt: string;
   /** Its look (issue #194): a saved theme, or a built-in one by its id; neither, the default. */
   themeId: string | null;

@@ -35,8 +35,9 @@ export function screensEndpoints({ request }: EndpointContext) {
     listScreenPairingOwners: () => request<{ teams: { id: string; name: string }[]; organizations: { id: string; name: string }[] }>("/screens/owners"),
     listScreens: (setlistId?: string) => request<ScreenSummary[]>(`/screens${setlistId ? `?setlistId=${encodeURIComponent(setlistId)}` : ""}`),
     getSetScreenLooks: (setlistId: string) => request<SetScreenLooks>(`/screens/looks?setlistId=${encodeURIComponent(setlistId)}`),
-    /** The screens one may borrow for a set (issue #480). */
-    listBorrowableScreens: (setlistId: string) => request<ScreenSummary[]>(`/screens/borrowable?setlistId=${encodeURIComponent(setlistId)}`),
+    /** The screens one may borrow for a set (issue #480); with `all`, also those showing it already (issue #786). */
+    listBorrowableScreens: (setlistId: string, all = false) => request<ScreenSummary[]>(`/screens/borrowable?setlistId=${encodeURIComponent(setlistId)}${all ? "&all=true" : ""}`),
+    /** Refused with SCREEN_BUSY (409) while someone else presents on it, unless `takeOver` (issue #786). */
     borrowScreen: (screenId: string, data: BorrowScreenRequest) => request<ScreenSummary>(`/screens/${screenId}/borrow`, { method: "POST", body: JSON.stringify(data) }),
     giveBackScreen: (screenId: string) => request<void>(`/screens/${screenId}/give-back`, { method: "POST" }),
     updateScreen: (screenId: string, data: UpdateScreenRequest) => request<ScreenSummary>(`/screens/${screenId}`, { method: "PATCH", body: JSON.stringify(data) }),

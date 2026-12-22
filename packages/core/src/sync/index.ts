@@ -457,8 +457,8 @@ export type SyncClientMessage =
   | { type: "quiz-watch"; runId: string }
   /** On Oneverse Pulse's own server (issue #247), in place of hello: a pass the cloud signed (live/pass.ts). Answered with `ready`. */
   | { type: "enter"; pass: string }
-  /** A screen signs in with its screen token (issue #186), in place of hello; it joins its set by itself. */
-  | { type: "screen"; token: string }
+  /** A screen signs in with its screen token (issue #186), in place of hello; it joins its set by itself. `others`: the tokens of its other pairings (issue #786), so it can be told to show one of them. */
+  | { type: "screen"; token: string; others?: string[] }
   | { type: "ping"; id: number; sent: number }
   /** A screen's report about itself (issue #286, ScreenReport), every half minute; kept for its owner to see. */
   | { type: "report"; report: unknown }
@@ -575,6 +575,8 @@ export type SyncServerMessage =
   | { type: "screen"; screen: SyncScreenInfo }
   /** To a screen (issue #284): show a pairing code again, for another profile beside its own. */
   | { type: "pair-again" }
+  /** To a screen (issue #786): a set was put on another of its pairings, the one at `index` in the `others` it signed in with: show that one. */
+  | { type: "show-pairing"; index: number }
   | { type: "pong"; id: number; sent: number; at: number }
   | {
       type: "session";
