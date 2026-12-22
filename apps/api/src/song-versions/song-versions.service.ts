@@ -300,7 +300,7 @@ export class SongVersionsService {
         ...(lyrics ? (lyrics.length > 0 ? lyrics.map((term) => ({ lyricsText: { contains: term } })) : [{ id: { in: [] } }]) : []),
         ...(q
           ? [
-              // searchText is the title, subtitle, version name and performers (kept by the database; see the schema);
+              // searchText is the title, subtitle, version name, performers and writers (kept by the database; see the schema);
               // or "HY 42", "42": the number in a songbook they can see (issue #424), as the search box finds it.
               await this.byNameOrNumber(user, q, scope),
             ]

@@ -10,7 +10,7 @@ const FUZZY_LIMIT = 200;
 
 /**
  * The library's search (issue #328), wherever songs are searched by name:
- * `q` anywhere in the title, subtitle, version name or a performer -
+ * `q` anywhere in the title, subtitle, version name, a performer or a writer -
  * ignoring case, accents and punctuation, through the trigram-indexed
  * searchText the database keeps folded by search_fold() - or a CCLI number
  * exactly. The query is folded by the same function, so both agree.

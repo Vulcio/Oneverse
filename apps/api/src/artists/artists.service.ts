@@ -334,7 +334,7 @@ export class ArtistsService {
          SET "searchText" = song_version_search_text(sv.id, sv.title, sv."alternateTitle", sv."versionName")
        WHERE sv.id IN (
          SELECT vc."songVersionId" FROM "VersionContributor" vc
-          WHERE vc.roles @> ARRAY['PERFORMER']::"ContributorRole"[]
+          WHERE vc.roles && ARRAY['PERFORMER', 'COMPOSER', 'AUTHOR', 'LYRICIST']::"ContributorRole"[]
             AND vc.source IS NOT NULL
             AND lower(search_fold(vc.source)) IN (SELECT lower(search_fold(n)) FROM unnest(${unique}::text[]) AS n))`;
   }
