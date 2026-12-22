@@ -39,9 +39,4 @@ export const ListSuggestionsQuerySchema = z.strictObject({
   after: optional(z.string().max(100)).describe("The next page: the ID of the last suggestion of the page before"),
 });
 
-export const SearchRecordingsQuerySchema = z.strictObject({
-  title: z.string().min(1),
-  artist: optional(z.string()),
-});
-
 export const SearchWorksQuerySchema = z.strictObject({ title: z.string().min(1) });

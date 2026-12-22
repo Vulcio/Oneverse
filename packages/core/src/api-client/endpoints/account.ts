@@ -6,7 +6,7 @@ import type { AddressSuggestion, AppLink, AuthPublicConfig, ConnectedApp, Server
 import type { DisplaySettings } from "../types/charts.js";
 import type { AwayDays, LineupPlace, MyEventDate, MyEventDateDetail, OpenPlace } from "../types/events.js";
 import type { MyNotificationPreferences, NotificationPage, PushDevice } from "../types/notifications.js";
-import type { OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, SongOfflineCopy, SongbookOfflineCopy } from "../types/offline.js";
+import type { OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, SongOfflineCopy } from "../types/offline.js";
 import type { PeopleOverview } from "../types/song-sharing.js";
 import type { ArchiveOwnerRef, ContentArchive, StorageUsage } from "../types/storage.js";
 import type { EndpointContext } from "./context.js";
@@ -53,7 +53,6 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
     removeConnectedApp: (clientId: string) => request<void>(`/users/me/connected-apps/${encodeURIComponent(clientId)}`, { method: "DELETE" }),
     /** Archives of what you, a team or an organisation own (issue #351), and whether one's made weekly. */
     listArchives: (owner: ArchiveOwnerRef) => request<{ weekly: boolean; archives: ContentArchive[] }>(`/archives?${new URLSearchParams(owner as Record<string, string>)}`),
-    getArchive: (archiveId: string) => request<ContentArchive>(`/archives/${encodeURIComponent(archiveId)}`),
     makeArchive: (owner: ArchiveOwnerRef) => request<ContentArchive>("/archives", { method: "POST", body: JSON.stringify(owner) }),
     setArchiveSchedule: (owner: ArchiveOwnerRef, weekly: boolean) => request<{ weekly: boolean }>("/archives/schedule", { method: "PUT", body: JSON.stringify({ ...owner, weekly }) }),
     importArchive: (owner: ArchiveOwnerRef, file: Blob, filename = "archive.zip") => {
@@ -113,12 +112,10 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
     /** The same sync, asking first whether anything changed (issue #121). */
     checkOffline: (body: { days?: number; fingerprint: string; known: { id: string; version: string }[] }) =>
       request<OfflineSyncCheck>("/offline/sync", { method: "POST", body: JSON.stringify(body) }),
-    listOfflinePins: () => request<OfflinePin[]>("/offline/pins"),
     pinOffline: (kind: OfflinePinKind, targetId: string, includeAudio = false) =>
       request<OfflinePin>("/offline/pins", { method: "PUT", body: JSON.stringify({ kind, targetId, includeAudio }) }),
     unpinOffline: (kind: OfflinePinKind, targetId: string) => request<void>(`/offline/pins/${kind}/${targetId}`, { method: "DELETE" }),
     getOfflineSongs: (ids: string[]) => request<SongOfflineCopy[]>("/offline/songs", { method: "POST", body: JSON.stringify({ ids }) }),
-    getSongbookOffline: (songbookId: string) => request<SongbookOfflineCopy>(`/offline/songbooks/${songbookId}`),
     getPeople: () => request<PeopleOverview>("/people"),
     /** Asks someone to connect, by email or (someone from your teams) id; `connected` when they'd already asked you. */
     requestConnection: (to: { email?: string; userId?: string }) =>

@@ -3,7 +3,7 @@
 // kept in its history; pictures at signed addresses, counted in storage; a PDF made into slides by the
 // Worker, one per page with its words; a deck in a set shown to everyone who opens the set, and cut into
 // slides by Live's cues.
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";

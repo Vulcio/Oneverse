@@ -15,7 +15,7 @@ Oneverse stands on a lot of open-source work. Thank you to everyone behind:
 | [pdf.js](https://mozilla.github.io/pdf.js/) | Reading a PDF chart's words and chords, with where they are on the page | Apache-2.0 |
 | [Tesseract.js](https://tesseract.projectnaptha.com) | Reading the words and chords in a scan or a photo of a chart | Apache-2.0 |
 | [pptxtojson](https://github.com/pipipi-pikachu/pptxtojson) and [mtx-decompressor](https://www.npmjs.com/package/mtx-decompressor) | Reading PowerPoint files and the fonts inside them | MIT / MPL-2.0 |
-| [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) and [@pdfme/pdf-lib](https://github.com/pdfme/pdf-lib) | Saving a deck as PowerPoint, and a set as PDF | MIT |
+| [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) and [@pdfme/pdf-lib](https://github.com/pdfme/pdf-lib) | Saving a deck as PowerPoint, and a set as PDF; the PDFs the end-to-end tests read | MIT |
 | [Lottie](https://airbnb.io/lottie/) | Animated logos | MIT |
 | [Paper Shaders](https://github.com/paper-design/shaders) | Some of the screens' moving backgrounds ([licence](../packages/core/licenses/paper-shaders-LICENSE.txt)) | Apache-2.0 |
 | [react-easy-crop](https://github.com/ValentinH/react-easy-crop) | Cropping avatars and song images | MIT |
@@ -36,9 +36,8 @@ Oneverse stands on a lot of open-source work. Thank you to everyone behind:
 | [zod](https://zod.dev) and [nestjs-zod](https://github.com/BenLorantfy/nestjs-zod) | Song, arrangement and request schemas, shared by the API and its clients | MIT |
 | [nanoid](https://github.com/ai/nanoid) | Section, line and chord IDs | MIT |
 | [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) | The documentation site and the website | MIT |
-| [pdf-lib](https://pdf-lib.js.org) | Making the PDFs the end-to-end tests read | MIT |
 | [Playwright](https://playwright.dev) and [Vitest](https://vitest.dev) | End-to-end and unit tests, documentation screenshots | Apache-2.0 / MIT |
-| [Vite+](https://viteplus.dev) (with [Oxlint](https://oxc.rs)), [pnpm](https://pnpm.io), [TypeScript](https://www.typescriptlang.org), [Prettier](https://prettier.io) | The workspace and its checks | MIT / MIT / Apache-2.0 / MIT |
+| [Vite+](https://viteplus.dev) (with [Oxlint](https://oxc.rs)), [pnpm](https://pnpm.io), [TypeScript](https://www.typescriptlang.org) | The workspace and its checks | MIT / MIT / Apache-2.0 |
 
 ## Sounds
 

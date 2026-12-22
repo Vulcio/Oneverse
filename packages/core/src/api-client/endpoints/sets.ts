@@ -2,7 +2,7 @@ import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js"
 import type { z } from "zod";
 import type { AddQuickSelectionSchema, AddSetlistItemSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
 import type { SetlistOfflineCopy } from "../types/offline.js";
-import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongRef, SetlistSongView, SetlistSummary } from "../types/sets.js";
+import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongView, SetlistSummary } from "../types/sets.js";
 import type { EndpointContext } from "./context.js";
 
 export function setsEndpoints({ request }: EndpointContext) {
@@ -32,8 +32,6 @@ export function setsEndpoints({ request }: EndpointContext) {
     updateSetlist: (setlistId: string, data: { name?: string | null; eventDate?: string | null; teamId?: string | null }) =>
       request<SetlistDetail>(`/setlists/${setlistId}`, { method: "PATCH", body: JSON.stringify(data) }),
     deleteSetlist: (setlistId: string) => request<void>(`/setlists/${setlistId}`, { method: "DELETE" }),
-    searchSetlistSongs: (setlistId: string, query: string) =>
-      request<SetlistSongRef[]>(`/setlists/${setlistId}/song-candidates?q=${encodeURIComponent(query)}`),
     addSetlistItem: (setlistId: string, data: z.input<typeof AddSetlistItemSchema>) =>
       request<SetlistDetail>(`/setlists/${setlistId}/items`, { method: "POST", body: JSON.stringify(data) }),
     /** A music leader's answer to a song asked for (issue #621): `songVersionId` puts that song in its place, none declines it (with a `note`). */

@@ -121,31 +121,11 @@ function mapWork(work: MbWork): MusicBrainzWorkMatch {
 export class MusicBrainzService {
   constructor(private readonly client: MusicBrainzClientService) {}
 
-  async searchRecordings(title: string, artist?: string): Promise<MusicBrainzRecordingMatch[]> {
-    try {
-      const titleQuery = `recording:"${escapeLucene(title)}"`;
-      if (artist) {
-        // AND-ing artist onto the query is a strict match - a slightly
-        // off spelling/variant zeroes out an otherwise-good title match
-        // (reported as "sometimes no results" in production). Fall back
-        // to a title-only search rather than surface nothing.
-        const combined = await this.client.get<MbRecordingSearchResponse>("recording", {
-          query: `${titleQuery} AND artist:"${escapeLucene(artist)}"`,
-          limit: "10",
-        });
-        if (combined.recordings?.length) return combined.recordings.map(mapRecording);
-      }
-      const result = await this.client.get<MbRecordingSearchResponse>("recording", { query: titleQuery, limit: "10" });
-      return (result.recordings ?? []).map(mapRecording);
-    } catch {
-      throw asServiceError();
-    }
-  }
-
   /**
-   * Metadata matches for Auto detect (issue #22): more recordings than
-   * searchRecordings (the song's first release is often not among the
-   * best-scored ten), each with the release it first came out on.
+   * Metadata matches for Auto detect (issue #22): 25 recordings (the song's
+   * first release is often not among the best-scored ten), each with the
+   * release it first came out on. With an artist, an off spelling can find
+   * nothing: the title alone is searched then.
    */
   async searchMatches(title: string, artist?: string | null): Promise<ProviderMatch[]> {
     const titleQuery = `recording:"${escapeLucene(title)}"`;

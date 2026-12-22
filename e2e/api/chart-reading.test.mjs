@@ -5,7 +5,7 @@
 // follow it. Sheet music (issue #743) is read from its text: the words
 // under the staves joined back from their syllables, each verse stacked
 // under the staff on its own, the chords on the syllables they're over.
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import { API, check, finish, user } from "../lib/harness.mjs";
 import { SCANNED_CHART, scannedChartPdf, scannedChartPng } from "../lib/chart-scans.mjs";
 

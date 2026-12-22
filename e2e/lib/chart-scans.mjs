@@ -4,7 +4,7 @@
 // footer; as a picture, slightly turned and blurred like a scan, and as a
 // PDF that is only that picture (no text).
 import { chromium } from "playwright";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument } from "@pdfme/pdf-lib";
 
 /** The chart: `[G]` marks where each chord is printed. */
 export const SCANNED_SONG = ["Verse 1", "Ama[G]zing grace [D]how sweet the [G/B]sound", "[C]That saved a [G]wretch like [Em7]me", "", "Chorus", "My [F#m7]chains are [Bb]gone, I've [Cadd9]been set [D/F#]free"];

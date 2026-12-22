@@ -3,7 +3,7 @@
 // duplicated, hidden and deleted, every change saved; a PDF turned into slides by the Worker; a team's
 // deck made for the team; the deck in a Songverse set opening here; no page errors.
 import { chromium } from "playwright";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import PptxGenJS from "pptxgenjs";
 import sharp from "sharp";
 import { ONEVERSE, SLIDES, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
