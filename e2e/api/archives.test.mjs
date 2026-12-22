@@ -115,7 +115,7 @@ check("downloaded without a token, by its signed link, as a download", got.statu
 const entries = unzipSync(new Uint8Array(got.bytes));
 const read = (name) => JSON.parse(Buffer.from(entries[name]).toString("utf8"));
 const manifest = read("manifest.json");
-check("a Oneverse archive, format 2, of the owner", manifest.format === "oneverse-archive" && manifest.version === 2 && manifest.scope.kind === "USER" && manifest.scope.id === owner.id, JSON.stringify(manifest));
+check("a Oneverse archive, format 3, of the owner", manifest.format === "oneverse-archive" && manifest.version === 3 && manifest.scope.kind === "USER" && manifest.scope.id === owner.id, JSON.stringify(manifest));
 const songs = read("songs.json");
 check("the song, its credits and its file", songs.length === 1 && songs[0].title === title && songs[0].credits.some((credit) => credit.source === "Archive Artist") && songs[0].attachments[0].sha256 === fileSha, JSON.stringify(songs).slice(0, 300));
 check("the file's bytes, by their hash", Buffer.from(entries[`files/${fileSha}`] ?? []).equals(fileBytes));
@@ -277,5 +277,62 @@ for (let i = 0; i < 20 && !expired; i++) {
 }
 check("past two weeks, no longer downloadable", expired && (await download(made.downloadPath)).status === 403);
 check("deleted", (await call(owner, "DELETE", `/archives/${weekly.id}`)).status === 204 && (await call(owner, "GET", `/archives/${weekly.id}`)).status === 404);
+
+// Quizzes, HTML presentations and fonts (issue #819): a deck with one of each, and the quiz on its own in the set.
+const maker = await user("Archives quiz maker");
+const post = async (path, bytes, type, name) => {
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type }), name);
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: form });
+  return res.json();
+};
+const quizName = `Archive quiz ${stamp}`;
+const quiz = await api(maker, "POST", "/quizzes", { name: quizName });
+const asked = await post(`/quizzes/${quiz.id}/files?kind=picture`, png, "image/png", "asked.png");
+const question = { id: "qst_archive", kind: "single", prompt: "Who built the ark?", choices: [{ id: "qch_a", text: "Noah", correct: true }, { id: "qch_b", text: "Moses" }], media: { file: asked.id, kind: "picture" } };
+r = await call(maker, "PATCH", `/quizzes/${quiz.id}`, { document: { ...quiz.document, questions: [question] } });
+check("(a quiz with a picture)", r.status === 200 && r.body.document.questions[0].media?.file === asked.id, JSON.stringify(r.body).slice(0, 300));
+const page = Buffer.from(`<!DOCTYPE html><html><head><title>Guide</title></head><body><section class="slide">One ${stamp}</section><section class="slide">Two</section></body></html>`);
+const quizDeck = await api(maker, "POST", "/decks", { name: `Quiz deck ${stamp}` });
+const withPage = await post(`/decks/${quizDeck.id}/import`, page, "text/html", "guide.html");
+const quizSlide = { id: "sld_archivequiz", name: "Quiz", background: { color: "#203040" }, elements: [], quiz: { quizId: quiz.id } };
+r = await call(maker, "PATCH", `/decks/${quizDeck.id}`, { document: { ...withPage.document, slides: [...withPage.document.slides, quizSlide] } });
+check("(a deck with an HTML presentation and a Quiz slide)", r.status === 200 && r.body.document.slides.length === 2, JSON.stringify(r.body).slice(0, 300));
+const quizSet = await api(maker, "POST", "/setlists", { name: `Quiz set ${stamp}` });
+await api(maker, "POST", `/setlists/${quizSet.id}/items`, { deckId: quizDeck.id });
+await api(maker, "POST", `/setlists/${quizSet.id}/items`, { quizId: quiz.id });
+
+const quizArchive = await waitFor(maker, await api(maker, "POST", "/archives", { scope: "user" }));
+check("the archive counts the quiz", quizArchive.status === "DONE" && quizArchive.summary.quizzes === 1 && quizArchive.summary.decks === 1 && quizArchive.summary.files === 2, JSON.stringify(quizArchive));
+const quizBytes = (await download(quizArchive.downloadPath)).bytes;
+const quizEntries = unzipSync(new Uint8Array(quizBytes));
+const quizJson = (name) => JSON.parse(Buffer.from(quizEntries[name]).toString("utf8"));
+check("the quiz with its picture, the deck with its page, the set's quiz item", quizJson("quizzes.json")[0].files[0]?.id === asked.id && quizJson("decks.json")[0].files[0]?.kind === "html" && quizJson("sets.json")[0].items[1]?.quizId === quiz.id, JSON.stringify(quizJson("decks.json")[0].files));
+
+const taker = await user("Archives quiz taker");
+const took = await importZip(taker, "user", quizBytes);
+check("all of it comes in", took.status === "DONE" && took.summary.created.quizzes === 1 && took.summary.created.decks === 1 && took.summary.created.sets === 1 && took.summary.leftOutCount === 0, JSON.stringify(took));
+const newQuiz = sql(`select id from "Quiz" where "ownerUserId"='${taker.id}'`);
+const quizNow = await api(taker, "GET", `/quizzes/${newQuiz}`);
+check("the quiz is theirs, its picture a new file of it", newQuiz !== quiz.id && quizNow.name === quizName && quizNow.document.questions[0].choices[0].correct === true && quizNow.files.length === 1 && quizNow.document.questions[0].media.file === quizNow.files[0].id && quizNow.files[0].id !== asked.id, JSON.stringify(quizNow).slice(0, 400));
+const newDeck = sql(`select id from "Deck" where "ownerUserId"='${taker.id}'`);
+const deckNow = await api(taker, "GET", `/decks/${newDeck}`);
+const shownPage = deckNow.document.slides[0].elements[0];
+check("the deck shows its HTML presentation", shownPage?.kind === "html" && shownPage.pages === 2 && deckNow.files.some((file) => file.id === shownPage.file && file.kind === "html"), JSON.stringify(deckNow.document).slice(0, 400));
+check("…and their quiz, not the maker's", deckNow.document.slides[1]?.quiz?.quizId === newQuiz && deckNow.quizzes?.[newQuiz]?.name === quizName, JSON.stringify(deckNow.document.slides[1]));
+check("the set has the quiz on its own too", count("SetlistItem", `"quizId"='${newQuiz}' and kind='QUIZ'`) === 1);
+r = await call(taker, "PATCH", `/decks/${newDeck}`, { document: deckNow.document });
+check("the deck saves as any other", r.status === 200, JSON.stringify(r.body).slice(0, 300));
+const tookBack = await importZip(maker, "user", quizBytes);
+check("back into the maker's own: all already there", tookBack.status === "DONE" && tookBack.summary.kept.quizzes === 1 && tookBack.summary.kept.decks === 1 && tookBack.summary.kept.sets === 1 && tookBack.summary.created.quizzes === 0 && tookBack.summary.created.files === 0, JSON.stringify(tookBack.summary));
+
+// A deck naming someone else's quiz: anyone its set is shown to would see the quiz, right answers too.
+const quizThief = await user("Archives quiz thief");
+const stolen = await importZip(quizThief, "user", await zip({
+  "manifest.json": JSON.stringify({ format: "oneverse-archive", version: 2, createdAt: new Date().toISOString(), scope: { kind: "USER", id: "x", name: "Forger" } }),
+  "decks.json": JSON.stringify([{ id: "d1", name: `Thief deck ${stamp}`, document: { ...withPage.document, slides: [quizSlide] }, files: [] }]),
+}));
+const thiefDeck = sql(`select document::text from "Deck" where "ownerUserId"='${quizThief.id}'`);
+check("someone else's quiz doesn't come in by its id", stolen.status === "DONE" && !!thiefDeck && !thiefDeck.includes(quiz.id) && stolen.summary.leftOut.some((line) => line.startsWith("Quiz slides of deck")), JSON.stringify(stolen));
 
 finish();

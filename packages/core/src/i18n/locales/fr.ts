@@ -4951,8 +4951,8 @@ const fr: typeof en = {
   archives: {
     title: "Sauvegardes",
     description: {
-      user: "Une archive de tout ce qui est à vous : vos chants avec leurs fichiers et versions, recueils, déroulés, présentations et notes. Téléchargez-la pour la garder, ou importez-en une.",
-      team: "Une archive de tout ce qui est à l'équipe : ses chants avec leurs fichiers et versions, recueils, déroulés, présentations et notes d'équipe. Pour les admins de l'équipe.",
+      user: "Une archive de tout ce qui est à vous : vos chants avec leurs fichiers et versions, recueils, déroulés, présentations, quiz et notes. Téléchargez-la pour la garder, ou importez-en une.",
+      team: "Une archive de tout ce qui est à l'équipe : ses chants avec leurs fichiers et versions, recueils, déroulés, présentations, quiz et notes d'équipe. Pour les admins de l'équipe.",
       organization: "Une archive de tout ce qui est aux équipes de l'organisation, équipe par équipe. Pour les admins de l'organisation.",
     },
     make: "Faire une archive maintenant",
@@ -4987,6 +4987,8 @@ const fr: typeof en = {
       sets_other: "{{count}} déroulés",
       decks_one: "{{count}} présentation",
       decks_other: "{{count}} présentations",
+      quizzes_one: "{{count}} quiz",
+      quizzes_other: "{{count}} quiz",
       notes_one: "{{count}} note",
       notes_other: "{{count}} notes",
       files_one: "{{count}} fichier",

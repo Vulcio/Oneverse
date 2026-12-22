@@ -1,10 +1,11 @@
-import { deckFileIds, readDeckDocument, readSongDocument, songToChordPro } from "@oneverse/core";
+import { deckFileIds, QUIZ_MEDIA_KINDS, quizFileIds, readDeckDocument, readQuizDocument, readSongDocument, songToChordPro } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { join } from "node:path";
 import { serverVersion } from "../common/version.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import type { StorageService } from "../storage/storage.service.js";
 import {
+  ARCHIVE_DECK_FILE_KINDS,
   ARCHIVE_FILES,
   ARCHIVE_FORMAT,
   ARCHIVE_FORMAT_VERSION,
@@ -12,6 +13,7 @@ import {
   type ArchiveArrangement,
   type ArchiveAttachment,
   type ArchiveDeck,
+  type ArchiveQuiz,
   type ArchiveManifest,
   type ArchiveNote,
   type ArchiveSet,
@@ -36,7 +38,8 @@ const iso = (value: Date | null | undefined) => (value ? value.toISOString() : n
 /**
  * Everything `owner` owns, as an archive file in `folder` (issue #351): songs
  * with their credits, tags, links and files, arrangements, songbooks, sets,
- * decks of slides with the files they show (issue #679) and notes. What it holds:
+ * decks of slides with the files they show (issue #679), quizzes (issue #819)
+ * and notes. What it holds:
  * - a person's: their own songs, arrangements, songbooks and sets, the notes
  *   they wrote for themselves, and the notes on their songbooks and sets;
  * - a team's: the team's, and its team notes;
@@ -67,6 +70,16 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     if (sha) files.set(sha, { mimeType, location });
     return sha ?? null;
   };
+  /** A deck's or a quiz's file, its bytes kept in the archive. */
+  const shownFile = (file: { id: string; storageKey: string; mimeType: string; filename: string; sizeBytes: number; width: number | null; height: number | null }) => ({
+    id: file.id,
+    sha256: keep(file.storageKey, file.mimeType)!,
+    mimeType: file.mimeType,
+    filename: file.filename,
+    sizeBytes: file.sizeBytes,
+    width: file.width,
+    height: file.height,
+  });
   // Another person's private file or link on these songs is theirs, not the owner's.
   const owns = (visibility: string, by: string | null, teamId: string | null) =>
     visibility === "SONG" || visibility === "SHARED" || (userId ? by === userId : visibility === "TEAM" && !!teamId && teamIds.includes(teamId));
@@ -146,16 +159,15 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   }));
 
   const ownedBy = userId ? { ownerUserId: userId } : { ownerTeamId: { in: teamIds } };
-  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } } } } } });
+  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } }, quiz: { select: { name: true } } } } } });
   const sets: ArchiveSet[] = setRows.map((set) => ({
     id: set.id,
     teamId: set.ownerTeamId,
     name: set.name,
     description: set.description,
     eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null,
-    // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived;
-    // nor, yet, a quiz on its own (issue #709), whose questions an archive doesn't carry.
-    items: set.items.flatMap((item) => (item.kind === "REQUEST" || item.kind === "QUIZ" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
+    // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived.
+    items: set.items.flatMap((item) => (item.kind === "REQUEST" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
       id: item.id,
       kind: item.kind,
       songId: item.songVersionId,
@@ -163,6 +175,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
       // A deck someone else owns (an organisation's) isn't in the archive: the import says so.
       deckId: item.deckId,
       deckName: item.deck?.name ?? null,
+      quizId: item.quizId,
+      quizName: item.quiz?.name ?? null,
       text: item.text ?? undefined,
       // A passage is its Bible and reference only; its text is read from the Bible.
       passage: item.passage ?? undefined,
@@ -243,17 +257,30 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
         name: deck.name,
         document: deck.document,
         files: deck.files
-          .filter((file) => shown.has(file.id) && (file.kind === "picture" || file.kind === "video" || file.kind === "sound"))
-          .map((file) => ({
-            id: file.id,
-            kind: file.kind as "picture" | "video" | "sound",
-            sha256: keep(file.storageKey, file.mimeType)!,
-            mimeType: file.mimeType,
-            filename: file.filename,
-            sizeBytes: file.sizeBytes,
-            width: file.width,
-            height: file.height,
-          })),
+          .filter((file) => shown.has(file.id) && isOneOf(ARCHIVE_DECK_FILE_KINDS, file.kind))
+          .map((file) => ({ ...shownFile(file), kind: file.kind as ArchiveDeck["files"][number]["kind"] })),
+      },
+    ];
+  });
+
+  // Quizzes (issue #819), those their decks and sets show among them, with the files their questions show.
+  const quizRows = await db.quiz.findMany({ where: owned, orderBy: { createdAt: "asc" }, include: { files: { orderBy: { createdAt: "asc" } } } });
+  const quizzes: ArchiveQuiz[] = quizRows.flatMap((quiz) => {
+    let shown: Set<string>;
+    try {
+      shown = new Set(quizFileIds(readQuizDocument(quiz.document)));
+    } catch {
+      return [];
+    }
+    return [
+      {
+        id: quiz.id,
+        teamId: quiz.ownerTeamId,
+        name: quiz.name,
+        document: quiz.document,
+        files: quiz.files
+          .filter((file) => shown.has(file.id) && isOneOf(QUIZ_MEDIA_KINDS, file.kind))
+          .map((file) => ({ ...shownFile(file), kind: file.kind as ArchiveQuiz["files"][number]["kind"] })),
       },
     ];
   });
@@ -289,7 +316,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     replies: note.replies.map((reply) => ({ authorName: reply.author.displayName, content: reply.content, createdAt: iso(reply.createdAt) })),
   }));
 
-  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, decks: decks.length, notes: notes.length, files: files.size };
+  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, decks: decks.length, quizzes: quizzes.length, notes: notes.length, files: files.size };
   const manifest: ArchiveManifest = {
     format: ARCHIVE_FORMAT,
     version: ARCHIVE_FORMAT_VERSION,
@@ -310,6 +337,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     await writer.addJson(ARCHIVE_FILES.sets, sets);
     await writer.addJson(ARCHIVE_FILES.notes, notes);
     await writer.addJson(ARCHIVE_FILES.decks, decks);
+    await writer.addJson(ARCHIVE_FILES.quizzes, quizzes);
     await writer.addText("README.txt", readme(manifest));
     // Each song as ChordPro too, to read without Oneverse (never read back).
     for (const song of songRows) {
@@ -340,6 +368,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     throw error;
   }
 }
+
+const isOneOf = (kinds: readonly string[], kind: string) => kinds.includes(kind);
 
 async function whose(prisma: PrismaService, owner: ArchiveOwner): Promise<{ name: string; teams: { id: string; name: string }[]; userId: string | null }> {
   const db = prisma.client;
@@ -376,9 +406,9 @@ function readme(manifest: ArchiveManifest): string {
     "Import it back in Songverse: Backups, in your dashboard's settings, or on the team's or organisation's page.",
     "nothing already there is changed, and everything it holds gets new IDs.",
     "",
-    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, notes.json: the content.",
+    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, notes.json: the content.",
     "chordpro/: each song as ChordPro, to read anywhere.",
-    "files/: the songs' and decks' files, named by the SHA-256 of their bytes (songs.json and decks.json give their names).",
+    "files/: the songs', decks' and quizzes' files, named by the SHA-256 of their bytes (songs.json, decks.json and quizzes.json give their names).",
     "",
   ].join("\n");
 }

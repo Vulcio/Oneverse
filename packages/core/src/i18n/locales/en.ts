@@ -4948,8 +4948,8 @@ const en = {
   archives: {
     title: "Backups",
     description: {
-      user: "An archive of everything you own: your songs with their files and versions, songbooks, sets, decks of slides and notes. Download it to keep it, or import one back.",
-      team: "An archive of everything the team owns: its songs with their files and versions, songbooks, sets, decks of slides and team notes. For the team's admins.",
+      user: "An archive of everything you own: your songs with their files and versions, songbooks, sets, decks of slides, quizzes and notes. Download it to keep it, or import one back.",
+      team: "An archive of everything the team owns: its songs with their files and versions, songbooks, sets, decks of slides, quizzes and team notes. For the team's admins.",
       organization: "An archive of everything the organisation's teams own, team by team. For the organisation's admins.",
     },
     make: "Make an archive now",
@@ -4984,6 +4984,8 @@ const en = {
       sets_other: "{{count}} sets",
       decks_one: "{{count}} deck",
       decks_other: "{{count}} decks",
+      quizzes_one: "{{count}} quiz",
+      quizzes_other: "{{count}} quizzes",
       notes_one: "{{count}} note",
       notes_other: "{{count}} notes",
       files_one: "{{count}} file",

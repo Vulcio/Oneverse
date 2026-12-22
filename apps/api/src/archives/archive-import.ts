@@ -1,4 +1,4 @@
-import { DECK_LIMITS, NoteAnchorSchema, readDeckDocument, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -6,7 +6,9 @@ import type { Readable } from "node:stream";
 import type { z } from "zod";
 import type { AccessPolicyService } from "../access/access-policy.service.js";
 import { joinTeamOrganization } from "../organizations/organizations.service.js";
+import { DECK_FILE_LIMITS } from "../decks/deck-files.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
+import { QUIZ_FILE_LIMITS, quizFileType } from "../quizzes/quiz-files.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
 import type { SongHistoryService } from "../song-versions/song-history.service.js";
 import type { StorageQuotaService } from "../storage/storage-quota.service.js";
@@ -32,6 +34,8 @@ import {
   noteContent,
   noteWhere,
   parentsFirst,
+  pointQuizSlides,
+  renameQuizFiles,
   sameEntries,
   sameJson,
   setEventDate,
@@ -104,6 +108,7 @@ export async function readArchiveContent(
     sets: part(ARCHIVE_FILES.sets, ArchiveContentSchemas.sets, []),
     notes: part(ARCHIVE_FILES.notes, ArchiveContentSchemas.notes, []),
     decks: part(ARCHIVE_FILES.decks, ArchiveContentSchemas.decks, []),
+    quizzes: part(ARCHIVE_FILES.quizzes, ArchiveContentSchemas.quizzes, []),
   };
 }
 
@@ -159,10 +164,12 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
         songbookIds: new Map(),
         setIds: new Map(),
         deckIds: new Map(),
+        quizIds: new Map(),
       };
       await importSongs(run);
       await importArrangements(run);
       await importSongbooks(run);
+      await importQuizzes(run);
       await importDecks(run);
       await importSets(run);
       await pointMultitracksAtSets(run);
@@ -201,6 +208,7 @@ interface ImportRun {
   songbookIds: Map<string, string>;
   setIds: Map<string, string>;
   deckIds: Map<string, string>;
+  quizIds: Map<string, string>;
 }
 
 /** Refuses an import whose files don't fit where they go (a team made by the import has nothing to count yet). */
@@ -215,9 +223,9 @@ async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: 
     const key = teamMap.ownerOf(song.teamId).ownerTeamId ?? "me";
     for (const file of song.attachments) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
   }
-  for (const deck of content.decks) {
-    const key = teamMap.ownerOf(deck.teamId).ownerTeamId ?? "me";
-    for (const file of deck.files) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
+  for (const one of [...content.decks, ...content.quizzes]) {
+    const key = teamMap.ownerOf(one.teamId).ownerTeamId ?? "me";
+    for (const file of one.files) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
   }
   for (const [key, bytes] of bytesByOwner) {
     if (key === "me") await deps.quota.assertCanStore(importerId, bytes);
@@ -457,9 +465,9 @@ async function importSets(run: ImportRun) {
     const eventDate = setEventDate(set.eventDate);
     const sameName = await tx.setlist.findMany({
       where: { ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: set.name ?? null, eventDate },
-      select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true, deckId: true } } },
+      select: { id: true, items: { orderBy: { position: "asc" }, select: { kind: true, songVersionId: true, text: true, passage: true, deckId: true, quizId: true } } },
     });
-    const mine = setFingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage, deckId: data.deck?.connect?.id })));
+    const mine = setFingerprint(items.map(({ data }) => ({ kind: data.kind!, songVersionId: data.songVersion?.connect?.id, text: data.text, passage: data.passage, deckId: data.deck?.connect?.id, quizId: data.quiz?.connect?.id })));
     const same = sameName.find((one) => setFingerprint(one.items) === mine);
     if (same) {
       run.setIds.set(set.id, same.id);
@@ -487,7 +495,7 @@ async function importSets(run: ImportRun) {
   }
 }
 
-/** A set's items in order, as rows: a song the importer can't have, a text or passage that can't be read, or a deck the archive doesn't hold, left out. */
+/** A set's items in order, as rows: a song the importer can't have, a text or passage that can't be read, or a deck or quiz the archive doesn't hold, left out. */
 async function setItems(run: ImportRun, set: ArchiveSet) {
   const items: { archive: ArchiveSet["items"][number]; data: Prisma.SetlistItemCreateWithoutSetlistInput }[] = [];
   for (const item of [...set.items].sort((a, b) => a.position - b.position)) {
@@ -511,6 +519,13 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
         continue;
       }
       items.push({ archive: item, data: { kind: "DECK", position: items.length, ...common, deck: { connect: { id: deckId } } } });
+    } else if (item.kind === "QUIZ") {
+      const quizId = item.quizId ? run.quizIds.get(item.quizId) : undefined;
+      if (!quizId) {
+        run.summary.leave(`Quiz "${item.quizName ?? item.quizId}" in set "${set.name ?? set.eventDate ?? ""}": not in the archive`);
+        continue;
+      }
+      items.push({ archive: item, data: { kind: "QUIZ", position: items.length, ...common, quiz: { connect: { id: quizId } } } });
     } else {
       const passage = readItemPassage(item.passage);
       if (!passage) continue;
@@ -519,6 +534,95 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
     }
   }
   return items;
+}
+
+/**
+ * Quizzes (issue #819), with the files their questions show, each with a new
+ * id: a file that isn't what a quiz takes, or whose bytes the archive didn't
+ * hold, is taken off its question. One already there the same is kept.
+ */
+async function importQuizzes(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const quiz of run.content.quizzes) {
+    let document;
+    try {
+      document = readQuizDocument(quiz.document);
+    } catch {
+      summary.leave(`Quiz "${quiz.name}": it can't be read`);
+      continue;
+    }
+    const files = new Map<string, (typeof quiz.files)[number] & { type: string; size: number }>();
+    for (const file of quiz.files) {
+      const size = run.present.get(file.sha256);
+      const type = quizFileType(file.kind, file.mimeType);
+      if (size === undefined) summary.leave(`File "${file.filename}" of quiz "${quiz.name}": not in the archive`);
+      else if (!type || size > QUIZ_FILE_LIMITS[file.kind]) summary.leave(`File "${file.filename}" of quiz "${quiz.name}": not a file a quiz can show`);
+      else files.set(file.id, { ...file, type, size });
+    }
+    const owner = run.teamMap.ownerOf(quiz.teamId);
+    const name = quiz.name.slice(0, QUIZ_LIMITS.name);
+    const byBytes = renameQuizFiles(document, (id) => files.get(id)?.sha256);
+    const sameName = await tx.quiz.findMany({
+      where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name },
+      select: { id: true, document: true, files: { select: { id: true, storageKey: true } } },
+    });
+    const same = sameName.find((one) => {
+      try {
+        const keys = new Map(one.files.map((file) => [file.id, file.storageKey]));
+        return sameJson(renameQuizFiles(readQuizDocument(one.document), (id) => keys.get(id)), byBytes);
+      } catch {
+        return false;
+      }
+    });
+    if (same) {
+      run.quizIds.set(quiz.id, same.id);
+      summary.result.kept.quizzes += 1;
+      continue;
+    }
+    const made = await tx.quiz.create({ data: { ...owner, name, document: renameQuizFiles(document, () => undefined) as object }, select: { id: true } });
+    const ids = new Map<string, string>();
+    for (const file of files.values()) {
+      const created = await tx.quizFile.create({
+        data: {
+          quizId: made.id,
+          kind: file.kind,
+          storageKey: file.sha256,
+          mimeType: file.type,
+          filename: file.filename.slice(0, 200),
+          sizeBytes: file.size,
+          width: file.width ?? null,
+          height: file.height ?? null,
+          uploadedByUserId: run.importerId,
+        },
+        select: { id: true },
+      });
+      ids.set(file.id, created.id);
+      summary.result.created.files += 1;
+    }
+    if (ids.size) await tx.quiz.update({ where: { id: made.id }, data: { document: renameQuizFiles(document, (id) => ids.get(id)) as object } });
+    run.quizIds.set(quiz.id, made.id);
+    summary.result.created.quizzes += 1;
+  }
+}
+
+/**
+ * The quizzes a deck's Quiz slides show, by the archive's id: those that came
+ * in with it, or one on this server the importer can see. Anyone a set is
+ * shown to sees its deck's quizzes, so another's never comes in by its id.
+ */
+async function quizzesOfDeck(run: ImportRun, quizIds: readonly string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const outside: string[] = [];
+  for (const id of quizIds) {
+    const held = run.quizIds.get(id);
+    if (held) found.set(id, held);
+    else outside.push(id);
+  }
+  if (outside.length === 0) return found;
+  const viewer = { id: run.importerId, isGlobalAdmin: false };
+  const quizzes = await run.tx.quiz.findMany({ where: { id: { in: outside } }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+  for (const quiz of quizzes) if (await run.deps.policy.canSeeQuiz(viewer, quiz)) found.set(quiz.id, quiz.id);
+  return found;
 }
 
 /**
@@ -538,8 +642,16 @@ async function importDecks(run: ImportRun) {
       summary.leave(`Deck "${deck.name}": it can't be read`);
       continue;
     }
-    const files = new Map(deck.files.filter((file) => run.present.has(file.sha256)).map((file) => [file.id, file]));
-    for (const file of deck.files) if (!files.has(file.id)) summary.leave(`File "${file.filename}" of deck "${deck.name}": not in the archive`);
+    const slides = document.slides.length;
+    document = pointQuizSlides(document, await quizzesOfDeck(run, deckQuizIds(document)));
+    if (document.slides.length < slides) summary.leave(`Quiz slides of deck "${deck.name}": their quiz isn't in the archive, or you can't see it`);
+    const files = new Map<string, (typeof deck.files)[number]>();
+    for (const file of deck.files) {
+      const size = run.present.get(file.sha256);
+      if (size === undefined) summary.leave(`File "${file.filename}" of deck "${deck.name}": not in the archive`);
+      else if (size > DECK_FILE_LIMITS[file.kind]) summary.leave(`File "${file.filename}" of deck "${deck.name}": too big`);
+      else files.set(file.id, file);
+    }
     const owner = run.teamMap.ownerOf(deck.teamId);
     const byBytes = JSON.stringify(renameDeckFiles(document, (id) => files.get(id)?.sha256));
     const sameName = await tx.deck.findMany({
@@ -560,7 +672,7 @@ async function importDecks(run: ImportRun) {
       continue;
     }
     const made = await tx.deck.create({
-      data: { ...owner, name: deck.name.slice(0, DECK_LIMITS.name), document: deck.document as object },
+      data: { ...owner, name: deck.name.slice(0, DECK_LIMITS.name), document: renameDeckFiles(document, () => undefined) as object },
       select: { id: true },
     });
     const ids = new Map<string, string>();
@@ -646,7 +758,7 @@ async function planTeams(deps: ImportDeps, content: ArchiveContent, destination:
   const teams = await db.team.findMany({ where: { organizationId: destination.organizationId, usesSongverse: true }, select: { id: true, name: true } });
   const names = new Map(content.manifest.teams.map((team) => [team.id, team.name]));
   const wanted = new Set<string>();
-  for (const item of [...content.songs, ...content.arrangements, ...content.songbooks, ...content.sets, ...content.decks, ...content.notes]) wanted.add(item.teamId ?? "");
+  for (const item of [...content.songs, ...content.arrangements, ...content.songbooks, ...content.sets, ...content.decks, ...content.quizzes, ...content.notes]) wanted.add(item.teamId ?? "");
   const map = new Map<string, string>();
   const toCreate = new Map<string, string>();
   for (const key of wanted) {

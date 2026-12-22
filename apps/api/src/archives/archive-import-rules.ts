@@ -1,4 +1,4 @@
-import { lyricsSearchText, readItemTimer, readRecordingChords, validateSongbookSections, type SongDocumentV2 } from "@oneverse/core";
+import { lyricsSearchText, readItemTimer, readRecordingChords, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { ArchiveAttachment, ArchiveImportSummary, ArchiveNote, ArchiveSet, ArchiveSong, ArchiveSongbook } from "./archive-format.js";
 
@@ -19,8 +19,8 @@ const IDENTIFIER_TYPES = new Set(["CCLI", "ISWC", "ISRC", "MUSICBRAINZ_WORK", "M
 /** What was made, kept and left out (the first hundred reasons, and how many). */
 export class Summary {
   readonly result: ArchiveImportSummary = {
-    created: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, notes: 0, files: 0, teams: 0 },
-    kept: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0 },
+    created: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0, notes: 0, files: 0, teams: 0 },
+    kept: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0 },
     leftOut: [],
     leftOutCount: 0,
   };
@@ -178,8 +178,31 @@ export function setEventDate(eventDate: string | null | undefined): Date | null 
 }
 
 /** A set's items, compared: what each is, in order (a JSON object's keys sorted, as the database keeps them in its own order). */
-export function setFingerprint(rows: { kind: string; songVersionId?: string | null; text?: unknown; passage?: unknown; deckId?: string | null }[]): string {
-  return JSON.stringify(sorted(rows.map((row) => [row.kind, row.songVersionId ?? null, row.text ?? null, row.passage ?? null, ...(row.deckId ? [row.deckId] : [])])));
+export function setFingerprint(rows: { kind: string; songVersionId?: string | null; text?: unknown; passage?: unknown; deckId?: string | null; quizId?: string | null }[]): string {
+  return JSON.stringify(sorted(rows.map((row) => [row.kind, row.songVersionId ?? null, row.text ?? null, row.passage ?? null, ...(row.deckId ? [row.deckId] : []), ...(row.quizId ? [row.quizId] : [])])));
+}
+
+/** A quiz with its files' ids changed: media whose file has no new id is taken off its question. */
+export function renameQuizFiles(document: QuizDocument, rename: (fileId: string) => string | undefined): QuizDocument {
+  return {
+    ...document,
+    questions: document.questions.map(({ media, ...question }) => {
+      const file = media && rename(media.file);
+      return file ? { ...question, media: { ...media, file } } : question;
+    }),
+  };
+}
+
+/** A deck with its Quiz slides pointed at the quizzes `to` gives; a slide whose quiz has none is taken out. */
+export function pointQuizSlides(document: DeckDocument, to: ReadonlyMap<string, string>): DeckDocument {
+  return {
+    ...document,
+    slides: document.slides.flatMap((slide) => {
+      if (!slide.quiz) return [slide];
+      const quizId = to.get(slide.quiz.quizId);
+      return quizId ? [{ ...slide, quiz: { quizId } }] : [];
+    }),
+  };
 }
 
 export type NoteWhere = { place: "ME" | "TEAM" | "SONGBOOK" | "SET" | "SONG"; teamId: string | null; songbookId: string | null; setlistId: string | null };
