@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -238,8 +238,9 @@ export class DecksService {
   }
 
   /** A picture, a video or a sound for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
-  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound", file: UploadedDiskFile) {
+  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound" | "shader", file: UploadedDiskFile) {
     const deck = await this.changeable(user, deckId);
+    if (kind === "shader") return this.addFilter(user, deck, deckId, file);
     const type = deckFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "sound" ? "A sound is an MP3, AAC, WAV, Ogg or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
@@ -248,6 +249,20 @@ export class DecksService {
     const stored = await this.storage.putUpload(file, type.mimeType);
     const created = await this.prisma.client.deckFile.create({
       data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return presentDeckFiles([created])[0]!;
+  }
+
+  /** A filter for its pictures and videos (issue #327): an ISF shader with a picture to change, kept as plain text. */
+  private async addFilter(user: AuthenticatedUser, deck: Pick<DeckRow, "ownerTeamId">, deckId: string, file: UploadedDiskFile) {
+    if (file.size > DECK_FILE_LIMITS.shader) throw new PayloadTooLargeException(`A filter is up to ${DECK_FILE_LIMITS.shader / 1024} KB`);
+    const shader = readPictureFilter((await readUpload(file)).toString("utf8"));
+    if ("error" in shader) throw new BadRequestException(shader.error);
+    await this.assertCanStore(user, deck, file.size);
+    const stored = await this.storage.putUpload(file, "text/plain");
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "shader", storageKey: stored.hash, mimeType: "text/plain", filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: null, height: null, uploadedByUserId: user.id },
       select: DECK_FILE_SELECT,
     });
     return presentDeckFiles([created])[0]!;
@@ -477,15 +492,16 @@ export class DecksService {
     await this.quota.assertCanStoreOn(user.id, deck, bytes);
   }
 
-  /** A document refers only to the deck's own files, each where its kind goes: a font in its fonts, an HTML presentation (issue #768) in its own element, the others on slides. */
+  /** A document refers only to the deck's own files, each where its kind goes: a font in its fonts, an HTML presentation (issue #768) in its own element, a shader (issue #327) as a filter, the others on slides. */
   private async assertOwnFiles(deckId: string, document: DeckDocument) {
     const ids = deckFileIds(document);
     if (ids.length === 0) return;
     const fonts = new Set((document.fonts ?? []).map((face) => face.file));
     const html = new Set([...document.slides, ...(document.layouts ?? [])].flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "html" ? [element.file] : []))));
+    const filters = deckFilterFileIds(document);
     const found = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: ids }, kind: { in: DECK_SHOWN_KINDS } }, select: { id: true, kind: true } });
-    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id) || (file.kind === "html") !== html.has(file.id)))
-      throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds, fonts or HTML presentations"]);
+    if (found.length !== ids.length || found.some((file) => (file.kind === "font") !== fonts.has(file.id) || (file.kind === "html") !== html.has(file.id) || (file.kind === "shader") !== filters.has(file.id)))
+      throw new BadRequestException(["document refers to a file that isn't one of this deck's pictures, videos, sounds, fonts, HTML presentations or filters"]);
   }
 }
 
@@ -496,18 +512,9 @@ function checked(document: DeckDocument): DeckDocument {
   return document;
 }
 
-/** A document without the files it named that are gone: a background keeps its colour, an element showing one goes. */
+/** A document without the files it named that are gone: a background keeps its colour, an element showing one goes, a filter's comes off. */
 function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDocument {
-  return {
-    ...document,
-    slides: document.slides.map((slide) => ({
-      ...slide,
-      background: slide.background.file && !files.has(slide.background.file) ? { color: slide.background.color, fit: slide.background.fit } : slide.background,
-      elements: slide.elements.filter((element) => !("file" in element) || files.has(element.file)),
-    })),
-    ...(document.fonts ? { fonts: document.fonts.filter((face) => files.has(face.file)) } : {}),
-    ...(document.layouts ? { layouts: document.layouts.map((layout) => ({ ...layout, background: layout.background.file && !files.has(layout.background.file) ? { color: layout.background.color, fit: layout.background.fit } : layout.background, elements: layout.elements.filter((element) => !("file" in element) || files.has(element.file)) })) } : {}),
-  };
+  return renameDeckFiles(document, (id) => (files.has(id) ? id : null));
 }
 
 async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {

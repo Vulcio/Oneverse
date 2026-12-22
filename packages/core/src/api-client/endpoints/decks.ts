@@ -24,7 +24,7 @@ export function decksEndpoints({ request }: EndpointContext) {
     deleteDeck: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}`, { method: "DELETE" }),
     getDeckHistory: (deckId: string) => request<DeckSave[]>(`/decks/${encodeURIComponent(deckId)}/history`),
     restoreDeckSave: (deckId: string, revisionId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
-    uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),
+    uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound" | "shader", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),
     deleteDeckFile: (deckId: string, fileId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
     /** A PDF or a PowerPoint made into slides by the server, added at the end; the deck's `importing` says how far it got, then what came in. */
     importIntoDeck: (deckId: string, file: Blob, filename: string) => upload<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/import`, file, filename),

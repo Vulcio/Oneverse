@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -6,6 +6,7 @@ import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
+import { DeckScale, FilteredMedia } from "./filtered-media.js";
 import { DeckGoToHere, DeckHtml, DeckStepHere } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -132,9 +133,10 @@ export function DeckSlideView({
   const background = file(slide.background.file);
   const color = (value: string | undefined, fallback: string | null = null) => deckColor(value, look.brandColors) ?? fallback;
   const ground = [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", ");
-  const backdrop = background ? <Media url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} /> : null;
+  const backdrop = background ? <FilterableMedia url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} filter={slide.background.filter} files={look.files} box={{ w: width, h: height }} /> : null;
   return (
     <QuizHere.Provider value={quiz}>
+      <DeckScale.Provider value={scale}>
       <DeckStepHere.Provider value={step ?? 0}>
       <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
         <div
@@ -190,6 +192,7 @@ export function DeckSlideView({
         </div>
       </div>
       </DeckStepHere.Provider>
+      </DeckScale.Provider>
     </QuizHere.Provider>
   );
 }
@@ -266,25 +269,26 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown" || element.kind === "media")
     return <DeckQuizElement element={element} place={grow ? { ...place, ...grow } : place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} plays={plays} />;
-  if (element.kind === "picture" && (element.crop || (element.path && element.pathBox))) {
-    // Part of it shown (cropped), or cut to a drawn shape: the picture placed in a box that cuts it, wider than
+  if ((element.kind === "picture" && (element.crop || (element.path && element.pathBox))) || ((element.kind === "picture" || element.kind === "video") && element.filter)) {
+    // Part of it shown (cropped), cut to a drawn shape, or changed by a filter: the picture placed in a box that cuts it, wider than
     // it when cropped at the sides (an app's base styles keep a picture within its box: not this one).
     const media = file(element.file);
     if (!media) return null;
-    const { l = 0, t = 0, r = 0, b = 0 } = element.crop ?? {};
+    const picture = element.kind === "picture" ? element : null;
+    const { l = 0, t = 0, r = 0, b = 0 } = picture?.crop ?? {};
     const across = 1 - l - r;
     const down = 1 - t - b;
-    const [pw, ph] = element.pathBox ?? [1, 1];
+    const [pw, ph] = picture?.pathBox ?? [1, 1];
     return (
-      <div style={{ ...place, overflow: "hidden", borderRadius: element.round ? "50%" : element.radius, clipPath: element.path ? `url(#${clipId})` : undefined }}>
-        {element.path ? (
+      <div style={{ ...place, overflow: "hidden", borderRadius: picture?.round ? "50%" : picture?.radius, clipPath: picture?.path ? `url(#${clipId})` : undefined }}>
+        {picture?.path ? (
           <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden>
             <clipPath id={clipId} clipPathUnits="objectBoundingBox">
-              <path d={element.path} transform={`scale(${1 / pw} ${1 / ph})`} />
+              <path d={picture.path} transform={`scale(${1 / pw} ${1 / ph})`} />
             </clipPath>
           </svg>
         ) : null}
-        <Media url={media.url} video={false} fit={element.fit} loop={false} muted style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+        <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
       </div>
     );
   }
@@ -538,9 +542,31 @@ function useOnline(): boolean {
   return online;
 }
 
-function Media({ url, video, fit, loop, muted, style }: { url: string; video: boolean; fit: "cover" | "contain" | "fill"; loop: boolean; muted: boolean; style: CSSProperties }) {
+interface MediaProps {
+  url: string;
+  video: boolean;
+  fit: "cover" | "contain" | "fill";
+  loop: boolean;
+  muted: boolean;
+  style: CSSProperties;
+  /** Loaded so its frames can be read, for a filter. */
+  readable?: boolean;
+}
+
+/** A picture or a video, changed by its filter when it has one (issue #327); `box` is what it's seen through, `crop` the parts cut off. */
+function FilterableMedia({ filter, files, box, crop, ...media }: MediaProps & { filter: DeckFilter | undefined; files: DeckLook["files"]; box: { w: number; h: number }; crop?: { l: number; t: number; r: number; b: number } }) {
+  if (!filter) return <Media {...media} />;
+  return (
+    <FilteredMedia url={media.url} video={media.video} filter={filter} files={files} box={{ w: box.w, h: box.h }} fit={media.fit} crop={crop}>
+      {(readable) => <Media {...media} readable={readable} />}
+    </FilteredMedia>
+  );
+}
+
+function Media({ url, video, fit, loop, muted, style, readable }: MediaProps) {
   const css: CSSProperties = { ...style, objectFit: fit, display: "block" };
-  return video ? <video src={url} style={css} autoPlay loop={loop} muted={muted} playsInline /> : <img src={url} style={{ ...css, width: style.width ?? "100%", height: style.height ?? "100%" }} alt="" draggable={false} />;
+  // Read by a filter, a video is asked for as its server lets other sites read it; if it doesn't, it plays plain.
+  return video ? <video key={readable ? "readable" : "plain"} crossOrigin={readable ? "anonymous" : undefined} src={url} style={{ ...css, width: css.width ?? "100%", height: css.height ?? "100%" }} autoPlay loop={loop} muted={muted} playsInline /> : <img src={url} style={{ ...css, width: style.width ?? "100%", height: style.height ?? "100%" }} alt="" draggable={false} />;
 }
 
 /** A text box's own look, as screens draw it (and the slide editor while its words are typed). */

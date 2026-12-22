@@ -146,6 +146,17 @@ const placed = {
   goTo: id(ID_PREFIXES.slide).optional(),
 };
 
+/** What changes how a picture or a video looks (issue #327): a shader, built in (`PICTURE_FILTERS`) or one of the deck's files, and its controls' values; those left out are the shader's own. One that isn't known, or can't be drawn, leaves it as it is. */
+export const DeckFilterSchema = z
+  .strictObject({
+    builtIn: z.string().regex(/^[a-z0-9-]{1,40}$/, "a built-in filter's name is lower-case letters, digits and dashes").optional(),
+    file: fileId.optional(),
+    values: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,39}$/), z.union([z.number(), z.boolean(), z.array(z.number()).max(4)])).default({}),
+  })
+  .refine((filter) => (filter.builtIn === undefined) !== (filter.file === undefined), "a filter is a built-in one or one of the deck's files")
+  .refine((filter) => Object.keys(filter.values).length <= 40, "a filter has 40 values at most");
+export type DeckFilter = z.infer<typeof DeckFilterSchema>;
+
 export const DeckElementSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...placed,
@@ -182,6 +193,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     pathBox: pathBox.optional(),
     /** Who took it, shown on the slide (a free picture's credit, issue #648). */
     credit: z.string().max(200).optional(),
+    filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
     ...placed,
@@ -190,6 +202,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     fit: z.enum(["cover", "contain", "fill"]).default("cover"),
     loop: z.boolean().default(false),
     muted: z.boolean().default(true),
+    filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
     ...placed,
@@ -333,6 +346,8 @@ export const DeckBackgroundSchema = z.strictObject({
   file: fileId.optional(),
   kind: z.enum(["picture", "video"]).optional(),
   fit: z.enum(["cover", "contain"]).default("cover"),
+  /** What changes how its picture or video looks (issue #327). */
+  filter: DeckFilterSchema.optional(),
 });
 export type DeckBackground = z.infer<typeof DeckBackgroundSchema>;
 
@@ -608,28 +623,45 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
   for (const face of document.fonts ?? []) ids.add(face.file);
   for (const slide of [...document.slides, ...(document.layouts ?? [])]) {
     if (slide.background.file) ids.add(slide.background.file);
-    for (const element of slide.elements) if (element.kind === "picture" || element.kind === "video" || element.kind === "sound" || element.kind === "html") ids.add(element.file);
+    if (slide.background.filter?.file) ids.add(slide.background.filter.file);
+    for (const element of slide.elements) {
+      if (element.kind === "picture" || element.kind === "video" || element.kind === "sound" || element.kind === "html") ids.add(element.file);
+      if ((element.kind === "picture" || element.kind === "video") && element.filter?.file) ids.add(element.filter.file);
+    }
   }
   return [...ids];
+}
+
+/** The files a deck uses as filters (issue #327): shaders, never shown themselves. */
+export function deckFilterFileIds(document: Pick<DeckDocument, "slides" | "layouts">): Set<string> {
+  const filters = [...document.slides, ...(document.layouts ?? [])].flatMap((slide) => [slide.background.filter, ...slide.elements.map((element) => (element.kind === "picture" || element.kind === "video" ? element.filter : undefined))]);
+  return new Set(filters.flatMap((filter) => (filter?.file ? [filter.file] : [])));
 }
 
 /**
  * The deck with its files' ids changed (a copy's, an archive's import): each
  * file is `rename`d, and a picture or video whose file has no new id is taken
- * off its slide (a background keeps its colour), a font without one dropped.
+ * off its slide (a background keeps its colour), a font or a filter without one dropped.
  */
 export function renameDeckFiles(document: DeckDocument, rename: (fileId: string) => string | null | undefined): DeckDocument {
   const fonts = document.fonts?.flatMap((face) => {
     const file = rename(face.file);
     return file ? [{ ...face, file }] : [];
   });
+  const refiltered = <T extends { filter?: DeckFilter }>(one: T): T => {
+    if (!one.filter?.file) return one;
+    const { filter, ...rest } = one;
+    const file = rename(filter.file!);
+    return (file ? { ...rest, filter: { ...filter, file } } : rest) as T;
+  };
   const renamed = <T extends Pick<DeckSlide, "background" | "elements">>(slide: T): T => {
     const file = slide.background.file ? rename(slide.background.file) : undefined;
-    const background = slide.background.file ? (file ? { ...slide.background, file } : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
+    const background = slide.background.file ? (file ? refiltered({ ...slide.background, file }) : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
     const elements = slide.elements.flatMap((element): DeckElement[] => {
       if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound" && element.kind !== "html") return [element];
       const name = rename(element.file);
-      return name ? [{ ...element, file: name }] : [];
+      if (!name) return [];
+      return [element.kind === "picture" || element.kind === "video" ? refiltered({ ...element, file: name }) : { ...element, file: name }];
     });
     return { ...slide, background, elements };
   };
@@ -644,7 +676,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
 /** A deck's file as clients get it (issue #646): its address signed for a day or two. */
 export interface DeckFileView {
   id: string;
-  kind: "picture" | "video" | "sound" | "source" | "font" | "html";
+  kind: "picture" | "video" | "sound" | "source" | "font" | "html" | "shader";
   mimeType: string;
   filename: string;
   sizeBytes: number;

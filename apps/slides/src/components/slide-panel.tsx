@@ -7,6 +7,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Field, FieldDescription, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { cn } from "@oneverse/ui/lib/utils";
+import { FilterLook } from "#/components/filter-look";
 import { GradientNote } from "#/components/element-panel";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
@@ -35,7 +36,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
  * layout, name and background (its notes are under the stage). In Simple
  * mode, the background's colour from the brand's.
  */
-export function SlidePanel({ html, slide, editable, advanced = true, layoutName, onLayouts, quizName, onQuiz, onChange, onPicture, className }: { /** An HTML presentation's slide (issue #768): what makes slides to edit of it. */ html?: ReactNode; slide: DeckSlide; editable: boolean; advanced?: boolean; /** A Quiz slide's quiz (issue #649): its name, null when it's gone or can't be seen. */ quizName?: string | null; /** Chooses another quiz for it. */ onQuiz?: (() => void) | null; /** The layout it was made from, named. */ layoutName?: string | null; /** Opens the layouts, to add a slide from one. */ onLayouts?: (() => void) | null; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onPicture: (file: File) => void; className?: string }) {
+export function SlidePanel({ html, slide, editable, advanced = true, layoutName, onLayouts, quizName, onQuiz, onChange, onPicture, className }: { /** An HTML presentation's slide (issue #768): what makes slides to edit of it. */ html?: ReactNode; slide: DeckSlide; editable: boolean; advanced?: boolean; /** A Quiz slide's quiz (issue #649): its name, null when it's gone or can't be seen. */ quizName?: string | null; /** Chooses another quiz for it. */ onQuiz?: (() => void) | null; /** The layout it was made from, named. */ layoutName?: string | null; /** Opens the layouts, to add a slide from one. */ onLayouts?: (() => void) | null; onChange: (edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => void; onPicture: (file: File) => void; className?: string }) {
   const { t } = useTranslation();
   return (
     <div className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="slide-panel" data-mode={advanced ? "advanced" : "simple"}>
@@ -120,6 +121,20 @@ export function SlidePanel({ html, slide, editable, advanced = true, layoutName,
           ) : null}
         </div>
         {slide.background.gradient ? <GradientNote onRemove={() => onChange((current) => ({ ...current, background: { ...current.background, gradient: undefined } }))} /> : null}
+        {editable && slide.background.file ? (
+          <FilterLook
+            filter={slide.background.filter}
+            picture={slide.background.kind === "video" ? null : slide.background.file}
+            video={slide.background.kind === "video"}
+            onChange={(filter, field) =>
+              onChange((current) => {
+                const background = { ...current.background, filter };
+                if (!filter) delete background.filter;
+                return { ...current, background };
+              }, field && `background-${field}`)
+            }
+          />
+        ) : null}
       </Section>
 
     </div>

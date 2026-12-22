@@ -1,4 +1,5 @@
 import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckSlide } from "@oneverse/core";
+import { filteredPictureData } from "@oneverse/screen/lib/picture-filter";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type PptxGenJS from "pptxgenjs";
 
@@ -347,7 +348,9 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
     const page = pres.addSlide({ sectionTitle: sectionTitle(slide) });
     if (slide.hidden) page.hidden = true;
     const background = slide.background;
-    const picture = background.file && background.kind !== "video" ? await fileData(background.file) : null;
+    const shown = background.file && background.kind !== "video" ? files.get(background.file) : undefined;
+    const filtered = shown && background.filter ? await filteredPictureData(background.filter, [...files.values()], { url: shown.url, box: { w: deck.size.width, h: deck.size.height }, fit: background.fit }) : null;
+    const picture = filtered ?? (shown ? await fileData(shown.id) : null);
     page.background = picture ? { data: picture } : { color: gradientColor(background.gradient, brandColors) ?? color(background.color) ?? "000000" };
     if (!picture && background.gradient) backgroundGradients.set(index + 1, gradientXml(background.gradient, brandColors));
     if (slide.notes) page.addNotes(slide.notes);
@@ -428,6 +431,12 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
         }
         case "picture": {
           const file = files.get(element.file);
+          // PowerPoint has no such filters: the picture goes in as it looks, already fitted and cropped.
+          const filtered = file && element.filter ? await filteredPictureData(element.filter, [...files.values()], { url: file.url, box: { w: element.w, h: element.h }, fit: element.fit, crop: element.crop }) : null;
+          if (filtered) {
+            page.addImage({ ...box, data: filtered, rounding: element.round || undefined, transparency, altText: element.credit });
+            break;
+          }
           const picture = await fileData(element.file);
           if (!file || !picture) {
             leftOut++;

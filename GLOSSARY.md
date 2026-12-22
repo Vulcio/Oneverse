@@ -291,6 +291,10 @@ _Avoid_: session, game (in code), room
 One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)
 
+**Filter** (of a picture):
+What changes how a slide's picture, video or background looks without changing its file - halftone, lens, paper, ribbed glass, or one of the deck's own: a shader and its controls' values (`DeckFilter`, issue #327). "Filtre" in French.
+_Avoid_: effect (a screen's, set off by the song)
+
 **Layout** (of a slide):
 A ready-made slide to start from (title, picture and words, steps…), drawn in the deck's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the deck changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.
 _Avoid_: template (a screen's), page template, slide master

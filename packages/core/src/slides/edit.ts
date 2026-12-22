@@ -326,6 +326,23 @@ export function deckPictureForCrop(picture: DeckPicture, natural: { width: numbe
   return { ...rest, fit: "fill", x: round(fullX + (fullW - shownW) / 2), y: round(fullY + (fullH - shownH) / 2), w: round(shownW), h: round(shownH) };
 }
 
+/**
+ * Where a whole picture sits in the box that shows it, in the box's units:
+ * fitted (`cover` past its sides, `contain` within them, `fill` stretched)
+ * and cropped, as a screen's styles place it. A filter (issue #327) draws
+ * it there before changing it.
+ */
+export function deckPictureRect(box: { w: number; h: number }, natural: { width: number; height: number }, fit: DeckPicture["fit"], crop?: DeckPicture["crop"]): { x: number; y: number; w: number; h: number } {
+  const { l = 0, t = 0, r = 0, b = 0 } = crop ?? {};
+  const w = box.w / (1 - l - r);
+  const h = box.h / (1 - t - b);
+  const whole = { x: 0 - l * w, y: 0 - t * h, w, h };
+  if (fit === "fill" || !natural.width || !natural.height) return whole;
+  const scale = (fit === "cover" ? Math.max : Math.min)(w / natural.width, h / natural.height);
+  const shown = { w: natural.width * scale, h: natural.height * scale };
+  return { x: whole.x + (w - shown.w) / 2, y: whole.y + (h - shown.h) / 2, ...shown };
+}
+
 const shareOf = (part: number, whole: number) => Math.round((part / whole) * 10000) / 10000;
 
 /** A drag on the slide read along a box's own turned sides. */

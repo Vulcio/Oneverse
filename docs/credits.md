@@ -17,7 +17,7 @@ Oneverse stands on a lot of open-source work. Thank you to everyone behind:
 | [pptxtojson](https://github.com/pipipi-pikachu/pptxtojson) and [mtx-decompressor](https://www.npmjs.com/package/mtx-decompressor) | Reading PowerPoint files and the fonts inside them | MIT / MPL-2.0 |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) and [@pdfme/pdf-lib](https://github.com/pdfme/pdf-lib) | Saving a deck as PowerPoint, and a set as PDF | MIT |
 | [Lottie](https://airbnb.io/lottie/) | Animated logos | MIT |
-| [Paper Shaders](https://github.com/paper-design/shaders) | Some of the screens' moving backgrounds ([licence](../packages/core/licenses/paper-shaders-LICENSE.txt)) | Apache-2.0 |
+| [Paper Shaders](https://github.com/paper-design/shaders) | Some of the screens' moving backgrounds, and the slides' picture filters ([licence](../packages/core/licenses/paper-shaders-LICENSE.txt)) | Apache-2.0 |
 | [react-easy-crop](https://github.com/ValentinH/react-easy-crop) | Cropping avatars and song images | MIT |
 | [i18next](https://www.i18next.com) and react-i18next | English and French | MIT |
 | [NestJS](https://nestjs.com) | The API | MIT |

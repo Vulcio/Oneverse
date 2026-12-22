@@ -34,7 +34,9 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
-import { Choices, ColorInput, Field, Group, NumberProp, Prop, Slider, Tiles } from "#/components/screen-editor-fields";
+import { Choices, Field, Group, NumberProp, Prop, Tiles } from "#/components/screen-editor-fields";
+import { ColorInput } from "@oneverse/ui/components/color-input";
+import { Slider } from "@oneverse/ui/components/slider";
 import { settingsShown } from "#/lib/screen-settings-shown";
 
 /*

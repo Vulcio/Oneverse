@@ -33,27 +33,6 @@ export function Field({ label, aside, children }: { label: string; aside?: React
   );
 }
 
-export function Slider({ value, min, max, step, unit = "", onChange }: { value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
-  return (
-    <div className="flex w-full items-center gap-2">
-      <input type="range" className="min-w-0 flex-1 accent-primary" value={value} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} />
-      <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-        {Number.isInteger(value) ? value : value.toFixed(2)}
-        {unit}
-      </span>
-    </div>
-  );
-}
-
-/** A colour's swatch, the system's picker under it. */
-export function ColorInput({ value, onChange, testId, className }: { value: string; onChange: (value: string) => void; testId?: string; className?: string }) {
-  return (
-    <span className={cn("relative inline-block size-5 shrink-0 overflow-hidden rounded border", className)} style={{ background: value }}>
-      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute -inset-2 size-10 cursor-pointer opacity-0" aria-label={value} data-testid={testId} />
-    </span>
-  );
-}
-
 /** One of a few, as a segmented control; wraps when they don't fit. */
 export function Choices<T extends string>({ value, options, label, onChange, testId, className }: { value: T; options: readonly T[]; label: (one: T) => ReactNode; onChange: (value: T) => void; testId?: string; className?: string }) {
   return (

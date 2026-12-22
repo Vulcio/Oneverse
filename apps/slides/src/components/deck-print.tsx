@@ -38,8 +38,12 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
               }),
         ),
       );
+    // Filters (issue #327) are drawn once their picture is read.
+    const filters = async () => {
+      while (!done && globalThis.document.querySelector('[data-deck-print] [data-testid="picture-filter"][data-state="waiting"]')) await new Promise((resolve) => setTimeout(resolve, 100));
+    };
     const timer = setTimeout(() => {
-      void Promise.race([Promise.all([globalThis.document.fonts.ready, pictures()]), new Promise((resolve) => setTimeout(resolve, READY_MS))]).then(() => {
+      void Promise.race([Promise.all([globalThis.document.fonts.ready, pictures(), filters()]), new Promise((resolve) => setTimeout(resolve, READY_MS))]).then(() => {
         if (done) return;
         window.addEventListener("afterprint", finish, { once: true });
         // Some browsers' print() waits for the dialog, others' returns at once: either way, afterprint says it's closed.

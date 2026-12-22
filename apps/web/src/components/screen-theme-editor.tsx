@@ -5,12 +5,8 @@ import {
   SCREEN_BACKGROUNDS,
   SCREEN_SHADERS,
   SHADER_COLORS_MAX,
-  SHADER_CONTROLS,
   readIsf,
-  readIsfValues,
   screenShader,
-  type IsfInput,
-  type IsfValue,
   SCREEN_CONTEXT_STYLES,
   SCREEN_EFFECT_TARGETS,
   SCREEN_EFFECT_TRIGGERS,
@@ -57,7 +53,10 @@ import { ChevronLeft, ChevronRight, Image as ImageIcon, LayoutGrid, Minus, Palet
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GridOverlay, LayoutSettings, type Grid } from "#/components/screen-layout-editor";
-import { Choices, ColorInput, Field, Group, Slider } from "#/components/screen-editor-fields";
+import { Choices, Field, Group } from "#/components/screen-editor-fields";
+import { ColorInput } from "@oneverse/ui/components/color-input";
+import { Slider } from "@oneverse/ui/components/slider";
+import { ShaderControls } from "@oneverse/screen/components/shader-controls";
 import { settingsShown } from "#/lib/screen-settings-shown";
 import { DisplaySettings, ChordSettings, PositionSettings, TextMotionSettings, VerseNumberSettings } from "#/components/screen-text-editor";
 import { ScreenThemePreview, useSamplePassage, useSampleSong } from "#/components/screen-theme-preview";
@@ -71,8 +70,6 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { FieldError } from "@oneverse/ui/components/field";
 
 type Part = Exclude<keyof ScreenTheme, "$schema" | "shows" | "grid" | "masks" | "effects">;
-
-const SPEC_ORDER: string[] = Object.keys(SHADER_CONTROLS);
 
 /** What the editor makes (issue #281): a template, or one of its parts. */
 export type EditorKind = "template" | ScreenPartKind;
@@ -1313,16 +1310,6 @@ function ShaderSettings({
   const builtIn = file ? null : (shader.builtIn ?? SCREEN_SHADERS[0]!.id);
   const source = file ? (fetched?.url === file.url ? fetched.source : null) : (screenShader(builtIn) ?? null);
   const read = useMemo(() => (source === null ? null : readIsf(source)), [source]);
-  const values = read && !("error" in read) ? readIsfValues(read.inputs, shader.values) : {};
-  const setValue = (name: string, value: IsfValue) => onShader({ ...shader, values: { ...shader.values, [name]: value } });
-  // A standard control has the spec's name everywhere; a built-in shader's own ones are named in the locale files.
-  const label = (input: IsfInput) =>
-    input.standard
-      ? t(`screens.editor.shaderControlNames.${input.name}`)
-      : builtIn
-        ? t(`screens.editor.shaderInputs.${input.name}`, { defaultValue: input.label ?? input.name })
-        : (input.label ?? input.name);
-  const hex = (rgba: number[]) => `#${rgba.slice(0, 3).map((one) => Math.round(one * 255).toString(16).padStart(2, "0")).join("")}`;
 
   return (
     <>
@@ -1385,63 +1372,7 @@ function ShaderSettings({
           ) : (
             <>
               {read.description && !builtIn ? <span className="text-xs text-muted-foreground">{[read.description, read.credit].filter(Boolean).join(" - ")}</span> : null}
-              {read.inputs
-                .filter((input) => !input.songverse && input.name in values)
-                // The standard controls first, in the spec's order, then the shader's own.
-                .map((input, at) => ({ input, order: input.standard ? SPEC_ORDER.indexOf(input.name) : SPEC_ORDER.length + at }))
-                .sort((a, b) => a.order - b.order)
-                .map(({ input }) => {
-                  const value = values[input.name]!;
-                  return (
-                    <div key={input.name} className="flex flex-col gap-0.5" data-testid="theme-shader-input" data-name={input.name}>
-                      <span className="text-xs">{input.type === "point2D" ? t("screens.editor.shaderPoint", { label: label(input) }) : label(input)}</span>
-                      {input.type === "float" ? (
-                        <Slider value={value as number} min={input.min ?? 0} max={input.max ?? 1} step={Math.max(0.001, ((input.max ?? 1) - (input.min ?? 0)) / 100)} onChange={(one) => setValue(input.name, one)} />
-                      ) : input.type === "long" && input.values.length > 0 ? (
-                        <NativeSelect value={String(value)} onChange={(event) => setValue(input.name, Number(event.target.value))}>
-                          {input.values.map((one, i) => (
-                            <option key={one} value={one}>
-                              {input.labels[i] || one}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      ) : input.type === "long" ? (
-                        <Slider value={value as number} min={input.min ?? 0} max={input.max ?? 10} step={1} onChange={(one) => setValue(input.name, one)} />
-                      ) : input.type === "bool" ? (
-                        <input type="checkbox" className="size-4" checked={value as boolean} onChange={(event) => setValue(input.name, event.target.checked)} aria-label={label(input)} />
-                      ) : input.type === "color" ? (
-                        <ColorInput
-                          value={hex(value as number[])}
-                          onChange={(color) => setValue(input.name, [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).concat((value as number[])[3] ?? 1))}
-                        />
-                      ) : input.type === "point2D" ? (
-                        <div className="flex gap-2">
-                          {[0, 1].map((axis) => (
-                            <Input
-                              key={axis}
-                              type="number"
-                              step="any"
-                              className="h-8"
-                              value={(value as number[])[axis]}
-                              onChange={(event) => {
-                                const point = [...(value as number[])];
-                                point[axis] = Number(event.target.value) || 0;
-                                setValue(input.name, point);
-                              }}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              {read.inputs.some((input) => !input.songverse && input.name in values) ? (
-                <Button variant="outline" size="sm" className="w-fit" onClick={() => onShader({ ...shader, values: {} })}>
-                  {t("screens.editor.shaderReset")}
-                </Button>
-              ) : (
-                <span className="text-xs text-muted-foreground">{t("screens.editor.shaderNoControls")}</span>
-              )}
+              <ShaderControls inputs={read.inputs} values={shader.values} onChange={(values) => onShader({ ...shader, values })} ownLabel={(input) => (builtIn ? t(`screens.editor.shaderInputs.${input.name}`, { defaultValue: input.label ?? input.name }) : (input.label ?? input.name))} testId="theme-shader-input" />
             </>
           )}
         </div>

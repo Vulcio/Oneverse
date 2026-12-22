@@ -553,6 +553,7 @@ export * from "./parts.js";
 export * from "./isf.js";
 export * from "./shader-spec.js";
 export * from "./shaders.js";
+export * from "./shader-filters.js";
 export * from "./reports.js";
 
 export * from "./timers.js";

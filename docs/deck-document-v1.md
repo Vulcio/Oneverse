@@ -111,7 +111,10 @@ has, does nothing. A slide made from an HTML presentation's page has `source.kin
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
   `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
-  `loop` and `muted`.
+  `loop` and `muted`. Either may have a `filter` (issue #327), as may a slide's `background`: `builtIn`, one of core's
+  `PICTURE_FILTERS`, or `file`, a shader of the deck's (a `DeckFile` of kind `shader`), and `values`, its controls'
+  (those left out are the shader's own). A filter that isn't known, or can't be drawn, leaves the picture as it is.
+  See [the shader spec](screen-shader-spec.md#filters).
 - **sound** (issue #722): a `file` (a `DeckFile` of kind `sound`) and `loop`. Heard while its slide is shown on a
   screen, in Play and Live, never drawn there; its box is where the editor shows it (a speaker).
 - **youtube** (issue #688): a YouTube video by its ID (`video`, never an address), with where it starts and ends in
@@ -177,7 +180,7 @@ gone or not the viewer's to see); `deckQuizIds()` lists them.
 
 ## Files
 
-A deck's pictures, videos, fonts and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
+A deck's pictures, videos, fonts, filters and imported sources are `DeckFile` rows: content-addressed in storage, counted against the
 team's pool for a team's deck and the uploader's otherwise, served at signed addresses (purpose `deck-files`). A file
 a slide still shows can't be deleted. `deckFileIds()` lists those the document uses, which screens keep offline.
 
