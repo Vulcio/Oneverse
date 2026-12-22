@@ -99,8 +99,10 @@ export class DecksService {
 
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */
   private async saved(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
-    const deck = await this.visible(user, deckId);
-    return present({ ...deck, importing: (await this.importingNow(deckId, deck.importing)) as unknown as Prisma.JsonValue }, await this.access.canEdit(user, deck));
+    let deck = await this.visible(user, deckId);
+    // Its import ended since: read again, with the slides it brought in.
+    if (isImporting(deck.importing) && !isImporting(await this.importingNow(deckId, deck.importing))) deck = await this.visible(user, deckId);
+    return present(deck, await this.access.canEdit(user, deck));
   }
 
   /**

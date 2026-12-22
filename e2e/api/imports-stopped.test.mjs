@@ -52,6 +52,26 @@ r = await importFile(deck.id, bomb, "Again.pptx");
 check("and another file imported", r.status === 201 && r.body.importing.name === "Again.pptx", JSON.stringify(r.body.importing ?? r.body));
 await until(() => api(maker, "GET", `/decks/${deck.id}`), over);
 
+// --- read again and again while it's done: never "done" with the deck as it was before its slides
+const PptxGenJS = createRequire(new URL("../package.json", import.meta.url))("pptxgenjs");
+const pptx = new PptxGenJS();
+pptx.addSlide().addText("Quick", { x: 1, y: 1, w: 5, h: 1 });
+const quick = await pptx.write({ outputType: "nodebuffer" });
+let empty = 0;
+for (let round = 0; round < 8; round++) {
+  const one = await api(maker, "POST", "/decks", { name: `Quick ${round} ${stamp}` });
+  await importFile(one.id, quick, "Quick.pptx");
+  const readers = Array.from({ length: 6 }, async () => {
+    for (let i = 0; i < 2000; i++) {
+      const read = await api(maker, "GET", `/decks/${one.id}`);
+      if (over(read)) return read.document.slides.length;
+    }
+    return 0;
+  });
+  empty += (await Promise.all(readers)).filter((slides) => slides !== 1).length;
+}
+check("a deck that says its import is done has its slides", empty === 0, `${empty} of 48 without`);
+
 // --- a restore, on top of what's saved now
 const slide = (name) => ({ id: `sld_${name}`, name, background: { color: "#000000" }, elements: [] });
 const save = async (name) => {
