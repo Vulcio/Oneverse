@@ -4,7 +4,7 @@
 // (nothing moved by hand is sent). With "Its keys move the slides" in its settings, its keys move the set for
 // everyone, online too.
 import { chromium } from "playwright";
-import { API, SCREEN, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, SCREEN, api, finish, stamp, stepper, user, waitUntil } from "../lib/harness.mjs";
 import { png } from "../lib/fake-providers.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
 
@@ -58,6 +58,25 @@ try {
   tv.on("pageerror", (error) => errors.push(error.message));
   page = tv;
   const showing = (itemId, slide, black = false) => tv.locator(`[data-testid="screen-showing"][data-item="${itemId}"][data-slide="${slide}"][data-black="${black}"]`).waitFor({ timeout: 10000 });
+  /** The slide kept on the device: written just after it's shown, so a reload within those few milliseconds would open on the one before. */
+  const kept = (itemId, slide, black = false) =>
+    waitUntil(
+      tv,
+      async (wanted) => {
+        const db = await new Promise((resolve, reject) => {
+          const req = indexedDB.open("oneverse-screen");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        const all = await new Promise((resolve) => {
+          db.transaction("kept").objectStore("kept").getAll().onsuccess = (event) => resolve(event.target.result);
+        });
+        db.close();
+        return all.some(({ presenting }) => presenting?.itemId === wanted.itemId && presenting.slide === wanted.slide && presenting.black === wanted.black);
+      },
+      { itemId, slide, black },
+      5000,
+    );
   const pictureShown = () => tv.waitForFunction(() => document.querySelector('[data-testid="screen-stage"][data-background="image"] img[data-testid="screen-media"]')?.naturalWidth > 0, null, { timeout: 10000 });
 
   await step("paired and presented: the set, the template and its picture kept on the device", async () => {
@@ -74,7 +93,7 @@ try {
     await pictureShown();
     // The service worker in charge of the page, and the picture in its cache.
     await tv.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 15000 });
-    await tv.waitForFunction(async () => (await (await caches.open("oneverse-screen-files")).keys()).some((req) => req.url.includes("/screen-themes/assets/")), null, { timeout: 15000, polling: 500 });
+    await waitUntil(tv, async () => (await (await caches.open("oneverse-screen-files")).keys()).some((req) => req.url.includes("/screen-themes/assets/")));
   });
 
   await step("the network gone: a quiet sign in the corner, and the keys move the slides on the screen", async () => {
@@ -92,8 +111,10 @@ try {
     // Black, and back.
     await tv.keyboard.press("b");
     await showing(songItem.id, 1, true);
+    await kept(songItem.id, 1, true);
     await tv.keyboard.press("ArrowRight");
     await showing(songItem.id, 1);
+    await kept(songItem.id, 1);
   });
 
   await step("reloaded with no network: the page, the set, the slide it showed and the picture, from the device", async () => {

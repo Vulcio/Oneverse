@@ -186,6 +186,18 @@ export async function sidebarEntry(p, section, name) {
   return panel.getByRole("link", { name });
 }
 
+/**
+ * Waits until an async `check`, run in the page, answers true. Playwright's own
+ * waitForFunction doesn't: it takes the promise itself for a yes and returns at once.
+ */
+export async function waitUntil(p, check, arg = null, timeout = 15000) {
+  const end = Date.now() + timeout;
+  while (!(await p.evaluate(check, arg))) {
+    if (Date.now() > end) throw new Error(`not true after ${timeout} ms: ${check}`);
+    await p.waitForTimeout(100);
+  }
+}
+
 /** Prints the tally; any failure makes the process exit non-zero. */
 export function finish() {
   const passed = results.filter(Boolean).length;
