@@ -96,7 +96,9 @@ try {
     await page.getByTestId("import-file").click();
     await page.getByTestId("new-deck-file").setInputFiles(`${tmp}/Again ${stamp}.oneverse`);
     await page.getByTestId("new-deck-create").click();
-    await page.locator('[data-testid="deck-importing"][data-state="done"]').waitFor({ timeout: 30000 });
+    // Shown once imported (issue #876), then edited.
+    await page.getByTestId("deck-preview-stage").getByText("Hello again").waitFor({ timeout: 30000 });
+    await page.getByTestId("deck-preview-edit").click();
     await page.getByTestId("deck-stage").getByText("Hello again").waitFor();
     const again = (await api(maker, "GET", "/decks")).find((one) => one.name === `Again ${stamp}`);
     const [was, is] = await Promise.all([deck.id, again.id].map((id) => api(maker, "GET", `/decks/${id}`)));

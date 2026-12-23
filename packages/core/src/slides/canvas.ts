@@ -174,6 +174,24 @@ function isInside(small: DeckPlace, big: DeckPlace, ratio: number): boolean {
   return Math.abs(x * Math.cos(angle) - y * Math.sin(angle)) <= big.scale / 2 && Math.abs(x * Math.sin(angle) + y * Math.cos(angle)) <= (big.scale * ratio) / 2;
 }
 
+/** The slides shown that lie over one another on the map without one being a detail of the other (issue #860): places given by hand that clash. */
+export function deckMeetings(deck: DeckOnCanvas, places = deckPlaces(deck)): [DeckSlide, DeckSlide][] {
+  const size = deck.size ?? { width: 16, height: 9 };
+  const shown = deck.slides.filter((slide) => !slide.overview && !slide.hidden);
+  return shown.flatMap((a, index) =>
+    shown.slice(index + 1).flatMap((b): [DeckSlide, DeckSlide][] => {
+      const [one, other] = [places.get(a.id)!, places.get(b.id)!];
+      // In the very same place, one takes the other's: something changes there.
+      if (one.x === other.x && one.y === other.y && one.scale === other.scale && one.turn === other.turn) return [];
+      if (isInside(one, other, ratioOf(deck)) || isInside(other, one, ratioOf(deck))) return [];
+      // Turned a little, their corners may cross in the boxes around them and not on the map.
+      const [p, q] = [boundsOf({ ...one, turn: 0 }, size), boundsOf({ ...other, turn: 0 }, size)];
+      const [across, down] = [Math.min(p.right, q.right) - Math.max(p.left, q.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)];
+      return across > 0 && down > 0 && across * down > 0.08 * Math.min(one.scale, other.scale) ** 2 ? [[a, b]] : [];
+    }),
+  );
+}
+
 /** The most slides a flight draws besides the two it's between: a TV has to keep up. */
 const PASSED = 12;
 

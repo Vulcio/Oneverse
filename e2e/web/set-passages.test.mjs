@@ -87,9 +87,18 @@ try {
     await panel.getByTestId("set-add-verse").filter({ hasText: "John 3:17" }).click();
     await panel.getByTestId("set-add-status").getByText("John 3:17 (BSB) is in the set.").waitFor();
     // In All too: the passage comes first, Enter adds it.
-    await addToSet(desk, { filter: "all", query: "Jean 3:16" });
-    await panel.getByTestId("set-add-passage").getByText("John 3:16", { exact: true }).waitFor();
-    await panel.getByTestId("set-add-search").press("Enter");
+    // Enter as its row appears, before anything else runs: it's not lost (issue #878).
+    await addToSet(desk, { filter: "all", query: "" });
+    await desk.evaluate(() => {
+      const field = document.querySelector('[data-testid="set-add-search"]');
+      const appeared = new MutationObserver(() => {
+        if (!document.querySelector('[data-testid="set-add-passage"]')) return;
+        appeared.disconnect();
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      });
+      appeared.observe(document.body, { childList: true, subtree: true });
+    });
+    await panel.getByTestId("set-add-search").fill("Jean 3:16");
     await panel.getByTestId("set-add-status").getByText("John 3:16 (BSB) is in the set.").waitFor();
     await closeAddToSet(desk);
     // Changing one: the Bible page's search, and the text before it's kept.

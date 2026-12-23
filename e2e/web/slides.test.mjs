@@ -131,8 +131,11 @@ try {
     await page.getByTestId("import-file").click();
     await page.getByTestId("new-deck-file").setInputFiles(`${tmp}/talk.pptx`);
     await page.getByTestId("new-deck-create").click();
+    // Shown once imported (issue #876), then edited.
+    await page.getByTestId("deck-preview-stage").getByText("Sermon notes").waitFor({ timeout: 60000 });
+    await page.getByTestId("deck-preview-edit").click();
     await page.waitForURL(`${SLIDES}/decks/**`);
-    await page.getByTestId("deck-stage").getByText("Sermon notes").waitFor({ timeout: 60000 });
+    await page.getByTestId("deck-stage").getByText("Sermon notes").waitFor();
     if ((await page.getByTestId("slide-notes").inputValue()) !== "Pause after the reading") throw new Error("no notes");
     await page.locator('[data-testid="slide-element"][data-kind="text"]').first().dblclick();
     if ((await page.getByTestId("text-editor").innerText()).trim() !== "Sermon notes") throw new Error("not editable");

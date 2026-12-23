@@ -1,6 +1,6 @@
 import { ApiError, BULK_UPLOAD_EXTENSIONS, isNetworkError, keptSongbook, onlineOrKept, type BulkUploadContentType, type BulkUploadFileMatch, type LanguageCode, type SongbookSection } from "@oneverse/core";
 import { cn } from "@oneverse/ui/lib/utils";
-import { droppedFiles } from "#/lib/dropped-files";
+import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronDown, Settings2, Share2, Users } from "lucide-react";
 import { useMemo, useState } from "react";

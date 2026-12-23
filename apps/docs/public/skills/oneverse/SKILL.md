@@ -19,7 +19,7 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 - A **team** owns songs and sets together; an **organisation** (a church) has teams, and may own songbooks.
 - An **event date** is one date of a team's calendar; its **line-up** is who plays which **part** (an instrument, a position, LEAD for leading the team).
 - An **answer** for a date: AVAILABLE (shown as "Signed up"), IF_NEEDED, UNAVAILABLE ("Can't make it").
-- A **deck** is a slide deck in Oneverse Slides; each slide is made from a **layout** with places (slots) for words.
+- A **deck** is a slide deck (a "presentation" in the app); each slide is made from a **layout** with places (slots) for words, or holds **elements** you place yourself. Its **topics** (sections) can be laid out on one big **canvas** the view flies over.
 
 ## How to work
 
@@ -27,7 +27,7 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 2. Search before you assume something isn't there: `search_songs` by title, then by words (`inLyrics`), then shorter or differently spelt.
 3. Read before you change: `get_song` and `get_deck` give a `revision`; pass it back when you change one, so you never overwrite someone's newer save. A stale one is refused: read again and redo the change.
 4. Show the person what you'll do and wait for their yes before anything that others will see or be told: adding to a team's set, answering a date for them, putting someone on a line-up (they're asked and notified), changing a song someone else made.
-5. Nothing can be deleted through the tools. `remove_from_set` and `unassign_part` take something out; the song, set or person stays.
+5. Nothing can be deleted through the tools. `remove_from_set`, `unassign_part` and `remove_slides` take something out; the song, set, person or deck stays (a deck's history keeps the save before).
 6. Every answer has a `url`: give it, so the person can open the page in the app.
 7. Errors come back in the app's own words ("Team admin role required", "That date is over"): tell the person what they mean instead of retrying.
 
@@ -38,7 +38,20 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 - **Change a key in a set**: `get_set` → `update_set_item` with `key` (the song's own chart stays as it is).
 - **My dates**: `get_calendar` → for unanswered dates, ask → `answer_event_date`. Days away: `add_days_away`.
 - **Fill a line-up** (team admins): `get_event_date` (parts, line-up) → `get_date_answers` → propose → `assign_part`.
-- **Make slides**: `list_slide_layouts` → outline (a layout and short words per slide, more in the notes) → after a yes, `create_deck`; later `add_slides` / `update_slide` with the deck's revision. The person adds pictures in Oneverse Slides.
+- **Make slides**: `list_slide_layouts` → outline (a layout and short words per slide, more in the notes) → after a yes, `create_deck`; later `add_slides` / `update_slide` with the deck's revision. Then pictures: `search_free_pictures` → `add_free_picture`.
+- **Make a presentation that moves**: see below.
+
+## A presentation of your own design
+
+Slides are 1920 × 1080 unless the deck says otherwise; places and sizes are in those units.
+
+1. **Story first**: 3 to 7 topics, one idea a slide. `create_deck` with `canvas` (journey for a story in order, center for parts of one thing, timeline for dates, branches, dive, board), `light` (`dusk` goes from bright to dark and back), and each slide's `topic`. The view flies from slide to slide by itself; give a `transition` with a `flight` (direct, glide, high, swoop) where it should feel different.
+2. **Elements** have names you choose. Keep margins of 100 or more, titles 80 to 180, body text 36 to 56, few words. A text's `h` can be left out. Say `color` only when you mean it: left out, it's dark or light, whichever reads. `kind: "button"` with `goTo` opens another slide by its name.
+3. **Move with a reason**: things come in with `animations` (`on` a name; `start: "click"` waits for the speaker, `"after"` follows by itself). `bounce` settles, `count` counts up to a number, a `kind: "loop"` float or drift keeps something quietly alive, `depth` lets it slide past as the view arrives. Two or three a slide are enough.
+4. **To change something before people's eyes**, make the next slide with `copyOf` and `transition: "morph"`, and move its elements by name.
+5. **Read `check`** in every answer: words that don't fit, things on top of each other, weak contrast, slides overlapping on the canvas. Put right what isn't meant, with `update_slide`; `check_deck` looks at the whole deck.
+6. Pictures you find with `search_free_pictures` carry their credit: leave it. The person's own pictures and sounds go in through Oneverse Slides; then `get_deck` lists them under `files`.
+7. Don't add `overviews` unless the person wants the whole canvas shown. Give them the `url`, and say what you couldn't check: you haven't seen it drawn.
 
 The server's prompts (`plan_set`, `add_song`, `answer_dates`, `fill_lineup`, `make_deck`, `my_week`, `find_song`) walk through these.
 

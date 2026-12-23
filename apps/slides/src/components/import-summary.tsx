@@ -14,7 +14,7 @@ export function ImportNotice({ importing, toCheck, onReview, onClose }: { import
       <div className="flex items-center gap-2 px-4 py-1.5">
         {finished ? null : <Spinner />}
         <p className="min-w-0 flex-1">
-          {state === "failed" ? t("slidesApp.importFailed", { name: importing.name, error: importing.error ?? "" }) : state === "done" ? t("slidesApp.importDone", { name: importing.name, count: importing.done }) : state === "waiting" ? t("slidesApp.importWaiting", { name: importing.name }) : t("slidesApp.importWorking", { name: importing.name, done: importing.done, pages: importing.pages })}
+          {state === "failed" ? t("slidesApp.importFailed", { name: importing.name, error: importing.error ?? "" }) : state === "done" ? t("slidesApp.importDone", { name: importing.name, count: importing.done }) : state === "waiting" || !importing.pages ? t("slidesApp.importWaiting", { name: importing.name }) : t("slidesApp.importWorking", { name: importing.name, done: importing.done, pages: importing.pages })}
           {state === "done" && toCheck ? ` ${t("slidesApp.check.found", { count: toCheck })}` : null}
         </p>
         {state === "done" && toCheck ? (

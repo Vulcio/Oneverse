@@ -107,13 +107,15 @@ export function registerPrompts(server: McpServer, { scopes, features }: AgentCa
     "make_deck",
     "Make a slide deck",
     "Turns notes - announcements, a sermon outline, a welcome - into a deck in Oneverse Slides, in the team's brand.",
-    z.object({ notes: words("What the slides should say"), owner: words("Whose deck: mine, or a team's name") }),
-    ({ notes, owner }) =>
+    z.object({ notes: words("What the slides should say"), owner: words("Whose deck: mine, or a team's name"), style: words("How it should look and move: plain, or flying over a canvas from topic to topic; the agent proposes when left blank") }),
+    ({ notes, owner, style }) =>
       "Make a slide deck in Oneverse Slides from my notes." +
       given("Whose", owner) +
+      given("Style", style) +
       "\n\nLook at the layouts first (list_slide_layouts) and choose one for each slide: a title slide to open, title-text for points, quote or scripture for words to read, big-number for a figure, and so on. " +
       "Keep the words short - a few lines a slide - and put the rest in the speaker's notes. Show me the outline (each slide's layout and words) and wait for my yes before create_deck. " +
-      "Tell me which slides have places for pictures, to add in Oneverse Slides." +
+      "For a presentation that tells a story, propose topics on a canvas (canvas, light), slides with elements of your own, and a little movement; for announcements, layouts are enough. " +
+      "Once it's made, put right what the answer's check found (update_slide), and fill the picture places with free pictures that fit (search_free_pictures, add_free_picture), or tell me which ones wait for mine." +
       (notes?.trim() ? `\n\nMy notes:\n${notes.trim()}` : "\n\nAsk me for the notes."),
   );
 }

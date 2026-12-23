@@ -16,6 +16,6 @@ import { FreePicturesService } from "./free-pictures.service.js";
   imports: [StorageModule, BrandsModule, ScripturesModule, QuizzesModule, BullModule.registerQueue({ name: DECKS_QUEUE })],
   controllers: [DecksController, FreePicturesController],
   providers: [DecksService, DecksProcessor, FreePicturesService],
-  exports: [DecksService],
+  exports: [DecksService, FreePicturesService],
 })
 export class DecksModule {}
