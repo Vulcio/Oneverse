@@ -2,17 +2,17 @@ import type { AppSession } from "@oneverse/app/session";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { AppRail, type RailItem } from "@oneverse/app/components/app-rail";
 import { Link } from "@tanstack/react-router";
-import { Clock, ListChecks, Presentation, UsersRound } from "lucide-react";
+import { Archive, Clock, ListChecks, Presentation, UsersRound } from "lucide-react";
 import { apiClient } from "#/lib/api-client";
 
 /** Where the browsing rail leads (issue #690): the decks, the last changed, the shared ones, and the quizzes (issue #649) when they're open to them. */
-export type BrowseRailItem = "all" | "recent" | "shared" | "quizzes";
+export type BrowseRailItem = "all" | "recent" | "shared" | "archived" | "quizzes";
 
 export function browseRailItems(t: (key: string) => string, active: BrowseRailItem | null, session: AppSession): RailItem[] {
-  const decks = (["all", "recent", "shared"] as const).map((one) => ({
+  const decks = (["all", "recent", "shared", "archived"] as const).map((one) => ({
     id: one,
     label: t(`slidesApp.browse.rail.${one}`),
-    icon: one === "all" ? <Presentation /> : one === "recent" ? <Clock /> : <UsersRound />,
+    icon: one === "all" ? <Presentation /> : one === "recent" ? <Clock /> : one === "shared" ? <UsersRound /> : <Archive />,
     active: active === one,
     element: <Link to="/decks" search={one === "all" ? {} : { view: one }} data-testid={`rail-${one}`} />,
   }));
