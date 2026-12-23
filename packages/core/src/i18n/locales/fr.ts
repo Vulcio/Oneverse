@@ -5554,6 +5554,30 @@ const fr: typeof en = {
     playedCount_other: "{{count}} chants joués",
     lastPlayed: "Là où le Live reprend",
     emptySet: "Rien dans ce déroulé pour l'instant.",
+    // A set's segments (issue #887): Welcome, Worship, Message…
+    segments: {
+      new: "Ajouter un segment",
+      hint: "Un titre dans le déroulé, comme Accueil ou Louange. Ce qui est en dessous en fait partie.",
+      name: "Nom du segment",
+      addTo: "Ajouter à {{name}}",
+      into: "Dans le segment",
+      more: "Plus pour {{name}}",
+      rename: "Renommer",
+      remove: "Retirer le segment, garder son contenu",
+      removeNamed: "Retirer {{name}}",
+      moveUp: "Monter {{name}}",
+      moveDown: "Descendre {{name}}",
+      usual: "Segments habituels",
+      usualHint: "Le déroulé de chaque nouvelle date commence avec eux.",
+      suggestions: {
+        welcome: "Accueil",
+        announcements: "Annonces",
+        worship: "Louange",
+        prayer: "Prière libre",
+        message: "Message",
+        closing: "Conclusion",
+      },
+    },
     // One button and one search for all a set can hold (issue #803), in every app.
     addTo: {
       button: "Ajouter au déroulé",

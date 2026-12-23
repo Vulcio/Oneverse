@@ -8,12 +8,12 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { RecentPlaysLine } from "#/components/recent-plays";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { degreeChords, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type UpdateSetlistItemRequest } from "@oneverse/core";
+import { degreeChords, formatDuration, formatTimer, moveSetRow, setRows, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, ListChecks, Pencil, Presentation, Text as TextIcon, Timer, X } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
@@ -21,6 +21,7 @@ import { apiClient } from "#/lib/api-client";
 import { useMode } from "#/lib/mode";
 import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
+import { SegmentHeading, setInOrder } from "@oneverse/planning/components/set-segments";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
 import { SongRequestLine } from "#/components/set-song-request";
@@ -49,17 +50,20 @@ export interface OwnershipActions {
 }
 
 interface SetSongListProps {
-  setlistId: string;
-  items: SetlistItem[];
+  set: SetlistDetail;
+  features?: readonly FeatureKey[];
   /** Where it got to in Live (issue #153): the songs played marked. */
   progress?: SetProgress | null;
-  canEdit: boolean;
   ownership: OwnershipActions;
-  onReorder: (items: SetlistItem[]) => void;
+  /** The set in its new order, and the IDs of its items and segments in it. */
+  onReorder: (set: SetlistDetail, ids: string[]) => void;
   onChangeItem: (itemId: string, change: UpdateSetlistItemRequest) => void;
   onRemoveItem: (itemId: string) => void;
   /** A song asked for, answered (issue #621): the set as it now is. */
   onAnswered: (set: SetlistDetail) => void;
+  /** Something changed in a segment (issue #887): the set as it now is. */
+  onChanged: (set: SetlistDetail) => void;
+  onError: (error: string | null) => void;
   /** The set's team, for a personal song put in a request's place. */
   teamName: string | null;
 }
@@ -81,8 +85,10 @@ function useWide(min: number) {
   return { ref, wide };
 }
 
-export function SetSongList({ setlistId, items, progress, canEdit, ownership, onReorder, onChangeItem, onRemoveItem, onAnswered, teamName }: SetSongListProps) {
+export function SetSongList({ set, features, progress, ownership, onReorder, onChangeItem, onRemoveItem, onAnswered, onChanged, onError, teamName }: SetSongListProps) {
   const { t } = useTranslation();
+  const { items, canEdit } = set;
+  const order = setRows(set);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -91,17 +97,20 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
 
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
-    const from = items.findIndex((item) => item.id === active.id);
-    const to = items.findIndex((item) => item.id === over.id);
-    onReorder(arrayMove(items, from, to));
+    const moved = setInOrder(set, moveSetRow(order, String(active.id), String(over.id)));
+    onReorder(moved.set, moved.ids);
   }
 
   // The set's length: its songs' that say how long they are.
   const total = items.reduce((sum, item) => sum + (item.song?.durationSeconds ?? 0), 0);
-  const rows = items.map((item, index) => (
+  const rows = order.map((row) => {
+    if (row.kind === "segment") return <SegmentRow key={row.id} set={set} segment={row.segment} features={features} wide={wide} onChanged={onChanged} onError={onError} />;
+    const { item } = row;
+    const index = items.indexOf(item);
+    return (
     <SongRow
       key={item.id}
-      setlistId={setlistId}
+      setlistId={set.id}
       item={item}
       ownership={ownership}
       index={index}
@@ -115,12 +124,13 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
       onAnswered={onAnswered}
       teamName={teamName}
     />
-  ));
+    );
+  });
 
   return (
     // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
     <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext items={order.map((row) => row.id)} strategy={verticalListSortingStrategy}>
         <div ref={ref} className="min-w-0">
           {wide ? (
             // A running order (issue #497): its columns named, each value read as text until it's pointed at or tapped.
@@ -167,6 +177,41 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
         </div>
       </SortableContext>
     </DndContext>
+  );
+}
+
+/** A segment's heading among the set's rows (issue #887), moved by its handle with what's in it. */
+function SegmentRow({ set, segment, features, wide, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
+  const { t } = useTranslation();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: segment.id, disabled: !set.canEdit });
+  const style = { transform: CSS.Translate.toString(transform), transition };
+  const handle = set.canEdit ? <DragHandle ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("sets.dragToReorder", { title: segment.name })} /> : null;
+  const heading = <SegmentHeading set={set} segment={segment} features={features} onChanged={onChanged} onError={onError} />;
+  if (wide) {
+    return (
+      <tbody ref={setNodeRef} style={style} className={cn("border-b bg-card", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
+        <tr>
+          {handle ? <td className="w-7 pt-4 pb-1.5">{handle}</td> : null}
+          <td colSpan={set.canEdit ? 9 : 8} className="pt-4 pb-1.5">
+            {heading}
+          </td>
+        </tr>
+      </tbody>
+    );
+  }
+  return (
+    <li ref={setNodeRef} style={style} className={cn("flex items-center gap-2 bg-card pt-4 pb-1.5", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
+      {handle}
+      {heading}
+    </li>
+  );
+}
+
+function DragHandle(props: ComponentProps<"button">) {
+  return (
+    <button type="button" {...props} className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing">
+      <GripVertical className="size-4" />
+    </button>
   );
 }
 
@@ -285,18 +330,7 @@ function SongRow({
   const versionLabel = item.arrangement ? (item.arrangement.setOnly ? t("sets.justThisSet") : item.arrangement.name) : t("sets.asWritten");
   const toLink = mode === "live" ? "/sets/$setlistId/live/$itemId" : "/sets/$setlistId/songs/$itemId";
 
-  const handle = canEdit ? (
-    <button
-      type="button"
-      ref={setActivatorNodeRef}
-      {...attributes}
-      {...listeners}
-      aria-label={t("sets.dragToReorder", { title })}
-      className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing"
-    >
-      <GripVertical className="size-4" />
-    </button>
-  ) : null;
+  const handle = canEdit ? <DragHandle ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("sets.dragToReorder", { title })} /> : null;
 
   // Played through in Live (issue #153): a tick; the last song opened there, where Live picks up, highlighted.
   const number = (

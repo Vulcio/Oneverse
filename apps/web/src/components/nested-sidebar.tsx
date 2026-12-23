@@ -1,10 +1,11 @@
 import { AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
-import { keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
+import { keptSetDetail, keptSongbook, moveSetRow, onlineOrKept, setRows, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
+import { setInOrder } from "@oneverse/planning/components/set-segments";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -1213,11 +1214,11 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
   async function onDragEnd({ active, over }: DragEndEvent) {
     if (!set || !over || active.id === over.id) return;
     const before = set;
-    const items = arrayMove(set.items, set.items.findIndex((item) => item.id === active.id), set.items.findIndex((item) => item.id === over.id));
-    setSet({ ...set, items });
+    const moved = setInOrder(set, moveSetRow(setRows(set), String(active.id), String(over.id)));
+    setSet(moved.set);
     setReorderError(null);
     try {
-      await apiClient.reorderSetlistItems(set.id, items.map((item) => item.id));
+      await apiClient.reorderSetlistItems(set.id, moved.ids);
       await router.invalidate();
     } catch (error) {
       setSet(before);
@@ -1310,20 +1311,21 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
       ) : set ? (
         // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
         <DndContext id="sidebar-set-songs" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void onDragEnd(event)}>
-          <SortableContext items={set.items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
+          <SortableContext items={setRows(set).map((row) => row.id)} strategy={verticalListSortingStrategy}>
             <PanelList empty={t("sets.emptySet")}>
-              {set.items.map((item, index) => (
+              {setRows(set).map((row) => row.kind === "segment" ? <SetSegmentEntry key={row.id} segment={row.segment} /> : (
+                // Its place in the whole set, whatever its segment (issue #887).
                 <SetSongEntry
-                  key={item.id}
+                  key={row.id}
                   set={set}
-                  item={item}
-                  index={index}
+                  item={row.item}
+                  index={set.items.indexOf(row.item)}
                   pathname={pathname}
-                  played={!!progress?.played.includes(item.id)}
-                  now={playing === item.id}
+                  played={!!progress?.played.includes(row.id)}
+                  now={playing === row.id}
                   operating={operating ? { looked: looked ?? onScreens } : null}
                   details={details}
-                  onTransition={(kind) => void changeTransition(item.id, kind)}
+                  onTransition={(kind) => void changeTransition(row.id, kind)}
                 />
               ))}
             </PanelList>
@@ -1331,6 +1333,16 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
         </DndContext>
       ) : null}
     </>
+  );
+}
+
+/** A segment's heading (issue #887): items are dropped around it; it's renamed and moved on the set's page. */
+function SetSegmentEntry({ segment }: { segment: SetSegment }) {
+  const { setNodeRef, transform, transition } = useSortable({ id: segment.id, disabled: { draggable: true } });
+  return (
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className="truncate px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground first:pt-1.5" data-testid="sidebar-set-segment">
+      {segment.name}
+    </li>
   );
 }
 

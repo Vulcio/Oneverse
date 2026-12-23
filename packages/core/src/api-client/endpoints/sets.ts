@@ -1,6 +1,6 @@
 import type { ChartPreferences } from "../../schemas/arrangement-document-v2.js";
 import type { z } from "zod";
-import type { AddQuickSelectionSchema, AddSetlistItemSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
+import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetlistItemRequest } from "../../requests/sets.js";
 import type { SetlistOfflineCopy } from "../types/offline.js";
 import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongView, SetlistSummary } from "../types/sets.js";
 import type { EndpointContext } from "./context.js";
@@ -76,6 +76,12 @@ export function setsEndpoints({ request }: EndpointContext) {
     getSetInvite: (token: string) => request<SetInvitePreview>(`/set-invites/${encodeURIComponent(token)}`),
     joinSetInvite: (token: string) =>
       request<{ setlistId: string }>(`/set-invites/${encodeURIComponent(token)}/join`, { method: "POST" }),
+    /** A segment (issue #887): empty at the end, or starting at an item. */
+    addSetSegment: (setlistId: string, data: z.input<typeof AddSetSegmentSchema>) => request<SetlistDetail>(`/setlists/${setlistId}/segments`, { method: "POST", body: JSON.stringify(data) }),
+    renameSetSegment: (setlistId: string, segmentId: string, name: string) => request<SetlistDetail>(`/setlists/${setlistId}/segments/${segmentId}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+    /** Its items stay, in the segment above. */
+    removeSetSegment: (setlistId: string, segmentId: string) => request<SetlistDetail>(`/setlists/${setlistId}/segments/${segmentId}`, { method: "DELETE" }),
+    /** Items' ids, with the segments' among them where they start (setRows()). */
     reorderSetlistItems: (setlistId: string, itemIds: string[]) =>
       request<SetlistDetail>(`/setlists/${setlistId}/items/order`, { method: "PUT", body: JSON.stringify({ itemIds }) }),
   };

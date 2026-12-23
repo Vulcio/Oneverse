@@ -44,6 +44,16 @@ A set made for a date of the team's calendar shows, to those who can change it, 
   - its **Timer** (on the screens) - **No timer**, **Count up** or a countdown: started on the set's [screens](/screens/#the-media-operator) when Live comes to the song.
 - **×** (on a phone, **Remove from the set** in its settings) removes a song from the set (the song itself isn't affected).
 
+### Segments
+
+A service has parts: a welcome, the announcements, worship, a time of open prayer, the message, worship again, a closing. **Add a segment**, beside **Add to the set**, puts a heading for one in the set: pick a usual name or type your own, one after the other. What's under a heading is in that segment, and what's above the first is in none. A set doesn't need any, a segment may be empty, and two may have the same name.
+
+- **+** beside a segment's name adds to it. From **Add to the set**, **In the segment** says where things go: the last one, until you pick another.
+- Drag a song, a text or a presentation under another heading to change its segment. Drag a heading to move the segment with everything in it. An empty one can also be dropped among the songs: what's under it is then in it.
+- The **…** beside the name has **Rename**, and **Remove the segment, keep what's in it**: what was in it goes in the segment above.
+
+The items stay numbered through the whole set, and Live and the screens go from one to the next as before. The headings show in the set's list in the sidebar, in the operator's view, in the [Oneverse app](#a-sets-running-order) and on the [printed running order](#printing-a-set-or-making-a-pdf). When your services always have the same ones, an [event type](/teams/#event-types) keeps them: the set of each new date starts with them.
+
 ### Adding a song from the song or the library
 
 You don't have to open the set to add a song to it:
@@ -176,7 +186,7 @@ If a device isn't in time with the others, add `?debug=sync` to the address on i
 
 For those who plan a service without playing it - a host, a pastor - a set also opens in the Oneverse app (where you sign in) as its running order: its songs, texts, passages and presentations in order, with nothing to practise or play. [Oneverse Plan](/plan/), the Oneverse app's home and a date's page open a date's set there, even on a server without Songverse.
 
-If you edit the set, **Add to the set** opens the same search as in Songverse (see [Songs in a set](#songs-in-a-set)), for songs, text, Bible passages, presentations and quizzes. Its songs are the songs you can read that can go in the set: your own, your teams', your organisation's songbooks, songbooks shared with you and the catalogue. You don't need to be in a team that uses Songverse for that. **Move up**, **Move down** and **Remove** change the order. If you only view a date's set, **Ask to edit** asks those who edit it (see [Organisations](/organizations/)).
+If you edit the set, **Add to the set** opens the same search as in Songverse (see [Songs in a set](#songs-in-a-set)), for songs, text, Bible passages, presentations and quizzes. Its songs are the songs you can read that can go in the set: your own, your teams', your organisation's songbooks, songbooks shared with you and the catalogue. You don't need to be in a team that uses Songverse for that. **Move up**, **Move down** and **Remove** change the order. **Add a segment** and the [segments](#segments) are the same as in Songverse; their arrows move them with what's in them. If you only view a date's set, **Ask to edit** asks those who edit it (see [Organisations](/organizations/)).
 
 ### Requesting a song
 

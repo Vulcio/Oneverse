@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest } from "@oneverse/core";
+import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { eventResources, RESOURCES_TAKEN, resourcesOnCreate, resourcesOnUpdate, resourcesTaken } from "../locations/resources.service.js";
@@ -42,6 +42,7 @@ export class EventTypesService {
       // The teams it needs (issue #605), with their leaders and people.
       teams: Array.isArray(type.teams) ? (type.teams as unknown as EventTypeTeam[]) : [],
       withSet: type.withSet,
+      segments: readUsualSegments(type.segments),
       editingTeamIds: type.editingTeamIds,
       locationId: type.locationId,
       // Its usual rooms (issue #563), its location's.
@@ -118,7 +119,7 @@ export class EventTypesService {
     const resources = resourcesOnCreate(await eventResources(this.prisma, owner, dto.resources));
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.create({
-        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, editingTeamIds, locationId: location?.id ?? null, rooms, resources },
+        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, segments: dto.segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
         include: withCount,
       }),
     );
@@ -136,7 +137,7 @@ export class EventTypesService {
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.update({
         where: { id: typeId },
-        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
+        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, segments: dto.segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
         include: withCount,
       }),
     );

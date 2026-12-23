@@ -128,6 +128,18 @@ try {
     check("nothing to press twice", (await card.getByTestId("speaker-file-add").count()) === 0);
   });
 
+  await step("in a set with segments, in the one picked", async () => {
+    const [item] = (await api(admin, "GET", `/setlists/${setlistId}`)).items;
+    await api(admin, "DELETE", `/setlists/${setlistId}/items/${item.id}`);
+    for (const name of ["Message", "Closing"]) await api(admin, "POST", `/setlists/${setlistId}/segments`, { name });
+    await page.getByTestId("running-order-segment").filter({ hasText: "Closing" }).waitFor();
+    await page.getByTestId("speaker-files").getByTestId("speaker-file-add").click();
+    await page.getByTestId("speaker-file-segment").filter({ hasText: "Message" }).click();
+    await page.getByTestId("speaker-file-in-set").waitFor();
+    const now = await api(admin, "GET", `/setlists/${setlistId}`);
+    check("the message's", now.items[0].segmentId === now.segments.find((one) => one.name === "Message").id, JSON.stringify(now.segments));
+  });
+
   await step("a corrected file takes its place there, while the page is open", async () => {
     page = speaker;
     await page.getByTestId("speaker-see-slides").click();

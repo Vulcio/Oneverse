@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventDatePath, addDays, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ROLES, EVENT_TEAM_DEFAULTS, eventTeamProblem, INSTRUMENTS, LEAD, leadPart, OWN_TEAM, localDate, peopleOn, rehearsalDates, teamFull, teamOnDate, zonedInstant, type EventDate, type RehearsalDate, type EventPart, type EventTeam, type EventTiming, canMoveDate } from "@oneverse/core";
+import { eventDatePath, addDays, partKey, withAsks, callAt, daysBetween, eventDates, eventFallsOn, EVENT_ROLES, EVENT_TEAM_DEFAULTS, eventTeamProblem, INSTRUMENTS, LEAD, leadPart, OWN_TEAM, localDate, peopleOn, readUsualSegments, rehearsalDates, teamFull, teamOnDate, zonedInstant, type EventDate, type RehearsalDate, type EventPart, type EventTeam, type EventTiming, canMoveDate } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { NotificationsService, type NotificationInput } from "../notifications/notifications.service.js";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
@@ -867,7 +867,7 @@ export class TeamEventsService {
       const shared = event.organizationEventId ? await this.sharedSet(tx, event.organizationEventId, event.id, date) : null;
       const setlistId =
         shared?.setlistId ??
-        (await tx.setlist.create({ data: { ownerTeamId: shared?.ownerTeamId ?? event.teamId, name: row?.title || event.title, eventDate: day(date) } })).id;
+        (await tx.setlist.create({ data: { ownerTeamId: shared?.ownerTeamId ?? event.teamId, name: row?.title || event.title, eventDate: day(date), segments: { create: await this.usualSegments(tx, event.typeId) } } })).id;
       await tx.teamEventDate.upsert({
         where: { eventId_date: { eventId: event.id, date: day(date) } },
         create: { eventId: event.id, date: day(date), setlistId, setCreatedAt: new Date() },
@@ -875,6 +875,12 @@ export class TeamEventsService {
       });
       return setlistId;
     });
+  }
+
+  /** The segments an event's sets start with (issue #887): its type's. */
+  private async usualSegments(tx: Prisma.TransactionClient, typeId: string | null) {
+    const type = typeId ? await tx.teamEventType.findUnique({ where: { id: typeId }, select: { segments: true } }) : null;
+    return readUsualSegments(type?.segments).map(({ name }, position) => ({ name, position }));
   }
 
   /**

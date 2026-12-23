@@ -1,4 +1,4 @@
-import { AnswerSongRequestSchema, AddQuickSelectionSchema, OperatorPresetsSchema, CreateSetlistSchema, UpdateSetlistSchema, AddSetlistItemSchema, SetlistOfflineQuerySchema, UpdateSetlistItemSchema, SetArrangementSchema, ReorderSetlistItemsSchema, DecideSetEditRequestSchema } from "@oneverse/core";
+import { AnswerSongRequestSchema, AddQuickSelectionSchema, OperatorPresetsSchema, CreateSetlistSchema, UpdateSetlistSchema, AddSetlistItemSchema, AddSetSegmentSchema, UpdateSetSegmentSchema, SetlistOfflineQuerySchema, UpdateSetlistItemSchema, SetArrangementSchema, ReorderSetlistItemsSchema, DecideSetEditRequestSchema } from "@oneverse/core";
 import { zodDto } from "../../common/zod-validation.js";
 
 export class CreateSetlistDto extends zodDto(CreateSetlistSchema) {}
@@ -15,6 +15,8 @@ export class UpdateSetlistItemDto extends zodDto(UpdateSetlistItemSchema) {}
 
 export class SetArrangementDto extends zodDto(SetArrangementSchema) {}
 
+export class AddSetSegmentDto extends zodDto(AddSetSegmentSchema) {}
+export class UpdateSetSegmentDto extends zodDto(UpdateSetSegmentSchema) {}
 export class ReorderSetlistItemsDto extends zodDto(ReorderSetlistItemsSchema) {}
 
 

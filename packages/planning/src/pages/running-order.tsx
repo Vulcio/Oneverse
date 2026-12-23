@@ -1,4 +1,4 @@
-import { songCredit, ApiError, type FeatureKey, type SetlistDetail, type SetlistItem } from "@oneverse/core";
+import { songCredit, ApiError, setRows, type FeatureKey, type SetlistDetail, type SetlistItem } from "@oneverse/core";
 import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, ListChecks, Music, Presentation, Text, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 import { AddToSet } from "../components/add-to-set";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
+import { AddSegment, rowMoved, SegmentHeading, setInOrder } from "../components/set-segments";
 import { SpeakerFilesCard } from "../components/speaker-files";
 import { HostLink, usePlanning } from "../host";
 
@@ -71,13 +72,30 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
   }
   if (!set) return error ? <FieldError>{error}</FieldError> : null;
 
+  // Its segments' headings (issue #887) and its items, numbered through the whole set.
   const items = [...set.items].sort((a, b) => a.position - b.position);
-  const move = (index: number, by: -1 | 1) => {
-    const ids = items.map((item) => item.id);
-    const [moved] = ids.splice(index, 1);
-    ids.splice(index + by, 0, moved!);
-    void change(() => api.reorderSetlistItems(set.id, ids));
-  };
+  const rows = setRows({ items, segments: set.segments });
+  const moves = (id: string, name: string) => (
+    <>
+      {([-1, 1] as const).map((by) => {
+        const moved = rowMoved(rows, id, by);
+        return (
+          <Button
+            key={by}
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            disabled={busy || !moved}
+            onClick={() => moved && void change(() => api.reorderSetlistItems(set.id, setInOrder(set, moved).ids))}
+            aria-label={`${t(by === -1 ? "runningOrder.moveUp" : "runningOrder.moveDown")} ${name}`}
+            data-testid={by === -1 ? "running-order-up" : "running-order-down"}
+          >
+            {by === -1 ? <ArrowUp /> : <ArrowDown />}
+          </Button>
+        );
+      })}
+    </>
+  );
   const songverse = sets?.songverse?.(set.id);
 
   return (
@@ -105,19 +123,30 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
 
       <Card>
         <CardContent className="flex flex-col gap-1 p-2">
-          {items.length === 0 ? (
+          {rows.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground" data-testid="running-order-empty">
               {set.canEdit ? t("runningOrder.emptyEditor") : t("runningOrder.empty")}
             </p>
           ) : (
             <ol className="flex flex-col">
-              {items.map((item, index) => (
+              {rows.map((row) => {
+                if (row.kind === "segment")
+                  return (
+                    <li key={row.id} className="flex items-center gap-3 border-b px-2 pt-4 pb-1 first:pt-1" data-testid="running-order-segment">
+                      <SegmentHeading set={set} segment={row.segment} features={features} onChanged={setSet} onError={setError} />
+                      {/* The same three places as an item's, so its arrows line up with theirs. */}
+                      {set.canEdit ? <div className="flex shrink-0 items-center pr-8">{moves(row.id, row.segment.name)}</div> : null}
+                    </li>
+                  );
+                const { item } = row;
+                const title = itemTitle(item, t("sets.text.untitled"), t("sets.hiddenSong"));
+                return (
                 <li key={item.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50" data-testid="running-order-item" data-kind={item.kind ?? "SONG"}>
-                  <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{index + 1}</span>
+                  <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{items.indexOf(item) + 1}</span>
                   <ItemIcon item={item} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium" data-testid="running-order-item-title">
-                      {itemTitle(item, t("sets.text.untitled"), t("sets.hiddenSong"))}
+                      {title}
                     </span>
                     {itemDetail(item) ? <span className="truncate text-xs text-muted-foreground">{itemDetail(item)}</span> : null}
                   </div>
@@ -128,24 +157,21 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
                   ) : null}
                   {set.canEdit ? (
                     <div className="flex shrink-0 items-center">
-                      <Button variant="ghost" size="icon" className="size-8" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={t("runningOrder.moveUp")} data-testid="running-order-up">
-                        <ArrowUp />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="size-8" disabled={busy || index === items.length - 1} onClick={() => move(index, 1)} aria-label={t("runningOrder.moveDown")} data-testid="running-order-down">
-                        <ArrowDown />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => void change(() => api.removeSetlistItem(set.id, item.id))} aria-label={t("runningOrder.remove")} data-testid="running-order-remove">
+                      {moves(item.id, title)}
+                      <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => void change(() => api.removeSetlistItem(set.id, item.id))} aria-label={`${t("runningOrder.remove")} ${title}`} data-testid="running-order-remove">
                         <Trash2 />
                       </Button>
                     </div>
                   ) : null}
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
           {set.canEdit ? (
-            <div className={items.length === 0 ? "px-4 pb-4" : "p-2"}>
+            <div className={`flex flex-wrap gap-2 ${rows.length === 0 ? "px-4 pb-4" : "p-2"}`}>
               <AddToSet set={set} features={features} onAdded={setSet} />
+              <AddSegment set={set} onChanged={setSet} />
             </div>
           ) : null}
         </CardContent>

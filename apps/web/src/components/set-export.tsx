@@ -11,6 +11,7 @@ import {
   type RenderedPass,
   type SetExportContent,
   type SetExportSource,
+  setRows,
   type SetlistDetail,
 } from "@oneverse/core";
 import { passLabel } from "@oneverse/screen/components/song-chart";
@@ -267,7 +268,7 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
         madeWith: t("setExport.madeWith"),
         pageOf: (page, pages) => t("setExport.pageOf", { page, pages }),
       },
-      { paper, runningOrder, newPage },
+      { paper, runningOrder, newPage, order: setRows({ items: items.map((entry) => entry.item), segments: set.segments }).map((row) => (row.kind === "segment" ? row.segment.name : items.findIndex((entry) => entry.item.id === row.id) + 1)) },
     );
     return new Blob([bytes as BlobPart], { type: "application/pdf" });
   }

@@ -149,13 +149,14 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   }));
 
   const ownedBy = userId ? { ownerUserId: userId } : { ownerTeamId: { in: teamIds } };
-  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } }, quiz: { select: { name: true } } } } } });
+  const setRows = await db.setlist.findMany({ where: ownedBy, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" }, include: { songVersion: { select: { title: true } }, deck: { select: { name: true } }, quiz: { select: { name: true } } } }, segments: { orderBy: { position: "asc" }, select: { id: true, name: true } } } });
   const sets: ArchiveSet[] = setRows.map((set) => ({
     id: set.id,
     teamId: set.ownerTeamId,
     name: set.name,
     description: set.description,
     eventDate: set.eventDate ? set.eventDate.toISOString().slice(0, 10) : null,
+    segments: set.segments.map((segment) => segment.name),
     // A song asked for (issue #621) waits for an answer on this server: it isn't part of what's archived.
     items: set.items.flatMap((item) => (item.kind === "REQUEST" ? [] : [{ ...item, kind: item.kind }])).map((item) => ({
       id: item.id,
@@ -172,6 +173,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
       passage: item.passage ?? undefined,
       arrangementId: item.arrangementId,
       position: item.position,
+      segment: item.segmentId ? set.segments.findIndex((segment) => segment.id === item.segmentId) : null,
       transposeSteps: item.transposeSteps,
       tempoOverride: item.tempoOverride,
       notes: item.notes,

@@ -29,6 +29,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Sets et planification
 
+- Des segments dans un déroulé : des titres comme Accueil, Annonces, Louange ou Message, chacun avec son contenu, déplacés ensemble. Un type d'événement peut garder ses segments habituels, et le déroulé de chaque nouvelle date commence avec eux (voir [Segments](/fr/sets/#segments)).
 - **Afficher sur un écran**, sur la page d'un déroulé et dans Live, met le déroulé sur un écran déjà associé, d'un geste. Un écran associé à plusieurs personnes passe à votre association, en demandant d'abord si quelqu'un y présente. Le déroulé du jour de votre propre écran comprend maintenant ceux de vos équipes (voir [Afficher sur un écran](/fr/screens/#afficher-sur-un-écran)).
 - Inscriptions aux événements : des places par type avec leurs limites et leurs prix, vos propres questions, une liste d'attente, une page publique où l'on s'inscrit sans compte, et des e-mails avec un lien pour modifier ou annuler (voir [Inscriptions](/fr/teams/#inscriptions)). Un nouveau droit de rôle, **Gérer les inscriptions**. Un événement peut maintenant durer plusieurs jours : un week-end est une seule date.
 

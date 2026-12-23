@@ -191,6 +191,7 @@ export class McpWriteTools {
         passage: z.strictObject({ bibleId: id("A Bible's id, from list_bibles"), reference: z.string().trim().min(1).max(200).describe('Like "John 3:16-18"') }).optional(),
         ...(decks ? { deckId: id("A slide deck, from list_decks").optional() } : {}),
         afterItemId: id("Right after this item of the set; left out, at the end").optional(),
+        segmentId: id("Or: at the end of this segment of the set (get_set's segments)").optional(),
         teamAccess: z.enum(["share", "move"]).optional().describe("For one of the person's own songs in a team's set: share it with the team, or move it to the team"),
       }),
       async (args) => {
@@ -204,6 +205,7 @@ export class McpWriteTools {
           ...(deckOf(args) && { deckId: deckOf(args) }),
           ...(transposeSteps !== undefined && { transposeSteps }),
           ...(args.afterItemId && { afterItemId: args.afterItemId }),
+          ...(args.segmentId && { segmentId: args.segmentId }),
           ...(args.teamAccess && { teamAccess: args.teamAccess }),
         });
         await this.sets.addItem(user, args.setId, dto);
@@ -258,9 +260,21 @@ export class McpWriteTools {
     );
 
     tool(
+      "add_set_segment",
+      "Add a segment to a set",
+      "Adds a heading to a set's running order, such as Welcome, Announcements, Worship or Message, at the end or before one of its items: what's under a heading is in that segment. A set doesn't need any.",
+      z.strictObject({ setId: id("The set's id"), name: z.string().trim().min(1).max(80), beforeItemId: id("Right above this item; left out, at the end").optional() }),
+      async ({ setId, ...segment }) => {
+        await this.sets.addSegment(user, setId, segment);
+        return setAnswer(await this.sets.findOne(user, setId));
+      },
+      WRITES,
+    );
+
+    tool(
       "reorder_set",
       "Reorder a set",
-      "Puts a set's items in a new order: list every item's id (from get_set) once, in the order they're played.",
+      "Puts a set's items in a new order: list every item's id (from get_set) once, in the order they're played. With segments, list every segment's id too, each above what's in it; items alone keep theirs where they can.",
       z.strictObject({ setId: id("The set's id"), itemIds: z.array(z.string().trim().min(1).max(100)).min(1).max(200) }),
       async ({ setId, itemIds }) => setAnswer(await this.sets.reorder(user, setId, itemIds)),
       { ...WRITES, idempotentHint: true },

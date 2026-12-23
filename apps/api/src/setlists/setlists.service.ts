@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -11,6 +11,7 @@ import { signedUpFor, signupKey } from "../team-events/signups.js";
 import { songbookReferencesOf } from "../songbooks/songbook-references.js";
 import type {
   AddSetlistItemDto,
+  AddSetSegmentDto,
   AnswerSongRequestDto,
   CreateSetlistDto,
   UpdateSetlistDto,
@@ -260,6 +261,7 @@ export class SetlistsService {
         eventDates: { select: { id: true }, take: 1 },
         ownerUser: { select: { displayName: true } },
         items: { orderBy: { position: "asc" }, include: ITEM_INCLUDE },
+        segments: { orderBy: { position: "asc" }, select: { id: true, name: true } },
       },
     });
 
@@ -319,6 +321,8 @@ export class SetlistsService {
       myEditRequest,
       // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
       songRequests: access.canEdit ? { limit: await this.songRequests.limitOf(set), count: set.songRequestCount } : null,
+      // Its segments (issue #887), the empty ones too.
+      segments: set.segments,
       items: set.items.map((item) => {
         if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? { id: item.deck.id, name: item.deck.name, slides: readDeckDocument(item.deck.document).slides.length } : null, quiz: item.quiz ? { id: item.quiz.id, name: item.quiz.name, questions: readQuizDocument(item.quiz.document).questions.filter(quizAsks).length } : null };
         const song = item.songVersion;
@@ -331,6 +335,7 @@ export class SetlistsService {
           text: null,
           passage: null,
           position: item.position,
+          segmentId: item.segmentId,
           transposeSteps: item.transposeSteps,
           // Its own tempo in this set (issue #382); null: the song's.
           tempoOverride: item.tempoOverride,
@@ -476,32 +481,44 @@ export class SetlistsService {
     let asked: { id: string; joined: boolean } | null = null;
     await this.prisma.client.$transaction(async (tx) => {
       let position = await tx.setlistItem.count({ where: { setlistId } });
+      // In the last segment (issue #887), like anything at the end.
+      let segmentId = (await tx.setSegment.findFirst({ where: { setlistId }, orderBy: { position: "desc" }, select: { id: true } }))?.id ?? null;
       // Right after a song of the set (issue #199, "Play next" in Live): the ones after it move down one.
       if (dto.afterItemId) {
-        const after = await tx.setlistItem.findFirst({ where: { id: dto.afterItemId, setlistId }, select: { position: true } });
+        const after = await tx.setlistItem.findFirst({ where: { id: dto.afterItemId, setlistId }, select: { position: true, segmentId: true } });
         if (!after) throw new NotFoundException("That item isn't in this set any more.");
+        ({ segmentId } = after);
         position = after.position + 1;
         await tx.setlistItem.updateMany({ where: { setlistId, position: { gte: position } }, data: { position: { increment: 1 } } });
       }
-      if (answers) position = await this.takeRequest(tx, setlistId, answers);
+      // At the end of the segment chosen: before the next ones' items.
+      if (dto.segmentId) {
+        const segment = await tx.setSegment.findFirst({ where: { id: dto.segmentId, setlistId }, select: { id: true, position: true } });
+        if (!segment) throw new NotFoundException("That segment isn't in this set any more.");
+        segmentId = segment.id;
+        position -= await tx.setlistItem.count({ where: { setlistId, segment: { position: { gt: segment.position } } } });
+        await tx.setlistItem.updateMany({ where: { setlistId, position: { gte: position } }, data: { position: { increment: 1 } } });
+      }
+      if (answers) ({ position, segmentId } = await this.takeRequest(tx, setlistId, answers));
+      const place = { setlistId, position, segmentId };
       // A Bible passage (issue #301): its Bible and reference, as that Bible names the book.
       if (passage) {
-        await tx.setlistItem.create({ data: { setlistId, kind: "PASSAGE", passage, position, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
+        await tx.setlistItem.create({ data: { ...place, kind: "PASSAGE", passage, ...(dto.screenTemplate && { screenTemplate: dto.screenTemplate }) } });
         return;
       }
       // A deck of slides (issue #646): shown as it is when the set plays.
       if (dto.deckId) {
-        await tx.setlistItem.create({ data: { setlistId, kind: "DECK", deckId: dto.deckId, position } });
+        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId } });
         return;
       }
       // A quiz on its own (issue #709): shown as a Quiz slide.
       if (dto.quizId) {
-        await tx.setlistItem.create({ data: { setlistId, kind: "QUIZ", quizId: dto.quizId, position } });
+        await tx.setlistItem.create({ data: { ...place, kind: "QUIZ", quizId: dto.quizId } });
         return;
       }
       // Slides of text (issue #305): nothing of a song's.
       if (dto.text) {
-        await tx.setlistItem.create({ data: { setlistId, kind: "TEXT", text: dto.text, position } });
+        await tx.setlistItem.create({ data: { ...place, kind: "TEXT", text: dto.text } });
         return;
       }
       // A song asked for (issue #621): counted against its organisation's limit first.
@@ -509,14 +526,14 @@ export class SetlistsService {
         await this.songRequests.count(tx, set, requestLimit);
         // In Library > Requests too (issue #644): the same song already asked for gets one's vote.
         asked = await this.requestLibrary.fromSet(tx, user.id, setlistId, dto.request);
-        await tx.setlistItem.create({ data: { setlistId, kind: "REQUEST", request: dto.request, requestedByUserId: user.id, position, songRequestId: asked?.id ?? null } });
+        await tx.setlistItem.create({ data: { ...place, kind: "REQUEST", request: dto.request, requestedByUserId: user.id, songRequestId: asked?.id ?? null } });
         return;
       }
       const songVersionId = dto.songVersionId!;
       // A team set plays the team's usual arrangement of the song, if it has one.
       const arrangementId = set.ownerTeamId ? await this.arrangements.teamDefaultId(set.ownerTeamId, songVersionId) : null;
       await tx.setlistItem.create({
-        data: { setlistId, songVersionId, transposeSteps: dto.transposeSteps ?? 0, position, arrangementId },
+        data: { ...place, songVersionId, transposeSteps: dto.transposeSteps ?? 0, arrangementId },
       });
     });
     if (dto.request) await this.songRequests.told(user, set, dto.request);
@@ -550,9 +567,9 @@ export class SetlistsService {
   }
 
   /** Takes a request out of the set and gives its place, for the first to answer it (issue #789). */
-  private async takeRequest(tx: Prisma.TransactionClient, setlistId: string, itemId: string): Promise<number> {
+  private async takeRequest(tx: Prisma.TransactionClient, setlistId: string, itemId: string): Promise<{ position: number; segmentId: string | null }> {
     try {
-      return (await tx.setlistItem.delete({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { position: true } })).position;
+      return await tx.setlistItem.delete({ where: { id: itemId, setlistId, kind: "REQUEST" }, select: { position: true, segmentId: true } });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") throw new ConflictException("Someone else just answered this song request.");
       throw error;
@@ -668,15 +685,78 @@ export class SetlistsService {
     return this.findOne(user, setlistId);
   }
 
-  /** `itemIds` must list every item of the set exactly once. */
-  async reorder(user: AuthenticatedUser, setlistId: string, itemIds: string[]) {
+  /**
+   * `ids` must list every item of the set exactly once - and its segments
+   * (issue #887), all of them or none: each item then goes in the segment
+   * above it, or, without them, keeps its own unless it was moved past others.
+   */
+  async reorder(user: AuthenticatedUser, setlistId: string, ids: string[]) {
     await this.sets.findEditable(user, setlistId);
-    const existing = await this.prisma.client.setlistItem.findMany({ where: { setlistId }, select: { id: true } });
-    const existingIds = new Set(existing.map((item) => item.id));
-    if (itemIds.length !== existingIds.size || !itemIds.every((id) => existingIds.has(id))) {
-      throw new BadRequestException("itemIds must list every item of the set exactly once");
-    }
-    await setOrder(this.prisma.client, "SetlistItem", itemIds);
+    await this.prisma.client.$transaction(async (tx) => {
+      const [items, segments] = await Promise.all([
+        tx.setlistItem.findMany({ where: { setlistId }, select: { id: true, segmentId: true } }),
+        tx.setSegment.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true, name: true } }),
+      ]);
+      const byId = new Map(items.map((item) => [item.id, item]));
+      const headings = new Set(segments.map((segment) => segment.id));
+      const itemIds = ids.filter((id) => byId.has(id));
+      const segmentIds = ids.filter((id) => headings.has(id));
+      if (new Set(ids).size !== ids.length || itemIds.length + segmentIds.length !== ids.length || itemIds.length !== items.length) {
+        throw new BadRequestException("itemIds must list every item of the set exactly once");
+      }
+      if (segmentIds.length > 0 && segmentIds.length !== segments.length) throw new BadRequestException("itemIds must list all of the set's segments, or none");
+      let above: string | null = null;
+      const under = segmentIds.length > 0 ? ids.flatMap((id) => (headings.has(id) ? ((above = id), []) : [above])) : segmentsAfterReorder(itemIds.map((id) => byId.get(id)!), segments);
+      await setOrder(tx, "SetSegment", segmentIds);
+      await setOrder(tx, "SetlistItem", itemIds);
+      await this.putInSegments(tx, itemIds.map((id, index) => ({ ...byId.get(id)!, to: under[index]! })));
+    });
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /** Items whose segment changes, a statement for each segment they go in. */
+  private async putInSegments(tx: Prisma.TransactionClient, items: { id: string; segmentId: string | null; to: string | null }[]): Promise<void> {
+    const moved = items.filter((item) => item.segmentId !== item.to);
+    for (const to of new Set(moved.map((item) => item.to))) await tx.setlistItem.updateMany({ where: { id: { in: moved.filter((item) => item.to === to).map((item) => item.id) } }, data: { segmentId: to } });
+  }
+
+  /** A segment (issue #887): at the end, empty; or starting at an item, which goes in it with those after it, down to the next one. */
+  async addSegment(user: AuthenticatedUser, setlistId: string, dto: AddSetSegmentDto) {
+    await this.sets.findEditable(user, setlistId);
+    await this.prisma.client.$transaction(async (tx) => {
+      const segments = await tx.setSegment.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
+      if (segments.length >= SET_SEGMENTS_MAX) throw new BadRequestException(`A set has at most ${SET_SEGMENTS_MAX} segments`);
+      const first = dto.beforeItemId ? await tx.setlistItem.findFirst({ where: { id: dto.beforeItemId, setlistId }, select: { position: true, segmentId: true } }) : null;
+      if (dto.beforeItemId && !first) throw new NotFoundException("That item isn't in this set any more.");
+      const position = first ? segments.findIndex((segment) => segment.id === first.segmentId) + 1 : segments.length;
+      await tx.setSegment.updateMany({ where: { setlistId, position: { gte: position } }, data: { position: { increment: 1 } } });
+      const made = await tx.setSegment.create({ data: { setlistId, name: dto.name, position }, select: { id: true } });
+      if (first) await tx.setlistItem.updateMany({ where: { setlistId, segmentId: first.segmentId, position: { gte: first.position } }, data: { segmentId: made.id } });
+    });
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  async renameSegment(user: AuthenticatedUser, setlistId: string, segmentId: string, name: string) {
+    await this.sets.findEditable(user, setlistId);
+    const { count } = await this.prisma.client.setSegment.updateMany({ where: { id: segmentId, setlistId }, data: { name } });
+    if (count === 0) throw new NotFoundException("That segment isn't in this set any more.");
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /** Its items stay, in the segment above it. */
+  async removeSegment(user: AuthenticatedUser, setlistId: string, segmentId: string) {
+    await this.sets.findEditable(user, setlistId);
+    await this.prisma.client.$transaction(async (tx) => {
+      const segments = await tx.setSegment.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
+      const index = segments.findIndex((segment) => segment.id === segmentId);
+      if (index === -1) throw new NotFoundException("That segment isn't in this set any more.");
+      await tx.setlistItem.updateMany({ where: { segmentId }, data: { segmentId: segments[index - 1]?.id ?? null } });
+      await tx.setSegment.delete({ where: { id: segmentId } });
+      await setOrder(tx, "SetSegment", segments.filter((segment) => segment.id !== segmentId).map((segment) => segment.id));
+    });
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }
@@ -1031,13 +1111,14 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; segmentId: string | null; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,
     text: readItemText(item.text),
     passage,
     position: item.position,
+    segmentId: item.segmentId,
     transposeSteps: 0,
     notes: item.notes,
     transition: item.transition,

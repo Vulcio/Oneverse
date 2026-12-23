@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
@@ -68,12 +69,12 @@ export function SpeakerFilesCard({ of, set, onAdded, refreshKey }: { of: { event
     await load().catch(() => {});
     setMaking(null);
   };
-  const addToSet = async (file: EventFile) => {
+  const addToSet = async (file: EventFile, segmentId?: string) => {
     if (!set || !file.forSet) return;
     setAdding(file.id);
     setError(null);
     try {
-      onAdded?.(await api.addSetlistItem(set.id, { deckId: file.forSet }));
+      onAdded?.(await api.addSetlistItem(set.id, { deckId: file.forSet, ...(segmentId && { segmentId }) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -109,6 +110,21 @@ export function SpeakerFilesCard({ of, set, onAdded, refreshKey }: { of: { event
                   <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
                   {t("speakerFiles.inSet")}
                 </span>
+              ) : set?.canEdit && file.forSet && set.segments?.length ? (
+                // In which segment (issue #887): a speaker's isn't at the end of the service.
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button size="sm" disabled={adding !== null} data-testid="speaker-file-add" />}>
+                    <ListPlus />
+                    {t(adding === file.id ? "speakerFiles.addingToSet" : "speakerFiles.addToSet")}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-44">
+                    {set.segments.map((segment) => (
+                      <DropdownMenuItem key={segment.id} onClick={() => void addToSet(file, segment.id)} data-testid="speaker-file-segment">
+                        {segment.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : set?.canEdit && file.forSet ? (
                 <Button size="sm" disabled={adding !== null} onClick={() => void addToSet(file)} data-testid="speaker-file-add">
                   <ListPlus />
