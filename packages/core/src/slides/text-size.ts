@@ -51,7 +51,7 @@ export function deckTextSize(box: TextBox): { w: number; h: number } {
         }
       }
     }
-    height += lines * tallest * (paragraph.lineHeight ?? box.lineHeight ?? LINE) + (index ? (paragraph.spaceBefore ?? 0) : 0) + (paragraph.spaceAfter ?? 0);
+    height += lines * (paragraph.lineExact ?? tallest * (paragraph.lineHeight ?? box.lineHeight ?? LINE)) + (index ? (paragraph.spaceBefore ?? 0) : 0) + (paragraph.spaceAfter ?? 0);
   });
   return { w: width, h: height };
 }

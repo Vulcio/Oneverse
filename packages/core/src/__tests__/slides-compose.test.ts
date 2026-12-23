@@ -168,5 +168,7 @@ describe("a deck's written check (issue #860)", () => {
       expect(Math.abs(size.w / width - 1)).toBeLessThan(0.06);
       expect(size.h).toBeCloseTo(57.6);
     }
+    const exact = deckTextSize({ id: "el_a", kind: "text", x: 0, y: 0, w: 5000, h: 0, size: 48, color: "#ffffff", valign: "top", paragraphs: [{ lineExact: 90, runs: [{ text: "One" }] }, { lineExact: 90, runs: [{ text: "Two" }] }] });
+    expect(exact.h).toBe(180);
   });
 });
