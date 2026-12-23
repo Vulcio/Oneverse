@@ -142,8 +142,8 @@ export function ElementPanel({
           >
             <option value="">{t("slidesApp.goTo.none")}</option>
             {slides.map((one) => (
-              <option key={one.id} value={one.id} disabled={one.hidden}>
-                {one.name}
+              <option key={one.id} value={one.id}>
+                {one.hidden ? t("slidesApp.goTo.hidden", { name: one.name }) : one.name}
               </option>
             ))}
           </NativeSelect>

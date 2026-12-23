@@ -63,7 +63,7 @@ export function DeckSlideView({
   className?: string;
   /** On a stage: coming in, going out, or still. */
   phase?: "in" | "out" | "still";
-  /** Its build's step (issue #652): what its animations have shown, moved or taken away by then. Left out: drawn as made, everything shown (the editor, a thumbnail). */
+  /** Its build's step (issue #652): what its animations have shown, moved or taken away by then. Left out: drawn as made, everything shown (the editor). A still one takes `deckSlideFace`. */
   step?: number;
   /** Play the step's animations when it's the next one, rather than only show where they end. */
   animate?: boolean;

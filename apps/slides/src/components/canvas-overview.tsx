@@ -1,4 +1,4 @@
-import { deckOverview, deckPlaces, deckSlideName, type DeckDocument } from "@oneverse/core";
+import { deckOverview, deckPlaces, deckSlideFace, deckSlideName, type DeckDocument } from "@oneverse/core";
 import { DeckPlaysOnline, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,11 +11,11 @@ const GLIDE_MS = 900;
  * slide shown until every slide is there; the one pressed is flown to.
  * `closing`: back to the slide it came from.
  */
-export function CanvasOverview({ document, look, slideId, closing, onChosen }: { document: DeckDocument; look: DeckLook; slideId: string; closing: boolean; onChosen: (slideId: string) => void }) {
+export function CanvasOverview({ document, look, slideId, step, closing, onChosen }: { document: DeckDocument; look: DeckLook; slideId: string; /** The step of it that's shown. */ step: number; closing: boolean; onChosen: (slideId: string) => void }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const boxSize = useBoxSize(box);
-  const slides = document.slides.filter((slide) => !slide.hidden);
+  const slides = document.slides.filter((slide) => !slide.hidden || slide.id === slideId);
   const places = deckPlaces(document.slides);
   // Where the view goes: a slide, or null for all of them.
   const [at, setAt] = useState<string | null>(slideId);
@@ -41,7 +41,7 @@ export function CanvasOverview({ document, look, slideId, closing, onChosen }: {
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden bg-neutral-900" onClick={(event) => event.stopPropagation()} data-testid="deck-player-overview" data-at={at ?? "all"}>
       <DeckPlaysOnline.Provider value={false}>
-        <CanvasMap document={document} slides={slides} look={look} view={view} box={boxSize} moveMs={ms}>
+        <CanvasMap document={document} slides={slides} look={look} stepOf={(slide) => (slide.id === slideId ? step : deckSlideFace(slide))} view={view} box={boxSize} moveMs={ms}>
           {(slide, _place, scale) => (
             <button
               type="button"

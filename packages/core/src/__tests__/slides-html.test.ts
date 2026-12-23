@@ -82,9 +82,9 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     expect([...deckGoTos({ slides }, slides[0]!)]).toEqual([[box!.id, slides[2]!.id], [label!.id, slides[2]!.id]]);
   });
 
-  it("goes nowhere when the slide is hidden or gone", () => {
+  it("goes to a hidden slide too (issue #844), and nowhere when the slide is gone", () => {
     const slides = made();
-    expect(deckGoTos({ slides: slides.map((slide, index) => (index === 2 ? { ...slide, hidden: true } : slide)) }, slides[0]!).size).toBe(0);
+    expect(deckGoTos({ slides: slides.map((slide, index) => (index === 2 ? { ...slide, hidden: true } : slide)) }, slides[0]!).size).toBe(2);
     expect(deckGoTos({ slides: slides.slice(0, 2) }, slides[0]!).size).toBe(0);
   });
 

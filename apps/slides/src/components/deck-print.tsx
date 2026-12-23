@@ -1,4 +1,4 @@
-import type { DeckDocument } from "@oneverse/core";
+import { deckSlideFace, type DeckDocument } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -13,7 +13,7 @@ const READY_MS = 8000;
 /**
  * Every slide the deck shows, a page each, for the browser's print dialog
  * (issue #721): printed, or saved as a PDF. Drawn as screens draw them, as
- * made (no animation steps); hidden slides left out. Mounted to print, it
+ * made, or at the step with the most on it when something leaves (issue #844); hidden slides left out. Mounted to print, it
  * calls `onDone` once the dialog is closed.
  */
 export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocument; look: DeckLook; onDone: () => void }) {
@@ -75,7 +75,7 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
         <div key={slide.id} className="deck-print-page" data-testid="deck-print-page">
           {/* Drawn at the deck's own size, then shrunk to the page: what's measured on the screen holds on paper. */}
           <div style={{ width: deck.size.width, height: deck.size.height, transform: `scale(${(width * CSS_PX_PER_INCH) / deck.size.width})`, transformOrigin: "0 0" }}>
-            <DeckSlideView deck={deck} slide={slide} look={look} className="size-full" />
+            <DeckSlideView deck={deck} slide={slide} look={look} step={deckSlideFace(slide)} className="size-full" />
           </div>
         </div>
       ))}

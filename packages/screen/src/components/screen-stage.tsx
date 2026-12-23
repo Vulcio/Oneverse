@@ -1,6 +1,6 @@
 import "@fontsource-variable/inter";
 import "../screen-stage.css";
-import { SCREEN_PACE_EASING, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, type ScreenSectionKind, type ScreenTransition, type DeckTransition, type DeckSlide, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
+import { SCREEN_PACE_EASING, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, slidesInOrder, type ScreenSectionKind, type ScreenTransition, type DeckTransition, type DeckSlide, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
 import { Video } from "lucide-react";
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -607,7 +607,7 @@ function Words({ theme, song, index, phase, transition, size }: { theme: ScreenT
   const section = kind ? theme.sections[kind] : null;
   const nowText = screenSectionText(text, section);
   const first = index === 0;
-  const last = index === slides.length - 1;
+  const last = index === slidesInOrder(slides) - 1;
   const showTitle = theme.title.show && (theme.title.when === "every" || first);
   const credits = song.credits;
   const creditsWhen = theme.credits.when;

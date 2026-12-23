@@ -1,4 +1,4 @@
-import { composeBuiltInTemplate, deckSlides, type DeckDocument } from "@oneverse/core";
+import { composeBuiltInTemplate, deckSlides, nextPassSlide, slidesInOrder, stepSlide, type DeckDocument } from "@oneverse/core";
 import type { DeckLook } from "@oneverse/screen/components/deck-slide";
 import { PlayedSlide } from "@oneverse/screen/components/played-slide";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
@@ -23,7 +23,7 @@ const SWIPE_PX = 50;
 
 /**
  * A deck played full screen from the editor (issue #679), as the screens
- * draw it: from the chosen slide, hidden ones skipped, each slide's
+ * draw it: from the chosen slide, hidden ones skipped unless something pressed opens one (issue #844), each slide's
  * animations a click at a time and its transition as it comes (issue #652).
  * Arrows, space, Page Up/Down, a click or a swipe move on; Home and End go to the first and last;
  * B blacks the screen; O shows the whole canvas (issue #831); Escape stops, back on the slide it stopped at. The
@@ -62,12 +62,15 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
   // As screens draw it: an empty box or place for a picture (a page template's, issue #680) not drawn.
   const look = useMemo(() => ({ ...editorLook, placeholders: false, quizRuns }), [editorLook, quizRuns]);
   const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
-  const current = at ? (shown[at.passIndex] ?? null) : null;
+  const current = document.slides.find((slide) => slide.id === at?.deck?.slideId) ?? null;
   // The Quiz slide's run, to close joining (issue #783): told it changed, useQuizRuns reads it again.
   const quizRun = current?.quiz ? quizRuns[current.quiz.quizId] : undefined;
-  const last = cut.length - 1;
+  const last = slidesInOrder(cut) - 1;
+  // Past a hidden slide something pressed opened (issue #844), these go back among the others.
+  const next = stepSlide(cut, index, 1);
+  const previous = stepSlide(cut, index, -1);
   // The next slide, past the rest of this one's steps.
-  const nextSlide = cut.findIndex((one, i) => i > index && one.passIndex !== at?.passIndex);
+  const nextSlide = nextPassSlide(cut, index);
 
   // An HTML presentation (issue #768) is played under the hand: another of its pages gone to is that step; the keys it doesn't use move the slides.
   const placeRef = useRef({ cut, slideId: at?.deck?.slideId });
@@ -90,10 +93,10 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     if (to >= 0) setIndex(to);
   }, []);
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
-  const go = useCallback((to: number) => {
+  const go = useCallback((to: number | null) => {
     setBlack(false);
-    setIndex(() => Math.min(Math.max(0, to), Math.max(0, last)));
-  }, [last]);
+    if (to !== null) setIndex(to);
+  }, []);
 
   // Full screen where the browser allows it; leaving it stops playing.
   useEffect(() => {
@@ -133,15 +136,15 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
         key === "ArrowRight" || key === "ArrowDown" || key === "PageDown" || key === " " || key === "Enter" || key === "n" || key === "N"
           ? overview
             ? toggleOverview
-            : () => go(index + 1)
+            : () => go(next)
           : key === "ArrowLeft" || key === "ArrowUp" || key === "PageUp" || key === "Backspace" || key === "p" || key === "P"
             ? overview
               ? toggleOverview
-              : () => go(index - 1)
+              : () => go(previous)
             : key === "Home"
               ? () => go(0)
               : key === "End"
-                ? () => go(last)
+                ? () => go(Math.max(0, last))
                 : key === "b" || key === "B" || key === "."
                   ? () => setBlack((on) => !on)
                   : key === "o" || key === "O"
@@ -158,15 +161,15 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     };
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
-  }, [go, index, last, close, overview, toggleOverview]);
+  }, [go, next, previous, last, close, overview, toggleOverview]);
 
   // A slide that moves on by itself (its `seconds`, PowerPoint's "After"), from its last step; not while blacked out.
   const advance = black || overview ? undefined : at?.deck?.advance;
   useEffect(() => {
-    if (advance === undefined || index >= last) return;
-    const timer = setTimeout(() => go(index + 1), Math.max(0, advance) * 1000);
+    if (advance === undefined || next === null) return;
+    const timer = setTimeout(() => go(next), Math.max(0, advance) * 1000);
     return () => clearTimeout(timer);
-  }, [advance, index, last, go]);
+  }, [advance, index, next, go]);
 
   const moved = () => {
     setControls(true);
@@ -185,7 +188,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
       className="relative h-full w-full cursor-pointer select-none"
       onClick={() => {
         if (swiped.current) swiped.current = false;
-        else go(index + 1);
+        else go(next);
       }}
       onPointerDown={(event) => {
         if (event.pointerType !== "mouse") swipe.current = { x: event.clientX, y: event.clientY };
@@ -197,7 +200,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
         const dx = event.clientX - from.x;
         if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - from.y)) {
           swiped.current = true;
-          go(index + (dx < 0 ? 1 : -1));
+          go(dx < 0 ? next : previous);
         }
       }}
       data-testid="deck-player-stage"
@@ -209,7 +212,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
       {current && !black ? (
         <DeckHtmlHere.Provider value={htmlControl}>
           <DeckGoToHere.Provider value={goToSlide}>
-            {overview ? <CanvasOverview document={document} look={look} slideId={current.id} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
+            {overview ? <CanvasOverview document={document} look={look} slideId={current.id} step={at?.deck?.step ?? 0} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}
@@ -219,18 +222,18 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     <div ref={box} className="fixed inset-0 z-50 flex bg-black text-white" onPointerMove={moved} role="dialog" aria-modal aria-label={t("slidesApp.playing")} data-testid="deck-player" data-presenter={presenter || undefined}>
       {presenter ? (
         // The Presenter template (issue #682), as a stage screen draws it; a click on it moves on too.
-        <div className="relative h-full w-full cursor-pointer" onClick={() => go(index + 1)} data-testid="deck-player-presenter" data-index={index} data-slide-id={current?.id}>
+        <div className="relative h-full w-full cursor-pointer" onClick={() => go(next)} data-testid="deck-player-presenter" data-index={index} data-slide-id={current?.id}>
           <ScreenStage className="absolute inset-0" theme={presenterTheme} song={song} slide={index} black={black} live={live} />
         </div>
       ) : (
         stage
       )}
       <div className={cn("absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-sm shadow-lg ring-1 ring-white/10 transition-opacity", controls ? "opacity-100" : "pointer-events-none opacity-0")} data-testid="deck-player-controls">
-        <Control label={t("slidesApp.playPrevious")} onClick={() => go(index - 1)} disabled={index === 0} testId="deck-player-previous">
+        <Control label={t("slidesApp.playPrevious")} onClick={() => go(previous)} disabled={previous === null} testId="deck-player-previous">
           <ChevronLeft />
         </Control>
-        <span className="px-2 tabular-nums">{t("slidesApp.playCount", { n: (at?.passIndex ?? 0) + 1, count: shown.length })}</span>
-        <Control label={t("slidesApp.playNextSlide")} onClick={() => go(nextSlide < 0 ? last : nextSlide)} disabled={index >= last} testId="deck-player-next-slide">
+        <span className="px-2 tabular-nums">{at?.aside ? t("screens.hiddenSlide") : t("slidesApp.playCount", { n: (at?.passIndex ?? 0) + 1, count: shown.length })}</span>
+        <Control label={t("slidesApp.playNextSlide")} onClick={() => go(nextSlide ?? Math.max(0, last))} disabled={next === null} testId="deck-player-next-slide">
           <ChevronRight />
         </Control>
         <span className="mx-1 h-5 w-px bg-white/20" />

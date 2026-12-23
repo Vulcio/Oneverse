@@ -478,7 +478,7 @@
       ]
     },
     "deckSlides": {
-      "about": "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`.",
+      "about": "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`. The hidden ones an element's goTo opens (issue #844) come after them, each with an `aside`: the slides Back and Next go to from it.",
       "params": [
         "deck"
       ],
@@ -601,6 +601,91 @@
               "part": 0,
               "deck": {
                 "slideId": "sld_agenda"
+              }
+            }
+          ]
+        },
+        {
+          "name": "a hidden slide a button opens",
+          "args": [
+            {
+              "$schema": "deck-document/v1",
+              "revision": 0,
+              "slides": [
+                {
+                  "id": "sld_menu",
+                  "elements": [
+                    {
+                      "id": "el_map",
+                      "kind": "text",
+                      "x": 0,
+                      "y": 0,
+                      "w": 400,
+                      "h": 100,
+                      "goTo": "sld_map",
+                      "paragraphs": [
+                        {
+                          "runs": [
+                            {
+                              "text": "Map"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "sld_map",
+                  "hidden": true,
+                  "words": "The way in"
+                },
+                {
+                  "id": "sld_end",
+                  "words": "See you"
+                }
+              ]
+            }
+          ],
+          "expected": [
+            {
+              "passIndex": 0,
+              "passId": "sld_menu",
+              "label": null,
+              "lines": [
+                "Map"
+              ],
+              "part": 0,
+              "deck": {
+                "slideId": "sld_menu"
+              }
+            },
+            {
+              "passIndex": 1,
+              "passId": "sld_end",
+              "label": null,
+              "lines": [
+                "See you"
+              ],
+              "part": 0,
+              "deck": {
+                "slideId": "sld_end"
+              }
+            },
+            {
+              "passIndex": 2,
+              "passId": "sld_map",
+              "label": null,
+              "lines": [
+                "The way in"
+              ],
+              "part": 0,
+              "deck": {
+                "slideId": "sld_map"
+              },
+              "aside": {
+                "before": 0,
+                "after": 1
               }
             }
           ]

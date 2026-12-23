@@ -1,6 +1,6 @@
 import type { SetlistOfflineCopy } from "../api-client/index.js";
 import type { ScreenSlide } from "../screens/index.js";
-import { setItemDeck, setItemDeckCut, setItemSlides, slideKey } from "../screens/index.js";
+import { setItemDeck, setItemDeckCut, setItemSlides, slideKey, slidesInOrder } from "../screens/index.js";
 import { renderChart } from "../song-document/render.js";
 import type { SyncPresenting } from "../sync/index.js";
 
@@ -17,6 +17,8 @@ export interface CueItem {
   id: string;
   /** The first slide of each section (a song's pass, a text's paragraph, a passage's verses as cut), from 0, ascending. */
   sections: number[];
+  /** A deck's hidden slides a button opens (issue #844), by slide: the ones shown before and after each. Left out without any. */
+  asides?: Record<number, { before: number; after: number }>;
   /** Its slides' key; left out when the words aren't known where the session runs (a screen checks nothing then). */
   slideKey?: string;
 }
@@ -24,11 +26,19 @@ export interface CueItem {
 export type CueDirection = "next" | "previous";
 export type CueTo = "item" | "section";
 
+/** Where a cue goes from a hidden slide, whichever of its steps is shown: past the rest of them. */
+function asideEnds(slides: Pick<ScreenSlide, "passIndex" | "aside">[], index: number): { before: number; after: number } {
+  const own = slides.filter((slide) => slide.passIndex === slides[index]!.passIndex);
+  return { before: own[0]!.aside!.before, after: own[own.length - 1]!.aside!.after };
+}
+
 /** A set item as a cue sees it, from its slides as the screens cut them; none known: one section, no key. */
-export function cueItem(id: string, slides: Pick<ScreenSlide, "passIndex" | "lines">[] | null): CueItem {
+export function cueItem(id: string, slides: Pick<ScreenSlide, "passIndex" | "lines" | "aside">[] | null): CueItem {
   if (!slides || slides.length === 0) return { id, sections: [0] };
-  const sections = slides.flatMap((slide, index) => (index === 0 || slide.passIndex !== slides[index - 1]!.passIndex ? [index] : []));
-  return { id, sections, slideKey: slideKey(slides) };
+  const ordered = slidesInOrder(slides);
+  const sections = slides.slice(0, ordered).flatMap((slide, index) => (index === 0 || slide.passIndex !== slides[index - 1]!.passIndex ? [index] : []));
+  const asides = Object.fromEntries(slides.flatMap((slide, index) => (slide.aside ? [[index, asideEnds(slides, index)]] : [])));
+  return { id, sections, ...(ordered < slides.length && { asides }), slideKey: slideKey(slides) };
 }
 
 /**
@@ -70,6 +80,9 @@ export function cueTarget(items: CueItem[], presenting: SyncPresenting | null, d
   const item = items[index]!;
   const step = direction === "next" ? 1 : -1;
   if (to === "section") {
+    // From a hidden slide a button opened: back among the others.
+    const aside = item.asides?.[presenting!.slide];
+    if (aside) return { ...at(item, 0), slide: direction === "next" ? aside.after : aside.before };
     // The section it's in: the last start at or before its slide.
     let section = 0;
     for (let i = 0; i < item.sections.length; i++) if (item.sections[i]! <= presenting!.slide) section = i;
