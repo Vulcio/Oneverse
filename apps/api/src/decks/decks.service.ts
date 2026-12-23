@@ -16,7 +16,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, presentDeckFiles } from "./deck-files.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
@@ -360,7 +360,7 @@ export class DecksService {
     const deck = await this.changeable(user, deckId);
     // A PDF, or a PowerPoint (issue #647); other presentations are saved as one of them first.
     const kind = importKind(await uploadHead(file, 4096), file.originalname);
-    if (!kind) throw new BadRequestException("Slides are made from a PDF, a PowerPoint (.pptx) or an HTML presentation (.html): save the presentation as one first");
+    if (!kind) throw new BadRequestException("Slides are made from a PDF, a PowerPoint (.pptx, .ppt) or an HTML presentation (.html): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
@@ -370,7 +370,7 @@ export class DecksService {
       await this.importHtml(user, deckId, { storageKey: stored.hash, mimeType: "text/html", filename: file.originalname, sizeBytes: stored.sizeBytes }, html);
       return this.get(user, deckId);
     }
-    const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
+    const mimeType = IMPORT_TYPES[kind];
     const stored = await this.storage.putUpload(file, mimeType);
     await this.startImport(user, deckId, { storageKey: stored.hash, mimeType, filename: file.originalname, sizeBytes: stored.sizeBytes });
     return this.get(user, deckId);
@@ -391,7 +391,7 @@ export class DecksService {
     try {
       if (await claim(deck.id)) {
         if (kind === "html") await this.importHtml(user, deck.id, { ...file, mimeType: "text/html" }, (await this.storage.get(file.storageKey)).toString("utf8"));
-        else await this.startImport(user, deck.id, { ...file, mimeType: kind === "pdf" ? "application/pdf" : PPTX_TYPE });
+        else await this.startImport(user, deck.id, { ...file, mimeType: IMPORT_TYPES[kind] });
         return deck.id;
       }
     } catch (error) {

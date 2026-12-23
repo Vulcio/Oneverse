@@ -210,6 +210,11 @@ arrowheads; a see-through fill under a solid line becomes two shapes (an element
 paths are rounded to a two-thousandth of their box. A YouTube video put in as an online video becomes a `youtube`
 element; charts, other video and sound are left out and counted.
 
+An old PowerPoint (.ppt, PowerPoint 97 to 2003, issue #841) is read by our own reader (`ppt-*.ts`, from Microsoft's
+published MS-PPT and MS-ODRAW) and written as a .pptx package in memory, every look worked out on its shapes and words,
+then goes the same way (`pptxFromPpt`). Windows' drawings (WMF, EMF), in either kind of file, are drawn as PNG
+(`metafile.ts`).
+
 Once done, the deck's `importing` says so until it's closed (`DELETE /decks/:id/import`) or another file comes in:
 `state: "done"`, how many slides came in (`done`), and for a PowerPoint what didn't (`leftOut`: `charts`, `media`,
 `pictures` that couldn't be read, other `elements`, `text` cut for length, and `shapes` drawn as their box).

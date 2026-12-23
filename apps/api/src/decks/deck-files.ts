@@ -1,4 +1,5 @@
 import { HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
+import { isOldOffice } from "./ppt-container.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,24 +8,33 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, ppt: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
 export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), an HTML presentation (issue #768), or none. */
-export function importKind(start: Buffer, filename: string): "pdf" | "pptx" | "html" | null {
+/** PowerPoint 97 to 2003's (issue #841). */
+export const PPT_TYPE = "application/vnd.ms-powerpoint";
+
+/** The kinds of file slides are made from, and the type each is stored as. */
+export const IMPORT_TYPES = { pdf: "application/pdf", pptx: PPTX_TYPE, ppt: PPT_TYPE, html: "text/html" } as const;
+
+/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip; .ppt, an old Office file), an HTML presentation (issue #768), or none. */
+export function importKind(start: Buffer, filename: string): keyof typeof IMPORT_TYPES | null {
   const head = start.subarray(0, 5).toString("latin1");
   if (head === "%PDF-") return "pdf";
   if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(filename)) return "pptx";
+  if (isOldOffice(start) && /\.(ppt|pps|pot)$/i.test(filename)) return "ppt";
   if (/\.html?$/i.test(filename) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(start.subarray(0, 4096).toString("utf8"))) return "html";
   return null;
 }
 
 /** Whether a file already stored looks like one a deck is made from (issue #829), by its type and size; its first bytes are read when it is. */
 export function becomesDeck(file: { mimeType: string; sizeBytes: number }): boolean {
-  const kind = file.mimeType === "application/pdf" ? "pdf" : [PPTX_TYPE, "application/vnd.openxmlformats-officedocument.presentationml.slideshow"].includes(file.mimeType) ? "pptx" : file.mimeType === "text/html" ? "html" : null;
+  // PowerPoint's shows are PowerPoints saved to open playing.
+  const type = file.mimeType === "application/vnd.openxmlformats-officedocument.presentationml.slideshow" ? PPTX_TYPE : file.mimeType;
+  const kind = (Object.keys(IMPORT_TYPES) as (keyof typeof IMPORT_TYPES)[]).find((one) => IMPORT_TYPES[one] === type) ?? null;
   return kind !== null && file.sizeBytes > 0 && file.sizeBytes <= DECK_FILE_LIMITS[kind];
 }
 

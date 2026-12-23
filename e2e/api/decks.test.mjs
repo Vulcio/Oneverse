@@ -3,6 +3,8 @@
 // kept in its history; pictures at signed addresses, counted in storage; a PDF made into slides by the
 // Worker, one per page with its words; a deck in a set shown to everyone who opens the set, and cut into
 // slides by Live's cues.
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
@@ -272,6 +274,30 @@ check("…a deck's font is one of its fonts, not a picture", r.status === 400, J
 const [welcomeSection, noticesSection] = fromPptx?.document.sections ?? [];
 check("…its sections as the deck's, each slide in its own (issue #719)", fromPptx?.document.sections?.length === 2 && welcomeSection.name === "Welcome & intro" && noticesSection.name === "Notices" && welcome?.section === welcomeSection.id && agenda?.section === noticesSection.id, JSON.stringify({ sections: fromPptx?.document.sections, slides: fromPptx?.document.slides.map((slide) => slide.section) }));
 check("…the empty deck took the PowerPoint's shape", fromPptx?.document.size.width === 1920 && fromPptx.document.size.height === 1080, JSON.stringify(fromPptx?.document.size));
+
+// --- an old PowerPoint (.ppt, issue #841): read from PowerPoint 97-2003's own format, and drawn as a new one is
+const oldBytes = new Blob([gunzipSync(readFileSync(new URL("../fixtures/decks/notices.ppt.gz", import.meta.url)))], { type: "application/vnd.ms-powerpoint" });
+r = await upload(lead, `/decks/${mine.id}/import`, oldBytes, "Notices.doc");
+check("an old Office file that isn't named as a PowerPoint isn't taken", r.status === 400, JSON.stringify(r.body));
+const importedDeck = async (name, blob) => {
+  const deck = await api(lead, "POST", "/decks", { name: `${name} ${stamp}` });
+  const taken = await upload(lead, `/decks/${deck.id}/import`, blob, name);
+  for (let tries = 0; tries < 120 && taken.status === 201; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const now = await api(lead, "GET", `/decks/${deck.id}`);
+    if (now.importing?.state === "failed" || now.importing?.state === "done") return now;
+  }
+  return { ...deck, taken };
+};
+const fromPpt = await importedDeck("Notices.ppt", oldBytes);
+const [oldWelcome, oldSecond] = fromPpt.document.slides;
+const oldWords = (slide) => slide?.elements.filter((element) => element.kind === "text").flatMap((element) => element.paragraphs) ?? [];
+check("an old PowerPoint (.ppt) taken, nothing left out", fromPpt.importing?.state === "done" && fromPpt.document.slides.length === 2 && !fromPpt.importing.leftOut, JSON.stringify(fromPpt.importing ?? fromPpt.taken));
+check("…its words editable, a point's own points under it, its background, notes and transition", oldWelcome?.background.color === "#1f3a5f" && oldWelcome.notes === "Greet the visitors" && oldWelcome.transition?.effect === "push" && JSON.stringify(oldWords(oldWelcome).map((paragraph) => [paragraph.runs[0].text, paragraph.list ?? null, paragraph.level ?? 0])) === JSON.stringify([["Welcome home", null, 0], ["First point", "bullet", 0], ["Under it", "bullet", 1], ["Second point", "bullet", 0]]), JSON.stringify(oldWelcome));
+const oldPictures = oldSecond?.elements.filter((element) => element.kind === "picture").map((element) => fromPpt.files.find((file) => file.id === element.file)) ?? [];
+check("…its pictures, a Windows drawing (WMF) among them made one screens show, and a Wingdings tick", oldPictures.length === 2 && oldPictures.every((file) => file?.mimeType === "image/png") && oldWords(oldSecond).some((paragraph) => paragraph.runs.map((run) => run.text).join("") === "✓ Coffee is served"), JSON.stringify(oldSecond));
+const cutPpt = await importedDeck("Cut.ppt", oldBytes.slice(0, 5000));
+check("…a damaged one says so", cutPpt.importing?.state === "failed" && cutPpt.importing.error === "This PowerPoint is damaged", JSON.stringify(cutPpt.importing ?? cutPpt.taken));
 
 // --- a PowerPoint's design (issue #720): its theme, and the slide layouts its slides use as the deck's layouts
 const designed = new PptxGenJS();

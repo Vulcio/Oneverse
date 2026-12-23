@@ -187,7 +187,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
           </DialogHeader>
           {making === "import" ? (
             <Field>
-              <input ref={input} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,text/html,.html,.htm" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
+              <input ref={input} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,text/html,.html,.htm" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
             </Field>
           ) : null}
           <Field>
