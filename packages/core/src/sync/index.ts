@@ -1,3 +1,4 @@
+import type { SyncPointed } from "./pointing.js";
 import type { SyncNamedTimer, SyncTimer } from "../screens/timers.js";
 import { SCREEN_SWITCHABLE_LAYERS, type ScreenSwitchableLayer } from "../screens/theme.js";
 import { beatsPerMinute, type MetronomeSettings } from "../metronome/index.js";
@@ -546,6 +547,8 @@ export type SyncClientMessage =
    * was decided from; refused ("stale") when the screens have moved on since.
    */
   | { type: "present"; presenting: SyncPresenting | null; basedOn?: number }
+  /** Pointing at the presentation's slide on the screens (issue #890), from anyone who may present: passed on, never kept. Unanswered. */
+  | ({ type: "point" } & SyncPointed)
   /** `played`: the set's songs the leader played (issue #200), all of them, in place of the session's. */
   | { type: "update"; metronome?: SyncMetronome | null; stems?: SyncStems | null; itemId?: string | null; presenting?: SyncPresenting | null; presentingBasedOn?: number; playback?: Record<string, PlaybackSource | null>; played?: string[] }
   /** Someone who moves the screens lets another person in the set move them too, live, or stops them (issues #305, #561). */
@@ -672,6 +675,8 @@ export type SyncServerMessage =
   | { type: "set-changed"; setId: string }
   /** Watching a set without joining it (issue #521): it says when it changes. */
   | { type: "watching-set"; setId: string }
+  /** What someone presenting points at (issue #890), as they do: for the set's screens to draw, on that slide only. */
+  | ({ type: "pointed" } & SyncPointed)
   /** One's notifications changed (one came, or was read elsewhere): the bell reads its count again (issue #27). */
   | { type: "notifications" }
   /** A watched song's notes changed (added, edited, resolved, deleted, replied to): read them again - with one's own rights, the signal carries nothing. */

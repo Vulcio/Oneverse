@@ -396,6 +396,14 @@ const en = {
     open: "Open the brands",
   },
   screens: {
+    pointing: {
+      laser: "Laser pointer",
+      highlighter: "Highlighter",
+      wipe: "Wipe the highlights",
+      presses: "Show where I press",
+      open: "Point at the slide",
+      words: "The slide on the screens: point at it here with the laser or the highlighter.",
+    },
     title: "Screens",
     description: "Show a set's lyrics to the audience, or its chart to the band, on a big screen: a TV's browser, a laptop on a projector, an old tablet. Open {{address}} on it, then pair it here with the code it shows.",
     pairTitle: "Pair a screen",

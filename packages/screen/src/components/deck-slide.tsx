@@ -1,12 +1,13 @@
-import { deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 import { DeckScale, FilteredMedia } from "./filtered-media.js";
+import { DeckPointingHere, placeIn, PointedAt, usePressShown } from "./deck-pointing.js";
 import { DeckGoToHere, DeckHtml, DeckPressHere, DeckStepHere, NO_PRESSES, UNPRESSED } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -80,6 +81,8 @@ export function DeckSlideView({
 }) {
   const goTo = useContext(DeckGoToHere);
   const pressing = useContext(DeckPressHere);
+  const pointed = useContext(DeckPointingHere);
+  const showPress = usePressShown(slide.id);
   const presses = pressing.lists[slide.id] ?? NO_PRESSES;
   // What was done inside an HTML piece is its own business: it plays no animation.
   const pressed = useMemo(() => (presses.some((one) => one.act) ? presses.filter((one) => !one.act) : presses), [presses]);
@@ -177,7 +180,7 @@ export function DeckSlideView({
     <QuizHere.Provider value={quiz}>
       <DeckScale.Provider value={scale}>
       <DeckStepHere.Provider value={step ?? 0}>
-      <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: over ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
+      <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: over ? 1 : undefined }} onClickCapture={showPress ? (event) => pressedAt(event, showPress) : undefined} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
         <div
           ref={canvas}
           style={{
@@ -254,6 +257,7 @@ export function DeckSlideView({
           {goTo && deck.slides && phase !== "out" ? [...deckGoTos({ slides: deck.slides }, slide)].map(([elementId, slideId]) => <GoTo key={elementId} element={slide.elements.find((element) => element.id === elementId)!} label={deckSlideName(deck.slides!.find((one) => one.id === slideId)!, "")} onPress={() => goTo(slideId)} />) : null}
           {pressing.onPress && build && phase !== "out" ? <Presses slide={slide} build={build} step={step ?? 0} pressed={pressed} onPress={pressing.onPress} /> : null}
           {children}
+          {pointed && phase !== "out" && (animate || pointed.onPoint) ? <PointedAt slideId={slide.id} width={width} height={height} here={pointed} /> : null}
         </div>
       </div>
       </DeckStepHere.Provider>
@@ -313,7 +317,9 @@ function StillSlide({ deck, slide, look, ground }: { deck: Deck; slide: DeckSlid
     <DeckPlaysOnline.Provider value={false}>
       <DeckGoToHere.Provider value={null}>
         <DeckPressHere.Provider value={UNPRESSED}>
+        <DeckPointingHere.Provider value={null}>
         <DeckSlideView deck={{ size: deck.size, fonts: deck.fonts }} slide={slide} look={look} step={deckSlideFace(slide)} bare={JSON.stringify(slide.background) === JSON.stringify(ground)} />
+        </DeckPointingHere.Provider>
         </DeckPressHere.Provider>
       </DeckGoToHere.Provider>
     </DeckPlaysOnline.Provider>
@@ -396,6 +402,13 @@ function Overview({ deck, slide, seen, look, ground, background, brandFont, goTo
 /** Black or white, whichever reads better on a colour. */
 const inkOn = (color: string) => (contrastRatio("#ffffff", color) >= contrastRatio("#111111", color) ? "#ffffff" : "#111111");
 
+/** Something on the slide that reacts was pressed (issue #890): shown where, or in its middle when a key did it. */
+function pressedAt(event: MouseEvent<HTMLElement>, show: (place: PointPlace) => void) {
+  const on = (event.target as Element).closest("[data-reacts]")?.getBoundingClientRect();
+  if (!on) return;
+  show(placeIn(event.currentTarget.getBoundingClientRect(), event.detail ? event.clientX : on.left + on.width / 2, event.detail ? event.clientY : on.top + on.height / 2));
+}
+
 /** Over an element that goes to another slide (issue #768), what whoever presents presses. */
 function GoTo({ element, label, onPress }: { element: DeckElement; label: string; onPress: () => void }) {
   return (
@@ -409,6 +422,7 @@ function GoTo({ element, label, onPress }: { element: DeckElement; label: string
       }}
       style={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element), background: "transparent", border: 0, padding: 0, cursor: "pointer" }}
       data-testid="deck-go-to"
+      data-reacts=""
     />
   );
 }
@@ -436,6 +450,7 @@ function Presses({ slide, build, step, pressed, onPress }: { slide: DeckSlide; b
         }}
         style={{ position: "absolute", left: left + dx, top: top + dy, width: right - left, height: bottom - top, transform: elements.length === 1 ? transformOf(elements[0]!) : undefined, background: "transparent", border: 0, padding: 0, cursor: "pointer" }}
         data-testid="deck-press"
+        data-reacts=""
         data-press={on}
       />
     );

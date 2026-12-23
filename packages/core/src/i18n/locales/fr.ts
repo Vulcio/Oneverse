@@ -395,6 +395,14 @@ const fr: typeof en = {
     open: "Ouvrir les marques",
   },
   screens: {
+    pointing: {
+      laser: "Pointeur laser",
+      highlighter: "Surligneur",
+      wipe: "Effacer le surlignage",
+      presses: "Montrer où j'appuie",
+      open: "Pointer sur la diapositive",
+      words: "La diapositive à l'écran : pointez-la ici avec le laser ou le surligneur.",
+    },
     title: "Écrans",
     description: "Affichez les paroles d'un déroulé pour l'assemblée, ou sa grille pour le groupe, sur un grand écran : le navigateur d'une télé, un ordinateur sur un projecteur, une vieille tablette. Ouvrez {{address}} dessus, puis associez-le ici avec le code qu'il affiche.",
     pairTitle: "Associer un écran",

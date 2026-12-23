@@ -44,7 +44,7 @@ export type HtmlDeckMessage =
   | { type: "frame" }
   | { type: "ready"; pages: number; page: number }
   | { type: "page"; page: number }
-  | { type: "act"; act: HtmlAct }
+  | { type: "act"; act: HtmlAct; /** Where it was tapped, as fractions of its frame (issue #890). */ at?: [x: number, y: number] }
   | { type: "key"; key: string }
   /** While it's read to be made into slides (`htmlDeckSource` with a reader): what's on a page, or that it couldn't be read, then where its buttons go. */
   | { type: "read"; read: unknown }
@@ -99,7 +99,7 @@ function find(p){try{return p.charAt(0)==="#"?document.querySelector(p):document
 function act(a){if(a.kind==="page"){go(a.page);return}var el=find(a.path);if(!el)return;replaying=true;try{if(a.kind==="click"){if(typeof el.click==="function")el.click()}else{if(typeof a.value==="boolean")el.checked=a.value;else el.value=a.value;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}catch(e){}replaying=false}
 var last=-1;function tell(){var n=at();if(n!==last){last=n;post({type:"page",page:n})}}
 var timer=0;function soon(){clearTimeout(timer);timer=setTimeout(tell,60)}
-document.addEventListener("click",function(e){if(!listening||replaying||!e.isTrusted)return;var el=e.target&&e.target.closest?e.target.closest("button,a,input,select,label,summary,[onclick],[role=button],[tabindex]")||e.target:null;if(!el||(el.tagName==="INPUT"&&/^(text|number|date|email|search|tel|url|time|range|color|password|month|week|datetime-local)$/.test(el.type))||el.tagName==="SELECT"||el.tagName==="TEXTAREA")return;var p=path(el);if(p)post({type:"act",act:{kind:"click",path:p}})},true);
+document.addEventListener("click",function(e){if(!listening||replaying||!e.isTrusted)return;var el=e.target&&e.target.closest?e.target.closest("button,a,input,select,label,summary,[onclick],[role=button],[tabindex]")||e.target:null;if(!el||(el.tagName==="INPUT"&&/^(text|number|date|email|search|tel|url|time|range|color|password|month|week|datetime-local)$/.test(el.type))||el.tagName==="SELECT"||el.tagName==="TEXTAREA")return;var p=path(el);if(p){var at=e.detail?[e.clientX/innerWidth,e.clientY/innerHeight]:undefined;post({type:"act",act:{kind:"click",path:p},at:at})}},true);
 function typed(e){if(!listening||replaying||!e.isTrusted)return;var el=e.target;if(!el||!("value" in el))return;var p=path(el);if(!p)return;var v=(el.type==="checkbox"||el.type==="radio")?!!el.checked:String(el.value).slice(0,${HTML_DECK_LIMITS.value});post({type:"act",act:{kind:"input",path:p,value:v}})}
 document.addEventListener("input",typed,true);document.addEventListener("change",function(e){var el=e.target;if(el&&(el.type==="checkbox"||el.type==="radio"||el.tagName==="SELECT"))typed(e)},true);
 var KEYS={PageDown:1,PageUp:1,ArrowRight:1,ArrowLeft:1,ArrowDown:1,ArrowUp:1," ":1,b:1,B:1,".":1,Home:1,End:1,Escape:1};

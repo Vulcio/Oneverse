@@ -1,5 +1,6 @@
 import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActAgain, htmlActsSince, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type SyncPresenting } from "@oneverse/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { placeIn, usePressShown } from "./deck-pointing.js";
 
 /**
  * How a slide's HTML presentation (issue #768) is held: on a screen, what the
@@ -104,6 +105,7 @@ export function DeckHtml({ element, url, place, slideId, plays }: { element: Ext
   const { lists, onPress } = useContext(DeckPressHere);
   const done = lists[slideId];
   const lastTap = useRef(0);
+  const showPress = usePressShown(slideId);
   const boxed = useMemo<DeckHtmlControl>(() => {
     const press = onPress;
     return {
@@ -128,8 +130,8 @@ export function DeckHtml({ element, url, place, slideId, plays }: { element: Ext
   const waiting = useRef(false);
   const applied = useRef<readonly HtmlAct[]>([]);
   const shownStep = useRef(step);
-  const latest = useRef({ control, step, url, plays, box: element.box });
-  latest.current = { control, step, url, plays, box: element.box };
+  const latest = useRef({ control, step, url, plays, box: element.box, showPress });
+  latest.current = { control, step, url, plays, box: element.box, showPress };
 
   const send = (command: HtmlDeckCommand) => frame.current?.contentWindow?.postMessage({ ...command, oneverse: 1 }, "*");
 
@@ -150,7 +152,7 @@ export function DeckHtml({ element, url, place, slideId, plays }: { element: Ext
       if (!frame.current || event.source !== frame.current.contentWindow) return;
       const message = event.data as (HtmlDeckMessage & { oneverse?: number }) | null;
       if (!message || message.oneverse !== 1) return;
-      const { control, step, box } = latest.current;
+      const { control, step, box, showPress } = latest.current;
       if (message.type === "frame") load();
       else if (message.type === "ready") {
         ready.current = true;
@@ -162,8 +164,14 @@ export function DeckHtml({ element, url, place, slideId, plays }: { element: Ext
         applied.current = acts;
       } else if (message.type === "page") {
         if (box ? control.interactive : message.page !== shownStep.current) control.onPage?.(message.page);
-      } else if (message.type === "act") control.onAct?.(message.act);
-      else if (message.type === "key") control.onKey?.(message.key);
+      } else if (message.type === "act") {
+        control.onAct?.(message.act);
+        const slide = frame.current.closest('[data-testid="deck-slide"]');
+        if (showPress && control.interactive && Array.isArray(message.at) && message.at.every(Number.isFinite) && slide) {
+          const box = frame.current.getBoundingClientRect();
+          showPress(placeIn(slide.getBoundingClientRect(), box.left + box.width * message.at[0], box.top + box.height * message.at[1]));
+        }
+      } else if (message.type === "key") control.onKey?.(message.key);
     };
     window.addEventListener("message", heard);
     return () => window.removeEventListener("message", heard);

@@ -339,6 +339,16 @@ It can be a hidden slide: extra slides kept for a question, a plan, a price list
 
 A slide's animations play a click at a time, as in PowerPoint: moving on shows the next one, and only after the last does the next slide come, with its own transition (a fade, a push, a wipe…) when it has one. Going back shows a slide as it ended.
 
+### Pointing at the slide
+
+In **Play**, among the controls at the bottom, and on the operator's console:
+
+- **Laser pointer** (**L** in Play): a red dot follows the mouse, or a finger while it's down, and goes when you let go.
+- **Highlighter** (**H** in Play): draws over the slide. The lines stay for the slide's next steps and go when another slide comes, or with **Wipe the highlights**. They're never part of the presentation, and a screen that comes on later doesn't have them.
+- **Show where I press**: a circle shows where you press something that reacts, such as a button or an HTML piece, so the room sees it. It's on until you turn it off, for this device.
+
+With the laser or the highlighter in hand, a click or a tap never moves the slides: the arrows and a remote still do. Press the tool again, or **Escape** in Play, to put it down. On the console, **Point at the slide** shows any slide large above the tiles to point at, and every screen draws it in the same place. Whoever may move the screens can point.
+
 To show it on the room's screens, with a stage screen and several people moving the slides, put it in a set instead (below).
 
 ## Sending it out

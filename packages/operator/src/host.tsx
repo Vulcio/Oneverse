@@ -1,4 +1,4 @@
-import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -43,6 +43,8 @@ export interface OperatorHost {
   present: (presenting: SyncPresenting | null) => void;
   /** The set's own moves (issue #895) held where they are (true), or let go on; left out, the controls don't offer it. */
   hold?: (on: boolean) => void;
+  /** Pointing at the slide on the screens (issue #890); left out, the console doesn't offer it. */
+  point?: (pointed: SyncPointed) => void;
   /** Takes the screens - shared, or locked to this device - or (null) gives them back. */
   takeScreens: (control: "shared" | "exclusive" | null) => void;
   /** The stage's timer, message and layers. */

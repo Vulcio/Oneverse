@@ -7,7 +7,8 @@ import { ScreenMenu } from "./screen-menu";
 import { ScreenSetPicker } from "./screen-set-picker";
 import { ScreenStage } from "./screen-stage";
 import { DeckHtmlHere, DeckPressesHeard } from "./deck-html";
-import { stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
+import { DeckPointingHere } from "./deck-pointing";
+import { screenPointing, stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
 import { setlistTitle } from "../lib/set-items";
 import { useStageShowing } from "../lib/stage-showing";
 
@@ -79,6 +80,8 @@ function Pairing({ code, pairUrl, adding }: { code: string; pairUrl: string; add
     </div>
   );
 }
+
+const POINTED = { pointing: screenPointing };
 
 function Showing({
   current,
@@ -218,6 +221,7 @@ function Showing({
     >
       <DeckHtmlHere.Provider value={htmlControl}>
       <DeckPressesHeard slideId={song?.slides[presenting?.slide ?? 0]?.deck?.slideId} presenting={presenting}>
+      <DeckPointingHere.Provider value={POINTED}>
       <ScreenStage
         className="size-full"
         theme={look}
@@ -231,6 +235,7 @@ function Showing({
         position={position}
         videoInput
       />
+      </DeckPointingHere.Provider>
       </DeckPressesHeard>
       </DeckHtmlHere.Provider>
       {showPicker ? <ScreenSetPicker onClose={set ? () => setPicking(false) : undefined} /> : null}

@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand } from "@oneverse/core";
+import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand, SyncPointedSchema, type SyncPointed } from "@oneverse/core";
 import { randomUUID } from "node:crypto";
 import { redis } from "../jobs/redis.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
@@ -17,6 +17,8 @@ import { ACCESS_RECHECK_MS, membersKey, PRESENCE_MS, SESSION_TTL_S, sessionKey, 
 
 /** A set's session or who's in it changed: announced to every instance, each sending it to its own connections in the set. */
 export const CHANNEL = "songverse:sync:changed";
+/** Something pointed at on a set's slides (issue #890), with it: passed on by every instance to its screens in the set. */
+export const POINT_CHANNEL = "oneverse:sync:point";
 /** The commands applied to a set's session (issue #247), by id: the revision each left it at, to acknowledge a resend without applying it again. */
 const commandsKey = (setId: string) => `songverse:sync:commands:${setId}`;
 /**
@@ -324,6 +326,20 @@ export class SetSessions {
     if (result.ok) return;
     this.hub.send(connection, { type: "error", code: result.code, message: result.message });
     if (result.code === "stale") void this.broadcastLocal(setId);
+  }
+
+  /** Pointing at the slide on the screens (issue #890), from anyone who may present: passed on to the set's other devices, never kept. A place lost doesn't matter, so nothing answers. */
+  async point(connection: Connection, message: unknown) {
+    const setId = connection.setId;
+    const pointed = SyncPointedSchema.safeParse(message);
+    if (!setId || !connection.user || !pointed.success || !(await this.stillAllowed(connection)) || !mayPresent(await this.read(setId), this.actor(connection))) return;
+    await redis().publish(POINT_CHANNEL, JSON.stringify({ setId, ...pointed.data }));
+  }
+
+  /** Something pointed at in a set (POINT_CHANNEL): to this instance's screens in it. */
+  pointed(raw: string) {
+    const { setId, slide, point } = JSON.parse(raw) as { setId: string } & SyncPointed;
+    for (const connection of this.hub.connections()) if (connection.setId === setId && connection.screen) this.hub.send(connection, { type: "pointed", slide, point });
   }
 
   /** The leader hands presenting to someone in the set, or takes it back (issue #305): someone in the set now, by the name they're there with. */

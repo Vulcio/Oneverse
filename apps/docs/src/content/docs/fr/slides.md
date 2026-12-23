@@ -341,6 +341,16 @@ Ce peut être une diapositive masquée : des diapositives en réserve pour une q
 
 Les animations d'une diapositive se jouent un clic à la fois, comme dans PowerPoint : avancer montre la suivante, et ce n'est qu'après la dernière que vient la diapositive suivante, avec sa propre transition (un fondu, une poussée, un balayage…) quand elle en a une. Revenir en arrière montre une diapositive telle qu'elle s'est terminée.
 
+### Pointer sur la diapositive
+
+Dans **Lire**, parmi les commandes en bas, et sur la console de l'opérateur :
+
+- **Pointeur laser** (**L** dans Lire) : un point rouge suit la souris, ou le doigt tant qu'il est posé, et disparaît quand vous le levez.
+- **Surligneur** (**H** dans Lire) : dessine sur la diapositive. Les traits restent pendant les étapes suivantes de la diapositive et s'en vont avec elle, ou avec **Effacer le surlignage**. Ils ne font jamais partie de la présentation, et un écran allumé plus tard ne les a pas.
+- **Montrer où j'appuie** : un cercle montre où vous appuyez sur ce qui réagit, comme un bouton ou un élément HTML, pour que la salle le voie. C'est activé jusqu'à ce que vous le désactiviez, pour cet appareil.
+
+Avec le laser ou le surligneur en main, un clic ou un appui ne change jamais de diapositive : les flèches et une télécommande le font toujours. Appuyez de nouveau sur l'outil, ou sur **Échap** dans Lire, pour le poser. Sur la console, **Pointer sur la diapositive** affiche n'importe quelle diapositive en grand au-dessus des vignettes, et chaque écran dessine au même endroit. Qui peut faire avancer les écrans peut pointer.
+
 Pour la montrer sur les écrans de la salle, avec un écran de scène et plusieurs personnes qui font avancer les diapositives, mettez-la plutôt dans un déroulé (ci-dessous).
 
 ## L'envoyer

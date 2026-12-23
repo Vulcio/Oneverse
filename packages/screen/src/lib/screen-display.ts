@@ -1,9 +1,13 @@
 import { SCREEN_REPORT_EVERY_MS, SYNC_PATH, slideKey, stepPresenting, type QuizRunView, type ScreenCurrent, type ScreenStep, type SyncMetronome, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
+import { createPointing } from "./pointing";
 import { useEffect, useRef, useState } from "react";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { forgetKept, heldPassages, keepPresenting, keepScreen, keptScreen, withHeld } from "./screen-kept";
 import { screenReport } from "./screen-report";
 import { setItemView } from "./set-items";
+
+/** What's pointed at on the slides this screen shows (issue #890). */
+export const screenPointing = createPointing();
 
 /**
  * A screen's side of issue #186, in the browser of whatever drives the big
@@ -442,6 +446,7 @@ export function useScreenDisplay(): ScreenDisplayState {
           remoteKeys = !!message.screen.remoteKeys;
           void load();
         }
+        if (message.type === "pointed") return screenPointing.add(message, true);
         // One of its set's quizzes changed (issue #709): read again.
         if (message.type === "quiz") void loadQuizRuns();
         if (message.type === "pong") {
