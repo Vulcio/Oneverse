@@ -43,7 +43,7 @@ The server that splits recordings into stems and analyses them (tempo, beats, ke
 _Avoid_: Demucs server, stem server
 
 **Rail**:
-The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672). Oneverse Slides has one too (issue #690): Presentations, Recent and Shared while browsing, a presentation's panels (Slides, Layers, Layouts, Media, Bible, Brand) while one is open.
+The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672). Oneverse Slides has one too (issue #690): Presentations, Recent and Shared while browsing, a presentation's panels (Slides, Layers, Layouts, Media, Bible, Brand) while one is open; and since issue #855 every app, each in its own two colours, its logo (the app switcher) on top and one's account at the foot.
 
 **Community**:
 The rail's group holding Teams, Organisations and People ("Communauté" in French).

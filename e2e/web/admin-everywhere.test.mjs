@@ -67,7 +67,7 @@ try {
     await page.getByTestId("admin-picker").selectOption({ label: "Bibles" });
     await page.waitForURL(`${ONEVERSE}/admin/bibles`);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    check("Admin's in the switcher, not the header", !(await page.getByTestId("admin-link").isVisible()));
+    check("Admin's in the menu and the switcher, not beside the page", !(await page.getByTestId("admin-link").isVisible()));
     check("nothing overflows", over <= 0, `+${over}px`);
     await page.setViewportSize({ width: 1280, height: 900 });
   });
@@ -82,7 +82,7 @@ try {
     await page.goto(`${WEB}/admin/users`);
     await page.waitForURL(`${ONEVERSE}/`);
     await page.getByTestId("home").waitFor();
-    check("nor in Oneverse's header", (await page.getByTestId("admin-link").count()) === 0);
+    check("nor on Oneverse's rail", (await page.getByTestId("admin-link").count()) === 0);
   });
 } finally {
   await browser.close();

@@ -52,11 +52,80 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+
+  /* The sidebar, in the app's two colours (below), the same whatever the page's look (issue #855). */
+  --app-from: #525252;
+  --app-to: #525252;
+  --app-base: #ffffff;
+  --app-ink: color-mix(in oklab, var(--app-from) 86%, black);
+  --app-rail: linear-gradient(180deg in oklab, color-mix(in srgb, var(--app-from) 22%, var(--app-base)), color-mix(in srgb, var(--app-to) 24%, var(--app-base)));
+  --app-panel: linear-gradient(180deg in oklab, color-mix(in srgb, var(--app-from) 10%, var(--app-base)), color-mix(in srgb, var(--app-to) 11%, var(--app-base)));
+  --app-rail-accent: rgb(255 255 255 / 62%);
+  --app-rail-accent-foreground: var(--app-ink);
+  --sidebar: color-mix(in srgb, var(--app-from) 10%, var(--app-base));
+  --sidebar-foreground: oklch(0.205 0 0);
+  --sidebar-muted: oklch(0.44 0 0);
+  --sidebar-accent: color-mix(in srgb, var(--app-from) 20%, transparent);
+  --sidebar-accent-foreground: var(--app-ink);
+  --sidebar-border: color-mix(in srgb, var(--app-from) 20%, transparent);
+}
+
+/*
+ * Each app's two colours (issue #855): its sidebar's, its logo's and its tile's.
+ * On <html> for the app itself, on a tile for another. In the dark, lighter:
+ * white still reads on both.
+ */
+[data-app="oneverse"] { --app-from: #57493f; --app-to: #7a5a3a; }
+[data-app="plan"] { --app-from: #2f6b3f; --app-to: #0f766e; }
+[data-app="songverse"] { --app-from: #34407e; --app-to: #1b6380; }
+[data-app="slides"] { --app-from: #b03052; --app-to: #b4531a; }
+[data-app="screen"] { --app-from: #46586a; --app-to: #2f6b74; }
+.dark[data-app="oneverse"], .dark [data-app="oneverse"] { --app-from: #7c7169; --app-to: #8d7156; }
+.dark[data-app="plan"], .dark [data-app="plan"] { --app-from: #4c805a; --app-to: #22817a; }
+.dark[data-app="songverse"], .dark [data-app="songverse"] { --app-from: #6972a0; --app-to: #3f7c94; }
+.dark[data-app="slides"], .dark [data-app="slides"] { --app-from: #bd516e; --app-to: #b85d28; }
+.dark[data-app="screen"], .dark [data-app="screen"] { --app-from: #677685; --app-to: #487d85; }
+
+/* An app's logo or tile: its two colours, white on them. */
+@utility bg-app {
+  background-color: var(--app-from);
+  background-image: linear-gradient(145deg in oklab, var(--app-from), var(--app-to));
+  color: white;
+}
+/*
+ * What's drawn on the sidebar takes its colours, not the page's: Songverse's
+ * modes change the page, never the sidebar. `bg-app-rail` for the apps' places,
+ * `bg-app-panel`, lighter, for the list beside them.
+ */
+@utility app-tint {
+  --foreground: var(--sidebar-foreground);
+  --muted-foreground: var(--sidebar-muted);
+  --border: var(--sidebar-border);
+  --color-border: var(--sidebar-border);
+  --primary: var(--app-ink);
+  --primary-foreground: var(--app-base);
+  --ring: var(--app-from);
+  color: var(--sidebar-foreground);
+}
+@utility bg-app-rail {
+  background-color: var(--sidebar);
+  background-image: var(--app-rail);
+  --sidebar-accent: var(--app-rail-accent);
+  --sidebar-accent-foreground: var(--app-rail-accent-foreground);
+}
+@utility bg-app-panel {
+  background-color: var(--sidebar);
+  background-image: var(--app-panel);
+}
+
+/* A rail (issue #668) names its items, unless they don't all fit (data-rail-compact, set by the rail) or the screen is very narrow: then icons alone. */
+@custom-variant rail-compact {
+  @media (max-width: 359px) {
+    @slot;
+  }
+  &:where([data-rail-compact], [data-rail-compact] *) {
+    @slot;
+  }
 }
 
 @theme inline {
@@ -100,6 +169,19 @@
   --success: oklch(0.77 0.16 160);
   --warning: oklch(0.83 0.16 84);
   --live: oklch(0.62 0.19 265);
+
+  --app-base: #15161a;
+  --app-ink: color-mix(in srgb, var(--app-from) 62%, white);
+  --app-rail: linear-gradient(180deg in oklab, color-mix(in srgb, var(--app-from) 38%, var(--app-base)), color-mix(in srgb, var(--app-to) 38%, var(--app-base)));
+  --app-panel: linear-gradient(180deg in oklab, color-mix(in srgb, var(--app-from) 18%, var(--app-base)), color-mix(in srgb, var(--app-to) 18%, var(--app-base)));
+  --app-rail-accent: rgb(255 255 255 / 13%);
+  --app-rail-accent-foreground: #ffffff;
+  --sidebar: color-mix(in srgb, var(--app-from) 18%, var(--app-base));
+  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar-muted: oklch(0.79 0 0);
+  --sidebar-accent: color-mix(in srgb, var(--app-from) 42%, transparent);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: color-mix(in srgb, var(--app-from) 32%, transparent);
 }
 
 @layer base {

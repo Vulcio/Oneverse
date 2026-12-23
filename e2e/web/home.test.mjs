@@ -112,8 +112,9 @@ try {
     check("no links without a brand", (await page.getByTestId("home-follow").count()) === 0);
   });
 
-  await step("the account's settings from the header", async () => {
-    await page.getByTestId("account-link").click();
+  await step("one's settings from the account at the sidebar's foot, and home again", async () => {
+    await page.getByTestId("user-menu").click();
+    await page.getByTestId("nav-account").click();
     await page.waitForURL(`${ONEVERSE}/settings/account`);
     await page.getByTestId("settings-account").waitFor();
     await page.getByTestId("home-link").click();

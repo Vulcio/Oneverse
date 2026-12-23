@@ -1,11 +1,12 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
-import { LogOut, MonitorUp } from "lucide-react";
+import { MonitorUp } from "lucide-react";
 import { useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
-import { AppSwitcher } from "@oneverse/app/components/app-switcher";
-import { Button } from "@oneverse/ui/components/button";
+import { AppFrame } from "@oneverse/app/components/app-frame";
+import { oneverseUrl } from "@oneverse/app/public-env";
+import type { AppSession } from "@oneverse/app/session";
 import { apiClient } from "#/lib/api-client";
 
 /**
@@ -28,40 +29,29 @@ function OperateLayout() {
   const i18n = useMemo(() => createI18n(session.locale), [session.locale]);
   return (
     <I18nextProvider i18n={i18n}>
-      <div className="min-h-screen bg-background text-foreground">
-        <Header name={session.displayName} admin={session.isGlobalAdmin} />
-        <main className="mx-auto max-w-6xl px-4 py-6">
-          <Outlet />
-        </main>
-      </div>
+      <ScreenFrame session={session} />
     </I18nextProvider>
   );
 }
 
-function Header({ name, admin }: { name: string; admin: boolean }) {
+/** The console in the apps' frame (issue #855). */
+function ScreenFrame({ session }: { session: AppSession }) {
   const { t } = useTranslation();
   return (
-    <header className="border-b">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-        <Link to="/operate" className="flex items-center gap-2 font-semibold">
-          <MonitorUp className="size-5" />
-          {t("screens.operator.pickTitle")}
-        </Link>
-        {/* The other apps right beside its name, as in every app (issue #552). */}
-        <AppSwitcher current="screen" api={apiClient} admin={admin} className="-ml-2" />
-        <span className="flex-1" />
-        <span className="truncate text-sm text-muted-foreground">{name}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("nav.signOut")}
-          // The console's session, then Oneverse's (issue #303).
-          onClick={() => (window.location.href = "/auth/sign-out")}
-          data-testid="sign-out"
-        >
-          <LogOut />
-        </Button>
-      </div>
-    </header>
+    <AppFrame
+      app="screen"
+      api={apiClient}
+      session={session}
+      items={[{ id: "operator", label: t("nav.operator"), icon: <MonitorUp />, active: true, element: <Link to="/operate" data-testid="nav-operate" /> }]}
+      home="/operate"
+      account={{
+        settings: <a href={`${oneverseUrl()}/settings/account`} />,
+        docs: "screens",
+        // The console's session, then Oneverse's (issue #303).
+        onSignOut: () => (window.location.href = "/auth/sign-out"),
+      }}
+    >
+      <Outlet />
+    </AppFrame>
   );
 }

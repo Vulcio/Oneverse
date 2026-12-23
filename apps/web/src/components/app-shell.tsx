@@ -67,7 +67,7 @@ export function AppShell({
         {/* Positioned and isolated: the beat behind the page (issue #107) sits under everything in it, the sidebar aside. */}
         <SidebarInset className="relative isolate">
           <PageBeatBackdrop />
-          <SiteHeader />
+          <SiteHeader admin={session.isGlobalAdmin} />
           <OfflineBanner />
           {/* The page: the whole main area, less its gutter (issue #177) - a page with room to spare uses it rather than
               being narrowed. The gutter (--gutter) lets a part bleed to the edges (.bleed-x, issue #147). */}

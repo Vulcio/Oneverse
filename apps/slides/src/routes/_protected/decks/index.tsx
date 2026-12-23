@@ -67,7 +67,7 @@ function DecksPage() {
     <div className="flex h-dvh">
       <Rail session={session} items={browseRailItems(t, view, session)} />
       {/* Whose decks: all, one's own, each team's and organisation's. */}
-      <aside className="flex w-60 shrink-0 flex-col border-r max-md:hidden" data-testid="decks-panel">
+      <aside className="app-tint bg-app-panel flex w-60 shrink-0 flex-col border-r max-md:hidden" data-testid="decks-panel">
         <div className="flex h-14 shrink-0 items-center border-b px-4">
           <h2 className="font-semibold">{t("slidesApp.decks")}</h2>
         </div>
@@ -130,7 +130,7 @@ function DecksPage() {
 
 function OwnerLink({ to, active, icon, label, count, testId }: { to: { view?: DecksView; owner?: string }; active: boolean; icon: ReactNode; label: string; count?: number; testId: string }) {
   return (
-    <Link to="/decks" search={to} className={cn("flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted [&>svg]:size-4 [&>svg]:text-muted-foreground", active && "bg-muted font-medium")} aria-current={active ? "page" : undefined} data-testid={testId}>
+    <Link to="/decks" search={to} className={cn("flex items-center gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-sidebar-accent [&>svg]:size-4 [&>svg]:text-muted-foreground", active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground")} aria-current={active ? "page" : undefined} data-testid={testId}>
       {icon}
       <span className="flex-1 truncate">{label}</span>
       {count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}

@@ -1,4 +1,4 @@
-import { APP_LOOKS, AppSwitcher } from "@oneverse/app/components/app-switcher";
+import { AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -290,7 +290,7 @@ export function NestedSidebar({
   if (isMobile) {
     return (
       <Sidebar className="w-[min(24rem,92vw)]">
-        <div className="flex h-full min-h-0">
+        <div className="app-tint bg-app-panel flex h-full min-h-0">
           {rail}
           {/* Clear of a phone's home bar and rounded corners. */}
           <div className="flex min-w-0 flex-1 flex-col pb-[max(0.75rem,env(safe-area-inset-bottom))]">{content}</div>
@@ -304,11 +304,11 @@ export function NestedSidebar({
       data-state={state}
       ref={box}
       // Over the page while a panel shows over it.
-      className={cn("group/sidebar sticky top-0 hidden h-screen shrink-0 self-start border-r bg-sidebar text-sidebar-foreground md:flex", overlay && "z-40")}
+      className={cn("group/sidebar sticky top-0 hidden h-screen shrink-0 self-start border-r app-tint bg-app-panel md:flex", overlay && "z-40")}
     >
       {rail}
       <div
-        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-sidebar shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
+        className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
         aria-hidden={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
       >
@@ -503,11 +503,6 @@ function Rail({
     const entry = ownerGroup?.entries.find((e) => e.panel === panel) ?? ownerGroup?.entries.find((e) => e.here && !e.panel);
     return entry?.pin && pins.includes(entry.pin) ? entry.id : owner;
   })();
-  const logo = (
-    <Link to="/library" aria-label="Songverse" className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5", APP_LOOKS.songverse.tint)}>
-      <Music2 />
-    </Link>
-  );
   const groupItem = (group: RailGroup) => {
     const panelOf = group.panel;
     const element =
@@ -530,10 +525,10 @@ function Rail({
     return <RailItem key={entry.id} label={entry.label} icon={entry.icon} active={marked === entry.id || (!entry.panel && entry.here)} element={element} pinned={entry.pin} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
   };
   return (
-    <nav className="flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
+    <nav className="bg-app-rail flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
       {/* The other apps (issue #552): the app's logo opens them (issue #668). */}
-      <div className="flex shrink-0 justify-center pt-3 pb-2 rail-compact:pt-2 rail-compact:pb-1">
-        <AppSwitcher current="songverse" api={apiClient} admin={session.isGlobalAdmin} logo alone={logo} className="rail-compact:size-9" />
+      <div className="flex shrink-0 justify-center px-1 pt-3 pb-3 rail-compact:pt-2 rail-compact:pb-1">
+        <AppSwitcher current="songverse" api={apiClient} admin={session.isGlobalAdmin} home="/library" />
       </div>
       <div ref={items} className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-hidden px-1 rail-compact:gap-0" data-testid="sidebar-rail-items">
         {groups.map((group) => (

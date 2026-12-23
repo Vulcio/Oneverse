@@ -102,7 +102,7 @@ export function SeriesPage({ seriesId }: { seriesId: string }) {
   );
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6" data-testid="series-page" data-series-id={series.id}>
+    <div className="flex flex-col gap-6" data-testid="series-page" data-series-id={series.id}>
       <div className="flex flex-wrap items-center gap-4">
         <EntityAvatar name={series.name} color={series.color} avatarUrl={series.avatarUrl} size={72} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -133,6 +133,7 @@ export function SeriesPage({ seriesId }: { seriesId: string }) {
       {series.description ? <p className="text-sm whitespace-pre-line" data-testid="series-description">{series.description}</p> : null}
       {error ? <FieldError>{error}</FieldError> : null}
 
+      <div className={series.canManage ? "grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : undefined}>
       <Card>
         <CardHeader>
           <CardTitle>{t("series.coming")}</CardTitle>
@@ -162,6 +163,7 @@ export function SeriesPage({ seriesId }: { seriesId: string }) {
           onChanged={load}
         />
       ) : null}
+      </div>
       {series.canManage ? (
         <div className="self-start">
           <ConfirmButton

@@ -5,3 +5,25 @@
 @source "../../../../packages/screen/src";
 @source "../../../../packages/operator/src";
 @source "../../../../packages/app/src";
+
+/* The operator's console is as dark as the screens it runs: a neutral dark grey. Only the console's pages: a screen's own look is its template's. */
+:root.dark:has([data-app-frame]) {
+  --background: oklch(0.2 0.004 250);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.24 0.005 250);
+  --card-foreground: oklch(0.96 0 0);
+  --popover: oklch(0.26 0.005 250);
+  --popover-foreground: oklch(0.96 0 0);
+  --primary: oklch(0.92 0 0);
+  --primary-foreground: oklch(0.2 0 0);
+  --secondary: oklch(0.3 0.006 250);
+  --secondary-foreground: oklch(0.96 0 0);
+  --muted: oklch(0.3 0.006 250);
+  --muted-foreground: oklch(0.74 0.005 250);
+  --accent: oklch(0.32 0.01 250);
+  --accent-foreground: oklch(0.96 0 0);
+  --destructive: oklch(0.68 0.2 22);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.62 0.02 250);
+}

@@ -90,7 +90,7 @@ function PulseConsole({ copy, pass }: { copy: SetlistOfflineCopy; pass: string }
   const itemId = (picked && copy.songs.some((one) => one.item.id === picked) ? picked : null) ?? session?.presenting?.itemId ?? session?.itemId ?? copy.songs[0]?.item.id ?? null;
   return (
     <OperatorProvider host={live.host}>
-      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6">
+      <main className="flex flex-col gap-4 px-4 py-6 md:px-6">
         <Alert variant="warning" data-testid="pulse-banner">
           <AlertTitle className="font-normal">
           {t("screens.operator.pulse.onPulse")}

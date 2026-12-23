@@ -86,7 +86,7 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
         </div>
       )}
       {error ? <FieldError>{error}</FieldError> : null}
-      <div className="grid grid-cols-1 items-start gap-6 @6xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 @6xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @6xl:has-[>:last-child:empty]:grid-cols-1">
         <Card data-testid="my-calendar">
           <CardContent className="flex flex-col gap-4">
             {dates === null ? null : dates.length === 0 ? (
@@ -106,7 +106,7 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
             ) : null}
           </CardContent>
         </Card>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 empty:hidden">
           {/* The dates signed up for, in one's own calendar (issue #235). */}
           <OpenPlacesCard
             places={openPlaces}

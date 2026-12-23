@@ -1,3 +1,4 @@
+import type { AppKey } from "@oneverse/core";
 import { HeadContent, Scripts, useMatches } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { renderPublicEnvScript } from "../public-env";
@@ -46,6 +47,9 @@ export function usePageLocale(): string {
 // For notifications on this device (push), and Songverse's offline pages.
 const REGISTER_SW_SCRIPT = `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js')})}`;
 
+/** Each app as the switcher knows it: its colours are the theme's (`data-app`, issue #855). */
+const APP_KEYS: Record<ReportingApp, AppKey> = { web: "songverse", planiverse: "plan", oneverse: "oneverse", screen: "screen", slides: "slides" };
+
 /**
  * An app's whole page, the same in each (issue #427): the page's language, the public addresses the
  * browser needs, the script that sets light or dark before the page paints, the app, its scripts.
@@ -68,7 +72,7 @@ export function AppDocument({ app, env, themeScript, serviceWorker = false, html
   const lang = usePageLocale();
   return (
     // The theme script changes <html> before hydration, hence the warning suppressed.
-    <html lang={lang} className={htmlClassName} suppressHydrationWarning>
+    <html lang={lang} data-app={APP_KEYS[app]} className={htmlClassName} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: renderPublicEnvScript(env) }} />
         <script dangerouslySetInnerHTML={{ __html: errorReportScript(app) }} />

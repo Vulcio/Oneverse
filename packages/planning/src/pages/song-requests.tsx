@@ -77,7 +77,7 @@ export function SongRequestsPage() {
   const shown = (requests ?? []).filter((one) => filter === "all" || (filter === "mine" ? one.mine : targetKey(one.for) === filter));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6" data-testid="song-requests-page">
+    <div className="flex flex-col gap-4" data-testid="song-requests-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold">{t("requests.title")}</h1>
