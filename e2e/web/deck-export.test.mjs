@@ -1,7 +1,8 @@
 // A deck sent out of Oneverse Slides (issue #721): a PowerPoint brought in (two sections, a hidden slide, a
 // picture, a path shape, notes), then "Download as PowerPoint" gives a .pptx with its words, notes, sections,
 // hidden slide, picture and drawn shape as PowerPoint's own; "Print or save as PDF" prints a page for each
-// slide shown (the hidden one left out), the slide's size; no page errors.
+// slide shown (the hidden one left out), the slide's size; "Download as a Oneverse file" (issue #848) gives
+// one that opens as the same slides; no page errors.
 import { strFromU8, unzipSync } from "fflate";
 import { chromium } from "playwright";
 import PptxGenJS from "pptxgenjs";
@@ -83,6 +84,26 @@ try {
     const presentation = strFromU8(files["ppt/presentation.xml"]);
     if (!/<p14:section name="Welcome"[^>]*>.*?<p14:sldId [^>]*\/>.*?<p14:sldId [^>]*\/>.*?<\/p14:section>/s.test(presentation)) throw new Error("Welcome section");
     if (!presentation.includes('<p14:section name="Teaching"')) throw new Error("Teaching section");
+  });
+
+  await step("Download as a Oneverse file, opened again as a new presentation, is the same", async () => {
+    await page.getByTestId("deck-more").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("deck-export-oneverse").click()]);
+    if (download.suggestedFilename() !== `Export ${stamp}.oneverse`) throw new Error(download.suggestedFilename());
+    await download.saveAs(`${tmp}/Again ${stamp}.oneverse`);
+    await page.goto(`${SLIDES}/decks`);
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("import-file").click();
+    await page.getByTestId("new-deck-file").setInputFiles(`${tmp}/Again ${stamp}.oneverse`);
+    await page.getByTestId("new-deck-create").click();
+    await page.locator('[data-testid="deck-importing"][data-state="done"]').waitFor({ timeout: 30000 });
+    await page.getByTestId("deck-stage").getByText("Hello again").waitFor();
+    const again = (await api(maker, "GET", "/decks")).find((one) => one.name === `Again ${stamp}`);
+    const [was, is] = await Promise.all([deck.id, again.id].map((id) => api(maker, "GET", `/decks/${id}`)));
+    const plain = ({ document }) => JSON.stringify(document.slides).replace(/"file":"[^"]+"/g, "");
+    if (plain(was) !== plain(is) || is.files.length !== is.files.filter((file) => file.kind !== "source").length) throw new Error("not the same slides");
+    await page.goto(`${SLIDES}/decks/${deck.id}`);
+    await page.getByTestId("deck-stage").getByText("Hello again").waitFor();
   });
 
   await step("Print or save as PDF prints a page for each slide shown", async () => {

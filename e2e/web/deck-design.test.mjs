@@ -48,7 +48,7 @@ try {
   await step("its layout offered first when adding a slide", async () => {
     await page.getByTestId("add-slide").click();
     await page.getByTestId("template-group-deck").waitFor();
-    if ((await page.getByTestId("template-group-deck").getAttribute("aria-pressed")) !== "true") throw new Error("This deck isn't the group shown");
+    if ((await page.getByTestId("template-group-deck").getAttribute("aria-pressed")) !== "true") throw new Error("This presentation isn't the group shown");
     await page.locator('[data-testid="deck-layout"][data-layout="Notices master"]').click();
     await page.getByTestId("slide-list-item").nth(1).waitFor();
   });

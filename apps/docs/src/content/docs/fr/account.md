@@ -5,7 +5,7 @@ description: Les paramètres - votre profil, la langue et l'apparence, la connex
 
 Tout ce qui vous concerne se trouve dans **Paramètres** : choisissez votre nom en bas de la barre latérale, puis **Paramètres** (dans Oneverse et Oneverse Plan, sous votre photo). C'est la même page dans toutes les applications. Sur un ordinateur, ses sections sont listées sur le côté ; sur un téléphone, choisissez-en une dans la liste en haut.
 
-- **Toutes les applications** : **Compte** et **Notifications** - les mêmes où que vous les changiez.
+- **Toutes les applications** : **Compte** et **Notifications** - les mêmes où que vous les changiez - et **Sauvegardes**, sur Oneverse.
 - **Paramètres des applications** : **Songverse** et **Oneverse Plan**, ceux de chaque application. Celle où vous êtes montre les siens ; ceux d'une autre s'ouvrent dans celle-ci.
 
 Les liens vers les anciennes pages (les réglages du tableau de bord, **Paramètres du compte**) mènent ici.
@@ -71,9 +71,13 @@ L'interrupteur **Appareils** ou **E-mail** de chaque section active ou coupe tou
 
 **Heures calmes** garde vos appareils silencieux la nuit (de 22:00 à 07:00 au départ, dans votre fuseau horaire - changez **De** et **À**) : ce qui arrive pendant s'affiche à la fin. La cloche et les e-mails ne sont pas retenus.
 
+## Sauvegardes
+
+**Paramètres** > **Sauvegardes** fait une archive de tout ce qui est à vous dans toutes les applications, maintenant ou chaque semaine, et en importe une : voir [Sauvegardes](/fr/backups/). C'est sur Oneverse ; depuis une autre application, **Sauvegardes** l'y ouvre.
+
 ## Songverse
 
-**Paramètres** > **Songverse** réunit ce qui est propre à Songverse : ce que vous jouez, l'affichage des grilles, votre stockage et vos sauvegardes.
+**Paramètres** > **Songverse** réunit ce qui est propre à Songverse : ce que vous jouez, l'affichage des grilles et votre stockage.
 
 ### Ce que vous jouez
 
@@ -96,10 +100,6 @@ C'est le point de départ de chaque mode : le panneau [Affichage](/fr/display/) 
 ### Stockage
 
 Les fichiers que vous ajoutez à vos propres chants (PDF, audio, fichiers ChordPro), présentations, quiz et modèles d'écran comptent dans votre limite de stockage ; ce que vous ajoutez à ceux d'une équipe compte plutôt dans l'espace de l'équipe. Au-dessus de votre limite, vous gardez tous vos fichiers, mais ne pouvez plus en ajouter tant que vous n'êtes pas repassé dessous. La carte **Stockage** montre ce que vous utilisez. Demandez à un administrateur s'il vous en faut plus : il donne des paliers de stockage sous forme de rôles.
-
-### Sauvegardes
-
-La carte **Sauvegardes** fait une archive de tout ce qui est à vous, maintenant ou chaque semaine, et en importe une : voir [Sauvegardes](/fr/backups/).
 
 ## Oneverse Plan
 

@@ -19,6 +19,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 ### Paramètres
 
 - Une seule page **Paramètres**, la même dans toutes les applications : **Compte** et **Notifications** pour toutes, puis ceux de chaque application (**Songverse**, **Oneverse Plan**). Votre nom en deux parties, le clair ou le sombre gardé sur votre compte, un mot de passe que vous pouvez changer, et des notifications par sections, à activer d'un coup ou une par une (voir [Votre compte](/fr/account/)).
+- Les **Sauvegardes** sont dans vos paramètres Oneverse, puisqu'elles contiennent vos présentations et vos quiz autant que vos chants (voir [Sauvegardes](/fr/backups/)).
 
 ### Annonces
 

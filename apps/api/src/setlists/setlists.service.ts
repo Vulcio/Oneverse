@@ -899,7 +899,7 @@ export class SetlistsService {
     // Oneverse Slides isn't for everyone yet (Admin > Features).
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
-    if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
+    if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Presentation not found");
   }
 
   /** Its quizzes played from Live (issue #709), for anyone who can open the set. */

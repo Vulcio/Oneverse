@@ -4,7 +4,7 @@ import { createWriteStream, type WriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Readable } from "node:stream";
+import type { Readable, Writable } from "node:stream";
 
 /** A folder of its own for a job's files, removed by `cleanUp()`. */
 export async function workFolder(): Promise<{ path: string; cleanUp: () => Promise<void> }> {
@@ -12,32 +12,50 @@ export async function workFolder(): Promise<{ path: string; cleanUp: () => Promi
   return { path, cleanUp: () => rm(path, { recursive: true, force: true }) };
 }
 
-function waitFor(stream: WriteStream): Promise<void> {
-  return stream.writableNeedDrain ? new Promise((resolve, reject) => stream.once("drain", resolve).once("error", reject)) : Promise.resolve();
+const gone = () => new Error("What the archive was written to closed before it was finished");
+
+/** Until `stream` takes more; throws once it never will (a download given up halfway). */
+function waitFor(stream: Writable): Promise<void> {
+  if (stream.destroyed) return Promise.reject(stream.errored ?? gone());
+  if (!stream.writableNeedDrain) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const settle = (end: () => void) => () => {
+      stream.off("drain", onDrain).off("error", onError).off("close", onClose);
+      end();
+    };
+    const onDrain = settle(resolve);
+    const onError = (error: Error) => settle(() => reject(error))();
+    const onClose = settle(() => reject(gone()));
+    stream.on("drain", onDrain).on("error", onError).on("close", onClose);
+  });
 }
 
-function closed(stream: WriteStream): Promise<void> {
+function closed(stream: Writable): Promise<void> {
+  if (stream.destroyed) return Promise.reject(stream.errored ?? gone());
   return new Promise((resolve, reject) => {
     stream.once("error", reject);
+    stream.once("close", () => reject(gone()));
     stream.end(() => resolve());
   });
 }
 
 /**
- * Writes a zip to a file as it's made (issue #351), never holding it whole:
+ * Writes a zip as it's made (issue #351), to a file or straight to who
+ * downloads it (a deck's, issue #848), never holding it whole:
  * the stored files, often audio, are streamed in uncompressed (they don't
  * shrink), the JSON compressed. The archive's hash is taken as it's written.
  */
 export class ArchiveWriter {
-  private readonly out: WriteStream;
+  private readonly out: Writable;
   private readonly hash = createHash("sha256");
   private size = 0;
   private failure: Error | null = null;
   private readonly done: Promise<void>;
   private readonly zip: Zip;
 
-  constructor(readonly path: string) {
-    this.out = createWriteStream(path);
+  constructor(to: string | Writable) {
+    this.out = typeof to === "string" ? createWriteStream(to) : to;
+    this.out.once("error", (error) => (this.failure ??= error));
     let finish!: () => void;
     this.done = new Promise((resolve) => (finish = resolve));
     this.zip = new Zip((error, chunk, final) => {

@@ -25,7 +25,9 @@ export function decksEndpoints({ request }: EndpointContext) {
     getDeckHistory: (deckId: string) => request<DeckSave[]>(`/decks/${encodeURIComponent(deckId)}/history`),
     restoreDeckSave: (deckId: string, revisionId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
     uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound" | "shader", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),
-    /** A PDF or a PowerPoint made into slides by the server, added at the end; the deck's `importing` says how far it got, then what came in. */
+    /** Where to download the deck as a file of its own (issue #848), for an hour. */
+    downloadDeck: (deckId: string) => request<{ url: string }>(`/decks/${encodeURIComponent(deckId)}/download`, { method: "POST" }),
+    /** A deck's own file, a PDF or a PowerPoint made into slides by the server, added at the end; the deck's `importing` says how far it got, then what came in. */
     importIntoDeck: (deckId: string, file: Blob, filename: string) => upload<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/import`, file, filename),
     /** The finished (or failed) import's summary closed. */
     addDeckBrandLogo: (deckId: string, assetId: string) => request<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files/brand-logo`, { method: "POST", body: JSON.stringify({ assetId }) }),

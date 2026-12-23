@@ -9,7 +9,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### AI apps
 
-- Connect Claude, ChatGPT, Codex or another AI app to your Oneverse: it can find your songs and read their charts, look through your sets, songbooks and decks, and read your calendar, as you and with your rights. If you let it, it also adds songs and builds your sets, answers your dates, plans the events and line-ups of teams you run, and makes slide decks from an outline, each change to a song or a deck marked with the app's name in its history; it never deletes anything. Allow it once on Oneverse, remove it any time in **Connected apps**. Ready-made prompts walk it through planning a set, answering your dates or making a deck (see [AI apps](/ai-apps/)).
+- Connect Claude, ChatGPT, Codex or another AI app to your Oneverse: it can find your songs and read their charts, look through your sets, songbooks and presentations, and read your calendar, as you and with your rights. If you let it, it also adds songs and builds your sets, answers your dates, plans the events and line-ups of teams you run, and makes slide presentations from an outline, each change to a song or a presentation marked with the app's name in its history; it never deletes anything. Allow it once on Oneverse, remove it any time in **Connected apps**. Ready-made prompts walk it through planning a set, answering your dates or making a presentation (see [AI apps](/ai-apps/)).
 
 ### Finding your way
 
@@ -19,6 +19,7 @@ What changed in each version, newest first. When your server is updated, its adm
 ### Settings
 
 - One **Settings** page, the same in every app: **Account** and **Notifications** for every app, then each app's own (**Songverse**, **Oneverse Plan**). Your name in two parts, light or dark kept on your account, a password you can change, and notifications in sections you turn on at once or one by one (see [Your account](/account/)).
+- **Backups** are in your Oneverse settings, since they hold your presentations and quizzes as well as your songs (see [Backups](/backups/)).
 
 ### Announcements
 
@@ -39,7 +40,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Oneverse has a home: sign in there and see your apps, your next dates to answer, open places, news, your teams and your organisation's links (see [Oneverse's home](/getting-started/#oneverses-home)).
 - Teams lead their events: each team on an event has its leaders (any member can **Lead**, supervised if you like), how many people it takes and the positions it asks for, and you answer a date team by team - **Lead**, **Join** with a position, **If needed** or **Can't** (see [Teams and positions](/teams/#teams-and-positions)). Host, Speaker, Music and the technical roles are gone; Keyboard is now Synth, and Oboe, French horn and Choir join the instruments.
 - For an event where you choose who takes part, **Joining waits for confirmation**: people ask to join, and a team admin or one of the date's leaders confirms them (see [Joining that waits](/teams/#joining-that-waits)).
-- A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint, PDF or HTML presentation becomes a deck they can check before the day (see [Files from a speaker](/teams/#files-from-a-speaker)).
+- A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint, PDF or HTML presentation becomes a presentation they can check before the day (see [Files from a speaker](/teams/#files-from-a-speaker)).
 - Planiverse is now [Oneverse Plan](/plan/), at plan.oneverse.top: same app, same pages, under the Oneverse name. Old planiverse.top links lead there.
 
 ### Songs and playing

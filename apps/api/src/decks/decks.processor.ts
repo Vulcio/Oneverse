@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
-import { Logger } from "@nestjs/common";
-import { DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, DeckSlideSchema, generateId, ID_PREFIXES, type DeckElement, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { HttpException, Logger } from "@nestjs/common";
+import { appendDeck, deckQuizIds, deckWithoutBrand, renameDeckFiles, type DeckDocument, DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, DeckSlideSchema, generateId, ID_PREFIXES, type DeckElement, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
@@ -19,7 +19,14 @@ import { openPptx, PptxTooBig } from "./pptx-package.js";
 import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
+import { AccessPolicyService } from "../access/access-policy.service.js";
+import type { ArchiveQuiz } from "../archives/archive-format.js";
+import { importQuiz, type QuizOwner, quizzesOfDeck } from "../archives/archive-import.js";
+import { pointQuizSlides } from "../archives/archive-import-rules.js";
+import { workFolder } from "../archives/archive-zip.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
+import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
@@ -36,6 +43,10 @@ interface Made {
   layouts: DeckLayout[];
   theme: DeckTheme | null;
   page: { width: number; height: number } | null;
+  /** A deck's own file (issue #848): the whole of it, added as it is. */
+  added: { document: DeckDocument; quizzes: ArchiveQuiz[]; present: ReadonlyMap<string, number> } | null;
+  /** What was stored on the way: whatever nothing came to use goes at the end. */
+  loose: string[];
 }
 type Keep = (data: Buffer, mimeType: string, filename: string, width: number | null, height: number | null, kind?: "picture" | "video" | "sound" | "font") => Promise<string>;
 type Progress = (done: number, pages: number) => Promise<void>;
@@ -56,6 +67,8 @@ export class DecksProcessor extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly quota: StorageQuotaService,
+    private readonly access: AccessPolicyService,
   ) {
     super();
   }
@@ -67,7 +80,7 @@ export class DecksProcessor extends WorkerHost {
 
   private async handle(job: Job<DeckImportJob>): Promise<{ slides: number }> {
     const { deckId, fileId, userId, name } = job.data;
-    const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true, mimeType: true } });
+    const source = await this.prisma.client.deckFile.findFirst({ where: { id: fileId, deckId }, select: { storageKey: true, mimeType: true, sizeBytes: true } });
     if (!source) return { slides: 0 };
     // Taken up again after its Worker stopped (issue #778): done already, given up on, or begun and left halfway.
     const { importing } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } });
@@ -75,35 +88,37 @@ export class DecksProcessor extends WorkerHost {
     if (job.data.kept?.length) await this.discard(job.data.kept);
     const pptx = source.mimeType === PPTX_TYPE || source.mimeType === PPT_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
-    const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null };
+    const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null, added: null, loose: [] };
     try {
-      const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
+      const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, brandId: true, ownerTeamId: true } });
       const current = readDeckDocument(deck.document);
       const room = DECK_LIMITS.slides - current.slides.length;
-      if (room <= 0) throw new UnrecoverableError(`A deck holds ${DECK_LIMITS.slides} slides at most`);
+      if (room <= 0) throw new UnrecoverableError(`A presentation holds ${DECK_LIMITS.slides} slides at most`);
       await state({});
-      const bytes = new Uint8Array(await this.storage.get(source.storageKey));
       const progress = async (done: number, pages: number) => {
         await state({ done, pages });
         await job.updateProgress({ page: done, pages });
       };
       const keep: Keep = async (data, mimeType, filename, width, height, kind = "picture") => {
         const stored = await this.storage.put(data, mimeType);
-        const file = await this.prisma.client.deckFile.create({
-          data: { deckId, kind, storageKey: stored.hash, mimeType, filename: filename.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: userId },
-          select: { id: true },
-        });
-        made.files.push({ id: file.id, storageKey: stored.hash });
+        return keepStored({ kind, storageKey: stored.hash, mimeType, filename: filename.slice(0, 200), sizeBytes: stored.sizeBytes, width, height });
+      };
+      const keepStored = async (data: Omit<BroughtFile, "id">) => {
+        const file = await this.prisma.client.deckFile.create({ data: { deckId, ...data, uploadedByUserId: userId }, select: { id: true } });
+        made.files.push({ id: file.id, storageKey: data.storageKey });
         await job.updateData({ ...job.data, kept: made.files });
         return file.id;
       };
-      const { leftOut, places } = pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
+      const oneverse = source.mimeType === IMPORT_TYPES.oneverse;
+      const bytes = oneverse ? new Uint8Array() : new Uint8Array(await this.storage.get(source.storageKey));
+      const { leftOut, places } = oneverse ? { leftOut: await this.fromPackage(source, { ...deck, userId, room }, made, keepStored, progress), places: [] } : pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
       await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now, which nobody changes until they're in.
         await lockDeck(tx, deckId);
-        const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, importing: true } });
+        const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, importing: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
         if (!isImporting(row.importing, fileId)) throw new UnrecoverableError("Another file is being imported since");
         const now = readDeckDocument(row.document);
+        const added = made.added && (await this.withQuizzes(tx, made.added, row, userId, leftOut));
         const size = now.slides.length === 0 && made.page ? made.page : now.size;
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
         // Its fonts beside the deck's: a face the deck has already keeps the one it has.
@@ -114,22 +129,30 @@ export class DecksProcessor extends WorkerHost {
         // Its design beside the deck's: the layouts after the deck's own, the theme only where it has none.
         const layouts = [...(now.layouts ?? []), ...made.layouts].slice(0, DECK_LIMITS.layouts);
         const theme = now.theme ?? made.theme;
-        await saveDeckDocument(tx, deckId, { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}), ...(layouts.length ? { layouts } : {}), ...(theme ? { theme } : {}) }, userId);
+        await saveDeckDocument(tx, deckId, added ? appendDeck(now, added) : { ...now, size, slides, ...(fonts.length ? { fonts } : {}), ...(sections.length ? { sections } : {}), ...(layouts.length ? { layouts } : {}), ...(theme ? { theme } : {}) }, userId);
+        const count = added ? Math.min(added.slides.length, DECK_LIMITS.slides - now.slides.length) : made.slides.length;
+        // A deck's own file is all in the deck now: kept, it would count twice.
+        if (oneverse) {
+          await tx.deckFile.delete({ where: { id: fileId } });
+          made.loose.push(source.storageKey);
+        }
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
-        const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
+        const done: DeckImporting = { fileId, name, state: "done", done: count, pages: count, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
         await recordSlidesMade(tx, deckId, { revision: now.revision + 1, ...(done.leftOut && { leftOut: done.leftOut }) });
       });
-      return { slides: made.slides.length };
+      return { slides: made.added?.document.slides.length ?? made.slides.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Couldn't make slides from ${name}: ${message}`);
       // The pictures kept so far aren't: the deck is as it was.
       await this.discard(made.files);
-      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError ? message : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
+      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError || error instanceof HttpException ? message : source.mimeType === IMPORT_TYPES.oneverse ? "This Oneverse presentation couldn't be read" : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
       await recordSlidesMade(this.prisma.client, deckId, { failed: true }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
+    } finally {
+      await this.storage.deleteUnreferenced(made.loose).catch((error: unknown) => this.logger.warn(`Clean-up after ${name}: ${String(error)}`));
     }
   }
 
@@ -137,6 +160,55 @@ export class DecksProcessor extends WorkerHost {
     if (files.length === 0) return;
     await this.prisma.client.deckFile.deleteMany({ where: { id: { in: files.map((one) => one.id) } } });
     await this.storage.deleteUnreferenced(files.map((one) => one.storageKey));
+  }
+
+  /**
+   * A deck's own file (issue #848): its document whole, with its files as
+   * this deck's, and its brand's colours and fonts written in unless this
+   * deck has that brand. Never held in memory: it may carry videos.
+   */
+  private async fromPackage(source: { storageKey: string; sizeBytes: number }, into: { brandId: string | null; ownerTeamId: string | null; userId: string; room: number }, made: Made, keep: (file: Omit<BroughtFile, "id">) => Promise<string>, progress: Progress): Promise<PptxLeftOut> {
+    const folder = await workFolder();
+    const stored: string[] = [];
+    try {
+      const read = await readDeckPackage(this.storage, source, folder.path, stored).catch((error: unknown) => {
+        throw error instanceof DeckPackageUnreadable ? new UnrecoverableError(error.message) : error;
+      });
+      const quizFiles = read.quizzes.flatMap((quiz) => quiz.files.map((file) => read.present.get(file.sha256) ?? 0));
+      // The file itself goes once it's in.
+      await this.quota.assertCanStoreOn(into.userId, into, Math.max(0, [...read.files.map((file) => file.sizeBytes), ...quizFiles].reduce((sum, bytes) => sum + bytes, 0) - source.sizeBytes));
+      const ids = new Map<string, string>();
+      const slides = read.document.slides.length;
+      for (const { id, ...file } of read.files) {
+        ids.set(id, await keep(file));
+        await progress(Math.round((slides * ids.size) / read.files.length), slides);
+      }
+      const document = renameDeckFiles(read.document, (id) => ids.get(id));
+      const { brand } = read.deck;
+      made.added = { document: brand && brand.id !== into.brandId ? deckWithoutBrand(document, brand) : document, quizzes: read.quizzes, present: read.present };
+      const over = document.slides.length - into.room;
+      return { ...read.leftOut, ...(over > 0 && { slides: over }) };
+    } finally {
+      await folder.cleanUp();
+      made.loose.push(...stored);
+    }
+  }
+
+  /** The deck's file's document with its Quiz slides showing quizzes here: those the file held, made its owner's, or ones they can see. A slide whose quiz is neither goes, counted. */
+  private async withQuizzes(tx: Prisma.TransactionClient, added: NonNullable<Made["added"]>, deck: { ownerScope: string; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null }, userId: string, leftOut: PptxLeftOut): Promise<DeckDocument> {
+    const wanted = deckQuizIds(added.document);
+    if (wanted.length === 0) return added.document;
+    const owner = { ownerScope: deck.ownerScope, ownerUserId: deck.ownerUserId, ownerTeamId: deck.ownerTeamId, ownerOrganizationId: deck.ownerOrganizationId } as QuizOwner;
+    const held = new Map<string, string>();
+    for (const quiz of added.quizzes) {
+      if (!wanted.includes(quiz.id)) continue;
+      const made = await importQuiz(tx, quiz, owner, userId, added.present, () => (leftOut.media = (leftOut.media ?? 0) + 1));
+      if (made) held.set(quiz.id, made.id);
+    }
+    const document = pointQuizSlides(added.document, await quizzesOfDeck(tx, this.access, userId, held, wanted));
+    const gone = added.document.slides.length - document.slides.length;
+    if (gone > 0) leftOut.quizzes = (leftOut.quizzes ?? 0) + gone;
+    return document;
   }
 
   /** Each page drawn as a picture, and a slide showing it whole with the words it holds. */

@@ -2,7 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { loadOrganizationPage } from "@oneverse/planning/loaders";
 import { OrganizationPage } from "@oneverse/planning/pages/organization";
 import { BibleCard } from "#/components/bible-card";
-import { ArchivesCard } from "#/components/archives-card";
+import { ArchivesCard } from "@oneverse/app/components/archives-card";
 import { BrandsCard } from "#/components/brands-card";
 import { OwnStorageCard } from "#/components/own-storage-card";
 import { ScopedRolesCard } from "#/components/scoped-roles-card";
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_protected/organizations/$organizationId"
         adminCards={
           <>
             {/* Its teams' backups (issue #351). */}
-            <ArchivesCard owner={{ scope: "organization", id: data.organization.id }} />
+            <ArchivesCard api={apiClient} owner={{ scope: "organization", id: data.organization.id }} />
             {/* Its teams' songs' files in its own bucket (issue #206). */}
             <OwnStorageCard organizationId={data.organization.id} />
             <BrandsCard owner={{ organizationId: data.organization.id }} />

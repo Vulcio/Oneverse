@@ -1,10 +1,9 @@
-import type { ArchiveImportSummary, ArchiveOwnerRef, ContentArchive } from "@oneverse/core";
+import type { ApiClient, ArchiveImportSummary, ArchiveOwnerRef, ContentArchive } from "@oneverse/core";
 import { Archive, Download, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
-import { apiClient } from "#/lib/api-client";
 import { FieldError } from "@oneverse/ui/components/field";
 
 const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "quizzes", "notes", "files"] as const;
@@ -24,7 +23,7 @@ function isImportSummary(value: ContentArchive["summary"]): value is ArchiveImpo
  * every week, downloaded, and imported back. An import never changes what's
  * already there: what's the same is used as it is, the rest comes in anew.
  */
-export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
+export function ArchivesCard({ api, owner }: { api: ApiClient; owner: ArchiveOwnerRef }) {
   const { t, i18n } = useTranslation();
   const [weekly, setWeekly] = useState(false);
   const [archives, setArchives] = useState<ContentArchive[] | null>(null);
@@ -34,14 +33,14 @@ export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
   const key = JSON.stringify(owner);
 
   const load = useCallback(() => {
-    return apiClient.listArchives(JSON.parse(key) as ArchiveOwnerRef).then(
+    return api.listArchives(JSON.parse(key) as ArchiveOwnerRef).then(
       (result) => {
         setWeekly(result.weekly);
         setArchives(result.archives);
       },
       (err: unknown) => setError(err instanceof Error ? err.message : String(err)),
     );
-  }, [key]);
+  }, [api, key]);
 
   useEffect(() => void load(), [load]);
   // While one's being made or imported, look again every few seconds.
@@ -77,7 +76,7 @@ export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="sm" disabled={busy || going} onClick={() => act(() => apiClient.makeArchive(owner))} data-testid="archive-make">
+          <Button type="button" size="sm" disabled={busy || going} onClick={() => act(() => api.makeArchive(owner))} data-testid="archive-make">
             {t("archives.make")}
           </Button>
           <label className="flex items-center gap-2 text-sm">
@@ -89,7 +88,7 @@ export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
               onChange={(event) => {
                 const next = event.target.checked;
                 setWeekly(next);
-                act(() => apiClient.setArchiveSchedule(owner, next));
+                act(() => api.setArchiveSchedule(owner, next));
               }}
               data-testid="archive-weekly"
             />
@@ -110,13 +109,13 @@ export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
                   {archive.kind === "EXPORT" && archive.sizeBytes ? <span className="text-muted-foreground">{megabytes(archive.sizeBytes)}</span> : null}
                   <span className="ml-auto flex items-center gap-1">
                     {archive.downloadPath ? (
-                      <Button size="sm" variant="outline" render={<a href={apiClient.archiveDownloadUrl(archive.downloadPath)} download={archive.filename ?? undefined} data-testid="archive-download" />}>
+                      <Button size="sm" variant="outline" render={<a href={api.archiveDownloadUrl(archive.downloadPath)} download={archive.filename ?? undefined} data-testid="archive-download" />}>
                         <Download className="size-4" aria-hidden />
                         {t("archives.download")}
                       </Button>
                     ) : null}
                     {archive.status !== "RUNNING" ? (
-                      <Button type="button" size="icon" variant="ghost" aria-label={t("archives.delete")} disabled={busy} onClick={() => act(() => apiClient.deleteArchive(archive.id))} data-testid="archive-delete">
+                      <Button type="button" size="icon" variant="ghost" aria-label={t("archives.delete")} disabled={busy} onClick={() => act(() => api.deleteArchive(archive.id))} data-testid="archive-delete">
                         <Trash2 className="size-4" aria-hidden />
                       </Button>
                     ) : null}
@@ -138,7 +137,7 @@ export function ArchivesCard({ owner }: { owner: ArchiveOwnerRef }) {
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) act(() => apiClient.importArchive(owner, file, file.name));
+              if (file) act(() => api.importArchive(owner, file, file.name));
             }}
             data-testid="archive-import-input"
           />

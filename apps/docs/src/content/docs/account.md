@@ -5,7 +5,7 @@ description: Settings - your profile, language and appearance, sign-in, notifica
 
 Everything about you is under **Settings**: choose your name at the bottom of the sidebar, then **Settings** (in Oneverse and Oneverse Plan, it's under your picture). It's the same page in every app. On a computer its sections are listed down the side; on a phone, pick one from the list at the top.
 
-- **Every app**: **Account** and **Notifications** - the same wherever you change them.
+- **Every app**: **Account** and **Notifications** - the same wherever you change them - and **Backups**, at Oneverse.
 - **App settings**: **Songverse** and **Oneverse Plan**, each app's own. The app you're in shows its own; another app's opens in that app.
 
 Links to the old pages (the Dashboard's settings, **Account settings**) bring you here.
@@ -71,9 +71,13 @@ Each section's **Push** and **Email** switch turns all its kinds on or off at on
 
 **Quiet hours** keep your devices silent at night (22:00 to 07:00 to begin with, in your time zone - change **From** and **To**): what comes in then shows when they end. The bell and emails aren't held back.
 
+## Backups
+
+**Settings** > **Backups** makes an archive of everything you own in every app, now or every week, and imports one back: see [Backups](/backups/). It's at Oneverse; from another app, **Backups** opens it there.
+
 ## Songverse
 
-**Settings** > **Songverse** has what is Songverse's own: what you play, how charts read, your storage and your backups.
+**Settings** > **Songverse** has what is Songverse's own: what you play, how charts read, and your storage.
 
 ### What you play
 
@@ -95,11 +99,7 @@ They're where every mode starts: the [Display](/display/) panel changes them for
 
 ### Storage
 
-Files you upload to your own songs (PDFs, audio, ChordPro files), decks, quizzes and screen templates count toward your storage limit; what you add to a team's counts toward the team's pool instead. Over your limit, you keep every file but can't add more until you're under it. The **Storage** card shows how much you use. Ask an admin if you need more: they give storage tiers as roles.
-
-### Backups
-
-The **Backups** card makes an archive of everything you own, now or every week, and imports one back: see [Backups](/backups/).
+Files you upload to your own songs (PDFs, audio, ChordPro files), presentations, quizzes and screen templates count toward your storage limit; what you add to a team's counts toward the team's pool instead. Over your limit, you keep every file but can't add more until you're under it. The **Storage** card shows how much you use. Ask an admin if you need more: they give storage tiers as roles.
 
 ## Oneverse Plan
 

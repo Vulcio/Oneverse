@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -95,6 +95,7 @@ function DeckPage() {
   const [trial, setTrial] = useState<FontTrial | null>(null);
   const [noticeClosed, setNoticeClosed] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [contrastOpen, setContrastOpen] = useState(false);
   const [sizeOpen, setSizeOpen] = useState(false);
@@ -327,6 +328,21 @@ function DeckPage() {
       toast.error(isCodeNotLoaded(err) ? t("common.codeNotLoaded") : message(err));
     } finally {
       setExporting(false);
+    }
+  };
+  const downloadOneverse = async () => {
+    setDownloading(true);
+    try {
+      // Written by the server, from what's saved.
+      if (saver.current && !(await saver.current.flush())) return void (saves.clash ? null : toast.error(t("slidesApp.saves.failedHint")));
+      const { url } = await apiClient.downloadDeck(deckId);
+      const link = document.createElement("a");
+      link.href = url;
+      link.click();
+    } catch (err) {
+      toast.error(message(err));
+    } finally {
+      setDownloading(false);
     }
   };
   const { sampler } = usePictureSampler(useMemo(() => files ?? [], [files]));
@@ -961,6 +977,11 @@ function DeckPage() {
               {t("slidesApp.play")}
             </Button>
           ) : null}
+          {deck.canEdit ? null : (
+            <Button variant="ghost" size="icon" className="size-8" disabled={downloading} aria-label={t("slidesApp.export.oneverse")} title={t("slidesApp.export.oneverse")} onClick={() => void downloadOneverse()} data-testid="deck-download">
+              {downloading ? <Spinner /> : <Download />}
+            </Button>
+          )}
           {editable ? (
             <>
               {/* What's done to the whole deck, less often. */}
@@ -993,6 +1014,10 @@ function DeckPage() {
                     {t("slidesApp.summary.fontsMenu")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={downloading} onClick={() => void downloadOneverse()} data-testid="deck-export-oneverse">
+                    {downloading ? <Spinner /> : <Download />}
+                    {t("slidesApp.export.oneverse")}
+                  </DropdownMenuItem>
                   <DropdownMenuItem disabled={exporting} onClick={() => void exportPptx()} data-testid="deck-export-pptx">
                     {exporting ? <Spinner /> : <FileDown />}
                     {t("slidesApp.export.pptx")}
@@ -1034,7 +1059,7 @@ function DeckPage() {
               </Dialog>
               {/* The file inputs the toolbar, the panels and the menu open: outside menus, which close as they open them. */}
               <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
-              <input ref={importInput} type="file" accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,text/html,.html,.htm" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
+              <input ref={importInput} type="file" accept=".oneverse,.zip,application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,text/html,.html,.htm" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
               <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
               <input ref={elementSound} type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,audio/flac,.mp3,.m4a,.wav,.ogg,.flac" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertSound(file); }} data-testid="insert-sound-file" />
               <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />

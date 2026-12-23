@@ -103,7 +103,7 @@ try {
     if ((await presenter.getByTestId("widget-notes").count()) !== 0) throw new Error("notes shown for a slide without");
     await page.keyboard.press("ArrowRight");
     await presenter.getByTestId("widget-notes").getByText("The end").waitFor();
-    await presenter.getByTestId("widget-next-slide").getByText("End of the deck").waitFor();
+    await presenter.getByTestId("widget-next-slide").getByText("End of the presentation").waitFor();
     const clock = await presenter.getByTestId("widget-clock").textContent();
     if (!/\d:\d\d/.test(clock ?? "")) throw new Error(`clock ${clock}`);
     const count = presenter.getByTestId("widget-slide-count");

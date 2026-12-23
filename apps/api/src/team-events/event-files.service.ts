@@ -222,7 +222,7 @@ export class EventFilesService {
   async makeDeck(viewer: AuthenticatedUser, fileId: string): Promise<{ deckId: string }> {
     const file = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, include: { event: { select: { teamId: true } } } });
     if (!file || !(await this.sees(viewer.id, file.eventId, dateText(file.date)))) throw new NotFoundException("No such file");
-    if (!(await this.access.canEdit(viewer, teamDeck(file.event.teamId)))) throw new ForbiddenException("Only the team's admins make decks for it");
+    if (!(await this.access.canEdit(viewer, teamDeck(file.event.teamId)))) throw new ForbiddenException("Only the team's admins make presentations for it");
     if (file.deckId) return { deckId: file.deckId };
     const made = await this.decks.createFromStored(viewer, file.event.teamId, file, (deckId) => this.claim(fileId, deckId));
     if (made) return { deckId: made };

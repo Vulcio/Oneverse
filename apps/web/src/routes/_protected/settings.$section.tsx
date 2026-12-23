@@ -4,7 +4,6 @@ import { SettingsPage, settingsSection } from "@oneverse/app/components/settings
 import { NotificationSettingsCard } from "@oneverse/planning/components/notification-settings-card";
 import { AvailabilitySummaryCard, NotificationsSummaryCard } from "@oneverse/planning/components/settings-summaries";
 import { PlanSettings } from "@oneverse/planning/pages/plan-settings";
-import { ArchivesCard } from "#/components/archives-card";
 import { apiClient } from "#/lib/api-client";
 import { setThemeChoice } from "#/lib/mode";
 import { ChartDisplayCard, StorageCard } from "./-dashboard/account-cards";
@@ -40,8 +39,6 @@ function SettingsRoute() {
             <div className="flex flex-col gap-6">
               <RolesCard profile={profile} customInstruments={customInstruments} />
               <StorageCard storage={storage} />
-              {/* Your own backups (issue #351). */}
-              <ArchivesCard owner={{ scope: "user" }} />
             </div>
           </div>
         ),

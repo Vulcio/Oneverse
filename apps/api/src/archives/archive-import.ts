@@ -22,6 +22,7 @@ import {
   type ArchiveAttachment,
   type ArchiveContent,
   type ArchiveImportSummary,
+  type ArchiveQuiz,
   type ArchiveSet,
   type ArchiveSong,
   type ArchiveSongbook,
@@ -55,6 +56,8 @@ import {
 import { readArchive } from "./archive-zip.js";
 
 type Tx = Prisma.TransactionClient;
+/** Who a quiz comes in for: with a deck's file (issue #848), an organisation too. */
+export type QuizOwner = Owner | { ownerScope: "ORGANIZATION"; ownerUserId: null; ownerTeamId: null; ownerOrganizationId: string };
 
 export interface ImportDeps {
   prisma: PrismaService;
@@ -515,7 +518,7 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
     } else if (item.kind === "DECK") {
       const deckId = item.deckId ? run.deckIds.get(item.deckId) : undefined;
       if (!deckId) {
-        run.summary.leave(`Deck "${item.deckName ?? item.deckId}" in set "${set.name ?? set.eventDate ?? ""}": not in the archive`);
+        run.summary.leave(`Presentation "${item.deckName ?? item.deckId}" in set "${set.name ?? set.eventDate ?? ""}": not in the archive`);
         continue;
       }
       items.push({ archive: item, data: { kind: "DECK", position: items.length, ...common, deck: { connect: { id: deckId } } } });
@@ -536,73 +539,73 @@ async function setItems(run: ImportRun, set: ArchiveSet) {
   return items;
 }
 
-/**
- * Quizzes (issue #819), with the files their questions show, each with a new
- * id: a file that isn't what a quiz takes, or whose bytes the archive didn't
- * hold, is taken off its question. One already there the same is kept.
- */
+/** Quizzes (issue #819), with the files their questions show. */
 async function importQuizzes(run: ImportRun) {
-  const { tx, summary } = run;
+  const { summary } = run;
   for (const quiz of run.content.quizzes) {
-    let document;
-    try {
-      document = readQuizDocument(quiz.document);
-    } catch {
-      summary.leave(`Quiz "${quiz.name}": it can't be read`);
-      continue;
-    }
-    const files = new Map<string, (typeof quiz.files)[number] & { type: string; size: number }>();
-    for (const file of quiz.files) {
-      const size = run.present.get(file.sha256);
-      const type = quizFileType(file.kind, file.mimeType);
-      if (size === undefined) summary.leave(`File "${file.filename}" of quiz "${quiz.name}": not in the archive`);
-      else if (!type || size > QUIZ_FILE_LIMITS[file.kind]) summary.leave(`File "${file.filename}" of quiz "${quiz.name}": not a file a quiz can show`);
-      else files.set(file.id, { ...file, type, size });
-    }
-    const owner = run.teamMap.ownerOf(quiz.teamId);
-    const name = quiz.name.slice(0, QUIZ_LIMITS.name);
-    const byBytes = renameQuizFiles(document, (id) => files.get(id)?.sha256);
-    const sameName = await tx.quiz.findMany({
-      where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name },
-      select: { id: true, document: true, files: { select: { id: true, storageKey: true } } },
-    });
-    const same = sameName.find((one) => {
-      try {
-        const keys = new Map(one.files.map((file) => [file.id, file.storageKey]));
-        return sameJson(renameQuizFiles(readQuizDocument(one.document), (id) => keys.get(id)), byBytes);
-      } catch {
-        return false;
-      }
-    });
-    if (same) {
-      run.quizIds.set(quiz.id, same.id);
-      summary.result.kept.quizzes += 1;
-      continue;
-    }
-    const made = await tx.quiz.create({ data: { ...owner, name, document: renameQuizFiles(document, () => undefined) as object }, select: { id: true } });
-    const ids = new Map<string, string>();
-    for (const file of files.values()) {
-      const created = await tx.quizFile.create({
-        data: {
-          quizId: made.id,
-          kind: file.kind,
-          storageKey: file.sha256,
-          mimeType: file.type,
-          filename: file.filename.slice(0, 200),
-          sizeBytes: file.size,
-          width: file.width ?? null,
-          height: file.height ?? null,
-          uploadedByUserId: run.importerId,
-        },
-        select: { id: true },
-      });
-      ids.set(file.id, created.id);
-      summary.result.created.files += 1;
-    }
-    if (ids.size) await tx.quiz.update({ where: { id: made.id }, data: { document: renameQuizFiles(document, (id) => ids.get(id)) as object } });
+    const made = await importQuiz(run.tx, quiz, run.teamMap.ownerOf(quiz.teamId), run.importerId, run.present, (what) => summary.leave(what));
+    if (!made) continue;
     run.quizIds.set(quiz.id, made.id);
-    summary.result.created.quizzes += 1;
+    if (made.kept) summary.result.kept.quizzes += 1;
+    else summary.result.created.quizzes += 1;
+    summary.result.created.files += made.files;
   }
+}
+
+/**
+ * One quiz, with a new id: a file that isn't what a quiz takes, or whose
+ * bytes the archive didn't hold, is taken off its question. One `owner` has
+ * already, the same, is kept. Null when it can't be read.
+ */
+export async function importQuiz(tx: Tx, quiz: ArchiveQuiz, owner: QuizOwner, importerId: string, present: PresentFiles, leave: (what: string) => void): Promise<{ id: string; kept: boolean; files: number } | null> {
+  let document;
+  try {
+    document = readQuizDocument(quiz.document);
+  } catch {
+    leave(`Quiz "${quiz.name}": it can't be read`);
+    return null;
+  }
+  const files = new Map<string, (typeof quiz.files)[number] & { type: string; size: number }>();
+  for (const file of quiz.files) {
+    const size = present.get(file.sha256);
+    const type = quizFileType(file.kind, file.mimeType);
+    if (size === undefined) leave(`File "${file.filename}" of quiz "${quiz.name}": not in the archive`);
+    else if (!type || size > QUIZ_FILE_LIMITS[file.kind]) leave(`File "${file.filename}" of quiz "${quiz.name}": not a file a quiz can show`);
+    else files.set(file.id, { ...file, type, size });
+  }
+  const name = quiz.name.slice(0, QUIZ_LIMITS.name);
+  const byBytes = renameQuizFiles(document, (id) => files.get(id)?.sha256);
+  const sameName = await tx.quiz.findMany({ where: { ...owner, name }, select: { id: true, document: true, files: { select: { id: true, storageKey: true } } } });
+  const same = sameName.find((one) => {
+    try {
+      const keys = new Map(one.files.map((file) => [file.id, file.storageKey]));
+      return sameJson(renameQuizFiles(readQuizDocument(one.document), (id) => keys.get(id)), byBytes);
+    } catch {
+      return false;
+    }
+  });
+  if (same) return { id: same.id, kept: true, files: 0 };
+  const made = await tx.quiz.create({ data: { ...owner, name, document: renameQuizFiles(document, () => undefined) as object }, select: { id: true } });
+  const ids = new Map<string, string>();
+  for (const file of files.values()) {
+    const created = await tx.quizFile.create({
+      data: {
+        quizId: made.id,
+        kind: file.kind,
+        storageKey: file.sha256,
+        mimeType: file.type,
+        filename: file.filename.slice(0, 200),
+        sizeBytes: file.size,
+        width: file.width ?? null,
+        height: file.height ?? null,
+        uploadedByUserId: importerId,
+      },
+      select: { id: true },
+    });
+    ids.set(file.id, created.id);
+  }
+  if (ids.size) await tx.quiz.update({ where: { id: made.id }, data: { document: renameQuizFiles(document, (id) => ids.get(id)) as object } });
+  return { id: made.id, kept: false, files: ids.size };
 }
 
 /**
@@ -610,18 +613,18 @@ async function importQuizzes(run: ImportRun) {
  * in with it, or one on this server the importer can see. Anyone a set is
  * shown to sees its deck's quizzes, so another's never comes in by its id.
  */
-async function quizzesOfDeck(run: ImportRun, quizIds: readonly string[]): Promise<Map<string, string>> {
+export async function quizzesOfDeck(tx: Tx, policy: AccessPolicyService, importerId: string, held: ReadonlyMap<string, string>, quizIds: readonly string[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   const outside: string[] = [];
   for (const id of quizIds) {
-    const held = run.quizIds.get(id);
-    if (held) found.set(id, held);
+    const made = held.get(id);
+    if (made) found.set(id, made);
     else outside.push(id);
   }
   if (outside.length === 0) return found;
-  const viewer = { id: run.importerId, isGlobalAdmin: false };
-  const quizzes = await run.tx.quiz.findMany({ where: { id: { in: outside } }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
-  for (const quiz of quizzes) if (await run.deps.policy.canSeeQuiz(viewer, quiz)) found.set(quiz.id, quiz.id);
+  const viewer = { id: importerId, isGlobalAdmin: false };
+  const quizzes = await tx.quiz.findMany({ where: { id: { in: outside } }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
+  for (const quiz of quizzes) if (await policy.canSeeQuiz(viewer, quiz)) found.set(quiz.id, quiz.id);
   return found;
 }
 
@@ -639,17 +642,17 @@ async function importDecks(run: ImportRun) {
     try {
       document = readDeckDocument(deck.document);
     } catch {
-      summary.leave(`Deck "${deck.name}": it can't be read`);
+      summary.leave(`Presentation "${deck.name}": it can't be read`);
       continue;
     }
     const slides = document.slides.length;
-    document = pointQuizSlides(document, await quizzesOfDeck(run, deckQuizIds(document)));
-    if (document.slides.length < slides) summary.leave(`Quiz slides of deck "${deck.name}": their quiz isn't in the archive, or you can't see it`);
+    document = pointQuizSlides(document, await quizzesOfDeck(tx, run.deps.policy, run.importerId, run.quizIds, deckQuizIds(document)));
+    if (document.slides.length < slides) summary.leave(`Quiz slides of presentation "${deck.name}": their quiz isn't in the archive, or you can't see it`);
     const files = new Map<string, (typeof deck.files)[number]>();
     for (const file of deck.files) {
       const size = run.present.get(file.sha256);
-      if (size === undefined) summary.leave(`File "${file.filename}" of deck "${deck.name}": not in the archive`);
-      else if (size > DECK_FILE_LIMITS[file.kind]) summary.leave(`File "${file.filename}" of deck "${deck.name}": too big`);
+      if (size === undefined) summary.leave(`File "${file.filename}" of presentation "${deck.name}": not in the archive`);
+      else if (size > DECK_FILE_LIMITS[file.kind]) summary.leave(`File "${file.filename}" of presentation "${deck.name}": too big`);
       else files.set(file.id, file);
     }
     const owner = run.teamMap.ownerOf(deck.teamId);

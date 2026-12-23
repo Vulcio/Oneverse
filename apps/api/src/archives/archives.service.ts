@@ -136,10 +136,6 @@ export class ArchivesService {
     if (!file) throw new BadRequestException(["file is needed: the archive to import"]);
     const owner = await this.ownerFor(user, scope, id);
     if (file.size === 0) throw new BadRequestException(["The file is empty"]);
-    // It makes songs of their own: what SongverseGuard asks of every other way to (issue #622).
-    if (owner.scope === "USER" && !(await songverseAccess(this.prisma.client, user)).has) {
-      throw new ForbiddenException({ code: "SONGVERSE_OFF", message: "Turn on your Songverse, or join a team that uses it, to do this" });
-    }
     const { hash } = await this.storage.putUpload(file, "application/zip");
     const row = await this.prisma.client.contentArchive.create({
       data: { kind: "IMPORT", scope: owner.scope, ...ownerColumns(owner), requestedByUserId: user.id, storageKey: hash, sizeBytes: BigInt(file.size), filename: file.originalname.slice(0, 200) },
@@ -220,6 +216,10 @@ export class ArchivesService {
       if (!importer) throw new Error("Whoever imported it isn't here any more");
       const owner = ownerOf(row);
       await this.ownerFor({ ...importer, isReviewer: false }, owner.scope === "USER" ? "user" : owner.scope === "TEAM" ? "team" : "organization", owner.scope === "TEAM" ? owner.teamId : owner.scope === "ORGANIZATION" ? owner.organizationId : undefined);
+      // Songs of their own: what SongverseGuard asks of every other way to make them (issue #622). Presentations and quizzes need none of it.
+      if (owner.scope === "USER" && content.songs.length + content.arrangements.length + content.songbooks.length > 0 && !(await songverseAccess(this.prisma.client, importer)).has) {
+        throw new Error("This archive holds songs: turn on your Songverse, or join a team that uses it, to import it");
+      }
       const summary = await importArchiveContent({ prisma: this.prisma, storage: this.storage, quota: this.quota, policy: this.policy, history: this.history }, content, owner, importer.id, present);
       await this.prisma.client.contentArchive.update({ where: { id: row.id }, data: { status: "DONE", summary: summary as object, finishedAt: new Date(), storageKey: null } });
       return summary;

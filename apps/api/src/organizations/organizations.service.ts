@@ -671,7 +671,7 @@ export class OrganizationsService {
       this.prisma.client.quiz.count({ where: { ownerOrganizationId: organizationId } }),
     ]);
     if (songs + songbooks > 0) throw new ConflictException("This organisation has songbooks and songs of its own: delete them first, then delete it");
-    if (decks > 0) throw new ConflictException("This organisation has decks of slides of its own: delete them first, then delete it");
+    if (decks > 0) throw new ConflictException("This organisation has presentations of its own: delete them first, then delete it");
     if (quizzes > 0) throw new ConflictException("This organisation has quizzes of its own: delete them first, then delete it");
     const files = await this.prisma.client.$transaction(async (tx) => {
       const teams = await tx.team.findMany({ where: { organizationId }, select: { id: true } });

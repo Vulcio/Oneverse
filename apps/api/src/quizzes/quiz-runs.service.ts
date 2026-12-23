@@ -130,7 +130,7 @@ export class QuizRunsService {
     const quiz = await this.prisma.client.quiz.findUnique({ where: { id: quizId }, select: { id: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
     if (!quiz || !(await this.access.canSeeQuiz(user, quiz))) throw new NotFoundException("Quiz not found");
     if (!(await this.access.canEdit(user, quiz)) && !(data.deckId && (await this.editsDeckShowing(user, data.deckId, quizId)))) {
-      throw new ForbiddenException("Only the quiz's editors, or the editors of a deck showing it, start it");
+      throw new ForbiddenException("Only the quiz's editors, or the editors of a presentation showing it, start it");
     }
     const open = await this.prisma.client.quizRun.findFirst({ where: { quizId, hostUserId: user.id, open: true, setlistId: null }, select: { id: true }, orderBy: { createdAt: "desc" } });
     if (open) return this.view(await this.run(open.id), { host: true });

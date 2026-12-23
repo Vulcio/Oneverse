@@ -52,7 +52,7 @@ try {
     await page.fill("#signin-password", "hunter2pass");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(`${SLIDES}/decks`);
-    await page.getByText("No decks yet").waitFor();
+    await page.getByText("No presentations yet").waitFor();
   });
 
   await step("a new deck of one's own opens empty", async () => {
@@ -127,7 +127,7 @@ try {
   });
 
   await step("a PowerPoint imported as a new deck: its slides editable", async () => {
-    await page.getByRole("link", { name: "All decks" }).click();
+    await page.getByTestId("rail-decks").click();
     await page.getByTestId("import-file").click();
     await page.getByTestId("new-deck-file").setInputFiles(`${tmp}/talk.pptx`);
     await page.getByTestId("new-deck-create").click();
@@ -142,7 +142,7 @@ try {
   });
 
   await step("the deck's card on the list, its first slide drawn", async () => {
-    await page.getByRole("link", { name: "All decks" }).click();
+    await page.getByTestId("rail-decks").click();
     const card = page.getByTestId("deck-card").filter({ hasText: `Welcome ${stamp}` });
     await card.getByText("Welcome home").waitFor();
     await card.getByText("4 slides").waitFor();

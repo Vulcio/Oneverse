@@ -1,10 +1,12 @@
 import { InjectQueue } from "@nestjs/bullmq";
-import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
+import { PassThrough } from "node:stream";
 import { buffer } from "node:stream/consumers";
+import { pipeline } from "node:stream/promises";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { BrandsService } from "../brands/brands.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -16,7 +18,9 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, presentDeckFiles } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, presentDeckFiles } from "./deck-files.js";
+import { deckPackageName, writeDeckPackage } from "./deck-package.js";
+import { isValidAddress } from "../common/utils/signed-address.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
@@ -74,6 +78,8 @@ type DeckCard = { size: DeckDocument["size"]; slides: number; first: DeckSlide |
  */
 @Injectable()
 export class DecksService {
+  private readonly logger = new Logger(DecksService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
@@ -163,7 +169,7 @@ export class DecksService {
       await this.assertSeenQuizzes(user, deckId, document);
       await this.prisma.client.$transaction(async (tx) => {
         const saved = await saveDeckDocument(tx, deckId, document, user.id, { name: data.name ?? undefined });
-        if (!saved) throw new ConflictException({ code: "DECK_CHANGED", message: "Someone saved this deck since you opened it: open it again to see their changes" });
+        if (!saved) throw new ConflictException({ code: "DECK_CHANGED", message: "Someone saved this presentation since you opened it: open it again to see their changes" });
       });
     } else if (data.name) {
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { name: data.name } });
@@ -201,6 +207,35 @@ export class DecksService {
     await this.storage.deleteUnreferenced(files.map((file) => file.storageKey));
   }
 
+  /** Where they download the deck as a file of its own (issue #848), to keep or to open on another server. */
+  async downloadLink(user: AuthenticatedUser, deckId: string): Promise<{ url: string }> {
+    await this.visible(user, deckId);
+    return { url: deckDownloadUrl(deckId, user.id) };
+  }
+
+  /** The deck as a file of its own, written to the response as it's made; to whom the address was given, if they still see it. */
+  async sendPackage(deckId: string, userId: string | undefined, expires: string | undefined, signature: string | undefined, res: Response): Promise<void> {
+    if (!userId || !isValidAddress("deck-download", `${deckId}.${userId}`, expires, signature)) throw new ForbiddenException("This address has expired");
+    const viewer = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, isGlobalAdmin: true } });
+    const deck = viewer && (await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT }));
+    if (!deck || !(await this.access.canSeeDeck(viewer, deck))) throw new NotFoundException("Presentation not found");
+    res.set({
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(deckPackageName(deck.name))}`,
+      "Cache-Control": "private, no-store",
+      // Sent as it's written, from its start: nor is it compressed again (main.ts).
+      "Accept-Ranges": "none",
+      "X-Content-Type-Options": "nosniff",
+    });
+    // Given up halfway, or cut short here: pipeline() ends both, so the browser is told it isn't whole.
+    const out = new PassThrough();
+    const [, written] = await Promise.allSettled([pipeline(out, res), writeDeckPackage({ prisma: this.prisma, storage: this.storage, access: this.access }, deck, presentDeckBrand(deck.brand), viewer, out).catch((error: unknown) => {
+      out.destroy(error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    })]);
+    if (written.status === "rejected") this.logger.warn(`Deck ${deckId} wasn't downloaded whole: ${written.reason instanceof Error ? written.reason.message : String(written.reason)}`);
+  }
+
   /** Its saves, newest first: when, by whom, how many slides. */
   async history(user: AuthenticatedUser, deckId: string) {
     await this.visible(user, deckId);
@@ -224,7 +259,7 @@ export class DecksService {
   async restore(user: AuthenticatedUser, deckId: string, revisionId: string) {
     await this.changeable(user, deckId);
     const revision = await this.prisma.client.deckRevision.findFirst({ where: { id: revisionId, deckId }, select: { name: true, document: true } });
-    if (!revision) throw new NotFoundException("This save isn't in the deck's history");
+    if (!revision) throw new NotFoundException("This save isn't in the presentation's history");
     const files = new Set((await this.prisma.client.deckFile.findMany({ where: { deckId }, select: { id: true } })).map((file) => file.id));
     const old = withoutMissingFiles(readDeckDocument(revision.document), files);
     await this.prisma.client.$transaction(async (tx) => {
@@ -280,7 +315,7 @@ export class DecksService {
   async addBrandLogo(user: AuthenticatedUser, deckId: string, assetId: string) {
     const deck = await this.changeable(user, deckId);
     const asset = deck.brandId ? await this.prisma.client.brandAsset.findFirst({ where: { id: assetId, brandId: deck.brandId, kind: { in: [...BRAND_LOGO_KINDS] } }, select: { storageKey: true, mimeType: true, filename: true, sizeBytes: true } }) : null;
-    if (!asset) throw new NotFoundException("This isn't one of the deck's brand's logos");
+    if (!asset) throw new NotFoundException("This isn't one of the presentation's brand's logos");
     // An SVG logo was cleaned when it was added to the brand, and is sent as a picture the same way.
     const svg = asset.mimeType === "image/svg+xml";
     const type = svg ? { mimeType: asset.mimeType } : deckFileType("picture", asset.mimeType);
@@ -352,17 +387,18 @@ export class DecksService {
   }
 
   /**
-   * A PDF made into slides (issue #646), one picture per page with the words
-   * it holds, added at the end of the deck by the Worker. One at a time per
-   * deck; the deck says how far it got (`importing`).
+   * A file made into slides (issue #646) at the end of the deck, by the
+   * Worker: a PDF's pages as pictures, a PowerPoint's slides (issue #647) and
+   * a deck's own file (issue #848) as they are. One at a time per deck; the
+   * deck says how far it got (`importing`).
    */
   async importFile(user: AuthenticatedUser, deckId: string, file: UploadedDiskFile) {
     const deck = await this.changeable(user, deckId);
-    // A PDF, or a PowerPoint (issue #647); other presentations are saved as one of them first.
+    // Another presentation is saved as one of them first.
     const kind = importKind(await uploadHead(file, 4096), file.originalname);
-    if (!kind) throw new BadRequestException("Slides are made from a PDF, a PowerPoint (.pptx, .ppt) or an HTML presentation (.html): save the presentation as one first");
+    if (!kind) throw new BadRequestException("Slides are made from a Oneverse presentation (.oneverse), a PDF, a PowerPoint (.pptx, .ppt) or an HTML presentation (.html): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
-    if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
+    if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This presentation is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
     if (kind === "html") {
       const html = (await readUpload(file)).toString("utf8");
@@ -465,7 +501,7 @@ export class DecksService {
       if (saved) await recordSlidesMade(tx, deckId, { revision: document.revision + 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) });
       return saved;
     });
-    if (!saved) throw new ConflictException("The deck changed while the file came in: try again");
+    if (!saved) throw new ConflictException("The presentation changed while the file came in: try again");
     const state: DeckImporting = { fileId: created.id, name, state: "done", done: 1, pages: 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
   }
@@ -513,11 +549,11 @@ export class DecksService {
   private async ownerFor(user: AuthenticatedUser, data: Pick<CreateDeckRequest, "teamId" | "organizationId">): Promise<Pick<Prisma.DeckUncheckedCreateInput, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId">> {
     if (data.teamId && data.organizationId) throw new BadRequestException(["Give teamId or organizationId, not both"]);
     if (data.teamId) {
-      if (!(await this.access.canEdit(user, { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: data.teamId }))) throw new ForbiddenException("Only the team's admins make decks for it");
+      if (!(await this.access.canEdit(user, { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: data.teamId }))) throw new ForbiddenException("Only the team's admins make presentations for it");
       return { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: data.teamId, ownerOrganizationId: null };
     }
     if (data.organizationId) {
-      if (!(await this.access.canEdit(user, { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId }))) throw new ForbiddenException("Only the organisation's admins make decks for it");
+      if (!(await this.access.canEdit(user, { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId }))) throw new ForbiddenException("Only the organisation's admins make presentations for it");
       return { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: data.organizationId };
     }
     return { ownerScope: "USER", ownerUserId: user.id, ownerTeamId: null, ownerOrganizationId: null };
@@ -551,13 +587,13 @@ export class DecksService {
 
   private async visible(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT });
-    if (!deck || !(await this.access.canSeeDeck(user, deck))) throw new NotFoundException("Deck not found");
+    if (!deck || !(await this.access.canSeeDeck(user, deck))) throw new NotFoundException("Presentation not found");
     return deck;
   }
 
   private async changeable(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.visible(user, deckId);
-    await this.access.assertCanEdit(user, deck, "deck");
+    await this.access.assertCanEdit(user, deck, "presentation");
     return deck;
   }
 

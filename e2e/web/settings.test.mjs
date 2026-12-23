@@ -85,7 +85,9 @@ try {
   await step("Songverse's and Oneverse Plan's own", async () => {
     await page.getByTestId("settings-tab-songverse").click();
     await page.waitForURL(`${WEB}/settings/songverse`);
-    await page.getByTestId("songverse-settings").getByTestId("archives-card").waitFor();
+    await page.getByTestId("songverse-settings").waitFor();
+    // Backups (issue #849) are Oneverse's: what one has in every app is in them.
+    if ((await page.getByTestId("settings-tab-backups").getAttribute("href")) !== `${ONEVERSE}/settings/backups`) throw new Error("Backups should open Oneverse");
     await page.getByTestId("settings-tab-plan").click();
     await page.waitForURL(`${WEB}/settings/plan`);
     await page.getByTestId("plan-settings").getByTestId("week-start").waitFor();

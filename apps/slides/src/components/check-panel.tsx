@@ -3,12 +3,12 @@ import type { DeckLook } from "@oneverse/screen/components/deck-slide";
 import { loadDeckFont } from "@oneverse/screen/lib/deck-fonts";
 import { Button } from "@oneverse/ui/components/button";
 import { cn } from "@oneverse/ui/lib/utils";
-import { ChartColumn, CircleCheck, Globe, ImagePlus, Images, Puzzle, Shapes, Sparkles, Type, Video, X, type LucideIcon } from "lucide-react";
+import { ChartColumn, CircleCheck, Globe, ImagePlus, Images, ListChecks, Puzzle, Shapes, Sparkles, Type, Video, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DeckCheck } from "#/lib/deck-check";
 
-const ICONS: Record<keyof DeckLeftOut, LucideIcon> = { charts: ChartColumn, media: Video, pictures: Images, elements: Puzzle, shapes: Shapes, text: Type, animations: Sparkles, transitions: Sparkles, fonts: Type, outside: Globe };
+const ICONS: Record<keyof DeckLeftOut, LucideIcon> = { charts: ChartColumn, media: Video, pictures: Images, elements: Puzzle, shapes: Shapes, text: Type, animations: Sparkles, transitions: Sparkles, fonts: Type, outside: Globe, quizzes: ListChecks, slides: Images };
 
 /** A font being tried in place of another (issue #685): shown on the slides, saved only once used. */
 export interface FontTrial {

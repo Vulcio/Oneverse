@@ -2,7 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { loadTeamPage } from "@oneverse/planning/loaders";
 import { TeamPage } from "@oneverse/planning/pages/team";
 import { BibleCard } from "#/components/bible-card";
-import { ArchivesCard } from "#/components/archives-card";
+import { ArchivesCard } from "@oneverse/app/components/archives-card";
 import { BrandsCard } from "#/components/brands-card";
 import { RepeatLimitCard } from "#/components/repeat-limit-card";
 import { SetRecordingsCard } from "#/components/set-recordings-card";
@@ -30,7 +30,7 @@ function TeamDetail() {
       adminCards={
         <>
           {/* Its backups (issue #351): what the team owns, as an archive. */}
-          {team.usesSongverse !== false ? <ArchivesCard owner={{ scope: "team", id: team.id }} /> : null}
+          {team.usesSongverse !== false ? <ArchivesCard api={apiClient} owner={{ scope: "team", id: team.id }} /> : null}
           {/* Its brands (issue #279), for a team that uses Songverse. */}
           {team.usesSongverse !== false ? <BrandsCard owner={{ teamId: team.id }} /> : null}
           {/* Its own Sonic server for its songs' stems (issue #300). */}

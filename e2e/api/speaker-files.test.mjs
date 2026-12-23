@@ -198,7 +198,7 @@ const oldPpt = gunzipSync(readFileSync(new URL("../fixtures/decks/notices.ppt.gz
 r = await send(bens, "Old.ppt", oldPpt, "application/vnd.ms-powerpoint");
 const oldFile = r.body.files.at(-1);
 for (let tries = 0; tries < 60 && !((look = await slidesOf(bens, oldFile.id)).body?.document?.slides?.length === 2); tries++) await new Promise((resolve) => setTimeout(resolve, 500));
-check("an old PowerPoint (.ppt) becomes a deck too, its speaker sees its slides", r.status === 201 && look.body?.document?.slides?.length === 2 && !!(await sent(admin, "Old.ppt")).deckId, JSON.stringify(look.body).slice(0, 300));
+check("an old PowerPoint (.ppt) becomes a presentation too, its speaker sees its slides", r.status === 201 && look.body?.document?.slides?.length === 2 && !!(await sent(admin, "Old.ppt")).deckId, JSON.stringify(look.body).slice(0, 300));
 await open(bens, "DELETE", `/files/${oldFile.id}`);
 
 // --- not made

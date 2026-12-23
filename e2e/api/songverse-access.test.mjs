@@ -6,6 +6,7 @@
 // offers Songverse to turn on. A team says which apps it uses: Songverse and
 // Plan. The migration turns it on for everyone with songs of their own or in
 // no team.
+import { strToU8, zipSync } from "fflate";
 import { readFileSync } from "node:fs";
 import { API, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
@@ -55,11 +56,24 @@ try {
   check("no Songverse: making a song is refused", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));
   r = await call(host, "POST", "/songbooks", { name: `Host book ${stamp}`, kind: "SIMPLE" });
   check("…and a songbook", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));
-  const archive = new FormData();
-  archive.append("scope", "user");
-  archive.append("file", new Blob(["an archive"], { type: "application/zip" }), "archive.zip");
-  const imported = await fetch(`${API}/archives/import`, { method: "POST", headers: { Authorization: `Bearer ${host.bearer}` }, body: archive });
-  check("…and importing an archive of songs (issue #808)", imported.status === 403 && (await imported.json()).code === "SONGVERSE_OFF", String(imported.status));
+  const manifest = { format: "oneverse-archive", version: 3, createdAt: new Date().toISOString(), scope: { kind: "USER", id: "someone", name: "Someone" } };
+  /** An archive imported as the host's own, once it's done (or failed). */
+  const importOf = async (parts) => {
+    const archive = new FormData();
+    archive.append("scope", "user");
+    archive.append("file", new Blob([zipSync(Object.fromEntries(Object.entries({ "manifest.json": manifest, ...parts }).map(([name, value]) => [name, strToU8(JSON.stringify(value))])))], { type: "application/zip" }), "archive.zip");
+    const sent = await (await fetch(`${API}/archives/import`, { method: "POST", headers: { Authorization: `Bearer ${host.bearer}` }, body: archive })).json();
+    for (let i = 0; i < 80; i++) {
+      const row = (await call(host, "GET", `/archives/${sent.id}`)).body;
+      if (["DONE", "FAILED"].includes(row.status)) return row;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return sent;
+  };
+  let imported = await importOf({ "songbooks.json": [{ id: "book", name: "Smuggled", kind: "SIMPLE", entries: [] }] });
+  check("…and importing an archive with songs or songbooks (issue #808)", imported.status === "FAILED" && imported.error.includes("Songverse") && !(await call(host, "GET", "/songbooks")).body.some?.((book) => book.name === "Smuggled"), JSON.stringify(imported));
+  imported = await importOf({ "decks.json": [{ id: "deck", name: `Host deck ${stamp}`, document: { $schema: "deck-document/v1", revision: 0, slides: [] } }] });
+  check("…one with only presentations comes in (issue #849)", imported.status === "DONE" && imported.summary.created.decks === 1, JSON.stringify(imported));
   const orgSong = (await song(planner, "Organisation hymn", { organizationId: org.id })).body;
   r = await call(host, "POST", `/song-versions/${orgSong.id}/arrangements`, { name: "Mine" });
   check("…and an arrangement", r.status === 403 && r.body.code === "SONGVERSE_OFF", JSON.stringify(r.body));
