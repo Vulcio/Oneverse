@@ -14,3 +14,25 @@ try{localStorage.setItem('k','kept');document.getElementById('kept').textContent
 fetch(${JSON.stringify(`${api}/health`)}).then(function(){document.getElementById('net').textContent='reached'},function(){document.getElementById('net').textContent='blocked'});
 </script></body></html>`;
 }
+
+// One whose view flies from page to page (issue #833): every page always there, on a big canvas a script
+// moves for 1.4 seconds whatever the person's settings, its light painted on a canvas behind the pages
+// (bright, then dark, then from one to the other), a card tilted with `rotate`, one with a shadow, a wash
+// of colour, a thin outline drawn as a shadow, a heading cut away. Its last page's words never show.
+export function flyingHtmlDeck() {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Flying guide</title>
+<style>body{margin:0;overflow:hidden;background:#fff;font-family:sans-serif}#light{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#world{position:absolute;left:0;top:0}
+.slide{position:absolute;width:100vw;height:100vh;top:0;visibility:hidden}.slide.active,.fly .slide{visibility:visible}.slide:nth-child(n+2){color:#fff}h1{position:absolute;left:80px;top:60px;margin:0;font-size:64px}
+.card{position:absolute;left:200px;top:300px;width:400px;height:200px;background:#c03030;font-size:40px;rotate:-5deg}.lifted{position:absolute;left:900px;top:300px;width:300px;height:200px;background:#306090;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.ring{position:absolute;left:200px;top:640px;width:300px;height:120px;box-shadow:inset 0 0 0 4px #00aa55}.wash{position:absolute;left:900px;top:640px;width:300px;height:200px;background:radial-gradient(#ff0000,#0000ff)}.gone{position:absolute;left:900px;top:60px;clip-path:inset(0 0 100% 0)}</style></head>
+<body><canvas id="light" width="64" height="36"></canvas><div id="world">
+<section class="slide active"><h1>Bright</h1><div class="card">Two lines,<br>tilted</div><div class="lifted"></div><div class="ring"></div><div class="wash"></div><p class="gone">Cut away</p></section>
+<section class="slide"><h1>Dark</h1></section>
+<section class="slide"><h1>Dusk</h1></section>
+<section class="slide"><h1 style="opacity:0">Never seen</h1></section></div>
+<script>var pages=document.querySelectorAll('.slide'),world=document.getElementById('world'),x=0,now=0,flight=0,ctx=document.getElementById('light').getContext('2d');
+pages.forEach(function(p,i){p.style.left=i*150+'vw'});
+function paint(){var n=Math.round(x),g=ctx.createLinearGradient(0,0,64,0);g.addColorStop(0,n===0?'#f0f2f4':'#101216');g.addColorStop(1,n===0?'#f0f2f4':n===2?'#604030':'#101216');ctx.fillStyle=g;ctx.fillRect(0,0,64,36);world.style.transform='translate('+(-x*150)+'vw,0)'}
+function show(i){cancelAnimationFrame(flight);pages.forEach(function(p,j){p.classList.toggle('active',j===i)});document.body.classList.add('fly');var from=x,t0=performance.now();now=i;(function tick(t){var k=Math.min(1,Math.max(0,(t-t0)/1400));x=from+(i-from)*k;paint();if(k<1)flight=requestAnimationFrame(tick);else document.body.classList.remove('fly')})(t0)}
+addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&now<3)show(now+1);if(e.key==='ArrowLeft'&&now>0)show(now-1)});paint();</script></body></html>`;
+}
