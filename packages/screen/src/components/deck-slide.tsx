@@ -664,7 +664,7 @@ function Paragraphs({ paragraphs, size, look }: { paragraphs: DeckParagraph[]; s
           <p key={index} style={deckParagraphStyle(paragraph, index === 0, !!marker, size)}>
             {marker ? (
               <span style={{ display: "inline-block", minWidth: "var(--deck-marker)", textIndent: 0, textAlign: "left" }}>
-                <span style={deckMarkerStyle(paragraph, size, look)}>{marker}</span>
+                <span style={deckMarkerStyle(paragraph, size, look)}>{deckMarkerPicture(paragraph, look) ? <img src={deckMarkerPicture(paragraph, look)} alt="" draggable={false} style={{ display: "inline-block", height: `${MARKER_PICTURE_SIZE}em`, width: "auto", maxWidth: "none", verticalAlign: "middle" }} /> : marker}</span>
               </span>
             ) : null}
             <Runs paragraph={paragraph} size={size} look={look} />
@@ -925,6 +925,12 @@ export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, mar
     whiteSpace: "inherit",
   };
 }
+
+/** How high a bullet that's a picture is drawn (issue #865), against its size: about a capital letter's height. */
+export const MARKER_PICTURE_SIZE = 0.75;
+
+/** The address of the picture a list's bullet is, when it's one the deck has. */
+export const deckMarkerPicture = (paragraph: DeckParagraph, look: DeckLook): string | undefined => (paragraph.list === "bullet" && paragraph.marker?.file ? look.files.find((file) => file.id === paragraph.marker!.file)?.url : undefined);
 
 /** A list's bullet or number: its first words' colour, size and weight, unless it has its own. */
 export function deckMarkerStyle(paragraph: DeckParagraph, size: number, look: DeckLook): CSSProperties {

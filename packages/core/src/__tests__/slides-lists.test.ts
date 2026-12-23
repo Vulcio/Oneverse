@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deckListItems, deckListMarkers, deckNumber, deckTabStop, deckTextDoc, deckTextParagraphs, type DeckParagraph } from "../index.js";
+import { deckFileIds, deckListItems, deckListMarkers, deckNumber, deckTabStop, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, renameDeckFiles, type DeckDocument, type DeckElement, type DeckParagraph } from "../index.js";
 
 const item = (text: string, more: Partial<DeckParagraph> = {}): DeckParagraph => ({ runs: [{ text }], ...more });
 const number = (text: string, more: Partial<DeckParagraph> = {}) => item(text, { list: "number", ...more });
@@ -39,5 +39,18 @@ describe("lists (issue #845)", () => {
     const paragraph = number("a", { marker: { color: "#ff0000", size: 0.8 }, numbering: "A)", start: 3, lineExact: 50, indent: 60, firstLine: -30, tabs: [{ at: 400, align: "center" }], tabEvery: 100 });
     paragraph.runs.push({ text: "th", script: "super" });
     expect(deckTextParagraphs(deckTextDoc([paragraph]))).toEqual([paragraph]);
+  });
+});
+
+describe("a picture as a bullet (#865)", () => {
+  const list = (marker: DeckParagraph["marker"]): DeckDocument => ({ ...emptyDeckDocument(), slides: [newDeckSlide({ elements: [{ id: "el_a", kind: "text", x: 0, y: 0, w: 100, h: 100, size: 48, color: "#000000", valign: "top", paragraphs: [{ runs: [{ text: "One" }], list: "bullet", ...(marker ? { marker } : {}) }] }] })] });
+  const markerOf = (document: DeckDocument) => (document.slides[0]!.elements[0] as Extract<DeckElement, { kind: "text" }>).paragraphs[0]!.marker;
+
+  it("is one of the deck's files, renamed with them, its sign again without it", () => {
+    const deck = list({ file: "star", size: 1.2 });
+    expect(deckFileIds(deck)).toEqual(["star"]);
+    expect(markerOf(renameDeckFiles(deck, () => "new"))).toEqual({ file: "new", size: 1.2 });
+    expect(markerOf(renameDeckFiles(deck, () => null))).toEqual({ size: 1.2 });
+    expect(markerOf(renameDeckFiles(list({ file: "star" }), () => null))).toBeUndefined();
   });
 });

@@ -157,8 +157,8 @@ export const DeckParagraphSchema = z.strictObject({
   /** A list's item, and how deep (0 the first level). */
   list: z.enum(["bullet", "number"]).optional(),
   level: z.number().int().min(0).max(8).optional(),
-  /** Its bullet (a • when left out) or number: the bullet's sign, its colour and its size against the words it's before (theirs when left out). */
-  marker: z.strictObject({ char: z.string().min(1).max(8).optional(), color: DeckColorSchema.optional(), size: z.number().min(0.25).max(4).optional() }).optional(),
+  /** Its bullet (a • when left out) or number: the bullet's sign, the deck's picture drawn instead of it (issue #865), its colour and its size against the words it's before (theirs when left out). */
+  marker: z.strictObject({ char: z.string().min(1).max(8).optional(), file: fileId.optional(), color: DeckColorSchema.optional(), size: z.number().min(0.25).max(4).optional() }).optional(),
   /** How a numbered list's numbers are written ("1." when left out), and the first one; the items of a list say the same (`deckListMarkers`). */
   numbering: z.enum(DECK_NUMBERINGS).optional(),
   start: z.number().int().min(1).max(32767).optional(),
@@ -732,6 +732,7 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
     for (const element of slide.elements) {
       if (element.kind === "picture" || element.kind === "video" || element.kind === "sound" || element.kind === "html") ids.add(element.file);
       if ((element.kind === "picture" || element.kind === "video") && element.filter?.file) ids.add(element.filter.file);
+      if (element.kind === "text") for (const { marker } of element.paragraphs) if (marker?.file) ids.add(marker.file);
     }
   }
   return [...ids];
@@ -765,9 +766,18 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     const file = rename(background.file);
     return file ? refiltered({ ...background, file }) : { color: background.color, fit: background.fit };
   };
+  // A bullet whose picture has no new id is its sign again.
+  const rebulleted = (paragraph: DeckParagraph): DeckParagraph => {
+    if (!paragraph.marker?.file) return paragraph;
+    const { marker, ...rest } = paragraph;
+    const { file, ...plain } = marker;
+    const name = rename(file!);
+    return name ? { ...rest, marker: { ...plain, file: name } } : Object.keys(plain).length ? { ...rest, marker: plain } : rest;
+  };
   const renamed = <T extends Pick<DeckSlide, "background" | "elements">>(slide: T): T => {
     const background = behind(slide.background);
     const elements = slide.elements.flatMap((element): DeckElement[] => {
+      if (element.kind === "text") return [{ ...element, paragraphs: element.paragraphs.map(rebulleted) }];
       if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound" && element.kind !== "html") return [element];
       const name = rename(element.file);
       if (!name) return [];

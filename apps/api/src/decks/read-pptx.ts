@@ -4,7 +4,7 @@ import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "nod
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
-import { LINE_BREAK, markedLook, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
+import { LINE_BREAK, markedLook, markedPictures, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
 import { SHADOW_MARK } from "./pptx-shadows.js";
 import { isSignFont, signsOf } from "./symbol-fonts.js";
 
@@ -57,6 +57,17 @@ export function pptxPictures(slide: PptxSlide): string[] {
   fill(slide.fill);
   walk([...slide.layoutElements, ...slide.elements]);
   return [...found];
+}
+
+/** The pictures a slide's lists have as bullets (issue #865), by their names in the package: stored once each, before the slide is made. */
+export function pptxBullets(slide: PptxSlide): string[] {
+  const walk = (elements: PptxElement[]): string[] =>
+    elements.flatMap((element) => {
+      if (element.type === "group" || element.type === "diagram") return walk(element.elements);
+      if (element.type === "table") return element.data.flat().flatMap((cell) => markedPictures(cell.text));
+      return element.type === "text" || element.type === "shape" ? markedPictures(element.content) : [];
+    });
+  return [...new Set(walk([...slide.layoutElements, ...slide.elements]))];
 }
 
 /** The videos and sounds a slide holds (issue #722), by their names in the package: stored once each, before the slide is made. Linked ones and those a browser can't play aren't. */
@@ -114,7 +125,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
 
   /** Words as a text box; `defaults` the look its runs take where they don't say (a table cell's). */
   const text = (html: string, at: ReturnType<typeof box>, extra: Partial<Extract<DeckElement, { kind: "text" }>> = {}, defaults: { color?: DeckColor; bold?: boolean } = {}) => {
-    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text", 1, at)).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
+    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text", 1, at)).map((paragraph) => withBullet(paragraph, fileOf)).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
     if (!paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim()))) return;
     elements.push(textBox(paragraphs, at, extra));
   };
@@ -293,6 +304,15 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
   });
   places.push(...spots.map((spot) => ({ ...spot, slideId: made.id })));
   return made;
+}
+
+/** A paragraph whose bullet is a picture of the package's, with the deck's file for it: without one, a plain bullet. */
+function withBullet(paragraph: DeckParagraph, fileOf: (ref: string) => string | undefined): DeckParagraph {
+  if (!paragraph.marker?.file) return paragraph;
+  const { marker: said, ...rest } = paragraph;
+  const { file, ...marker } = said!;
+  const kept = fileOf(file!);
+  return kept ? { ...rest, marker: { ...marker, file: kept } } : Object.keys(marker).length ? { ...rest, marker } : rest;
 }
 
 function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: number; w: number; h: number; rotate?: number }, extra: Partial<Extract<DeckElement, { kind: "text" }>>): DeckElement {

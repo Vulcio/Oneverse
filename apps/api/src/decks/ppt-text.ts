@@ -25,6 +25,8 @@ export interface PptParagraphLook {
   tabEvery?: number;
   /** Numbered rather than bulleted: PowerPoint's numbering, and the number it starts from. */
   numbered?: { scheme: number; start: number };
+  /** The picture drawn as its bullet, by its number among the document's own for that; null when it says there's none. */
+  bulletPicture?: number | null;
 }
 
 /** A place a tab stops, and what's there: 0 its words' start, 1 their middle, 2 their end, 3 their decimal point. */
@@ -192,17 +194,28 @@ export function styleOf(styles: PptStyles, type: number): Look[] {
   return styles.get(type) ?? styles.get(type === TEXT.centredTitle ? TEXT.title : type >= TEXT.centredBody ? TEXT.body : TEXT.other) ?? styles.get(TEXT.other) ?? blank();
 }
 
-/** The number and start of each numbered list, from the newer looks of a text (`StyleTextProp9Atom`): by the number its paragraph's first run gives. */
-export function numbering(data: Buffer): ({ scheme: number; start: number } | undefined)[] {
+type NewerLook = Pick<PptParagraphLook, "numbered" | "bulletPicture">;
+
+/** What PowerPoint 2000 added to a paragraph's look (and, passed over, to its words'): its numbering, and the picture its bullet is. */
+function newerLook(from: Reader): NewerLook {
+  const paragraph = from.u32();
+  const picture = paragraph & 0x800000 ? from.u16() : undefined;
+  const on = paragraph & 0x2000000 ? from.u16() === 1 : false;
+  const scheme = paragraph & 0x1000000 ? { scheme: from.u16(), start: from.u16() } : null;
+  const run = from.u32();
+  if (run & 0x100000) from.u32();
+  return {
+    ...(on ? { numbered: { scheme: scheme?.scheme ?? 3, start: scheme?.start || 1 } } : {}),
+    ...(picture === undefined ? {} : { bulletPicture: picture === 0xffff ? null : picture }),
+  };
+}
+
+/** The numbering and picture bullets of a text, from its newer looks (`StyleTextProp9Atom`): by the number its paragraph's first run gives. */
+export function newerLooks(data: Buffer): NewerLook[] {
   const from = new Reader(data);
-  const found: ({ scheme: number; start: number } | undefined)[] = [];
+  const found: NewerLook[] = [];
   while (!from.done && found.length < 1000) {
-    const paragraph = from.u32();
-    if (paragraph & 0x800000) from.u16();
-    const on = paragraph & 0x2000000 ? from.u16() === 1 : false;
-    const scheme = paragraph & 0x1000000 ? { scheme: from.u16(), start: from.u16() } : null;
-    const run = from.u32();
-    if (run & 0x100000) from.u32();
+    found.push(newerLook(from));
     const special = from.u32();
     if (special & 1) from.u16();
     if (special & 2) from.u16();
@@ -210,9 +223,24 @@ export function numbering(data: Buffer): ({ scheme: number; start: number } | un
     if (special & 0x20) from.u32();
     if (special & 0x40) from.u16();
     if (special & 0x200) from.skip(4 + from.u32() * 4);
-    found.push(on ? { scheme: scheme?.scheme ?? 3, start: scheme?.start || 1 } : undefined);
   }
   return found;
+}
+
+/** A master's styles with the numbering and picture bullets it gives their levels (`TextMasterStyle9Atom`s among `newer`). */
+export function withNewerStyles(styles: PptStyles, newer: PptRecord[]): PptStyles {
+  const next: PptStyles = new Map(styles);
+  for (const { instance, data } of newer.filter((one) => one.type === RT.masterStyle9)) {
+    const from = new Reader(data);
+    const levels = styleOf(next, instance).map((level) => ({ ...level }));
+    const count = Math.min(LEVELS, from.u16());
+    for (let index = 0; index < count; index++) {
+      if (instance >= TEXT.centredBody) from.u16();
+      levels[index] = { ...levels[index]!, paragraph: { ...levels[index]!.paragraph, ...newerLook(from) } };
+    }
+    next.set(instance, levels);
+  }
+  return next;
 }
 
 /** A text's records, cut from a run of them: from its header to the next text's. */
@@ -230,7 +258,7 @@ export function textsOf(records: PptRecord[]): PptRecord[][] {
  * out (its own, over its ruler's, over its level's in the master's styles).
  * `field` gives what its fields show.
  */
-export function readText(file: PptFile, records: PptRecord[], styles: PptStyles, field: (kind: PptField) => string, numbered: ({ scheme: number; start: number } | undefined)[] = []): { type: number; paragraphs: PptParagraph[] } {
+export function readText(file: PptFile, records: PptRecord[], styles: PptStyles, field: (kind: PptField) => string, newer: NewerLook[] = []): { type: number; paragraphs: PptParagraph[] } {
   const header = records.find((one) => one.type === RT.textHeader);
   const type = header && header.data.length >= 4 ? header.data.readUInt32LE(0) : TEXT.other;
   const levels = withRuler(
@@ -267,8 +295,8 @@ export function readText(file: PptFile, records: PptRecord[], styles: PptStyles,
     }
     const end = lookAt(looks.runs, start + words.length);
     const look = { ...base.paragraph, ...own?.look };
-    const extra = numbered[lookAt(looks.runs, start)?.look.extra ?? 0];
-    paragraphs.push({ level, look: extra ? { ...look, numbered: extra } : look, runs, end: { ...base.run, ...(end ?? lookAt(looks.runs, start))?.look } });
+    const extra = newer[lookAt(looks.runs, start)?.look.extra ?? 0];
+    paragraphs.push({ level, look: { ...look, ...extra }, runs, end: { ...base.run, ...(end ?? lookAt(looks.runs, start))?.look } });
     start += words.length + 1;
   }
   return { type, paragraphs };

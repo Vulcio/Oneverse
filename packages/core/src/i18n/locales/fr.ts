@@ -4931,7 +4931,7 @@ const fr: typeof en = {
     bullets: "Puces",
     numbers: "Numéros",
     shadow: { title: "Ombre", none: "Aucune", soft: "Douce", lifted: "Décollée", strong: "Marquée", own: "La sienne", color: "Couleur de l'ombre", alpha: "Intensité (%)", blur: "Flou", x: "Vers la droite", y: "Vers le bas" },
-    list: { bullet: "Puce", numbering: "Numérotation", start: "Commence à", bulletColor: "Couleur de la puce", numberColor: "Couleur du numéro" },
+    list: { bullet: "Puce", picture: "Image", numbering: "Numérotation", start: "Commence à", bulletColor: "Couleur de la puce", numberColor: "Couleur du numéro" },
     alignJustify: "Justifié",
     valign: "Position verticale",
     valignTop: "En haut",

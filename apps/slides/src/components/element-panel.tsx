@@ -277,6 +277,8 @@ function Placement({ element, onChange }: { element: DeckElement; onChange: Chan
 }
 
 /** The bullets offered; a PowerPoint's own is offered too where a list has it. */
+/** The bullet's choice when it's a picture (one an import brought): not a sign. */
+const PICTURE_BULLET = "picture";
 const BULLETS = ["•", "◦", "▪", "–", "→", "➢", "✓", "★", "♪", "✞"];
 
 /** A text box's words: typed into, the words chosen; otherwise the whole box. */
@@ -370,7 +372,8 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
           {item.list === "bullet" ? (
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("slidesApp.list.bullet")}
-              <NativeSelect compact value={item.marker?.char ?? "•"} onChange={(event) => onList((one) => listLook(withMarker(one, { char: event.target.value === "•" ? undefined : event.target.value })), "list")} data-testid="list-bullet">
+              <NativeSelect compact value={item.marker?.file ? PICTURE_BULLET : (item.marker?.char ?? "•")} onChange={(event) => event.target.value !== PICTURE_BULLET && onList((one) => listLook(withMarker(one, { file: undefined, char: event.target.value === "•" ? undefined : event.target.value })), "list")} data-testid="list-bullet">
+                {item.marker?.file ? <option value={PICTURE_BULLET}>{t("slidesApp.list.picture")}</option> : null}
                 {[...new Set([...BULLETS, item.marker?.char ?? "•"])].map((sign) => (
                   <option key={sign} value={sign}>
                     {sign}

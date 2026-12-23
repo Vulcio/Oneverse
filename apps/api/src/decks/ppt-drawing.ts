@@ -221,6 +221,17 @@ export function pptPictures(file: PptFile): (number: number) => PptPicture | nul
   };
 }
 
+/** The pictures a document's lists have as bullets (`BlipCollection9`), by the number a paragraph's look names them by, among its newer parts. */
+export function pptBulletPictures(file: PptFile, newer: PptRecord[]): Map<number, PptPicture> {
+  const found = new Map<number, PptPicture>();
+  for (const { instance, data } of newer.filter((one) => one.type === RT.bulletPictures).flatMap((one) => file.children(one))) {
+    // Its kind twice (Windows', Mac's) before the picture itself.
+    const picture = data.length > 10 ? readPicture(data.subarray(2)) : null;
+    if (picture) found.set(instance, picture);
+  }
+  return found;
+}
+
 function readPicture(bytes: Buffer): PptPicture | null {
   const instance = bytes.readUInt16LE(0) >> 4;
   const type = bytes.readUInt16LE(2);
