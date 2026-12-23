@@ -45,6 +45,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { bibleTurnedOn } from "#/lib/bible";
+import { useReorderSpeech } from "#/lib/reorder-speech";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountMenuContent } from "#/components/account-menu";
@@ -1185,6 +1186,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
   const [set, setSet] = useState<SetlistDetail | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const accessibility = useReorderSpeech(set);
   // The operator's view (issue #277): a song opens its slides there, and the one on the screens is the one playing.
   const operating = pathname === `/sets/${setId}/operate`;
   const looked = useRouterState({ select: (s) => (operating ? ((s.location.search as { item?: string }).item ?? null) : null) });
@@ -1311,7 +1313,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : set ? (
         // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
-        <DndContext id="sidebar-set-songs" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void onDragEnd(event)}>
+        <DndContext id="sidebar-set-songs" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void onDragEnd(event)} accessibility={accessibility}>
           <SortableContext items={setRows(set).map((row) => row.id)} strategy={verticalListSortingStrategy}>
             <PanelList empty={t("sets.emptySet")}>
               {setRows(set).map((row) => row.kind === "segment" ? <SetSegmentEntry key={row.id} segment={row.segment} /> : (
@@ -1378,7 +1380,7 @@ function SetSongEntry({
   // Moved here in Live (issue #199); elsewhere the set's page has its own list to reorder.
   const editable = canEditSetItem(set, item);
   const movable = editable && mode === "live";
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable, attributes: { roleDescription: t("sets.reorder.role") } });
   const song = item.song;
   const title = setItemTitle(item, t);
   const baseKey = song?.key && item.arrangement ? (transposeKey(song.key, item.arrangement.transposeSteps) ?? song.key) : (song?.key ?? null);

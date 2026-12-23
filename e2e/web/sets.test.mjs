@@ -73,14 +73,21 @@ await step("set a custom key (shows the resulting key)", async () => {
   if (selected !== "A (+2)") throw new Error(`key after reload: ${selected}`);
 });
 
-await step("reorder with the keyboard", async () => {
+// What a screen reader is told while something is reordered.
+const said = () => page.locator('[id^="DndLiveRegion"]').allInnerTexts().then((all) => all.join(" ").trim());
+
+await step("reorder with the keyboard, its title and place said", async () => {
   const handle = page.getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` });
   await handle.focus();
   // dnd-kit measures between key presses, so give it a moment each time.
-  for (const key of ["Space", "ArrowUp", "ArrowUp", "Space"]) {
+  const count = await rows().count();
+  for (const [key, words] of [["Space", `Holy Holy ${tag} picked up, 3 of ${count}`], ["ArrowUp", `Holy Holy ${tag}, now 2 of ${count}`], ["ArrowUp", `Holy Holy ${tag}, now 1 of ${count}`], ["Space", `Holy Holy ${tag} put down, 1 of ${count}`]]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(250);
+    if (!(await said()).includes(words)) throw new Error(`${key}: "${await said()}", not "${words}"`);
   }
+  const how = await handle.evaluate((element) => document.getElementById(element.getAttribute("aria-describedby"))?.textContent);
+  if (!how?.startsWith("Press Space to pick it up")) throw new Error(`how to move it: ${how}`);
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(500);
   await page.reload();
@@ -103,6 +110,28 @@ await step("reorder by dragging with the mouse", async () => {
   await page.waitForLoadState("networkidle");
   const titles = await rowTitles();
   if (!titles[2]?.startsWith(`Amazing Grace ${tag}`)) throw new Error(`order after reload: ${titles.join(" | ")}`);
+});
+
+await step("in Live, the sidebar's list says the title and place too, and Escape leaves it where it was", async () => {
+  const href = await page.locator('[data-testid="set-song-list"] a[href*="/songs/"]').first().getAttribute("href");
+  const previous = page;
+  // Its own browser: Live is kept on the device, and the next steps edit.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  page = await context.newPage();
+  try {
+    await signIn(page, leader);
+    await page.goto(new URL(href.replace("/songs/", "/live/"), WEB).href);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` }).first().focus();
+    for (const [key, words] of [["Space", `Holy Holy ${tag} picked up, 1 of`], ["ArrowDown", `Holy Holy ${tag}, now 2 of`], ["ArrowUp", `Holy Holy ${tag}, now 1 of`], ["ArrowDown", `Holy Holy ${tag}, now 2 of`], ["Escape", `Holy Holy ${tag} left where it was, 1 of`]]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(250);
+      if (!(await said()).includes(words)) throw new Error(`${key}: "${await said()}", not "${words}"`);
+    }
+  } finally {
+    await context.close();
+    page = previous;
+  }
 });
 
 await step("switch a song to another version", async () => {

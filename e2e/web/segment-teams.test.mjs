@@ -83,6 +83,19 @@ try {
     await until("[Welcome] Hello [News] Lunch Camp Choir [Closing] Bye");
   });
 
+  await step("with the keyboard, a screen reader hears where it can't go", async () => {
+    const said = () => page.locator('[id^="DndLiveRegion"]').allInnerTexts().then((all) => all.join(" ").trim());
+    await page.goto(`${WEB}/sets/${set.id}`);
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Drag to reorder Lunch" }).focus();
+    for (const [key, words] of [["Space", "Lunch picked up, 4 of 8"], ["ArrowUp", "It can't go there"], ["Space", "Lunch left where it was, 4 of 8"]]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(250);
+      check(`${key}: ${words}`, (await said()).includes(words), await said());
+    }
+    await until("[Welcome] Hello [News] Lunch Camp Choir [Closing] Bye");
+  });
+
   await step("in the running order, nothing leaves it", async () => {
     await page.goto(`${ONEVERSE}/sets/${set.id}`);
     await page.getByTestId("set-segments-theirs").waitFor();
