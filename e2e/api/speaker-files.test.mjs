@@ -4,11 +4,14 @@
 // newer one is sent, the place is gone or the date is cancelled or over, and follows a date
 // that moves. The files are seen by whoever sees the date, count toward the
 // team's storage, and leave storage once deleted. The team's admins are told
-// when they're sent (issue #828), and make a deck of the team's from a PDF or
-// a PowerPoint (issue #829).
+// when they're sent (issue #828). A PDF, a PowerPoint or an HTML presentation
+// becomes a deck of the team's as it arrives (issue #835), else when an admin
+// asks (issue #829): its speaker looks at its slides as they came in, says
+// they're right or sends a corrected file.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { PDFDocument } from "@pdfme/pdf-lib";
+import { htmlDeck } from "../lib/html-deck.mjs";
 import { API, LOG, ONEVERSE, STORAGE_DIR, api, call, check, finish, logOffset, sql, stamp, user, waitForLog } from "../lib/harness.mjs";
 
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -29,10 +32,10 @@ const open = async (token, method = "GET", path = "") => {
   const res = await fetch(`${API}/public/speaker/${token}${path}`, { method });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
-const send = async (token, name, content, type = "application/octet-stream") => {
+const send = async (token, name, content, type = "application/octet-stream", replaces) => {
   const form = new FormData();
   form.set("file", new Blob([content], { type }), name);
-  const res = await fetch(`${API}/public/speaker/${token}/files`, { method: "POST", body: form });
+  const res = await fetch(`${API}/public/speaker/${token}/files${replaces ? `?replaces=${replaces}` : ""}`, { method: "POST", body: form });
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 const tokenOf = (url) => url.split("/speaker/")[1];
@@ -64,7 +67,7 @@ const pdf = `%PDF-1.4 talk ${stamp}`;
 r = await send(first, "Talk.pdf", pdf);
 check("she sends a PDF", r.status === 201 && r.body.files.length === 1 && r.body.files[0].filename === "Talk.pdf", JSON.stringify(r.body));
 const talk = r.body.files[0];
-check("a page or a sound isn't taken", (await send(first, "page.html", "<script>1</script>")).body?.code === "FILE_TYPE" && (await send(first, "song.mp3", "ID3")).body?.code === "FILE_TYPE");
+check("a program or a sound isn't taken", (await send(first, "page.js", "alert(1)")).body?.code === "FILE_TYPE" && (await send(first, "song.mp3", "ID3")).body?.code === "FILE_TYPE");
 r = await send(first, "notes.txt", `<script>alert(1)</script> ${stamp}`, "text/html");
 check("a file's type is its name's, not what the browser says", r.status === 201 && sql(`select "mimeType" from "TeamEventFile" where filename='notes.txt' and "eventId"='${event.id}'`) === "text/plain", JSON.stringify(r.body));
 
@@ -121,36 +124,105 @@ sql(`update "TeamEventAssignment" set date = '${moved}' where id = '${ana.id}'`)
 await call(admin, "DELETE", `${at(moved)}/lineup/${ana.id}`);
 check("taken off the line-up: her link ends, what she sent stays", (await open(second)).status === 404 && (await api(member, "GET", `/event-files?eventId=${event.id}&date=${moved}`)).files.length === 1);
 
-// --- a deck from a file
+// --- a deck from a file, made as it arrives (issue #835)
 const paper = await PDFDocument.create();
 for (const width of [800, 800]) paper.addPage([width, 450]);
-await send(bens, "Grace and peace.pdf", await paper.save());
-await send(bens, "Broken.pptx", "not a PowerPoint");
+const pdfBytes = await paper.save();
 const sent = async (who, name) => (await api(who, "GET", `/event-files?eventId=${event.id}&date=${moved}`)).files.find((one) => one.filename === name);
-const talkFile = await sent(admin, "Grace and peace.pdf");
-check("a PDF and a PowerPoint can become a deck, a text can't: for admins only", talkFile.canMakeDeck && (await sent(admin, "Broken.pptx")).canMakeDeck && !(await sent(admin, "notes.txt")).canMakeDeck && !(await sent(member, "Grace and peace.pdf")).canMakeDeck, JSON.stringify(talkFile));
-check("a member doesn't make one, nor someone outside", (await call(member, "POST", `/event-files/${talkFile.id}/deck`)).status === 403 && (await call(outsider, "POST", `/event-files/${talkFile.id}/deck`)).status === 404);
-const both = await Promise.all([call(admin, "POST", `/event-files/${talkFile.id}/deck`), call(admin, "POST", `/event-files/${talkFile.id}/deck`)]);
-const deckId = both[0].body.deckId;
-check("pressed twice: one deck", both.every((one) => one.status === 201 && one.body.deckId === deckId) && sql(`select count(*) from "Deck" where "ownerTeamId" = '${team.id}'`) === "1", JSON.stringify(both.map((one) => one.body)));
-let deck = null;
-for (let tries = 0; tries < 60 && deck?.importing?.state !== "done"; tries++) {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  deck = await api(admin, "GET", `/decks/${deckId}`);
-}
-check("the team's, named after the file, its pages as slides", deck.name === "Grace and peace" && deck.document.slides.length === 2 && deck.importing?.state === "done", JSON.stringify(deck));
-check("the file opens it, for members too", (await sent(member, "Grace and peace.pdf")).deckId === deckId && !(await sent(admin, "Grace and peace.pdf")).canMakeDeck);
-const broken = await sent(admin, "Broken.pptx");
+const theirs = async (token, name) => (await open(token)).body.files.find((one) => one.filename === name);
+const until = async (token, name, slides) => {
+  let file;
+  for (let tries = 0; tries < 60 && file?.slides !== slides; tries++) {
+    if (tries) await new Promise((resolve) => setTimeout(resolve, 500));
+    file = await theirs(token, name);
+  }
+  return file;
+};
+const decks = () => Number(sql(`select count(*) from "Deck" where "ownerTeamId" = '${team.id}'`));
+const before = decks();
+r = await send(bens, "Grace and peace.pdf", pdfBytes);
+check("a PDF is being made into slides as soon as it's sent, a text isn't", ["making", "ready"].includes(r.body.files[0].slides) && r.body.files[0].checkedAt === null && !(await theirs(bens, "notes.txt"))?.slides, JSON.stringify(r.body));
+const grace = await until(bens, "Grace and peace.pdf", "ready");
+const slidesOf = (token, id) => open(token, "GET", `/files/${id}/slides`);
+let look = await slidesOf(bens, grace.id);
+check("ready: its speaker sees its pages, their pictures open", look.status === 200 && look.body.document.slides.length === 2 && look.body.files.length === 2 && (await fetch(look.body.files[0].url)).status === 200 && look.body.fonts.length === 0, JSON.stringify(look.body).slice(0, 400));
+check("nothing else of the deck: not the file it came from, nor who made it", !look.body.files.some((one) => one.kind === "source") && !JSON.stringify(look.body).includes("deckId") && !JSON.stringify(look.body).includes("Speaker admin"));
+const graceFile = await sent(member, "Grace and peace.pdf");
+const deckId = graceFile.deckId;
+const deck = await api(admin, "GET", `/decks/${deckId}`);
+check("the team's deck, named after the file, for members to open too", deck.name === "Grace and peace" && deck.document.slides.length === 2 && graceFile.checkedAt === null && !graceFile.canMakeDeck, JSON.stringify(graceFile));
+r = await call(admin, "POST", `/event-files/${graceFile.id}/deck`);
+check("asked for again: the same deck", r.body.deckId === deckId && decks() === before + 1, JSON.stringify(r.body));
+
+r = await open(bens, "POST", `/files/${grace.id}/checked`);
+check("it looks right, its speaker says: the team sees it", r.status === 200 && !!r.body.files.find((one) => one.id === grace.id).checkedAt && !!(await sent(member, "Grace and peace.pdf")).checkedAt, JSON.stringify(r.body));
+const edited = structuredClone(deck.document);
+edited.slides[0].notes = "Only for the team";
+await api(admin, "PATCH", `/decks/${deckId}`, { document: edited });
+look = await slidesOf(bens, grace.id);
+check("what the team changes since isn't shown to the speaker", look.status === 200 && look.body.document.slides.length === 2 && !JSON.stringify(look.body).includes("Only for the team"), JSON.stringify(look.body).slice(0, 300));
+await open(bens, "DELETE", `/files/${grace.id}`);
+check("taken back: a deck the team worked on stays", (await call(member, "GET", `/decks/${deckId}`)).status === 200);
+
+// Another place's link opens none of it.
+const cleo = await api(admin, "POST", `${at(moved)}/lineup`, { guestName: "Cleo", guestEmail: `cleo-${stamp}@example.org`, part: "name:speaker" });
+const cleos = tokenOf((await api(admin, "POST", `${at(moved)}/lineup/${cleo.id}/speaker-link`)).url);
+await send(bens, "Hope.pdf", pdfBytes);
+const hope = await until(bens, "Hope.pdf", "ready");
+const hopeDeck = (await sent(admin, "Hope.pdf")).deckId;
+check("another speaker's link shows none of its slides, nor checks or replaces it", (await slidesOf(cleos, hope.id)).status === 404 && (await open(cleos, "POST", `/files/${hope.id}/checked`)).status === 404 && (await send(cleos, "mine.txt", "x", "text/plain", hope.id)).status === 404 && (await theirs(bens, "Hope.pdf")).checkedAt === null && !(await theirs(cleos, "mine.txt")));
+
+// --- corrected
+r = await send(bens, "Hope 2.pdf", pdfBytes, "application/pdf", hope.id);
+check("a corrected file takes its place, and its deck's", r.status === 201 && r.body.files.length === 1 && r.body.files[0].filename === "Hope 2.pdf" && (await call(admin, "GET", `/decks/${hopeDeck}`)).status === 404, JSON.stringify(r.body));
+await until(bens, "Hope 2.pdf", "ready");
+const hope2 = await sent(admin, "Hope 2.pdf");
+const [{ setlistId: shown }] = await api(admin, "GET", `/teams/${team.id}/event-dates?from=${moved}&to=${moved}`);
+await api(admin, "POST", `/setlists/${shown}/items`, { deckId: hope2.deckId });
+await open(bens, "DELETE", `/files/${hope2.id}`);
+check("taken back: a deck a set shows stays", (await call(admin, "GET", `/decks/${hope2.deckId}`)).status === 200);
+
+// --- an HTML presentation
+r = await send(bens, "Guide.html", htmlDeck(API), "text/html");
+const guide = r.body.files.at(-1);
+look = await slidesOf(bens, guide.id);
+check("an HTML presentation: ready at once, whole, what it takes from the internet counted", r.status === 201 && guide.slides === "ready" && look.body.document.slides.length === 1 && look.body.document.slides[0].elements[0].kind === "html" && look.body.leftOut.outside === 1 && look.body.files.length === 1, `${JSON.stringify(guide)} ${JSON.stringify(look.body).slice(0, 300)}`);
+const guideFile = await fetch((await sent(admin, "Guide.html")).url);
+check("the file itself is never served as a page", guideFile.status === 200 && !guideFile.headers.get("content-type").includes("html") && guideFile.headers.get("content-security-policy") === "sandbox", guideFile.headers.get("content-type"));
+check("20 MB at most", (await send(bens, "Big.html", new Uint8Array(20 * 1024 * 1024 + 1))).status === 413);
+await open(bens, "DELETE", `/files/${guide.id}`);
+
+// --- not made
+const count = decks();
+r = await send(bens, "Broken.pptx", "not a PowerPoint");
+const broken = r.body.files.at(-1);
+check("one that doesn't open: its speaker is told, the team has the file, no deck", r.status === 201 && broken.slides === "failed" && !(await sent(admin, "Broken.pptx")).deckId && decks() === count && (await slidesOf(bens, broken.id)).status === 404 && (await open(bens, "POST", `/files/${broken.id}/checked`)).status === 409, JSON.stringify(broken));
 r = await call(admin, "POST", `/event-files/${broken.id}/deck`);
-check("a file that isn't what its name says: refused, and no deck left behind", r.status === 400 && sql(`select count(*) from "Deck" where "ownerTeamId" = '${team.id}'`) === "1", JSON.stringify(r.body));
-await call(admin, "DELETE", `/event-files/${talkFile.id}`);
-const source = sql(`select "storageKey" from "DeckFile" where "deckId" = '${deckId}' and kind = 'source'`);
-check("the file removed: the deck keeps its own", (await call(member, "GET", `/decks/${deckId}`)).status === 200 && readdirSync(STORAGE_DIR, { recursive: true }).some((file) => String(file).endsWith(source)));
-await send(bens, "Grace and peace.pdf", await paper.save());
-const again = await sent(admin, "Grace and peace.pdf");
-await call(admin, "DELETE", `/decks/${(await api(admin, "POST", `/event-files/${again.id}/deck`)).deckId}`);
-check("its deck deleted: another can be made", (await sent(admin, "Grace and peace.pdf")).canMakeDeck && !(await sent(admin, "Grace and peace.pdf")).deckId);
-for (const one of [again, broken]) await call(admin, "DELETE", `/event-files/${one.id}`);
+check("nor for an admin", r.status === 400 && decks() === count, JSON.stringify(r.body));
+await open(bens, "DELETE", `/files/${broken.id}`);
+await send(bens, "Torn.pdf", `%PDF-1.4 torn ${stamp}`);
+const torn = await until(bens, "Torn.pdf", "failed");
+check("one that opens but can't be read: told too", torn.slides === "failed", JSON.stringify(torn));
+await open(bens, "DELETE", `/files/${torn.id}`);
+check("taken back: its empty deck goes", decks() === count, `${decks()} ${count}`);
+
+// --- made by an admin: the link from before, or the deck deleted
+sql(`update "TeamEventUploadLink" set "sentById" = null where "assignmentId" = '${ben.id}'`);
+r = await send(bens, "Joy.pdf", pdfBytes);
+check("nobody to make it as: a file like the others", r.status === 201 && !r.body.files.at(-1).slides && !(await sent(admin, "Joy.pdf")).deckId, JSON.stringify(r.body));
+const joy = await sent(admin, "Joy.pdf");
+check("an admin can make a deck of it, a member can't", joy.canMakeDeck && !(await sent(member, "Joy.pdf")).canMakeDeck);
+check("nor someone outside", (await call(member, "POST", `/event-files/${joy.id}/deck`)).status === 403 && (await call(outsider, "POST", `/event-files/${joy.id}/deck`)).status === 404);
+const both = await Promise.all([call(admin, "POST", `/event-files/${joy.id}/deck`), call(admin, "POST", `/event-files/${joy.id}/deck`)]);
+check("pressed twice: one deck", both.every((one) => one.status === 201 && one.body.deckId === both[0].body.deckId) && decks() === count + 1, JSON.stringify(both.map((one) => one.body)));
+check("its speaker sees that one too", (await until(bens, "Joy.pdf", "ready")).slides === "ready");
+await call(admin, "DELETE", `/decks/${both[0].body.deckId}`);
+check("its deck deleted: another can be made, and there's nothing to look at", (await sent(admin, "Joy.pdf")).canMakeDeck && !(await theirs(bens, "Joy.pdf")).slides);
+const again = (await api(admin, "POST", `/event-files/${joy.id}/deck`)).deckId;
+await until(bens, "Joy.pdf", "ready");
+await call(admin, "DELETE", `/event-files/${joy.id}`);
+const source = sql(`select "storageKey" from "DeckFile" where "deckId" = '${again}' and kind = 'source'`);
+check("an admin removes the file: the deck keeps its own", (await call(member, "GET", `/decks/${again}`)).status === 200 && readdirSync(STORAGE_DIR, { recursive: true }).some((file) => String(file).endsWith(source)));
 
 // --- limits
 sql(`insert into "TeamEventFile" (id, "eventId", date, "assignmentId", "sentBy", filename, "mimeType", "sizeBytes", "storageKey") select 'sf${stamp}' || n, '${event.id}', '${moved}', '${ben.id}', 'Ben', n || '.txt', 'text/plain', 1, 'none${stamp}' || n from generate_series(1, 20) n`);

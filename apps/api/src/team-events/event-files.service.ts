@@ -1,8 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { SPEAKER_FILE_LIMITS, speakerFileType, speakerLinkEmail, eventDatePath, eventDates, type EventFile, type EventFiles, type Messages, type SpeakerLink, type SpeakerUploadPage } from "@oneverse/core";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { deckFontsReplaced, SPEAKER_FILE_LIMITS, speakerFileLimit, speakerFileType, speakerLinkEmail, eventDatePath, eventDates, type EventFile, type EventFiles, type Messages, type SpeakerLink, type SpeakerSlides, type SpeakerUploadPage } from "@oneverse/core";
 import en from "@oneverse/core/i18n/locales/en";
 import fr from "@oneverse/core/i18n/locales/fr";
-import type { TeamEventFile } from "@oneverse/db";
+import { Prisma, type TeamEventFile } from "@oneverse/db";
 import type { Request, Response } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -16,6 +16,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { becomesDeck } from "../decks/deck-files.js";
+import type { SlidesMade } from "../decks/deck-history.js";
 import { DecksService } from "../decks/decks.service.js";
 import { hasFeature } from "../features/features.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
@@ -31,9 +32,14 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
  * the team's admins send them a link, one per place on the line-up, good
  * until the date is over or the place is gone. It opens a page with the date
  * and the files sent through it, nothing else. Whoever sees the date sees them.
+ * A presentation is made into a deck of the team's as it arrives (issue
+ * #835), as the admin who sent the link would, when they have Oneverse
+ * Slides: the speaker looks at its slides, and says they're right.
  */
 @Injectable()
 export class EventFilesService {
+  private readonly logger = new Logger(EventFilesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -51,7 +57,7 @@ export class EventFilesService {
     if (!place) throw new NotFoundException("Not on the line-up");
     if (place.userId || !place.guestEmail) throw new BadRequestException(["Only someone without an account, with an email, is sent a link"]);
     const token = randomBytes(24).toString("base64url");
-    const fresh = { tokenHash: hash(token), sentAt: new Date() };
+    const fresh = { tokenHash: hash(token), sentAt: new Date(), sentById: by };
     await this.prisma.client.teamEventUploadLink.upsert({ where: { assignmentId }, create: { assignmentId, ...fresh }, update: fresh });
     const sender = await this.prisma.client.user.findUnique({ where: { id: by }, select: { locale: true } });
     const locale = sender?.locale && MESSAGES[sender.locale] ? sender.locale : "en";
@@ -71,7 +77,7 @@ export class EventFilesService {
   private async byToken(token: string) {
     const link = await this.prisma.client.teamEventUploadLink.findUnique({
       where: { tokenHash: hash(token) },
-      select: { assignment: { select: { id: true, eventId: true, date: true, guestName: true, status: true, event: { select: { teamId: true } } } } },
+      select: { sentBy: { select: { id: true, email: true, isGlobalAdmin: true } }, assignment: { select: { id: true, eventId: true, date: true, guestName: true, status: true, event: { select: { teamId: true } } } } },
     });
     const place = link?.assignment;
     if (!place || place.status === "DECLINED") throw notFound();
@@ -79,7 +85,7 @@ export class EventFilesService {
     const event = await comingDate(this.prisma.client, place.event.teamId, place.eventId, date).catch(() => {
       throw notFound();
     });
-    return { place, event, date };
+    return { place, event, date, sentBy: link.sentBy };
   }
 
   /** GET /public/speaker/:token */
@@ -87,28 +93,82 @@ export class EventFilesService {
     const { place, event, date } = await this.byToken(token);
     const [when] = eventDates(timingOf(event), date, date, changesOf(event));
     const files = await this.prisma.client.teamEventFile.findMany({ where: { assignmentId: place.id }, orderBy: { createdAt: "asc" } });
-    return { name: place.guestName ?? "", title: titleOn(event, date), team: event.team.name, startsAt: when!.startsAt, endsAt: when!.endsAt, timeZone: event.timeZone, files: files.map(({ id, filename, sizeBytes }) => ({ id, filename, sizeBytes })) };
+    return { name: place.guestName ?? "", title: titleOn(event, date), team: event.team.name, startsAt: when!.startsAt, endsAt: when!.endsAt, timeZone: event.timeZone, files: await Promise.all(files.map(async (file) => {
+        const slides = file.deckId ? await this.decks.slidesState(file.deckId, madeOf(file)) : hasFailed(file) ? ("failed" as const) : undefined;
+        return { id: file.id, filename: file.filename, sizeBytes: file.sizeBytes, ...(slides && { slides }), checkedAt: file.checkedAt?.toISOString() ?? null };
+      })) };
   }
 
-  /** Before a file is read: the link is good, and there's room for it. */
-  async assertCanSend(token: string, bytes: number) {
+  /** Before a file is read: the link is good, and there's room for it (one that `replaces` another takes its place). */
+  async assertCanSend(token: string, bytes: number, replaces?: string) {
     const found = await this.byToken(token);
-    if ((await this.prisma.client.teamEventFile.count({ where: { assignmentId: found.place.id } })) >= SPEAKER_FILE_LIMITS.files) throw new ConflictException({ code: "TOO_MANY_FILES", message: `At most ${SPEAKER_FILE_LIMITS.files} files` });
+    if ((await this.prisma.client.teamEventFile.count({ where: { assignmentId: found.place.id, ...(replaces && { id: { not: replaces } }) } })) >= SPEAKER_FILE_LIMITS.files) throw new ConflictException({ code: "TOO_MANY_FILES", message: `At most ${SPEAKER_FILE_LIMITS.files} files` });
     await this.quota.assertTeamHasRoom(found.place.event.teamId, bytes);
     return found;
   }
 
-  async send(token: string, file: UploadedDiskFile | undefined): Promise<SpeakerUploadPage> {
+  /** A file sent through the link; `replaces`, the one sent before that it corrects, taken back once it's in. */
+  async send(token: string, file: UploadedDiskFile | undefined, replaces?: string): Promise<SpeakerUploadPage> {
     if (!file) throw new BadRequestException(["file is needed"]);
     const mimeType = speakerFileType(file.originalname);
     if (!mimeType) throw new BadRequestException({ code: "FILE_TYPE", message: "That kind of file isn't taken" });
-    const { place, event, date } = await this.assertCanSend(token, file.size);
+    if (file.size > speakerFileLimit(file.originalname)) throw new PayloadTooLargeException(`This file is over ${speakerFileLimit(file.originalname) / 1024 / 1024} MB`);
+    const { place, event, date, sentBy } = await this.assertCanSend(token, file.size, replaces);
+    const before = replaces ? await this.sentThrough(place.id, replaces) : null;
     const stored = await this.storage.putUpload(file, mimeType);
-    await this.prisma.client.teamEventFile.create({
+    const sent = await this.prisma.client.teamEventFile.create({
       data: { eventId: place.eventId, date: day(date), assignmentId: place.id, sentBy: place.guestName ?? "", filename: file.originalname.slice(0, 255), mimeType, sizeBytes: file.size, storageKey: stored.hash },
     });
+    if (sentBy) await this.makeSlides({ ...sentBy, isReviewer: false }, place.event.teamId, sent);
+    if (before) await this.takenBack(before);
     await this.tellAdmins(place.event.teamId, { by: place.guestName ?? "", event: titleOn(event, date), date, team: event.team.name }, eventDatePath(place.eventId, date));
     return this.page(token);
+  }
+
+  /**
+   * A presentation just sent made into a deck of the team's (issue #835), as
+   * the admin who sent the link: only while they may make one. One that can't
+   * be stays a file like the others, and its speaker is told.
+   */
+  private async makeSlides(maker: AuthenticatedUser, teamId: string, file: TeamEventFile): Promise<void> {
+    if (!becomesDeck(file) || !(await hasFeature(this.prisma.client, maker, "slides")) || !(await this.access.canEdit(maker, teamDeck(teamId)))) return;
+    try {
+      await this.decks.createFromStored(maker, teamId, file, (deckId) => this.claim(file.id, deckId));
+    } catch (error) {
+      this.logger.warn(`No slides from the speaker's file ${file.id}: ${error instanceof Error ? error.message : String(error)}`);
+      await this.prisma.client.teamEventFile.updateMany({ where: { id: file.id, deckId: null }, data: { made: { failed: true } satisfies SlidesMade } });
+    }
+  }
+
+  /** A file's deck, before its slides are made; false when it has one already, or is gone. */
+  private async claim(fileId: string, deckId: string): Promise<boolean> {
+    return (await this.prisma.client.teamEventFile.updateMany({ where: { id: fileId, deckId: null }, data: { deckId, made: Prisma.DbNull, checkedAt: null } })).count > 0;
+  }
+
+  /** The slides made from one of the speaker's files (issue #835), as they came in: never what the team changed since. */
+  async slides(token: string, fileId: string): Promise<SpeakerSlides> {
+    const { place } = await this.byToken(token);
+    const file = await this.sentThrough(place.id, fileId);
+    const made = madeOf(file);
+    const deck = file.deckId && made && "revision" in made ? await this.decks.atRevision(file.deckId, made.revision) : null;
+    if (!deck || !made || !("revision" in made)) throw new NotFoundException("No slides to look at");
+    return { ...deck, fonts: deckFontsReplaced(deck.document).map((use) => use.name), leftOut: made.leftOut ?? {} };
+  }
+
+  /** Its slides look right, its speaker says (issue #835). */
+  async check(token: string, fileId: string): Promise<SpeakerUploadPage> {
+    const { place } = await this.byToken(token);
+    const file = await this.sentThrough(place.id, fileId);
+    const made = madeOf(file);
+    if (!file.deckId || !made || "failed" in made) throw new ConflictException("Its slides aren't ready");
+    await this.prisma.client.teamEventFile.updateMany({ where: { id: file.id, deckId: file.deckId, checkedAt: null }, data: { checkedAt: new Date() } });
+    return this.page(token);
+  }
+
+  private async sentThrough(assignmentId: string, fileId: string): Promise<TeamEventFile> {
+    const file = await this.prisma.client.teamEventFile.findFirst({ where: { id: fileId, assignmentId } });
+    if (!file) throw new NotFoundException("No such file");
+    return file;
   }
 
   /** The team's admins, told once for the files someone sends together: again only for one sent an hour later, or once they've read it. */
@@ -125,10 +185,15 @@ export class EventFilesService {
   /** One of the files sent through this link, taken back. */
   async takeBack(token: string, fileId: string): Promise<SpeakerUploadPage> {
     const { place } = await this.byToken(token);
-    const file = await this.prisma.client.teamEventFile.findFirst({ where: { id: fileId, assignmentId: place.id } });
-    if (!file) throw new NotFoundException("No such file");
-    await this.delete(file);
+    await this.takenBack(await this.sentThrough(place.id, fileId));
     return this.page(token);
+  }
+
+  /** Gone, and the deck made from it unless the team uses it already: changed since, or in a set. */
+  private async takenBack(file: TeamEventFile): Promise<void> {
+    await this.delete(file);
+    const made = madeOf(file);
+    if (file.deckId) await this.decks.removeUntouched(file.deckId, made && "revision" in made ? made.revision : 0);
   }
 
   /** A date's files for whoever sees the date, or a set's: its dates'. An organisation's event is one date, whichever team the speaker is on. */
@@ -153,13 +218,13 @@ export class EventFilesService {
     return { files: files.map((file) => view(file, may.get(file.event.teamId)!)) };
   }
 
-  /** The deck made from a speaker's PDF or PowerPoint (issue #829), the team's: made now, else the one made before. */
+  /** The deck made from a speaker's PDF, PowerPoint or HTML presentation (issue #829), the team's: made now, else the one made before. */
   async makeDeck(viewer: AuthenticatedUser, fileId: string): Promise<{ deckId: string }> {
     const file = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, include: { event: { select: { teamId: true } } } });
     if (!file || !(await this.sees(viewer.id, file.eventId, dateText(file.date)))) throw new NotFoundException("No such file");
     if (!(await this.access.canEdit(viewer, teamDeck(file.event.teamId)))) throw new ForbiddenException("Only the team's admins make decks for it");
     if (file.deckId) return { deckId: file.deckId };
-    const made = await this.decks.createFromStored(viewer, file.event.teamId, file, async (deckId) => (await this.prisma.client.teamEventFile.updateMany({ where: { id: fileId, deckId: null }, data: { deckId } })).count > 0);
+    const made = await this.decks.createFromStored(viewer, file.event.teamId, file, (deckId) => this.claim(fileId, deckId));
     if (made) return { deckId: made };
     // Another admin pressed it at the same time, or the file was removed.
     const now = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, select: { deckId: true } });
@@ -207,6 +272,13 @@ export class EventFilesService {
 
 const notFound = () => new NotFoundException({ code: "SPEAKER_LINK_OVER", message: "This link doesn't work any more" });
 
+/** What became of the deck made from a file (issue #835); null while its slides are being made, or when none was. */
+const madeOf = (file: TeamEventFile) => file.made as SlidesMade | null;
+const hasFailed = (file: TeamEventFile) => {
+  const made = madeOf(file);
+  return !!made && "failed" in made;
+};
+
 /** Whose a deck made from a team's file is. */
 const teamDeck = (teamId: string) => ({ ownerScope: "TEAM" as const, ownerUserId: null, ownerTeamId: teamId });
 
@@ -215,5 +287,5 @@ function view(file: TeamEventFile, may: { remove: boolean; makeDecks: boolean; s
   const expires = (Math.floor(Date.now() / HOUR_MS) + 2) * HOUR_MS;
   const query = new URLSearchParams({ expires: String(expires), signature: signAddress("event-files", `${file.id}.${file.storageKey}`, expires) });
   const origin = new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
-  return { id: file.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sentBy: file.sentBy, createdAt: file.createdAt.toISOString(), url: `${origin}/event-files/${encodeURIComponent(file.id)}/content?${query}`, canRemove: may.remove, canMakeDeck: may.makeDecks && !file.deckId && becomesDeck(file), ...(file.deckId && may.seeDecks && { deckId: file.deckId }) };
+  return { id: file.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sentBy: file.sentBy, createdAt: file.createdAt.toISOString(), url: `${origin}/event-files/${encodeURIComponent(file.id)}/content?${query}`, canRemove: may.remove, canMakeDeck: may.makeDecks && !file.deckId && becomesDeck(file), ...(file.deckId && may.seeDecks && { deckId: file.deckId }), checkedAt: file.checkedAt?.toISOString() ?? null };
 }

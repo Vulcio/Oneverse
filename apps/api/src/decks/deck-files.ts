@@ -24,7 +24,7 @@ export function importKind(start: Buffer, filename: string): "pdf" | "pptx" | "h
 
 /** Whether a file already stored looks like one a deck is made from (issue #829), by its type and size; its first bytes are read when it is. */
 export function becomesDeck(file: { mimeType: string; sizeBytes: number }): boolean {
-  const kind = file.mimeType === "application/pdf" ? "pdf" : [PPTX_TYPE, "application/vnd.openxmlformats-officedocument.presentationml.slideshow"].includes(file.mimeType) ? "pptx" : null;
+  const kind = file.mimeType === "application/pdf" ? "pdf" : [PPTX_TYPE, "application/vnd.openxmlformats-officedocument.presentationml.slideshow"].includes(file.mimeType) ? "pptx" : file.mimeType === "text/html" ? "html" : null;
   return kind !== null && file.sizeBytes > 0 && file.sizeBytes <= DECK_FILE_LIMITS[kind];
 }
 

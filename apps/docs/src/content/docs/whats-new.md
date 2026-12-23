@@ -39,7 +39,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Oneverse has a home: sign in there and see your apps, your next dates to answer, open places, news, your teams and your organisation's links (see [Oneverse's home](/getting-started/#oneverses-home)).
 - Teams lead their events: each team on an event has its leaders (any member can **Lead**, supervised if you like), how many people it takes and the positions it asks for, and you answer a date team by team - **Lead**, **Join** with a position, **If needed** or **Can't** (see [Teams and positions](/teams/#teams-and-positions)). Host, Speaker, Music and the technical roles are gone; Keyboard is now Synth, and Oboe, French horn and Choir join the instruments.
 - For an event where you choose who takes part, **Joining waits for confirmation**: people ask to join, and a team admin or one of the date's leaders confirms them (see [Joining that waits](/teams/#joining-that-waits)).
-- A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint or PDF becomes a deck in one press (see [Files from a speaker](/teams/#files-from-a-speaker)).
+- A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint, PDF or HTML presentation becomes a deck they can check before the day (see [Files from a speaker](/teams/#files-from-a-speaker)).
 - Planiverse is now [Oneverse Plan](/plan/), at plan.oneverse.top: same app, same pages, under the Oneverse name. Old planiverse.top links lead there.
 
 ### Songs and playing

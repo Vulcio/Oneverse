@@ -19,6 +19,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/ui/package.json packages/ui/
 COPY packages/app/package.json packages/app/
 COPY packages/planning/package.json packages/planning/
+COPY packages/screen/package.json packages/screen/
 COPY apps/oneverse/package.json apps/oneverse/
 RUN pnpm install --frozen-lockfile
 
@@ -28,6 +29,7 @@ COPY packages/core packages/core
 COPY packages/ui packages/ui
 COPY packages/app packages/app
 COPY packages/planning packages/planning
+COPY packages/screen packages/screen
 COPY apps/oneverse apps/oneverse
 RUN pnpm --filter @oneverse/core build \
  && pnpm --filter @oneverse/oneverse build

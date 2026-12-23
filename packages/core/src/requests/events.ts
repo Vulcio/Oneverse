@@ -336,6 +336,9 @@ export const EventFilesQuerySchema = z
   .refine((query) => (query.setlistId ? !query.eventId && !query.date : !!query.eventId && !!query.date), "Either eventId and date, or setlistId, is needed");
 export type EventFilesQuery = z.input<typeof EventFilesQuerySchema>;
 
+/** A file a speaker sends (issue #835): the one sent before that it corrects, which it takes the place of. */
+export const SpeakerFileQuerySchema = z.strictObject({ replaces: optional(z.string().trim().min(1).max(64)) });
+
 /** Someone puts themselves on an open place (issue #528): the event, its date and the part's key. */
 export const VolunteerSchema = z.strictObject({
   teamId: z.string().trim().min(1).max(64),

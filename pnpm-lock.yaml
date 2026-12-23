@@ -258,6 +258,9 @@ importers:
       '@oneverse/planning':
         specifier: workspace:*
         version: link:../../packages/planning
+      '@oneverse/screen':
+        specifier: workspace:*
+        version: link:../../packages/screen
       '@oneverse/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -6247,6 +6250,9 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  libphonenumber-js@1.13.18:
+    resolution: {integrity: sha512-2Llz3WJHYERXg0S23G9oSK2FX2eVDwjJlNiCaujI7CPedP44tFfChBv6f63hzuHQJnkIXoMOxQZ0M+XmEKjc3Q==}
+
   libphonenumber-js@1.13.19:
     resolution: {integrity: sha512-8M4x3urCocM+QsOy5jX4GQkWFBMCBQEw9GUO8ydnWmeiZhRV9cRLFAnDR/dkwEnlJWNGfe8sBL2/xaAiOf4yNw==}
 
@@ -11784,7 +11790,7 @@ snapshots:
   class-validator@0.14.4:
     dependencies:
       '@types/validator': 13.15.11
-      libphonenumber-js: 1.13.19
+      libphonenumber-js: 1.13.18
       validator: 13.15.35
     optional: true
 
@@ -12735,6 +12741,9 @@ snapshots:
   lib0@0.2.121:
     dependencies:
       isomorphic.js: 0.2.5
+
+  libphonenumber-js@1.13.18:
+    optional: true
 
   libphonenumber-js@1.13.19: {}
 

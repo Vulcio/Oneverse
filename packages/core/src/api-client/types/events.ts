@@ -1,4 +1,5 @@
 import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, EventTeam, EventTypeTeam, PartCoverage } from "../../calendar/index.js";
+import type { DeckDocument, DeckFileView, DeckLeftOut } from "../../slides/index.js";
 import type { EventResourceUse, EventRoom } from "./places.js";
 import type { SeriesTag } from "./series.js";
 import type { TeamRole } from "./teams.js";
@@ -488,7 +489,27 @@ export interface SpeakerUploadPage {
   startsAt: string;
   endsAt: string;
   timeZone: string;
-  files: { id: string; filename: string; sizeBytes: number }[];
+  files: SpeakerFile[];
+}
+
+/** One of the files a speaker sent, on their page. */
+export interface SpeakerFile {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  /** A presentation made into slides (issue #835), to look at once ready. Left out for another kind, or a team without Oneverse Slides. */
+  slides?: "making" | "ready" | "failed";
+  /** When they said its slides look right. */
+  checkedAt: string | null;
+}
+
+/** The slides made from a speaker's file (issue #835), as they came in: what the team changes since isn't in them. */
+export interface SpeakerSlides {
+  document: DeckDocument;
+  files: DeckFileView[];
+  /** The file's fonts screens draw with another. */
+  fonts: string[];
+  leftOut: DeckLeftOut;
 }
 
 /** A file a speaker sent for a date (issue #526). */
@@ -502,10 +523,12 @@ export interface EventFile {
   /** Where it opens or downloads, for an hour at least. */
   url: string;
   canRemove: boolean;
-  /** A PDF or a PowerPoint they can make a deck of their team's from (issue #829), not made yet. */
+  /** A PDF, a PowerPoint or an HTML presentation they can make a deck of their team's from (issue #829), not made yet. */
   canMakeDeck: boolean;
   /** The deck made from it, for those who can open it. */
   deckId?: string;
+  /** When its speaker said the slides made from it look right (issue #835). */
+  checkedAt: string | null;
 }
 
 export interface EventFiles {

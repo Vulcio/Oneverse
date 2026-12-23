@@ -1,5 +1,5 @@
 import { ApiError, type EventFile, type LineupPlace, type SpeakerLink } from "@oneverse/core";
-import { Download, File, Presentation, Upload } from "lucide-react";
+import { Check, Download, File, Presentation, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -80,6 +80,12 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
                 <p className="text-xs text-muted-foreground">
                   {t("speakerFiles.sentBy", { name: file.sentBy })} · {formatBytes(file.sizeBytes)}
                 </p>
+                {file.checkedAt ? (
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="speaker-file-checked">
+                    <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
+                    {t("speakerFiles.checkedBy", { name: file.sentBy })}
+                  </p>
+                ) : null}
               </div>
               {slides && file.deckId ? (
                 <Button variant="outline" size="sm" render={<a href={`${slides}/decks/${encodeURIComponent(file.deckId)}`} />} data-testid="speaker-file-deck">

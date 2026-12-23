@@ -1,5 +1,5 @@
-import { readDeckDocument, type DeckDocument, type DeckImporting } from "@oneverse/core";
-import type { Prisma } from "@oneverse/db";
+import { readDeckDocument, type DeckDocument, type DeckImporting, type DeckLeftOut } from "@oneverse/core";
+import { Prisma } from "@oneverse/db";
 import { currentAgent } from "../agents/agent-context.js";
 
 /** The newest saves a deck's history keeps (issue #646). */
@@ -29,6 +29,18 @@ export function importingWhere(deckId: string, fileId: string): Prisma.DeckWhere
 /** The deck's row held until the transaction ends: what's read from it now is what's saved until then. */
 export async function lockDeck(tx: Prisma.TransactionClient, deckId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "Deck" WHERE id = ${deckId} FOR UPDATE`;
+}
+
+/**
+ * What became of a speaker's file made into a deck (issue #835,
+ * `TeamEventFile.made`): the deck's revision with its slides just in, what
+ * the speaker is shown whatever the team changes since; or that it failed.
+ */
+export type SlidesMade = { revision: number; leftOut?: DeckLeftOut } | { failed: true };
+
+/** Kept with the speaker's file the deck was made from, if it was; the first time only, not for what's imported into the deck later. */
+export async function recordSlidesMade(db: Pick<Prisma.TransactionClient, "teamEventFile">, deckId: string, made: SlidesMade): Promise<void> {
+  await db.teamEventFile.updateMany({ where: { deckId, made: { equals: Prisma.DbNull } }, data: { made } });
 }
 
 /**

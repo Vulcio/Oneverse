@@ -6,8 +6,12 @@ import { SpeakerPage } from "@oneverse/app/components/speaker-page";
 import { ThemeSwitch } from "@oneverse/app/components/theme-switch";
 import { loadLocale } from "@oneverse/app/i18n";
 import { getSession, getVisitorLocale } from "@oneverse/app/server-auth";
+import { lazy } from "react";
 import { OneverseBrand } from "#/components/brand";
 import { apiClient } from "#/lib/api-client";
+
+// The slides' parts, read only by those who look at theirs (issue #835).
+const SpeakerSlidesDialog = lazy(() => import("@oneverse/screen/components/speaker-slides").then((module) => ({ default: module.SpeakerSlidesDialog })));
 
 /** Where a speaker without an account sends files for their date (issue #526), from the link they were emailed. */
 export const Route = createFileRoute("/speaker/$token")({
@@ -28,7 +32,7 @@ export const Route = createFileRoute("/speaker/$token")({
     return (
       <LocaleProvider locale={locale}>
         <AuthPage brand={<OneverseBrand />} actions={<ThemeSwitch />}>
-          <SpeakerPage key={token} token={token} initial={page} api={apiClient} />
+          <SpeakerPage key={token} token={token} initial={page} api={apiClient} SlidesView={SpeakerSlidesDialog} />
         </AuthPage>
       </LocaleProvider>
     );

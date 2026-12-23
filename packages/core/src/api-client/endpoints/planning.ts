@@ -3,7 +3,7 @@ import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, C
 import type { AnswerEventDateRequest, AssignPartRequest, EventFilesQuery, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
-import type { DateRehearsals, EventFiles, SpeakerLink, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
+import type { DateRehearsals, EventFiles, SpeakerLink, SpeakerSlides, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
 import type { Booking, BookingRequest, EventLocation, Resource } from "../types/places.js";
 import type { EventRegistration, MyRegistration, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList } from "../types/registrations.js";
 import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary } from "../types/series.js";
@@ -128,17 +128,22 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     sendSpeakerLink: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<SpeakerLink>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/speaker-link`, { method: "POST" }),
     listEventFiles: (query: EventFilesQuery) => request<EventFiles>(`/event-files?${new URLSearchParams(query as Record<string, string>)}`),
-    /** The deck of the team's made from a speaker's PDF or PowerPoint (issue #829): a new one, else the one made before. */
+    /** The deck of the team's made from a speaker's PDF, PowerPoint or HTML presentation (issue #829): a new one, else the one made before. */
     makeEventFileDeck: (fileId: string) => request<{ deckId: string }>(`/event-files/${encodeURIComponent(fileId)}/deck`, { method: "POST" }),
     removeEventFile: (fileId: string) => request<void>(`/event-files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
     /** What a speaker's link opens; the link is all they need. */
     getSpeakerPage: (token: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}`),
-    sendSpeakerFile: (token: string, file: Blob, filename: string) => {
+    /** `replaces`: the file sent before that this one is the corrected version of; it goes, and its slides. */
+    sendSpeakerFile: (token: string, file: Blob, filename: string, replaces?: string) => {
       const form = new FormData();
       form.set("file", file, filename);
-      return request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files`, { method: "POST", body: form });
+      return request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files${replaces ? `?replaces=${encodeURIComponent(replaces)}` : ""}`, { method: "POST", body: form });
     },
     takeBackSpeakerFile: (token: string, fileId: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
+    /** The slides made from one of their files (issue #835), to look at. */
+    getSpeakerSlides: (token: string, fileId: string) => request<SpeakerSlides>(`/public/speaker/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}/slides`),
+    /** They look right. */
+    checkSpeakerSlides: (token: string, fileId: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}/checked`, { method: "POST" }),
     /** An offer that waits for an admin (issue #559), confirmed by the team's or its organisation's admins. */
     confirmTeamEventOffer: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<{ id: string; status: AssignmentStatus; note: string | null }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/confirm`, { method: "POST" }),

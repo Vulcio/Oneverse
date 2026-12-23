@@ -18,7 +18,7 @@ import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckFileType, importKind, isValidDeckFileSignature, PPTX_TYPE, presentDeckFiles } from "./deck-files.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
-import { importingWhere, isImporting, lockDeck, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
@@ -364,7 +364,12 @@ export class DecksService {
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This deck is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);
-    if (kind === "html") return this.importHtml(user, deckId, file);
+    if (kind === "html") {
+      const html = (await readUpload(file)).toString("utf8");
+      const stored = await this.storage.putUpload(file, "text/html");
+      await this.importHtml(user, deckId, { storageKey: stored.hash, mimeType: "text/html", filename: file.originalname, sizeBytes: stored.sizeBytes }, html);
+      return this.get(user, deckId);
+    }
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
     const stored = await this.storage.putUpload(file, mimeType);
     await this.startImport(user, deckId, { storageKey: stored.hash, mimeType, filename: file.originalname, sizeBytes: stored.sizeBytes });
@@ -372,20 +377,21 @@ export class DecksService {
   }
 
   /**
-   * A new deck of the team's from a PDF or a PowerPoint stored already
-   * (issue #829: a speaker's), its slides made as an import's. `claim` is told
+   * A new deck of the team's from a PDF, a PowerPoint or an HTML
+   * presentation stored already (issue #829: a speaker's), its slides made as an import's. `claim` is told
    * the deck before they are: false when another was made meanwhile, and this
    * one goes.
    */
   async createFromStored(user: AuthenticatedUser, teamId: string, file: StoredSource, claim: (deckId: string) => Promise<boolean>): Promise<string | null> {
     const kind = file.sizeBytes > 0 && importKind(await buffer(await this.storage.stream(file.storageKey, { start: 0, end: Math.min(file.sizeBytes, 4096) - 1 })), file.filename);
-    if (kind !== "pdf" && kind !== "pptx") throw new BadRequestException("This file isn't a PDF or a PowerPoint that opens");
+    if (!kind) throw new BadRequestException("This file isn't a PDF, a PowerPoint or an HTML presentation that opens");
     if (file.sizeBytes > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     await this.assertCanStore(user, { ownerTeamId: teamId }, file.sizeBytes);
     const deck = await this.create(user, { name: file.filename.replace(/\.[a-z0-9]+$/i, "").trim().slice(0, 200) || file.filename.slice(0, 200), teamId });
     try {
       if (await claim(deck.id)) {
-        await this.startImport(user, deck.id, { ...file, mimeType: kind === "pdf" ? "application/pdf" : PPTX_TYPE });
+        if (kind === "html") await this.importHtml(user, deck.id, { ...file, mimeType: "text/html" }, (await this.storage.get(file.storageKey)).toString("utf8"));
+        else await this.startImport(user, deck.id, { ...file, mimeType: kind === "pdf" ? "application/pdf" : PPTX_TYPE });
         return deck.id;
       }
     } catch (error) {
@@ -422,6 +428,7 @@ export class DecksService {
     const failed: DeckImporting = { fileId, name, state: "failed", done: 0, pages: 0, error: "It stopped before it finished. Import it again" };
     const { count } = await this.prisma.client.deck.updateMany({ where: importingWhere(deckId, fileId), data: { importing: failed as unknown as Prisma.InputJsonValue } });
     if (count === 0) return (await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } })).importing as unknown as DeckImporting | null;
+    await recordSlidesMade(this.prisma.client, deckId, { failed: true });
     // What it had made so far, on no slide.
     if (kept.length > 0) {
       await this.prisma.client.deckFile.deleteMany({ where: { id: { in: kept.map((one) => one.id) } } });
@@ -435,12 +442,11 @@ export class DecksService {
    * filling it: kept whole as the deck's file, shown as it is, its pages
    * that slide's steps. Read at once: there's nothing to draw.
    */
-  private async importHtml(user: AuthenticatedUser, deckId: string, file: UploadedDiskFile) {
-    const outline = readHtmlDeck((await readUpload(file)).toString("utf8"));
-    const stored = await this.storage.putUpload(file, "text/html");
-    const name = file.originalname.slice(0, 200);
+  private async importHtml(user: AuthenticatedUser, deckId: string, file: StoredSource, html: string): Promise<void> {
+    const outline = readHtmlDeck(html);
+    const name = file.filename.slice(0, 200);
     const created = await this.prisma.client.deckFile.create({
-      data: { deckId, kind: "html", storageKey: stored.hash, mimeType: "text/html", filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
+      data: { deckId, kind: "html", storageKey: file.storageKey, mimeType: file.mimeType, filename: name, sizeBytes: file.sizeBytes, uploadedByUserId: user.id },
       select: { id: true },
     });
     const saved = await this.prisma.client.$transaction(async (tx) => {
@@ -455,12 +461,46 @@ export class DecksService {
         words: outline.titles.join("\n").slice(0, DECK_LIMITS.text),
         source: { kind: "html", name },
       });
-      return saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id);
+      const saved = await saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id);
+      if (saved) await recordSlidesMade(tx, deckId, { revision: document.revision + 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) });
+      return saved;
     });
     if (!saved) throw new ConflictException("The deck changed while the file came in: try again");
     const state: DeckImporting = { fileId: created.id, name, state: "done", done: 1, pages: 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
-    return this.get(user, deckId);
+  }
+
+  /**
+   * How the deck made from a speaker's file came out (issue #835): being
+   * made, ready, or failed - also when its import stopped halfway (importingNow()).
+   */
+  async slidesState(deckId: string, made: SlidesMade | null): Promise<"making" | "ready" | "failed"> {
+    if (made) return "failed" in made ? "failed" : "ready";
+    const { importing } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } });
+    return isImporting(await this.importingNow(deckId, importing)) ? "making" : "failed";
+  }
+
+  /** A deck as it was at one revision, with its files: now, or from its history. Null once that's no longer kept. */
+  async atRevision(deckId: string, revision: number) {
+    const deck = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, files: DECK_SELECT.files } });
+    const now = readDeckDocument(deck.document);
+    const kept = now.revision === revision ? null : await this.prisma.client.deckRevision.findFirst({ where: { deckId, revision }, select: { document: true } });
+    if (now.revision !== revision && !kept) return null;
+    const document = kept ? readDeckDocument(kept.document) : now;
+    const shown = new Set(deckFileIds(document));
+    return { document, files: presentDeckFiles(deck.files.filter((file) => shown.has(file.id))) };
+  }
+
+  /** Deletes a deck nobody has worked on since the revision its slides came in with, and no set shows (issue #835): its speaker took the file back. */
+  async removeUntouched(deckId: string, revision: number): Promise<void> {
+    const keys = await this.prisma.client.$transaction(async (tx) => {
+      await lockDeck(tx, deckId);
+      const deck = await tx.deck.findUnique({ where: { id: deckId }, select: { document: true, files: { select: { storageKey: true } }, _count: { select: { setlistItems: true } } } });
+      if (!deck || deck._count.setlistItems > 0 || readDeckDocument(deck.document).revision > revision) return [];
+      await tx.deck.delete({ where: { id: deckId } });
+      return deck.files.map((file) => file.storageKey);
+    });
+    await this.storage.deleteUnreferenced(keys);
   }
 
   /** A deck in a set (issue #646): what a set item shows, for someone who can see it. Null when they can't. */

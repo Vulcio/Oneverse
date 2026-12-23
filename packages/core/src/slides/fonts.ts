@@ -404,6 +404,12 @@ export function deckFontFamiliesUsed(document: Pick<DeckDocument, "slides">): De
   return [...found.values()].sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 }
 
+/** Those of a deck's fonts screens draw with another; one the deck carries (a PowerPoint's embedded one) is drawn as itself. */
+export function deckFontsReplaced(document: Pick<DeckDocument, "slides" | "fonts">): DeckFontUse[] {
+  const carried = new Set((document.fonts ?? []).map((face) => face.family.trim().toLowerCase()));
+  return deckFontFamiliesUsed(document).filter((use) => deckFont(use.name).match !== "itself" && !carried.has(use.name.toLowerCase()));
+}
+
 /**
  * The deck with every text box, passage and run in the family `from` (in any
  * case, any weight) in `to` instead, each keeping its weight ("Gotham Light"

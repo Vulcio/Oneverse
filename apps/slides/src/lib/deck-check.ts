@@ -1,4 +1,4 @@
-import { deckFont, deckFontFamiliesUsed, type DeckDocument, type DeckImporting, type DeckLeftOut, type DeckLeftOutPlace } from "@oneverse/core";
+import { deckFontsReplaced, type DeckDocument, type DeckImporting, type DeckLeftOut, type DeckLeftOutPlace } from "@oneverse/core";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 
 /** What an import can leave out, in the order it's listed. */
@@ -11,11 +11,9 @@ export type DeckCheck = { key: string; slideIds: string[] } & ({ kind: "font"; f
 
 /** What to check in a deck: its fonts drawn with another, then what its import left out; what's in `settled` is dealt with. */
 export function deckChecks(document: DeckDocument, importing: DeckImporting | null, settled: ReadonlySet<string>): DeckCheck[] {
-  // A font the deck carries (a PowerPoint's embedded one) is drawn as itself.
-  const carried = new Set((document.fonts ?? []).map((face) => face.family.trim().toLowerCase()));
-  const fonts = deckFontFamiliesUsed(document).flatMap((use): DeckCheck[] => {
+  const fonts = deckFontsReplaced(document).flatMap((use): DeckCheck[] => {
     const key = `font:${use.name.toLowerCase()}`;
-    return deckFont(use.name).match === "itself" || carried.has(use.name.toLowerCase()) || settled.has(key) ? [] : [{ key, kind: "font", font: use.name, slideIds: use.slideIds }];
+    return settled.has(key) ? [] : [{ key, kind: "font", font: use.name, slideIds: use.slideIds }];
   });
   const leftOut = importing?.state === "done" ? importing.leftOut : undefined;
   const known = new Set(document.slides.map((slide) => slide.id));

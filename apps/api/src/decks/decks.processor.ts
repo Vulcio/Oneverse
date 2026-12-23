@@ -16,7 +16,7 @@ import { pptxMotion, pptxSections, preparePptx } from "./pptx-prepare.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
-import { importingWhere, isImporting, lockDeck, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 import { keepUploads } from "../storage/keep-uploads.js";
@@ -114,6 +114,7 @@ export class DecksProcessor extends WorkerHost {
         // Done: how many slides came in, and what didn't, until someone closes it or imports again.
         const done: DeckImporting = { fileId, name, state: "done", done: made.slides.length, pages: made.slides.length, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
+        await recordSlidesMade(tx, deckId, { revision: now.revision + 1, ...(done.leftOut && { leftOut: done.leftOut }) });
       });
       return { slides: made.slides.length };
     } catch (error) {
@@ -122,6 +123,7 @@ export class DecksProcessor extends WorkerHost {
       // The pictures kept so far aren't: the deck is as it was.
       await this.discard(made.files);
       await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError ? message : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
+      await recordSlidesMade(this.prisma.client, deckId, { failed: true }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
     }

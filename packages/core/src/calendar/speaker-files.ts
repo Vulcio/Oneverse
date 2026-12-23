@@ -1,4 +1,7 @@
 import type { Messages } from "../i18n/index.js";
+import { HTML_DECK_LIMITS } from "../slides/html.js";
+
+const HTML_TYPE = "text/html";
 
 /** What a speaker without an account may send for their date (issue #526), through their link. */
 export const SPEAKER_FILE_LIMITS = { files: 20, bytes: 200 * 1024 * 1024 } as const;
@@ -12,6 +15,8 @@ const TYPES: Record<string, string> = {
   ppt: "application/vnd.ms-powerpoint",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ppsx: "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+  html: HTML_TYPE,
+  htm: HTML_TYPE,
   key: "application/vnd.apple.keynote",
   odp: "application/vnd.oasis.opendocument.presentation",
   doc: "application/msword",
@@ -37,6 +42,11 @@ export const SPEAKER_FILE_ACCEPT = Object.keys(TYPES).map((extension) => `.${ext
 export function speakerFileType(filename: string): string | null {
   const extension = /\.([a-z0-9]+)$/i.exec(filename.trim())?.[1]?.toLowerCase();
   return extension && Object.hasOwn(TYPES, extension) ? TYPES[extension]! : null;
+}
+
+/** The largest one of a name's kind taken, in bytes. */
+export function speakerFileLimit(filename: string): number {
+  return speakerFileType(filename) === HTML_TYPE ? HTML_DECK_LIMITS.bytes : SPEAKER_FILE_LIMITS.bytes;
 }
 
 /** The email with a speaker's link, in the language of the admin who sends it. */

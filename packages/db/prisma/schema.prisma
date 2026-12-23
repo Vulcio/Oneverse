@@ -386,6 +386,8 @@ model User {
   ownedSongbooks            Songbook[]               @relation("SongbookOwnerUser")
   // Their decks of slides (issue #646), what they changed in them and the files they added.
   ownedDecks                Deck[]                   @relation("DeckOwnerUser")
+  // The links they sent speakers to send files with (issue #526).
+  speakerLinksSent          TeamEventUploadLink[]
   deckRevisions             DeckRevision[]
   ownedQuizzes              Quiz[]                   @relation("QuizOwnerUser")
   quizRevisions             QuizRevision[]
@@ -2254,8 +2256,13 @@ model TeamEventUploadLink {
   assignmentId String   @unique
   tokenHash    String   @unique
   sentAt       DateTime @default(now())
+  // The admin who sent it: the decks made from what comes through it are made as theirs (issue #835).
+  sentById     String?
 
   assignment TeamEventAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  sentBy     User?               @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([sentById])
 }
 
 // A file a speaker sent for a date (issue #526): slides, notes, readings.
@@ -2273,6 +2280,10 @@ model TeamEventFile {
   storageKey   String
   // The deck made from it (issue #829), until that's deleted.
   deckId       String?
+  // How that went (issue #835, SlidesMade): the deck's revision with its slides just in, what they left out; or that it failed.
+  made         Json?
+  // When the speaker said its slides look right.
+  checkedAt    DateTime?
   createdAt    DateTime @default(now())
 
   deck       Deck?                @relation(fields: [deckId], references: [id], onDelete: SetNull)

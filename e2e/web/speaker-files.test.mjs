@@ -1,9 +1,11 @@
 // Files from a speaker without an account (issue #526) in the browser: the
 // team's admin sends the link from the date's line-up, the speaker sends a
 // file on its page without signing in, and the team finds it on the date's
-// page and on its set.
+// page and on its set. The speaker looks at the slides made from it (issue
+// #835), says they're right, or sends another instead.
 import { chromium } from "playwright";
 import { PDFDocument } from "@pdfme/pdf-lib";
+import { htmlDeck } from "../lib/html-deck.mjs";
 import { SLIDES, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
@@ -25,7 +27,7 @@ try {
   await signIn(page, admin);
   let link;
   const paper = await PDFDocument.create();
-  paper.addPage([800, 450]);
+  for (const words of ["Grace", "Peace"]) paper.addPage([800, 450]).drawText(words, { x: 60, y: 200, size: 80 });
 
   await step("the admin sends the link from the date's line-up", async () => {
     await page.goto(`${WEB}/events/${event.id}/${date}`);
@@ -66,17 +68,56 @@ try {
     await page.waitForURL(`**/events/${event.id}/${date}`);
   });
 
-  await step("one press makes it a deck, opened in Slides", async () => {
-    await page.getByTestId("speaker-file-make-deck").click();
+  await step("the speaker looks at the slides made from it, and says they're right", async () => {
+    page = speaker;
+    const sent = page.getByTestId("speaker-sent-file");
+    await page.locator('[data-testid="speaker-sent-file"][data-slides="ready"]').waitFor({ timeout: 60000 });
+    await page.getByTestId("speaker-see-slides").click();
+    const dialog = page.getByTestId("speaker-slides");
+    await dialog.getByTestId("speaker-slides-stage").locator("[data-slide-id], [data-testid]").first().waitFor();
+    check("the first of its two slides", (await dialog.getByTestId("speaker-slides-count").innerText()) === "1 / 2");
+    check("drawn as the screens do", await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="speaker-slides-stage"] img')].some((img) => img.naturalWidth > 0), null, { timeout: 15000 }).then(() => true, () => false));
+    await dialog.getByTestId("speaker-slides-next").click();
+    check("then the second", (await dialog.getByTestId("speaker-slides-count").innerText()) === "2 / 2" && (await dialog.getByTestId("speaker-slides-next").isDisabled()));
+    check("it fits the phone", await dialog.evaluate((box) => box.getBoundingClientRect().right <= innerWidth && box.scrollWidth <= box.clientWidth));
+    await dialog.getByTestId("speaker-slides-right").click();
+    await dialog.waitFor({ state: "detached" });
+    check("said beside the file", (await sent.getAttribute("data-checked")) === "true");
+  });
+
+  await step("the team sees it's checked, and opens the deck in Slides", async () => {
+    page = team_;
+    await page.goto(`${WEB}/events/${event.id}/${date}`);
+    await page.getByTestId("speaker-file-checked").filter({ hasText: "Checked by Ana" }).waitFor();
+    await page.getByTestId("speaker-file-deck").click();
     await page.waitForURL(new RegExp(`^${SLIDES}/decks/`));
     await page.getByTestId("slide-list").getByTestId("slide-list-item").first().waitFor({ timeout: 60000 });
-    await page.goto(`${WEB}/events/${event.id}/${date}`);
-    const open = page.getByTestId("speaker-file-deck");
-    await open.waitFor();
-    check("the file then opens its deck", (await open.getAttribute("href"))?.startsWith(`${SLIDES}/decks/`) && (await page.getByTestId("speaker-file-make-deck").count()) === 0);
+  });
+
+  await step("an HTML presentation sent instead: tried on the page, its buttons working", async () => {
+    page = speaker;
+    await page.getByTestId("speaker-see-slides").click();
+    await page.getByTestId("speaker-corrected-input").setInputFiles({ name: "Guide.html", mimeType: "text/html", buffer: Buffer.from(htmlDeck(WEB)) });
+    const sent = page.getByTestId("speaker-sent-file");
+    await sent.filter({ hasText: "Guide.html" }).waitFor();
+    check("it takes the first one's place, to check again", (await sent.count()) === 1 && (await sent.getAttribute("data-checked")) === "false");
+    await page.getByTestId("speaker-see-slides").click();
+    const dialog = page.getByTestId("speaker-slides");
+    const frame = dialog.frameLocator('[data-element="html"]');
+    await frame.locator("#net", { hasText: "blocked" }).waitFor();
+    check("its pages counted", (await dialog.getByTestId("speaker-slides-count").innerText()) === "1 / 3");
+    await dialog.getByTestId("speaker-slides-changes").filter({ hasText: "internet" }).waitFor();
+    await frame.locator("#jump").click();
+    await frame.locator(".slide.active", { hasText: "The end" }).waitFor();
+    await dialog.getByTestId("speaker-slides-count").filter({ hasText: "3 / 3" }).waitFor();
+    await dialog.getByTestId("speaker-slides-previous").click();
+    check("and the arrows change it too", (await dialog.getByTestId("speaker-slides-count").innerText()) === "2 / 3");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
   });
 
   await step("and on its set, where an admin removes it", async () => {
+    page = team_;
     await page.goto(`${WEB}/sets/${setlistId}`);
     const card = page.getByTestId("speaker-files");
     await card.waitFor();
