@@ -80,7 +80,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
   const songverse = sets?.songverse?.(set.id);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="running-order" data-can-edit={set.canEdit}>
+    <div className="flex flex-col gap-4" data-testid="running-order" data-can-edit={set.canEdit}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-sm text-muted-foreground">{t("runningOrder.kicker")}</p>

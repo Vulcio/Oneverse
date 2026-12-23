@@ -50,7 +50,7 @@ function QuickSelectionPage() {
   const skipped = (reason: "in-set" | "not-addable") => result?.skipped.filter((song) => song.reason === reason).map((song) => song.title) ?? [];
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6" data-testid="quick-selection-page">
+    <div className="flex flex-col gap-6" data-testid="quick-selection-page">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">{t("quickSelection.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("quickSelection.description")}</p>

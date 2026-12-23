@@ -154,7 +154,7 @@ function RunResults({ results, when, onDownload, onDelete, deleting, onHide }: {
   const { t } = useTranslation();
   const { run } = results;
   return (
-    <div className="flex max-w-4xl flex-col gap-6" data-testid="quiz-results-detail" data-run={run.id}>
+    <div className="flex flex-col gap-6" data-testid="quiz-results-detail" data-run={run.id}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto">
           <h2 className="text-lg font-semibold">{when(run.createdAt)}</h2>

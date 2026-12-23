@@ -79,7 +79,7 @@ function BiblePage() {
 
   const shownError = error ?? bible.error;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6" data-testid="bible-page">
+    <div className="flex flex-col gap-6" data-testid="bible-page">
       <div>
         <h1 className="text-2xl font-semibold">{t("biblePage.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("biblePage.description")}</p>

@@ -101,7 +101,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: "long", timeZone: "UTC" });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6" data-testid="event-date-page" data-event-id={date.eventId} data-event-date={date.date}>
+    <div className="flex flex-col gap-6" data-testid="event-date-page" data-event-id={date.eventId} data-event-date={date.date}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {/* Wide enough for its title: the buttons go under it rather than squeeze it. */}
@@ -183,7 +183,9 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
       </div>
       {error ? <FieldError>{error}</FieldError> : null}
 
-      <div className="flex flex-col gap-6">
+      {/* All the width (issue #855): one's answer, who's on, and the rest beside them where there's something. */}
+      <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @4xl:has-[>:last-child:empty]:grid-cols-1">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 @7xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @7xl:has-[>:only-child]:grid-cols-1 empty:hidden">
         {open && !date.guest && !date.rehearsalFor ? (
           <Card>
             <CardHeader>
@@ -226,6 +228,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
             </CardContent>
           </Card>
         ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-6 empty:hidden">
         {/* What its speakers sent (issue #526); nothing shows until they do. */}
         {!date.rehearsalFor ? <SpeakerFilesCard of={{ eventId: date.eventId, date: date.date }} refreshKey={revision} /> : null}
         {/* Registration (issue #593): its managers set it up and see who registered; members get the link. */}
@@ -240,6 +244,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
         ) : null}
         {/* Who can play, for those who edit the set (it shows nothing to others). */}
         {open && date.setlistId ? <SetAvailabilityCard setlistId={date.setlistId} refreshKey={revision} /> : null}
+      </div>
       </div>
       {editingLineup ? (
         <LineupDialog
