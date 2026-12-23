@@ -128,6 +128,8 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     sendSpeakerLink: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<SpeakerLink>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/speaker-link`, { method: "POST" }),
     listEventFiles: (query: EventFilesQuery) => request<EventFiles>(`/event-files?${new URLSearchParams(query as Record<string, string>)}`),
+    /** The deck of the team's made from a speaker's PDF or PowerPoint (issue #829): a new one, else the one made before. */
+    makeEventFileDeck: (fileId: string) => request<{ deckId: string }>(`/event-files/${encodeURIComponent(fileId)}/deck`, { method: "POST" }),
     removeEventFile: (fileId: string) => request<void>(`/event-files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
     /** What a speaker's link opens; the link is all they need. */
     getSpeakerPage: (token: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}`),

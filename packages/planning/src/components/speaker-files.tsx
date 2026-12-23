@@ -1,5 +1,5 @@
 import { ApiError, type EventFile, type LineupPlace, type SpeakerLink } from "@oneverse/core";
-import { Download, File, Upload } from "lucide-react";
+import { Download, File, Presentation, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -16,10 +16,11 @@ import { usePlanning } from "../host";
  * them. Shows nothing while there's nothing.
  */
 export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; date: string } | { setlistId: string }; refreshKey?: unknown }) {
-  const { api } = usePlanning();
+  const { api, slides } = usePlanning();
   const { t } = useTranslation();
   const [files, setFiles] = useState<EventFile[]>([]);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [making, setMaking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const which = JSON.stringify(of);
   const load = useCallback(async () => {
@@ -48,6 +49,20 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
       setRemoving(null);
     }
   };
+  // Its slides are made in the background: Slides says how far it got.
+  const makeDeck = async (file: EventFile) => {
+    setMaking(file.id);
+    setError(null);
+    try {
+      const { deckId } = await api.makeEventFileDeck(file.id);
+      window.location.assign(`${slides}/decks/${encodeURIComponent(deckId)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    // Kept for "Back": the page may come from the browser's memory.
+    await load().catch(() => {});
+    setMaking(null);
+  };
   return (
     <Card data-testid="speaker-files">
       <CardHeader>
@@ -66,6 +81,17 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
                   {t("speakerFiles.sentBy", { name: file.sentBy })} · {formatBytes(file.sizeBytes)}
                 </p>
               </div>
+              {slides && file.deckId ? (
+                <Button variant="outline" size="sm" render={<a href={`${slides}/decks/${encodeURIComponent(file.deckId)}`} />} data-testid="speaker-file-deck">
+                  <Presentation />
+                  {t("speakerFiles.openDeck")}
+                </Button>
+              ) : slides && file.canMakeDeck ? (
+                <Button variant="outline" size="sm" disabled={making !== null} onClick={() => void makeDeck(file)} data-testid="speaker-file-make-deck">
+                  <Presentation />
+                  {t(making === file.id ? "speakerFiles.makingDeck" : "speakerFiles.makeDeck")}
+                </Button>
+              ) : null}
               <Button variant="ghost" size="icon" className="size-8" render={<a href={file.url} download={file.filename} target="_blank" rel="noopener noreferrer" />} aria-label={`${t("speakerFiles.download")} ${file.filename}`}>
                 <Download />
               </Button>

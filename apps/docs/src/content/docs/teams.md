@@ -120,6 +120,8 @@ Someone on the line-up without an account can send you their slides, notes or re
 - They can send PDF, PowerPoint, Keynote, Word, text, pictures and videos, up to 200 MB each and 20 files, and take back what they sent. Sound files aren't taken.
 - The link works until the date is over, and stops when they're taken off the line-up or the date is cancelled. **Send again** makes a new one, and the last one stops working. If the date is moved, the link and the files follow it.
 - The files are under **Files from the speaker**, on [the date's page](/teams/#a-dates-page) and on its set's page, for everyone who sees the date. The team's admins can **Remove** one. They stay when the speaker is taken off, are deleted with the event, and count toward the team's storage.
+- The team's admins are told when a speaker sends files: once for those sent together, and again for one sent later.
+- With Oneverse Slides, the team's admins have **Make a deck** beside a PDF or a PowerPoint (.pptx): it makes a deck of the team's, named after the file, and opens it in Slides while its slides come in (see [Your decks](/slides/#your-decks)). After that the file has **Open the deck** instead, for the team. The deck is its own: changing it doesn't change the file, and removing the file leaves the deck. To show it, add it to the date's set (see [Decks of slides](/sets/#decks-of-slides)).
 
 ### Rehearsals
 

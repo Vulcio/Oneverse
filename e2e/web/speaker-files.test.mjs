@@ -3,7 +3,8 @@
 // file on its page without signing in, and the team finds it on the date's
 // page and on its set.
 import { chromium } from "playwright";
-import { WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { PDFDocument } from "@pdfme/pdf-lib";
+import { SLIDES, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -23,6 +24,8 @@ try {
   for (const one of [team_, speaker]) one.on("pageerror", (error) => errors.push(error.message));
   await signIn(page, admin);
   let link;
+  const paper = await PDFDocument.create();
+  paper.addPage([800, 450]);
 
   await step("the admin sends the link from the date's line-up", async () => {
     await page.goto(`${WEB}/events/${event.id}/${date}`);
@@ -40,7 +43,7 @@ try {
     await page.getByTestId("speaker-event").filter({ hasText: `Conference ${stamp}` }).waitFor();
     await page.waitForLoadState("networkidle");
     await page.getByTestId("speaker-file-input").setInputFiles([
-      { name: "Talk.pdf", mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4 ${stamp}`) },
+      { name: "Talk.pdf", mimeType: "application/pdf", buffer: Buffer.from(await paper.save()) },
       { name: "song.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("ID3") },
     ]);
     await page.getByTestId("speaker-sent-file").filter({ hasText: "Talk.pdf" }).waitFor();
@@ -55,6 +58,22 @@ try {
     const file = page.getByTestId("speaker-files").getByTestId("speaker-file");
     await file.filter({ hasText: "Talk.pdf" }).filter({ hasText: "Ana" }).waitFor();
     check("it downloads", (await page.request.get(await file.getByRole("link").first().getAttribute("href"))).status() === 200);
+  });
+
+  await step("the bell says so, and opens the date", async () => {
+    await page.goto(`${WEB}/notifications`);
+    await page.getByText(`Ana sent files for Conference ${stamp}`).first().click();
+    await page.waitForURL(`**/events/${event.id}/${date}`);
+  });
+
+  await step("one press makes it a deck, opened in Slides", async () => {
+    await page.getByTestId("speaker-file-make-deck").click();
+    await page.waitForURL(new RegExp(`^${SLIDES}/decks/`));
+    await page.getByTestId("slide-list").getByTestId("slide-list-item").first().waitFor({ timeout: 60000 });
+    await page.goto(`${WEB}/events/${event.id}/${date}`);
+    const open = page.getByTestId("speaker-file-deck");
+    await open.waitFor();
+    check("the file then opens its deck", (await open.getAttribute("href"))?.startsWith(`${SLIDES}/decks/`) && (await page.getByTestId("speaker-file-make-deck").count()) === 0);
   });
 
   await step("and on its set, where an admin removes it", async () => {

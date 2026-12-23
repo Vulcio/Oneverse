@@ -1,4 +1,5 @@
 import { BullModule } from "@nestjs/bullmq";
+import { DecksModule } from "../decks/decks.module.js";
 import { LocationsModule } from "../locations/locations.module.js";
 import { Module } from "@nestjs/common";
 import { TEAM_EVENTS_QUEUE } from "../jobs/jobs.constants.js";
@@ -21,7 +22,7 @@ import { TeamEventsProcessor, TeamEventsScheduler } from "./team-events.processo
 import { TeamEventsService } from "./team-events.service.js";
 
 @Module({
-  imports: [BullModule.registerQueue({ name: TEAM_EVENTS_QUEUE }), NotificationsModule, LocationsModule, StorageModule],
+  imports: [BullModule.registerQueue({ name: TEAM_EVENTS_QUEUE }), NotificationsModule, LocationsModule, StorageModule, DecksModule],
   controllers: [TeamEventsController, RehearsalsController, MyCalendarController, MyCalendarFeedController, CalendarFeedController, EventFilesController, SpeakerController],
   providers: [TeamEventsService, RehearsalsService, EventTypesService, EventFilesService, AvailabilityService, RemindersService, JoinsService, LineupService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
   // For an organisation's events (issue #241): each group's part is one of its team events.

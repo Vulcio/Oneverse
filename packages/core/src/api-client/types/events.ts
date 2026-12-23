@@ -502,6 +502,10 @@ export interface EventFile {
   /** Where it opens or downloads, for an hour at least. */
   url: string;
   canRemove: boolean;
+  /** A PDF or a PowerPoint they can make a deck of their team's from (issue #829), not made yet. */
+  canMakeDeck: boolean;
+  /** The deck made from it, for those who can open it. */
+  deckId?: string;
 }
 
 export interface EventFiles {

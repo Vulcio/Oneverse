@@ -22,6 +22,12 @@ export function importKind(start: Buffer, filename: string): "pdf" | "pptx" | "h
   return null;
 }
 
+/** Whether a file already stored looks like one a deck is made from (issue #829), by its type and size; its first bytes are read when it is. */
+export function becomesDeck(file: { mimeType: string; sizeBytes: number }): boolean {
+  const kind = file.mimeType === "application/pdf" ? "pdf" : [PPTX_TYPE, "application/vnd.openxmlformats-officedocument.presentationml.slideshow"].includes(file.mimeType) ? "pptx" : null;
+  return kind !== null && file.sizeBytes > 0 && file.sizeBytes <= DECK_FILE_LIMITS[kind];
+}
+
 const PICTURE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 /** Sounds every browser plays: MP3, AAC (M4A), WAV, Ogg, Opus in WebM, FLAC. */

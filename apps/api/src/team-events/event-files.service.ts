@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { SPEAKER_FILE_LIMITS, speakerFileType, speakerLinkEmail, eventDates, type EventFile, type EventFiles, type Messages, type SpeakerLink, type SpeakerUploadPage } from "@oneverse/core";
+import { SPEAKER_FILE_LIMITS, speakerFileType, speakerLinkEmail, eventDatePath, eventDates, type EventFile, type EventFiles, type Messages, type SpeakerLink, type SpeakerUploadPage } from "@oneverse/core";
 import en from "@oneverse/core/i18n/locales/en";
 import fr from "@oneverse/core/i18n/locales/fr";
 import type { TeamEventFile } from "@oneverse/db";
@@ -15,6 +15,10 @@ import { sendFile } from "../files/send-file.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { becomesDeck } from "../decks/deck-files.js";
+import { DecksService } from "../decks/decks.service.js";
+import { hasFeature } from "../features/features.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { AvailabilityService } from "./availability.service.js";
 import { changesOf, comingDate, dateText, day, timingOf, titleOn } from "./team-events.service.js";
 
@@ -36,6 +40,8 @@ export class EventFilesService {
     private readonly quota: StorageQuotaService,
     private readonly availability: AvailabilityService,
     private readonly access: AccessPolicyService,
+    private readonly notifications: NotificationsService,
+    private readonly decks: DecksService,
   ) {}
 
   /** A new link for a place, emailed to its speaker; the one sent before stops working. Given back too, to pass on another way. */
@@ -96,12 +102,24 @@ export class EventFilesService {
     if (!file) throw new BadRequestException(["file is needed"]);
     const mimeType = speakerFileType(file.originalname);
     if (!mimeType) throw new BadRequestException({ code: "FILE_TYPE", message: "That kind of file isn't taken" });
-    const { place, date } = await this.assertCanSend(token, file.size);
+    const { place, event, date } = await this.assertCanSend(token, file.size);
     const stored = await this.storage.putUpload(file, mimeType);
     await this.prisma.client.teamEventFile.create({
       data: { eventId: place.eventId, date: day(date), assignmentId: place.id, sentBy: place.guestName ?? "", filename: file.originalname.slice(0, 255), mimeType, sizeBytes: file.size, storageKey: stored.hash },
     });
+    await this.tellAdmins(place.event.teamId, { by: place.guestName ?? "", event: titleOn(event, date), date, team: event.team.name }, eventDatePath(place.eventId, date));
     return this.page(token);
+  }
+
+  /** The team's admins, told once for the files someone sends together: again only for one sent an hour later, or once they've read it. */
+  private async tellAdmins(teamId: string, data: { by: string; event: string; date: string; team: string }, url: string) {
+    const admins = await this.access.teamAdminIds(teamId);
+    const recent = await this.prisma.client.notification.findMany({
+      where: { userId: { in: admins }, kind: "SPEAKER_FILES", url, readAt: null, createdAt: { gte: new Date(Date.now() - HOUR_MS) }, data: { path: ["by"], equals: data.by } },
+      select: { userId: true },
+    });
+    const told = new Set(recent.map((row) => row.userId));
+    await this.notifications.notify(admins.filter((userId) => !told.has(userId)).map((userId) => ({ userId, kind: "SPEAKER_FILES" as const, data, url, teamId })));
   }
 
   /** One of the files sent through this link, taken back. */
@@ -123,8 +141,30 @@ export class EventFilesService {
       include: { event: { select: { teamId: true } } },
       orderBy: { createdAt: "asc" },
     });
-    const runs = new Map(await Promise.all([...new Set(files.map((file) => file.event.teamId))].map(async (teamId) => [teamId, await this.access.runsTeam(viewer, teamId)] as const)));
-    return { files: files.map((file) => view(file, runs.get(file.event.teamId)!)) };
+    const slides = files.length > 0 && (await hasFeature(this.prisma.client, viewer, "slides"));
+    const may = new Map(
+      await Promise.all(
+        [...new Set(files.map((file) => file.event.teamId))].map(async (teamId) => {
+          const [remove, makeDecks, seeDecks] = await Promise.all([this.access.runsTeam(viewer, teamId), slides && this.access.canEdit(viewer, teamDeck(teamId)), slides && this.access.canSeeDeck(viewer, teamDeck(teamId))]);
+          return [teamId, { remove, makeDecks, seeDecks }] as const;
+        }),
+      ),
+    );
+    return { files: files.map((file) => view(file, may.get(file.event.teamId)!)) };
+  }
+
+  /** The deck made from a speaker's PDF or PowerPoint (issue #829), the team's: made now, else the one made before. */
+  async makeDeck(viewer: AuthenticatedUser, fileId: string): Promise<{ deckId: string }> {
+    const file = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, include: { event: { select: { teamId: true } } } });
+    if (!file || !(await this.sees(viewer.id, file.eventId, dateText(file.date)))) throw new NotFoundException("No such file");
+    if (!(await this.access.canEdit(viewer, teamDeck(file.event.teamId)))) throw new ForbiddenException("Only the team's admins make decks for it");
+    if (file.deckId) return { deckId: file.deckId };
+    const made = await this.decks.createFromStored(viewer, file.event.teamId, file, async (deckId) => (await this.prisma.client.teamEventFile.updateMany({ where: { id: fileId, deckId: null }, data: { deckId } })).count > 0);
+    if (made) return { deckId: made };
+    // Another admin pressed it at the same time, or the file was removed.
+    const now = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, select: { deckId: true } });
+    if (!now?.deckId) throw new NotFoundException("No such file");
+    return { deckId: now.deckId };
   }
 
   async remove(viewer: AuthenticatedUser, fileId: string): Promise<void> {
@@ -167,10 +207,13 @@ export class EventFilesService {
 
 const notFound = () => new NotFoundException({ code: "SPEAKER_LINK_OVER", message: "This link doesn't work any more" });
 
-function view(file: TeamEventFile, canRemove: boolean): EventFile {
+/** Whose a deck made from a team's file is. */
+const teamDeck = (teamId: string) => ({ ownerScope: "TEAM" as const, ownerUserId: null, ownerTeamId: teamId });
+
+function view(file: TeamEventFile, may: { remove: boolean; makeDecks: boolean; seeDecks: boolean }): EventFile {
   // The end of the next hour at least: long enough to open it, and the page asks again.
   const expires = (Math.floor(Date.now() / HOUR_MS) + 2) * HOUR_MS;
   const query = new URLSearchParams({ expires: String(expires), signature: signAddress("event-files", `${file.id}.${file.storageKey}`, expires) });
   const origin = new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
-  return { id: file.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sentBy: file.sentBy, createdAt: file.createdAt.toISOString(), url: `${origin}/event-files/${encodeURIComponent(file.id)}/content?${query}`, canRemove };
+  return { id: file.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sentBy: file.sentBy, createdAt: file.createdAt.toISOString(), url: `${origin}/event-files/${encodeURIComponent(file.id)}/content?${query}`, canRemove: may.remove, canMakeDeck: may.makeDecks && !file.deckId && becomesDeck(file), ...(file.deckId && may.seeDecks && { deckId: file.deckId }) };
 }

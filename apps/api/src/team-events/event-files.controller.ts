@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags }
 import { EventFilesQuerySchema, SPEAKER_FILE_LIMITS, type EventFiles, type SpeakerUploadPage } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
+import { Feature } from "../common/guards/feature.guard.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import type { UploadedDiskFile } from "../common/uploads.js";
@@ -32,6 +33,13 @@ export class EventFilesController {
   @ApiExcludeEndpoint()
   content(@Param("fileId") fileId: string, @Query("expires") expires: string | undefined, @Query("signature") signature: string | undefined, @Req() req: Request, @Res() res: Response): Promise<void> {
     return this.files.sendContent(fileId, expires, signature, req, res);
+  }
+
+  @Post(":fileId/deck")
+  @Feature("slides")
+  @ApiOperation({ summary: "Makes a deck from a PDF or a PowerPoint sent for a date", description: "Of the team's, by its admins; its slides are made in the background. Made once: after that, the same deck." })
+  makeDeck(@SignedIn() user: AuthenticatedUser, @Param("fileId") fileId: string): Promise<{ deckId: string }> {
+    return this.files.makeDeck(user, fileId);
   }
 
   @Delete(":fileId")

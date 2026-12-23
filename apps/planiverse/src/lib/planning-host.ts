@@ -48,6 +48,8 @@ export function planningHost(): PlanningHost {
       canMake: true,
       ...(songverse && { songverse: (setlistId: string) => `${songverse}/sets/${setlistId}` }),
     },
+    // Where a deck made from a speaker's file opens (issue #829).
+    slides: publicEnvValue("SLIDES_URL")?.replace(/\/+$/, "") ?? null,
     watchSet,
   };
 }

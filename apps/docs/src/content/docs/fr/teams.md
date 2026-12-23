@@ -120,6 +120,8 @@ Quelqu'un qui figure dans l'équipe du jour sans avoir de compte peut vous envoy
 - Il peut envoyer des PDF, PowerPoint, Keynote, Word, textes, images et vidéos, jusqu'à 200 Mo chacun et 20 fichiers, et retirer ce qu'il a envoyé. Les fichiers audio ne sont pas acceptés.
 - Le lien fonctionne jusqu'à la fin de la date, et s'arrête si l'orateur est retiré de l'équipe du jour ou si la date est annulée. **Renvoyer** en crée un nouveau, et le précédent ne fonctionne plus. Si la date est déplacée, le lien et les fichiers la suivent.
 - Les fichiers sont sous **Fichiers de l'orateur**, sur [la page de la date](/fr/teams/#la-page-dune-date) et sur celle de son déroulé, pour tous ceux qui voient la date. Les administrateurs de l'équipe peuvent en **Retirer** un. Ils restent quand l'orateur est retiré, sont supprimés avec l'événement, et comptent dans le stockage de l'équipe.
+- Les administrateurs de l'équipe sont prévenus quand un orateur envoie des fichiers : une fois pour ceux envoyés ensemble, et de nouveau pour un fichier envoyé plus tard.
+- Avec Oneverse Slides, les administrateurs de l'équipe ont **Créer une présentation** à côté d'un PDF ou d'un PowerPoint (.pptx) : une présentation de l'équipe est créée, au nom du fichier, et s'ouvre dans Slides pendant que ses diapositives arrivent (voir [Vos présentations](/fr/slides/#vos-présentations)). Ensuite, le fichier a **Ouvrir la présentation** à la place, pour l'équipe. La présentation est à part : la modifier ne change pas le fichier, et retirer le fichier la laisse. Pour la montrer, ajoutez-la au déroulé de la date (voir [Présentations](/fr/sets/#présentations)).
 
 ### Répétitions
 

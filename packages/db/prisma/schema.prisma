@@ -2271,14 +2271,18 @@ model TeamEventFile {
   mimeType     String
   sizeBytes    Int
   storageKey   String
+  // The deck made from it (issue #829), until that's deleted.
+  deckId       String?
   createdAt    DateTime @default(now())
 
+  deck       Deck?                @relation(fields: [deckId], references: [id], onDelete: SetNull)
   event      TeamEvent            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   assignment TeamEventAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
 
   @@index([eventId, date])
   @@index([assignmentId])
   @@index([storageKey])
+  @@index([deckId])
 }
 
 // A reminder sent for one date of an event (issue #235), so it's sent once:
@@ -4902,6 +4906,7 @@ model Deck {
   files             DeckFile[]
   revisions         DeckRevision[]
   setlistItems      SetlistItem[]
+  eventFiles        TeamEventFile[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])

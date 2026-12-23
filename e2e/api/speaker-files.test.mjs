@@ -3,9 +3,12 @@
 // link opens their date and their own files, nothing else; it ends when a
 // newer one is sent, the place is gone or the date is cancelled or over, and follows a date
 // that moves. The files are seen by whoever sees the date, count toward the
-// team's storage, and leave storage once deleted.
+// team's storage, and leave storage once deleted. The team's admins are told
+// when they're sent (issue #828), and make a deck of the team's from a PDF or
+// a PowerPoint (issue #829).
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
+import { PDFDocument } from "@pdfme/pdf-lib";
 import { API, LOG, ONEVERSE, STORAGE_DIR, api, call, check, finish, logOffset, sql, stamp, user, waitForLog } from "../lib/harness.mjs";
 
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -65,6 +68,17 @@ check("a page or a sound isn't taken", (await send(first, "page.html", "<script>
 r = await send(first, "notes.txt", `<script>alert(1)</script> ${stamp}`, "text/html");
 check("a file's type is its name's, not what the browser says", r.status === 201 && sql(`select "mimeType" from "TeamEventFile" where filename='notes.txt' and "eventId"='${event.id}'`) === "text/plain", JSON.stringify(r.body));
 
+// --- the admins are told
+const told = async (who) => (await api(who, "GET", "/users/me/notifications?limit=100")).items.filter((one) => one.kind === "SPEAKER_FILES");
+let news = await told(admin);
+check("the admin is told once for the two files, with the date to open", news.length === 1 && news[0].data.by === "Ana" && news[0].data.event === `Conference ${stamp}` && news[0].url === `/events/${event.id}/${date}`, JSON.stringify(news));
+check("…not the members", (await told(member)).length === 0);
+sql(`update "Notification" set "readAt" = now() where "userId" = '${admin.id}'`);
+await send(first, "extra.txt", `extra ${stamp}`);
+news = await told(admin);
+check("another once that's read: told again", news.length === 2, JSON.stringify(news));
+await open(first, "DELETE", `/files/${(await open(first)).body.files.at(-1).id}`);
+
 const bens = tokenOf((await api(admin, "POST", `${at(date)}/lineup/${ben.id}/speaker-link`)).url);
 check("Ben's link doesn't show Ana's files, nor take them back", (await open(bens)).body.files.length === 0 && (await open(bens, "DELETE", `/files/${talk.id}`)).status === 404);
 
@@ -106,6 +120,37 @@ check("the date over: it stops", (await open(second)).status === 404 && (await s
 sql(`update "TeamEventAssignment" set date = '${moved}' where id = '${ana.id}'`);
 await call(admin, "DELETE", `${at(moved)}/lineup/${ana.id}`);
 check("taken off the line-up: her link ends, what she sent stays", (await open(second)).status === 404 && (await api(member, "GET", `/event-files?eventId=${event.id}&date=${moved}`)).files.length === 1);
+
+// --- a deck from a file
+const paper = await PDFDocument.create();
+for (const width of [800, 800]) paper.addPage([width, 450]);
+await send(bens, "Grace and peace.pdf", await paper.save());
+await send(bens, "Broken.pptx", "not a PowerPoint");
+const sent = async (who, name) => (await api(who, "GET", `/event-files?eventId=${event.id}&date=${moved}`)).files.find((one) => one.filename === name);
+const talkFile = await sent(admin, "Grace and peace.pdf");
+check("a PDF and a PowerPoint can become a deck, a text can't: for admins only", talkFile.canMakeDeck && (await sent(admin, "Broken.pptx")).canMakeDeck && !(await sent(admin, "notes.txt")).canMakeDeck && !(await sent(member, "Grace and peace.pdf")).canMakeDeck, JSON.stringify(talkFile));
+check("a member doesn't make one, nor someone outside", (await call(member, "POST", `/event-files/${talkFile.id}/deck`)).status === 403 && (await call(outsider, "POST", `/event-files/${talkFile.id}/deck`)).status === 404);
+const both = await Promise.all([call(admin, "POST", `/event-files/${talkFile.id}/deck`), call(admin, "POST", `/event-files/${talkFile.id}/deck`)]);
+const deckId = both[0].body.deckId;
+check("pressed twice: one deck", both.every((one) => one.status === 201 && one.body.deckId === deckId) && sql(`select count(*) from "Deck" where "ownerTeamId" = '${team.id}'`) === "1", JSON.stringify(both.map((one) => one.body)));
+let deck = null;
+for (let tries = 0; tries < 60 && deck?.importing?.state !== "done"; tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  deck = await api(admin, "GET", `/decks/${deckId}`);
+}
+check("the team's, named after the file, its pages as slides", deck.name === "Grace and peace" && deck.document.slides.length === 2 && deck.importing?.state === "done", JSON.stringify(deck));
+check("the file opens it, for members too", (await sent(member, "Grace and peace.pdf")).deckId === deckId && !(await sent(admin, "Grace and peace.pdf")).canMakeDeck);
+const broken = await sent(admin, "Broken.pptx");
+r = await call(admin, "POST", `/event-files/${broken.id}/deck`);
+check("a file that isn't what its name says: refused, and no deck left behind", r.status === 400 && sql(`select count(*) from "Deck" where "ownerTeamId" = '${team.id}'`) === "1", JSON.stringify(r.body));
+await call(admin, "DELETE", `/event-files/${talkFile.id}`);
+const source = sql(`select "storageKey" from "DeckFile" where "deckId" = '${deckId}' and kind = 'source'`);
+check("the file removed: the deck keeps its own", (await call(member, "GET", `/decks/${deckId}`)).status === 200 && readdirSync(STORAGE_DIR, { recursive: true }).some((file) => String(file).endsWith(source)));
+await send(bens, "Grace and peace.pdf", await paper.save());
+const again = await sent(admin, "Grace and peace.pdf");
+await call(admin, "DELETE", `/decks/${(await api(admin, "POST", `/event-files/${again.id}/deck`)).deckId}`);
+check("its deck deleted: another can be made", (await sent(admin, "Grace and peace.pdf")).canMakeDeck && !(await sent(admin, "Grace and peace.pdf")).deckId);
+for (const one of [again, broken]) await call(admin, "DELETE", `/event-files/${one.id}`);
 
 // --- limits
 sql(`insert into "TeamEventFile" (id, "eventId", date, "assignmentId", "sentBy", filename, "mimeType", "sizeBytes", "storageKey") select 'sf${stamp}' || n, '${event.id}', '${moved}', '${ben.id}', 'Ben', n || '.txt', 'text/plain', 1, 'none${stamp}' || n from generate_series(1, 20) n`);

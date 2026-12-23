@@ -1251,6 +1251,10 @@
               "email": true,
               "push": true
             },
+            "SPEAKER_FILES": {
+              "email": true,
+              "push": true
+            },
             "SWAP_OFFERED": {
               "email": true,
               "push": true
@@ -1601,6 +1605,10 @@
               "push": true
             },
             "VOLUNTEER_WITHDREW": {
+              "email": true,
+              "push": true
+            },
+            "SPEAKER_FILES": {
               "email": true,
               "push": true
             },
@@ -1962,6 +1970,10 @@
                 "push": true
               },
               "VOLUNTEER_WITHDREW": {
+                "email": true,
+                "push": true
+              },
+              "SPEAKER_FILES": {
                 "email": true,
                 "push": true
               },

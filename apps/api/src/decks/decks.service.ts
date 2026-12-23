@@ -4,6 +4,7 @@ import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFI
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
+import { buffer } from "node:stream/consumers";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { BrandsService } from "../brands/brands.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -22,6 +23,9 @@ import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
+
+/** A file in storage a deck's slides are made from. */
+type StoredSource = { storageKey: string; mimeType: string; filename: string; sizeBytes: number };
 
 const DECK_SELECT = {
   id: true,
@@ -363,15 +367,44 @@ export class DecksService {
     if (kind === "html") return this.importHtml(user, deckId, file);
     const mimeType = kind === "pdf" ? "application/pdf" : PPTX_TYPE;
     const stored = await this.storage.putUpload(file, mimeType);
-    const name = file.originalname.slice(0, 200);
+    await this.startImport(user, deckId, { storageKey: stored.hash, mimeType, filename: file.originalname, sizeBytes: stored.sizeBytes });
+    return this.get(user, deckId);
+  }
+
+  /**
+   * A new deck of the team's from a PDF or a PowerPoint stored already
+   * (issue #829: a speaker's), its slides made as an import's. `claim` is told
+   * the deck before they are: false when another was made meanwhile, and this
+   * one goes.
+   */
+  async createFromStored(user: AuthenticatedUser, teamId: string, file: StoredSource, claim: (deckId: string) => Promise<boolean>): Promise<string | null> {
+    const kind = file.sizeBytes > 0 && importKind(await buffer(await this.storage.stream(file.storageKey, { start: 0, end: Math.min(file.sizeBytes, 4096) - 1 })), file.filename);
+    if (kind !== "pdf" && kind !== "pptx") throw new BadRequestException("This file isn't a PDF or a PowerPoint that opens");
+    if (file.sizeBytes > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
+    await this.assertCanStore(user, { ownerTeamId: teamId }, file.sizeBytes);
+    const deck = await this.create(user, { name: file.filename.replace(/\.[a-z0-9]+$/i, "").trim().slice(0, 200) || file.filename.slice(0, 200), teamId });
+    try {
+      if (await claim(deck.id)) {
+        await this.startImport(user, deck.id, { ...file, mimeType: kind === "pdf" ? "application/pdf" : PPTX_TYPE });
+        return deck.id;
+      }
+    } catch (error) {
+      await this.remove(user, deck.id);
+      throw error;
+    }
+    await this.remove(user, deck.id);
+    return null;
+  }
+
+  private async startImport(user: AuthenticatedUser, deckId: string, file: StoredSource): Promise<void> {
+    const name = file.filename.slice(0, 200);
     const source = await this.prisma.client.deckFile.create({
-      data: { deckId, kind: "source", storageKey: stored.hash, mimeType, filename: name, sizeBytes: stored.sizeBytes, uploadedByUserId: user.id },
+      data: { deckId, kind: "source", storageKey: file.storageKey, mimeType: file.mimeType, filename: name, sizeBytes: file.sizeBytes, uploadedByUserId: user.id },
       select: { id: true },
     });
     const state: DeckImporting = { fileId: source.id, name, state: "waiting", done: 0, pages: 0 };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
     await this.queue.add("import", { deckId, fileId: source.id, userId: user.id, name }, { jobId: importJobId(source.id), removeOnComplete: 50, removeOnFail: 50 });
-    return this.get(user, deckId);
   }
 
   /**
