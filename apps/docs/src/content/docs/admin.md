@@ -25,7 +25,7 @@ The **Review** page also lists **Suggested changes** to catalogue songs (see [Su
 
 ## Global admins
 
-Global admins manage the whole server from **Admin**, one place at Oneverse for every app: on Oneverse's home at the top, at the foot of the rail in Songverse, and in every app under **Switch app**. Old links to Songverse's Admin still work.
+Global admins manage the whole server from **Admin**, one place at Oneverse for every app: in Oneverse's sidebar, at the foot of the rail in Songverse, and in every app under **Switch app**. Old links to Songverse's Admin still work.
 
 Its pages are down the side, or in the list at the top on a phone, grouped by what they're about:
 

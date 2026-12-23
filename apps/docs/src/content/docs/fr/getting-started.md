@@ -50,12 +50,12 @@ Quand vous vous connectez vous-même sur Oneverse (pas depuis une application), 
 
 - **Vos applications** : [Oneverse Plan](/fr/plan/) quand votre serveur l'a ; Songverse quand il est à vous (ci-dessous), ou **Activer mon Songverse** quand il ne l'est pas encore ; et **Screen** (la console qui pilote les écrans, voir [Écrans](/fr/screens/)) quand votre serveur l'a et que vous utilisez Songverse ou que votre rôle pilote les écrans.
 - **Vos prochaines dates** : les dates à venir de vos équipes, auxquelles vous répondez sur place - Je m'inscris, Si besoin, Pas disponible - comme dans [Mon calendrier](/fr/teams/#calendrier) ; le titre d'une date ouvre [sa page](/fr/teams/#la-page-dune-date). **Ouvrir le calendrier** les montre toutes.
-- **Calendrier**, en haut : les dates de vos équipes, un mois à la fois (voir [Le mois](#le-mois)).
+- **Calendrier**, dans la barre latérale : les dates de vos équipes, un mois à la fois (voir [Le mois](#le-mois)).
 - **Postes ouverts** : les parties qu'un autre groupe de votre organisation a ouvertes au vôtre (voir [Organisations](/fr/organizations/)), à prendre d'ici.
 - **Nouvelles** : les annonces qui vous ont été envoyées - de votre organisation, de vos équipes, de votre serveur. **Toutes les notifications** ouvre le reste. La cloche en haut liste tout, de toutes les applications.
-- **Vos équipes** : chacune ouvre sa page ici, pour voir qui en fait partie, la rejoindre ou la quitter ; **Toutes vos équipes** (ou **Équipes** en haut) les liste toutes. Les équipes se créent et se gèrent dans [Oneverse Plan](/fr/plan/) quand votre serveur l'a : **Nouvelle équipe dans Plan** et, pour les administrateurs d'une équipe, **La gérer dans Plan** (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)).
+- **Vos équipes** : chacune ouvre sa page ici, pour voir qui en fait partie, la rejoindre ou la quitter ; **Toutes vos équipes** (ou **Équipes** dans la barre latérale) les liste toutes. Les équipes se créent et se gèrent dans [Oneverse Plan](/fr/plan/) quand votre serveur l'a : **Nouvelle équipe dans Plan** et, pour les administrateurs d'une équipe, **La gérer dans Plan** (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)).
 - **Suivre** : le site web, les réseaux sociaux et les groupes WhatsApp de votre organisation, tirés de sa marque (voir [Marques](/fr/brands/)). Seuls ses membres les voient.
-- **Réglages** : votre profil, votre photo, votre langue et vos clés d'accès (**Paramètres**, aussi en haut), et la façon dont les notifications vous parviennent (voir [Votre compte](/fr/account/)).
+- **Réglages** : votre profil, votre photo, votre langue et vos clés d'accès (aussi **Paramètres**, sous votre photo en bas de la barre latérale), et la façon dont les notifications vous parviennent (voir [Votre compte](/fr/account/)).
 
 Dans plusieurs organisations, la liste en haut choisit celle que montre l'accueil : ses équipes, ses nouvelles et ses liens. Cet appareil s'en souvient.
 
@@ -63,15 +63,17 @@ Oneverse, c'est ce qui est à vous - vos dates, vos réponses, vos équipes et v
 
 ### Le mois
 
-**Calendrier**, en haut d'Oneverse, montre un mois en grille : chaque date est une pastille sur son jour, à la couleur de son équipe, marquée de votre réponse - **Vous y êtes**, **Inscrit**, **Si besoin**, **Pas disponible** ou **Attend votre réponse**. Les flèches changent de mois et **Aujourd'hui** revient à celui-ci ; l'adresse le garde. Choisissez un jour et ses dates s'affichent à côté du mois, avec vos réponses comme sur l'accueil ; le titre d'une date ouvre sa page. Quand des dates attendent votre réponse, une barre au-dessus du mois dit combien, et **Répondre** choisit la première. Avec plusieurs équipes, **Équipes affichées** masque ou montre les dates de chacune sur cet appareil. Sur un téléphone, le mois est petit, un point pour chaque date, et les dates du jour sont en dessous.
+**Calendrier**, dans la barre latérale d'Oneverse, montre un mois en grille : chaque date est une pastille sur son jour, à la couleur de son équipe, marquée de votre réponse - **Vous y êtes**, **Inscrit**, **Si besoin**, **Pas disponible** ou **Attend votre réponse**. Les flèches changent de mois et **Aujourd'hui** revient à celui-ci ; l'adresse le garde. Choisissez un jour et ses dates s'affichent à côté du mois, avec vos réponses comme sur l'accueil ; le titre d'une date ouvre sa page. Quand des dates attendent votre réponse, une barre au-dessus du mois dit combien, et **Répondre** choisit la première. Avec plusieurs équipes, **Équipes affichées** masque ou montre les dates de chacune sur cet appareil. Sur un téléphone, le mois est petit, un point pour chaque date, et les dates du jour sont en dessous.
 
 ## Changer d'application
 
-Chaque application a en haut le même bouton **Changer d'application** : dans Songverse, c'est le logo de Songverse en haut de la barre latérale, avec une petite flèche dans son coin. Il ouvre la liste de l'accueil d'Oneverse, d'Oneverse Plan, de Songverse et de la console de Screen : les applications que vous avez sur l'accueil (ci-dessus), celle où vous êtes marquée. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; un déroulé entre Songverse et Screen (sa console pour ce déroulé). Sinon, elle s'ouvre sur son accueil. Les administrateurs du serveur ont **Administration** en dessous. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
+Chaque application a la même barre latérale, teintée de sa propre couleur pour que vous sachiez toujours où vous êtes : Oneverse est pierre, Oneverse Plan vert, Songverse bleu nuit, Slides rose et Screen acier. Le logo et le nom de l'application sont en haut, ses pages en dessous, et votre photo en bas, avec vos paramètres et **Se déconnecter**. Sur un téléphone, le logo et le nom sont en haut de la page, et le bouton à côté ouvre la barre latérale (dans Slides, une barre étroite reste à côté de la page).
+
+Le logo, avec une petite flèche dans son coin, est **Changer d'application** : il liste les applications que vous avez sur l'accueil d'Oneverse (ci-dessus), à quoi sert chacune, et marque celle où vous êtes **Vous êtes ici**. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; un déroulé entre Songverse et Screen (sa console pour ce déroulé). Sinon, elle s'ouvre sur son accueil. Les administrateurs du serveur ont **Administration** en dessous. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
 
 ## Se repérer
 
-La barre latérale à gauche est la même sur chaque page. Sur son bord gauche, une colonne nomme les groupes de Songverse :
+La barre latérale de Songverse est la même sur chaque page. Sur son bord gauche, une colonne nomme les groupes de Songverse :
 
 - **Bibliothèque** - tous les chants que vous pouvez voir : les vôtres, ceux de vos équipes et ceux du catalogue global (voir [La bibliothèque](/fr/library/)), et dans son panneau les **Recueils**, des collections de chants, numérotées ou non (voir [Recueils](/fr/songbooks/)).
 - **Déroulés** - vos déroulés. Voir [Déroulés](/fr/sets/).
@@ -111,7 +113,7 @@ Quand vous vous souvenez des paroles mais pas du titre - « celui qui dit *mes c
 
 ## Édition, Session et Live
 
-Le sélecteur en haut à droite de chaque page change le mode de Songverse. Chaque mode a son propre aspect, pour que vous sachiez toujours où vous en êtes :
+Le sélecteur en haut à droite de chaque page change le mode de Songverse. Chaque mode a son propre aspect, pour que vous sachiez toujours où vous en êtes (la barre latérale garde la couleur de Songverse) :
 
 - **Édition** - pour écrire les chants, préparer les versions et les déroulés. Des gris neutres.
 - **Session** - pour apprendre et répéter, seul ou avec le groupe. Vert. Les pistes d'un chant s'y écoutent (voir [Pistes](/fr/library/#pistes)).

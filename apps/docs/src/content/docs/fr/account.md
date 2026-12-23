@@ -3,7 +3,7 @@ title: Votre compte
 description: Les paramètres - votre profil, la langue et l'apparence, la connexion, les notifications, et les paramètres de chaque application.
 ---
 
-Tout ce qui vous concerne se trouve dans **Paramètres** : choisissez votre nom en bas de la barre latérale, puis **Paramètres** (dans Oneverse et Oneverse Plan, sous votre photo). C'est la même page dans toutes les applications. Sur un ordinateur, ses sections sont listées sur le côté ; sur un téléphone, choisissez-en une dans la liste en haut.
+Tout ce qui vous concerne se trouve dans **Paramètres** : choisissez votre photo en bas de la barre latérale, puis **Paramètres**. C'est la même page dans toutes les applications. Sur un ordinateur, ses sections sont listées sur le côté ; sur un téléphone, choisissez-en une dans la liste en haut.
 
 - **Toutes les applications** : **Compte** et **Notifications** - les mêmes où que vous les changiez - et **Sauvegardes**, sur Oneverse.
 - **Paramètres des applications** : **Songverse** et **Oneverse Plan**, ceux de chaque application. Celle où vous êtes montre les siens ; ceux d'une autre s'ouvrent dans celle-ci.
@@ -20,7 +20,7 @@ Les liens vers les anciennes pages (les réglages du tableau de bord, **Paramèt
 Une carte à part, sous votre profil, dans toutes les applications :
 
 - **Langue** - toutes les applications, les e-mails et les notifications l'utilisent.
-- **Apparence** - **Clair**, **Sombre** ou **Auto**. Auto suit le choix de chaque appareil. Tant que vous n'en choisissez pas, chaque appareil garde le sien. Elle est gardée sur votre compte : toutes les applications et tous les appareils la suivent ; Live, dans Songverse, reste sombre. Les boutons en haut à droite de Oneverse et la lune de la barre latérale de Songverse la changent aussi.
+- **Apparence** - **Clair**, **Sombre** ou **Auto**. Auto suit le choix de chaque appareil. Tant que vous n'en choisissez pas, chaque appareil garde le sien. Elle est gardée sur votre compte : toutes les applications et tous les appareils la suivent ; Live, dans Songverse, reste sombre. Le menu sous votre photo, dans la barre latérale, la change aussi.
 
 Sur la page de connexion, l'œil d'un champ de mot de passe montre ce que vous avez saisi.
 

@@ -3,7 +3,7 @@ title: Your account
 description: Settings - your profile, language and appearance, sign-in, notifications, and each app's own settings.
 ---
 
-Everything about you is under **Settings**: choose your name at the bottom of the sidebar, then **Settings** (in Oneverse and Oneverse Plan, it's under your picture). It's the same page in every app. On a computer its sections are listed down the side; on a phone, pick one from the list at the top.
+Everything about you is under **Settings**: choose your picture at the bottom of the sidebar, then **Settings**. It's the same page in every app. On a computer its sections are listed down the side; on a phone, pick one from the list at the top.
 
 - **Every app**: **Account** and **Notifications** - the same wherever you change them - and **Backups**, at Oneverse.
 - **App settings**: **Songverse** and **Oneverse Plan**, each app's own. The app you're in shows its own; another app's opens in that app.
@@ -20,7 +20,7 @@ Links to the old pages (the Dashboard's settings, **Account settings**) bring yo
 Its own card, under your profile, in every app:
 
 - **Language** - every app, email and notification uses it.
-- **Appearance** - **Light**, **Dark** or **Auto**. Auto follows each device's own choice. Until you pick one, each device keeps what it had. It's kept on your account, so every app and device follows it; Live in Songverse stays dark. The buttons in Oneverse's top corner and the moon in Songverse's sidebar change it too.
+- **Appearance** - **Light**, **Dark** or **Auto**. Auto follows each device's own choice. Until you pick one, each device keeps what it had. It's kept on your account, so every app and device follows it; Live in Songverse stays dark. The menu under your picture, in the sidebar, changes it too.
 
 On the sign-in page, the eye in a password field shows what you typed.
 

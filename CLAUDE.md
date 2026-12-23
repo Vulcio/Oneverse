@@ -169,6 +169,13 @@ in, invite links' `JoinPage` with `openInviteLink`), and the account's own
 cards (`account-cards`: name and picture, email, passkeys, language). An app
 keeps its routes; a change to signing in or the account goes there, once.
 
+Every app has the same tinted sidebar (issue #855): `AppRail` (`packages/app/src/components/app-rail.tsx`), inside
+`AppFrame` (rail, top bar, phone menu, the page at full width) in Oneverse, Plan and Screen's console, beside its own
+panels in Slides; Songverse's `NestedSidebar` draws its own rail with the same classes. An app's two colours are
+`data-app`'s in `packages/ui/src/theme.css`, the only place they're written: `bg-app` for a logo or tile,
+`app-tint` with `bg-app-rail`/`bg-app-panel` for what's drawn on the sidebar. Songverse's modes change the page's
+tokens, never the sidebar's. No page caps its own width: put cards side by side instead.
+
 People sign in at Oneverse (`apps/oneverse`, issue #303,
 `docs/sign-in-with-oneverse.md`): accounts, passkeys and BetterAuth's cookie
 live there. Songverse and Planiverse are OAuth clients of the API

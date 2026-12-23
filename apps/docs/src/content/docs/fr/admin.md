@@ -25,7 +25,7 @@ La page **Relecture** liste aussi les **Modifications proposées** pour les chan
 
 ## Administrateurs globaux
 
-Les administrateurs globaux gèrent tout le serveur depuis **Administration**, un seul endroit chez Oneverse pour toutes les applications : en haut de l'accueil d'Oneverse, en bas de la colonne dans Songverse, et dans chaque application sous **Changer d'application**. Les anciens liens vers l'administration de Songverse marchent toujours.
+Les administrateurs globaux gèrent tout le serveur depuis **Administration**, un seul endroit chez Oneverse pour toutes les applications : dans la barre latérale d'Oneverse, en bas de la colonne dans Songverse, et dans chaque application sous **Changer d'application**. Les anciens liens vers l'administration de Songverse marchent toujours.
 
 Ses pages sont sur le côté, ou dans la liste en haut sur un téléphone, regroupées selon ce qu'elles concernent :
 

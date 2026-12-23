@@ -50,12 +50,12 @@ Signing in at Oneverse yourself (not from an app) lands you on its home, at the 
 
 - **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
 - **Your next dates**: the coming dates of your teams, answered right there - Sign up, If needed, Can't make it - as in [My calendar](/teams/#calendar); a date's title opens [its page](/teams/#a-dates-page). **Open the calendar** shows them all.
-- **Calendar**, at the top: your teams' dates a month at a time (see [The month](#the-month)).
+- **Calendar**, in the sidebar: your teams' dates a month at a time (see [The month](#the-month)).
 - **Open places**: parts another group of your organisation opened to yours (see [Organisations](/organizations/)), taken from here.
 - **News**: the announcements you were sent - your organisation's, your teams', your server's. **All notifications** opens the rest. The bell at the top lists everything, from every app.
-- **Your teams**: each opens its page here, to see who's in it, join or leave; **All your teams** (or **Teams** at the top) lists them all. Teams are made and run in [Oneverse Plan](/plan/) when your server has it: **New team in Plan** and, for a team's admins, **Run it in Plan** (see [Teams](/teams/#creating-a-team-and-inviting-people)).
+- **Your teams**: each opens its page here, to see who's in it, join or leave; **All your teams** (or **Teams** in the sidebar) lists them all. Teams are made and run in [Oneverse Plan](/plan/) when your server has it: **New team in Plan** and, for a team's admins, **Run it in Plan** (see [Teams](/teams/#creating-a-team-and-inviting-people)).
 - **Follow**: your organisation's website, social networks and WhatsApp groups, from its brand (see [Brands](/brands/)). Only its members see them.
-- **Settings**: your profile, picture, language and passkeys (**Settings**, also at the top), and how notifications reach you (see [Your account](/account/)).
+- **Settings**: your profile, picture, language and passkeys (also **Settings**, under your picture at the foot of the sidebar), and how notifications reach you (see [Your account](/account/)).
 
 In several organisations, the list at the top picks the one the home shows: its teams, news and links. This device remembers it.
 
@@ -63,15 +63,17 @@ Oneverse is what's yours - your dates, answers, teams and account; [Oneverse Pla
 
 ### The month
 
-**Calendar**, at the top of Oneverse, shows a month as a grid: each date is a chip on its day, in its team's colour, marked with your answer - **You're on**, **Signed up**, **If needed**, **Can't make it**, or **Waiting for your answer**. The arrows change the month and **Today** comes back to this one; the address keeps it. Pick a day and its dates show beside the month, answered there as on the home; a date's title opens its page. When dates wait for your answer, a bar above the month says how many, and **Answer** picks the first. With several teams, **Teams shown** hides or shows each one's dates on this device. On a phone the month is small, a dot for each date, and the day's dates are under it.
+**Calendar**, in Oneverse's sidebar, shows a month as a grid: each date is a chip on its day, in its team's colour, marked with your answer - **You're on**, **Signed up**, **If needed**, **Can't make it**, or **Waiting for your answer**. The arrows change the month and **Today** comes back to this one; the address keeps it. Pick a day and its dates show beside the month, answered there as on the home; a date's title opens its page. When dates wait for your answer, a bar above the month says how many, and **Answer** picks the first. With several teams, **Teams shown** hides or shows each one's dates on this device. On a phone the month is small, a dot for each date, and the day's dates are under it.
 
 ## Switching apps
 
-Every app has the same **Switch app** button at the top: in Songverse, it's Songverse's logo at the top of the sidebar, with a small arrow on its corner. It opens a list of Oneverse's home, Oneverse Plan, Songverse and Screen's console: the apps you have on its home (above), the one you're in marked. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The server's admins have **Admin** under them. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
+Every app has the same sidebar, tinted in the app's own colour so you always know which one you're in: Oneverse is stone, Oneverse Plan green, Songverse midnight blue, Slides rose and Screen steel. The app's logo and name are at its top, its places below, and your picture at its foot, with your settings and **Sign out**. On a phone, the logo and name are at the top of the page, and the button beside them opens the sidebar (in Slides, a narrow one stays beside the page).
+
+The logo, with a small arrow on its corner, is **Switch app**: it lists the apps you have on Oneverse's home (above), what each is for, and marks the one you're in **You're here**. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The server's admins have **Admin** under them. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
 
 ## Finding your way around
 
-The sidebar on the left is the same on every page. Down its left side, a rail names Songverse's groups:
+Songverse's sidebar is the same on every page. Down its left side, a rail names Songverse's groups:
 
 - **Library** - every song you can see: yours, your teams' and the global catalogue's (see [The library](/library/)), and in its panel the **Songbooks**, collections of songs, numbered or not (see [Songbooks](/songbooks/)).
 - **Sets** - your song lists. See [Sets](/sets/).
@@ -111,7 +113,7 @@ When you remember the words but not the title - "the one that goes *my chains ar
 
 ## Edit, Practice and Live
 
-The switch at the top right of every page changes Songverse's mode. Each mode has its own look, so you always know which one you're in:
+The switch at the top right of every page changes Songverse's mode. Each mode has its own look, so you always know which one you're in (the sidebar keeps Songverse's colour):
 
 - **Edit** - to write songs, prepare versions and sets. Neutral greys.
 - **Practice** - to learn and rehearse, alone or with the band. Green. A song's stems play here (see [Stems](/library/#stems)).
