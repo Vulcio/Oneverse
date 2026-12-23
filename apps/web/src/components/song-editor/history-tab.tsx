@@ -10,6 +10,7 @@ import {
   type SongSnapshot,
 } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { History, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -174,12 +175,12 @@ export function HistoryTab({
 }
 
 /** Who saved it: "Brice", or "Brice via Claude" through an AI app (issue #751). */
-function byWhom(entry: SongRevisionEntry, t: (key: string, options?: Record<string, unknown>) => string): string | undefined {
+function byWhom(entry: SongRevisionEntry, t: TFunction): string | undefined {
   const name = entry.author?.displayName;
   return name && entry.viaApp ? t("history.byVia", { name, app: entry.viaApp }) : name;
 }
 
-function summary(entry: SongRevisionEntry, t: (key: string, options?: Record<string, unknown>) => string, when: (date: string) => string): string {
+function summary(entry: SongRevisionEntry, t: TFunction, when: (date: string) => string): string {
   switch (entry.kind) {
     case "CREATED":
       return t("history.created");

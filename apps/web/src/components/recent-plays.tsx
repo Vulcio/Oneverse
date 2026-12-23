@@ -1,11 +1,12 @@
 import { playedTooOften, type RecentPlays } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { formatSetDay } from "#/lib/setlists";
 
 /** "Played 3 times in 6 weeks · last 12 Oct" (issue #335): how often a song was in the team's sets lately. */
-export function recentPlaysText(plays: RecentPlays, t: (key: string, options?: Record<string, unknown>) => string, locale: string): string {
+export function recentPlaysText(plays: RecentPlays, t: TFunction, locale: string): string {
   if (plays.count === 0) return t("recentPlays.none", { count: plays.weeks });
   return [t("recentPlays.played", { count: plays.count, weeks: plays.weeks }), plays.last ? t("recentPlays.last", { date: formatSetDay(plays.last, locale) }) : null].filter(Boolean).join(" · ");
 }

@@ -1,5 +1,6 @@
 import { composeBuiltInTemplate, screenTemplateFor, formatScreenCode, SCREEN_ROLES, type ScreenRole, normalizeScreenCode, screenCodeFromQr, SCREEN_PAIRING_LENGTHS, SCREEN_SWITCHABLE_LAYERS, type ScreenPairingLength, SCREEN_TEMPLATES, type Resource, type ScreenOwnerRequest, type ScreenSummary, type ScreenTheme, type ScreenTier, type ScreenThemeSummary, type SetlistSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { Building2, MonitorCheck, MonitorUp, Plus, Radio, ScanQrCode, Settings2, User, Users, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
@@ -234,7 +235,7 @@ const ownerFilter = (owner: ScreenSummary["owner"]): ScreenFilter => (owner.kind
 const OWNER_ICONS: Record<ScreenSummary["owner"]["kind"], LucideIcon> = { user: User, team: Users, organization: Building2 };
 
 /** The filters the screens call for: all, one's own, then each team's and organisation's that has some. */
-function screenFilters(screens: ScreenSummary[], t: (key: string, values?: Record<string, unknown>) => string) {
+function screenFilters(screens: ScreenSummary[], t: TFunction) {
   const filters = new Map<ScreenFilter, { value: ScreenFilter; label: string; icon?: LucideIcon }>([
     ["all", { value: "all", label: t("screens.filterAll") }],
     ["user", { value: "user", label: t("screens.filterMine"), icon: User }],

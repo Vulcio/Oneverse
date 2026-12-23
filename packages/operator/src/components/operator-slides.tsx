@@ -1,4 +1,5 @@
 import { autoProgress, newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -377,7 +378,7 @@ function PlayerChip({ name, onRemove }: { name: string; onRemove: (() => Promise
 }
 
 /** A Quiz slide's step as the console names it (issue #714): Join, "2 · Asking", "2 · Results", Leaderboard, Podium. */
-function quizStepLabel(deck: SetItemDeck | null, slide: ScreenSlide | undefined, t: (key: string, options?: Record<string, unknown>) => string): string | null {
+function quizStepLabel(deck: SetItemDeck | null, slide: ScreenSlide | undefined, t: TFunction): string | null {
   const deckSlide = slide?.deck ? deck?.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
   const quiz = deckSlide?.quiz ? deck?.quizzes?.[deckSlide.quiz.quizId] : undefined;
   if (!quiz) return null;
@@ -635,7 +636,7 @@ export function DisplayMenu() {
       <NativeSelect compact value={String(display[key])} onChange={(event) => changeOperatorDisplay({ [key]: event.target.value } as Partial<OperatorDisplay>)} data-testid={`operator-display-${key}`}>
         {values.map((value) => (
           <option key={String(value)} value={String(value)}>
-            {t(`screens.operator.display.${key}Options.${String(value)}`)}
+            {t(`screens.operator.display.${key as string}Options.${String(value)}`)}
           </option>
         ))}
       </NativeSelect>
