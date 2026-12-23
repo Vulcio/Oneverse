@@ -343,7 +343,7 @@ A slide's animations play a click at a time, as in PowerPoint: moving on shows t
 
 In **Play**, among the controls at the bottom, and on the operator's console:
 
-- **Laser pointer** (**L** in Play): a red dot follows the mouse, or a finger while it's down, and goes when you let go.
+- **Laser pointer** (**L** in Play): a soft white disc follows the mouse, or a finger while it's down, and goes when you let go.
 - **Highlighter** (**H** in Play): draws over the slide. The lines stay for the slide's next steps and go when another slide comes, or with **Wipe the highlights**. They're never part of the presentation, and a screen that comes on later doesn't have them.
 - **Show where I press**: a circle shows where you press something that reacts, such as a button or an HTML piece, so the room sees it. It's on until you turn it off, for this device.
 

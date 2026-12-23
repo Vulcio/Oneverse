@@ -345,7 +345,7 @@ Les animations d'une diapositive se jouent un clic à la fois, comme dans PowerP
 
 Dans **Lire**, parmi les commandes en bas, et sur la console de l'opérateur :
 
-- **Pointeur laser** (**L** dans Lire) : un point rouge suit la souris, ou le doigt tant qu'il est posé, et disparaît quand vous le levez.
+- **Pointeur laser** (**L** dans Lire) : un disque blanc translucide suit la souris, ou le doigt tant qu'il est posé, et disparaît quand vous le levez.
 - **Surligneur** (**H** dans Lire) : dessine sur la diapositive. Les traits restent pendant les étapes suivantes de la diapositive et s'en vont avec elle, ou avec **Effacer le surlignage**. Ils ne font jamais partie de la présentation, et un écran allumé plus tard ne les a pas.
 - **Montrer où j'appuie** : un cercle montre où vous appuyez sur ce qui réagit, comme un bouton ou un élément HTML, pour que la salle le voie. C'est activé jusqu'à ce que vous le désactiviez, pour cet appareil.
 

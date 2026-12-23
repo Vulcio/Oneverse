@@ -1,5 +1,5 @@
 import type { PointPlace, SyncPoint } from "@oneverse/core";
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type PointerEvent, type PointerEventHandler } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useSyncExternalStore, type PointerEvent, type PointerEventHandler } from "react";
 import { PRESS_SHOWN_MS, showPresses, type PointerTool, type Pointing } from "../lib/pointing.js";
 
 /**
@@ -25,11 +25,7 @@ const within = (value: number) => Math.min(1, Math.max(0, value));
 /** Where on `box` a point of the page is, as fractions of it. */
 export const placeIn = (box: DOMRect, x: number, y: number): PointPlace => [within((x - box.left) / (box.width || 1)), within((y - box.top) / (box.height || 1))];
 
-/** The laser's colour, a warm red seen on light and dark alike. */
-const LASER = "#ff3b30";
 const HIGHLIGHT = "#ffd60a";
-/** How long the laser's trail is. */
-const TRAIL_MS = 160;
 /** The nearest two places of a highlighter's line are (fractions of the slide). */
 const LINE_STEP = 0.004;
 
@@ -39,9 +35,8 @@ export function PointedAt({ slideId, width, height, here: { pointing, tool, onPo
   const { laser, lines } = useSyncExternalStore(pointing.subscribe, () => pointing.of(slideId), () => pointing.of(slideId));
   useEffect(() => () => pointing.drop(slideId), [pointing, slideId]);
   const dot = useRef<SVGGElement>(null);
-  const trail = useRef<SVGPolylineElement>(null);
+  const edge = useId();
   useEffect(() => {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     const draw = () => {
       const { places, gone } = pointing.of(slideId).laser;
@@ -55,9 +50,7 @@ export function PointedAt({ slideId, width, height, here: { pointing, tool, onPo
         const part = to.at > from.at ? within((now - from.at) / (to.at - from.at)) : 1;
         const head = [0, 1].map((axis) => (from.place[axis]! + (to.place[axis]! - from.place[axis]!) * part) * (axis ? height : width));
         dot.current?.setAttribute("transform", `translate(${head.join(" ")})`);
-        const behind = still ? [] : places.filter((one) => one.at <= now && one.at > now - TRAIL_MS).map((one) => `${one.place[0] * width},${one.place[1] * height}`);
-        trail.current?.setAttribute("points", behind.length ? [...behind, head.join(",")].join(" ") : "");
-      } else trail.current?.setAttribute("points", "");
+      }
       if (shown) frame = requestAnimationFrame(draw);
     };
     draw();
@@ -117,11 +110,15 @@ export function PointedAt({ slideId, width, height, here: { pointing, tool, onPo
       {presses.map(({ id, place, at }) => (
         <Pressed key={id} since={at} x={place[0] * width} y={place[1] * height} r={unit * 0.06} />
       ))}
-      <polyline ref={trail} fill="none" stroke={LASER} strokeOpacity={0.45} strokeWidth={unit * 0.012} strokeLinecap="round" strokeLinejoin="round" />
+      {/* A soft white disc, with a faint shadow around it that shows it on a white slide. */}
+      <radialGradient id={edge}>
+        <stop offset="0.72" stopColor="#000000" stopOpacity={0} />
+        <stop offset="0.76" stopColor="#000000" stopOpacity={0.28} />
+        <stop offset="1" stopColor="#000000" stopOpacity={0} />
+      </radialGradient>
       <g ref={dot} style={{ visibility: "hidden" }} data-testid="deck-laser">
-        <circle r={unit * 0.022} fill={LASER} opacity={0.3} />
-        <circle r={unit * 0.012} fill={LASER} />
-        <circle r={unit * 0.005} fill="#ffffff" />
+        <circle r={unit * 0.04} fill={`url(#${edge})`} />
+        <circle r={unit * 0.03} fill="#ffffff" fillOpacity={0.5} />
       </g>
     </svg>
   );

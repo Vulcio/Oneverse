@@ -18,7 +18,7 @@ export interface PointedPress {
 }
 
 const NOTHING: SlidePointed = { laser: { places: [], gone: 0 }, lines: [] };
-/** How much of the laser's way is kept: its trail, and what's still to come. */
+/** How much of the laser's way is kept: where it comes from, on its way to the next place. */
 const LASER_KEPT_MS = 1000;
 /** How long a press's circle shows. */
 export const PRESS_SHOWN_MS = 700;
