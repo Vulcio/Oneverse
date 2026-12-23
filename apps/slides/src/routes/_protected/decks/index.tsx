@@ -12,10 +12,13 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { ownerKey, ownerRequest, useDeckActions, useOwnerChoices } from "#/components/deck-actions";
 import { DeckCard, SelectionBar } from "#/components/deck-card";
+import { DeckPreview } from "#/components/deck-preview";
+import { SendingCard, useDropImport } from "#/components/drop-import";
 import { LayoutTiles, LightChoices } from "#/components/canvas-layout";
 import { SlideSizeFields, usableSize } from "#/components/slide-size";
 import { browseRailItems, Rail } from "#/components/rail";
 import { apiClient } from "#/lib/api-client";
+import { IMPORT_ACCEPT, importAsDeck, importedName } from "#/lib/import-file";
 import { cn } from "@oneverse/ui/lib/utils";
 
 /** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations, or the archived ones (issue #867); and whose. */
@@ -23,19 +26,25 @@ type DecksView = "all" | "recent" | "shared" | "archived";
 
 /** The decks one can open (issue #646): one's own, one's teams' and organisations'. */
 export const Route = createFileRoute("/_protected/decks/")({
-  validateSearch: (search: Record<string, unknown>): { view?: DecksView; owner?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { view?: DecksView; owner?: string; /** One looked at without the editor (issue #876). */ preview?: string } => ({
     view: search.view === "recent" || search.view === "shared" || search.view === "archived" ? search.view : undefined,
     owner: typeof search.owner === "string" && /^(mine|team:|organization:)/.test(search.owner) ? search.owner : undefined,
+    preview: typeof search.preview === "string" ? search.preview : undefined,
   }),
   component: DecksPage,
 });
+
+/** How often the list is read again while slides are being made, and how long one that doesn't move on is waited for. */
+const IMPORT_POLL_MS = 2500;
+const IMPORT_WAIT_MS = 10 * 60_000;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 function DecksPage() {
   const { t } = useTranslation();
   const { session } = Route.useRouteContext();
-  const { view = "all", owner } = Route.useSearch();
+  const { view = "all", owner, preview } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [decks, setDecks] = useState<DeckSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState<"blank" | "import" | null>(null);
@@ -44,7 +53,7 @@ function DecksPage() {
   const showing = useRef(archived);
   const read = useCallback(
     () =>
-      void apiClient
+      apiClient
         .listDecks({ archived })
         // Another list was opened since.
         .then((found) => (showing.current === archived ? setDecks(found) : null))
@@ -54,8 +63,15 @@ function DecksPage() {
   useEffect(() => {
     showing.current = archived;
     setDecks(null);
-    read();
+    void read();
   }, [archived, read]);
+  // Slides being made from a file: how far they got, until they're done.
+  const waiting = !!decks?.some((deck) => (deck.importing?.state === "waiting" || deck.importing?.state === "working") && Date.now() - Date.parse(deck.updatedAt) < IMPORT_WAIT_MS);
+  useEffect(() => {
+    if (!waiting) return;
+    const poll = setInterval(() => void read(), IMPORT_POLL_MS);
+    return () => clearInterval(poll);
+  }, [waiting, read]);
   // Whose decks there are: one's own, then each team and organisation, with how many.
   const owners = useMemo(() => {
     const found = new Map<string, { key: string; name: string; count: number; scope: DeckSummary["ownerScope"] }>();
@@ -80,8 +96,23 @@ function DecksPage() {
   const none = () => setChosen(new Set());
   const { actions, dialogs, busy } = useDeckActions(() => {
     none();
-    read();
+    void read();
   });
+  // Files dropped on the page (issue #876) go to whose list is shown, when one makes presentations for them.
+  const dropOwner = owner && owner !== "mine" && decks?.some((deck) => ownerKey(deck) === owner && deck.canEdit) ? owner : "";
+  const { sending, cover } = useDropImport({
+    owner: dropOwner,
+    ownerName: owners.find((one) => one.key === dropOwner)?.name ?? null,
+    paused: making !== null || !!preview,
+    // Where they'll be seen.
+    onStart: () => {
+      setQuery("");
+      if (archived || (view === "shared" && !dropOwner) || (owner && owner !== (dropOwner || "mine"))) void navigate({ search: {} });
+    },
+    onSent: read,
+  });
+  const beingSent = new Set(sending.map((file) => file.deckId));
+  const listed = shown.filter((deck) => !beingSent.has(deck.id));
   const all = () => setChosen(new Set(selectable.map((deck) => deck.id)));
   const toggle = (id: string, range: boolean) => {
     const next = new Set(selected.map((deck) => deck.id));
@@ -122,7 +153,8 @@ function DecksPage() {
             ))}
         </nav>
       </aside>
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        {cover}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           {selected.length ? <SelectionBar decks={selected} all={selected.length === selectable.length} archived={archived} busy={busy} actions={actions} onAll={all} onNone={none} /> : null}
           <label className={cn("relative flex max-w-sm flex-1 items-center", selected.length && "hidden")}>
@@ -146,17 +178,21 @@ function DecksPage() {
           </h1>
           {error ? <FieldError>{error}</FieldError> : null}
           {decks === null && !error ? <Spinner label={t("common.loading")} /> : null}
-          {decks && shown.length === 0 ? <p className="text-muted-foreground">{decks.length === 0 ? t(archived ? "slidesApp.browse.archivedNone" : "slidesApp.empty") : t("slidesApp.browse.none")}</p> : null}
-          {shown.length > 0 ? (
+          {decks && listed.length === 0 && !sending.length ? <p className="text-muted-foreground">{decks.length === 0 ? t(archived ? "slidesApp.browse.archivedNone" : "slidesApp.empty") : t("slidesApp.browse.none")}</p> : null}
+          {listed.length > 0 || sending.length > 0 ? (
             <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="deck-list">
-              {shown.map((deck) => (
-                <DeckCard key={deck.id} deck={deck} actions={actions} selecting={{ any: selected.length > 0, selected: chosen.has(deck.id), with: selected, toggle: (range) => toggle(deck.id, range) }} />
+              {sending.map((file) => (
+                <SendingCard key={file.key} file={file} />
+              ))}
+              {listed.map((deck) => (
+                <DeckCard key={deck.id} deck={deck} actions={actions} onPreview={() => void navigate({ search: (now) => ({ ...now, preview: deck.id }) })} selecting={{ any: selected.length > 0, selected: chosen.has(deck.id), with: selected, toggle: (range) => toggle(deck.id, range) }} />
               ))}
             </ul>
           ) : null}
         </div>
       </main>
       {dialogs}
+      <DeckPreview deckId={preview ?? null} onClose={() => void navigate({ search: (now) => ({ ...now, preview: undefined }), replace: true })} />
       <NewDeckDialog making={making} onClose={() => setMaking(null)} />
     </div>
   );
@@ -195,14 +231,19 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
     setBusy(true);
     setError(null);
     try {
-      const deck = await apiClient.createDeck({
-        name: name.trim() || file?.name.replace(/\.(oneverse|zip|pdf|pptx|ppsx|potx|ppt|pps|pot|odp|otp|html?)$/i, "") || t("slidesApp.untitled"),
-        ...ownerRequest(owner),
-        // Its slide size (issue #680); an imported file brings its own.
-        ...(making === "blank" ? { document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size) } : {}),
-      });
-      if (file) await apiClient.importIntoDeck(deck.id, file, file.name);
-      await navigate({ to: "/decks/$deckId", params: { deckId: deck.id } });
+      const called = name.trim() || (file && importedName(file)) || t("slidesApp.untitled");
+      const deckId =
+        making === "import" && file
+          ? await importAsDeck(file, called, ownerRequest(owner))
+          : (
+              await apiClient.createDeck({
+                name: called,
+                ...ownerRequest(owner),
+                // Its slide size (issue #680); an imported file brings its own.
+                document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size),
+              })
+            ).id;
+      await navigate({ to: "/decks/$deckId", params: { deckId } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : message(err));
       setBusy(false);
@@ -218,12 +259,12 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
           </DialogHeader>
           {making === "import" ? (
             <Field>
-              <input ref={input} type="file" accept=".oneverse,.zip,application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,application/vnd.oasis.opendocument.presentation,.odp,.otp,text/html,.html,.htm" className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
+              <input ref={input} type="file" accept={IMPORT_ACCEPT} className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
             </Field>
           ) : null}
           <Field>
             <FieldLabel htmlFor="deck-name">{t("slidesApp.name")}</FieldLabel>
-            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={file?.name.replace(/\.(oneverse|zip|pdf|pptx|ppsx|potx|ppt|pps|pot|odp|otp|html?)$/i, "") || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
+            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={(file && importedName(file)) || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
           </Field>
           {choices.length > 0 ? (
             <Field>

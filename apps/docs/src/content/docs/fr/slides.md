@@ -11,11 +11,13 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 
 ## Vos présentations
 
-**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe ou une organisation. **Rechercher une présentation** les trouve par leur nom.
+**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée ; un cadenas y marque celles qui sont à vous, que vous seul·e pouvez ouvrir. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe ou une organisation. **Rechercher une présentation** les trouve par leur nom.
+
+Pour regarder une présentation sans ouvrir l'éditeur, appuyez sur le bouton **Aperçu** (un œil) qui vient sur sa carte avec la souris, choisissez **Aperçu** dans son menu, ou appuyez sur la barre d'espace sur sa carte. Ses diapositives s'affichent comme sur les écrans, animations comprises : parcourez-les avec **Précédente** et **Suivante**, les flèches du clavier ou un clic sur la diapositive, ou allez à l'une d'elles par les vignettes en dessous. **Lire** la montre en plein écran, et **Modifier** ouvre l'éditeur. Appuyer sur la carte d'une présentation que vous ne pouvez pas modifier ouvre son aperçu ; **Ouvrir** y est pour le reste.
 
 Un clic droit sur la carte d'une présentation (un appui long sur un écran tactile), ou son bouton **…**, propose ce qui peut se faire sans l'ouvrir :
 
-- **Ouvrir** et **Ouvrir dans un nouvel onglet** ;
+- **Aperçu**, **Ouvrir** et **Ouvrir dans un nouvel onglet** ;
 - **Sélectionner**, pour faire de même avec plusieurs (plus bas) ;
 - **Renommer** ;
 - **Dupliquer** en fait une copie, avec ses images, vidéos et sons. La copie d'une présentation d'une équipe ou d'une organisation est aussi à elle si vous pouvez la modifier, sinon à vous. Une diapositive de quiz affiche le même quiz ;
@@ -27,6 +29,8 @@ Un clic droit sur la carte d'une présentation (un appui long sur un écran tact
 Ce qui la modifie n'y est que si vous pouvez la modifier.
 
 Pour en traiter plusieurs, cochez leurs cases (en haut à gauche d'une carte quand vous la pointez), ou maintenez Ctrl (⌘ sur Mac) et cliquez dessus ; Maj et un clic prennent toutes celles jusque-là, et Ctrl A toutes celles affichées. Le haut de la page propose alors **Déplacer vers…**, **Archiver** et **Supprimer** pour toutes, comme un clic droit sur l'une d'elles. **Annuler** ou Échap abandonne la sélection.
+
+Déposez des fichiers n'importe où sur la page pour les importer, plusieurs à la fois ou tout un dossier : chacun devient une présentation du nom de son fichier. Elles sont à vous ou, quand le panneau montre celles d'une équipe ou d'une organisation que vous administrez, à elle : la page le dit avant que vous ne lâchiez. Chaque carte dit où en sont ses diapositives. Les fichiers acceptés sont ceux d'**Importer une présentation**, plus bas ; les autres sont nommés et laissés de côté.
 
 - **Nouvelle présentation** en crée une vide : donnez-lui un **Nom**, sa **Taille des diapositives** - **Large (16:9)**, par défaut, **Standard (4:3)** pour les anciens projecteurs, ou **Personnalisée**, toute largeur et hauteur, à partir de 16:10, 21:9 ou 32:9 pour un mur LED, 9:16 pour un écran vertical, ou 1:1 - et, si vous administrez une équipe ou une organisation, dites **À qui** elle est - **À moi**, ou l'une d'elles. Celle d'une équipe est modifiée par ses administrateurs et vue par ses membres ; celle d'une organisation, par ses administrateurs et tous ses membres.
 - **Importer une présentation** crée une présentation à partir d'un fichier :

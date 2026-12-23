@@ -1,10 +1,11 @@
 import { songCredit } from "@oneverse/core";
 import type { LibraryHome, SongVersionSummary } from "@oneverse/core";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Lock, Maximize2, Music2, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, Music2, Star } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
+import { PrivateMark as Mark } from "@oneverse/ui/components/private-mark";
 import { cn } from "@oneverse/ui/lib/utils";
 import { AddToSetIconButton } from "#/components/add-to-set";
 import { FavoriteButton } from "#/components/favorite-button";
@@ -34,12 +35,7 @@ export function SongCover({ song, className, size = "card" }: { song: CardSong; 
 /** "Private - only you can see it" (issue #172): a lock, with its words on hover and for screen readers. */
 export function PrivateMark({ className, iconClassName }: { className?: string; iconClassName?: string }) {
   const { t } = useTranslation();
-  return (
-    <span className={cn("inline-flex items-center", className)} title={t("library.private")} data-testid="private-mark">
-      <Lock className={cn("size-3.5", iconClassName)} aria-hidden />
-      <span className="sr-only">{t("library.private")}</span>
-    </span>
-  );
+  return <Mark label={t("library.private")} className={className} iconClassName={iconClassName} />;
 }
 
 function CoverImage({ song, className, size }: { song: CardSong; className?: string; size: "card" | "small" | "large" }) {

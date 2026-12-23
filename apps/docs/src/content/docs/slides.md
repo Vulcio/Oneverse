@@ -11,11 +11,13 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 ## Your presentations
 
-**Presentations** lists the presentations you can open: your own, your teams' and your organisations'. Each card shows the presentation's first slide, whose it is, how many slides it has and when it was last changed. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' presentations. Beside it, the panel narrows them to whose they are: **Mine**, or one team or organisation. **Search presentations** finds them by name.
+**Presentations** lists the presentations you can open: your own, your teams' and your organisations'. Each card shows the presentation's first slide, whose it is, how many slides it has and when it was last changed; a lock on it marks one of your own, that only you can open. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' presentations. Beside it, the panel narrows them to whose they are: **Mine**, or one team or organisation. **Search presentations** finds them by name.
+
+To look at a presentation without opening the editor, press the **Preview** button (an eye) that comes over its card with the mouse, choose **Preview** in its menu, or press the space bar on its card. Its slides show as the screens show them, animations included: go through them with **Previous** and **Next**, the arrow keys or a click on the slide, or jump to one from the thumbnails under it. **Play** shows it full screen, and **Edit** opens the editor. Pressing the card of a presentation you can't change opens its preview; **Open** is there for the rest.
 
 Right-click a presentation's card (press and hold it on a touch screen), or press its **…** button, for what can be done without opening it:
 
-- **Open** and **Open in a new tab**;
+- **Preview**, **Open** and **Open in a new tab**;
 - **Select**, to do the same to several (below);
 - **Rename**;
 - **Duplicate** makes a copy, with its pictures, videos and sounds. A copy of a team's or an organisation's presentation belongs to it too if you may change it, else to you. A quiz slide shows the same quiz;
@@ -27,6 +29,8 @@ Right-click a presentation's card (press and hold it on a touch screen), or pres
 What changes it is there only if you may change it.
 
 To do it to several, tick their boxes (at the top left of a card when you point at it), or hold Ctrl (⌘ on a Mac) and click them; hold Shift and click to take all those up to there, and Ctrl A takes every one shown. The top then has **Move to…**, **Archive** and **Delete** for all of them, as does a right click on one of them. **Cancel** or Escape lets go.
+
+Drop files anywhere on the page to import them, several at once or a whole folder: each becomes a presentation named after its file. They're yours, or, while the panel shows the presentations of a team or an organisation you're an admin of, theirs: the page says which before you let go. Each card says how far its slides have got. The files taken are those of **Import a presentation**, below; the others are named and left out.
 
 - **New presentation** makes an empty one: give it a **Name**, its **Slide size** - **Wide (16:9)**, the default, **Standard (4:3)** for older projectors, or **Custom**, any width and height, started from 16:10, 21:9 or 32:9 for an LED wall, 9:16 for a portrait screen, or 1:1 - and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's presentation is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import a presentation** makes a presentation from a file:

@@ -1,11 +1,13 @@
 import type { DeckSummary } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, FolderInput, Pencil, Presentation, SquareCheck, Trash2 } from "lucide-react";
-import type { MouseEvent } from "react";
+import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, Eye, FolderInput, Pencil, Presentation, SquareCheck, Trash2 } from "lucide-react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { ContextMenu, ContextMenuTrigger } from "@oneverse/ui/components/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { PrivateMark } from "@oneverse/ui/components/private-mark";
+import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
 import type { DeckActions } from "#/components/deck-actions";
 import { SlideThumb } from "#/components/slide-thumb";
@@ -22,15 +24,27 @@ export interface DeckSelecting {
  * A presentation on the list, with what can be done to it without opening it
  * (issue #867): from a right click or a long press, or its … button. While
  * some are selected, pressing a card selects it, and a selected one's menu is
- * for all of them.
+ * for all of them. `onPreview` looks at it without the editor (issue #876):
+ * its menu, the button over it or Space, and a press on one they can't change.
  */
-export function DeckCard({ deck, actions, selecting }: { deck: DeckSummary; actions: DeckActions; selecting: DeckSelecting }) {
+export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSummary; actions: DeckActions; selecting: DeckSelecting; onPreview: () => void }) {
   const { t } = useTranslation();
   const together = selecting.selected && selecting.with.length > 1 ? selecting.with : null;
   const onPress = (event: MouseEvent) => {
-    if (!deck.canEdit || !(selecting.any || event.shiftKey || event.ctrlKey || event.metaKey)) return;
+    const held = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (!deck.canEdit) {
+      if (held) return;
+      event.preventDefault();
+      return onPreview();
+    }
+    if (!(selecting.any || held)) return;
     event.preventDefault();
     selecting.toggle(event.shiftKey);
+  };
+  const onSpace = (event: KeyboardEvent) => {
+    if (event.key !== " ") return;
+    event.preventDefault();
+    onPreview();
   };
   const items = together ? (
     <>
@@ -39,6 +53,10 @@ export function DeckCard({ deck, actions, selecting }: { deck: DeckSummary; acti
     </>
   ) : (
     <>
+      <DropdownMenuItem onClick={onPreview} data-testid="deck-menu-preview">
+        <Eye className="size-4" />
+        {t("slidesApp.preview.title")}
+      </DropdownMenuItem>
       <DropdownMenuLinkItem render={<Link to="/decks/$deckId" params={{ deckId: deck.id }} />} data-testid="deck-menu-open">
         <Presentation className="size-4" />
         {t("slidesApp.deckMenu.open")}
@@ -80,8 +98,12 @@ export function DeckCard({ deck, actions, selecting }: { deck: DeckSummary; acti
     <li>
       <ContextMenu>
         <ContextMenuTrigger className="group/card relative">
-          <Link to="/decks/$deckId" params={{ deckId: deck.id }} onClick={onPress} className="group flex flex-col gap-2 select-none" data-testid="deck-card">
-            <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} brand={deck.brand} className={cn("transition-colors group-hover:border-primary", selecting.selected && "border-primary ring-2 ring-primary")} />
+          <Link to="/decks/$deckId" params={{ deckId: deck.id }} onClick={onPress} onKeyDown={onSpace} className="group flex flex-col gap-2 select-none" data-testid="deck-card">
+            <span className="relative block">
+              <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} brand={deck.brand} className={cn("transition-colors group-hover:border-primary", selecting.selected && "border-primary ring-2 ring-primary")} />
+              {deck.ownerScope === "USER" ? <PrivateMark label={t("slidesApp.private")} className="absolute top-1.5 right-1.5 rounded-full bg-black/55 p-1 text-white" /> : null}
+              <ImportState importing={deck.importing} />
+            </span>
             <span className="flex flex-col pr-10">
               <span className="truncate font-medium">{deck.name}</span>
               <span className="truncate text-xs text-muted-foreground">
@@ -93,6 +115,12 @@ export function DeckCard({ deck, actions, selecting }: { deck: DeckSummary; acti
             <label className={cn("absolute top-0 left-0 flex p-2 transition-opacity", selecting.any ? "" : "opacity-0 group-hover/card:opacity-100 focus-within:opacity-100")}>
               <input type="checkbox" checked={selecting.selected} onChange={(event) => selecting.toggle((event.nativeEvent as unknown as globalThis.MouseEvent).shiftKey)} className="size-5 accent-primary" aria-label={t("slidesApp.deckMenu.selectOne", { name: deck.name })} data-testid="deck-select" />
             </label>
+          ) : null}
+          {/* Beside its box, with the mouse or the keyboard; a touch screen has it in the menu a long press opens. */}
+          {deck.slides > 0 && !selecting.any ? (
+            <button type="button" className="absolute top-1.5 left-10 hidden size-7 items-center justify-center rounded-full bg-secondary text-secondary-foreground opacity-0 shadow-sm outline-none transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 hover:bg-secondary/80 focus-visible:ring-2 focus-visible:ring-ring can-hover:flex [&_svg]:size-4" aria-label={`${t("slidesApp.preview.title")}: ${deck.name}`} title={t("slidesApp.preview.title")} onClick={onPreview} data-testid="deck-card-preview">
+              <Eye />
+            </button>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="absolute right-0 bottom-0 size-9" aria-label={`${t("slidesApp.more")}: ${deck.name}`} title={t("slidesApp.more")} data-testid="deck-card-more" />}>
@@ -106,6 +134,19 @@ export function DeckCard({ deck, actions, selecting }: { deck: DeckSummary; acti
         </DropdownMenuContent>
       </ContextMenu>
     </li>
+  );
+}
+
+/** Over a card whose slides are being made from a file: how far it got, or that it couldn't be. */
+function ImportState({ importing }: { importing: DeckSummary["importing"] }) {
+  const { t } = useTranslation();
+  if (!importing || importing.state === "done") return null;
+  const failed = importing.state === "failed";
+  return (
+    <span className={cn("absolute inset-x-0 bottom-0 flex items-center gap-2 rounded-b-md px-2 py-1.5 text-xs text-white", failed ? "bg-destructive" : "bg-black/75")} title={failed ? importing.error : undefined} role="status" data-testid="deck-card-import">
+      {failed ? null : <Spinner className="size-3.5" />}
+      {failed ? t("slidesApp.drop.cardFailed") : importing.pages ? t("slidesApp.drop.making", { done: importing.done, pages: importing.pages }) : t("slidesApp.drop.waiting")}
+    </span>
   );
 }
 
