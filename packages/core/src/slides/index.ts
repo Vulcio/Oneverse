@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
+import { DECK_LIMITS } from "./limits.js";
 import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
@@ -19,6 +20,8 @@ export * from "./morph.js";
 export * from "./outline.js";
 export * from "./youtube.js";
 export * from "./html.js";
+export { DECK_LIMITS };
+export * from "./html-read.js";
 
 /**
  * A deck (Oneverse Slides, issue #646, docs/deck-document-v1.md): an owned,
@@ -36,9 +39,6 @@ export const DECK_DOCUMENT_SCHEMA = "deck-document/v1";
 
 /** The canvas a new deck gets: 16:9, full HD. Imports keep their own (4:3, portrait). */
 export const DECK_DEFAULT_SIZE = { width: 1920, height: 1080 } as const;
-
-/** Limits that keep a deck something a screen can hold and redraw at once. */
-export const DECK_LIMITS = { slides: 500, elements: 400, paragraphs: 200, runs: 200, text: 5000, notes: 10000, name: 120, canvas: 8000, path: 100000, fonts: 64, layouts: 40 } as const;
 
 const id = (prefix: string) => z.string().regex(new RegExp(`^${prefix}[a-z0-9_-]{1,40}$`), `an id starting ${prefix}`);
 const fileId = z.string().min(1).max(40);
@@ -142,6 +142,8 @@ const placed = {
   morph: z.string().trim().min(1).max(DECK_LIMITS.name).optional(),
   /** Its part in the page template its slide was made from (issue #680): "title", "picture-2"; the slide laid out again for another size keeps it there. */
   slot: z.string().regex(/^[a-z0-9-]{1,40}$/, "a slot is lower-case letters, digits and dashes").optional(),
+  /** Pressed by whoever presents, it goes to this slide of the deck (issue #768); one the deck no longer has, or a hidden one, does nothing. */
+  goTo: id(ID_PREFIXES.slide).optional(),
 };
 
 export const DeckElementSchema = z.discriminatedUnion("kind", [
@@ -575,6 +577,12 @@ export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: 
     if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
     return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
   });
+}
+
+/** The slides a slide's elements go to when pressed (issue #768), by the element: only those the deck has and shows. */
+export function deckGoTos(document: Pick<DeckDocument, "slides">, slide: Pick<DeckSlide, "id" | "elements">): Map<string, string> {
+  const shown = new Set(document.slides.filter((one) => !one.hidden && one.id !== slide.id).map((one) => one.id));
+  return new Map(slide.elements.flatMap((element) => (element.goTo && shown.has(element.goTo) ? [[element.id, element.goTo] as const] : [])));
 }
 
 /** A slide's HTML presentation (issue #768), when it shows one. */

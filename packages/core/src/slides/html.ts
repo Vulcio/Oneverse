@@ -43,8 +43,12 @@ export type HtmlDeckMessage =
   | { type: "ready"; pages: number; page: number }
   | { type: "page"; page: number }
   | { type: "act"; act: HtmlAct }
-  | { type: "key"; key: string };
-export type HtmlDeckCommand = { type: "load"; html: string } | { type: "go"; page: number } | { type: "acts"; acts: HtmlAct[] } | { type: "listen"; on: boolean };
+  | { type: "key"; key: string }
+  /** While it's read to be made into slides (`htmlDeckSource` with a reader): what's on a page, or that it couldn't be read, then where its buttons go. */
+  | { type: "read"; read: unknown }
+  | { type: "unread"; page: number }
+  | { type: "read-done"; pages: number; links: unknown };
+export type HtmlDeckCommand = { type: "read" } | { type: "load"; html: string } | { type: "go"; page: number } | { type: "acts"; acts: HtmlAct[] } | { type: "listen"; on: boolean };
 
 /** The policy the page runs under: its own scripts and styles, pictures and fonts written into it, nothing fetched, sent or framed. */
 export const HTML_DECK_POLICY =
@@ -97,14 +101,15 @@ window.addEventListener("keydown",function(e){if(!e.isTrusted||!KEYS[e.key])retu
 window.addEventListener("message",function(e){if(e.source!==up)return;var m=e.data;if(!m||m.oneverse!==1)return;if(m.type==="go")go(m.page);else if(m.type==="acts")for(var i=0;i<m.acts.length;i++)act(m.acts[i]);else if(m.type==="listen")listening=!!m.on;tell()});
 function start(){new MutationObserver(soon).observe(document.body,{attributes:true,attributeFilter:["class","style","hidden","aria-hidden"],subtree:true});window.addEventListener("scroll",soon,true);last=at();post({type:"ready",pages:pages().length||1,page:last})}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,0)});else setTimeout(start,0);
-})();`;
+/*reader*/})();`;
 
 /**
  * An HTML presentation as it's shown (issue #768): its policy and the bridge
- * put first in its head, so they come before any of its own scripts.
+ * put first in its head, so they come before any of its own scripts. With a
+ * `reader` (`HTML_DECK_READER`), it can also be read, to be made into slides.
  */
-export function htmlDeckSource(html: string): string {
-  const head = `<meta http-equiv="Content-Security-Policy" content="${HTML_DECK_POLICY}"><script>${BRIDGE}</script>`;
+export function htmlDeckSource(html: string, reader = ""): string {
+  const head = `<meta http-equiv="Content-Security-Policy" content="${HTML_DECK_POLICY}"><script>${BRIDGE.replace("/*reader*/", () => reader)}</script>`;
   const opened = /<head(\s[^>]*)?>/i.exec(html);
   if (opened) return html.slice(0, opened.index + opened[0].length) + head + html.slice(opened.index + opened[0].length);
   const doc = /<html(\s[^>]*)?>/i.exec(html);

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useQuizRuns } from "#/components/quiz-runs";
 import { apiClient } from "#/lib/api-client";
-import { DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
 
 /** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
 function pressKey(key: string) {
@@ -80,6 +80,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     }),
     [],
   );
+  // Something on the slide that goes to another one: to its first step.
+  const goToSlide = useCallback((slideId: string) => {
+    const to = placeRef.current.cut.findIndex((one) => one.deck?.slideId === slideId);
+    if (to >= 0) setIndex(to);
+  }, []);
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
   const go = useCallback((to: number) => {
     setBlack(false);
@@ -178,7 +183,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     >
       {current && !black ? (
         <DeckHtmlHere.Provider value={htmlControl}>
-          <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />
+          <DeckGoToHere.Provider value={goToSlide}>
+            <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />
+          </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}
     </div>

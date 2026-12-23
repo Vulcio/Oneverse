@@ -11,7 +11,8 @@ Songverse garde vos chants en sécurité sur son serveur, et ses admins sauvegar
 
 - vos propres chants, avec leurs grilles, détails, crédits, étiquettes, liens et fichiers (pièces jointes, enregistrements, pistes, pochettes) ;
 - vos arrangements, vos recueils et vos déroulés (leurs textes et passages aussi : un passage est sa référence, jamais le texte de la Bible) ;
-- vos [présentations](/fr/slides/), avec les images et vidéos que montrent leurs diapositives (une présentation dans un déroulé y revient ; celle d'une organisation n'est pas dans l'archive d'une personne ou d'une équipe, ni la [marque](/fr/brands/) d'une présentation : importée, ses couleurs et polices sont celles par défaut jusqu'à ce que vous en choisissiez une) ;
+- vos [présentations](/fr/slides/), avec les images, vidéos, sons, polices et [présentations HTML](/fr/slides/#présentations-html) que montrent leurs diapositives (une présentation dans un déroulé y revient ; celle d'une organisation n'est pas dans l'archive d'une personne ou d'une équipe, ni la [marque](/fr/brands/) d'une présentation : importée, ses couleurs et polices sont celles par défaut jusqu'à ce que vous en choisissiez une) ;
+- vos [quiz](/fr/slides/#quiz-et-sondages), avec les images, sons et vidéos que montrent leurs questions (ceux d'une présentation ou d'un déroulé y reviennent ; les parties jouées et les réponses des participants n'y sont pas) ;
 - les notes que vous avez écrites pour vous, et les notes sur vos recueils et vos déroulés ;
 - chaque chant en ChordPro aussi, lisible partout.
 
@@ -21,7 +22,7 @@ Cochez **En faire une chaque semaine** et une nouvelle est faite chaque semaine 
 
 ## Celle d'une équipe, d'une organisation
 
-Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'archive contient ce qui est à l'équipe - ses chants, arrangements, recueils, déroulés, présentations et notes d'équipe. Les admins d'une organisation la trouvent sur la page de l'organisation : tout ce qui est à ses équipes, équipe par équipe.
+Les admins d'une équipe trouvent **Sauvegardes** sur la page de l'équipe : l'archive contient ce qui est à l'équipe - ses chants, arrangements, recueils, déroulés, présentations, quiz et notes d'équipe. Les admins d'une organisation la trouvent sur la page de l'organisation : tout ce qui est à ses équipes, équipe par équipe.
 
 ## En importer une
 

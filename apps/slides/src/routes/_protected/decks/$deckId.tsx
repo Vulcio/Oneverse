@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
@@ -22,7 +22,10 @@ import { FreePicturesDialog } from "#/components/free-pictures";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { YouTubeDialog, type YouTubeChosen } from "#/components/youtube-dialog";
 import { DeckPlayer } from "#/components/deck-player";
-import { ImportSummary } from "#/components/import-summary";
+import { HtmlToSlides } from "#/components/html-to-slides";
+import { CheckPanel, trialName, withFontTrial, type FontTrial } from "#/components/check-panel";
+import { ImportNotice } from "#/components/import-summary";
+import { deckChecks, settleChecks, unsettleChecks, useSettledChecks } from "#/lib/deck-check";
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
@@ -85,7 +88,10 @@ function DeckPage() {
   const [doc, setDoc] = useState<DeckDocument | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const [fontsOpen, setFontsOpen] = useState(false);
+  /** What to check (issue #685): its panel in the right one's place, a font being tried on the slides, the import's line put away. */
+  const [checking, setChecking] = useState(false);
+  const [trial, setTrial] = useState<FontTrial | null>(null);
+  const [noticeClosed, setNoticeClosed] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [contrastOpen, setContrastOpen] = useState(false);
@@ -302,6 +308,8 @@ function DeckPage() {
 
   // What's on the chosen slide: changed, added, copied, stacked.
   const slide = doc?.slides.find((one) => one.id === selected) ?? null;
+  // What's chosen on this slide: going to another one, the last one's choice is still there for a moment.
+  const chosenHere = slide?.elements.filter((element) => selection.includes(element.id)) ?? [];
   // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
   const files = deck?.files;
   const brand = deck?.brand ?? null;
@@ -326,6 +334,12 @@ function DeckPage() {
   const holder = chosenHolder?.kind === "shape" && chosenHolder.holds ? chosenHolder : null;
   const chosenContrast = slide && chosenText && doc ? deckTextContrast(slide, chosenText, doc.size, brandColors, sampler) : null;
   const contrastIssues = useMemo(() => (contrastOpen && doc ? deckContrastIssues(doc, brandColors, sampler) : []), [contrastOpen, doc, brandColors, sampler]);
+  const settled = useSettledChecks(deckId);
+  const checks = useMemo(() => (doc && deck?.canEdit ? deckChecks(doc, deck.importing, new Set(settled)) : []), [doc, deck?.canEdit, deck?.importing, settled]);
+  const toCheck = useMemo(() => new Set(deck?.importing ? checks.flatMap((check) => check.slideIds) : []), [checks, deck?.importing]);
+  // What's drawn: the deck, with the font being tried.
+  const drawn = useMemo(() => doc && withFontTrial(doc, trial), [doc, trial]);
+  const slideNumbers = useMemo(() => new Map(doc?.slides.map((one, at) => [one.id, at + 1])), [doc]);
   const slideId = selected;
   // A preview is of the slide it was started on.
   useEffect(() => setPreview(null), [selected]);
@@ -635,6 +649,8 @@ function DeckPage() {
       return;
     }
     setImporting(true);
+    setNoticeClosed(false);
+    unsettleChecks(deckId, "leftOut");
     try {
       const next = await apiClient.importIntoDeck(deckId, file, file.name);
       // An HTML presentation is in at once (issue #768), a PDF or PowerPoint once it's read (below).
@@ -644,6 +660,38 @@ function DeckPage() {
       toast.error(message(err));
     } finally {
       setImporting(false);
+    }
+  };
+
+  /** The import put away for good: what it left out goes with it. */
+  const closeImport = () => {
+    if (!deck?.importing) return;
+    setDeck((current) => (current ? { ...current, importing: null } : current));
+    unsettleChecks(deckId, "leftOut");
+    apiClient.closeDeckImport(deckId).catch(() => undefined);
+  };
+  const openChecks = () => {
+    setView("single");
+    setSelection([]);
+    setEditing(null);
+    setNoticeClosed(true);
+    setChecking(true);
+  };
+  const closeChecks = () => {
+    setTrial(null);
+    setChecking(false);
+    if (!checks.length && deck?.importing?.state === "done") closeImport();
+  };
+  /** A picture in the place of something the import left out (issue #685), filling the box it had. */
+  const fillLeftOut = async (place: DeckLeftOutPlace, file: File): Promise<boolean> => {
+    try {
+      const picture = await apiClient.uploadDeckFile(deckId, "picture", file, file.name);
+      setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
+      changeSlide(place.slideId, (current) => ({ ...current, elements: [...current.elements, { id: generateId(ID_PREFIXES.slideElement), kind: "picture", file: picture.id, x: place.x ?? 0, y: place.y ?? 0, w: place.w!, h: place.h!, fit: "contain" }] }));
+      return true;
+    } catch (err) {
+      toast.error(message(err));
+      return false;
     }
   };
 
@@ -706,6 +754,25 @@ function DeckPage() {
   }
   const index = slide ? doc.slides.indexOf(slide) : -1;
   const editable = deck.canEdit;
+  // An HTML presentation (issue #768), made into slides to edit from its slide's panel or its own.
+  const html = slide ? deckHtmlElement(slide) : null;
+  const htmlToSlides =
+    editable && doc && slide && html ? (
+      <HtmlToSlides
+        key={slide.id}
+        deckId={deckId}
+        size={doc.size}
+        slide={slide}
+        element={html}
+        file={files?.find((file) => file.id === html.file)}
+        onFiles={(added) => setDeck((current) => (current ? { ...current, files: [...current.files, ...added] } : current))}
+        onChange={(edit) => change(edit)}
+        onDone={(first) => {
+          setSelection([]);
+          setSelected(first);
+        }}
+      />
+    ) : null;
   const advanced = mode === "advanced";
   const section = slide ? deckSlideSection(doc, slide) : null;
   const freeOn = !!freeProviders && (freeProviders.pexels || freeProviders.pixabay);
@@ -801,7 +868,7 @@ function DeckPage() {
             ) : null
           }
         >
-          <SlideList document={doc} files={deck.files} brand={deck.brand} passages={passages} quizzes={quizzes} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
+          <SlideList document={drawn ?? doc} toCheck={toCheck} files={deck.files} brand={deck.brand} passages={passages} quizzes={quizzes} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
         </EditorPanel>
       ) : panel === "layers" ? (
         <EditorPanel title={t("slidesApp.rail.layers")} testId="panel-layers">
@@ -857,6 +924,12 @@ function DeckPage() {
             ))}
           </div>
           <span className="flex-1" />
+          {deck.importing?.state === "done" && checks.length && noticeClosed && !checking ? (
+            <Button size="sm" variant="outline" className="border-amber-500/60" onClick={openChecks} data-testid="deck-to-check">
+              <span className="size-2 rounded-full bg-amber-600" aria-hidden />
+              {t("slidesApp.check.title", { count: checks.length })}
+            </Button>
+          ) : null}
           {editable ? (
             <div className="flex items-center gap-0.5">
               <ToolButton label={t("slidesApp.undo")} disabled={!history.undo} onClick={() => step(true)} testId="undo">
@@ -893,7 +966,14 @@ function DeckPage() {
                     <Contrast />
                     {t("slidesApp.contrast.menu")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem disabled={!!deck.importing} onClick={() => setFontsOpen(true)} data-testid="deck-fonts">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      // Asked for: the fonts kept before are listed again.
+                      unsettleChecks(deckId, "fonts");
+                      openChecks();
+                    }}
+                    data-testid="deck-fonts"
+                  >
                     <Type />
                     {t("slidesApp.summary.fontsMenu")}
                   </DropdownMenuItem>
@@ -962,23 +1042,7 @@ function DeckPage() {
               onClose={() => setContrastOpen(false)}
             />
           ) : null}
-          {deck.importing || fontsOpen ? (
-            <ImportSummary
-              importing={deck.importing}
-              document={doc}
-              onGoTo={(slideId) => {
-                setView("single");
-                setSelected(slideId);
-              }}
-              onChange={(edit) => change(edit)}
-              onClose={() => {
-                setFontsOpen(false);
-                if (!deck.importing) return;
-                setDeck((current) => (current ? { ...current, importing: null } : current));
-                apiClient.closeDeckImport(deckId).catch(() => undefined);
-              }}
-            />
-          ) : null}
+          {deck.importing && !noticeClosed ? <ImportNotice importing={deck.importing} toCheck={checks.length} onReview={openChecks} onClose={() => (checks.length && deck.importing?.state === "done" ? setNoticeClosed(true) : closeImport())} /> : null}
         {view === "grid" ? (
           <div className="relative flex min-h-0 flex-1 flex-col">
           <SlideGrid
@@ -1006,11 +1070,16 @@ function DeckPage() {
             <section className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-auto bg-muted/40 px-4 pt-4 pb-20 md:px-8">
               {slide ? (
                 <>
+                  {trial ? (
+                    <p className="absolute top-3 z-20 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow" role="status" data-testid="check-trying">
+                      {t("slidesApp.check.trying", { font: trialName(trial.to, look) })}
+                    </p>
+                  ) : null}
                   <SlideCanvas
                     deck={doc}
-                    slide={slide}
+                    slide={(trial && drawn?.slides.find((one) => one.id === slide.id)) || slide}
                     look={look}
-                    editable={editable}
+                    editable={editable && !trial}
                     selection={selection}
                     editing={editing}
                     onSelect={setSelection}
@@ -1045,8 +1114,32 @@ function DeckPage() {
       </main>
 
       {/* What's chosen, or the slide (issue #690): Simple, the brand's styles and a few choices; Advanced, every value. */}
-      {slide && view === "single" ? (
-        <aside className="flex w-72 shrink-0 flex-col border-l bg-background max-lg:w-64" data-testid="design-panel">
+      {checking ? (
+        <CheckPanel
+          checks={checks}
+          look={look}
+          slideNumbers={slideNumbers}
+          slideId={selected}
+          trial={trial}
+          onTrial={setTrial}
+          onGoTo={(id) => {
+            setView("single");
+            setSelected(id);
+          }}
+          onUseFont={({ from, to }) => {
+            change((document) => deckReplaceFont(document, from, to));
+            setTrial(null);
+          }}
+          onSettle={(keys) => {
+            setTrial(null);
+            settleChecks(deckId, keys);
+          }}
+          onMark={(places) => change((document) => deckMarkLeftOut(document, places, (what) => t(`slidesApp.summary.mark.${what}`)))}
+          onPicture={fillLeftOut}
+          onClose={closeChecks}
+        />
+      ) : slide && view === "single" ? (
+        <aside className="flex w-80 shrink-0 flex-col border-l bg-background max-lg:w-64" data-testid="design-panel">
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
             <div className="flex gap-0.5" role="tablist">
               {(["design", "animate"] as const).map((one) => (
@@ -1082,9 +1175,9 @@ function DeckPage() {
               onPreview={setPreview}
               className="flex-1"
             />
-          ) : selection.length && editable ? (
+          ) : editable && chosenHere.length ? (
             <ElementPanel
-              elements={slide.elements.filter((element) => selection.includes(element.id))}
+              elements={chosenHere}
               brand={deck.brand}
               theme={doc.theme ?? null}
               advanced={advanced}
@@ -1128,13 +1221,16 @@ function DeckPage() {
                       </Button>
                     ) : null}
                   </div>
-                ) : null
+                ) : (
+                  htmlToSlides
+                )
               }
+              slides={doc.slides.filter((one) => one.id !== slide.id).map((one) => ({ id: one.id, name: `${doc.slides.indexOf(one) + 1}. ${deckSlideName(one, t("slidesApp.slide", { n: doc.slides.indexOf(one) + 1 }))}`, hidden: one.hidden }))}
               notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
               className="flex-1"
             />
           ) : (
-            <SlidePanel key={slide.id} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
+            <SlidePanel key={slide.id} html={htmlToSlides} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
           )}
         </aside>
       ) : null}

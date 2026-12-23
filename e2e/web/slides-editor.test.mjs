@@ -359,6 +359,19 @@ try {
     if (saved.brand !== null) throw new Error(JSON.stringify(saved.brand));
   });
 
+  await step("with something chosen on a slide, another slide opens from the list", async () => {
+    await page.getByTestId("rail-slides").click();
+    await page.getByTestId("add-slide").click();
+    await page.getByTestId("add-title-slide").click();
+    await page.getByTestId("slide-list-item").nth(1).waitFor();
+    await page.getByTestId("slide-list-item").nth(0).click();
+    await page.locator('[data-testid="slide-element"]').last().click();
+    await page.getByTestId("element-panel").waitFor();
+    await page.getByTestId("slide-list-item").nth(1).click();
+    await page.getByTestId("element-panel").waitFor({ state: "detached" });
+    await page.getByTestId("slide-background-color").waitFor();
+  });
+
   await step("no page errors", async () => {
     if (errors.length) throw new Error(errors.join("\n"));
   });

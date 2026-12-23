@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DECK_FONT_CHOICES, DECK_FONT_SWAPS, deckFont, deckFontsUsed, deckMarkLeftOut, deckReplaceFont, emptyDeckDocument, newDeckSlide, type DeckDocument, type DeckElement } from "../index.js";
+import { DECK_FONT_CHOICES, DECK_FONT_SWAPS, deckFont, deckFontFamiliesUsed, deckFontFamily, deckFontsUsed, deckMarkLeftOut, deckReplaceFont, emptyDeckDocument, newDeckSlide, type DeckDocument, type DeckElement } from "../index.js";
 
 const text = (id: string, font: string | undefined, runs: { text: string; font?: string }[]): DeckElement => ({ id, kind: "text", x: 0, y: 0, w: 100, h: 50, paragraphs: [{ runs }], ...(font ? { font } : {}), size: 40, color: "#ffffff", valign: "top" });
 
@@ -67,5 +67,39 @@ describe("marking where things were left out (issue #683)", () => {
     ]);
     expect(added[0]!.group).toBeTruthy();
     expect(added[0]!.group).toBe(added[1]!.group);
+  });
+});
+
+describe("a font's family and weights (issue #685)", () => {
+  const slides = [
+    { ...newDeckSlide(), id: "sld_one", elements: [text("el_a", "Gotham Bold", [{ text: "Title" }, { text: " light", font: "Gotham Light" }, { text: " other", font: "Lora" }])] },
+    { ...newDeckSlide(), id: "sld_two", elements: [text("el_b", "Gotham", [{ text: "Body" }])] },
+  ];
+  const runs = (one: DeckElement | undefined) => (one?.kind === "text" ? one.paragraphs[0]!.runs : []);
+
+  it("splits a name into its family and what says its weight", () => {
+    expect(["Gotham Bold", "Inter Extra Bold Italic", "Poppins-SemiBold", "Avenir Next LT Pro Demi", "Lato", "Roboto Regular", "Black", "Arial Narrow"].map((name) => Object.values(deckFontFamily(name)))).toEqual([["Gotham", "Bold"], ["Inter", "Extra Bold Italic"], ["Poppins", "SemiBold"], ["Avenir Next LT Pro", "Demi"], ["Lato", ""], ["Roboto", ""], ["Black", ""], ["Arial Narrow", ""]]);
+  });
+
+  it("lists a family once, whatever its weights", () => {
+    expect(deckFontFamiliesUsed({ slides })).toEqual([
+      { name: "Gotham", uses: 3, slideIds: ["sld_one", "sld_two"] },
+      { name: "Lora", uses: 1, slideIds: ["sld_one"] },
+    ]);
+  });
+
+  it("replaces the whole family, each keeping its weight", () => {
+    const [one, two] = deckReplaceFont({ slides }, "Gotham", "Lato").slides;
+    expect(one!.elements[0]).toMatchObject({ font: "Lato Bold" });
+    expect(runs(one!.elements[0]).map((run) => run.font)).toEqual([undefined, "Lato Light", "Lora"]);
+    expect(two!.elements[0]).toMatchObject({ font: "Lato" });
+    expect(deckFont("Lato Bold")).toMatchObject({ match: "itself", weight: 700 });
+  });
+
+  it("keeps bold words bold in a brand's font, which names no weight", () => {
+    const [one, two] = deckReplaceFont({ slides }, "Gotham", "brand:heading").slides;
+    expect(one!.elements[0]).toMatchObject({ font: "brand:heading" });
+    expect(runs(one!.elements[0])).toEqual([{ text: "Title", bold: true }, { text: " light", font: "brand:heading" }, { text: " other", font: "Lora" }]);
+    expect(runs(two!.elements[0])).toEqual([{ text: "Body" }]);
   });
 });

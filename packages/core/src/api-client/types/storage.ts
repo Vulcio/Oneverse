@@ -30,8 +30,8 @@ export interface ContentArchive {
 
 /** What an archive's import did. */
 export interface ArchiveImportSummary {
-  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "notes" | "files" | "teams", number>;
-  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks", number>;
+  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "notes" | "files" | "teams", number>;
+  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes", number>;
   leftOut: string[];
   leftOutCount: number;
 }

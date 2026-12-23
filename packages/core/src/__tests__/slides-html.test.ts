@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deckSlides, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
+import { deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, htmlPagePictures, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
 const html = (pages: number, titles: string[]): DeckElement => ({ id: generateId(ID_PREFIXES.slideElement), kind: "html", file: "file_1", x: 0, y: 0, w: 1920, h: 1080, pages, titles });
 
@@ -42,5 +42,63 @@ describe("HTML presentations (issue #768)", () => {
     const shown: SyncPresenting = { itemId: "item_1", slide: 1 };
     expect(samePresenting(shown, { ...shown, acts: [] })).toBe(true);
     expect(samePresenting(shown, { ...shown, acts: [{ kind: "click", path: "#open" }] })).toBe(false);
+  });
+});
+
+describe("an HTML presentation made into slides (issue #768)", () => {
+  const place = { x: 100, y: 80, w: 400, h: 60 };
+  const run = { text: "Welcome", color: "#111111", size: 48, weight: 900, italic: false, underline: false, font: "Inter", spacing: 0 };
+  const words = (runs: (typeof run)[], more = {}) => ({ kind: "text", ...place, lines: 1, align: "left", lineHeight: 1.2, paragraphs: [{ runs, list: null, after: 0 }], ...more });
+  const shape = (more = {}) => ({ kind: "box", ...place, fill: "#ff0000", gradient: null, stroke: null, strokeWidth: 0, radius: 8, ...more });
+  const page = (n: number, items: unknown[]) => HtmlPageReadSchema.parse({ page: n, background: { color: "#ffffff", gradient: null }, items, notes: n ? "" : "Say hello", outside: 0, working: 0 });
+  const picture = "data:image/png;base64,AAAA";
+  const pages = [
+    page(0, [words([run, { ...run, text: " all", color: "#aa0000" }]), shape({ key: 0 }), words([{ ...run, text: "To the end", weight: 700 }], { key: 0 }), shape({ key: 1 })]),
+    page(1, [shape({ w: 90, h: 90, radius: 45, rotate: 12 }), { kind: "picture", ...place, src: picture, fit: "cover", radius: 0 }, { kind: "picture", ...place, src: "data:image/png;base64,BBBB", fit: "fill", radius: 0 }, { kind: "picture", ...place, src: picture, fit: "cover", radius: 0 }]),
+    page(2, [words([run])]),
+  ];
+  const made = () => deckSlidesFromHtml(pages, [{ page: 0, key: 0, to: 2 }], { name: "Guide.html", titles: ["Welcome", "Middle", ""], file: (src) => (src === picture ? "file_1" : null) });
+
+  it("is a slide a page, named by its titles, that a deck can hold", () => {
+    const slides = made();
+    expect(slides.map((slide) => [slide.name, slide.source])).toEqual([["Welcome", { kind: "html", name: "Guide.html", page: 1 }], ["Middle", { kind: "html", name: "Guide.html", page: 2 }], [null, { kind: "html", name: "Guide.html", page: 3 }]]);
+    expect(slides[0]!.notes).toBe("Say hello");
+    expect(readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides }))).slides).toEqual(slides);
+  });
+
+  it("writes a text's look once, and only what differs on its runs", () => {
+    const [title] = made()[0]!.elements;
+    expect(title).toMatchObject({ kind: "text", font: "Inter Black", size: 48, color: "#111111", nowrap: true });
+    expect(title!.kind === "text" && title!.paragraphs).toEqual([{ runs: [{ text: "Welcome" }, { text: " all", color: "#aa0000" }] }]);
+  });
+
+  it("links a button's box and words to the slide of the page it went to, grouped", () => {
+    const slides = made();
+    const [, box, label, other] = slides[0]!.elements;
+    expect([box!.goTo, label!.goTo, other!.goTo]).toEqual([slides[2]!.id, slides[2]!.id, undefined]);
+    expect(box!.group).toBeTruthy();
+    expect(label!.group).toBe(box!.group);
+    expect(other!.group).toBeUndefined();
+    expect([...deckGoTos({ slides }, slides[0]!)]).toEqual([[box!.id, slides[2]!.id], [label!.id, slides[2]!.id]]);
+  });
+
+  it("goes nowhere when the slide is hidden or gone", () => {
+    const slides = made();
+    expect(deckGoTos({ slides: slides.map((slide, index) => (index === 2 ? { ...slide, hidden: true } : slide)) }, slides[0]!).size).toBe(0);
+    expect(deckGoTos({ slides: slides.slice(0, 2) }, slides[0]!).size).toBe(0);
+  });
+
+  it("makes a round box an ellipse, and leaves out a picture that couldn't be kept", () => {
+    const [round, ...pictures] = made()[1]!.elements;
+    expect(round).toMatchObject({ kind: "shape", shape: "ellipse", rotate: 12 });
+    expect(pictures.map((one) => one.kind === "picture" && one.file)).toEqual(["file_1", "file_1"]);
+    expect(htmlPagePictures(pages)).toEqual([picture, "data:image/png;base64,BBBB"]);
+  });
+
+  it("refuses what the page's own scripts could make up", () => {
+    const read = { page: 0, background: { color: "#ffffff", gradient: null }, items: [], notes: "", outside: 0, working: 0 };
+    expect(HtmlPageReadSchema.safeParse({ ...read, background: { color: "url(https://x.test)", gradient: null } }).success).toBe(false);
+    expect(HtmlPageReadSchema.safeParse({ ...read, items: [{ kind: "script", ...place }] }).success).toBe(false);
+    expect(HtmlPageReadSchema.safeParse({ ...read, items: [shape({ x: Number.POSITIVE_INFINITY })] }).success).toBe(false);
   });
 });

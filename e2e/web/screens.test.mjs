@@ -179,13 +179,21 @@ try {
     page = tablet;
     await tablet.getByTestId("sync-control").first().click();
     await tablet.getByTestId("sync-menu").waitFor();
+    // As soon as it starts closing: a slow frame could be longer than the time it takes to go.
     const closing = await tablet.evaluate(async () => {
-      document.querySelector('[data-testid="sync-control"]').click();
       const panel = document.querySelector('[data-testid="sync-menu"]');
-      while (panel.isConnected && !panel.hasAttribute("data-closed")) await new Promise((next) => requestAnimationFrame(next));
-      const still = panel.isConnected;
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
-      return still;
+      const started = new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (panel.isConnected && !panel.hasAttribute("data-closed")) return;
+          observer.disconnect();
+          const still = panel.isConnected;
+          document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+          resolve(still);
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-closed"] });
+      });
+      document.querySelector('[data-testid="sync-control"]').click();
+      return started;
     });
     if (!closing) throw new Error("the panel was gone already");
     page = tv;
