@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, Link2, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -16,6 +16,7 @@ import { toast } from "@oneverse/ui/components/toast";
 import { DeckPrint } from "#/components/deck-print";
 import { downloadDeckAsPptx } from "#/lib/export-pptx";
 import { DeleteDecksDialog } from "#/components/deck-actions";
+import { DeckLinkDialog } from "#/components/deck-link-dialog";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
@@ -116,6 +117,7 @@ function DeckPage() {
   const [youtubeFor, setYouTubeFor] = useState<string | true | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [removing, setRemoving] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
   const past = useRef<Undoable[]>([]);
@@ -1041,6 +1043,12 @@ function DeckPage() {
                     <Printer />
                     {t("slidesApp.export.pdf")}
                   </DropdownMenuItem>
+                  {deck.canManage === false ? null : (
+                    <DropdownMenuItem onClick={() => setLinking(true)} data-testid="deck-link">
+                      <Link2 />
+                      {t("slidesApp.link.menu")}
+                    </DropdownMenuItem>
+                  )}
                   {/* Someone else's, shared in a set (issue #898): theirs to delete. */}
                   {deck.canManage === false ? null : (
                     <>
@@ -1053,6 +1061,7 @@ function DeckPage() {
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+              {linking ? <DeckLinkDialog deck={deck} onClose={() => setLinking(false)} /> : null}
               <DeleteDecksDialog
                 decks={deleting ? [deck] : null}
                 busy={removing}

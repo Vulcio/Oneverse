@@ -7,6 +7,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
+import { DeckLinkDialog } from "#/components/deck-link-dialog";
 import { apiClient } from "#/lib/api-client";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -36,6 +37,8 @@ export interface DeckActions {
   rename: (deck: DeckSummary) => void;
   duplicate: (deck: DeckSummary) => void;
   download: (deck: DeckSummary) => void;
+  /** Its public link (issue #905). */
+  link: (deck: DeckSummary) => void;
   /** Those done to several at once. */
   move: (decks: DeckSummary[]) => void;
   archive: (decks: DeckSummary[], archived: boolean) => void;
@@ -50,7 +53,7 @@ export interface DeckActions {
  */
 export function useDeckActions(changed: () => void): { actions: DeckActions; dialogs: ReactNode; busy: boolean } {
   const { t } = useTranslation();
-  const [asking, setAsking] = useState<{ what: "rename" | "move" | "remove"; decks: DeckSummary[] } | null>(null);
+  const [asking, setAsking] = useState<{ what: "rename" | "move" | "remove" | "link"; decks: DeckSummary[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const each = async (decks: DeckSummary[], run: (deck: DeckSummary) => Promise<unknown>): Promise<DeckSummary[]> => {
     setBusy(true);
@@ -89,6 +92,7 @@ export function useDeckActions(changed: () => void): { actions: DeckActions; dia
             link.click();
           })
           .catch((err: unknown) => toast.error(message(err))),
+      link: (deck) => setAsking({ what: "link", decks: [deck] }),
       move: (chosen) => setAsking({ what: "move", decks: chosen }),
       archive: (chosen, archived) => void archive(chosen, archived),
       remove: (chosen) => setAsking({ what: "remove", decks: chosen }),
@@ -96,6 +100,7 @@ export function useDeckActions(changed: () => void): { actions: DeckActions; dia
     dialogs: (
       <>
         <RenameDialog deck={asking?.what === "rename" ? decks[0]! : null} busy={busy} onClose={close} onRename={async (deck, name) => void ((await each([deck], () => apiClient.updateDeck(deck.id, { name }))).length && close())} />
+        {asking?.what === "link" ? <DeckLinkDialog deck={decks[0]!} onChanged={changed} onClose={close} /> : null}
         <MoveDialog decks={asking?.what === "move" ? decks : null} busy={busy} onClose={close} onMove={async (owner) => void ((await each(decks, (deck) => apiClient.moveDeck(deck.id, ownerRequest(owner)))).length && close())} />
         <DeleteDecksDialog decks={asking?.what === "remove" ? decks : null} busy={busy} onClose={close} onDelete={async () => void ((await each(decks, (deck) => apiClient.deleteDeck(deck.id))).length && close())} />
       </>

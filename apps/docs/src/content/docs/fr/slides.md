@@ -22,6 +22,7 @@ Un clic droit sur la carte d'une présentation (un appui long sur un écran tact
 - **Renommer** ;
 - **Dupliquer** en fait une copie, avec ses images, vidéos et sons. La copie d'une présentation d'une équipe ou d'une organisation est aussi à elle si vous pouvez la modifier, sinon à vous. Une diapositive de quiz affiche le même quiz ;
 - **Télécharger en fichier Oneverse** (voir [L'envoyer](/fr/slides/#lenvoyer)) ;
+- **Lien public…** permet à chacun de la voir sans compte (voir [Un lien public](/fr/slides/#un-lien-public)). Un petit lien à côté de son nom dit qu'elle en a un ;
 - **Déplacer vers…** la donne à une équipe ou une organisation que vous administrez, ou vous la rend (**À moi**). Les déroulés qui l'affichent la gardent, pour ceux qui peuvent la voir, et un quiz qu'elle affiche reste à qui il était ;
 - **Archiver** la retire des listes, et de ce qui peut s'ajouter à un déroulé, sans la supprimer. **Archivées**, sur le rail, montre celles qui le sont ; **Désarchiver** en remet une avec les autres. Les déroulés qui l'affichent l'affichent toujours ;
 - **Supprimer**, après confirmation : les déroulés qui l'affichent la perdent.
@@ -339,6 +340,19 @@ Dans le menu **…** de la présentation, en haut :
 - **Télécharger en fichier Oneverse** l'enregistre en entier, en fichier .oneverse : pour en garder une copie, ou la donner à quelqu'un sur un autre serveur, qui l'ouvre dans Slides avec **Importer une présentation**. Il contient tout ce que ses diapositives montrent et les quiz que vous pouvez ouvrir. Son [identité visuelle](/fr/brands/) reste ici : là où la présentation est ouverte sans elle, ses couleurs et ses polices intégrées sont écrites dans les diapositives. Les passages bibliques gardent leur référence, et sont lus là-bas dans la même Bible si ce serveur l'a. Si vous voyez une présentation sans pouvoir la modifier, ce téléchargement est un bouton en haut ;
 - **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses ombres (sauf celle d'une vidéo), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne ; une image avec un [filtre](/fr/slides/#filtres) part telle qu'on la voit, et une vidéo sans son filtre. Les transitions et animations n'y sont pas, ni les [vues d'ensemble](/fr/slides/#les-thèmes-et-la-vue-densemble), donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
 - **Imprimer ou enregistrer en PDF** ouvre la fenêtre d'impression du navigateur avec une page par diapositive affichée (les masquées laissées de côté), à la taille et au format de la diapositive ; choisissez-y **Enregistrer au format PDF** pour un PDF. Les diapositives sont imprimées telles que faites, chaque élément animé visible ; une diapositive dont un élément disparaît est imprimée au clic où il y en a le plus, pour que ce qui se relaie au même endroit ne s'imprime pas l'un sur l'autre. La liste des diapositives et [le canevas](/fr/slides/#le-canevas) vu en entier montrent une diapositive de la même façon.
+
+## Un lien public
+
+Pour montrer une présentation à des personnes qui n'ont pas de compte Oneverse, donnez-lui un lien public : **Lien public…**, dans son menu **…**, dans l'éditeur ou sur sa carte. Choisissez combien de temps **Il fonctionne** - **Jusqu'à ce que vous le désactiviez**, **Pendant 1 jour**, **Pendant 1 semaine**, **Pendant 30 jours** ou **Jusqu'au jour de votre choix** - puis **Créer le lien**, et **Copier le lien** ou, si votre appareil le propose, **Partager…**.
+
+Qui l'ouvre voit les diapositives, avec leurs animations, et les parcourt avec les flèches, les boutons ou un appui sur la diapositive ; **Plein écran** (ou la touche F) les montre comme le fait **Lire**. Personne ne peut modifier ni télécharger la présentation par ce lien. Chacun la voit telle qu'elle est quand il ouvre la page, donc vos changements suivants aussi. Il ne donne jamais vos notes, à qui elle est, ni les diapositives masquées qu'aucun bouton n'ouvre. Une diapositive de quiz montre ses questions, leurs bonnes réponses et des résultats d'exemple, sans que personne participe, et un passage biblique ne s'affiche que si sa Bible peut être montrée sur les écrans.
+
+Toute personne qui reçoit le lien peut l'ouvrir : envoyez-le comme vous enverriez la présentation. Il est demandé aux moteurs de recherche de ne pas le référencer. Pour l'arrêter, rouvrez **Lien public…** :
+
+- un autre choix sous **Il fonctionne** change quand il s'arrête, et son adresse reste la même. Un lien arrêté peut être rouvert ainsi ;
+- **Le désactiver** l'arrête aussitôt et définitivement : un nouveau lien aura une autre adresse. Ce que quelqu'un a déjà à l'écran y reste jusqu'à ce qu'il le ferme.
+
+Seuls la personne à qui est la présentation, ou les administrateurs de l'équipe ou de l'organisation à qui elle appartient, peuvent le faire ; pas ceux avec qui elle est seulement partagée dans un déroulé.
 
 ## Sur les écrans
 

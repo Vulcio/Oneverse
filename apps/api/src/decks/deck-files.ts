@@ -119,6 +119,16 @@ export function deckFileUrl(fileId: string, storageKey: string, now = Date.now()
   return `${apiOrigin()}/decks/files/${encodeURIComponent(fileId)}?${query}`;
 }
 
+/** Whether a deck's public link (issue #905) still opens its deck: one ends by itself on its last day. */
+export function linkWorks(link: { expiresAt: Date | null }, now = Date.now()): boolean {
+  return !link.expiresAt || link.expiresAt.getTime() > now;
+}
+
+/** A deck file's address for who has the deck's public link (issue #905): it works as long as the link does. */
+export function publicDeckFileUrl(token: string, fileId: string): string {
+  return `${apiOrigin()}/public/decks/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}`;
+}
+
 export function isValidDeckFileSignature(fileId: string, storageKey: string, expires: string | undefined, given: string | undefined, now = Date.now()): boolean {
   return isValidAddress("deck-files", `${fileId}.${storageKey}`, expires, given, now);
 }

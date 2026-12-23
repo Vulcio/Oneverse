@@ -1,5 +1,5 @@
-import type { CreateDeckRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
-import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings } from "../../slides/index.js";
+import type { CreateDeckRequest, DeckLinkRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
+import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
 import type { SetItemPassage } from "../../screens/index.js";
 import type { EndpointContext } from "./context.js";
 
@@ -26,6 +26,12 @@ export function decksEndpoints({ request }: EndpointContext) {
     duplicateDeck: (deckId: string, data: DuplicateDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/duplicate`, { method: "POST", body: JSON.stringify(data) }),
     /** Another owner for it: a team or an organisation one runs, or oneself. */
     moveDeck: (deckId: string, to: MoveDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/owner`, { method: "PUT", body: JSON.stringify(to) }),
+    /** Its public link (issue #905), for who manages it: whether there's one, turned on (or its last day changed), turned off for good. */
+    getDeckLink: (deckId: string) => request<{ link: DeckLink | null }>(`/decks/${encodeURIComponent(deckId)}/link`),
+    saveDeckLink: (deckId: string, data: DeckLinkRequest) => request<{ link: DeckLink }>(`/decks/${encodeURIComponent(deckId)}/link`, { method: "PUT", body: JSON.stringify(data) }),
+    removeDeckLink: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/link`, { method: "DELETE" }),
+    /** What a public link shows, without signing in; 404 once it's turned off or past its last day. */
+    getPublicDeck: (token: string) => request<PublicDeck>(`/public/decks/${encodeURIComponent(token)}`),
     getDeckHistory: (deckId: string) => request<DeckSave[]>(`/decks/${encodeURIComponent(deckId)}/history`),
     restoreDeckSave: (deckId: string, revisionId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
     uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound" | "shader", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),

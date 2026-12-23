@@ -52,6 +52,12 @@ export const MoveDeckSchema = z.strictObject({
 });
 export type MoveDeckRequest = z.input<typeof MoveDeckSchema>;
 
+/** A deck's public link (issue #905): turned on, or the day it ends changed. */
+export const DeckLinkSchema = z.strictObject({
+  expiresAt: z.iso.datetime({ offset: true }).nullable().default(null).describe("When it stops working, in the future; null or left out, only when it's turned off"),
+});
+export type DeckLinkRequest = z.input<typeof DeckLinkSchema>;
+
 /** A file added to a deck: a picture, video, sound or filter (the document then refers to it by id), or a PDF made into slides. */
 export const DeckFileQuerySchema = z.strictObject({
   kind: z.enum(["picture", "video", "sound", "shader"]),

@@ -282,6 +282,10 @@ One level of what a screen shows (background, words, widgets, messages), that ca
 An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`; code, ids and the API say deck).
 _Avoid_: deck (in the UI and the docs), slideshow
 
+**Public link** (of a presentation; "lien public" in French):
+An address that opens a presentation's slides without an account, viewing only, until a day chosen or until it's turned off (issue #905; `DeckLink`, Slides' `/view/<token>`).
+_Avoid_: share link (a set's, which people join signed in)
+
 **Oneverse file**:
 A presentation whole in one file (`.oneverse`), with the files its slides show and its quizzes, to keep or to open on another server (`readDeckPackage()`, issue #848): an archive of one presentation. "Fichier Oneverse" in French.
 _Avoid_: export, archive (for one presentation)

@@ -14,6 +14,7 @@ import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignOutRouteImport } from './routes/auth.sign-out'
+import { Route as ViewTokenRouteImport } from './routes/view.$token'
 import { Route as ProtectedDecksIndexRouteImport } from './routes/_protected/decks/index'
 import { Route as ProtectedDecksDeckIdRouteImport } from './routes/_protected/decks/$deckId'
 import { Route as ProtectedQuizzesIndexRouteImport } from './routes/_protected/quizzes/index'
@@ -42,6 +43,11 @@ const AuthSignInRoute = AuthSignInRouteImport.update({
 const AuthSignOutRoute = AuthSignOutRouteImport.update({
   id: '/auth/sign-out',
   path: '/auth/sign-out',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ViewTokenRoute = ViewTokenRouteImport.update({
+  id: '/view/$token',
+  path: '/view/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProtectedDecksIndexRoute = ProtectedDecksIndexRouteImport.update({
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/view/$token': typeof ViewTokenRoute
   '/decks/$deckId': typeof ProtectedDecksDeckIdRoute
   '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks/': typeof ProtectedDecksIndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/view/$token': typeof ViewTokenRoute
   '/decks/$deckId': typeof ProtectedDecksDeckIdRoute
   '/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/decks': typeof ProtectedDecksIndexRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
+  '/view/$token': typeof ViewTokenRoute
   '/_protected/decks/$deckId': typeof ProtectedDecksDeckIdRoute
   '/_protected/quizzes/$quizId': typeof ProtectedQuizzesQuizIdRoute
   '/_protected/decks/': typeof ProtectedDecksIndexRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/view/$token'
     | '/decks/$deckId'
     | '/quizzes/$quizId'
     | '/decks/'
@@ -124,6 +134,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/view/$token'
     | '/decks/$deckId'
     | '/quizzes/$quizId'
     | '/decks'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
+    | '/view/$token'
     | '/_protected/decks/$deckId'
     | '/_protected/quizzes/$quizId'
     | '/_protected/decks/'
@@ -149,6 +161,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignInRoute: typeof AuthSignInRoute
   AuthSignOutRoute: typeof AuthSignOutRoute
+  ViewTokenRoute: typeof ViewTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -186,6 +199,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/sign-out'
       fullPath: '/auth/sign-out'
       preLoaderRoute: typeof AuthSignOutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/view/$token': {
+      id: '/view/$token'
+      path: '/view/$token'
+      fullPath: '/view/$token'
+      preLoaderRoute: typeof ViewTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_protected/decks/': {
@@ -252,6 +272,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignInRoute: AuthSignInRoute,
   AuthSignOutRoute: AuthSignOutRoute,
+  ViewTokenRoute: ViewTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
