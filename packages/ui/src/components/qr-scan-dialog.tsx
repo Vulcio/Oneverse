@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 /** How often a frame is read (ms): often enough to feel instant, rarely enough for an old phone. */
 const READ_EVERY_MS = 150;
-/** Frames are read at most this wide (px): a QR code on a screen is big, and jsQR is quicker on fewer pixels. */
+/** Frames are read at most this wide (px): a QR code on a screen is big, and fewer pixels are quicker to read. */
 const READ_WIDTH = 640;
 
 type Reader = (frame: HTMLCanvasElement) => Promise<string | null>;
@@ -13,7 +13,7 @@ interface Detector {
   detect(source: HTMLCanvasElement): Promise<{ rawValue: string }[]>;
 }
 
-/** The browser's own reader where it has one (Chrome on Android), else jsQR, loaded only when a scan starts. */
+/** The browser's own reader where it has one (Chrome on Android), else ZXing's (every iPhone), loaded only when a scan starts. */
 async function qrReader(): Promise<Reader> {
   const Native = (globalThis as { BarcodeDetector?: { new (options: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> } }).BarcodeDetector;
   const formats: string[] = (await Native?.getSupportedFormats?.().catch(() => [])) ?? [];
@@ -21,12 +21,13 @@ async function qrReader(): Promise<Reader> {
     const detector = new Native({ formats: ["qr_code"] });
     return async (frame) => (await detector.detect(frame).catch(() => []))[0]?.rawValue ?? null;
   }
-  const { default: jsQR } = await import("jsqr");
+  const [{ prepareZXingModule, readBarcodes }, { default: wasmUrl }] = await Promise.all([import("zxing-wasm/reader"), import("zxing-wasm/reader/zxing_reader.wasm?url")]);
+  // Its WebAssembly comes from the app itself: on its own it asks jsDelivr for it.
+  await prepareZXingModule({ overrides: { locateFile: () => wasmUrl }, fireImmediately: true });
   return async (frame) => {
-    const context = frame.getContext("2d", { willReadFrequently: true });
-    if (!context) return null;
-    const image = context.getImageData(0, 0, frame.width, frame.height);
-    return jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data ?? null;
+    const image = frame.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, frame.width, frame.height);
+    if (!image) return null;
+    return (await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 1 }))[0]?.text || null;
   };
 }
 
