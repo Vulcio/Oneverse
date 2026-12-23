@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest } from "@oneverse/core";
+import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest, type UsualSegment } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { eventResources, RESOURCES_TAKEN, resourcesOnCreate, resourcesOnUpdate, resourcesTaken } from "../locations/resources.service.js";
@@ -109,17 +109,26 @@ export class EventTypesService {
 
   private partsOwner = (owner: EventTypeOwner) => ("teamId" in owner ? owner.teamId : owner);
 
+  /** Its usual segments' teams (issue #887): the owner's, or its organisation's. */
+  private async checkSegments(owner: EventTypeOwner, segments: UsualSegment[] | undefined): Promise<UsualSegment[] | undefined> {
+    const ids = [...new Set((segments ?? []).flatMap((segment) => segment.teamId ?? []))];
+    const where = "teamId" in owner ? { OR: [{ id: owner.teamId }, { organization: { teams: { some: { id: owner.teamId } } } }] } : { organizationId: owner.organizationId };
+    if (ids.length > 0 && (await this.prisma.client.team.count({ where: { AND: [{ id: { in: ids } }, where] } })) !== ids.length) throw new BadRequestException(["segments: teamId must be one of the owner's teams"]);
+    return segments;
+  }
+
   async create(owner: EventTypeOwner, dto: CreateTeamEventTypeRequest) {
     if ((await this.prisma.client.teamEventType.count({ where: owner })) >= EVENT_TYPES_LIMIT) throw new BadRequestException([`At most ${EVENT_TYPES_LIMIT} event types are kept`]);
     const parts = (await this.events.checkParts(dto.parts ?? undefined, this.partsOwner(owner))) ?? [];
     const teams = (await this.checkTeams(owner, dto.teams ?? undefined)) ?? [];
+    const segments = await this.checkSegments(owner, dto.segments ?? undefined);
     const location = dto.locationId ? await eventLocation(this.prisma, owner, dto.locationId) : null;
     const editingTeamIds = (await this.editingTeams(owner, dto.editingTeamIds ?? undefined)) ?? [];
     const rooms = roomsOnCreate(await eventRooms(this.prisma, location?.id ?? null, dto.roomIds ?? undefined));
     const resources = resourcesOnCreate(await eventResources(this.prisma, owner, dto.resources));
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.create({
-        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, segments: dto.segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
+        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, segments: segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
         include: withCount,
       }),
     );
@@ -130,6 +139,7 @@ export class EventTypesService {
     const before = await this.find(owner, typeId);
     const parts = await this.events.checkParts(dto.parts, this.partsOwner(owner), storedParts(before));
     const teams = await this.checkTeams(owner, dto.teams);
+    const segments = await this.checkSegments(owner, dto.segments);
     const location = dto.locationId ? await eventLocation(this.prisma, owner, dto.locationId) : null;
     const editingTeamIds = await this.editingTeams(owner, dto.editingTeamIds);
     const rooms = roomsOnUpdate(await eventRooms(this.prisma, dto.locationId === undefined ? before.locationId : dto.locationId, dto.roomIds ?? undefined, dto.locationId !== undefined && dto.locationId !== before.locationId));
@@ -137,7 +147,7 @@ export class EventTypesService {
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.update({
         where: { id: typeId },
-        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, segments: dto.segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
+        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
         include: withCount,
       }),
     );

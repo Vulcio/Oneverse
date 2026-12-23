@@ -14,6 +14,7 @@ import {
   type QuizSummary,
   type SetlistDetail,
   type YouVersionSearchVerse,
+  editableSegments,
 } from "@oneverse/core";
 import { BookOpen, Check, HandHelping, ListChecks, Music, Plus, Presentation, Search, Text, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -89,7 +90,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   // The segment it goes in (issue #887): the one it was opened from, else the last, as at the end of the set.
-  const segments = set.segments ?? [];
+  const segments = editableSegments(set);
   const [picked, setPicked] = useState(segmentId ?? segments.at(-1)?.id);
   const into = segments.some((segment) => segment.id === picked) ? { segmentId: picked } : {};
   const [error, setError] = useState<string | null>(null);

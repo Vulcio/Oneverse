@@ -5567,6 +5567,10 @@ const fr: typeof en = {
       removeNamed: "Retirer {{name}}",
       moveUp: "Monter {{name}}",
       moveDown: "Descendre {{name}}",
+      team: "Équipe",
+      noTeam: "Pas d'équipe",
+      teamOf: "Équipe pour {{name}}",
+      theirs: "Vous pouvez modifier le contenu de : {{names}}.",
       usual: "Segments habituels",
       usualHint: "Le déroulé de chaque nouvelle date commence avec eux.",
       suggestions: {

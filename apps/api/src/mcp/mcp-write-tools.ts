@@ -262,8 +262,8 @@ export class McpWriteTools {
     tool(
       "add_set_segment",
       "Add a segment to a set",
-      "Adds a heading to a set's running order, such as Welcome, Announcements, Worship or Message, at the end or before one of its items: what's under a heading is in that segment. A set doesn't need any.",
-      z.strictObject({ setId: id("The set's id"), name: z.string().trim().min(1).max(80), beforeItemId: id("Right above this item; left out, at the end").optional() }),
+      "Adds a heading to a set's running order, such as Welcome, Announcements, Worship or Message, at the end or before one of its items: what's under a heading is in that segment. A set doesn't need any. With a team, those who edit that team's sets change what's in it.",
+      z.strictObject({ setId: id("The set's id"), name: z.string().trim().min(1).max(80), beforeItemId: id("Right above this item; left out, at the end").optional(), teamId: id("The team it belongs to").optional() }),
       async ({ setId, ...segment }) => {
         await this.sets.addSegment(user, setId, segment);
         return setAnswer(await this.sets.findOne(user, setId));

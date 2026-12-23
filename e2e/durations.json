@@ -257,6 +257,7 @@
 "web/series": 5,
 "web/set-availability": 6,
 "web/set-editing": 8,
+"web/segment-teams": 20,
 "web/set-segments": 25,
 "web/slide-contrast": 10,
 "web/slides": 20,

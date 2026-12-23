@@ -1,11 +1,12 @@
-import { moveSetRow, setFromRows, setRowBeside, SET_SEGMENTS_MAX, type FeatureKey, type SetlistDetail, type SetlistItem, type SetRow, type SetSegment, type UsualSegment } from "@oneverse/core";
+import { editableSegments, moveSetRow, reordersOnly, setFromRows, setRowBeside, SET_SEGMENTS_MAX, type FeatureKey, type SetlistDetail, type SetlistItem, type SetRow, type SetSegment, type UsualSegment } from "@oneverse/core";
 import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Rows3, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { usePlanning } from "../host";
 import { AddToSet } from "./add-to-set";
@@ -14,26 +15,47 @@ import { AddToSet } from "./add-to-set";
 const SUGGESTIONS = ["welcome", "announcements", "worship", "prayer", "message", "closing"] as const;
 const NAME_MAX = 80;
 
-/** A set with its rows in another order: the set to show at once, and the IDs to save. */
-export function setInOrder(set: SetlistDetail, rows: readonly SetRow<SetlistItem>[]): { set: SetlistDetail; ids: string[] } {
-  return { set: { ...set, ...setFromRows(rows) }, ids: rows.map((row) => row.id) };
+/**
+ * A set with its rows in another order: the set to show at once, and the IDs
+ * to save. Null for an order the viewer can't give: who changes only their
+ * team's segments keeps what's in them there, and everything else as it is.
+ */
+export function setInOrder(set: SetlistDetail, rows: readonly SetRow<SetlistItem>[]): { set: SetlistDetail; ids: string[] } | null {
+  const ordered = { ...set, ...setFromRows(rows) };
+  if (!set.canEdit && !reordersOnly(set, ordered, new Set(editableSegments(set).map((segment) => segment.id)))) return null;
+  return { set: ordered, ids: rows.map((row) => row.id) };
 }
 
-/** Where a row goes one place up or down, for the arrows: null when it's at that end. */
-export function rowMoved(rows: readonly SetRow<SetlistItem>[], id: string, by: -1 | 1): SetRow<SetlistItem>[] | null {
+/** The set with a row one place up or down, for the arrows: null when it's as far as it goes. */
+export function rowMoved(set: SetlistDetail, rows: readonly SetRow<SetlistItem>[], id: string, by: -1 | 1): ReturnType<typeof setInOrder> {
   const beside = setRowBeside(rows, id, by);
-  return beside ? moveSetRow(rows, id, beside) : null;
+  return beside ? setInOrder(set, moveSetRow(rows, id, beside)) : null;
+}
+
+/** For who changes only some segments of a set: which. */
+export function TheirSegments({ set }: { set: SetlistDetail }) {
+  const { t, i18n } = useTranslation();
+  const theirs = editableSegments(set);
+  if (set.canEdit || theirs.length === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="set-segments-theirs">
+      {t("sets.segments.theirs", { names: new Intl.ListFormat(i18n.language).format(theirs.map((segment) => segment.name)) })}
+    </p>
+  );
 }
 
 /**
  * A segment's heading in a set (issue #887): its name and, for who can change
- * the set, what adds to it, renames it and takes it out (what's in it stays).
+ * the set, what adds to it, renames it, gives it to a team and takes it out
+ * (what's in it stays). That team's own editors only add to it.
  */
 export function SegmentHeading({ set, segment, features, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(segment.name);
+  // Whose it may be: asked for once the menu opens.
+  const [teams, setTeams] = useState<{ id: string; name: string }[] | null>(null);
   const run = async (work: () => Promise<SetlistDetail>) => {
     onError(null);
     try {
@@ -44,7 +66,7 @@ export function SegmentHeading({ set, segment, features, onChanged, onError }: {
   };
   const rename = () => {
     setRenaming(false);
-    if (name.trim() && name.trim() !== segment.name) void run(() => api.renameSetSegment(set.id, segment.id, name.trim()));
+    if (name.trim() && name.trim() !== segment.name) void run(() => api.updateSetSegment(set.id, segment.id, { name: name.trim() }));
   };
 
   if (renaming) {
@@ -71,10 +93,14 @@ export function SegmentHeading({ set, segment, features, onChanged, onError }: {
       <h3 className="min-w-0 truncate text-sm font-semibold" data-testid="set-segment-name">
         {segment.name}
       </h3>
+      {segment.team ? (
+        <span className="ml-1 min-w-0 shrink truncate text-xs text-muted-foreground" data-testid="set-segment-team">
+          {segment.team.name}
+        </span>
+      ) : null}
+      {set.canEdit || segment.canEdit ? <AddToSet set={set} features={features} segmentId={segment.id} onAdded={onChanged} /> : null}
       {set.canEdit ? (
-        <>
-          <AddToSet set={set} features={features} segmentId={segment.id} onAdded={onChanged} />
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={(open) => void (open && !teams && api.listSetSegmentTeams(set.id).then(setTeams, () => setTeams([])))}>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={t("sets.segments.more", { name: segment.name })} data-testid="set-segment-more" />}>
               <MoreHorizontal />
             </DropdownMenuTrigger>
@@ -93,9 +119,22 @@ export function SegmentHeading({ set, segment, features, onChanged, onError }: {
                 <Trash2 />
                 {t("sets.segments.remove")}
               </DropdownMenuItem>
+              {/* With its own team alone, there's nobody to give it to. */}
+              {teams && (segment.team || teams.some((team) => team.id !== set.teamId)) ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{t("sets.segments.team")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={segment.team?.id ?? ""} onValueChange={(teamId: string) => void run(() => api.updateSetSegment(set.id, segment.id, { teamId: teamId || null }))}>
+                    {[{ id: "", name: t("sets.segments.noTeam") }, ...teams].map((team) => (
+                      <DropdownMenuRadioItem key={team.id} value={team.id} closeOnClick data-testid="set-segment-team-choice">
+                        {team.name}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
-        </>
       ) : null}
     </div>
   );
@@ -176,8 +215,8 @@ export function AddSegment({ set, onChanged }: { set: SetlistDetail; onChanged: 
   );
 }
 
-/** The segments the sets of an event type's dates start with, in order. */
-export function UsualSegmentsField({ value, onChange }: { value: UsualSegment[]; onChange: (segments: UsualSegment[]) => void }) {
+/** The segments the sets of an event type's dates start with, in order, each with whose it is if anyone's (`teams`: who it may be). */
+export function UsualSegmentsField({ value, teams, onChange }: { value: UsualSegment[]; teams: readonly { id: string; name: string }[]; onChange: (segments: UsualSegment[]) => void }) {
   const { t } = useTranslation();
   const swap = (index: number, by: -1 | 1) => {
     const segments = [...value];
@@ -192,10 +231,26 @@ export function UsualSegmentsField({ value, onChange }: { value: UsualSegment[];
       </div>
       {value.length > 0 ? (
         <ol className="flex flex-col divide-y rounded-md border">
-          {value.map(({ name }, index) => (
+          {value.map(({ name, teamId }, index) => (
             // Two may have the same name: told apart by their place.
             <li key={`${index}-${name}`} className="flex items-center gap-1 py-0.5 pr-1 pl-3" data-testid="event-type-segment">
               <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+              {teams.length > 1 ? (
+                <NativeSelect
+                  value={teams.some((team) => team.id === teamId) ? teamId! : ""}
+                  onChange={(event) => onChange(value.map((one, at) => (at === index ? { name, teamId: event.target.value || null } : one)))}
+                  className="h-7 max-w-40 min-w-0 text-xs"
+                  aria-label={t("sets.segments.teamOf", { name })}
+                  data-testid="event-type-segment-team"
+                >
+                  <option value="">{t("sets.segments.noTeam")}</option>
+                  {teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : null}
               <Button type="button" variant="ghost" size="icon" className="size-7" disabled={index === 0} onClick={() => swap(index, -1)} aria-label={t("sets.segments.moveUp", { name })}>
                 <ArrowUp />
               </Button>

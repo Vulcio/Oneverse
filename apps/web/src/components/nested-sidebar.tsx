@@ -4,7 +4,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
-import { keptSetDetail, keptSongbook, moveSetRow, onlineOrKept, setRows, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
+import { canEditSetItem, keptSetDetail, keptSongbook, moveSetRow, onlineOrKept, setRows, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { setInOrder } from "@oneverse/planning/components/set-segments";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
@@ -1215,6 +1215,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
     if (!set || !over || active.id === over.id) return;
     const before = set;
     const moved = setInOrder(set, moveSetRow(setRows(set), String(active.id), String(over.id)));
+    if (!moved) return;
     setSet(moved.set);
     setReorderError(null);
     try {
@@ -1375,7 +1376,8 @@ function SetSongEntry({
   const { t } = useTranslation();
   const { mode } = useMode();
   // Moved here in Live (issue #199); elsewhere the set's page has its own list to reorder.
-  const movable = set.canEdit && mode === "live";
+  const editable = canEditSetItem(set, item);
+  const movable = editable && mode === "live";
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable });
   const song = item.song;
   const title = setItemTitle(item, t);
@@ -1392,7 +1394,7 @@ function SetSongEntry({
           </span>
         ))}
         {details.includes("TRANSITION") ? (
-          set.canEdit && mode === "live" ? (
+          editable && mode === "live" ? (
             <TransitionPicker kind={item.transition} onChange={onTransition} className="size-6 rounded-md" />
           ) : (
             <span className="flex size-6 items-center justify-center text-muted-foreground">

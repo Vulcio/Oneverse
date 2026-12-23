@@ -122,6 +122,12 @@ export class SetlistsController {
     return this.setlists.answerRequest(user, setlistId, itemId, dto);
   }
 
+  /** The teams a segment may be given to (issue #887), for who edits the set. */
+  @Get(":setlistId/segment-teams")
+  segmentTeams(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string) {
+    return this.setlists.segmentTeams(user, setlistId);
+  }
+
   /** A segment of the set (issue #887): Welcome, Worship, Message. */
   @Post(":setlistId/segments")
   addSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Body() dto: AddSetSegmentDto) {
@@ -129,8 +135,8 @@ export class SetlistsController {
   }
 
   @Patch(":setlistId/segments/:segmentId")
-  renameSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("segmentId") segmentId: string, @Body() dto: UpdateSetSegmentDto) {
-    return this.setlists.renameSegment(user, setlistId, segmentId, dto.name);
+  updateSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("segmentId") segmentId: string, @Body() dto: UpdateSetSegmentDto) {
+    return this.setlists.updateSegment(user, setlistId, segmentId, dto);
   }
 
   /** Its items stay, in the segment above it. */

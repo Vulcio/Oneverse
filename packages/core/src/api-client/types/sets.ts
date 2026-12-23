@@ -206,6 +206,8 @@ export interface SetTransitionView {
 
 export interface SetlistSongView {
   set: SetlistSummary;
+  /** Whether the viewer may change this item: with the whole set, or in a segment of their team (issue #887). Left out by an older server. */
+  canEditItem?: boolean;
   item: { id: string; position: number; transposeSteps: number; /** Its own tempo in this set (issue #382); null or left out: the song's. */ tempoOverride?: number | null; notes: string | null; arrangementId: string | null; kind?: SetlistItemKind };
   /** A text item's title and body (issue #305); null or left out for a song. */
   text?: SetlistItemText | null;

@@ -1,4 +1,4 @@
-import { ApiError, type EventFile, type LineupPlace, type SetlistDetail, type SpeakerLink } from "@oneverse/core";
+import { ApiError, editableSegments, type EventFile, type LineupPlace, type SetlistDetail, type SpeakerLink } from "@oneverse/core";
 import { Check, Download, File, ListPlus, Presentation, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -110,7 +110,7 @@ export function SpeakerFilesCard({ of, set, onAdded, refreshKey }: { of: { event
                   <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
                   {t("speakerFiles.inSet")}
                 </span>
-              ) : set?.canEdit && file.forSet && set.segments?.length ? (
+              ) : set && file.forSet && editableSegments(set).length > 0 ? (
                 // In which segment (issue #887): a speaker's isn't at the end of the service.
                 <DropdownMenu>
                   <DropdownMenuTrigger render={<Button size="sm" disabled={adding !== null} data-testid="speaker-file-add" />}>
@@ -118,7 +118,7 @@ export function SpeakerFilesCard({ of, set, onAdded, refreshKey }: { of: { event
                     {t(adding === file.id ? "speakerFiles.addingToSet" : "speakerFiles.addToSet")}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-44">
-                    {set.segments.map((segment) => (
+                    {editableSegments(set).map((segment) => (
                       <DropdownMenuItem key={segment.id} onClick={() => void addToSet(file, segment.id)} data-testid="speaker-file-segment">
                         {segment.name}
                       </DropdownMenuItem>

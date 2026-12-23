@@ -1,4 +1,4 @@
-import { songCredit, ApiError, setRows, type FeatureKey, type SetlistDetail, type SetlistItem } from "@oneverse/core";
+import { songCredit, ApiError, canEditSetItem, editableSegments, setRows, type FeatureKey, type SetlistDetail, type SetlistItem } from "@oneverse/core";
 import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, ListChecks, Music, Presentation, Text, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 import { AddToSet } from "../components/add-to-set";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
-import { AddSegment, rowMoved, SegmentHeading, setInOrder } from "../components/set-segments";
+import { AddSegment, rowMoved, SegmentHeading, TheirSegments } from "../components/set-segments";
 import { SpeakerFilesCard } from "../components/speaker-files";
 import { HostLink, usePlanning } from "../host";
 
@@ -78,7 +78,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
   const moves = (id: string, name: string) => (
     <>
       {([-1, 1] as const).map((by) => {
-        const moved = rowMoved(rows, id, by);
+        const moved = rowMoved(set, rows, id, by);
         return (
           <Button
             key={by}
@@ -86,7 +86,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
             size="icon"
             className="size-8"
             disabled={busy || !moved}
-            onClick={() => moved && void change(() => api.reorderSetlistItems(set.id, setInOrder(set, moved).ids))}
+            onClick={() => moved && void change(() => api.reorderSetlistItems(set.id, moved.ids))}
             aria-label={`${t(by === -1 ? "runningOrder.moveUp" : "runningOrder.moveDown")} ${name}`}
             data-testid={by === -1 ? "running-order-up" : "running-order-down"}
           >
@@ -118,6 +118,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
         ) : null}
       </header>
 
+      <TheirSegments set={set} />
       {set.canAskToEdit ? <AskToEditSet setlistId={set.id} request={set.myEditRequest} onAsked={load} /> : null}
       {set.fromEvent && set.canEdit ? <SetEditRequestsCard setlistId={set.id} /> : null}
 
@@ -155,7 +156,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
                       {t("songRequests.requested")}
                     </Badge>
                   ) : null}
-                  {set.canEdit ? (
+                  {canEditSetItem(set, item) ? (
                     <div className="flex shrink-0 items-center">
                       {moves(item.id, title)}
                       <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => void change(() => api.removeSetlistItem(set.id, item.id))} aria-label={`${t("runningOrder.remove")} ${title}`} data-testid="running-order-remove">
@@ -168,10 +169,10 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
               })}
             </ol>
           )}
-          {set.canEdit ? (
+          {set.canEdit || editableSegments(set).length > 0 ? (
             <div className={`flex flex-wrap gap-2 ${rows.length === 0 ? "px-4 pb-4" : "p-2"}`}>
               <AddToSet set={set} features={features} onAdded={setSet} />
-              <AddSegment set={set} onChanged={setSet} />
+              {set.canEdit ? <AddSegment set={set} onChanged={setSet} /> : null}
             </div>
           ) : null}
         </CardContent>

@@ -143,7 +143,7 @@ An ordered list of items prepared for one occasion, owned by a person or a team.
 _Avoid_: setlist, playlist, service order
 
 **Segment**:
-A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. "Segment" in French too.
+A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. "Segment" in French too.
 _Avoid_: section (a song's or a presentation's), part (a place on an event)
 
 **Set item**:

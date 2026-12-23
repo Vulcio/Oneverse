@@ -10,7 +10,7 @@ import {
 import { RecentPlaysLine } from "#/components/recent-plays";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { degreeChords, formatDuration, formatTimer, moveSetRow, setRows, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest } from "@oneverse/core";
+import { canEditSetItem, degreeChords, editableSegments, formatDuration, formatTimer, moveSetRow, setRows, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, ListChecks, Pencil, Presentation, Text as TextIcon, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
@@ -87,7 +87,9 @@ function useWide(min: number) {
 
 export function SetSongList({ set, features, progress, ownership, onReorder, onChangeItem, onRemoveItem, onAnswered, onChanged, onError, teamName }: SetSongListProps) {
   const { t } = useTranslation();
-  const { items, canEdit } = set;
+  const { items } = set;
+  // Some of it at least: the columns of handles and removals are there, empty where they can't change it (issue #887).
+  const canEdit = set.canEdit || editableSegments(set).length > 0;
   const order = setRows(set);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -98,13 +100,13 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
     const moved = setInOrder(set, moveSetRow(order, String(active.id), String(over.id)));
-    onReorder(moved.set, moved.ids);
+    if (moved) onReorder(moved.set, moved.ids);
   }
 
   // The set's length: its songs' that say how long they are.
   const total = items.reduce((sum, item) => sum + (item.song?.durationSeconds ?? 0), 0);
   const rows = order.map((row) => {
-    if (row.kind === "segment") return <SegmentRow key={row.id} set={set} segment={row.segment} features={features} wide={wide} onChanged={onChanged} onError={onError} />;
+    if (row.kind === "segment") return <SegmentRow key={row.id} editColumns={canEdit} set={set} segment={row.segment} features={features} wide={wide} onChanged={onChanged} onError={onError} />;
     const { item } = row;
     const index = items.indexOf(item);
     return (
@@ -117,7 +119,8 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
       next={items[index + 1] ?? null}
       played={!!progress?.played.includes(item.id)}
       current={progress?.current === item.id}
-      canEdit={canEdit}
+      canEdit={canEditSetItem(set, item)}
+      editColumns={canEdit}
       wide={wide}
       onChange={(change) => onChangeItem(item.id, change)}
       onRemove={() => onRemoveItem(item.id)}
@@ -181,7 +184,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
 }
 
 /** A segment's heading among the set's rows (issue #887), moved by its handle with what's in it. */
-function SegmentRow({ set, segment, features, wide, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
+function SegmentRow({ set, segment, features, editColumns, wide, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; editColumns: boolean; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: segment.id, disabled: !set.canEdit });
   const style = { transform: CSS.Translate.toString(transform), transition };
@@ -191,8 +194,8 @@ function SegmentRow({ set, segment, features, wide, onChanged, onError }: { set:
     return (
       <tbody ref={setNodeRef} style={style} className={cn("border-b bg-card", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
         <tr>
-          {handle ? <td className="w-7 pt-4 pb-1.5">{handle}</td> : null}
-          <td colSpan={set.canEdit ? 9 : 8} className="pt-4 pb-1.5">
+          {editColumns ? <td className="w-7 pt-4 pb-1.5">{handle}</td> : null}
+          <td colSpan={editColumns ? 9 : 8} className="pt-4 pb-1.5">
             {heading}
           </td>
         </tr>
@@ -261,6 +264,7 @@ function SongRow({
   played,
   current,
   canEdit,
+  editColumns,
   wide,
   onChange,
   onRemove,
@@ -276,6 +280,8 @@ function SongRow({
   played: boolean;
   current: boolean;
   canEdit: boolean;
+  /** Whether the table has the columns of handles and removals, for this row or another. */
+  editColumns: boolean;
   /** A row of the table, or a line of the phone's list. */
   wide: boolean;
   onChange: (change: UpdateSetlistItemRequest) => void;
@@ -599,7 +605,7 @@ function SongRow({
     return (
       <tbody ref={setNodeRef} style={style} className={cn("border-b bg-card last-of-type:border-b-0", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
         <tr className="align-top">
-          {canEdit ? <td className="w-7 py-2 pr-0">{handle}</td> : null}
+          {editColumns ? <td className="w-7 py-2 pr-0">{handle}</td> : null}
           <td className="w-7 py-2.5 pr-2">{number}</td>
           <td className="pt-2.5 pb-2 pr-3">
             {titleBlock}
@@ -611,12 +617,12 @@ function SongRow({
           <td className="py-2 pr-2">{thenCell(true)}</td>
           <td className="py-2 pr-2">{timerCell(true)}</td>
           <td className="py-2 text-right leading-7 text-muted-foreground tabular-nums">{length}</td>
-          {canEdit ? <td className="py-1.5 text-right">{removeButton}</td> : null}
+          {editColumns ? <td className="py-1.5 text-right">{removeButton}</td> : null}
         </tr>
         {intoNext ? (
           <tr>
-            <td colSpan={canEdit ? 2 : 1} />
-            <td colSpan={canEdit ? 8 : 7} className="pb-2">
+            <td colSpan={editColumns ? 2 : 1} />
+            <td colSpan={editColumns ? 8 : 7} className="pb-2">
               {intoNext}
             </td>
           </tr>

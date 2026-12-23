@@ -51,6 +51,7 @@ A service has parts: a welcome, the announcements, worship, a time of open praye
 - **+** beside a segment's name adds to it. From **Add to the set**, **In the segment** says where things go: the last one, until you pick another.
 - Drag a song, a text or a presentation under another heading to change its segment. Drag a heading to move the segment with everything in it. An empty one can also be dropped among the songs: what's under it is then in it.
 - The **…** beside the name has **Rename**, and **Remove the segment, keep what's in it**: what was in it goes in the segment above.
+- **Team**, in the same menu, gives the segment to a team: the one the set is for, or another of its organisation. Its name shows beside the segment's. The members of that team then see the set, and those who edit the team's sets (its admins, and whoever leads that date for it) add, change and move what's in that segment, and nothing else in the set. They can add their own team's songs, which everyone who opens the set can then read in it. **No team** takes it back.
 
 The items stay numbered through the whole set, and Live and the screens go from one to the next as before. The headings show in the set's list in the sidebar, in the operator's view, in the [Oneverse app](#a-sets-running-order) and on the [printed running order](#printing-a-set-or-making-a-pdf). When your services always have the same ones, an [event type](/teams/#event-types) keeps them: the set of each new date starts with them.
 

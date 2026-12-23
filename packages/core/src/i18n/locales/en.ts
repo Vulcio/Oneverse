@@ -5565,6 +5565,10 @@ const en = {
       removeNamed: "Remove {{name}}",
       moveUp: "Move {{name}} up",
       moveDown: "Move {{name}} down",
+      team: "Team",
+      noTeam: "No team",
+      teamOf: "Team for {{name}}",
+      theirs: "You can change what's in: {{names}}.",
       usual: "Usual segments",
       usualHint: "The set of each new date starts with them.",
       suggestions: {

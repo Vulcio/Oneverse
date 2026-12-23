@@ -7,6 +7,10 @@
 export interface SetSegment {
   id: string;
   name: string;
+  /** Whose it is, if anyone's in particular: who edits that team's sets changes what's in it. */
+  team?: { id: string; name: string } | null;
+  /** The viewer may change what's in it, with or without the rest of the set (its `canEdit`). */
+  canEdit?: boolean;
 }
 
 interface InSegment {
@@ -81,6 +85,30 @@ export function moveSetRow<T extends InSegment>(rows: readonly SetRow<T>[], id: 
   const [block] = blocks.splice(start, 1);
   blocks.splice(end, 0, block!);
   return blocks.flat();
+}
+
+/** The segments the viewer may add to: all of a set they edit, else their teams'. */
+export function editableSegments(set: { canEdit: boolean; segments?: readonly SetSegment[] }): SetSegment[] {
+  return (set.segments ?? []).filter((segment) => set.canEdit || segment.canEdit);
+}
+
+/** Whether the viewer may change an item: any of a set they edit, else one in their teams' segments. */
+export function canEditSetItem(set: { canEdit: boolean; segments?: readonly SetSegment[] }, item: { segmentId?: string | null }): boolean {
+  return set.canEdit || (!!item.segmentId && editableSegments(set).some((segment) => segment.id === item.segmentId));
+}
+
+interface SetOrder {
+  items: readonly InSegment[];
+  segments?: readonly { id: string }[];
+}
+
+/**
+ * Whether an order can be given by someone who changes only some segments
+ * (`theirs`): what's in them stays in them, and everything else stays as it is.
+ */
+export function reordersOnly(before: SetOrder, after: SetOrder, theirs: ReadonlySet<string>): boolean {
+  const others = (set: SetOrder) => JSON.stringify([(set.segments ?? []).map((one) => one.id), set.items.filter((item) => !item.segmentId || !theirs.has(item.segmentId)).map((item) => [item.id, item.segmentId ?? null])]);
+  return others(before) === others(after);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { ApiError, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
+import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Mic, MonitorPlay, RotateCcw } from "lucide-react";
@@ -19,7 +19,7 @@ import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progres
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
 import { AddToSet } from "@oneverse/planning/components/add-to-set";
-import { AddSegment } from "@oneverse/planning/components/set-segments";
+import { AddSegment, TheirSegments } from "@oneverse/planning/components/set-segments";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { ShowOnScreenButton } from "#/components/show-on-screen";
@@ -62,7 +62,7 @@ function SetRoute() {
       </div>
     );
   }
-  return <SetOrLive loaded={offline ? { ...loaded, canEdit: false } : loaded} />;
+  return <SetOrLive loaded={offline ? { ...loaded, canEdit: false, segments: loaded.segments?.map((segment) => ({ ...segment, canEdit: false })) } : loaded} />;
 }
 
 /** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first. */
@@ -189,7 +189,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
         </p>
       ) : !set.canEdit ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">{t("sets.readOnly")}</p>
+          {editableSegments(set).length > 0 ? <TheirSegments set={set} /> : <p className="text-sm text-muted-foreground">{t("sets.readOnly")}</p>}
           {/* A date's set one only views (issue #578): ask those who edit it. */}
           {set.canAskToEdit ? <AskToEditSet setlistId={set.id} request={set.myEditRequest} onAsked={async () => setSet(await apiClient.getSetlist(set.id))} /> : null}
         </div>
@@ -220,10 +220,10 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
             />
           )}
           {/* Songs, text, passages, decks and quizzes (issue #803): one button, as in the Oneverse app. */}
-          {set.canEdit ? (
+          {set.canEdit || editableSegments(set).length > 0 ? (
             <div className="flex flex-wrap gap-2">
               <AddToSet set={set} features={session.features} onAdded={added} />
-              <AddSegment set={set} onChanged={added} />
+              {set.canEdit ? <AddSegment set={set} onChanged={added} /> : null}
             </div>
           ) : null}
           {error ? <FieldError>{error}</FieldError> : null}

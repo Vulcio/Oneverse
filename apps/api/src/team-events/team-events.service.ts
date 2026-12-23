@@ -880,7 +880,10 @@ export class TeamEventsService {
   /** The segments an event's sets start with (issue #887): its type's. */
   private async usualSegments(tx: Prisma.TransactionClient, typeId: string | null) {
     const type = typeId ? await tx.teamEventType.findUnique({ where: { id: typeId }, select: { segments: true } }) : null;
-    return readUsualSegments(type?.segments).map(({ name }, position) => ({ name, position }));
+    const usual = readUsualSegments(type?.segments);
+    // A team deleted since: the segment is nobody's in particular.
+    const teams = new Set((await tx.team.findMany({ where: { id: { in: usual.flatMap(({ teamId }) => teamId ?? []) } }, select: { id: true } })).map((team) => team.id));
+    return usual.map(({ name, teamId }, position) => ({ name, position, teamId: teamId && teams.has(teamId) ? teamId : null }));
   }
 
   /**

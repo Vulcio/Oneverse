@@ -131,12 +131,14 @@ export const AddSetlistItemSchema = z
 /** The segments a set may have, and an event type its usual ones (issue #887). */
 export const SET_SEGMENTS_MAX = 40;
 const segmentName = requiredText(80).describe('Its name, e.g. "Worship"');
+const segmentTeam = z.string().min(1).max(40).nullable().optional().describe("Whose it is: those who edit this team's sets change what's in it, and its members see the set. Null: nobody's in particular");
 export const AddSetSegmentSchema = z.strictObject({
   name: segmentName,
+  teamId: segmentTeam,
   beforeItemId: optional(z.string().min(1).max(40)).describe("Starts at this item: it and those after it, down to the next segment, go in it. Left out: empty, at the end of the set"),
 });
-export const UpdateSetSegmentSchema = z.strictObject({ name: segmentName });
-export const UsualSegmentsSchema = z.array(z.strictObject({ name: segmentName })).max(SET_SEGMENTS_MAX);
+export const UpdateSetSegmentSchema = z.strictObject({ name: segmentName.optional(), teamId: segmentTeam });
+export const UsualSegmentsSchema = z.array(z.strictObject({ name: segmentName, teamId: segmentTeam })).max(SET_SEGMENTS_MAX);
 export type UsualSegment = z.output<typeof UsualSegmentsSchema>[number];
 
 /** An event type's stored usual segments: none when they can't be read. */

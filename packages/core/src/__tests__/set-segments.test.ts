@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { moveSetRow, setRowBeside, segmentsAfterReorder, setFromRows, setRows } from "../sets/segments.js";
+import { canEditSetItem, editableSegments, reordersOnly, moveSetRow, setRowBeside, segmentsAfterReorder, setFromRows, setRows } from "../sets/segments.js";
 
 const segments = [
   { id: "W", name: "Worship" },
@@ -54,3 +54,26 @@ describe("a set in segments", () => {
     expect(of("acdb")).toEqual([null, "W", "M", "M"]);
   });
 });
+
+describe("a segment that belongs to a team", () => {
+  const segments = [{ id: "W", name: "Worship" }, { id: "N", name: "News", canEdit: true }];
+  const set = { canEdit: false, segments, items: [{ id: "a", segmentId: null }, { id: "b", segmentId: "W" }, { id: "c", segmentId: "N" }, { id: "d", segmentId: "N" }] };
+  const theirs = new Set(["N"]);
+
+  it("is what its editors change", () => {
+    expect(editableSegments(set).map((one) => one.id)).toEqual(["N"]);
+    expect(set.items.filter((item) => canEditSetItem(set, item)).map((item) => item.id)).toEqual(["c", "d"]);
+    expect(editableSegments({ ...set, canEdit: true })).toHaveLength(2);
+    expect(canEditSetItem({ canEdit: true }, { segmentId: null })).toBe(true);
+  });
+
+  it("keeps what's in it when they put it in order", () => {
+    const [a, b, c, d] = set.items as [Item, Item, Item, Item];
+    expect(reordersOnly(set, { segments, items: [a, b, d, c] }, theirs)).toBe(true);
+    expect(reordersOnly(set, { segments, items: [b, a, c, d] }, theirs)).toBe(false);
+    expect(reordersOnly(set, { segments, items: [a, b, { ...c, segmentId: "W" }, d] }, theirs)).toBe(false);
+    expect(reordersOnly(set, { segments, items: [a, { ...b, segmentId: "N" }, c, d] }, theirs)).toBe(false);
+    expect(reordersOnly(set, { segments: [...segments].reverse(), items: [a, c, d, b] }, theirs)).toBe(false);
+  });
+});
+type Item = { id: string; segmentId: string | null };

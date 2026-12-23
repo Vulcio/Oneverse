@@ -327,7 +327,7 @@ function EventTypeDialog({
           <LocationField id="event-type-location" locations={locations} value={locationId} place="" rooms={roomIds} onRooms={setRoomIds} onChange={(change) => setLocationId(change.locationId)} />
           <ResourcesField resources={resources} value={resourceUses} onChange={setResourceUses} />
           {makesSets ? <WithSetField id="event-type-with-set" checked={withSet} onChange={setWithSet} /> : null}
-          {makesSets && withSet ? <UsualSegmentsField value={segments} onChange={setSegments} /> : null}
+          {makesSets && withSet ? <UsualSegmentsField value={segments} teams={"teamId" in owner ? teamTeams : owner.teams} onChange={setSegments} /> : null}
           {/* The teams it needs (issue #605), as an event's. */}
           <EventTeamsSection
             teams={teams}
