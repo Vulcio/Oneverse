@@ -85,6 +85,27 @@ describe("an old PowerPoint (.ppt, issue #841)", () => {
     expect(words.paragraphs[0]!.runs[0]!.font).not.toBe("Wingdings");
   });
 
+  it("has a white background where its slide says no colour", async () => {
+    const file = Buffer.from(notices());
+    const color = file.indexOf(Buffer.from([0x81, 0x01, 0x1f, 0x3a, 0x5f, 0x00]));
+    file.writeUInt16LE(0x01be, color); // a setting we don't read
+    // Green as its scheme's background colour, which PowerPoint leaves out of it.
+    const scheme = Buffer.from([0x10, 0x00, 0xf0, 0x07, 0x20, 0x00, 0x00, 0x00]);
+    for (let at = file.indexOf(scheme); at >= 0; at = file.indexOf(scheme, at + 8)) file.writeUInt32LE(0x00ff00, at + 8);
+    const { slides } = await slidesOf(file);
+    expect(slides[0]!.background.color).toBe("#ffffff");
+  });
+
+  it("passes over a master's own style for text boxes, as PowerPoint does", async () => {
+    const file = Buffer.from(notices());
+    // The last such style is the master's (the first is the document's): underlined, where the box says nothing of it.
+    const style = file.lastIndexOf(Buffer.from([0x40, 0x00, 0xa3, 0x0f]));
+    file.writeUInt16LE(4, style + 52);
+    const { slides } = await slidesOf(file);
+    const words = slides[1]!.elements.find((element) => element.kind === "text")!;
+    expect(words.paragraphs[0]!.runs.some((run) => run.underline)).toBe(false);
+  });
+
   it("says why one can't be read", async () => {
     await expect(pptxFromPpt(container(["WordDocument"]))).rejects.toThrow("This isn't a PowerPoint file");
     await expect(pptxFromPpt(container(["EncryptedPackage"]))).rejects.toThrow("protected by a password");

@@ -107,8 +107,10 @@ export function fillXml(look: PptLook, picture: (number: number) => string | nul
     const see = (color: string, own: number | undefined) => colorXml(color, own);
     const listed = listOf(look.data(OPT.fillStops)).flatMap((item) => (item.length >= 8 ? [{ at: Math.max(0, Math.min(1, item.readInt32LE(4) / 65536)), color: colorXml(look.color(item.readInt32LE(0)), opacity) }] : []));
     // From its first colour to its other, then turned about or folded on itself by where its middle is.
-    const stops = listed.length > 1 ? listed : [{ at: 0, color: see(fore, opacity) }, { at: 1, color: see(back, look.get(OPT.fillBackOpacity)) }];
-    const turned = stops.map(({ at, color }) => ({ at: 1 - at, color })).reverse();
+    const written = listed.length > 1 ? listed : [{ at: 0, color: see(fore, opacity) }, { at: 1, color: see(back, look.get(OPT.fillBackOpacity)) }];
+    const reversed = written.map(({ at, color }) => ({ at: 1 - at, color })).reverse();
+    // An angle under 0 also swaps its two ends, as PowerPoint draws it.
+    const [stops, turned] = (look.get(OPT.fillAngle) ?? 0) < 0 ? [reversed, written] : [written, reversed];
     const [first, second, middle] = focus > 0 ? [stops, turned, focus / 100] : focus < 0 ? [turned, stops, -focus / 100] : [turned, [], 1];
     const placed = [...first.map(({ at, color }) => ({ at: at * middle, color })), ...(middle < 1 ? second.map(({ at, color }) => ({ at: middle + at * (1 - middle), color })) : [])];
     const list = placed.map(({ at, color }) => `<a:gs pos="${Math.round(at * 100000)}">${color}</a:gs>`).join("");
@@ -221,11 +223,13 @@ export function paragraphsXml(paragraphs: PptParagraph[], context: PptTextContex
     .map((paragraph) => {
       const runs = paragraph.runs.map((run) => {
         const link = run.link === undefined ? null : context.link(run.link);
-        const look = runXml(run.look, context, "a:rPr", link, run.link !== undefined);
+        // Its symbol font is for the signs in it alone (Unicode's private letters, U+F000 on); the words have their own.
+        const plain = { ...run.look, symbolFont: undefined };
+        const [look, signs] = [plain, run.look].map((one) => runXml(one, context, "a:rPr", link, run.link !== undefined));
         // A line broken inside a paragraph is a character of its own.
         return run.text
           .split("\v")
-          .map((words) => (words ? `<a:r>${look}<a:t>${escapeXml(words)}</a:t></a:r>` : ""))
+          .map((words) => (words.match(/[\uf000-\uf0ff]+|[^\uf000-\uf0ff]+/g) ?? []).map((part) => `<a:r>${/^[\uf000-\uf0ff]/.test(part) ? signs : look}<a:t>${escapeXml(part)}</a:t></a:r>`).join(""))
           .join(`<a:br>${runXml(run.look, context)}</a:br>`);
       });
       return `<a:p>${paragraphXml(paragraph.look, context, "a:pPr", paragraph.level)}${runs.join("")}${runXml(paragraph.end, context, "a:endParaRPr")}</a:p>`;

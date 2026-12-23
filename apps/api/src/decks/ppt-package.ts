@@ -108,8 +108,8 @@ class PptWriter {
       RT.drawings,
     );
     const usual = file.child(drawings, RT.options);
-    // Only the colours: the rest is how the next shape someone draws would look, not how these do.
-    this.defaults = new Map(usual ? [...readOptions(usual)].filter(([id]) => [OPT.fillColor, OPT.fillBackColor, OPT.lineColor].includes(id as never)) : []);
+    // Only these colours: the rest is how the next shape someone draws would look, not how these do (a gradient's other colour is white where it says none).
+    this.defaults = new Map(usual ? [...readOptions(usual)].filter(([id]) => [OPT.fillColor, OPT.lineColor].includes(id as never)) : []);
     const environment = file.children(this.children.find((one) => one.type === RT.environment));
     this.fonts = [];
     for (const font of file.children(environment.find((one) => one.type === RT.fonts))) if (font.type === RT.fontEntity) this.fonts[font.instance] = untilNull(font.data.subarray(0, 64));
@@ -209,7 +209,9 @@ class PptWriter {
     for (const { id, record } of listed) {
       if (record?.type !== RT.mainMaster) continue;
       const name = this.file.child(record, RT.string, 3) ?? this.file.child(record, RT.string, 0);
-      this.masters.set(id, { record, above: null, name: name ? untilNull(name.data) : "", styles: pptStyles(this.file.children(record), this.base), scheme: this.scheme(record, USUAL_SCHEME), ...readDrawing(this.file, record), number: this.masters.size });
+      // A box of its own follows the document's style alone: PowerPoint passes over the one some masters have.
+      const styles = pptStyles(this.file.children(record).filter((one) => !(one.type === RT.masterStyle && one.instance === TEXT.other)), this.base);
+      this.masters.set(id, { record, above: null, name: name ? untilNull(name.data) : "", styles, scheme: this.scheme(record, USUAL_SCHEME), ...readDrawing(this.file, record), number: this.masters.size });
     }
     for (const { id, record } of listed) {
       if (record?.type !== RT.slide) continue;
@@ -445,8 +447,8 @@ class Drawer {
   }
 
   background(shape: PptShape): string {
-    // Its scheme's background colour, where it says none.
-    const look = new PptLook([shape.options, new Map([[OPT.fillColor, { value: 0x08000000 }]])], this.scheme);
+    // White, where it says no colour: not its scheme's, nor what's usual for shapes.
+    const look = new PptLook([shape.options], this.scheme);
     return `<p:bg><p:bgPr>${fillXml(look, (number) => this.deck.pictureFor(this.part, number, undefined, look.get(OPT.fillType) === 3 ? look.color(look.get(OPT.fillColor) ?? 0xffffff) : undefined))}<a:effectLst/></p:bgPr></p:bg>`;
   }
 
