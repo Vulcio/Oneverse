@@ -28,6 +28,8 @@ import { effectList, effectsOf, shadowMark, withShadowMark, type PptxEffects } f
  *   tabs (`markParagraphs`), which pptxtojson leaves out.
  * - a shape's or picture's shadow goes in its name (`shadowMark`), wherever it
  *   takes it from; a picture with one becomes a shape filled with it.
+ * - a line of words centred in its shape as a block (`anchorCtr`) is centred as a
+ *   paragraph (`centredBlock`), which comes to the same.
  * Everything else is left as it is. The package (`openPptx`) is changed in place.
  */
 export async function preparePptx(zip: JSZip): Promise<void> {
@@ -58,7 +60,7 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     const text = (layout.master ?? layout).text;
     const kind = !own || !["title", "ctrTitle", "subTitle", "obj", "body"].includes(own.type) ? text?.other : /title$/i.test(own.type) && own.type !== "subTitle" ? text?.title : text?.body;
     const above = [...(own ? (inherited(own, layout)?.styles ?? []) : []), kind, usual];
-    return block.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, (body) => markParagraphs(body, above));
+    return centredBlock(block).replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, (body) => markParagraphs(body, above));
   };
 
   /** The shapes, lines and pictures of `xml` with their shadows in their names. A picture has no name pptxtojson gives: it's made a shape. */
@@ -161,6 +163,25 @@ export function outlines(xml: string): string {
     const color = /\/>\s*$/.test(fill[1]!) ? fill[1]!.replace(/<a:(\w+Clr)\b([^>]*?)\s*\/>\s*$/, '<a:$1$2><a:alpha val="1"/></a:$1>') : fill[1]!.replace(/<a:(\w+Clr)\b([^>]*)>/, '<a:$1$2><a:alpha val="1"/>');
     return rest.replace(/<a:noFill\s*\/>/, `<a:solidFill>${color}</a:solidFill>`).replace("\u0000", ln[0]);
   });
+}
+
+/**
+ * A shape whose words are centred in it as one block (`anchorCtr`), whatever their own alignment: a single line of
+ * them is centred itself. Several lines, or one that wraps, keep their alignment: a block as wide as the shape.
+ */
+export function centredBlock(shape: string): string {
+  const body = /<a:bodyPr\b[^>]*>/.exec(shape)?.[0] ?? "";
+  if (!/\banchorCtr="(?:1|true)"/.test(body) || /\bvert="(?!horz")/.test(body)) return shape;
+  const paragraphs = shape.match(/<a:p>[\s\S]*?<\/a:p>/g) ?? [];
+  if (paragraphs.length !== 1 || /<a:br\b/.test(paragraphs[0]!)) return shape;
+  if (!/\bwrap="none"/.test(body)) {
+    const letters = [...paragraphs[0]!.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(([, words]) => unescapeText(words!)).join("").length;
+    const size = Math.max(0, ...[...paragraphs[0]!.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(([, sz]) => Number(sz) / 100)) || 18;
+    const width = Number(/<a:ext\b[^>]*\bcx="(\d+)"/.exec(shape)?.[1] ?? 0) / 12700;
+    // A letter is about half as wide as it's high.
+    if (letters * size * 0.55 > width - 15) return shape;
+  }
+  return shape.replace(/<a:p>(?:\s*<a:pPr\b([^>]*?)(\/?)>)?/, (_, look: string | undefined, end: string | undefined) => `<a:p><a:pPr${(look ?? "").replace(/\s*\balgn="\w+"/, "")} algn="ctr"${look === undefined ? "/" : end}>`);
 }
 
 /** Empty lines given a space as big as the words that would be typed there. */
