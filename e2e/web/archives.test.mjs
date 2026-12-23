@@ -1,9 +1,9 @@
 // Backups for people in the browser (issue #351): the Backups card in the
-// dashboard's settings makes an archive and offers it to download, turns the
+// settings at Oneverse (issue #849) makes an archive and offers it to download, turns the
 // weekly one on, and imports one back, saying what came in; a team's admins
-// have it on the team's page.
+// have it on the team's page; Songverse's settings lead to one's own.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -17,8 +17,10 @@ try {
   await signIn(page, me);
   let archive;
 
-  await step("Backups in Settings > Songverse: an archive made, to download", async () => {
+  await step("Songverse's settings lead to Backups at Oneverse: an archive made, to download", async () => {
     await page.goto(`${WEB}/settings/songverse`);
+    await page.getByTestId("settings-tab-backups").click();
+    await page.waitForURL(`${ONEVERSE}/settings/backups`);
     await page.waitForLoadState("networkidle");
     const card = page.getByTestId("archives-card");
     await card.getByTestId("archive-make").click();

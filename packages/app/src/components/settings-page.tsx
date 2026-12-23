@@ -6,9 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import type { ThemeChoice } from "../theme";
 import { LanguageCard, ProfileCard } from "./account-cards";
 import { MySongverseCard } from "./my-songverse";
-import { SettingsShell, useSettingsSections, type SettingsSectionKey } from "./settings-shell";
+import { settingsApp, SettingsShell, useSettingsSections, type SettingsItem, type SettingsSectionKey } from "./settings-shell";
 
-export const SETTINGS_SECTIONS: readonly SettingsSectionKey[] = ["account", "notifications", "songverse", "plan"];
+export const SETTINGS_SECTIONS: readonly SettingsSectionKey[] = ["account", "notifications", "backups", "songverse", "plan"];
 
 /** A route's `$section` as a section, else Account. */
 export function settingsSection(value: string): SettingsSectionKey {
@@ -18,7 +18,7 @@ export function settingsSection(value: string): SettingsSectionKey {
 /**
  * One's Settings (issue #540), the same page in every app: the account
  * (profile, language and appearance, sign-in, and summaries of the rest)
- * and notifications in every app, then each app's own - those this app
+ * and notifications in every app, backups at Oneverse, then each app's own - those this app
  * has (`apps`) shown here, the others opening in their app. Each app gives
  * what's its own: how one signs in from it, its planning parts, its
  * settings.
@@ -30,6 +30,7 @@ export function SettingsPage({
   apps,
   signIn,
   notifications,
+  backups,
   summaries,
   before,
   applyTheme,
@@ -42,13 +43,15 @@ export function SettingsPage({
   /** Email, password and passkeys: Oneverse's, a link to them elsewhere. */
   signIn: ReactNode;
   notifications: ReactNode;
+  /** One's backups (issue #849): Oneverse's, a link to them elsewhere. */
+  backups?: ReactNode;
   /** Notifications' and availability's, on Account. */
   summaries?: ReactNode;
   /** Above Account: Oneverse's where an organisation's approval stands (issue #533). */
   before?: ReactNode;
   applyTheme?: (choice: ThemeChoice) => void;
 }) {
-  const items = useSettingsSections(api, Object.keys(apps) as SettingsSectionKey[]);
+  const items = useSettingsSections(api, [...(Object.keys(apps) as SettingsSectionKey[]), ...(backups ? (["backups"] as const) : [])]);
   return (
     <SettingsShell items={items} current={section}>
       {section === "account" ? (
@@ -70,17 +73,17 @@ export function SettingsPage({
       ) : section === "notifications" ? (
         notifications
       ) : (
-        (apps[section] ?? <Elsewhere item={items.find((item) => item.key === section)} />)
+        ((section === "backups" ? backups : apps[section]) ?? <Elsewhere item={items.find((item) => item.key === section)} />)
       )}
     </SettingsShell>
   );
 }
 
 /** Another app's settings, asked for here: where they are. */
-function Elsewhere({ item }: { item?: { key: SettingsSectionKey; href: string; external: boolean } }) {
+function Elsewhere({ item }: { item?: SettingsItem }) {
   const { t } = useTranslation();
   if (!item) return null;
-  const app = t(`settings.sections.${item.key}`);
+  const app = settingsApp(t, item);
   return (
     <Card>
       <CardHeader>

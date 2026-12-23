@@ -1,35 +1,42 @@
 import type { AppKey } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { loadApps } from "../apps";
+import { oneverseUrl } from "../public-env";
 
 /** A section of Settings (issue #540): the account's and notifications, in every app, then each app's. */
-export type SettingsSectionKey = "account" | "notifications" | "songverse" | "plan";
+export type SettingsSectionKey = "account" | "notifications" | "backups" | "songverse" | "plan";
 
 const APP_SECTIONS: { key: SettingsSectionKey; app: AppKey }[] = [
   { key: "songverse", app: "songverse" },
   { key: "plan", app: "plan" },
 ];
 
-type Item = { key: SettingsSectionKey; group: "every" | "apps"; href: string; external: boolean };
+export type SettingsItem = { key: SettingsSectionKey; group: "every" | "apps"; href: string; external: boolean };
+
+/** The app a section of another app's opens in, as people know it. */
+export const settingsApp = (t: TFunction, item: SettingsItem) => (item.key === "backups" ? "Oneverse" : t(`settings.sections.${item.key}`));
 
 /**
- * The sections an app's Settings lists (issue #540): Account and
- * Notifications, then the settings of each app they can open - this app's
+ * The sections an app's Settings lists (issue #540): Account,
+ * Notifications and Backups, then the settings of each app they can open - this app's
  * shown here (`here`), another's opening in that app.
  */
-export function useSettingsSections(api: { listMyApps(): Promise<{ app: AppKey; url: string }[]> }, here: readonly SettingsSectionKey[]): Item[] {
+export function useSettingsSections(api: { listMyApps(): Promise<{ app: AppKey; url: string }[]> }, here: readonly SettingsSectionKey[]): SettingsItem[] {
   const [apps, setApps] = useState<{ app: AppKey; url: string }[] | null>(null);
   useEffect(() => {
     void loadApps(api).then(setApps, () => setApps([]));
   }, [api]);
-  const items: Item[] = [
+  const items: SettingsItem[] = [
     { key: "account", group: "every", href: "/settings/account", external: false },
     { key: "notifications", group: "every", href: "/settings/notifications", external: false },
+    // They hold what one has in every app: Oneverse's (issue #849).
+    { key: "backups", group: "every", href: here.includes("backups") ? "/settings/backups" : `${oneverseUrl()}/settings/backups`, external: !here.includes("backups") },
   ];
   for (const { key, app } of APP_SECTIONS) {
     const link = apps?.find((one) => one.app === app);
@@ -43,7 +50,7 @@ export function useSettingsSections(api: { listMyApps(): Promise<{ app: AppKey; 
  * Settings' frame (issue #540): its sections down the side on a wide screen,
  * a Select at the top on a phone, and the open section beside them.
  */
-export function SettingsShell({ items, current, children }: { items: Item[]; current: SettingsSectionKey; children: ReactNode }) {
+export function SettingsShell({ items, current, children }: { items: SettingsItem[]; current: SettingsSectionKey; children: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const groups = (["every", "apps"] as const).map((group) => ({ group, items: items.filter((item) => item.group === group) })).filter((group) => group.items.length > 0);
@@ -83,7 +90,7 @@ export function SettingsShell({ items, current, children }: { items: Item[]; cur
                 );
                 const text = t(`settings.sections.${item.key}`);
                 return item.external ? (
-                  <a key={item.key} href={item.href} className={className} title={t("settings.opensIn", { app: text })} data-testid={`settings-tab-${item.key}`}>
+                  <a key={item.key} href={item.href} className={className} title={t("settings.opensIn", { app: settingsApp(t, item) })} data-testid={`settings-tab-${item.key}`}>
                     {text}
                     <ExternalLink className="size-3.5 opacity-60" aria-hidden />
                   </a>
