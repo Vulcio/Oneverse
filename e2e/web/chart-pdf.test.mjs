@@ -4,7 +4,7 @@
 // on the server - so another device, and Live, show the same - else their
 // default from their settings.
 import { chromium } from "playwright";
-import { PDFDocument, StandardFonts, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, rgb } from "@pdfme/pdf-lib";
 import { API, WEB, api, finish, signIn, stamp, stepper, user, chooseView } from "../lib/harness.mjs";
 
 let page;

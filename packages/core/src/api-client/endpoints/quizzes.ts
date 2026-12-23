@@ -22,8 +22,6 @@ export function quizzesEndpoints({ request, baseUrl, getToken, failed }: Endpoin
     getQuizHistory: (quizId: string) => request<QuizSave[]>(`/quizzes/${encodeURIComponent(quizId)}/history`),
     /** A picture, a sound or a video for its questions (issue #700); a question then shows it by id. */
     uploadQuizFile: (quizId: string, kind: QuizMediaKind, file: Blob, filename: string) => upload<QuizFileView>(`/quizzes/${encodeURIComponent(quizId)}/files?kind=${kind}`, file, filename),
-    /** Refused while a question shows it. */
-    deleteQuizFile: (quizId: string, fileId: string) => request<void>(`/quizzes/${encodeURIComponent(quizId)}/files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
     /** A run of the quiz (issue #700), started from Play: its presenter's open one again, or a new one with its code. */
     startQuizRun: (quizId: string, data: StartQuizRunRequest = {}) => request<QuizRunView>(`/quizzes/${encodeURIComponent(quizId)}/runs`, { method: "POST", body: JSON.stringify(data) }),
     /** A run as its presenter or a phone in it (with its token) sees it now. */

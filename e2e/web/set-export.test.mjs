@@ -4,7 +4,7 @@
 // Export > ChordPro downloads a .zip with one ChordPro file per song, in the set's key. No page errors.
 // A page opened before an update still exports, its code kept on the device; without it, it says to reload (issue #805).
 import { strFromU8, unzipSync } from "fflate";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb } from "@pdfme/pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { API, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { importBible } from "../lib/bibles.mjs";

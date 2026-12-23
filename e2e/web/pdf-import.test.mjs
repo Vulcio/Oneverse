@@ -3,9 +3,9 @@
 // under it. A scanned PDF or a photo is read by OCR on the device - or by
 // the server when the device can't - its header taken as the song's
 // details and its footer left out; a page with nothing to read says so.
-// The PDFs are made here with pdf-lib, so where each chord sits is known exactly.
+// The PDFs are made here with @pdfme/pdf-lib, so where each chord sits is known exactly.
 import { chromium } from "playwright";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb } from "@pdfme/pdf-lib";
 import { WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { SCANNED_CHART, scannedChartPdf, scannedChartPng } from "../lib/chart-scans.mjs";
 

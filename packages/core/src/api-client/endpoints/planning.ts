@@ -29,8 +29,6 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     decideSeriesRequest: (requestId: string, data: DecideSeriesRequestRequest) => request<EventSeriesSummary | null>(`/series-requests/${requestId}/decide`, { method: "POST", body: JSON.stringify(data) }),
     listTeamPositions: (teamId: string) => request<TeamPosition[]>(`/teams/${teamId}/positions`),
     createTeamPosition: (teamId: string, name: string) => request<TeamPosition>(`/teams/${teamId}/positions`, { method: "POST", body: JSON.stringify({ name }) }),
-    renameTeamPosition: (teamId: string, positionId: string, name: string) =>
-      request<TeamPosition>(`/teams/${teamId}/positions/${positionId}`, { method: "PATCH", body: JSON.stringify({ name }) }),
     deleteTeamPosition: (teamId: string, positionId: string) => request<void>(`/teams/${teamId}/positions/${positionId}`, { method: "DELETE" }),
     /** The positions someone covers in a group: themselves, or its admins. */
     setTeamMemberPositions: (teamId: string, userId: string, positionIds: string[]) =>

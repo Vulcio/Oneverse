@@ -627,10 +627,10 @@ These were real failures during the first deploy. The fixes are already committe
 Every Dockerfile lives at the **repo root** (`Dockerfile.api`, `Dockerfile.songverse`, `Dockerfile.planiverse`…), not inside `apps/api/` or `apps/web/`. They need to reach sibling folders (`packages/*`) during the build, and some platforms — Dokploy included — default the build context to "the directory the Dockerfile is in," ignoring a separately configured context path. Keeping the Dockerfiles at the root sidesteps the ambiguity entirely: wherever the Dockerfile is *is* the context.
 
 #### 2. pnpm version drift
-Both Dockerfiles pin pnpm explicitly with `corepack prepare pnpm@10.33.0 --activate` in the base stage, rather than letting corepack lazily resolve a version from `package.json` at first use. Without this, a newer base image's corepack silently fetched pnpm 12 instead of the pinned 10.33.0, and pnpm 12 resolves monorepo workspaces more strictly — breaking the (normal, standard) "copy `package.json` files first, then install" layer-caching pattern both Dockerfiles use.
+Every Dockerfile pins pnpm in its base stage, with `npm install -g pnpm@10.33.0` (Node no longer comes with corepack since version 25). It must be the version in `package.json`'s `packageManager`: pnpm 12 resolves monorepo workspaces more strictly, breaking the (normal, standard) "copy `package.json` files first, then install" layer-caching pattern the Dockerfiles use.
 
 #### 3. Missing OpenSSL
-Both Dockerfiles now `apt-get install openssl` in the base stage. `node:22-slim` doesn't include it, and Prisma's query engine needs it to detect which binary variant to use — without it, Prisma falls back to a guess that happens to work on some hosts and might not on others.
+Both Dockerfiles now `apt-get install openssl` in the base stage. `node:26-slim` doesn't include it, and Prisma's query engine needs it to detect which binary variant to use — without it, Prisma falls back to a guess that happens to work on some hosts and might not on others.
 
 #### 4. `vite preview` blocking the production domain
 `apps/web/vite.config.ts` sets `preview.allowedHosts: true`. By default, `vite preview` (which is what serves the Songverse app in production here — see the comment at the top of `Dockerfile.songverse` for why) only trusts `localhost`, as a defense meant for a developer's own machine. Behind Dokploy's reverse proxy, that protection is redundant — the proxy already controls which domains reach the container.

@@ -8,14 +8,14 @@ import type { SectionProgression } from "../../chords/progressions.js";
 import type { CuePoint } from "../../recording/cues.js";
 import type { CreateNoteRequest, UpdateNoteRequest } from "../../requests/notes.js";
 import type { AnalyseRecordingRequest, StemSeparationParts } from "../../requests/stem-separation.js";
-import type { CreateSongLinkRequest, UpdateSongLinkRequest } from "../../requests/song-links.js";
+import type { CreateSongLinkRequest } from "../../requests/song-links.js";
 import type { LinkRelatedSongRequest, LinkRepeatsRequest } from "../../requests/songs.js";
 import type { ArrangementDetail, ArrangementSummary, ChartReading, ChordShapeChoice, CustomInstrument } from "../types/charts.js";
 import type { Attachment, AttachmentAudience, AttachmentType, AttachmentVisibility, RecordingDetails, StemSeparation, StemSeparations } from "../types/files.js";
 import type { SongNote, SongNotes } from "../types/notes.js";
 import type { SongPublication, SongRevisionDetail, SongRevisionEntry, Submission, Suggestion, SuggestionDetail } from "../types/song-changes.js";
 import type { SongMoveResult, SongOrganizationShare, SongShare, SongTeamShare } from "../types/song-sharing.js";
-import type { ArtistCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, TagCategory, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
+import type { ArtistCount, ArtistDetail, ArtworkCandidate, BinnedSong, CreateSongVersionInput, CreditSuggestion, LibraryHome, LinkCandidate, LinkSearchServices, ListSongVersionsQuery, MetadataSearchResult, SmartList, SmartListFilters, SongLink, SongMatch, SongNeighbors, SongOwnershipRequest, SongPage, SongRepeat, SongUsage, SongVersionDetail, SongVersionLink, SongVersionSongbookMembership, SongVersionSummary, StreamingLinkType, Tag, UpdateSongVersionInput, WorkDetail } from "../types/songs.js";
 import type { EndpointContext } from "./context.js";
 
 export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetrying }: EndpointContext) {
@@ -244,7 +244,6 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     listSongSuggestionsToReview: (songVersionId: string) => request<Suggestion[]>(`/song-versions/${songVersionId}/suggestions/to-review`),
     /** SUGGESTIONS_PAGE at a time; the next page is `after` the last one's ID (issue #789). */
     listSuggestions: (state: "open" | "closed" = "open", after?: string) => request<Suggestion[]>(`/suggestions?state=${state}${after ? `&after=${encodeURIComponent(after)}` : ""}`),
-    mySuggestions: () => request<Suggestion[]>("/suggestions/mine"),
     getSuggestion: (id: string) => request<SuggestionDetail>(`/suggestions/${id}`),
     acceptSuggestion: (id: string, notes?: string) =>
       request<Suggestion>(`/suggestions/${id}/accept`, { method: "POST", body: JSON.stringify({ notes }) }),
@@ -294,10 +293,7 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
     listSongLinks: (songVersionId: string) => request<SongLink[]>(`/song-versions/${songVersionId}/references`),
     addSongLink: (songVersionId: string, data: CreateSongLinkRequest) =>
       request<SongLink>(`/song-versions/${songVersionId}/references`, { method: "POST", body: JSON.stringify(data) }),
-    updateSongLink: (songVersionId: string, linkId: string, data: UpdateSongLinkRequest) =>
-      request<SongLink>(`/song-versions/${songVersionId}/references/${linkId}`, { method: "PATCH", body: JSON.stringify(data) }),
     removeSongLink: (songVersionId: string, linkId: string) => request<void>(`/song-versions/${songVersionId}/references/${linkId}`, { method: "DELETE" }),
-    listTagCategories: () => request<TagCategory[]>("/tags/categories"),
     listTags: () => request<Tag[]>("/tags"),
     /** Auto detect's search across the metadata providers that are on, merged and ranked (issue #22). */
     searchMetadata: (title: string, artist?: string) => {
@@ -343,7 +339,6 @@ export function songsEndpoints({ request, baseUrl, getToken, failed, fetchRetryi
       request<Submission>(`/song-versions/${songVersionId}/publish`, { method: "POST", body: JSON.stringify(data) }),
     /** The review queue (reviewers and global admins). */
     listSubmissions: (state: "open" | "closed" = "open") => request<Submission[]>(`/submissions?state=${state}`),
-    mySubmissions: () => request<Submission[]>("/submissions/mine"),
     getSubmission: (submissionId: string) => request<Submission>(`/submissions/${submissionId}`),
     withdrawSubmission: (submissionId: string) => request<Submission>(`/submissions/${submissionId}/withdraw`, { method: "POST" }),
     resubmitSubmission: (submissionId: string, data: { message?: string }) =>

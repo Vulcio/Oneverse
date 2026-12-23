@@ -4,7 +4,7 @@
 // Practice with its stems (their audio worklets and WebAssembly), Live,
 // the metronome and a PDF (pdf.js's worker), with no violation reported.
 import { chromium } from "playwright";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import { API, WEB, api, finish, signIn, stamp, stepper, user, chooseView } from "../lib/harness.mjs";
 
 let page;

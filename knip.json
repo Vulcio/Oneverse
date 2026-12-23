@@ -10,7 +10,6 @@
   "ignoreDependencies": [
     "vite",
     "zod",
-    "prettier",
     "@fontsource/bebas-neue",
     "@tesseract.js-data/eng",
     "@tesseract.js-data/fra"

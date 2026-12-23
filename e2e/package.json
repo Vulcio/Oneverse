@@ -9,7 +9,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "fflate": "0.8.3",
-    "pdf-lib": "^1.17.1",
+    "@pdfme/pdf-lib": "6.2.8",
     "pdfjs-dist": "6.5.438",
     "playwright": "1.56.1",
     "sharp": "^0.35.6",
