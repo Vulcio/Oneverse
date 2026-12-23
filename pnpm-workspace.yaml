@@ -21,13 +21,13 @@ overrides:
   # #418), each kept within the version its parent asks for. Drop a line once
   # the parent asks for the fixed version itself.
   "@types/node": ^26.6.12
-  # effect, minimatch, semver and terser: the same, from the audit of 2026-12-19
-  # (Prisma pins effect 3.20.0; @nestjs/cli brings minimatch, bullmq semver,
-  # vite-plus terser). css-select and css-what are the exception: svgo 4 (Astro,
-  # docs and site) asks css-select 6 with css-what 7 and domutils 3, and the
-  # fixes are only in css-what 8 (#615) and domutils 4 (#815), css-select 7's.
-  # svgo passes css-select its own adapter, the same in both. Drop both lines
-  # once svgo asks for css-select 7.
+  # effect, semver and terser: the same, from the audit of 2026-12-19
+  # (Prisma pins effect 3.20.0; bullmq brings semver, vite-plus terser).
+  # css-select and css-what are the exception: svgo 4 (Astro, docs and site)
+  # asks css-select 6 with css-what 7 and domutils 3, and the fixes are only in
+  # css-what 8 (#615) and domutils 4 (#815), css-select 7's. svgo passes
+  # css-select its own adapter, the same in both. Drop both lines once svgo asks
+  # for css-select 7.
   css-select@6: ^7.0.0
   css-what@7: ^8.1.0
   effect@3: ^3.22.1
@@ -37,7 +37,6 @@ overrides:
   # itself), so 2.x, which has the fixes, is safe. Drop once pptxgenjs moves.
   image-size@1: ^2.0.3
   js-yaml@4: ^4.3.2
-  minimatch@11: ^11.0.10
   postcss-selector-parser@6: ^6.1.5
   # mysql2: the CLI Prisma brings asks 3.24.4 exactly (issue #776). Oneverse's
   # database is Postgres: it's never connected with. Drop once Prisma moves.
@@ -63,9 +62,6 @@ overrides:
   # again (Vitest's, once apps/planiverse came).
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest@*: 5.1.2
-  # webpack: an optional peer of @nestjs/cli and TanStack's router plugin, kept
-  # at an old 5.97 in the lockfile though @nestjs/cli now asks ^5.105.4 (#615).
-  webpack@5: ^5.105.4
 peerDependencyRules:
   allowedVersions:
     # Vite+'s core is Vite 8 under its own version number (1.x), which

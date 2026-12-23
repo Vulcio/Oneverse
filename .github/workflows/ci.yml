@@ -135,7 +135,7 @@ jobs:
           # checks their links; the website's image, its redirects).
           deps='^(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|vite\.config\.ts|\.dockerignore|packages/[^/]+/package\.json|packages/tsconfig/)'
           images=()
-          echo "$files" | grep -qE "$deps|^Dockerfile\.api$|^apps/api/(package\.json|nest-cli\.json|tsconfig)|^packages/db/prisma/" && images+=('"api"')
+          echo "$files" | grep -qE "$deps|^Dockerfile\.api$|^apps/api/(package\.json|tsconfig)|^packages/db/prisma/" && images+=('"api"')
           echo "$files" | grep -qE "$deps|^Dockerfile\.songverse$|^apps/web/(package\.json|server\.mjs|vite\.config|tsconfig)" && images+=('"songverse"')
           echo "$files" | grep -qE "$deps|^Dockerfile\.planiverse$|^apps/planiverse/(package\.json|server\.mjs|vite\.config|tsconfig)" && images+=('"planiverse"')
           echo "$files" | grep -qE "$deps|^Dockerfile\.oneverse$|^apps/oneverse/(package\.json|server\.mjs|vite\.config|tsconfig)" && images+=('"oneverse"')

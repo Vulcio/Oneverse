@@ -3,7 +3,7 @@ import { defineConfig } from "vite-plus";
 /**
  * The workspace's own tooling (issue #159): the lint rules every package
  * shares, and how `vp run` runs the packages' scripts. Each app keeps its
- * own build config (apps/web/vite.config.ts, the API's nest-cli.json, the
+ * own build config (apps/web/vite.config.ts, the API's tsconfig.build.json, the
  * Astro sites).
  */
 export default defineConfig({

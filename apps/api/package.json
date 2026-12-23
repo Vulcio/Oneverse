@@ -5,8 +5,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "build": "nest build",
-    "dev": "nest start --watch",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "dev": "node scripts/dev.mjs",
     "start": "node dist/main.js",
     "worker": "node dist/worker.js",
     "restore": "node dist/backups/restore.js",
@@ -65,8 +65,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nestjs/cli": "^12.1.0",
-    "@nestjs/schematics": "^12.1.0",
     "@oneverse/tsconfig": "workspace:*",
     "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
@@ -76,7 +74,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "3.6.4",
     "@types/ws": "^8.18.2",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plus": "1.11.1"
   }
