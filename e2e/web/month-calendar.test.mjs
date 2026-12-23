@@ -128,7 +128,7 @@ try {
     await page.getByTestId("month-calendar").waitFor({ state: "detached" });
   });
 
-  await step("on a phone, Plan's header and a team's page fit the screen", async () => {
+  await step("on a phone, Plan's menu and a team's page fit the screen", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const address of [`${PLANIVERSE}/calendar`, `${ONEVERSE}/teams/${music.id}`]) {
       await page.goto(address);
@@ -136,9 +136,11 @@ try {
       const width = await page.evaluate(() => document.documentElement.scrollWidth);
       check(`no sideways scroll on ${new URL(address).pathname}`, width <= 390, String(width));
     }
-    // Plan's pages by their icons, named for screen readers.
+    // Plan's pages in the menu (issue #855).
     await page.goto(`${PLANIVERSE}/calendar`);
-    await page.getByRole("link", { name: "Teams", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("app-menu-open").click();
+    await page.getByTestId("app-menu").getByRole("link", { name: "Teams", exact: true }).click();
     await page.waitForURL(`${PLANIVERSE}/teams`);
   });
 } finally {
