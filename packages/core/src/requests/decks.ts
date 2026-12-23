@@ -54,7 +54,7 @@ export type MoveDeckRequest = z.input<typeof MoveDeckSchema>;
 
 /** A file added to a deck: a picture, video, sound, filter or font (the document then refers to it by id), or a PDF made into slides. */
 export const DeckFileQuerySchema = z.strictObject({
-  kind: z.enum(["picture", "video", "sound", "shader", "font"]),
+  kind: z.enum(["picture", "video", "sound", "shader", "font", "html"]),
 });
 
 /** One of the deck's brand's logos added to its files, to put on a slide (issue #648). */

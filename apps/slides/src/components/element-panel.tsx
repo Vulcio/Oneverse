@@ -18,6 +18,7 @@ type Passage = Extract<DeckElement, { kind: "passage" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
 type YouTube = Extract<DeckElement, { kind: "youtube" }>;
 type Sound = Extract<DeckElement, { kind: "sound" }>;
+type Html = Extract<DeckElement, { kind: "html" }>;
 type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" | "media" }>;
 /** A change to the chosen elements; `field` names what's being changed, so typing in it is undone as one. */
 type Change = (edit: (element: DeckElement) => DeckElement, field?: string) => void;
@@ -112,7 +113,7 @@ export function ElementPanel({
     <ThemeContext.Provider value={theme ?? null}>
     <ModeContext.Provider value={{ advanced, size: slideSize }}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel" data-mode={advanced ? "advanced" : "simple"}>
-      <h2 className="text-sm font-medium">{single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
+      <h2 className="text-sm font-medium">{only === "html" && single?.kind === "html" && single.box ? t("slidesApp.htmlPiece.name") : single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
 
       {notice}
       {fill}
@@ -123,6 +124,7 @@ export function ElementPanel({
       {only === "shape" || only === "line" ? <ShapeLook shapes={elements as Shape[]} line={only === "line"} onChange={onChange} /> : null}
       {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
       {only === "sound" ? <SoundLook sounds={elements as Sound[]} onChange={onChange} /> : null}
+      {single?.kind === "html" ? <HtmlLook html={single} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
@@ -628,6 +630,22 @@ function SoundLook({ sounds, onChange }: { sounds: Sound[]; onChange: Change }) 
         {t("slidesApp.youtube.loop")}
       </label>
       <p className="text-xs text-muted-foreground">{t("slidesApp.soundHint")}</p>
+    </Group>
+  );
+}
+
+/** An HTML presentation (issue #768) as the slide itself, its pages the slide's steps, or as a piece in a box on it (issue #832). */
+function HtmlLook({ html, onChange }: { html: Html; onChange: Change }) {
+  const { t } = useTranslation();
+  return (
+    <Group title={t("slidesApp.htmlPiece.name")}>
+      {html.pages > 1 || !html.box ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!html.box} onChange={(event) => onChange((element) => (element.kind === "html" ? clean({ ...element, box: event.target.checked || undefined }) : element))} data-testid="html-box" />
+          {t("slidesApp.htmlPiece.box")}
+        </label>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{t(html.box ? "slidesApp.htmlPiece.hint" : "slidesApp.htmlPiece.wholeHint")}</p>
     </Group>
   );
 }

@@ -95,8 +95,8 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   // An HTML presentation's page on the screens (issue #768): live under the presenter's hand.
   const hereSlide = here !== null ? slides[here] : undefined;
   const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
-  // A slide with something on it that goes to another (issue #768), or that starts an animation (issue #832): under the presenter's hand too.
-  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && (one.overview || deckGoTos(viewDeck.document, one).size > 0 || one.animations?.some((animation) => animation.press))) : undefined;
+  // A slide with something on it that goes to another (issue #768), that starts an animation or is an HTML piece (issue #832): under the presenter's hand too.
+  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && (one.overview || deckGoTos(viewDeck.document, one).size > 0 || one.elements.some((element) => element.kind === "html") || one.animations?.some((animation) => animation.press))) : undefined;
   // The whole canvas (issue #831), for a deck whose view flies over it: a slide pressed is flown to.
   const flies = !!viewDeck && viewDeck.document.slides.some((one) => one.transition?.effect === "canvas" || one.overview);
   const goToSlide = canPresent
@@ -105,6 +105,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
         if (index >= 0) send(index);
       }
     : null;
+  const stepsOf = (slideId: string): [number, number] => {
+    const from = slides.findIndex((one) => one.deck?.slideId === slideId);
+    return [from, from + slides.filter((one) => one.deck?.slideId === slideId).length - 1];
+  };
   const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
@@ -141,6 +145,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           deck={viewDeck}
           slide={linkSlide}
           step={hereSlide.deck?.step ?? 0}
+          steps={stepsOf(linkSlide.id)}
           presenting={presenting}
           onSlide={goToSlide}
           onPresent={canPresent ? presentScreens : null}

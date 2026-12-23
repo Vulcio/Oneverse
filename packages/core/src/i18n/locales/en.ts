@@ -4928,6 +4928,12 @@ const en = {
       hint: "Pressed in Play or in the operator's console, it shows that slide, even a hidden one.",
       hidden: "{{name}} (hidden)",
     },
+    htmlPiece: {
+      name: "HTML piece",
+      box: "A piece on the slide",
+      hint: "Touched live by whoever presents, in Play and on the operator's console: every screen does the same. Where it draws no background, the slide shows through.",
+      wholeHint: "It's the whole slide, its pages the slide's steps. As a piece, it sits among the slide's other elements and Next leaves it alone.",
+    },
     htmlSlides: {
       start: "Turn into editable slides",
       hint: "Each page becomes a slide whose words, shapes and pictures you can change. Forms and calculators stop working on them.",

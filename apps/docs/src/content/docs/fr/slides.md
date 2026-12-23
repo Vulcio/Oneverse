@@ -319,6 +319,14 @@ Pour changer ce qu'elle dit ou son aspect, choisissez sa diapositive et appuyez 
 - Les formulaires, calculateurs et dessins s'affichent tels qu'ils étaient, mais ne fonctionnent plus, pas plus que les fenêtres que ses boutons ouvraient. Ce qu'elle montre autour de ses pages (un menu, un numéro de page) n'est pas repris. Les polices qu'elle embarque sont gardées, sauf si leur éditeur ne le permet pas. Les mots dans une police vers laquelle elle ne fait que pointer, comme celles de Google Fonts, prennent la plus proche qu'a Oneverse, un peu plus petits quand il leur faudrait plus de place.
 - La présentation elle-même reste, masquée, avant les nouvelles diapositives : affichez-la de nouveau pour la présenter telle quelle, ou supprimez-la. **Annuler** retire les nouvelles diapositives.
 
+### Un élément sur une diapositive
+
+Une démonstration interactive peut se placer parmi les mots et les images d'une diapositive : une table de mixage avec ses boutons, un curseur qui change un chiffre, un petit jeu. **Élément HTML**, dans la barre d'outils sous la diapositive, en ajoute un depuis un fichier .html (20 Mo au plus, avec tout ce qu'il lui faut écrit dedans, comme en fait une IA à qui on demande « un seul fichier »). Déplacez-le et dimensionnez-le comme le reste. Là où il ne dessine pas de fond, la diapositive se voit au travers.
+
+- Qui présente le touche en direct, dans **Lire** et sur la console de l'opérateur, qui montre sa diapositive au-dessus des vignettes. Ce qui y est touché, glissé ou saisi, chaque écran le fait aussi, et Suivant joue toujours les étapes de la diapositive en laissant l'élément tel quel. Revenir à la diapositive le fait repartir de zéro.
+- Il s'entend sur les écrans et dans **Lire**, pas dans l'éditeur ni sur la console.
+- Une présentation HTML importée en entier peut devenir un élément : choisissez-la et cochez **Un élément de la diapositive** dans le panneau Apparence. Ses pages sont alors les siennes, et non plus les étapes de la diapositive.
+
 ## Aller à une autre diapositive
 
 Tout élément d'une diapositive peut mener à une autre au clic : un bouton d'une diapositive de menu, une image, un mot. Choisissez-le et, dans le panneau Apparence, prenez la diapositive sous **Au clic, aller à**. Dans **Lire**, cliquez-le ou touchez-le. Dans un déroulé, la console de l'opérateur montre une telle diapositive au-dessus des vignettes : au clic à cet endroit, la diapositive où il mène est présentée sur chaque écran. **Nulle part** l'enlève.

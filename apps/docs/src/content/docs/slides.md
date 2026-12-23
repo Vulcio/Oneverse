@@ -317,6 +317,14 @@ To change what it says or how it looks, choose its slide and press **Turn into e
 - Forms, calculators and drawings are shown as they were, but no longer work, and nor do windows its buttons opened. What it shows around its pages (a menu, a page count) isn't brought in. The fonts written into it are kept, unless their maker doesn't allow it. Words in one it only links to, such as Google Fonts, are drawn in the nearest font Oneverse has, a little smaller when they'd need more room.
 - The presentation itself stays, hidden, before the new slides: show it again to present it as it is, or delete it. **Undo** takes the new slides away.
 
+### A piece on a slide
+
+A live demo can sit among a slide's words and pictures: a mixer with its buttons, a slider that changes a number, a small game. **HTML piece**, in the toolbar under the slide, adds one from an .html file (up to 20 MB, with everything it needs written in it, as an AI makes when asked for "one file"). Move and size it like anything else. Where it draws no background, the slide shows through.
+
+- Whoever presents touches it live, in **Play** and on the operator's console, which shows its slide above the tiles. What they tap, slide or type there, every screen does too, and Next still plays the slide's own steps, leaving the piece as it is. Coming back to the slide starts it afresh.
+- It's heard on the screens and in **Play**, not in the editor or on the console.
+- An HTML presentation imported whole can become a piece: choose it and tick **A piece on the slide** in the Design panel. Its pages are then its own, no longer the slide's steps.
+
 ## Going to another slide
 
 Anything on a slide can go to another when it's pressed: a button on a menu slide, a picture, a word. Choose it, and in the Design panel pick the slide under **When pressed, go to**. In **Play**, click or tap it. In a set, the operator's console shows such a slide above the tiles: pressed there, the slide it goes to is presented on every screen. **Nowhere** takes it off.

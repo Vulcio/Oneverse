@@ -126,8 +126,14 @@ moves each slot's element to its new place, keeping its words, picture and look.
 An animation on a click may name what's pressed to play it instead of the next step (`press`, an `el_` or `grp_` id, issue
 #832): it's out of the steps, with what starts with or after it, up to the next click. Several waiting for the same thing
 take turns, a press each, then from the first again. What was pressed, and at which step, goes with what's presented
-(`SyncPresenting.pressed`) as long as the slide is shown; `deckBuildStates()` says what it leaves shown, `deckPressPlayed()`
+(`SyncPresenting.pressed`), kept by the session as long as one of the slide's steps is shown; `deckBuildStates()` says what it leaves shown, `deckPressPlayed()`
 what the last press plays.
+
+An **html** element (issue #768) is an `.html` file of the deck's (kind `html`) run walled off (`htmlDeckSource()`). It's its
+slide, its `pages` the slide's steps named by their `titles`; with `box: true` (issue #832) it's a piece of its slide, of any
+size, whose pages are its own and which draws no ground. What whoever presents does in it (`HtmlAct`) goes in
+`SyncPresenting.pressed` too, as a press of the element with its `act`, and every screen does it again; a field typed further
+or a slider slid on replaces its last act (`htmlActsSince()`). It's heard only on screens and in Play.
 
 An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
 operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the

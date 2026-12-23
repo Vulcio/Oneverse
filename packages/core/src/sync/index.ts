@@ -98,10 +98,11 @@ export interface SyncPresenting {
   acts?: HtmlAct[];
   /**
    * What was pressed on a presentation's slide while it's shown (issue #832),
-   * in order: the screens play what that starts. Left out, as when the slide
-   * goes to its next step: what a screen already played stays.
+   * in order: the screens play what that starts. The session keeps it for as
+   * long as `slide` is from the slide's first step (`from`) to its last
+   * (`to`), so a command that only moves on needn't say it again.
    */
-  pressed?: { slide: string; list: DeckPress[] };
+  pressed?: { slide: string; from: number; to: number; list: DeckPress[] };
 }
 
 /** A screen as it's told what it is (issue #186). */

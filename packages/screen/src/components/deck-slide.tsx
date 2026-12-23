@@ -80,7 +80,9 @@ export function DeckSlideView({
 }) {
   const goTo = useContext(DeckGoToHere);
   const pressing = useContext(DeckPressHere);
-  const pressed = pressing.lists[slide.id] ?? NO_PRESSES;
+  const presses = pressing.lists[slide.id] ?? NO_PRESSES;
+  // What was done inside an HTML piece is its own business: it plays no animation.
+  const pressed = useMemo(() => (presses.some((one) => one.act) ? presses.filter((one) => !one.act) : presses), [presses]);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   // A Quiz slide's step is its quiz's (issue #649), not its animations'.
@@ -216,7 +218,7 @@ export function DeckSlideView({
             const drawn = (
               <>
                 <Shadow element={element} look={look}>
-                  <Element element={element} look={look} file={file} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                  <Element element={element} look={look} file={file} slideId={slide.id} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
                 </Shadow>
                 {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
               </>
@@ -457,7 +459,7 @@ function Credit({ element }: { element: Extract<DeckElement, { kind: "picture" }
   );
 }
 
-function Element({ element, look, file, plays, grow }: { element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean; /** A Quiz slide's part in another place (issue #700): its choices in the media's too, how to join while people join. */ grow?: { left?: number; top: number; width?: number; height: number } | null }) {
+function Element({ element, look, file, slideId, plays, grow }: { slideId: string; element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean; /** A Quiz slide's part in another place (issue #700): its choices in the media's too, how to join while people join. */ grow?: { left?: number; top: number; width?: number; height: number } | null }) {
   const place: CSSProperties = {
     position: "absolute",
     left: element.x,
@@ -538,7 +540,7 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
     ) : null;
   }
   if (element.kind === "youtube") return <YouTube element={element} place={place} plays={plays} />;
-  if (element.kind === "html") return <DeckHtml element={element} url={file(element.file)?.url} place={place} />;
+  if (element.kind === "html") return <DeckHtml element={element} url={file(element.file)?.url} place={place} slideId={slideId} plays={plays} />;
   if (element.shape === "line") {
     // A level or upright line has no height or width: its drawing gets one, the line staying where it is.
     const w = Math.max(element.w, 1);

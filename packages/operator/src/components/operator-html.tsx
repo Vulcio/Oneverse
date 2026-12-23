@@ -10,6 +10,9 @@ function pressKey(key: string) {
   document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 }
 
+/** For an HTML piece on a slide (issue #832): the keys it doesn't use still move the slides. */
+const KEYS_ONLY: DeckHtmlControl = { onKey: pressKey };
+
 /**
  * An HTML presentation's page on the screens (issue #768), under the
  * presenter's finger or mouse: another of its pages they go to is presented,
@@ -76,23 +79,23 @@ export function HtmlPanel({
 /**
  * A slide on the screens with something on it to press: what goes to another
  * slide (issue #768), which is presented, and what starts animations (issue
- * #832), played on the screens.
+ * #832), played on the screens, or an HTML piece touched live.
  */
-export function LinksPanel({ deck, slide, step, words, presenting, onSlide, onPresent }: { deck: SetItemDeck; slide: DeckSlide; step: number; /** What it says above, for whoever may present. */ words?: string; presenting?: SyncPresenting | null; onSlide: ((slideId: string) => void) | null; onPresent?: ((presenting: SyncPresenting) => void) | null }) {
+export function LinksPanel({ deck, slide, step, steps, words, presenting, onSlide, onPresent }: { deck: SetItemDeck; slide: DeckSlide; step: number; /** Its first and last steps among the item's slides. */ steps?: [from: number, to: number]; /** What it says above, for whoever may present. */ words?: string; presenting?: SyncPresenting | null; onSlide: ((slideId: string) => void) | null; onPresent?: ((presenting: SyncPresenting) => void) | null }) {
   const { t } = useTranslation();
   const { width, height } = deck.document.size;
   const { lists, press } = useDeckPresses(slide.id, presenting?.pressed);
-  const latest = useRef({ presenting, onPresent });
-  latest.current = { presenting, onPresent };
+  const latest = useRef({ presenting, onPresent, steps });
+  latest.current = { presenting, onPresent, steps };
   const pressable = !!onPresent && !!presenting;
   const pressing = useMemo<DeckPressing>(
     () => ({
       lists,
       onPress: pressable
-        ? (on, step) => {
-            const list = press(on, step);
-            const { presenting, onPresent } = latest.current;
-            if (list && presenting && onPresent) onPresent({ ...presenting, pressed: { slide: slide.id, list: [...list] } });
+        ? (on, step, act) => {
+            const list = press(on, step, act);
+            const { presenting, onPresent, steps } = latest.current;
+            if (list && presenting && onPresent && steps) onPresent({ ...presenting, pressed: { slide: slide.id, from: steps[0], to: steps[1], list: [...list] } });
           }
         : null,
     }),
@@ -105,11 +108,13 @@ export function LinksPanel({ deck, slide, step, words, presenting, onSlide, onPr
         {onSlide ? (words ?? t("screens.operator.links.live")) : t("screens.operator.html.watch")}
       </p>
       <div className="relative w-full overflow-hidden rounded-md bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
+        <DeckHtmlHere.Provider value={KEYS_ONLY}>
         <DeckGoToHere.Provider value={onSlide}>
           <DeckPressHere.Provider value={pressing}>
           <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes }} step={step} />
           </DeckPressHere.Provider>
         </DeckGoToHere.Provider>
+        </DeckHtmlHere.Provider>
       </div>
     </section>
   );

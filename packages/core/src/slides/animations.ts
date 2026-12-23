@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
+import { HtmlActSchema } from "./html.js";
 import type { DeckElement, DeckSlide } from "./index.js";
 
 /**
@@ -119,8 +120,8 @@ export interface DeckBuild {
   scheduled: DeckScheduledAnimation[];
 }
 
-/** Something pressed on a slide, at one of its steps (issue #832). */
-export const DeckPressSchema = z.object({ on: targetId, step: z.number().int().min(0).max(9_999) });
+/** Something pressed on a slide, at one of its steps (issue #832); with an `act`, what was done inside an HTML piece on it. */
+export const DeckPressSchema = z.object({ on: targetId, step: z.number().int().min(0).max(9_999), act: HtmlActSchema.optional() });
 export type DeckPress = z.infer<typeof DeckPressSchema>;
 /** The most presses of a slide kept while it's shown. */
 export const DECK_PRESSES_MAX = 200;
@@ -192,7 +193,7 @@ export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">
 /** How many steps a slide has: 1 when none of its animations waits for a click. */
 export function deckSlideSteps(slide: Pick<DeckSlide, "elements" | "animations">): number {
   // An HTML presentation's pages are its slide's steps (issue #768).
-  const html = slide.elements.find((element) => element.kind === "html");
+  const html = slide.elements.find((element) => element.kind === "html" && !element.box);
   if (html?.kind === "html") return html.pages;
   return slide.animations?.length ? deckSlideBuild(slide).steps : 1;
 }

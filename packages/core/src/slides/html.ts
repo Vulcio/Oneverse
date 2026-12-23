@@ -34,6 +34,8 @@ export const HTML_DECK_PAGE_SELECTORS = [
 export const HtmlActSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("click"), path: z.string().min(1).max(HTML_DECK_LIMITS.path) }),
   z.strictObject({ kind: z.literal("input"), path: z.string().min(1).max(HTML_DECK_LIMITS.path), value: z.union([z.string().max(HTML_DECK_LIMITS.value), z.boolean()]) }),
+  /** Another of a small one's own pages (`box`, issue #832), gone to with a key: a whole one's is presented as its slide's step. */
+  z.strictObject({ kind: z.literal("page"), page: z.number().int().min(0).max(HTML_DECK_LIMITS.pages) }),
 ]);
 export type HtmlAct = z.infer<typeof HtmlActSchema>;
 
@@ -94,7 +96,7 @@ if(cls){for(i=0;i<s.length;i++)s[i].classList.toggle(cls,i===n);return}
 s[n].scrollIntoView({block:"start"})}
 function path(el){var p=[];while(el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement){if(el.id&&document.querySelectorAll("#"+CSS.escape(el.id)).length===1){p.unshift("#"+CSS.escape(el.id));break}var i=1,x=el;while((x=x.previousElementSibling))if(x.tagName===el.tagName)i++;p.unshift(el.tagName.toLowerCase()+":nth-of-type("+i+")");el=el.parentElement}var r=p.join(">");return r.length<=${HTML_DECK_LIMITS.path}?r:null}
 function find(p){try{return p.charAt(0)==="#"?document.querySelector(p):document.body.querySelector(":scope>"+p)}catch(e){return null}}
-function act(a){var el=find(a.path);if(!el)return;replaying=true;try{if(a.kind==="click"){if(typeof el.click==="function")el.click()}else{if(typeof a.value==="boolean")el.checked=a.value;else el.value=a.value;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}catch(e){}replaying=false}
+function act(a){if(a.kind==="page"){go(a.page);return}var el=find(a.path);if(!el)return;replaying=true;try{if(a.kind==="click"){if(typeof el.click==="function")el.click()}else{if(typeof a.value==="boolean")el.checked=a.value;else el.value=a.value;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}catch(e){}replaying=false}
 var last=-1;function tell(){var n=at();if(n!==last){last=n;post({type:"page",page:n})}}
 var timer=0;function soon(){clearTimeout(timer);timer=setTimeout(tell,60)}
 document.addEventListener("click",function(e){if(!listening||replaying||!e.isTrusted)return;var el=e.target&&e.target.closest?e.target.closest("button,a,input,select,label,summary,[onclick],[role=button],[tabindex]")||e.target:null;if(!el||(el.tagName==="INPUT"&&/^(text|number|date|email|search|tel|url|time|range|color|password|month|week|datetime-local)$/.test(el.type))||el.tagName==="SELECT"||el.tagName==="TEXTAREA")return;var p=path(el);if(p)post({type:"act",act:{kind:"click",path:p}})},true);
@@ -107,13 +109,18 @@ function start(){new MutationObserver(soon).observe(document.body,{attributes:tr
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(start,0)});else setTimeout(start,0);
 /*reader*/})();`;
 
+/** Put before anything of its own where it's only looked at or controlled (an editor, a console): what it plays isn't heard there, only on the screens. */
+const QUIET = `(function(){try{var p=HTMLMediaElement.prototype,play=p.play;p.play=function(){this.muted=true;return play.apply(this,arguments)};document.addEventListener("play",function(e){e.target.muted=true},true)}catch(e){}
+try{var c=AudioNode.prototype.connect;AudioNode.prototype.connect=function(to){if(typeof AudioDestinationNode!=="undefined"&&to instanceof AudioDestinationNode){var g=this.context.createGain();g.gain.value=0;c.call(g,to);c.call(this,g);return to}return c.apply(this,arguments)}}catch(e){}})();`;
+
 /**
  * An HTML presentation as it's shown (issue #768): its policy and the bridge
  * put first in its head, so they come before any of its own scripts. With a
- * `reader` (`HTML_DECK_READER`), it can also be read, to be made into slides.
+ * `reader` (`HTML_DECK_READER`), it can also be read, to be made into slides;
+ * `quiet`, it makes no sound.
  */
-export function htmlDeckSource(html: string, reader = ""): string {
-  const head = `<meta http-equiv="Content-Security-Policy" content="${HTML_DECK_POLICY}"><script>${BRIDGE.replace("/*reader*/", () => reader)}</script>`;
+export function htmlDeckSource(html: string, reader = "", quiet = false): string {
+  const head = `<meta http-equiv="Content-Security-Policy" content="${HTML_DECK_POLICY}"><script>${quiet ? QUIET : ""}${BRIDGE.replace("/*reader*/", () => reader)}</script>`;
   const opened = /<head(\s[^>]*)?>/i.exec(html);
   if (opened) return html.slice(0, opened.index + opened[0].length) + head + html.slice(opened.index + opened[0].length);
   const doc = /<html(\s[^>]*)?>/i.exec(html);
@@ -138,4 +145,15 @@ export const HTML_DECK_FRAME = {
 export function htmlActsFollow(before: readonly HtmlAct[], acts: readonly HtmlAct[]): boolean {
   if (acts.length < before.length) return false;
   return before.every((act, index) => JSON.stringify(act) === JSON.stringify(acts[index]));
+}
+
+/** Whether an act only says again what the one before it did: the same field, typed further or slid on. */
+export const htmlActAgain = (before: HtmlAct | undefined, act: HtmlAct): boolean => before?.kind === "input" && act.kind === "input" && before.path === act.path;
+
+/** What's new in `acts` since `before` were done, a field's last value changed since among it; null when they don't go on from it. */
+export function htmlActsSince(before: readonly HtmlAct[], acts: readonly HtmlAct[]): HtmlAct[] | null {
+  if (htmlActsFollow(before, acts)) return acts.slice(before.length);
+  const last = before.length - 1;
+  if (htmlActsFollow(before.slice(0, last), acts) && acts[last] && htmlActAgain(before[last], acts[last])) return acts.slice(last);
+  return null;
 }

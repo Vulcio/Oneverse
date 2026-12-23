@@ -1,6 +1,6 @@
 import { deckFlight } from "../slides/canvas.js";
 import { describe, expect, it } from "vite-plus/test";
-import { deckFont, deckFontsWith, deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, HtmlPageFontSchema, htmlPageFonts, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
+import { deckFont, deckFontsWith, deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlActsSince, htmlDeckSource, HtmlPageFontSchema, htmlPageFonts, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
 const html = (pages: number, titles: string[]): DeckElement => ({ id: generateId(ID_PREFIXES.slideElement), kind: "html", file: "file_1", x: 0, y: 0, w: 1920, h: 1080, pages, titles });
 
@@ -202,6 +202,24 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     expect(deckFont("Host Grotesk ExtraBold")).toMatchObject({ weight: 800, css: expect.stringMatching(/^"Host Grotesk ExtraBold", "Host Grotesk", /) });
     const face = { family: "Host Grotesk", weight: 300, weightTo: 800, italic: false, file: "file_1" };
     expect(deckFontsWith([face], [{ ...face, file: "file_2" }, { ...face, italic: true, file: "file_3" }]).map((one) => one.file)).toEqual(["file_1", "file_3"]);
+  });
+
+  it("is a piece of its slide in a box, its pages no steps of it (issue #832)", () => {
+    const whole = { ...html(3, ["One", "Two", "Three"]), box: true } as DeckElement;
+    const slide = newDeckSlide({ elements: [whole] });
+    expect(deckSlideSteps(slide)).toBe(1);
+    expect(deckSlides({ ...emptyDeckDocument(), slides: [slide] })).toHaveLength(1);
+    expect(readDeckDocument({ ...emptyDeckDocument(), slides: [slide] }).slides[0]!.elements[0]).toMatchObject({ kind: "html", box: true });
+  });
+
+  it("does only what's new, a slider slid on being its last value again", () => {
+    const tap = { kind: "click", path: "#go" } as const;
+    const slid = (value: string) => ({ kind: "input", path: "#key", value }) as const;
+    expect(htmlActsSince([tap], [tap, slid("1")])).toEqual([slid("1")]);
+    expect(htmlActsSince([tap, slid("1")], [tap, slid("4")])).toEqual([slid("4")]);
+    expect(htmlActsSince([tap, slid("1")], [tap, slid("4"), tap])).toEqual([slid("4"), tap]);
+    expect(htmlActsSince([tap, slid("1")], [tap])).toBeNull();
+    expect(htmlActsSince([tap], [slid("1")])).toBeNull();
   });
 
   it("refuses what the page's own scripts could make up", () => {

@@ -1,4 +1,4 @@
-import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActsFollow, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type SyncPresenting } from "@oneverse/core";
+import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActAgain, htmlActsSince, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type SyncPresenting } from "@oneverse/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /**
@@ -19,7 +19,7 @@ export const DeckHtmlHere = createContext<DeckHtmlControl>({});
 /** What's been pressed on the deck's slides (issue #832), by slide, and pressing something on the one shown: null when it can't be pressed here. */
 export interface DeckPressing {
   lists: Readonly<Record<string, readonly DeckPress[]>>;
-  onPress: ((on: string, step: number) => void) | null;
+  onPress: ((on: string, step: number, act?: HtmlAct) => void) | null;
 }
 export const UNPRESSED: DeckPressing = { lists: {}, onPress: null };
 export const DeckPressHere = createContext<DeckPressing>(UNPRESSED);
@@ -31,26 +31,32 @@ export const NO_PRESSES: readonly DeckPress[] = [];
  * drawn by: started afresh each time a slide comes. `heard` is what the
  * presenter pressed elsewhere; `press` adds one from here and says them all.
  */
-export function useDeckPresses(slideId: string | undefined, heard?: { slide: string; list: readonly DeckPress[] }): { lists: DeckPressing["lists"]; press: (on: string, step: number) => readonly DeckPress[] | null } {
+export function useDeckPresses(slideId: string | undefined, heard?: { slide: string; list: readonly DeckPress[] }): { lists: DeckPressing["lists"]; press: (on: string, step: number, act?: HtmlAct) => readonly DeckPress[] | null } {
   const [, again] = useState(0);
-  const kept = useRef<{ slideId?: string; lists: Record<string, readonly DeckPress[]>; heard: string }>({ lists: {}, heard: "" });
+  const kept = useRef<{ slideId?: string; lists: Record<string, readonly DeckPress[]>; heard: string; /** What was said from here, on this slide. */ sent: Set<string> }>({ lists: {}, heard: "", sent: new Set() });
   const now = kept.current;
   if (now.slideId !== slideId) {
     now.lists = { ...(now.slideId ? { [now.slideId]: now.lists[now.slideId] ?? NO_PRESSES } : {}), ...(slideId ? { [slideId]: NO_PRESSES } : {}) };
     now.slideId = slideId;
     now.heard = "";
+    now.sent = new Set();
   }
   const key = heard && heard.slide === slideId ? JSON.stringify(heard.list) : "";
   if (slideId && key && key !== now.heard) {
     now.heard = key;
-    // An answer to an earlier press than the last made here says nothing new.
-    const mine = now.lists[slideId]!;
-    if (JSON.stringify(mine.slice(0, heard!.list.length)) !== key) now.lists = { ...now.lists, [slideId]: heard!.list };
+    // An answer to one of the presses made here, maybe not the last, says nothing new.
+    if (!now.sent.has(key)) now.lists = { ...now.lists, [slideId]: heard!.list };
   }
-  const press = useCallback((on: string, step: number) => {
+  const press = useCallback((on: string, step: number, act?: HtmlAct) => {
     const { slideId, lists } = kept.current;
-    if (!slideId || (lists[slideId]?.length ?? 0) >= DECK_PRESSES_MAX) return null;
-    const list = [...(lists[slideId] ?? NO_PRESSES), { on, step }];
+    if (!slideId) return null;
+    const before = lists[slideId] ?? NO_PRESSES;
+    const last = before.at(-1);
+    // A field typed further, a slider slid on: its last value is what counts.
+    const onward = !!act && last?.on === on && htmlActAgain(last.act, act);
+    const list = [...(onward ? before.slice(0, -1) : before), { on, step, ...(act && { act }) }];
+    if (list.length > DECK_PRESSES_MAX) return null;
+    kept.current.sent.add(JSON.stringify(list));
     kept.current.lists = { ...lists, [slideId]: list };
     again((n) => n + 1);
     return list;
@@ -70,57 +76,92 @@ export const DeckGoToHere = createContext<((slideId: string) => void) | null>(nu
 /** The step its slide shows: an HTML presentation's page. */
 export const DeckStepHere = createContext<number>(0);
 
+/** How long after a tap in a box its page changing is that tap's doing, which the screens do themselves. */
+const TAP_MS = 700;
+
 const sources = new Map<string, Promise<string>>();
 /** A presentation's file, read once per address (a screen's kept copy offline), made ready to show. */
-function sourceOf(url: string): Promise<string> {
+function sourceOf(url: string, quiet: boolean): Promise<string> {
   let source = sources.get(url);
   if (!source) {
     source = fetch(url).then((response) => (response.ok ? response.text() : Promise.reject(new Error(`${response.status}`))));
     source.catch(() => sources.delete(url));
     sources.set(url, source);
   }
-  return source.then(htmlDeckSource);
+  return source.then((html) => htmlDeckSource(html, "", quiet));
 }
 
 /**
  * An HTML presentation (issue #768), shown as it is in its walled-off page
  * (`HTML_DECK_FRAME_PATH`): on the step's page, doing what the presenter
- * did. Only the presenter's can be touched.
+ * did. Only the presenter's can be touched, and only where it `plays` is it
+ * heard. One in a box (issue #832) is touched like anything pressed on its
+ * slide, and keeps its pages to itself.
  */
-export function DeckHtml({ element, url, place }: { element: Extract<DeckElement, { kind: "html" }>; url: string | undefined; place: CSSProperties }) {
-  const control = useContext(DeckHtmlHere);
-  const step = useContext(DeckStepHere);
+export function DeckHtml({ element, url, place, slideId, plays }: { element: Extract<DeckElement, { kind: "html" }>; url: string | undefined; place: CSSProperties; slideId: string; plays: boolean }) {
+  const whole = useContext(DeckHtmlHere);
+  const slideStep = useContext(DeckStepHere);
+  const { lists, onPress } = useContext(DeckPressHere);
+  const done = lists[slideId];
+  const lastTap = useRef(0);
+  const boxed = useMemo<DeckHtmlControl>(() => {
+    const press = onPress;
+    return {
+      acts: (done ?? NO_PRESSES).flatMap((one) => (one.on === element.id && one.act ? [one.act] : [])),
+      interactive: !!press,
+      onAct: (act) => {
+        lastTap.current = Date.now();
+        press?.(element.id, slideStep, act);
+      },
+      onPage: (page) => {
+        if (Date.now() - lastTap.current > TAP_MS) press?.(element.id, slideStep, { kind: "page", page });
+      },
+      onKey: whole.onKey,
+    };
+  }, [done, onPress, element.id, slideStep, whole.onKey]);
+  const control = element.box ? boxed : whole;
+  const step = element.box ? 0 : slideStep;
   const frame = useRef<HTMLIFrameElement>(null);
   const [generation, setGeneration] = useState(0);
   const ready = useRef(false);
+  /** Its page asked for the presentation before its address was known (one just added). */
+  const waiting = useRef(false);
   const applied = useRef<readonly HtmlAct[]>([]);
   const shownStep = useRef(step);
-  const latest = useRef({ control, step, url });
-  latest.current = { control, step, url };
+  const latest = useRef({ control, step, url, plays, box: element.box });
+  latest.current = { control, step, url, plays, box: element.box };
 
   const send = (command: HtmlDeckCommand) => frame.current?.contentWindow?.postMessage({ ...command, oneverse: 1 }, "*");
+
+  const load = () => {
+    const { url, plays } = latest.current;
+    waiting.current = !url;
+    if (!url) return;
+    sourceOf(url, !plays)
+      .then((html) => send({ type: "load", html }))
+      .catch(() => undefined);
+  };
+  useEffect(() => {
+    if (waiting.current) load();
+  }, [url]);
 
   useEffect(() => {
     const heard = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return;
       const message = event.data as (HtmlDeckMessage & { oneverse?: number }) | null;
       if (!message || message.oneverse !== 1) return;
-      const { control, step, url } = latest.current;
-      if (message.type === "frame") {
-        if (!url) return;
-        sourceOf(url)
-          .then((html) => send({ type: "load", html }))
-          .catch(() => undefined);
-      } else if (message.type === "ready") {
+      const { control, step, box } = latest.current;
+      if (message.type === "frame") load();
+      else if (message.type === "ready") {
         ready.current = true;
         shownStep.current = step;
         send({ type: "listen", on: !!control.interactive });
-        send({ type: "go", page: step });
+        if (!box) send({ type: "go", page: step });
         const acts = control.acts ?? [];
-        if (acts.length && !control.interactive) send({ type: "acts", acts: [...acts] });
+        if (acts.length && (box || !control.interactive)) send({ type: "acts", acts: [...acts] });
         applied.current = acts;
       } else if (message.type === "page") {
-        if (message.page !== shownStep.current) control.onPage?.(message.page);
+        if (box ? control.interactive : message.page !== shownStep.current) control.onPage?.(message.page);
       } else if (message.type === "act") control.onAct?.(message.act);
       else if (message.type === "key") control.onKey?.(message.key);
     };
@@ -148,8 +189,8 @@ export function DeckHtml({ element, url, place }: { element: Extract<DeckElement
       applied.current = acts;
       return;
     }
-    if (htmlActsFollow(applied.current, acts)) {
-      const fresh = acts.slice(applied.current.length);
+    const fresh = htmlActsSince(applied.current, acts);
+    if (fresh) {
       if (fresh.length) send({ type: "acts", acts: [...fresh] });
       applied.current = acts;
     } else {
@@ -164,9 +205,10 @@ export function DeckHtml({ element, url, place }: { element: Extract<DeckElement
       ref={frame}
       src={HTML_DECK_FRAME_PATH}
       sandbox="allow-scripts"
+      allow="autoplay"
       title={element.titles[step] || "HTML"}
       tabIndex={control.interactive ? 0 : -1}
-      style={{ ...place, border: 0, background: "#ffffff", pointerEvents: control.interactive ? "auto" : "none" }}
+      style={{ ...place, border: 0, background: element.box ? "transparent" : "#ffffff", pointerEvents: control.interactive ? "auto" : "none" }}
       data-element="html"
       data-page={step}
       data-interactive={control.interactive ? "" : undefined}

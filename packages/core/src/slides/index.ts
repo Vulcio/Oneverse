@@ -295,11 +295,15 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
      * An HTML presentation (issue #768), one `.html` file shown as it is: its
      * own scripts and buttons, walled off (`htmlDeckSource`). Its `pages` are
      * its slide's steps, named by their `titles`, found when it came in.
+     * One in a `box` (issue #832) is a piece of its slide instead, among its
+     * other elements: a demo touched by whoever presents, its pages its own,
+     * the slide showing through where it draws nothing.
      */
     kind: z.literal("html"),
     file: fileId,
     pages: z.number().int().min(1).max(HTML_DECK_LIMITS.pages),
     titles: z.array(z.string().max(HTML_DECK_LIMITS.title)).max(HTML_DECK_LIMITS.pages).default([]),
+    box: z.literal(true).optional(),
   }),
   z.strictObject({
     ...placed,
@@ -718,9 +722,9 @@ export function deckOpenedSlides(document: Pick<DeckDocument, "slides">): DeckSl
   return document.slides.filter((slide) => opened.has(slide.id));
 }
 
-/** A slide's HTML presentation (issue #768), when it shows one. */
+/** The HTML presentation a slide is (issue #768), its pages the slide's steps; one in a box on it isn't (issue #832). */
 export function deckHtmlElement(slide: Pick<DeckSlide, "elements">): Extract<DeckElement, { kind: "html" }> | null {
-  return (slide.elements.find((element) => element.kind === "html") as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
+  return (slide.elements.find((element) => element.kind === "html" && !element.box) as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
 }
 
 /** A colour as a screen draws it: a brand's from `brandColors` (by id), else as written; an unknown brand colour is null. */

@@ -4929,6 +4929,12 @@ const fr: typeof en = {
       hint: "Au clic dans Lire ou dans la console de l'opérateur, cette diapositive s'affiche, même masquée.",
       hidden: "{{name}} (masquée)",
     },
+    htmlPiece: {
+      name: "Élément HTML",
+      box: "Un élément de la diapositive",
+      hint: "Touché en direct par qui présente, dans Lire et sur la console de l'opérateur : chaque écran fait de même. Là où il ne dessine pas de fond, la diapositive se voit au travers.",
+      wholeHint: "Il est toute la diapositive, ses pages en sont les étapes. Comme élément, il se place parmi les autres et Suivant ne le touche pas.",
+    },
     htmlSlides: {
       start: "Transformer en diapositives modifiables",
       hint: "Chaque page devient une diapositive dont vous pouvez changer les mots, les formes et les images. Les formulaires et les calculateurs n'y fonctionnent plus.",
