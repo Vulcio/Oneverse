@@ -1,7 +1,7 @@
-import { ApiError, DECK_SIZES, deckFlyThrough, emptyDeckDocument, type DeckCanvasLayout, type DeckDocument, type DeckLight, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
+import { ApiError, DECK_SIZES, deckFlyThrough, emptyDeckDocument, type DeckCanvasLayout, type DeckDocument, type DeckLight, type DeckSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Building2, FileUp, Plus, Presentation, Search, UserRound, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
@@ -10,29 +10,27 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { Textarea } from "@oneverse/ui/components/textarea";
+import { ownerKey, ownerRequest, useDeckActions, useOwnerChoices } from "#/components/deck-actions";
+import { DeckCard, SelectionBar } from "#/components/deck-card";
 import { LayoutTiles, LightChoices } from "#/components/canvas-layout";
 import { SlideSizeFields, usableSize } from "#/components/slide-size";
-import { SlideThumb } from "#/components/slide-thumb";
 import { browseRailItems, Rail } from "#/components/rail";
 import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 
-/** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations; and whose. */
-type DecksView = "all" | "recent" | "shared";
+/** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations, or the archived ones (issue #867); and whose. */
+type DecksView = "all" | "recent" | "shared" | "archived";
 
 /** The decks one can open (issue #646): one's own, one's teams' and organisations'. */
 export const Route = createFileRoute("/_protected/decks/")({
   validateSearch: (search: Record<string, unknown>): { view?: DecksView; owner?: string } => ({
-    view: search.view === "recent" || search.view === "shared" ? search.view : undefined,
+    view: search.view === "recent" || search.view === "shared" || search.view === "archived" ? search.view : undefined,
     owner: typeof search.owner === "string" && /^(mine|team:|organization:)/.test(search.owner) ? search.owner : undefined,
   }),
   component: DecksPage,
 });
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** Whose a deck is, as the panel's filters name it: mine, team:<id> or organization:<id>. */
-const ownerKey = (deck: DeckSummary) => (deck.ownerScope === "TEAM" ? `team:${deck.ownerTeamId}` : deck.ownerScope === "ORGANIZATION" ? `organization:${deck.ownerOrganizationId}` : "mine");
 
 function DecksPage() {
   const { t } = useTranslation();
@@ -42,12 +40,22 @@ function DecksPage() {
   const [error, setError] = useState<string | null>(null);
   const [making, setMaking] = useState<"blank" | "import" | null>(null);
   const [query, setQuery] = useState("");
+  const archived = view === "archived";
+  const showing = useRef(archived);
+  const read = useCallback(
+    () =>
+      void apiClient
+        .listDecks({ archived })
+        // Another list was opened since.
+        .then((found) => (showing.current === archived ? setDecks(found) : null))
+        .catch((err: unknown) => setError(message(err))),
+    [archived],
+  );
   useEffect(() => {
-    apiClient
-      .listDecks()
-      .then(setDecks)
-      .catch((err: unknown) => setError(message(err)));
-  }, []);
+    showing.current = archived;
+    setDecks(null);
+    read();
+  }, [archived, read]);
   // Whose decks there are: one's own, then each team and organisation, with how many.
   const owners = useMemo(() => {
     const found = new Map<string, { key: string; name: string; count: number; scope: DeckSummary["ownerScope"] }>();
@@ -64,6 +72,38 @@ function DecksPage() {
     const list = (decks ?? []).filter((deck) => (view !== "shared" || deck.ownerScope !== "USER") && (!owner || ownerKey(deck) === owner) && (!words || deck.name.toLocaleLowerCase().includes(words)));
     return view === "recent" ? [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : list;
   }, [decks, view, owner, query]);
+  // Those selected (issue #867), of the ones shown: another filter leaves the others out. `from` is where a range starts.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const from = useRef<string | null>(null);
+  const selectable = useMemo(() => shown.filter((deck) => deck.canEdit), [shown]);
+  const selected = selectable.filter((deck) => chosen.has(deck.id));
+  const none = () => setChosen(new Set());
+  const { actions, dialogs, busy } = useDeckActions(() => {
+    none();
+    read();
+  });
+  const all = () => setChosen(new Set(selectable.map((deck) => deck.id)));
+  const toggle = (id: string, range: boolean) => {
+    const next = new Set(selected.map((deck) => deck.id));
+    const [a, b] = [selectable.findIndex((deck) => deck.id === from.current), selectable.findIndex((deck) => deck.id === id)];
+    if (range && a >= 0) for (const deck of selectable.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(deck.id);
+    else if (!next.delete(id)) next.add(id);
+    from.current = id;
+    setChosen(next);
+  };
+  const onKeys = useEffectEvent((event: KeyboardEvent) => {
+    if (!selected.length || event.defaultPrevented || (event.target instanceof Element && event.target.closest("input:not([type=checkbox]), textarea, select, [role=dialog], [role=menu]"))) return;
+    if (event.key === "Escape") none();
+    else if (event.key === "Delete") actions.remove(selected);
+    else if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey)) all();
+    else return;
+    event.preventDefault();
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onKeys(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
   const title = owner ? (owners.find((one) => one.key === owner)?.name ?? t("slidesApp.decks")) : t(`slidesApp.browse.${view}`);
   return (
     <div className="flex h-dvh">
@@ -84,17 +124,18 @@ function DecksPage() {
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <label className="relative flex max-w-sm flex-1 items-center">
+          {selected.length ? <SelectionBar decks={selected} all={selected.length === selectable.length} archived={archived} busy={busy} actions={actions} onAll={all} onNone={none} /> : null}
+          <label className={cn("relative flex max-w-sm flex-1 items-center", selected.length && "hidden")}>
             <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
             <span className="sr-only">{t("slidesApp.browse.search")}</span>
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("slidesApp.browse.search")} className="h-9 pl-8" data-testid="decks-search" />
           </label>
-          <span className="flex-1" />
-          <Button variant="outline" onClick={() => setMaking("import")} data-testid="import-file">
+          <span className={cn("flex-1", selected.length && "hidden")} />
+          <Button variant="outline" className={selected.length ? "hidden" : undefined} onClick={() => setMaking("import")} data-testid="import-file">
             <FileUp />
             <span className="max-sm:sr-only">{t("slidesApp.importFile")}</span>
           </Button>
-          <Button onClick={() => setMaking("blank")} data-testid="new-deck">
+          <Button className={selected.length ? "hidden" : undefined} onClick={() => setMaking("blank")} data-testid="new-deck">
             <Plus />
             <span className="max-sm:sr-only">{t("slidesApp.newDeck")}</span>
           </Button>
@@ -105,26 +146,17 @@ function DecksPage() {
           </h1>
           {error ? <FieldError>{error}</FieldError> : null}
           {decks === null && !error ? <Spinner label={t("common.loading")} /> : null}
-          {decks && shown.length === 0 ? <p className="text-muted-foreground">{decks.length === 0 ? t("slidesApp.empty") : t("slidesApp.browse.none")}</p> : null}
+          {decks && shown.length === 0 ? <p className="text-muted-foreground">{decks.length === 0 ? t(archived ? "slidesApp.browse.archivedNone" : "slidesApp.empty") : t("slidesApp.browse.none")}</p> : null}
           {shown.length > 0 ? (
             <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="deck-list">
               {shown.map((deck) => (
-                <li key={deck.id}>
-                  <Link to="/decks/$deckId" params={{ deckId: deck.id }} className="group flex flex-col gap-2" data-testid="deck-card">
-                    <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} brand={deck.brand} className="transition-colors group-hover:border-primary" />
-                    <span className="flex flex-col">
-                      <span className="truncate font-medium">{deck.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {[deck.ownerName ?? t("slidesApp.mine"), t("slidesApp.slides", { count: deck.slides }), t("slidesApp.browse.edited", { when: new Date(deck.updatedAt).toLocaleDateString() })].join(" · ")}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
+                <DeckCard key={deck.id} deck={deck} actions={actions} selecting={{ any: selected.length > 0, selected: chosen.has(deck.id), with: selected, toggle: (range) => toggle(deck.id, range) }} />
               ))}
             </ul>
           ) : null}
         </div>
       </main>
+      {dialogs}
       <NewDeckDialog making={making} onClose={() => setMaking(null)} />
     </div>
   );
@@ -153,26 +185,19 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
   const [topics, setTopics] = useState("");
   const [light, setLight] = useState<DeckLight>("dusk");
   const named = topics.split("\n").filter((one) => one.trim());
-  const [owners, setOwners] = useState<{ teams: TeamSummary[]; organizations: MyOrganizations["organizations"] } | null>(null);
+  const choices = useOwnerChoices(making !== null) ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!making || owners) return;
-    Promise.all([apiClient.listTeams(), apiClient.listMyOrganizations()])
-      .then(([teams, mine]) => setOwners({ teams: teams.filter((team) => team.currentUserRole === "ADMIN"), organizations: mine.organizations.filter((one) => one.currentUserRole === "ADMIN") }))
-      .catch(() => setOwners({ teams: [], organizations: [] }));
-  }, [making, owners]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (making === "import" && !file) return;
     setBusy(true);
     setError(null);
     try {
-      const [scope, id] = owner.split(":");
       const deck = await apiClient.createDeck({
         name: name.trim() || file?.name.replace(/\.(oneverse|zip|pdf|pptx|ppsx|potx|ppt|pps|pot|odp|otp|html?)$/i, "") || t("slidesApp.untitled"),
-        ...(scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {}),
+        ...ownerRequest(owner),
         // Its slide size (issue #680); an imported file brings its own.
         ...(making === "blank" ? { document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size) } : {}),
       });
@@ -183,7 +208,6 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
       setBusy(false);
     }
   };
-  const choices = owners ? [...owners.teams.map((team) => ({ value: `team:${team.id}`, label: team.name })), ...owners.organizations.map((one) => ({ value: `organization:${one.id}`, label: one.name }))] : [];
   return (
     <Dialog open={making !== null} onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
 import { Button } from "@oneverse/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
@@ -16,6 +15,7 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
 import { DeckPrint } from "#/components/deck-print";
 import { downloadDeckAsPptx } from "#/lib/export-pptx";
+import { DeleteDecksDialog } from "#/components/deck-actions";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
@@ -115,6 +115,7 @@ function DeckPage() {
   const [youtubeFor, setYouTubeFor] = useState<string | true | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
   const past = useRef<Undoable[]>([]);
   const future = useRef<Undoable[]>([]);
@@ -1045,30 +1046,22 @@ function DeckPage() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Dialog open={deleting} onOpenChange={setDeleting}>
-                <DialogContent className="sm:max-w-md" data-testid="deck-delete-dialog">
-                  <DialogHeader>
-                    <DialogTitle>{t("slidesApp.deleteDeckTitle", { name: deck.name })}</DialogTitle>
-                    <DialogDescription>{t("slidesApp.deleteDeckConfirm")}</DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setDeleting(false)}>
-                      {t("common.cancel")}
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={async () => {
-                        await apiClient.deleteDeck(deckId);
-                        saver.current?.stop();
-                        await navigate({ to: "/decks" });
-                      }}
-                      data-testid="deck-delete-confirm"
-                    >
-                      {t("slidesApp.delete")}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <DeleteDecksDialog
+                decks={deleting ? [deck] : null}
+                busy={removing}
+                onClose={() => setDeleting(false)}
+                onDelete={async () => {
+                  setRemoving(true);
+                  try {
+                    await apiClient.deleteDeck(deckId);
+                    saver.current?.stop();
+                    await navigate({ to: "/decks" });
+                  } catch (err) {
+                    toast.error(message(err));
+                    setRemoving(false);
+                  }
+                }}
+              />
               {/* The file inputs the toolbar, the panels and the menu open: outside menus, which close as they open them. */}
               <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
               <input ref={importInput} type="file" accept=".oneverse,.zip,application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,application/vnd.oasis.opendocument.presentation,.odp,.otp,text/html,.html,.htm" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
