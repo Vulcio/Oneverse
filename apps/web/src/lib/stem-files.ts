@@ -210,37 +210,6 @@ export function playableOf(attachments: Attachment[], multitrackId?: string | nu
   return recording ? [recording] : [];
 }
 
-/** A song's files for the player: the chosen multitrack's (see chooseMultitrack), and the others to offer. */
-export function stemFilesOf(
-  attachments: Attachment[],
-  multitrackId: string | null | undefined,
-  /** On a set's song page (issue #127): with nothing chosen, the multitrack recorded for that set. */
-  setlistId?: string,
-  /** The version's multitrack (issue #346): with nothing chosen and none recorded for the set, it plays. */
-  versionMultitrackId?: string | null,
-): Pick<StemSong, "stems" | "multitrackId" | "multitracks" | "recording" | "upgrade"> {
-  const multitracks = multitracksOf(attachments)
-    .filter((multitrack) => multitrack.files.length > 0)
-    .map((multitrack) => ({ id: multitrack.id, name: multitrack.name, parts: multitrack.files.length, setlistId: multitrack.setlistId }));
-  // On a set's page, the multitrack recorded for that set rather than the song's first.
-  const forSet = setlistId ? multitracks.find((multitrack) => multitrack.setlistId === setlistId) : undefined;
-  const recording = wholeRecordingOf(attachments);
-  // The version's own (issue #346), when the song still has it.
-  const forVersion = versionMultitrackId ? multitracks.find((multitrack) => multitrack.id === versionMultitrackId) : undefined;
-  // Nothing chosen: the set's multitrack (unless there's a whole recording), then the version's, then the song's own.
-  const fallback = !recording && forSet ? forSet.id : forVersion ? forVersion.id : undefined;
-  const stems = playableOf(attachments, multitrackId === undefined ? fallback : multitrackId);
-  const playingRecording = !!recording && stems.length === 1 && stems[0]?.id === recording.id;
-  return {
-    stems,
-    multitrackId: playingRecording ? RECORDING_CHOICE : (stems[0]?.multitrackId ?? null),
-    multitracks,
-    recording: recording ? { name: recording.filename } : null,
-    // Playing the recording (issue #182): the multitrack a press switches to - the set's, else the first.
-    upgrade: playingRecording && multitracks.length > 0 ? (forSet ?? multitracks[0]!).id : undefined,
-  };
-}
-
 /**
  * A song's files for what plays (issue #366): its whole recording for
  * MASTER; for STEMS and TAKES the multitrack chosen (or the set's, the

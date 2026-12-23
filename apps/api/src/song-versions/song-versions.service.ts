@@ -55,7 +55,6 @@ import type { UpdateSongVersionDto } from "./dto/update-song-version.dto.js";
 import { ArtistsService, artistKey } from "../artists/artists.service.js";
 import { ArtworkService } from "../artwork/artwork.service.js";
 import { MetadataService } from "../metadata/metadata.service.js";
-import { StorageService } from "../storage/storage.service.js";
 import { SongHistoryService } from "./song-history.service.js";
 import { creditListsFrom, mergeCredits, replaceAutoAttachedArtist, replaceCredits } from "./song-credits.js";
 import { DETAIL_SELECT, LIST_SELECT, STREAMING_TYPE_OF, tagsVisibleWhere, toDetailItem, toListItem, type DetailItem, type ListItem, type ListRow, type Rights, type SeesTag, type SharedBy, type SongPage, type SongVersionOwner } from "./song-version-rows.js";
@@ -188,7 +187,6 @@ export class SongVersionsService {
     private readonly prisma: PrismaService,
     private readonly access: AccessPolicyService,
     private readonly history: SongHistoryService,
-    private readonly storage: StorageService,
     private readonly metadata: MetadataService,
     private readonly artwork: ArtworkService,
     private readonly artists: ArtistsService,

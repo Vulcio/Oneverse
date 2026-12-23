@@ -17,9 +17,6 @@
   "workspaces": {
     "apps/api": {
       "entry": [
-        "src/main.ts",
-        "src/worker.ts",
-        "src/backups/restore.ts",
         "src/check-postgres.ts",
         "src/**/*.spec.ts"
       ]

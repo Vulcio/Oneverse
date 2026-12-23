@@ -30,6 +30,6 @@
   "devDependencies": {
     "@oneverse/tsconfig": "workspace:*",
     "typescript": "^5.9.3",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.11.1"
   }
 }

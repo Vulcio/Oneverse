@@ -20,9 +20,7 @@ import { setMode, useMode } from "#/lib/mode";
 import { keysOffline } from "#/lib/offline-db";
 import { deviceStorage } from "#/lib/offline-data";
 
-import { loadOfflineSong, type OfflineSong } from "#/lib/offline-song";
-
-export { loadOfflineSong, type OfflineSong };
+import type { OfflineSong } from "#/lib/offline-song";
 
 /**
  * A song's page offline (issue #52): read-only - its chart as written, with
