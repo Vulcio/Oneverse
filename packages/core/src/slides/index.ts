@@ -5,7 +5,7 @@ import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.j
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
-import { DeckPlaceSchema } from "./canvas.js";
+import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 import { HTML_DECK_LIMITS } from "./html.js";
 export * from "./fonts.js";
@@ -425,6 +425,8 @@ export const DeckSlideSchema = z.strictObject({
   transition: DeckTransitionSchema.optional(),
   /** Where it is on the deck's map (issue #831), for the `canvas` transition; left out, on the path in the slides' order. */
   place: DeckPlaceSchema.optional(),
+  /** An overview (issue #858): the whole canvas, every other slide where it is, under its own elements. */
+  overview: z.literal(true).optional(),
   /** Its elements' animations, in the order they play (issue #652): its clicks are its steps. */
   animations: z.array(DeckAnimationSchema).max(DECK_LIMITS.elements).optional(),
   /** A Quiz slide (issue #649): the quiz it shows, drawn with its elements once per question. */
@@ -441,6 +443,10 @@ export type DeckSlide = z.infer<typeof DeckSlideSchema>;
 export const DeckSectionSchema = z.strictObject({
   id: id(ID_PREFIXES.deckSection),
   name: z.string().trim().min(1).max(DECK_LIMITS.name),
+  /** Where it is on the canvas as a topic (issue #858), as a slide's place; left out, where the canvas's layout puts it. */
+  place: DeckPlaceSchema.optional(),
+  /** What an overview shows in place of its slides, with its name; left out, its slides. */
+  cover: DeckBackgroundSchema.optional(),
 });
 export type DeckSection = z.infer<typeof DeckSectionSchema>;
 
@@ -488,6 +494,8 @@ export const DeckDocumentSchema = z.strictObject({
   slides: z.array(DeckSlideSchema).max(DECK_LIMITS.slides),
   /** Its sections' names (issue #690); which slides are in each, the slides say. */
   sections: z.array(DeckSectionSchema).max(DECK_LIMITS.slides).optional(),
+  /** Its canvas laid out by topics, its sections (issue #858); left out, every slide on one path. */
+  canvas: DeckCanvasSchema.optional(),
   /** Fonts that came with it (a PowerPoint's embedded fonts), each face once. */
   fonts: z.array(DeckEmbeddedFontSchema).max(DECK_LIMITS.fonts).optional(),
   /** Its own layouts (issue #720), offered first when adding a slide. */
@@ -707,8 +715,9 @@ export function deckQuizIds(document: Pick<DeckDocument, "slides">): string[] {
 }
 
 /** The files a deck uses, each once: what's kept with it offline and copied with it. */
-export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "layouts">): string[] {
+export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "layouts"> & Partial<Pick<DeckDocument, "sections">>): string[] {
   const ids = new Set<string>();
+  for (const { cover } of document.sections ?? []) for (const id of [cover?.file, cover?.filter?.file]) if (id) ids.add(id);
   for (const face of document.fonts ?? []) ids.add(face.file);
   for (const slide of [...document.slides, ...(document.layouts ?? [])]) {
     if (slide.background.file) ids.add(slide.background.file);
@@ -722,8 +731,9 @@ export function deckFileIds(document: Pick<DeckDocument, "slides" | "fonts" | "l
 }
 
 /** The files a deck uses as filters (issue #327): shaders, never shown themselves. */
-export function deckFilterFileIds(document: Pick<DeckDocument, "slides" | "layouts">): Set<string> {
+export function deckFilterFileIds(document: Pick<DeckDocument, "slides" | "layouts"> & Partial<Pick<DeckDocument, "sections">>): Set<string> {
   const filters = [...document.slides, ...(document.layouts ?? [])].flatMap((slide) => [slide.background.filter, ...slide.elements.map((element) => (element.kind === "picture" || element.kind === "video" ? element.filter : undefined))]);
+  filters.push(...(document.sections ?? []).map((section) => section.cover?.filter));
   return new Set(filters.flatMap((filter) => (filter?.file ? [filter.file] : [])));
 }
 
@@ -743,9 +753,13 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     const file = rename(filter.file!);
     return (file ? { ...rest, filter: { ...filter, file } } : rest) as T;
   };
+  const behind = (background: DeckBackground): DeckBackground => {
+    if (!background.file) return background;
+    const file = rename(background.file);
+    return file ? refiltered({ ...background, file }) : { color: background.color, fit: background.fit };
+  };
   const renamed = <T extends Pick<DeckSlide, "background" | "elements">>(slide: T): T => {
-    const file = slide.background.file ? rename(slide.background.file) : undefined;
-    const background = slide.background.file ? (file ? refiltered({ ...slide.background, file }) : { color: slide.background.color, fit: slide.background.fit }) : slide.background;
+    const background = behind(slide.background);
     const elements = slide.elements.flatMap((element): DeckElement[] => {
       if (element.kind !== "picture" && element.kind !== "video" && element.kind !== "sound" && element.kind !== "html") return [element];
       const name = rename(element.file);
@@ -758,6 +772,7 @@ export function renameDeckFiles(document: DeckDocument, rename: (fileId: string)
     ...document,
     ...(fonts ? { fonts } : {}),
     ...(document.layouts ? { layouts: document.layouts.map(renamed) } : {}),
+    ...(document.sections ? { sections: document.sections.map((section) => (section.cover ? { ...section, cover: behind(section.cover) } : section)) } : {}),
     slides: document.slides.map(renamed),
   };
 }

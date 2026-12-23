@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { DeckSlide } from "./index.js";
+import type { DeckDocument, DeckSection, DeckSlide } from "./index.js";
+import { deckSectionRuns } from "./sections.js";
 
 /**
  * A deck laid out on one canvas (issue #831): every slide has a place on a
@@ -22,19 +23,228 @@ export const DeckPlaceSchema = z.strictObject({
 });
 export type DeckPlace = z.infer<typeof DeckPlaceSchema>;
 
+/**
+ * How a deck's sections are laid out as topics on its canvas (issue #858).
+ * `board`: side by side in rows, each with its slides inside. Left out: no
+ * topics, every slide on one path.
+ */
+export const DeckCanvasSchema = z.strictObject({ layout: z.enum(["board"]) });
+export type DeckCanvas = z.infer<typeof DeckCanvasSchema>;
+
+/** What of a deck says where its slides are on the map. */
+export type DeckOnCanvas = Pick<DeckDocument, "slides"> & Partial<Pick<DeckDocument, "sections" | "canvas" | "size">>;
+
+/** A topic on the canvas: a section (null: the slides in none), its place as a slide's, and its slides. An overview is in no topic. */
+export interface DeckTopic {
+  section: DeckSection | null;
+  place: DeckPlace;
+  slides: DeckSlide[];
+}
+
 /** The path of the slides without a place: rows of four, there and back, with room between them. */
 const PATH = { across: 4, step: 1.35 } as const;
+/** Topics on a board: from one to the next, with room for its name above, and how much of its share of a topic a slide fills. */
+const BOARD = { across: 1.3, down: 1.45, fill: 0.88 } as const;
 
-/** Where every slide is on the map, by its id: its own place, or its turn on the path. */
-export function deckPlaces(slides: Pick<DeckSlide, "id" | "place">[]): Map<string, DeckPlace> {
-  return new Map(
-    slides.map((slide, index) => {
-      if (slide.place) return [slide.id, slide.place];
-      const row = Math.floor(index / PATH.across);
-      const along = index % PATH.across;
-      return [slide.id, { x: (row % 2 ? PATH.across - 1 - along : along) * PATH.step, y: row * PATH.step, scale: 1, turn: 0 }];
-    }),
-  );
+/** There and back in rows: each next to the one before. Of `count`, a last row that isn't full is in the middle. */
+function inRows(index: number, across: number, count?: number): [column: number, row: number] {
+  const row = Math.floor(index / across);
+  const along = index % across;
+  const inRow = Math.min(across, (count ?? Infinity) - row * across);
+  return [(across - inRow) / 2 + (row % 2 ? inRow - 1 - along : along), row];
+}
+
+/** The deck's topics, where they are on its canvas: none when it isn't laid out by topics. */
+export function deckTopics(deck: DeckOnCanvas): DeckTopic[] {
+  if (!deck.canvas) return [];
+  const topics: Omit<DeckTopic, "place">[] = [];
+  for (const run of deckSectionRuns(deck)) {
+    const slides = run.slides.map(({ slide }) => slide).filter((slide) => !slide.overview);
+    if (slides.length) topics.push({ section: run.section, slides });
+  }
+  const across = Math.ceil(Math.sqrt(topics.length));
+  return topics.map((topic, index) => {
+    const [column, row] = inRows(index, across, topics.length);
+    return { ...topic, place: topic.section?.place ?? { x: column * BOARD.across, y: row * BOARD.down, scale: 1, turn: 0 } };
+  });
+}
+
+/** A place inside another, given as if that one were at the middle of the map, straight and a slide wide. */
+function placeInside(outer: DeckPlace, inner: DeckPlace, ratio: number): DeckPlace {
+  const angle = (outer.turn * Math.PI) / 180;
+  const [x, y] = [inner.x * outer.scale, inner.y * outer.scale * ratio];
+  return {
+    x: outer.x + x * Math.cos(angle) - y * Math.sin(angle),
+    y: outer.y + (x * Math.sin(angle) + y * Math.cos(angle)) / ratio,
+    scale: inner.scale * outer.scale,
+    turn: halfTurn(outer.turn + inner.turn),
+  };
+}
+
+const halfTurn = (turn: number) => ((((turn + 180) % 360) + 360) % 360) - 180;
+const ratioOf = (deck: DeckOnCanvas) => (deck.size ? deck.size.height / deck.size.width : 9 / 16);
+
+/**
+ * Where every slide is on the map, by its id: its own place, or its turn in
+ * its topic, or on the path when the deck has no topics. An overview is
+ * where every slide shown can be seen.
+ */
+export function deckPlaces(deck: DeckOnCanvas): Map<string, DeckPlace> {
+  const places = new Map<string, DeckPlace>();
+  const onMap = deck.slides.filter((slide) => !slide.overview);
+  if (deck.canvas) {
+    const ratio = ratioOf(deck);
+    for (const { place, slides } of deckTopics(deck)) {
+      const across = Math.ceil(Math.sqrt(slides.length));
+      const down = Math.ceil(slides.length / across);
+      slides.forEach((slide, index) => {
+        const [column, row] = inRows(index, across, slides.length);
+        places.set(slide.id, slide.place ?? placeInside(place, { x: (column - (across - 1) / 2) / across, y: (row - (down - 1) / 2) / across, scale: BOARD.fill / across, turn: 0 }, ratio));
+      });
+    }
+  } else {
+    onMap.forEach((slide, index) => {
+      const [column, row] = inRows(index, PATH.across);
+      places.set(slide.id, slide.place ?? { x: column * PATH.step, y: row * PATH.step, scale: 1, turn: 0 });
+    });
+  }
+  if (onMap.length < deck.slides.length) {
+    const overview = deckCanvasView(deck, places);
+    for (const slide of deck.slides) if (slide.overview) places.set(slide.id, overview);
+  }
+  return places;
+}
+
+/** The view of the whole canvas: every slide shown (all of them when none is), and the topics they're in. */
+export function deckCanvasView(deck: DeckOnCanvas, places = deckPlaces(deck)): DeckPlace {
+  const onMap = deck.slides.filter((slide) => !slide.overview);
+  const shown = onMap.filter((slide) => !slide.hidden);
+  const topics = deckTopics(deck).filter((topic) => topic.slides.some((slide) => !slide.hidden));
+  return deckOverview([...(shown.length ? shown : onMap).map((slide) => places.get(slide.id)!), ...topics.map((topic) => ({ ...topic.place, y: topic.place.y - topic.place.scale * TOPIC_NAME, scale: topic.place.scale }))], deck.size ?? { width: 16, height: 9 });
+}
+
+/** Room above a topic for its name, in its own height. */
+export const TOPIC_NAME = 0.14;
+
+/** A topic moved, resized or turned: the slides placed by hand in it go along. */
+export function deckPlaceTopic<T extends DeckOnCanvas>(deck: T, sectionId: string, to: DeckPlace): T {
+  const topic = deckTopics(deck).find((one) => one.section?.id === sectionId);
+  if (!topic) return deck;
+  const ratio = ratioOf(deck);
+  const from = topic.place;
+  const grow = to.scale / from.scale;
+  const angle = ((to.turn - from.turn) * Math.PI) / 180;
+  const mine = new Set(topic.slides.map((slide) => slide.id));
+  const along = (place: DeckPlace): DeckPlace => {
+    const [x, y] = [(place.x - from.x) * grow, (place.y - from.y) * grow * ratio];
+    return readPlace({ x: to.x + x * Math.cos(angle) - y * Math.sin(angle), y: to.y + (x * Math.sin(angle) + y * Math.cos(angle)) / ratio, scale: place.scale * grow, turn: place.turn + to.turn - from.turn });
+  };
+  return {
+    ...deck,
+    slides: deck.slides.map((slide) => (slide.place && mine.has(slide.id) ? { ...slide, place: along(slide.place) } : slide)),
+    sections: deck.sections?.map((section) => (section.id === sectionId ? { ...section, place: readPlace(to) } : section)),
+  };
+}
+
+/** A place the map can hold: rounded, on the map, not too small or big, turned the short way round. */
+export function readPlace(place: DeckPlace): DeckPlace {
+  const held = (value: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, value)) * 1000) / 1000 + 0;
+  return { x: held(place.x, -1000, 1000), y: held(place.y, -1000, 1000), scale: held(place.scale, 0.05, 20), turn: held(halfTurn(place.turn), -180, 180) };
+}
+
+/** The deck laid out by its topics (`layout`), or on one path (null): every place given by hand goes. */
+export function deckLayOut(deck: DeckDocument, layout: DeckCanvas["layout"] | null): DeckDocument {
+  const next: DeckDocument = { ...deck, slides: deck.slides.map(withoutPlace) };
+  if (deck.sections) next.sections = deck.sections.map(withoutPlace);
+  if (layout) next.canvas = { layout };
+  else delete next.canvas;
+  return next;
+}
+
+function withoutPlace<T extends { place?: DeckPlace }>(one: T): T {
+  if (!one.place) return one;
+  const rest = { ...one };
+  delete rest.place;
+  return rest;
+}
+
+/** The slides seen on another one at rest: small ones placed on it, when the deck has topics. On an overview, all of them. */
+export function deckSlidesOn(deck: DeckOnCanvas, slide: DeckSlide, places = deckPlaces(deck)): DeckSlide[] {
+  const others = deck.slides.filter((one) => one.id !== slide.id && !one.overview && !one.hidden);
+  if (slide.overview) return others;
+  const here = places.get(slide.id);
+  if (!deck.canvas || !here) return [];
+  return others.filter((one) => isInside(places.get(one.id)!, here, ratioOf(deck)));
+}
+
+/** Whether a place is a detail of another: under two thirds of its size, its middle on it. */
+function isInside(small: DeckPlace, big: DeckPlace, ratio: number): boolean {
+  if (small.scale > big.scale * 0.66) return false;
+  const angle = (-big.turn * Math.PI) / 180;
+  const [x, y] = [small.x - big.x, (small.y - big.y) * ratio];
+  return Math.abs(x * Math.cos(angle) - y * Math.sin(angle)) <= big.scale / 2 && Math.abs(x * Math.sin(angle) + y * Math.cos(angle)) <= (big.scale * ratio) / 2;
+}
+
+/** The most slides a flight draws besides the two it's between: a TV has to keep up. */
+const PASSED = 12;
+
+/**
+ * The slides a flight passes (issue #858), when the deck has topics: those
+ * the view sees on its way, the nearest first. `under`: the ones the view
+ * comes to or leaves a detail of, drawn beneath it. A slide lying over
+ * either end without being its detail is left out.
+ */
+export function deckPassed(deck: DeckOnCanvas, from: DeckSlide, to: DeckSlide, places = deckPlaces(deck)): { beside: DeckSlide[]; under: DeckSlide[] } {
+  const [a, b] = [places.get(from.id), places.get(to.id)];
+  if (!deck.canvas || !a || !b || from.overview || to.overview) return { beside: [], under: [] };
+  const ratio = ratioOf(deck);
+  const size = deck.size ?? { width: 16, height: 9 };
+  const views = Array.from({ length: 9 }, (_, step) => boundsOf(deckFlight(a, b, size, step / 8), size));
+  const [endA, endB] = [boundsOf(a, size), boundsOf(b, size)];
+  const beside: { slide: DeckSlide; away: number }[] = [];
+  const under: DeckSlide[] = [];
+  for (const slide of deck.slides) {
+    if (slide.id === from.id || slide.id === to.id || slide.hidden || slide.overview) continue;
+    const place = places.get(slide.id)!;
+    if (isInside(a, place, ratio) || isInside(b, place, ratio)) under.push(slide);
+    else {
+      const box = boundsOf(place, size);
+      if (meet(box, endA) || meet(box, endB) || !views.some((view) => meet(box, view))) continue;
+      beside.push({ slide, away: Math.min(Math.hypot(place.x - a.x, place.y - a.y), Math.hypot(place.x - b.x, place.y - b.y)) });
+    }
+  }
+  beside.sort((one, other) => one.away - other.away);
+  return { beside: beside.slice(0, PASSED).map(({ slide }) => slide), under };
+}
+
+type Bounds = ReturnType<typeof boundsOf>;
+const meet = (a: Bounds, b: Bounds) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** What's pressed on an overview, the ones on top last: each topic, for its first slide shown, and each slide seen (none on a topic with a cover). */
+export function deckOverviewStops(deck: DeckOnCanvas): { topic: DeckTopic | null; slide: DeckSlide }[] {
+  const topics = deckTopics(deck);
+  const covered = new Set(topics.flatMap((topic) => (topic.section?.cover ? topic.slides : [])));
+  return [
+    ...topics.flatMap((topic) => topic.slides.filter((slide) => !slide.hidden).slice(0, 1).map((slide) => ({ topic, slide }))),
+    ...deck.slides.filter((slide) => !slide.hidden && !slide.overview && !covered.has(slide)).map((slide) => ({ topic: null, slide })),
+  ];
+}
+
+/** Overviews put in the deck (issue #858): first, last, or between its topics. One already there stays the only one. */
+export function deckAddOverviews(deck: DeckDocument, where: "first" | "last" | "between", make: () => DeckSlide): DeckDocument {
+  const slides: DeckSlide[] = [];
+  const add = (section: string | undefined) => {
+    if (!slides.at(-1)?.overview) slides.push({ ...make(), ...(section ? { section } : {}) });
+  };
+  if (where === "first" && !deck.slides[0]?.overview) add(deck.slides[0]?.section);
+  deck.slides.forEach((slide, index) => {
+    const before = deck.slides[index - 1];
+    // At the end of the topic before: the next one starts with its own first slide.
+    if (where === "between" && before && !slide.overview && (before.section ?? null) !== (slide.section ?? null)) add(before.section);
+    slides.push(slide);
+  });
+  if (where === "last") add(deck.slides.at(-1)?.section);
+  return { ...deck, slides };
 }
 
 /** The box around a slide on the map, turned as it is, in units of slides. */

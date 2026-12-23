@@ -1,5 +1,5 @@
 import { generateId, ID_PREFIXES, type IdPrefix } from "../ids/index.js";
-import { deckPlaces } from "./canvas.js";
+import { deckPlaces, deckTopics, readPlace, type DeckPlace } from "./canvas.js";
 import type { DeckBrandView, DeckDocument, DeckEmbeddedFont, DeckLayout, DeckSlide } from "./index.js";
 import { DECK_LIMITS } from "./limits.js";
 import { deckTidySections } from "./sections.js";
@@ -77,7 +77,6 @@ export function deckWithFreshIds(document: DeckDocument): DeckDocument {
 
 /** Room left between what's on the map and what's added under it, in slides. */
 const MAP_GAP = 0.35;
-const MAP_EDGE = 1000;
 
 /**
  * `added`, a whole deck, at the end of `deck`: an empty one becomes it, as
@@ -90,25 +89,27 @@ export function appendDeck(deck: DeckDocument, added: DeckDocument): DeckDocumen
   const copy = deckWithFreshIds(added);
   const sameSize = !deck.slides.length || (deck.size.width === copy.size.width && deck.size.height === copy.size.height);
   const size = deck.slides.length ? deck.size : copy.size;
-  const slides = [...deck.slides, ...placedUnder(deck.slides, sameSize ? copy.slides : deckFitSlides(copy.slides, copy.size, size, "layout"))].slice(0, DECK_LIMITS.slides);
+  const under = placedUnder({ ...deck, size }, { ...copy, size, slides: sameSize ? copy.slides : deckFitSlides(copy.slides, copy.size, size, "layout") });
+  const slides = [...deck.slides, ...under.slides].slice(0, DECK_LIMITS.slides);
   const face = (font: DeckEmbeddedFont) => `${font.family.toLowerCase()}|${font.weight}|${font.italic}`;
   const had = new Set((deck.fonts ?? []).map(face));
   const fonts = [...(deck.fonts ?? []), ...(copy.fonts ?? []).filter((font) => !had.has(face(font)))].slice(0, DECK_LIMITS.fonts);
   const layouts = [...(deck.layouts ?? []), ...(copy.layouts ?? [])].slice(0, DECK_LIMITS.layouts);
-  const sections = [...(deck.sections ?? []), ...(copy.sections ?? [])];
+  const sections = [...(deck.sections ?? []), ...(under.sections ?? [])];
   const theme = deck.theme ?? copy.theme;
   return deckTidySections({ ...deck, size, slides, ...(fonts.length ? { fonts } : {}), ...(layouts.length ? { layouts } : {}), ...(sections.length ? { sections } : {}), ...(theme ? { theme } : {}) });
 }
 
-/** Slides laid out on a map of their own keep how they're laid out, all moved under those already there; none of them placed, they stay on the path. */
-function placedUnder(there: DeckSlide[], added: DeckSlide[]): DeckSlide[] {
-  if (there.length === 0 || !added.some((slide) => slide.place)) return added;
+/** Slides laid out on a map of their own, or by topics, keep how they're laid out, all moved under those already there; none of them placed, they go where the deck puts them. */
+function placedUnder(there: DeckDocument, added: DeckDocument): Pick<DeckDocument, "slides" | "sections"> {
+  if (there.slides.length === 0 || !(added.canvas || added.slides.some((slide) => slide.place))) return added;
   const places = deckPlaces(added);
   const bottom = Math.max(...[...deckPlaces(there).values()].map((place) => place.y + place.scale / 2));
   const top = Math.min(...[...places.values()].map((place) => place.y - place.scale / 2));
-  const down = bottom + MAP_GAP - top;
-  return added.map((slide) => {
-    const place = places.get(slide.id)!;
-    return { ...slide, place: { ...place, y: Math.min(MAP_EDGE, place.y + down) } };
-  });
+  const down = (place: DeckPlace) => readPlace({ ...place, y: place.y + bottom + MAP_GAP - top });
+  const topics = new Map(deckTopics(added).map((topic) => [topic.section?.id, topic.place]));
+  return {
+    slides: added.slides.map((slide) => (slide.overview ? slide : { ...slide, place: down(places.get(slide.id)!) })),
+    sections: added.sections?.map((section) => (topics.has(section.id) ? { ...section, place: down(topics.get(section.id)!) } : section)),
+  };
 }

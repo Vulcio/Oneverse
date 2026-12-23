@@ -23,6 +23,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
       "seconds": null,                 // seconds it stays after its last click before moving on by itself (PowerPoint's "After"); null: on a click
+      "overview": true,                // shows the whole canvas (issue #858), left out otherwise
       "section": "dsec_…",             // the section it's in (issue #690), left out when none
       "layout": "picture-words",       // the layout it was made from (issue #680), left out otherwise
       "transition": { "effect": "push", "direction": "right", "duration": 0.7 },   // how it comes in (issue #652); left out, the template's
@@ -67,6 +68,14 @@ slide's optional `place` is where it is there: `{ "x": 1.35, "y": 0, "scale": 1,
 slides (1 is a slide's width across, a slide's height down), how big it is and how far it's turned, in degrees. Left
 out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
 The backgrounds stay still and blend; reduced motion makes it a cut.
+
+A document's optional `canvas`, `{ "layout": "board" }` (issue #858), makes its sections **topics**: `deckTopics()` gives each a
+place, side by side, and `deckPlaces()` puts its slides inside it. A section's own `place` (moved with its slides by
+`deckPlaceTopic()`) wins over the layout's, as a slide's does. A slide with `"overview": true` shows the whole canvas under
+its own elements: every slide, or a section's `cover` (a background, as a slide's) in place of its slides, with the topics'
+names; it has no `place`, being wherever everything is seen (`deckCanvasView()`). Pressed there, what `deckOverviewStops()` lists
+is gone to, as a `goTo`. In a flight, `deckPassed()` says which other slides are seen on the way, and `deckSlidesOn()` which
+small ones lie on a slide at rest. Without `canvas`, nothing of this shows but overviews.
 
 Its `animations` play in order, each on an element or a group (`target`, an `el_` or `grp_` id; one the slide no
 longer has is skipped):

@@ -54,6 +54,7 @@ export function mergeDeckDocuments(sides: MergeSides<DeckDocument>, choice?: Cla
   document.sections = [...sections.values()];
   set(document, "layouts", layouts.parts.length ? layouts.parts : undefined);
   set(document, "fonts", value((one) => one.fonts));
+  set(document, "canvas", value((one) => one.canvas));
   set(document, "theme", value((one) => one.theme));
   return { document: deckTidySections(document), clashes, whole };
 }
@@ -76,7 +77,7 @@ function apart(slide: DeckSlide): DeckSlide {
   return rest;
 }
 
-function set<K extends "layouts" | "fonts" | "theme">(document: DeckDocument, key: K, value: DeckDocument[K]) {
+function set<K extends "layouts" | "fonts" | "theme" | "canvas">(document: DeckDocument, key: K, value: DeckDocument[K]) {
   if (value === undefined) delete document[key];
   else document[key] = value;
 }

@@ -74,18 +74,18 @@ export function HtmlPanel({
 }
 
 /** A slide on the screens with something on it that goes to another slide (issue #768): pressed here, that slide is presented. */
-export function LinksPanel({ deck, slide, step, onSlide }: { deck: SetItemDeck; slide: DeckSlide; step: number; onSlide: ((slideId: string) => void) | null }) {
+export function LinksPanel({ deck, slide, step, words, onSlide }: { deck: SetItemDeck; slide: DeckSlide; step: number; /** What it says above, for whoever may present. */ words?: string; onSlide: ((slideId: string) => void) | null }) {
   const { t } = useTranslation();
   const { width, height } = deck.document.size;
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-3" data-testid="operator-links">
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <MousePointerClick className="size-4" aria-hidden />
-        {onSlide ? t("screens.operator.links.live") : t("screens.operator.html.watch")}
+        {onSlide ? (words ?? t("screens.operator.links.live")) : t("screens.operator.html.watch")}
       </p>
       <div className="relative w-full overflow-hidden rounded-md bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
         <DeckGoToHere.Provider value={onSlide}>
-          <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null }} step={step} />
+          <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes }} step={step} />
         </DeckGoToHere.Provider>
       </div>
     </section>

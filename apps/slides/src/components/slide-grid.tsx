@@ -39,7 +39,7 @@ export function SlideGrid({ document, files, brand, passages, quizzes, selected,
                   data-testid="grid-slide"
                   data-slide-id={slide.id}
                 >
-                  <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn("w-full", slide.id === selected && "ring-2 ring-primary", slide.hidden && "opacity-40")} />
+                  <SlideThumb size={document.size} slide={slide} deck={document} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn("w-full", slide.id === selected && "ring-2 ring-primary", slide.hidden && "opacity-40")} />
                   <span className="text-xs text-muted-foreground tabular-nums">{index + 1}</span>
                 </button>
               </li>

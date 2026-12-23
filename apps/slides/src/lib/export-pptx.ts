@@ -393,7 +393,8 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
       });
     });
 
-  for (const [index, slide] of deck.slides.entries()) {
+  // Overviews stay out: PowerPoint has no canvas to draw (issue #858).
+  for (const [index, slide] of deck.slides.filter((one) => !one.overview).entries()) {
     const page = pres.addSlide({ sectionTitle: sectionTitle(slide) });
     if (slide.hidden) page.hidden = true;
     const background = slide.background;
