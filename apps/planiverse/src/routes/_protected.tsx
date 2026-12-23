@@ -6,7 +6,7 @@ import { createI18n, loadLocale } from "@oneverse/app/i18n";
 import { getSession } from "@oneverse/app/server-auth";
 import { PlanningProvider } from "@oneverse/planning/host";
 import { WeekStartContext } from "@oneverse/ui/lib/dates";
-import { AppHeader } from "#/components/app-header";
+import { PlanFrame } from "#/components/plan-frame";
 import { planningHost } from "#/lib/planning-host";
 import { AppToaster } from "@oneverse/app/components/app-toaster";
 import { useAccountTheme } from "@oneverse/app/components/account-cards";
@@ -36,10 +36,9 @@ function ProtectedLayout() {
     <I18nextProvider i18n={i18n}>
       <WeekStartContext.Provider value={session.weekStartsOn}>
         <PlanningProvider host={host}>
-          <AppHeader session={session} />
-          <main className="@container mx-auto max-w-6xl px-4 py-6">
+          <PlanFrame session={session}>
             <Outlet />
-          </main>
+          </PlanFrame>
         </PlanningProvider>
       </WeekStartContext.Provider>
       <AppToaster />

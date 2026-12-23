@@ -1,11 +1,11 @@
-import { CalendarDays } from "lucide-react";
+import { AppTile } from "@oneverse/app/components/app-switcher";
 
-/** Oneverse Plan's name and mark (Planiverse until #539), above a signed-out page and in the header; `compact`: the mark alone on a phone, where the header is full. */
-export function PlaniverseBrand({ compact = false }: { compact?: boolean }) {
+/** Plan's logo and name, above the pages one sees signed out. */
+export function PlaniverseBrand() {
   return (
     <>
-      <CalendarDays className="size-6 text-primary" />
-      {compact ? <span className="hidden whitespace-nowrap sm:inline">Oneverse Plan</span> : "Oneverse Plan"}
+      <AppTile app="plan" className="size-8" />
+      Oneverse Plan
     </>
   );
 }

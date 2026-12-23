@@ -15,9 +15,8 @@ import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { FieldError } from "@oneverse/ui/components/field";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
-import { cn } from "@oneverse/ui/lib/utils";
 import { appHref } from "@oneverse/app/apps";
-import { APP_LOOKS, useAppName } from "@oneverse/app/components/app-switcher";
+import { AppTile, inAppOrder, useAppName, useAppText } from "@oneverse/app/components/app-switcher";
 
 /** How far ahead the home looks for one's dates and open places, and how many of each it shows. */
 const DAYS_AHEAD = 28;
@@ -61,7 +60,7 @@ export function HomePage({ name, organizations, teams, apps }: { name: string; o
           </span>
         ) : null}
       </div>
-      <AppTiles apps={apps.filter((link) => link.app !== "oneverse")} />
+      <AppTiles apps={inAppOrder(apps.filter((link) => link.app !== "oneverse"))} />
       <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           <Planning />
@@ -81,20 +80,17 @@ export function HomePage({ name, organizations, teams, apps }: { name: string; o
 function AppTiles({ apps }: { apps: AppLink[] }) {
   const { t } = useTranslation();
   const name = useAppName();
-  const text: Record<string, string> = { plan: t("hub.planText"), songverse: t("hub.songverseText"), screen: t("hub.screenText"), slides: t("hub.slidesText") };
+  const text = useAppText();
   return (
-    <nav aria-label={t("hub.apps")} className="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
+    <nav aria-label={t("hub.apps")} className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-4">
       {apps.map((link) => {
-        const { icon: Icon, tint } = APP_LOOKS[link.app];
         return (
           <a key={link.app} href={appHref(link, "/")} className="flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30" data-testid={`home-app-${link.app}`} data-turn-on={link.turnOn || undefined}>
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5", tint)}>
-              <Icon />
-            </span>
+            <AppTile app={link.app} />
             <span className="min-w-0">
               <span className="block font-semibold">{name(link.app)}</span>
               {/* Songverse not theirs yet (issue #622): its page offers to turn it on. */}
-              {link.turnOn ? <span className="block truncate text-sm text-primary">{t("mySongverse.turnOn")}</span> : <span className="hidden truncate text-sm text-muted-foreground @xl:block">{text[link.app]}</span>}
+              {link.turnOn ? <span className="block truncate text-sm text-primary">{t("mySongverse.turnOn")}</span> : <span className="hidden truncate text-sm text-muted-foreground @xl:block">{text(link.app)}</span>}
             </span>
           </a>
         );

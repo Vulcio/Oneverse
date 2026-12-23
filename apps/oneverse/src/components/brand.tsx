@@ -1,11 +1,11 @@
-import { CircleDot } from "lucide-react";
+import { AppTile } from "@oneverse/app/components/app-switcher";
 
-/** Oneverse's name and mark, above its pages; `compact`: the mark alone on a phone, where the header is full. */
-export function OneverseBrand({ compact = false }: { compact?: boolean }) {
+/** Oneverse's logo and name, above the pages one sees signed out. */
+export function OneverseBrand() {
   return (
     <>
-      <CircleDot className="size-6 text-primary" />
-      {compact ? <span className="hidden sm:inline">Oneverse</span> : "Oneverse"}
+      <AppTile app="oneverse" className="size-8" />
+      Oneverse
     </>
   );
 }
