@@ -60,6 +60,7 @@ export * from "./offline/index.js";
 export * from "./songbook-references/index.js";
 export * from "./scriptures/index.js";
 export * from "./search-text/index.js";
+export * from "./sets/segments.js";
 export * from "./addresses/index.js";
 export * from "./features/index.js";
 export * from "./set-export/index.js";

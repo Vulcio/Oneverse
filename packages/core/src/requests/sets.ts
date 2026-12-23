@@ -118,13 +118,33 @@ export const AddSetlistItemSchema = z
     deckId: optional(z.string().min(1).max(40)).describe("A deck of slides (an item of kind DECK, issue #646) you can see"),
     quizId: optional(z.string().min(1).max(40)).describe("A quiz on its own (an item of kind QUIZ, issue #709) you can see, shown as a Quiz slide"),
     transposeSteps: optional(transposeSteps).describe("Semitones relative to the song's own key"),
-    afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199); at the end when left out"),
+    afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199), in its segment; at the end when left out"),
+    segmentId: optional(z.string().min(1).max(40)).describe("At the end of this segment of the set (issue #887); give this or afterItemId"),
     screenTemplate: optional(SetlistItemScreenTemplateSchema).describe("A passage's screen template (issue #310); the screen's own when left out"),
     teamAccess: optional(z.enum(["share", "move"])).describe(
       "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED",
     ),
   })
-  .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId or quizId");
+  .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId or quizId")
+  .refine((item) => !item.afterItemId || !item.segmentId, "Give afterItemId or segmentId, not both");
+
+/** The segments a set may have, and an event type its usual ones (issue #887). */
+export const SET_SEGMENTS_MAX = 40;
+const segmentName = requiredText(80).describe('Its name, e.g. "Worship"');
+const segmentTeam = z.string().min(1).max(40).nullable().optional().describe("Whose it is: those who edit this team's sets change what's in it, and its members see the set. Null: nobody's in particular");
+export const AddSetSegmentSchema = z.strictObject({
+  name: segmentName,
+  teamId: segmentTeam,
+  beforeItemId: optional(z.string().min(1).max(40)).describe("Starts at this item: it and those after it, down to the next segment, go in it. Left out: empty, at the end of the set"),
+});
+export const UpdateSetSegmentSchema = z.strictObject({ name: segmentName.optional(), teamId: segmentTeam });
+export const UsualSegmentsSchema = z.array(z.strictObject({ name: segmentName, teamId: segmentTeam })).max(SET_SEGMENTS_MAX);
+export type UsualSegment = z.output<typeof UsualSegmentsSchema>[number];
+
+/** An event type's stored usual segments: none when they can't be read. */
+export function readUsualSegments(value: unknown): UsualSegment[] {
+  return UsualSegmentsSchema.safeParse(value).data ?? [];
+}
 
 /** A set item's own timer (issue #269): started on the screens' stage when Live comes to it. */
 export const SetlistItemTimerSchema = z.strictObject({
@@ -171,9 +191,9 @@ export const SetArrangementSchema = z.strictObject({
 export const ReorderSetlistItemsSchema = z.strictObject({
   itemIds: z
     .array(z.string())
-    .max(500)
+    .max(500 + SET_SEGMENTS_MAX)
     .refine((ids) => new Set(ids).size === ids.length, "All itemIds's elements must be unique")
-    .describe("Every item id of the set, in the new order"),
+    .describe("Every item id of the set, in the new order. With its segments' ids among them (all of them, issue #887), each item goes in the segment above it; without, items keep their segments but those moved past others"),
 });
 
 

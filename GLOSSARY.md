@@ -142,6 +142,10 @@ Stems recorded or uploaded together for one song, played in the stem player.
 An ordered list of items prepared for one occasion, owned by a person or a team. In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order
 
+**Segment**:
+A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. "Segment" in French too.
+_Avoid_: section (a song's or a presentation's), part (a place on an event)
+
 **Set item**:
 One entry of a set: a song (in one of its versions), slides of text, a Bible passage, or a song request.
 _Avoid_: entry, element

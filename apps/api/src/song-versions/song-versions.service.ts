@@ -294,7 +294,7 @@ export class SongVersionsService {
     const lyrics = query.in === "lyrics" ? (parseLyricsQuery(query.q ?? "") ?? []) : null;
     const q = lyrics ? undefined : query.q?.trim();
     // Those that can go in a set the user changes (issue #328: its Add songs), or all they can see.
-    const scope = query.addableTo ? await this.sets.pickableWhere(user, await this.sets.findEditable(user, query.addableTo)) : await this.access.songsVisibleTo(user);
+    const scope = query.addableTo ? await this.sets.pickableWhere(user, await this.sets.findEditablePart(user, query.addableTo)) : await this.access.songsVisibleTo(user);
     return {
       AND: [
         scope,

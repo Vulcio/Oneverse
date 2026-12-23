@@ -3,6 +3,7 @@ import { Prisma } from "@oneverse/db";
 // The tables whose rows carry a sort order, and that column.
 const ORDERED = {
   SetlistItem: { column: "position", updatedAt: true },
+  SetSegment: { column: "position", updatedAt: false },
   VersionContributor: { column: "displayOrder", updatedAt: false },
 } as const;
 

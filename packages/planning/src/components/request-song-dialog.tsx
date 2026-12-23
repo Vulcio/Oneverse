@@ -14,7 +14,7 @@ import { usePlanning } from "../host";
  * link and a note if they help. It goes in the set as a Requested line; the set's music
  * leaders are told.
  */
-export function RequestSongDialog({ set, title: typed, left, onBack, onClose, onAdded }: { set: SetlistDetail; title: string; left: number | null; onBack: () => void; onClose: () => void; onAdded: (set: SetlistDetail) => void }) {
+export function RequestSongDialog({ set, segmentId, title: typed, left, onBack, onClose, onAdded }: { set: SetlistDetail; /** The segment it goes in (issue #887). */ segmentId?: string; title: string; left: number | null; onBack: () => void; onClose: () => void; onAdded: (set: SetlistDetail) => void }) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [title, setTitle] = useState(typed);
@@ -28,7 +28,7 @@ export function RequestSongDialog({ set, title: typed, left, onBack, onClose, on
     setBusy(true);
     setError(null);
     try {
-      onAdded(await api.addSetlistItem(set.id, { request: { title: title.trim(), ...(artist.trim() && { artist: artist.trim() }), ...(link.trim() && { link: link.trim() }), ...(note.trim() && { note: note.trim() }) } }));
+      onAdded(await api.addSetlistItem(set.id, { ...(segmentId && { segmentId }), request: { title: title.trim(), ...(artist.trim() && { artist: artist.trim() }), ...(link.trim() && { link: link.trim() }), ...(note.trim() && { note: note.trim() }) } }));
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === "SONG_REQUEST_LIMIT") setError(t("songRequests.noneLeft"));

@@ -482,8 +482,14 @@ async function importSets(run: ImportRun) {
       select: { id: true },
     });
     run.setIds.set(set.id, made.id);
+    const segments: string[] = [];
+    for (const [position, name] of set.segments.entries()) segments.push((await tx.setSegment.create({ data: { setlistId: made.id, name, position }, select: { id: true } })).id);
+    // Never back in an earlier segment, whatever the file says: they follow one another.
+    let segment = -1;
     for (const { archive, data } of items) {
-      const item = await tx.setlistItem.create({ data: { ...data, setlist: { connect: { id: made.id } } }, select: { id: true, songVersionId: true } });
+      segment = Math.max(segment, archive.segment ?? -1);
+      const segmentId = segments[segment];
+      const item = await tx.setlistItem.create({ data: { ...data, ...(segmentId && { segment: { connect: { id: segmentId } } }), setlist: { connect: { id: made.id } } }, select: { id: true, songVersionId: true } });
       const own = run.content.arrangements.find((arrangement) => arrangement.setItemId === archive.id);
       if (own && item.songVersionId) {
         const arrangement = await arrangementData(run, own, owner, item.songVersionId, item.id);

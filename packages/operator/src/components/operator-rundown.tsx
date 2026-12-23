@@ -1,6 +1,6 @@
-import { passName, slideKey, slidesInOrder, stepSlide, type RenderedChart, type ScreenSlide, type SetlistOfflineCopy, type SyncPresenting } from "@oneverse/core";
+import { passName, slideKey, slidesInOrder, stepSlide, type RenderedChart, type ScreenSlide, type SetlistOfflineCopy, type SetSegment, type SyncPresenting } from "@oneverse/core";
 import { MonitorUp } from "lucide-react";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -18,14 +18,18 @@ export interface OperatorItem {
   key: string;
   /** Each pass of the song, by the slide it starts on (issue #358): what the section jumps go to. */
   sections: { label: string; slide: number; type: string }[];
+  /** The segment of the set it's in (issue #887). */
+  segment: SetSegment | null;
 }
 
 /** The set's items as the console steps through them, cut as the screens cut them. */
 export function useOperatorItems(copy: SetlistOfflineCopy): OperatorItem[] {
   const { t } = useTranslation();
   return useMemo(
-    () =>
-      copy.songs.map((view) => {
+    () => {
+      const segments = new Map((copy.set.segments ?? []).map((segment) => [segment.id, segment]));
+      const segmentOf = new Map(copy.set.items.map((item) => [item.id, (item.segmentId && segments.get(item.segmentId)) || null]));
+      return copy.songs.map((view) => {
         const { chart, slides } = setItemView(view);
         const sections: OperatorItem["sections"] = [];
         slides.forEach((slide, index) => {
@@ -33,8 +37,9 @@ export function useOperatorItems(copy: SetlistOfflineCopy): OperatorItem[] {
           const pass = chart?.passes[slide.passIndex];
           if (pass) sections.push({ label: passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`)) ?? t(`chart.sections.${pass.section.type}`), slide: index, type: pass.section.type });
         });
-        return { itemId: view.item.id, title: setItemTitle(view, t), chart, slides, key: slideKey(slides), sections };
-      }),
+        return { itemId: view.item.id, title: setItemTitle(view, t), chart, slides, key: slideKey(slides), sections, segment: segmentOf.get(view.item.id) ?? null };
+      });
+    },
     [copy, t],
   );
 }
@@ -88,8 +93,14 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
           const live = presenting?.itemId === item.itemId;
           const looked = item.itemId === itemId;
           return (
+            <Fragment key={item.itemId}>
+            {/* Its segment's name (issue #887), above the first of its items; in a row, on each. */}
+            {!row && item.segment && item.segment.id !== items[index - 1]?.segment?.id ? (
+              <li className="truncate px-2 pt-2 text-xs font-semibold text-muted-foreground" data-testid="operator-rundown-segment">
+                {item.segment.name}
+              </li>
+            ) : null}
             <li
-              key={item.itemId}
               className={cn("group flex items-center gap-1 rounded-md border", row ? "w-56 shrink-0 bg-card" : null, looked ? "border-primary bg-primary/10" : row ? null : "border-transparent hover:bg-muted", live && "border-red-500/60")}
               data-testid="operator-rundown-card"
             >
@@ -98,6 +109,7 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">
+                    {row && item.segment ? `${item.segment.name} · ` : null}
                     {live ? (
                       <span className="font-medium text-red-600 dark:text-red-400">
                         {t("screens.operator.live")} · {slidePlace(t, item.slides, presenting?.slide ?? 0)}
@@ -121,6 +133,7 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
                 <MonitorUp />
               </Button>
             </li>
+            </Fragment>
           );
         })}
       </ol>

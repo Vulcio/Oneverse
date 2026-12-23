@@ -205,6 +205,8 @@ const ArchiveSetItemSchema = z.object({
   passage: json.optional(),
   arrangementId: id.nullish(),
   position: z.number().int().min(0),
+  /** Which of the set's segments it's in (issue #887), counted from 0; none above the first. */
+  segment: z.number().int().min(0).nullish(),
   transposeSteps: z.number().int().min(-11).max(11).default(0),
   tempoOverride: optionalInt,
   notes: optionalText(500),
@@ -221,6 +223,8 @@ export const ArchiveSetSchema = z.object({
   name: optionalText(300),
   description: optionalText(5000),
   eventDate: date,
+  /** Its segments' names, in order (issue #887). */
+  segments: z.array(text(200)).max(100).default([]),
   items: z.array(ArchiveSetItemSchema).max(500).default([]),
 });
 export type ArchiveSet = z.infer<typeof ArchiveSetSchema>;

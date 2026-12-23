@@ -135,6 +135,16 @@ export class AccessPolicyService {
     });
   }
 
+  /** Of `teamIds`, the hidden ones (issue #664) `viewer` doesn't see, whatever their organisation. */
+  async hiddenAmong(viewer: Viewer, teamIds: readonly string[]): Promise<Set<string>> {
+    if (viewer.isGlobalAdmin || teamIds.length === 0) return new Set();
+    const teams = await this.prisma.client.team.findMany({
+      where: { id: { in: [...teamIds] }, joining: "HIDDEN", memberships: { none: { userId: viewer.id } }, NOT: { organization: { memberships: { some: { userId: viewer.id, role: "ADMIN" } } } } },
+      select: { id: true },
+    });
+    return new Set(teams.map((team) => team.id));
+  }
+
   /** Of `teamIds`, the groups of organisations `userId` is an admin of (issue #619). */
   async organizationAdminTeams(userId: string, teamIds: readonly string[]): Promise<Set<string>> {
     if (teamIds.length === 0) return new Set();

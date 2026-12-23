@@ -72,12 +72,15 @@ export function setAnswer(set: SetDetail): Record<string, unknown> {
     date: set.eventDate,
     team: set.teamName,
     canEdit: set.canEdit,
+    // Its segments' headings, in order (Welcome, Worship…); each item says which it's in.
+    segments: set.segments.length > 0 ? set.segments : undefined,
     items: set.items.map((item) => {
       // Songs and the other kinds of item carry different fields.
       const one = item as Partial<Record<string, unknown>> & { song?: { id: string; title: string; key: string | null } | null; arrangement?: { name: string } | null; transposeSteps?: number };
       return {
         id: item.id,
         kind: item.kind,
+        segmentId: item.segmentId ?? undefined,
         song: one.song ? { id: one.song.id, title: one.song.title, key: one.song.key } : undefined,
         key: one.song?.key ? playedKey(one.song.key, one.transposeSteps ?? 0) : undefined,
         transposeSteps: one.transposeSteps,

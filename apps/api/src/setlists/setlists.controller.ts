@@ -6,6 +6,8 @@ import {
   AddSetlistItemDto,
   CreateSetlistDto,
   ReorderSetlistItemsDto,
+  AddSetSegmentDto,
+  UpdateSetSegmentDto,
   SetArrangementDto,
   SetlistOfflineQueryDto,
   UpdateSetlistDto,
@@ -118,6 +120,29 @@ export class SetlistsController {
   @HttpCode(HttpStatus.OK)
   answerRequest(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() dto: AnswerSongRequestDto) {
     return this.setlists.answerRequest(user, setlistId, itemId, dto);
+  }
+
+  /** The teams a segment may be given to (issue #887), for who edits the set. */
+  @Get(":setlistId/segment-teams")
+  segmentTeams(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string) {
+    return this.setlists.segmentTeams(user, setlistId);
+  }
+
+  /** A segment of the set (issue #887): Welcome, Worship, Message. */
+  @Post(":setlistId/segments")
+  addSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Body() dto: AddSetSegmentDto) {
+    return this.setlists.addSegment(user, setlistId, dto);
+  }
+
+  @Patch(":setlistId/segments/:segmentId")
+  updateSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("segmentId") segmentId: string, @Body() dto: UpdateSetSegmentDto) {
+    return this.setlists.updateSegment(user, setlistId, segmentId, dto);
+  }
+
+  /** Its items stay, in the segment above it. */
+  @Delete(":setlistId/segments/:segmentId")
+  removeSegment(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("segmentId") segmentId: string) {
+    return this.setlists.removeSegment(user, setlistId, segmentId);
   }
 
   @Put(":setlistId/items/order")

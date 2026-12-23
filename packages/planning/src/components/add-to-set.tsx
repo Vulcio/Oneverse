@@ -14,6 +14,7 @@ import {
   type QuizSummary,
   type SetlistDetail,
   type YouVersionSearchVerse,
+  editableSegments,
 } from "@oneverse/core";
 import { BookOpen, Check, HandHelping, ListChecks, Music, Plus, Presentation, Search, Text, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -43,6 +44,8 @@ interface AddToSetProps {
   features?: readonly FeatureKey[];
   /** The set as it now is, after each thing added. */
   onAdded: (set: SetlistDetail) => void;
+  /** A segment's own (issue #887): what's added goes at its end, opened by a small + beside its name. */
+  segmentId?: string;
 }
 
 /**
@@ -60,10 +63,16 @@ export function AddToSet(props: AddToSetProps) {
       onOpenChange={setOpen}
       title={t("sets.addTo.button")}
       trigger={
-        <CommandDialogTrigger render={<Button className="self-start" data-testid="set-add" />}>
-          <Plus />
-          {t("sets.addTo.button")}
-        </CommandDialogTrigger>
+        props.segmentId ? (
+          <CommandDialogTrigger render={<Button variant="ghost" size="icon" className="size-7" aria-label={t("sets.segments.addTo", { name: segmentName(props.set, props.segmentId) })} title={t("sets.addTo.button")} data-testid="set-segment-add" />}>
+            <Plus />
+          </CommandDialogTrigger>
+        ) : (
+          <CommandDialogTrigger render={<Button className="self-start" data-testid="set-add" />}>
+            <Plus />
+            {t("sets.addTo.button")}
+          </CommandDialogTrigger>
+        )
       }
     >
       {open ? <AddPanel {...props} onClose={() => setOpen(false)} /> : null}
@@ -71,13 +80,19 @@ export function AddToSet(props: AddToSetProps) {
   );
 }
 
-function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose: () => void }) {
+const segmentName = (set: SetlistDetail, segmentId: string) => set.segments?.find((segment) => segment.id === segmentId)?.name ?? "";
+
+function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps & { onClose: () => void }) {
   const { api, slides } = usePlanning();
   const { t, i18n } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  // The segment it goes in (issue #887): the one it was opened from, else the last, as at the end of the set.
+  const segments = editableSegments(set);
+  const [picked, setPicked] = useState(segmentId ?? segments.at(-1)?.id);
+  const into = segments.some((segment) => segment.id === picked) ? { segmentId: picked } : {};
   const [error, setError] = useState<string | null>(null);
   /** What was added last, said at the bottom. */
   const [added, setAdded] = useState<{ name: string; notProjected: boolean } | null>(null);
@@ -132,8 +147,8 @@ function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose
   /** Ready for the next one: what was typed is done with. */
   const done = (changed: SetlistDetail, name: string) => {
     onAdded(changed);
-    const last = changed.items.reduce<SetlistDetail["items"][number] | null>((end, item) => (!end || item.position > end.position ? item : end), null);
-    setAdded({ name, notProjected: last?.passage?.projection === false });
+    const before = new Set(set.items.map((item) => item.id));
+    setAdded({ name, notProjected: changed.items.find((item) => !before.has(item.id))?.passage?.projection === false });
     typeOn("");
   };
   const add = async (item: NewItem, name: string) => {
@@ -142,7 +157,7 @@ function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose
     setError(null);
     setAdded(null);
     try {
-      done(await api.addSetlistItem(set.id, item), name);
+      done(await api.addSetlistItem(set.id, { ...item, ...into }), name);
       setAsking(null);
     } catch (err) {
       if (item.songVersionId && err instanceof ApiError && err.code === "SONG_NOT_SHARED") setAsking({ id: item.songVersionId, title: name });
@@ -341,7 +356,7 @@ function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose
             text={{ title: words.slice(0, 120), body: "" }}
             submitLabel={t("sets.add")}
             onSave={async (text) => {
-              const changed = await api.addSetlistItem(set.id, { text });
+              const changed = await api.addSetlistItem(set.id, { text, ...into });
               setFilter("all");
               done(changed, text.title || t("sets.text.untitled"));
             }}
@@ -394,6 +409,18 @@ function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose
       )}
 
       <div className="flex shrink-0 flex-col gap-2 border-t px-3 py-2">
+        {segments.length > 0 ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="shrink-0">{t("sets.segments.into")}</span>
+            <NativeSelect value={picked} onChange={(event) => setPicked(event.target.value)} className="min-w-0 flex-1 text-sm" data-testid="set-add-segment">
+              {segments.map((segment) => (
+                <option key={segment.id} value={segment.id}>
+                  {segment.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        ) : null}
         {error && !asking ? <FieldError>{error}</FieldError> : null}
         {/* A song that isn't there is asked for (issue #621). */}
         {limits && filter !== "text" && shows("songs") && words && !passage && !missing ? (
@@ -438,7 +465,7 @@ function AddPanel({ set, features, onAdded, onClose }: AddToSetProps & { onClose
         onCancel={() => (setAsking(null), setError(null))}
       />
       {requesting ? (
-        <RequestSongDialog set={set} title={words} left={requestsLeft} onBack={() => setRequesting(false)} onClose={() => setRequesting(false)} onAdded={(changed) => done(changed, words)} />
+        <RequestSongDialog set={set} {...into} title={words} left={requestsLeft} onBack={() => setRequesting(false)} onClose={() => setRequesting(false)} onAdded={(changed) => done(changed, words)} />
       ) : null}
     </Command>
   );
