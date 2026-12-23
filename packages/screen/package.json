@@ -70,7 +70,7 @@
     "@oneverse/app": "workspace:*",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react-i18next": "^17.1.13",
     "uqr": "0.1.3"
   },
