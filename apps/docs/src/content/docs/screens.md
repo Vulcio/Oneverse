@@ -127,7 +127,7 @@ Someone whose role lets them **Move the screens on** (see [Roles](/admin/#roles)
 
 ### When the set moves on by itself
 
-An item can start the next one, a presentation can play by its slides' times and a segment can repeat (see [Moving on by itself](/sets/#moving-on-by-itself)). While the next move is on its way, the panel in Live and the operator's view say what comes and when: **Next slide in 0:12**, **Notices in 0:45**.
+An item can start the next one, a presentation can play by its slides' times and a segment can repeat (see [Moving on by itself](/sets/#moving-on-by-itself)). While the next move is on its way, the panel in Live and the operator's view say what comes and when: **Next slide in 0:12**, **Notices in 0:45**. In the operator's view, a line also goes round the slide on the screens as its time passes, whole when the set moves on; the item that starts the next one has the same line in **Running order**.
 
 - **Hold** stops the time where it is, on every device; **Continue** lets it go on from there.
 - **Go now** doesn't wait.

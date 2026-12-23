@@ -183,6 +183,8 @@ export interface SyncAuto {
   item?: true;
   /** Standing still since. */
   pausedAt?: number;
+  /** Standing still: how long was left until the move (ms); left out when it waits for a countdown. */
+  left?: number;
   /** Someone pressed Hold. */
   held?: true;
 }

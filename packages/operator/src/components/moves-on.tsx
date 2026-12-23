@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
+import { useAutoHere } from "../lib/auto-here";
 import { useServerNow } from "../lib/server-now";
 
 /**
@@ -16,10 +17,9 @@ export function MovesOn({ titleOf, disabled = false, className }: { titleOf?: (i
   const { session, canPresent } = useLive();
   const { hold, present } = useOperatorHost();
   const now = useServerNow();
-  const auto = session?.auto ?? null;
-  const presenting = session?.presenting ?? null;
-  // Worked out for another slide: the one for this one is on its way.
-  if (!auto || !presenting || auto.itemId !== presenting.itemId || auto.slide !== presenting.slide) return null;
+  const auto = useAutoHere();
+  const presenting = session?.presenting;
+  if (!auto || !presenting) return null;
   const time = auto.at === null ? null : formatTimer(Math.max(0, Math.round((auto.at - now) / 1000)));
   const said = presenting.black
     ? t("screens.movesOn.black")

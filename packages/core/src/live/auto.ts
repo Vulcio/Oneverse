@@ -90,6 +90,8 @@ export function autoTiming({ presenting, item, next, endsAt, before, now }: { pr
   const real = moves.filter((move) => move.to.itemId !== presenting.itemId || move.to.slide !== presenting.slide);
   if (real.length === 0) return null;
   const move = real.reduce((first, one) => (one.at !== null && (first.at === null || one.at < first.at) ? one : first));
+  const pausedAt = settled ? now : (here?.pausedAt ?? now);
+  const waits = autoWaitsForTimer(item);
   return {
     itemId: presenting.itemId,
     slide: presenting.slide,
@@ -98,7 +100,7 @@ export function autoTiming({ presenting, item, next, endsAt, before, now }: { pr
     at: paused ? null : move.at,
     to: move.to,
     ...(move.item && { item: true as const }),
-    ...(paused && { pausedAt: settled ? now : (here?.pausedAt ?? now) }),
+    ...(paused && { pausedAt, ...(move.at !== null && !(move.item && waits) && { left: Math.max(0, move.at - pausedAt) }) }),
     ...(held && { held: true as const }),
   };
 }
@@ -106,4 +108,16 @@ export function autoTiming({ presenting, item, next, endsAt, before, now }: { pr
 /** Whether `auto` is still about what's presented, and its time has come. */
 export function autoDue(auto: SyncAuto | null | undefined, presenting: SyncPresenting | null | undefined, now: number): boolean {
   return !!auto && !!presenting && auto.at !== null && auto.at <= now && !auto.held && !presenting.black && auto.itemId === presenting.itemId && auto.slide === presenting.slide;
+}
+
+/**
+ * How much of the time to the next move has passed, 0 to 1, counted from
+ * `from`: the slide's own start (`slideSince`), or the item's (`since`).
+ * Standing still, it stays where it was; null when there's no time to count.
+ */
+export function autoProgress(auto: SyncAuto, from: number, now: number): number | null {
+  const at = auto.at ?? (auto.pausedAt !== undefined && auto.left !== undefined ? auto.pausedAt + auto.left : null);
+  if (at === null) return null;
+  if (at <= from) return 1;
+  return Math.min(1, Math.max(0, ((auto.pausedAt ?? now) - from) / (at - from)));
 }

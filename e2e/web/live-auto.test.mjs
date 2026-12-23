@@ -78,8 +78,14 @@ try {
     await page.getByTestId("moves-on-said").getByText(/Notices .* in 0:0/).waitFor();
     await page.getByTestId("moves-on-hold").click();
     await page.getByTestId("moves-on-said").getByText("Held").waitFor();
+    // The time goes round the slide's tile and the item it starts the next one from, and stands still.
+    const passed = () => page.getByTestId("operator-slide").first().locator("xpath=..").getByTestId("progress-outline").getAttribute("data-passed");
+    const before = await passed();
+    if (!(Number(before) > 0 && Number(before) < 1)) throw new Error(`the tile's outline is at ${before}`);
+    await page.getByTestId("operator-rundown-card").filter({ hasText: "Welcome" }).getByTestId("progress-outline").waitFor({ state: "attached" });
     screen.drain();
     if (await session((one) => one.presenting.itemId === notices.id, 5500)) throw new Error("it went on while held");
+    if ((await passed()) !== before) throw new Error("the outline went on while held");
     await page.getByTestId("moves-on-hold").click();
     if (!(await session((one) => one.presenting.itemId === notices.id))) throw new Error("it didn't go on");
     await page.getByTestId("moves-on-said").getByText(/Next slide in/).waitFor();

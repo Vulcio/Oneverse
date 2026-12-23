@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { autoDue, autoFollowing, autoTiming, countdownEndsAt, type AutoItem } from "../live/auto.js";
+import { autoDue, autoFollowing, autoProgress, autoTiming, countdownEndsAt, type AutoItem } from "../live/auto.js";
 import type { SyncPresenting } from "../sync/index.js";
 
 const slide = (advance?: number) => ({ lines: ["x"], deck: { slideId: "s", step: 0, steps: 1, ...(advance !== undefined && { advance }) } }) as unknown as NonNullable<AutoItem["slides"]>[number];
@@ -76,6 +76,28 @@ describe("autoTiming (issue #895)", () => {
     expect(autoDue(up, on("deck"), T + 5000)).toBe(true);
     expect(autoDue(up, on("deck", 1), T + 5000)).toBe(false);
     expect(autoDue(up, on("song"), T + 5000)).toBe(false);
+  });
+});
+
+describe("autoProgress", () => {
+  const deck = item("deck", { slides: [slide(10), slide()] });
+  const base = { item: deck, next: null, endsAt: null };
+
+  it("goes from the slide's start to its move, and stays put while held or black", () => {
+    const up = autoTiming({ ...base, presenting: on("deck"), before: null, now: T })!;
+    expect([T, T + 2500, T + 10_000, T + 20_000].map((now) => autoProgress(up, up.slideSince, now))).toEqual([0, 0.25, 1, 1]);
+    const black = autoTiming({ ...base, presenting: on("deck", 0, true), before: up, now: T + 2500 })!;
+    expect(black.left).toBe(7500);
+    expect(autoProgress(black, black.slideSince, T + 60_000)).toBe(0.25);
+    const back = autoTiming({ ...base, presenting: on("deck"), before: black, now: T + 60_000 })!;
+    expect(back.left).toBeUndefined();
+    expect(autoProgress(back, back.slideSince, T + 60_000)).toBe(0.25);
+  });
+
+  it("has nothing to count while a countdown is paused", () => {
+    const talk = item("talk", { autoNext: { when: "finished" }, timer: { kind: "countdown", duration: 60 } });
+    const waiting = autoTiming({ presenting: on("talk"), item: talk, next: item("song"), endsAt: null, before: null, now: T })!;
+    expect(autoProgress(waiting, waiting.since, T + 5000)).toBeNull();
   });
 });
 

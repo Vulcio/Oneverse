@@ -127,7 +127,7 @@ Qui a un rôle qui permet d'**Avancer les écrans** (voir [Rôles](/fr/admin/#r�
 
 ### Quand le déroulé avance tout seul
 
-Un élément peut lancer le suivant, une présentation peut défiler selon les durées de ses diapositives et un segment peut se répéter (voir [Avancer tout seul](/fr/sets/#avancer-tout-seul)). Tant qu'une suite est en route, le panneau de Live et la vue de l'opérateur disent ce qui vient et quand : **Diapositive suivante dans 0:12**, **Annonces dans 0:45**.
+Un élément peut lancer le suivant, une présentation peut défiler selon les durées de ses diapositives et un segment peut se répéter (voir [Avancer tout seul](/fr/sets/#avancer-tout-seul)). Tant qu'une suite est en route, le panneau de Live et la vue de l'opérateur disent ce qui vient et quand : **Diapositive suivante dans 0:12**, **Annonces dans 0:45**. Dans la vue de l'opérateur, un trait fait aussi le tour de la diapositive à l'écran au fil de son temps, complet quand le déroulé avance ; l'élément qui lance le suivant a le même trait dans **Déroulé**.
 
 - **Pause** arrête le temps où il en est, sur tous les appareils ; **Reprendre** le laisse repartir de là.
 - **Maintenant** n'attend pas.

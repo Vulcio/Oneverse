@@ -1,4 +1,4 @@
-import { newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { autoProgress, newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,9 @@ import {
   type OperatorDisplay,
 } from "../lib/display-options";
 import type { OperatorItem } from "./operator-rundown";
+import { useAutoHere } from "../lib/auto-here";
 import { HtmlPanel, LinksPanel } from "./operator-html";
+import { ProgressOutline } from "./progress-outline";
 
 /** The slides' lettering (issue #358): the app's, a serif, a monospace, or a narrow one that fits more words to a tile. */
 const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
@@ -55,6 +57,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   // The set's quizzes played from Live (issue #709): their codes and answers on the Quiz slides' tiles.
   const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
   const display = useOperatorDisplay();
+  const auto = useAutoHere();
   const presenting = session?.presenting ?? null;
   const [notesShown, setNotesShown] = useState(false);
   const [position, setPosition] = useState("");
@@ -235,7 +238,11 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
                   </li>
                 ) : null}
                 <li className="flex flex-col gap-1">
-                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={viewDeck} quizRuns={quizRuns} tag={first && !display.grouped} on={here === index} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
+                  <div className="relative">
+                  <SlideTile slide={slide} index={index} pass={tilePass ?? null} deck={viewDeck} quizRuns={quizRuns} tag={first && !display.grouped} on={here === index} timed={here === index && !!auto && autoProgress(auto, auto.slideSince, 0) !== null} black={here === index && !!presenting?.black} disabled={!canPresent} onSend={() => send(index)} />
+                  {/* Its time goes round it (issue #895), until the set moves on. */}
+                  {auto && here === index ? <ProgressOutline key={`${index}-${auto.slideSince}`} auto={auto} from={auto.slideSince} radius={10} /> : null}
+                  </div>
                   {passNotes.length > 0 ? <NotesList notes={passNotes} /> : null}
                   {/* A deck's slide's own notes (issue #646), for whoever presents it. */}
                   {notesShown && slide.deck && !slide.deck.step ? <DeckNotes deck={viewDeck} slideId={slide.deck.slideId} /> : null}
@@ -261,7 +268,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
 }
 
 /** A slide as a tile, drawn as the Display options say; pressed, it goes on the screens. */
-function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; quizRuns: Record<string, QuizRunView>; tag: boolean; on: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
+function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, timed, black, disabled, onSend }: { slide: ScreenSlide; index: number; pass: RenderedChart["passes"][number] | null; deck: SetItemDeck | null; quizRuns: Record<string, QuizRunView>; tag: boolean; on: boolean; timed: boolean; black: boolean; disabled: boolean; onSend: () => void }) {
   const { t } = useTranslation();
   const display = useOperatorDisplay();
   const dark = display.tiles === "dark";
@@ -283,8 +290,9 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
         "flex w-full flex-col overflow-hidden rounded-lg border-2 text-left disabled:cursor-not-allowed",
         TILE_HEIGHT[display.size],
         dark ? "bg-neutral-950 text-neutral-100" : color === "tile" ? "bg-[var(--section-tint)]" : "bg-card",
-        on ? "border-primary ring-2 ring-primary/30" : color === "none" ? "border-border enabled:hover:border-foreground/30" : "border-[var(--section-line)]/40 enabled:hover:border-[var(--section-line)]",
-        dark && color === "tile" && !on && "border-[var(--section-line)]",
+        // Timed, its border is what the time going round it still has to cover.
+        on ? cn("ring-2 ring-primary/30", timed ? "border-primary/25" : "border-primary") : color === "none" || !pass ? "border-border enabled:hover:border-foreground/30" : "border-[var(--section-line)]/40 enabled:hover:border-[var(--section-line)]",
+        dark && color === "tile" && pass && !on && "border-[var(--section-line)]",
         black && "opacity-60",
       )}
       aria-current={on ? "true" : undefined}
