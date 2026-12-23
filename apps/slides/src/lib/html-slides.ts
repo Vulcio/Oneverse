@@ -1,4 +1,4 @@
-import { HTML_DECK_FRAME_PATH, HTML_DECK_LIMITS, HTML_DECK_READER, HtmlPageLinkSchema, HtmlPageReadSchema, htmlDeckSource, type HtmlDeckCommand, type HtmlDeckMessage, type HtmlPageLink, type HtmlPageRead } from "@oneverse/core";
+import { HTML_DECK_FRAME_PATH, HTML_DECK_LIMITS, HTML_DECK_READER, HtmlPageLinkSchema, HtmlPageMotionSchema, HtmlPageReadSchema, htmlDeckSource, type HtmlDeckCommand, type HtmlDeckMessage, type HtmlPageLink, type HtmlPageMotion, type HtmlPageRead } from "@oneverse/core";
 
 /** With no word from it for this long, it's given up on. */
 const SILENCE_MS = 20_000;
@@ -8,6 +8,8 @@ const DRAWN_MAX = 2400;
 export interface HtmlDeckRead {
   pages: HtmlPageRead[];
   links: HtmlPageLink[];
+  /** How its pages move, when that's asked for. */
+  motion: HtmlPageMotion[];
   /** Pages that couldn't be read. */
   unread: number;
 }
@@ -17,7 +19,7 @@ export interface HtmlDeckRead {
  * of sight in its walled-off page, as big as the deck, which measures each of
  * its pages there and says what's drawn on them.
  */
-export async function readHtmlPresentation(url: string, size: { width: number; height: number }, onPage: (page: number) => void): Promise<HtmlDeckRead> {
+export async function readHtmlPresentation(url: string, size: { width: number; height: number }, still: boolean, onPage: (page: number) => void): Promise<HtmlDeckRead> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status}`);
   const html = htmlDeckSource(await response.text(), HTML_DECK_READER);
@@ -27,7 +29,7 @@ export async function readHtmlPresentation(url: string, size: { width: number; h
   frame.tabIndex = -1;
   // On the page but under everything: a frame outside the window has its timers and layout put off.
   Object.assign(frame.style, { position: "fixed", left: "0", top: "0", width: `${size.width}px`, height: `${size.height}px`, border: "0", opacity: "0", pointerEvents: "none", zIndex: "-1" });
-  const read: HtmlDeckRead = { pages: [], links: [], unread: 0 };
+  const read: HtmlDeckRead = { pages: [], links: [], motion: [], unread: 0 };
   let silence: ReturnType<typeof setTimeout> | undefined;
   let heard: ((event: MessageEvent) => void) | undefined;
   try {
@@ -42,13 +44,16 @@ export async function readHtmlPresentation(url: string, size: { width: number; h
         const message = event.data as (HtmlDeckMessage & { oneverse?: number }) | null;
         if (!message || message.oneverse !== 1) return;
         if (message.type === "frame") send({ type: "load", html });
-        else if (message.type === "ready") send({ type: "read" });
+        else if (message.type === "ready") send({ type: "read", still });
         else if (message.type === "unread") read.unread += 1;
         else if (message.type === "read") {
           const page = HtmlPageReadSchema.safeParse(message.read);
           if (page.success && read.pages.length < HTML_DECK_LIMITS.pages && !read.pages.some((one) => one.page === page.data.page)) read.pages.push(page.data);
           else read.unread += 1;
           onPage(read.pages.length);
+        } else if (message.type === "motion") {
+          const motion = HtmlPageMotionSchema.safeParse(message.motion);
+          if (motion.success && read.motion.length < HTML_DECK_LIMITS.pages) read.motion.push(motion.data);
         } else if (message.type === "read-done") {
           const links = Array.isArray(message.links) ? message.links : [];
           read.links = links.flatMap((link) => {

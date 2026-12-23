@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, htmlPagePictures, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
+import { deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
 const html = (pages: number, titles: string[]): DeckElement => ({ id: generateId(ID_PREFIXES.slideElement), kind: "html", file: "file_1", x: 0, y: 0, w: 1920, h: 1080, pages, titles });
 
@@ -106,6 +106,44 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     // One that couldn't be kept leaves its colour.
     expect(make(null).background.file).toBeUndefined();
     expect(HtmlPageReadSchema.safeParse({ ...lit, background: { ...lit.background, src: "https://x.test/a.png" } }).success).toBe(false);
+  });
+
+  const lying = (n: number, before: object | null, after: object | null, items: unknown[] = []) => HtmlPageReadSchema.parse({ ...page(n, []), items, before, after });
+  const at = (x: number, y: number, more = {}) => ({ x, y, scale: 1, turn: 0, ...more });
+  const moving = (read: ReturnType<typeof lying>[], motion: unknown[] = []) => deckSlidesFromHtml(read, [], { name: "Guide.html", titles: [], file: () => null, motion: motion.map((one) => HtmlPageMotionSchema.parse(one)) });
+
+  it("flies between pages that each have a place, pushes ones side by side, fades the others (issue #884)", () => {
+    const map = moving([lying(0, null, at(1.5, 0.2)), lying(1, at(-1.5, -0.2), at(0, 1.5, { scale: 0.5 })), lying(2, at(0, -3, { scale: 2 }), null)]);
+    expect(map.map((slide) => slide.place)).toEqual([at(0, 0), at(1.5, 0.2), at(1.5, 1.7, { scale: 0.5 })]);
+    expect(map.map((slide) => slide.transition?.effect)).toEqual(["fade", "canvas", "canvas"]);
+    const strip = moving([lying(0, null, at(1, 0)), lying(1, at(-1, 0), at(0, 1)), lying(2, at(0, -1), null)]);
+    expect(strip.map((slide) => [slide.transition?.effect, slide.transition?.direction, slide.place])).toEqual([["fade", undefined, undefined], ["push", "right", undefined], ["push", "down", undefined]]);
+    expect(moving([lying(0, null, null), lying(1, null, null)]).map((slide) => slide.transition?.effect)).toEqual(["fade", "fade"]);
+    // Not asked for: still.
+    expect(deckSlidesFromHtml([lying(0, null, at(1, 0)), lying(1, at(-1, 0), null)], [], { name: "Guide.html", titles: [], file: () => null }).some((slide) => slide.transition || slide.place || slide.animations)).toBe(false);
+  });
+
+  it("brings in what arrives, never stops, and comes and goes click by click (issue #884)", () => {
+    const move = { kind: "entrance", effect: "fly", direction: "right", delay: 0, duration: 1, amount: null };
+    const items = [shape(), shape(), shape({ off: 2 }), shape({ on: 1 }), shape({ to: [{ on: 2, x: 30, y: -10 }] })];
+    const motion = { page: 0, moves: [{ ...move, items: [1], delay: 0.7 }, { ...move, items: [0], delay: 0.4 }, { ...move, items: [0, 1], kind: "loop", effect: "pulse", direction: null, duration: 4, amount: 2 }], other: 1 };
+    const [slide] = moving([lying(0, null, null, items)], [motion]);
+    const [first, second, going, coming, sliding] = slide!.elements;
+    expect(first!.group).toBeTruthy();
+    expect(second!.group).toBe(first!.group);
+    expect(slide!.animations!.map(({ target, kind, effect, start, delay }) => [target, kind, effect, start, delay])).toEqual([
+      [first!.id, "entrance", "fly", "with", 0.4],
+      [second!.id, "entrance", "fly", "with", 0.3],
+      [first!.group, "loop", "pulse", "with", 0],
+      [coming!.id, "entrance", "fade", "click", 0],
+      [going!.id, "exit", "fade", "click", 0],
+      [sliding!.id, "path", "line", "with", 0],
+    ]);
+    // They arrive while it does.
+    expect(slide!.transition).toEqual({ effect: "fade", duration: 0.5, overlap: true });
+    expect(slide!.animations!.at(-1)!.to).toEqual([30, -10]);
+    expect(deckSlideSteps(slide!)).toBe(3);
+    expect(readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides: [slide] }))).slides).toEqual([slide]);
   });
 
   it("refuses what the page's own scripts could make up", () => {

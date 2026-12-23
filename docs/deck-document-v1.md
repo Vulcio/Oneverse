@@ -54,7 +54,7 @@ is dropped (`deckTidySections()`). They're only for the people making and presen
 
 A slide's `transition` (issue #652) is how it comes in over the one before: `fade`, `push`, `wipe`, `cover`,
 `uncover`, `zoom`, `dissolve` (small squares at random) or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
-`duration` seconds. Left out, the screen's template decides, as for a song.
+`duration` seconds. The slide's animations start once it's over, or with it when `overlap` is `true` (issue #884). Left out, the screen's template decides, as for a song.
 
 `morph` (PowerPoint's Morph) moves each element the slide shares with the one before from its old box to its new one
 (moved, turned, resized, the two looks cross-fading) while the rest fades. `deckMorphPairs()` in core pairs them, in

@@ -8,7 +8,7 @@
 // it, its tilt, shadow, outline and wash of colour, the one with nothing seen counted; no page errors.
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
-import { flyingHtmlDeck, htmlDeck } from "../lib/html-deck.mjs";
+import { flyingHtmlDeck, htmlDeck, movingHtmlDeck } from "../lib/html-deck.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -33,9 +33,19 @@ const flown = await api(maker, "POST", "/decks", { name: `Flying guide ${stamp}`
 const flying = new FormData();
 flying.append("file", new Blob([flyingHtmlDeck()], { type: "text/html" }), "Flying.html");
 await fetch(`${API}/decks/${flown.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: flying });
-/** What `read` gives once it gives something, within ten seconds. */
-async function until(read) {
-  for (let i = 0; i < 40; i++) {
+// And one that moves, turned into slides with its movement and without.
+const [moved, calm] = await Promise.all(
+  ["Moving", "Calm"].map(async (name) => {
+    const deck = await api(maker, "POST", "/decks", { name: `${name} guide ${stamp}` });
+    const file = new FormData();
+    file.append("file", new Blob([movingHtmlDeck()], { type: "text/html" }), "Moving.html");
+    await fetch(`${API}/decks/${deck.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: file });
+    return deck;
+  }),
+);
+/** What `read` gives once it gives something, within ten seconds (or `ms`). */
+async function until(read, ms = 10000) {
+  for (let i = 0; i < ms / 250; i++) {
     const found = await read();
     if (found) return found;
     await new Promise((done) => setTimeout(done, 250));
@@ -213,13 +223,50 @@ try {
     if (!bright.elements.some((element) => element.kind === "picture" && Math.abs(element.x - 900) < 2 && Math.abs(element.y - 640) < 2)) throw new Error("no wash of colour");
   });
 
+  await step("one that moves: its flight, its arrivals, what never stops and what Next shows come in, and play", async () => {
+    await desk.goto(`${SLIDES}/decks/${moved.id}`);
+    await desk.getByTestId("html-to-slides-start").click();
+    const slides = await until(async () => {
+      const { document } = await api(maker, "GET", `/decks/${moved.id}`);
+      return document.slides.length === 3 ? document.slides : null;
+    }, 40000);
+    if (!slides) throw new Error("its slides weren't saved");
+    const [quiz, thanks] = slides.slice(1);
+    if (thanks.transition?.effect !== "canvas" || Math.abs(thanks.place.x - quiz.place.x - 0.95) > 0.01 || Math.abs(thanks.place.y - quiz.place.y - 1.05) > 0.01 || thanks.place.scale !== 0.5) throw new Error(`the flight: ${JSON.stringify([quiz.place, thanks.place, thanks.transition])}`);
+    if (!quiz.transition?.overlap) throw new Error("its things wait for the slide to be in");
+    const said = quiz.animations.map(({ target, kind, effect, direction, start }) => {
+      const on = quiz.elements.find((element) => element.id === target);
+      return [on.kind === "text" ? on.paragraphs[0].runs[0].text : on.fill, kind, effect, direction, start].filter(Boolean).join(" ");
+    });
+    const wanted = ["#c03030 entrance fly right with", "#306090 loop float with", "Noah entrance fade click", "And his sons entrance fade with", "Who built the ark? exit fade click"];
+    if (JSON.stringify(said) !== JSON.stringify(wanted)) throw new Error(`its movements: ${JSON.stringify(said)}`);
+    await desk.getByTestId("deck-play").click();
+    const stage = desk.getByTestId("deck-player-stage");
+    await stage.and(desk.locator('[data-step="0"]')).waitFor();
+    await desk.keyboard.press("PageDown");
+    await stage.and(desk.locator('[data-step="1"]')).waitFor();
+    await desk.keyboard.press("Escape");
+  });
+
+  await step("the same one without its movement: still slides", async () => {
+    await desk.goto(`${SLIDES}/decks/${calm.id}`);
+    await desk.getByRole("checkbox", { name: "Keep its movement" }).uncheck();
+    await desk.getByTestId("html-to-slides-start").click();
+    const slides = await until(async () => {
+      const { document } = await api(maker, "GET", `/decks/${calm.id}`);
+      return document.slides.length === 3 ? document.slides : null;
+    }, 40000);
+    if (!slides) throw new Error("its slides weren't saved");
+    if (slides.slice(1).some((slide) => slide.transition || slide.place || slide.animations?.length)) throw new Error("they move");
+  });
+
   await step("Play: its button still jumps to its last page, on the new slides", async () => {
     await desk.goto(`${SLIDES}/decks/${editable.id}`);
     await desk.getByTestId("slide-list-item").nth(1).click();
     await desk.getByTestId("deck-play").click();
     const stage = desk.getByTestId("deck-player-stage");
     await stage.getByTestId("deck-go-to").last().click();
-    await stage.getByText("The end").waitFor({ timeout: 5000 });
+    await stage.getByText("The end", { exact: true }).waitFor({ timeout: 5000 });
     await stage.getByTestId("deck-go-to").first().waitFor({ state: "detached" });
     await desk.keyboard.press("Escape");
   });

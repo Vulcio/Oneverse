@@ -76,11 +76,12 @@ async function placeWords(slides: DeckSlide[]) {
 export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onChange, onDone }: { deckId: string; size: DeckDocument["size"]; slide: DeckSlide; element: Extract<DeckElement, { kind: "html" }>; file: DeckFileView | undefined; onFiles: (files: DeckFileView[]) => void; onChange: (edit: (document: DeckDocument) => DeckDocument) => void; onDone: (first: string) => void }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState<string | null>(null);
+  const [moving, setMoving] = useState(true);
   const convert = async () => {
     if (!file || busy) return;
     setBusy(t("slidesApp.htmlSlides.reading", { n: 0, count: element.pages }));
     try {
-      const read = await readHtmlPresentation(file.url, size, (n) => setBusy(t("slidesApp.htmlSlides.reading", { n, count: element.pages })));
+      const read = await readHtmlPresentation(file.url, size, !moving, (n) => setBusy(t("slidesApp.htmlSlides.reading", { n, count: element.pages })));
       if (!read.pages.length) throw new Error("nothing read");
       const pictures = htmlPagePictures(read.pages);
       const kept = new Map<string, string>();
@@ -101,13 +102,14 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
           }
         }),
       );
-      const slides = deckSlidesFromHtml(read.pages, read.links, { name: file.filename, titles: element.titles, file: (src) => kept.get(src) });
+      const slides = deckSlidesFromHtml(read.pages, read.links, { name: file.filename, titles: element.titles, file: (src) => kept.get(src), ...(moving ? { motion: read.motion } : {}) });
       await placeWords(slides);
       onFiles(uploaded);
       onChange((document) => deckInsertSlides({ ...document, slides: document.slides.map((one) => (one.id === slide.id ? { ...one, hidden: true } : one)) }, slide.id, slides));
       onDone(slides[0]!.id);
       const working = read.pages.reduce((count, page) => count + page.working, 0);
-      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", working ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
+      const lost = read.motion.reduce((count, page) => count + page.other, 0);
+      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", lost ? t("slidesApp.htmlSlides.lostMotion", { count: lost }) : "", working ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
       toast.success(t("slidesApp.htmlSlides.done", { count: slides.length }), { description: [...notes, t("slidesApp.htmlSlides.kept")].join(" ") });
     } catch {
       toast.error(t("slidesApp.htmlSlides.failed"));
@@ -118,6 +120,10 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
   return (
     <div className="flex flex-col gap-2" data-testid="html-to-slides">
       <p className="text-xs text-muted-foreground">{t("slidesApp.htmlSlides.hint")}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-primary" checked={moving} disabled={!!busy} onChange={(event) => setMoving(event.target.checked)} data-testid="html-to-slides-movement" />
+        {t("slidesApp.htmlSlides.movement")}
+      </label>
       <Button size="sm" variant="outline" disabled={!!busy || !file} onClick={() => void convert()} data-testid="html-to-slides-start">
         {busy ? <Spinner /> : <SquarePen />}
         {busy ?? t("slidesApp.htmlSlides.start")}

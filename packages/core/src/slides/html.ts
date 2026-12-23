@@ -47,8 +47,10 @@ export type HtmlDeckMessage =
   /** While it's read to be made into slides (`htmlDeckSource` with a reader): what's on a page, or that it couldn't be read, then where its buttons go. */
   | { type: "read"; read: unknown }
   | { type: "unread"; page: number }
+  /** How what's on a page moves (`HtmlPageMotionSchema`), after its `read`. */
+  | { type: "motion"; motion: unknown }
   | { type: "read-done"; pages: number; links: unknown };
-export type HtmlDeckCommand = { type: "read" } | { type: "load"; html: string } | { type: "go"; page: number } | { type: "acts"; acts: HtmlAct[] } | { type: "listen"; on: boolean };
+export type HtmlDeckCommand = { type: "read"; /** Its pages as they look, without how they move. */ still?: boolean } | { type: "load"; html: string } | { type: "go"; page: number } | { type: "acts"; acts: HtmlAct[] } | { type: "listen"; on: boolean };
 
 /** The policy the page runs under: its own scripts and styles, pictures and fonts written into it, nothing fetched, sent or framed. */
 export const HTML_DECK_POLICY =

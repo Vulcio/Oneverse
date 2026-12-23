@@ -1,6 +1,6 @@
 import "@fontsource-variable/inter";
 import "../screen-stage.css";
-import { SCREEN_PACE_EASING, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, slidesInOrder, type ScreenSectionKind, type ScreenTransition, type DeckTransition, type DeckSlide, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
+import { SCREEN_PACE_EASING, deckArrivalWait, evenScreenLine, screenSectionKind, screenShowsChart, screenSectionText, slidesInOrder, type ScreenSectionKind, type ScreenTransition, type DeckTransition, type DeckSlide, type ScreenSlide, SCREEN_FONT_FAMILIES, SCREEN_SHADERS, SCREEN_TEXT_BACKGROUNDS, screenShader, screenBaseColor, screenLayers, screenWidgetLayer, sectionEnergy, type ScreenMask, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
 import { Video } from "lucide-react";
 import { Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -151,7 +151,7 @@ export function ScreenStage({
       <>
         {outgoing?.song?.deck && outgoing.song.slides[outgoing.index]?.deck ? <DeckSlides key={`${outgoing.key}-out`} song={outgoing.song} index={outgoing.index} phase="out" transition={outgoing.deck} wait={0} morphWith={deckSlideOf(song, index)} /> : null}
         {/* Keyed by the deck's slide, not its step: its build plays on it (issue #652). */}
-        <DeckSlides key={`${song.key}:${current.deck.slideId}`} song={song} index={index} phase={outgoing ? "in" : "still"} transition={outgoing?.deck} wait={outgoing ? (outgoing.deck ? outgoing.deck.duration * 1000 : duration) : 0} morphWith={outgoing?.song ? deckSlideOf(outgoing.song, outgoing.index) : null} />
+        <DeckSlides key={`${song.key}:${current.deck.slideId}`} song={song} index={index} phase={outgoing ? "in" : "still"} transition={outgoing?.deck} wait={outgoing ? (outgoing.deck ? deckArrivalWait(outgoing.deck) * 1000 : duration) : 0} morphWith={outgoing?.song ? deckSlideOf(outgoing.song, outgoing.index) : null} />
       </>
     ) : mode === "CHART" && song.chart ? (
       // Charts (issue #398): a section at a time; a new one comes in as the template's slides do.

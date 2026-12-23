@@ -31,8 +31,14 @@ export const DeckTransitionSchema = z.strictObject({
   /** Canvas: how the view flies there; left out, `glide`. */
   flight: z.enum(DECK_FLIGHTS).optional(),
   duration: z.number().min(0).max(10).default(0.7),
+  /** The slide's animations start with it rather than once it's over (issue #884). */
+  overlap: z.literal(true).optional(),
 });
 export type DeckTransition = z.infer<typeof DeckTransitionSchema>;
+/** How long a slide's first animations wait as it comes in, in seconds. */
+export function deckArrivalWait(transition: DeckTransition | null | undefined): number {
+  return !transition || transition.overlap || transition.effect === "none" ? 0 : transition.duration;
+}
 
 /** The effects of each kind of animation. */
 export const DECK_EFFECTS = {

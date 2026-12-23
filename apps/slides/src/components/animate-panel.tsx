@@ -1,4 +1,5 @@
 import {
+  deckArrivalWait,
   DECK_EFFECTS,
   DECK_FLIGHTS,
   deckAddAnimation,
@@ -248,6 +249,7 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
       else copy.transition = { effect: "fade", duration: 0.7, ...current.transition, ...next };
       // How it flies is the canvas's only; Glide is what's left out.
       if (copy.transition && (copy.transition.effect !== "canvas" || copy.transition.flight === "glide")) delete copy.transition.flight;
+      if (copy.transition && !copy.transition.overlap) delete copy.transition.overlap;
       return copy;
     }, gesture);
   return (
@@ -290,6 +292,12 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
         ) : (
           <Segments options={(["slow", "medium", "fast"] as const).map((id) => ({ id, label: t(`slidesApp.animate.speeds.${id}`) }))} value={nearest(transition.duration, speeds)} label={t("slidesApp.animate.speed")} disabled={!editable} onChange={(speed) => set({ duration: speeds[speed] })} testId="transition-speed" />
         )
+      ) : null}
+      {transition && transition.effect !== "none" && slide.animations?.length ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-primary" checked={!!transition.overlap} disabled={!editable} onChange={(event) => set({ overlap: event.target.checked || undefined })} data-testid="transition-overlap" />
+          {t("slidesApp.animate.transition.overlap")}
+        </label>
       ) : null}
       {/* Moving on by itself (PowerPoint's "After"), counted from the slide's last click. */}
       <Segments
@@ -611,7 +619,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
   useEffect(() => setStep(0), [preview]);
   useEffect(() => {
     const ends = Math.max(0, ...build.scheduled.filter((one) => one.step === step).map((one) => (one.animation.kind !== "loop" ? one.end : preview.only ? Math.min(one.end, 6) : one.at)));
-    const coming = step === 0 && preview.slide.transition ? preview.slide.transition.duration : 0;
+    const coming = step === 0 ? deckArrivalWait(preview.slide.transition) : 0;
     // The next click once this one's played, a beat after; the last one stays a moment longer.
     const timer = setTimeout(() => (step + 1 < build.steps ? setStep(step + 1) : onDone()), (coming + ends) * 1000 + (step + 1 < build.steps ? 500 : 1200));
     return () => clearTimeout(timer);
@@ -630,7 +638,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
   return (
     <button type="button" className="absolute inset-0 z-10 cursor-pointer overflow-hidden rounded-md bg-black" onClick={onDone} aria-label={t("slidesApp.animate.stop")} data-testid="animate-preview-stage" data-step={step}>
       {morph && leaving ? <DeckSlideView key={`${key}-out`} deck={deck} slide={morph} look={look} phase="out" transition={preview.slide.transition} morphWith={preview.slide} /> : null}
-      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} morphWith={morph} step={step} animate wait={preview.slide.transition ? preview.slide.transition.duration * 1000 : 0} />
+      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} morphWith={morph} step={step} animate wait={deckArrivalWait(preview.slide.transition) * 1000} />
       <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
         <Square className="size-3" />
         {t("slidesApp.animate.stop")}
