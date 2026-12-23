@@ -23,7 +23,7 @@ Quand une application s'est nommée elle-même en se connectant, sans preuve de 
 - Lister vos recueils et lire les chants de l'un d'eux.
 - Lister vos déroulés, à venir ou tous, et en lire un : ses chants dans l'ordre, avec leurs tonalités, et ses autres éléments.
 - Lire votre calendrier : les dates où vous êtes prévu, vos réponses et vos postes, l'équipe d'une date, et les places libres que vous pourriez prendre. Si vous gérez une équipe, la réponse de chaque membre pour une date.
-- Lister vos présentations et lire les diapositives et notes de l'une d'elles, et les mises en page dont une diapositive peut être faite.
+- Lister vos présentations et lire les diapositives, les notes et les mouvements de l'une d'elles, et les mises en page dont une diapositive peut être faite. Vérifier une présentation : mots trop longs pour leur place, éléments l'un sur l'autre, couleurs trop proches pour être lues, diapositives qui se chevauchent sur le canevas.
 - Lire des passages des Bibles que votre serveur a importées.
 
 Si vous la laissez modifier, elle peut aussi :
@@ -34,7 +34,9 @@ Si vous la laissez modifier, elle peut aussi :
 - Ajouter à un déroulé des chants dans la tonalité voulue, des diapositives de texte, une présentation ou un passage biblique ; changer la tonalité, le tempo ou les notes d'un chant dans le déroulé ; changer l'ordre des éléments ; en retirer un (le chant reste dans la bibliothèque).
 - Répondre pour une date à votre place (**Inscrit**, **Si besoin** ou **Pas disponible**, avec une note), accepter ou refuser une place qu'on vous a donnée, prendre une place libre, ou ajouter des jours d'absence.
 - Pour une équipe que vous gérez : créer un événement (une fois, ou toutes les quelques semaines, avec les postes qu'il demande), le modifier, annuler une date ou changer son heure, et mettre des membres dans l'équipe d'une date ou les en retirer. Ils sont sollicités et prévenus comme quand vous le faites. Un événement d'une organisation se modifie toujours dans l'organisation.
-- Créer une présentation dans Oneverse Slides à partir d'un plan : chaque diapositive d'une des mises en page, avec ses mots, aux couleurs de votre équipe. Ajouter des diapositives à une présentation que vous pouvez modifier, ou changer les mots d'une diapositive, ses notes, ou si elle est sautée. Vous ajoutez ensuite les images et la finissez dans Oneverse Slides.
+- Créer une présentation dans Oneverse Slides, aux couleurs de votre équipe : des diapositives tirées des mises en page, ou de sa propre conception, avec du texte, des formes et des boutons qui ouvrent une autre diapositive ; des sujets disposés sur un même [canevas](/fr/slides/#le-canevas) que la vue survole ; des [animations et transitions](/fr/slides/#animations-et-transitions). Elle vérifie son travail au fur et à mesure.
+- Modifier une présentation que vous pouvez modifier : ajouter des diapositives, en changer ou en copier une, les mettre dans un autre ordre, en retirer, et changer ce qui s'y trouve, leurs fonds et leurs mouvements. Tout reste modifiable dans Oneverse Slides.
+- Trouver des [images libres](/fr/slides/#images-libres) et les mettre sur les diapositives, toujours avec le nom de leur auteur. Vos propres images, vous les ajoutez dans Oneverse Slides ; elle peut ensuite s'en servir sur les diapositives.
 
 Chaque modification d'un chant faite par une application d'IA figure dans l'**Historique** du chant, marquée du nom de l'application (« Brice via Claude »), et s'y annule comme les autres. Les enregistrements d'une présentation gardent de même le nom de l'application.
 

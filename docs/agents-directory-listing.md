@@ -42,7 +42,7 @@ Oneverse is where churches, worship teams and bands keep their songs and chord c
 plan their services and who plays (Oneverse Plan) and make their slides (Oneverse Slides).
 Connect it to find a song and read its chart in any key, see what you're playing this Sunday,
 plan a set from your library, answer your dates, fill a line-up, or turn announcements into a
-slide deck in your church's brand. It acts as you, with your rights, and asks what to allow:
+presentation in your church's brand, laid out, illustrated and animated. It acts as you, with your rights, and asks what to allow:
 reading only, or reading and changing. It never deletes anything, and every change to a song or a
 deck is marked with the app's name in its history.
 
@@ -56,10 +56,11 @@ deck is marked with the app's name in its history.
 4. Which of my dates in January haven't I answered? I'm away from the 10th to the 14th.
 5. Who's free for next Sunday's service, and who should play drums and keys?
 6. Make slides for this week's announcements in our church's brand.
+7. Make a presentation of our summer camp that flies from topic to topic, with photos.
 
 **Tools:** read tools (`whoami`, `search_songs`, `get_song`, `list_songbooks`, `get_songbook`,
 `list_sets`, `get_set`, `get_calendar`, `get_event_date`, `list_open_places`, `get_date_answers`,
-`list_decks`, `get_deck`, `list_slide_layouts`, `list_bibles`, `get_passage`); with the person's
+`list_decks`, `get_deck`, `get_slides`, `check_deck`, `list_slide_layouts`, `list_bibles`, `get_passage`); with the person's
 permission, write tools for songs, sets, answers, line-ups, events and decks. No tool deletes
 anything. Each has a title and MCP annotations (`readOnlyHint`, `destructiveHint`).
 

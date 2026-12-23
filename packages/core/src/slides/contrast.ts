@@ -35,6 +35,24 @@ type Box = { x: number; y: number; w: number; h: number };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const covers = (outer: Box, inner: Box) => outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h;
 
+/** Whether a rounded box or an ellipse, turned or not, is under all of a box (turned its own way): its four corners in the outline. */
+function coversTurned(outer: Box & { rotate?: number }, round: "ellipse" | number, box: Box & { rotate?: number }): boolean {
+  const turned = (x: number, y: number, about: Box, degrees: number) => {
+    const [cx, cy, angle] = [about.x + about.w / 2, about.y + about.h / 2, (degrees * Math.PI) / 180];
+    return [cx + (x - cx) * Math.cos(angle) - (y - cy) * Math.sin(angle), cy + (x - cx) * Math.sin(angle) + (y - cy) * Math.cos(angle)] as const;
+  };
+  return [box.x, box.x + box.w].every((x) =>
+    [box.y, box.y + box.h].every((y) => {
+      const [px, py] = turned(...turned(x, y, box, box.rotate ?? 0), outer, -(outer.rotate ?? 0));
+      const [dx, dy] = [Math.abs(px - outer.x - outer.w / 2), Math.abs(py - outer.y - outer.h / 2)];
+      if (round === "ellipse") return (dx / (outer.w / 2)) ** 2 + (dy / (outer.h / 2)) ** 2 <= 1.001;
+      const radius = Math.min(round, outer.w / 2, outer.h / 2);
+      const [ex, ey] = [dx - (outer.w / 2 - radius), dy - (outer.h / 2 - radius)];
+      return dx <= outer.w / 2 + 0.5 && dy <= outer.h / 2 + 0.5 && (ex <= 0 || ey <= 0 || Math.hypot(ex, ey) <= radius + 0.5);
+    }),
+  );
+}
+
 function channels(hex: string): number[] {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
@@ -143,7 +161,7 @@ export function deckTextContrast(slide: Pick<DeckSlide, "elements" | "background
     if (below.kind === "shape" && below.shape !== "line") {
       const fill = resolve(below.fill);
       if (fill) mine = [fill];
-      whole = below.shape === "rect" && !below.radius && !below.rotate && covers(below, area);
+      whole = below.shape !== "path" && coversTurned(below, below.shape === "ellipse" ? "ellipse" : (below.radius ?? 0), { ...area, rotate: element.rotate });
     } else if (below.kind === "text" || below.kind === "passage") {
       const fill = resolve(below.fill);
       if (fill) mine = [fill];
