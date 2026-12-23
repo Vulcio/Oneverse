@@ -312,10 +312,10 @@ Elle tourne à l'écart sur chaque écran : rien d'internet, aucun accès au com
 
 ### La rendre modifiable
 
-Pour changer ce qu'elle dit ou son aspect, choisissez sa diapositive et appuyez sur **Transformer en diapositives modifiables** dans le panneau Apparence. Chacune de ses pages devient une diapositive de la présentation, avec l'aspect de la page : ses mots en textes, ses cadres en formes, ses images en images, que vous pouvez tous changer. Cela prend quelques secondes.
+Pour changer ce qu'elle dit ou son aspect, choisissez sa diapositive et appuyez sur **Transformer en diapositives modifiables** dans le panneau Apparence. Chacune de ses pages devient une diapositive de la présentation, avec l'aspect de la page : ses mots en textes, ses cadres en formes avec leurs ombres, ses images en images, et ce qui était dessiné derrière elle en fond, que vous pouvez tous changer. Quand sa vue se déplace d'une page à l'autre, chacune est lue une fois en place. Cela prend quelques secondes, et un message dit si une page n'a pas pu être lue.
 
 - Un bouton qui menait à une autre page y mène toujours : au clic dans **Lire** ou dans la console de l'opérateur, il affiche la diapositive de cette page.
-- Les formulaires, calculateurs et dessins s'affichent tels qu'ils étaient, mais ne fonctionnent plus, pas plus que les fenêtres que ses boutons ouvraient. Ses ombres et ses mouvements, et ce qu'elle montre autour de ses pages (un menu, un numéro de page), ne sont pas repris.
+- Les formulaires, calculateurs et dessins s'affichent tels qu'ils étaient, mais ne fonctionnent plus, pas plus que les fenêtres que ses boutons ouvraient. Ses mouvements, et ce qu'elle montre autour de ses pages (un menu, un numéro de page), ne sont pas repris. Les polices qu'elle embarque non plus : ses mots prennent la police la plus proche qu'a Oneverse, un peu plus petits quand il leur faudrait plus de place.
 - La présentation elle-même reste, masquée, avant les nouvelles diapositives : affichez-la de nouveau pour la présenter telle quelle, ou supprimez-la. **Annuler** retire les nouvelles diapositives.
 
 ## Aller à une autre diapositive

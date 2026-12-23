@@ -310,10 +310,10 @@ It runs walled off on every screen: nothing from the internet, no access to anyo
 
 ### Making it editable
 
-To change what it says or how it looks, choose its slide and press **Turn into editable slides** in the Design panel. Each of its pages becomes a slide of the presentation, looking as the page did: its words as text, its boxes as shapes, its pictures as pictures, all yours to change. This takes a few seconds.
+To change what it says or how it looks, choose its slide and press **Turn into editable slides** in the Design panel. Each of its pages becomes a slide of the presentation, looking as the page did: its words as text, its boxes as shapes with their shadows, its pictures as pictures, and what was drawn behind it as its background, all yours to change. When its view moves from page to page, each one is read once it's in place. This takes a few seconds, and a message says if a page couldn't be read.
 
 - A button that went to another page still does: pressed in **Play** or in the operator's console, it shows that page's slide.
-- Forms, calculators and drawings are shown as they were, but no longer work, and nor do windows its buttons opened. Its shadows and motion, and what it shows around its pages (a menu, a page count), aren't brought in.
+- Forms, calculators and drawings are shown as they were, but no longer work, and nor do windows its buttons opened. Its motion, and what it shows around its pages (a menu, a page count), aren't brought in. Nor are the fonts written into it: its words are drawn in the nearest font Oneverse has, a little smaller when they'd need more room.
 - The presentation itself stays, hidden, before the new slides: show it again to present it as it is, or delete it. **Undo** takes the new slides away.
 
 ## Going to another slide
