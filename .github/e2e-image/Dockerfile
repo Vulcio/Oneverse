@@ -7,7 +7,7 @@
 #
 # The Playwright version here must be e2e/package.json's: a new one there
 # changes the tag, and the image is built again with it.
-ARG PLAYWRIGHT=1.56.1
+ARG PLAYWRIGHT=1.66.1
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT}-noble
 
 # PostgreSQL's own client 19, CI's server (Ubuntu's is 16): the Worker's backups
