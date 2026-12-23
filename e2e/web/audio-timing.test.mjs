@@ -138,11 +138,15 @@ try {
     await page.getByTestId("stem-loop").click();
     await page.getByTestId("stem-click").click();
     await page.evaluate(() => (window.audioSources.length = 0));
+    // On a slow machine too: what the page does between two busy moments takes six times as long.
+    const slow = await page.context().newCDPSession(page);
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
     await page.getByTestId("stem-play").click();
     for (let i = 0; i < 11; i++) {
       await page.waitForTimeout(500);
       await page.evaluate(() => window.pageBusy(600));
     }
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const { parts, clicks } = await page.evaluate(() => ({ parts: window.audioHeard(true), clicks: window.audioHeard(false) }));
     const passes = parts.filter((one) => Math.abs(one.offset - loop.start) < 0.001).map((one) => one.when);
     const starts = [...new Set(passes.map((when) => when.toFixed(4)))].map(Number);
@@ -172,6 +176,24 @@ try {
     const gaps = beats.slice(1).map((when, i) => Math.round((when - beats[i]) * 1000));
     check("half a second apart", beats.length > 6 && gaps.every((gap) => gap === 500), gaps.join(" "));
     await page.getByTestId("metronome-play").first().click();
+  });
+
+  await step("clicks are placed well ahead, but a new tempo is heard from the next beat, and Stop silences the rest", async () => {
+    await page.locator('input[type="range"]').first().fill("60");
+    await page.evaluate(() => (window.audioSources.length = 0));
+    await page.getByTestId("metronome-play").first().click();
+    // Just after the second beat, the next ones already placed.
+    await page.waitForFunction(() => window.audioSources[1] && window.songverseMetronome.now() > window.audioSources[1].when + 0.1, null, { polling: 20 });
+    await page.locator('input[type="range"]').first().fill("120");
+    const changed = await page.evaluate(() => window.songverseMetronome.now());
+    await page.waitForTimeout(1500);
+    await page.getByTestId("metronome-play").first().click();
+    const stopped = await page.evaluate(() => window.songverseMetronome.now());
+    const { all, beats } = await page.evaluate(() => ({ all: window.audioSources.map((one) => one.when), beats: window.audioHeard(false).map((one) => one.when) }));
+    const gaps = beats.slice(1).map((when, i) => Math.round((when - beats[i]) * 1000));
+    const from = gaps.indexOf(500);
+    check("a second apart up to the next beat, then half a second", from >= 1 && gaps.every((gap, i) => gap === (i < from ? 1000 : 500)) && beats[from] < changed + 1, `${gaps.join(" ")}, from ${(beats[from] - changed).toFixed(2)} s after`);
+    check("nothing heard after Stop", beats.every((when) => when <= stopped) && all.some((when) => when > stopped + 0.5), `${all.filter((when) => when > stopped).length} silenced`);
   });
 
   await step("its tempo dragged from 50 to 170 within a beat: no beat twice, the accent on each bar's first", async () => {
