@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DeckFlightStyle } from "./animations.js";
 import type { DeckDocument, DeckSection, DeckSlide } from "./index.js";
 import { DECK_CANVAS_LAYOUTS, inRows, layOutLines, layOutSlides, layOutTopics } from "./canvas-layouts.js";
 import { deckSectionRuns } from "./sections.js";
@@ -187,7 +188,7 @@ export function deckPassed(deck: DeckOnCanvas, from: DeckSlide, to: DeckSlide, p
   if (!deck.canvas || !a || !b || from.overview || to.overview) return { beside: [], under: [] };
   const ratio = ratioOf(deck);
   const size = deck.size ?? { width: 16, height: 9 };
-  const views = Array.from({ length: 9 }, (_, step) => boundsOf(deckFlight(a, b, size, step / 8), size));
+  const views = Array.from({ length: 9 }, (_, step) => boundsOf(deckFlight(a, b, size, step / 8, to.transition?.flight), size));
   const [endA, endB] = [boundsOf(a, size), boundsOf(b, size)];
   const beside: { slide: DeckSlide; away: number }[] = [];
   const under: DeckSlide[] = [];
@@ -252,14 +253,21 @@ export function deckOverview(places: Iterable<DeckPlace>, size: { width: number;
 }
 
 /** How much the view backs off on a long way, and how far it leans into the turn (degrees). */
-const FLIGHT = { curve: 1.45, lean: 2.5 } as const;
+const FLIGHT: Record<DeckFlightStyle, { curve: number; lean: number }> = {
+  direct: { curve: 0.9, lean: 0 },
+  glide: { curve: 1.45, lean: 2.5 },
+  high: { curve: 2.1, lean: 4 },
+  swoop: { curve: 1.7, lean: 14 },
+};
 
 /**
  * The view on its way from one place to another, at `t` (0 to 1): it backs
  * off, travels and comes in, so near and far move at a pace that's easy to
  * follow (van Wijk and Nuij, "Smooth and efficient zooming and panning").
+ * `style` says how far it backs off and leans (issue #862).
  */
-export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number; height: number }, t: number): DeckPlace {
+export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number; height: number }, t: number, style: DeckFlightStyle = "glide"): DeckPlace {
+  const { curve: p, lean: most } = FLIGHT[style];
   if (t <= 0) return from;
   if (t >= 1) return to;
   // Slow at both ends, and never quite still between them.
@@ -268,7 +276,7 @@ export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number
   // Across and down in the same unit (a slide's width), as the view's own width is.
   const ratio = size.height / size.width;
   const distance = Math.hypot(to.x - from.x, (to.y - from.y) * ratio);
-  const [w0, w1, p] = [from.scale, to.scale, FLIGHT.curve];
+  const [w0, w1] = [from.scale, to.scale];
   let share = along;
   let scale = w0 * (w1 / w0) ** along;
   if (distance > 1e-3) {
@@ -281,7 +289,7 @@ export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number
   }
   // The short way round.
   const turn = ((((to.turn - from.turn) % 360) + 540) % 360) - 180;
-  const lean = Math.sin(Math.PI * along) * FLIGHT.lean * Math.sign(Math.round((to.x - from.x) * 10));
+  const lean = Math.sin(Math.PI * along) * most * Math.sign(Math.round((to.x - from.x) * 10));
   return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, scale, turn: from.turn + turn * along + lean };
 }
 

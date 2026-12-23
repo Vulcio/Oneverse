@@ -323,7 +323,7 @@ How a presentation's topics sit on its canvas - board, journey, around a centre,
 _Avoid_: template, theme
 
 **Animation** (on a slide):
-An element coming in, standing out, going out or moving along a path, on a click, with the one before or after it (`DeckSlide.animations`, issue #652). A slide's clicks are its **steps**: Next plays the next one before the next slide. "Animation" and "étape" in French.
+An element coming in, standing out, going out or moving along a path, on a click, with the one before or after it (`DeckSlide.animations`, issue #652), or one that **keeps moving** while the slide is shown (a loop in code, "En continu" in French, issue #862). A slide's clicks are its **steps**: Next plays the next one before the next slide. "Animation" and "étape" in French.
 _Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)
 
 **Transition** (of a slide):

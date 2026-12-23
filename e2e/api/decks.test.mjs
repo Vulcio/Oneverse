@@ -384,4 +384,23 @@ check("…a file that isn't one refused, saying what a sound is", r.status === 4
 r = await call(lead, "PATCH", `/decks/${sounding.id}`, { document: { $schema: "deck-document/v1", revision: sounding.document.revision, slides: [{ id: "sld_sound", elements: [{ id: "el_chime", kind: "sound", file: chime.id, x: 1700, y: 900, w: 120, h: 120, loop: true }] }] } });
 check("…a slide plays it", r.status === 200 && r.body.document.slides[0].elements[0].kind === "sound" && r.body.document.slides[0].elements[0].loop === true, JSON.stringify(r.body));
 
+// --- managed from the list (issue #867): copied, archived, given to another owner
+r = await call(lead, "POST", `/decks/${sounding.id}/duplicate`, { name: `Sounding again ${stamp}` });
+const copied = r.body;
+check("a copy, with files of its own and no history", r.status === 201 && copied.id !== sounding.id && copied.name === `Sounding again ${stamp}` && copied.document.revision === 0 && copied.document.slides[0].elements[0].file === copied.files[0].id && copied.files[0].id !== chime.id && (await api(lead, "GET", `/decks/${copied.id}/history`)).length === 0, JSON.stringify(r.body).slice(0, 400));
+await call(lead, "DELETE", `/decks/${sounding.id}`);
+check("…its files kept when the first one goes", (await fetch((await api(lead, "GET", `/decks/${copied.id}`)).files[0].url)).status === 200);
+check("someone who can't see it can't copy it", (await call(stranger, "POST", `/decks/${copied.id}/duplicate`, { name: "Mine" })).status === 404);
+r = await call(lead, "PUT", `/decks/${copied.id}/owner`, { teamId: team.id });
+check("given to the team, the date it was changed kept", r.status === 200 && r.body.ownerTeamId === team.id && r.body.ownerScope === "TEAM" && r.body.ownerUserId === null && r.body.updatedAt === copied.updatedAt, JSON.stringify(r.body).slice(0, 300));
+r = await call(member, "POST", `/decks/${copied.id}/duplicate`, { name: `Member's copy ${stamp}` });
+check("a member's copy of the team's is their own", r.status === 201 && r.body.ownerScope === "USER" && r.body.ownerUserId === member.id && r.body.canEdit === true, JSON.stringify(r.body).slice(0, 300));
+check("…but they can't take or archive the team's", (await call(member, "PUT", `/decks/${copied.id}/owner`, {})).status === 403 && (await call(member, "PATCH", `/decks/${copied.id}`, { archived: true })).status === 403);
+check("nor can anyone give theirs to a team they don't run", (await call(member, "PUT", `/decks/${r.body.id}/owner`, { teamId: team.id })).status === 403);
+r = await call(lead, "PATCH", `/decks/${copied.id}`, { archived: true });
+const [plain, away] = [await api(member, "GET", `/decks?teamId=${team.id}`), await api(member, "GET", `/decks?teamId=${team.id}&archived=true`)];
+check("archived: only in the archived ones, for everyone, the date it was changed kept", r.status === 200 && !!r.body.archivedAt && r.body.updatedAt === copied.updatedAt && !plain.some((one) => one.id === copied.id) && away.map((one) => one.id).join() === copied.id, JSON.stringify([plain.map((one) => one.name), away.map((one) => one.name)]));
+r = await call(lead, "PATCH", `/decks/${copied.id}`, { archived: false });
+check("…and brought back", r.body.archivedAt === null && (await api(member, "GET", `/decks?teamId=${team.id}`)).some((one) => one.id === copied.id));
+
 finish();

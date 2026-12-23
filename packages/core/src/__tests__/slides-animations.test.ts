@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckAddAnimation, deckChangeAnimation, deckMoveAnimation, deckNewAnimation, deckRemoveAnimation, deckTidyAnimations, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
+import { copyDeckSlide, deckAddAnimation, deckChangeAnimation, deckCountText, deckWithEffect, deckMoveAnimation, deckNewAnimation, deckRemoveAnimation, deckTidyAnimations, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
 
 const box = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, ...extra });
 const text = (id: string, paragraphs: string[]) => ({ id, kind: "text", x: 0, y: 0, w: 800, h: 400, paragraphs: paragraphs.map((words) => ({ runs: [{ text: words }] })) });
@@ -75,6 +75,50 @@ describe("a slide's animations (issue #652)", () => {
     expect(copy.animations![0]!.target).toBe(copy.elements[0]!.id);
     expect(copy.animations![0]!.id).not.toBe("anm_a");
     expect(copy.animations![1]!.target).toBe("grp_g");
+  });
+});
+
+describe("livelier motion (issue #862)", () => {
+  it("a loop holds nothing up, and shows and hides nothing", () => {
+    const one = slide(
+      [box("el_a"), box("el_b")],
+      [
+        animation("anm_in", { duration: 1 }),
+        animation("anm_loop", { kind: "loop", effect: "float", start: "with", duration: 6 }),
+        animation("anm_still", { target: "el_b", kind: "loop", effect: "sway", start: "with", duration: 6 }),
+        animation("anm_next", { target: "el_b", kind: "emphasis", effect: "grow", start: "after" }),
+      ],
+    );
+    const build = deckSlideBuild(one);
+    expect(build.steps).toBe(2);
+    expect(shape(build)).toEqual(["anm_in s1 0-1", "anm_loop s1 0-6", "anm_still s1 0-6", "anm_next s1 1-1.5"]);
+    expect(deckBuildStates(build, 0, true).get("el_a")!.shown).toBe(false);
+    expect(deckBuildStates(build, 1, true).get("el_a")).toEqual({ shown: true, dx: 0, dy: 0, scale: 1, rotate: 0 });
+  });
+
+  it("a loop added goes from when its target is there", () => {
+    const one = slide([box("el_a"), box("el_b")], [animation("anm_a", {}), animation("anm_b", { target: "el_b", kind: "exit" })]);
+    const loop = (target: string) => deckNewAnimation(target, "loop", "drift");
+    expect(deckAddAnimation(one, loop("el_a")).animations!.map((x) => `${x.kind} ${x.start}`)).toEqual(["entrance click", "loop with", "exit click"]);
+    expect(deckAddAnimation(one, loop("el_b")).animations!.map((x) => x.kind)).toEqual(["loop", "entrance", "exit"]);
+  });
+
+  it("changing its effect keeps what the new one has a use for", () => {
+    const flying = animation("anm_a", { effect: "fly", direction: "left", bounce: true });
+    expect(deckWithEffect(flying, "zoom")).toEqual({ ...animation("anm_a", { effect: "zoom" }), bounce: true });
+    expect(deckWithEffect(flying, "count")).toEqual(animation("anm_a", { effect: "count", duration: 1.6 }));
+    expect(deckWithEffect({ ...flying, duration: 2 }, "fade")).toEqual(animation("anm_a", { effect: "fade", duration: 2 }));
+  });
+
+  it("counts up to a text's numbers, written the same way", () => {
+    expect(deckCountText("1,250 songs", 0)).toBe("0 songs");
+    expect(deckCountText("12,500 songs", 0.5)).toBe("6,250 songs");
+    expect(deckCountText("1 250 000 €", 0.5)).toBe("625 000 €");
+    expect(deckCountText("4.5 of 5", 0.5)).toBe("2.3 of 3");
+    expect(deckCountText("1.250,50 €", 0.5)).toBe("625,25 €");
+    expect(deckCountText("2026", 0.5)).toBe("1013");
+    expect(deckCountText("0", 0.5, 10)).toBe("5");
+    expect(deckCountText("1,250 songs", 1)).toBe("1,250 songs");
   });
 });
 

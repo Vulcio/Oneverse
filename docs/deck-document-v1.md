@@ -67,7 +67,10 @@ animation brings in isn't paired: it comes in by its animation, after the Morph.
 slide's optional `place` is where it is there: `{ "x": 1.35, "y": 0, "scale": 1, "turn": 0 }`, its middle counted in
 slides (1 is a slide's width across, a slide's height down), how big it is and how far it's turned, in degrees. Left
 out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
-The backgrounds stay still and blend; reduced motion makes it a cut.
+The backgrounds stay still and blend; reduced motion makes it a cut. The transition's optional `flight` (issue #862) is how
+it flies: `direct`, `glide` (left out), `high` or `swoop`, each backing off and leaning its own amount (`deckFlight()`). An
+element's optional `depth`, -1 to 1, makes it go by faster (nearer) or slower (farther) than its slide on the way, in its
+place when the view is.
 
 A document's optional `canvas`, `{ "layout": "board" }` (issues #858, #859: `board`, `journey`, `center`, `dive`, `timeline` or `branches`, in `canvas-layouts.ts`), makes its sections **topics**: `deckTopics()` gives each a
 place, for any number of them, and `deckPlaces()` puts its slides inside it. A section's own `place` (moved with its slides by
@@ -85,18 +88,25 @@ longer has is skipped):
 {
   "id": "anm_…",
   "target": "el_…",                  // or a group's grp_ id: its elements move as one, about the group's middle
-  "kind": "entrance",                // entrance, emphasis, exit or path
-  "effect": "fly",                   // entrance: appear fade fly float wipe zoom grow; emphasis: pulse spin grow teeter;
-                                     // exit: disappear fade fly float wipe zoom shrink; path: line
+  "kind": "entrance",                // entrance, emphasis, exit, path or loop
+  "effect": "fly",                   // entrance: appear fade fly float wipe zoom grow count; emphasis: pulse spin grow teeter confetti;
+                                     // exit: disappear fade fly float wipe zoom shrink; path: line; loop: float drift pulse sway spin
   "start": "click",                  // click (the next step), with (the one before) or after (the one before ends)
   "delay": 0, "duration": 0.5,       // seconds
   "direction": "left",               // fly, float, wipe: where it comes from or goes to
   "byParagraph": true,               // a text box a paragraph at a time, each its own click when it starts on one
-  "amount": 360,                     // spin: degrees; grow: how much bigger
+  "bounce": true,                    // fly, float, zoom, grow (entrance) and path: a little past its place, then back
+  "amount": 360,                     // spin: degrees; grow: how much bigger; count: the number it counts from (0 left out);
+                                     // loop: how far it goes (1 left out; a spin below 0 turns the other way)
   "to": [400, 0]                     // path: where it ends, from where it is, in canvas units
   "from": [0, 300]                   // path: where it starts (left out: where it is); a PowerPoint's path may start elsewhere
 }
 ```
+
+A `loop` (issue #862) moves its target for as long as the slide is shown, a round every `duration`, on top of what its
+other animations do; it shows and hides nothing, and what follows it is timed from the animation before it. `count` counts
+each number of a text up to what's written (`deckCountText()`), and `confetti` is thrown from its target. With reduced
+motion, and wherever a slide is drawn still (tiles, thumbnails, print), nothing loops and the numbers are as written.
 
 A slide's clicks are its **steps**: step 0 is the slide as it arrives, with what plays by itself then (what comes in on
 a click is hidden until it does), each click the next step (`deckSlideBuild()`, `deckBuildStates()`). `deckSlides()`

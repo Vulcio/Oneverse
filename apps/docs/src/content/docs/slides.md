@@ -13,6 +13,21 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 **Presentations** lists the presentations you can open: your own, your teams' and your organisations'. Each card shows the presentation's first slide, whose it is, how many slides it has and when it was last changed. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' presentations. Beside it, the panel narrows them to whose they are: **Mine**, or one team or organisation. **Search presentations** finds them by name.
 
+Right-click a presentation's card (press and hold it on a touch screen), or press its **…** button, for what can be done without opening it:
+
+- **Open** and **Open in a new tab**;
+- **Select**, to do the same to several (below);
+- **Rename**;
+- **Duplicate** makes a copy, with its pictures, videos and sounds. A copy of a team's or an organisation's presentation belongs to it too if you may change it, else to you. A quiz slide shows the same quiz;
+- **Download as a Oneverse file** (see [Sending it out](/slides/#sending-it-out));
+- **Move to…** gives it to a team or an organisation you're an admin of, or back to you (**Mine**). Sets showing it keep it, for those who can see it, and a quiz it shows stays whose it was;
+- **Archive** takes it off the lists, and out of what can be added to a set, without deleting it. **Archived**, on the rail, shows the archived ones; **Bring back** puts one with the others again. Sets that show it still do;
+- **Delete**, after asking: sets that show it lose it.
+
+What changes it is there only if you may change it.
+
+To do it to several, tick their boxes (at the top left of a card when you point at it), or hold Ctrl (⌘ on a Mac) and click them; hold Shift and click to take all those up to there, and Ctrl A takes every one shown. The top then has **Move to…**, **Archive** and **Delete** for all of them, as does a right click on one of them. **Cancel** or Escape lets go.
+
 - **New presentation** makes an empty one: give it a **Name**, its **Slide size** - **Wide (16:9)**, the default, **Standard (4:3)** for older projectors, or **Custom**, any width and height, started from 16:10, 21:9 or 32:9 for an LED wall, 9:16 for a portrait screen, or 1:1 - and if you're an admin of a team or an organisation, **Whose** it is - **Mine**, or one of them. A team's presentation is changed by the team's admins and seen by its members; an organisation's, by its admins and all its members.
 - **Import a presentation** makes a presentation from a file:
   - a **Oneverse file** (.oneverse), downloaded from Slides here or on another server, comes in as it was: its slides, animations, places on the [canvas](/slides/#the-canvas), pictures, videos, sounds and fonts, and its quizzes, now yours. See [Sending it out](/slides/#sending-it-out);
@@ -178,11 +193,16 @@ A presentation can use one of your teams' or organisations' [brand kits](/brands
 - **Transition into this slide**: **None**, **Fade**, **Push**, **Wipe**, **Cover**, **Uncover**, **Zoom**, **Dissolve** (the slide shows in small squares, at random), **Morph** or **Canvas**, with where it comes **From** for those that move, and its **Speed** (**Slow**, **Medium**, **Fast**; in **Advanced**, its duration in seconds). **All slides** gives every slide of the presentation the same one.
 - **Next slide**: **On click**, or **After a time**: the slide moves on by itself that many seconds after its last click, when played, in Live and on the operator's console (never into the set's next item).
 - **Morph**: what's on both this slide and the one before moves, turns and changes size from its old place to its new one, its look blending into the new one, while the rest fades. The same words, the same picture or the same shape pair up (words in another colour or outlined still do). To move other things, copy the slide, then move or change what's on the copy: each element pairs with the one it was copied from. Animations on the slide play once the Morph is over, and **Preview** plays it from the slide before.
-- **Canvas**: the slides sit on one large canvas, and the view flies from the one before to this one: it backs off, travels and comes in, while the light of one background blends into the other's. See [The canvas](/slides/#the-canvas).
-- **Animations on this slide**: choose an element or a group on the slide, then **Add**: the menu lists the **Entrance**, **Emphasis**, **Exit** and **Motion path** effects, and pointing at one plays it on the slide. An animation **Starts** **On click**, **With previous** or **After previous**; it has a **Speed** (in **Advanced**, a **Delay** and a **Duration** in seconds), a direction for those that move, and, for a text, **A paragraph at a time**. **Remove the animation** takes it off.
+- **Canvas**: the slides sit on one large canvas, and the view flies from the one before to this one: it backs off, travels and comes in, while the light of one background blends into the other's. **How the view flies** can change from slide to slide: **Direct** goes straight there, **Glide** backs off as far as is easy to follow, **High** goes up to see all around, and **Swoop** leans into its turn. See [The canvas](/slides/#the-canvas).
+- **Animations on this slide**: choose an element or a group on the slide, then **Add**: the menu lists the **Entrance**, **Emphasis**, **Exit**, **Motion path** and **Keeps moving** effects, and pointing at one plays it on the slide. An animation **Starts** **On click**, **With previous** or **After previous**; it has a **Speed** (in **Advanced**, a **Delay** and a **Duration** in seconds), a direction for those that move, and, for a text, **A paragraph at a time**. **Remove the animation** takes it off.
+- **Bounces into place**, for what flies, floats, zooms or grows in and for a motion path: it goes a little past its place, then settles.
+- **Count up**, an entrance for a text with a number in it: the number runs up to what you wrote, from 0 or from the number in **Counts from**, with its decimals and separators. A bar can fill beside it: give the bar **Wipe**, **With previous**, at the same speed.
+- **Confetti**, an emphasis: paper flies up from the element and falls over the slide.
+- **Keeps moving**: **Float**, **Drift**, **Pulse**, **Sway** or **Spin**, for as long as the slide is shown, from when the element is there. **How far** it goes can be **A little**, **Medium** or **A lot**. It takes no click, and what comes after it doesn't wait for it.
+- **Depth**, for what's chosen on the slide: with the **Canvas** transition, what's **Near** goes by faster than the slide as the view flies past and what's **Far** slower, and each settles in its place as the view arrives.
 - With nothing chosen, the panel lists the slide's animations in the order they play, the clicks they take numbered: drag one to change the order. The same numbers show on the slide, and the slide's clicks and transition under its thumbnail.
 
-**Preview** plays the slide on the stage as it will be shown, clicks included; a click stops it. Deleting an element deletes its animations.
+**Preview** plays the slide on the stage as it will be shown, clicks included; a click stops it. Deleting an element deletes its animations. On a device set to reduce motion, nothing moves: each click shows where things end.
 
 ### The canvas
 

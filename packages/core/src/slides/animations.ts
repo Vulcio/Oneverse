@@ -16,6 +16,10 @@ import type { DeckElement, DeckSlide } from "./index.js";
 export const DeckDirectionSchema = z.enum(["left", "right", "up", "down"]);
 export type DeckDirection = z.infer<typeof DeckDirectionSchema>;
 
+/** How the view flies over the canvas (issue #862): straight there, backing off as far as is easy to follow (left out), high enough to see all around, or swinging round as it goes. */
+export const DECK_FLIGHTS = ["direct", "glide", "high", "swoop"] as const;
+export type DeckFlightStyle = (typeof DECK_FLIGHTS)[number];
+
 /** How a slide comes in. Left out: as the screen's template says (a fade, or a cut). */
 export const DeckTransitionSchema = z.strictObject({
   /** `morph`: what's on both slides moves, turns and changes size from one to the other, the rest fades (PowerPoint's Morph, see morph.ts). */
@@ -24,17 +28,24 @@ export const DeckTransitionSchema = z.strictObject({
   effect: z.enum(["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "dissolve", "morph", "canvas"]),
   /** Where it comes in from (push, wipe, cover, uncover); left out, from the right. */
   direction: DeckDirectionSchema.optional(),
+  /** Canvas: how the view flies there; left out, `glide`. */
+  flight: z.enum(DECK_FLIGHTS).optional(),
   duration: z.number().min(0).max(10).default(0.7),
 });
 export type DeckTransition = z.infer<typeof DeckTransitionSchema>;
 
 /** The effects of each kind of animation. */
 export const DECK_EFFECTS = {
-  entrance: ["appear", "fade", "fly", "float", "wipe", "zoom", "grow"],
-  emphasis: ["pulse", "spin", "grow", "teeter"],
+  entrance: ["appear", "fade", "fly", "float", "wipe", "zoom", "grow", "count"],
+  emphasis: ["pulse", "spin", "grow", "teeter", "confetti"],
   exit: ["disappear", "fade", "fly", "float", "wipe", "zoom", "shrink"],
   path: ["line"],
+  /** Moves for as long as the slide is shown, round after round (issue #862). */
+  loop: ["float", "drift", "pulse", "sway", "spin"],
 } as const;
+/** The effects that can bounce into place (issue #862): the entrances that move or grow, and a path. */
+const DECK_BOUNCES: Record<string, readonly string[]> = { entrance: ["fly", "float", "zoom", "grow"], path: ["line"] };
+export const deckCanBounce = ({ kind, effect }: Pick<DeckAnimation, "kind" | "effect">) => !!DECK_BOUNCES[kind]?.includes(effect);
 export type DeckAnimationKind = keyof typeof DECK_EFFECTS;
 export type DeckEffect = (typeof DECK_EFFECTS)[DeckAnimationKind][number];
 const ALL_EFFECTS = [...new Set(Object.values(DECK_EFFECTS).flat())] as [DeckEffect, ...DeckEffect[]];
@@ -61,7 +72,9 @@ export const DeckAnimationSchema = z
     direction: DeckDirectionSchema.optional(),
     /** A text box's paragraphs one after the other, each its own click when it starts on one. */
     byParagraph: z.boolean().optional(),
-    /** Spin: degrees (360 left out); grow: how much bigger it gets (1.5 left out). */
+    /** An entrance or a path that goes a little past its place and settles (issue #862). */
+    bounce: z.boolean().optional(),
+    /** Spin: degrees (360 left out); grow: how much bigger it gets (1.5 left out); count: the number it counts from (0 left out); a loop: how far it goes, 1 left out (a spin turns the other way below 0). */
     amount: z.number().min(-3600).max(3600).optional(),
     /** A motion path's end, from where it is, in the deck's canvas units. */
     to: z.tuple([z.number().min(-100000).max(100000), z.number().min(-100000).max(100000)]).optional(),
@@ -109,7 +122,8 @@ export function deckAnimationElements(slide: Pick<DeckSlide, "elements">, target
 /**
  * A slide's animations placed in its steps. A click starts the next step;
  * "with" starts with the animation before it, "after" when it ends, each
- * after its own delay. A text box by paragraph is one animation a paragraph
+ * after its own delay. A loop holds nothing up: what follows it is timed from
+ * the animation before it. A text box by paragraph is one animation a paragraph
  * (its empty ones skipped), the others clicks of their own when it starts on
  * one, else each after the one before.
  */
@@ -123,7 +137,7 @@ export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">
     const box = boxOf(elements);
     const only = elements.length === 1 ? elements[0]! : null;
     const paragraphs =
-      animation.byParagraph && only?.kind === "text"
+      animation.byParagraph && animation.kind !== "loop" && only?.kind === "text"
         ? only.paragraphs.flatMap((paragraph, index) => (paragraph.runs.some((run) => run.text.trim()) ? [index] : []))
         : [undefined];
     paragraphs.forEach((paragraph, index) => {
@@ -136,7 +150,7 @@ export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">
       const one: DeckScheduledAnimation = { animation, elements: elements.map((element) => element.id), step, at, end: at + animation.duration, box };
       if (paragraph !== undefined) one.paragraph = paragraph;
       scheduled.push(one);
-      previous = { at, end: one.end };
+      if (animation.kind !== "loop") previous = { at, end: one.end };
     });
   }
   return { steps: step + 1, scheduled };
@@ -186,9 +200,11 @@ export function deckAnimationApplied(state: DeckElementState, scheduled: Pick<De
 export function deckBuildStates(build: DeckBuild, step: number, played: boolean): Map<string, DeckElementState> {
   const states = new Map<string, DeckElementState>();
   const keysOf = (one: DeckScheduledAnimation) => one.elements.map((element) => deckStateKey(element, one.paragraph));
+  // A loop changes nothing for good: it moves what's there, on top of its state.
+  const scheduled = build.scheduled.filter((one) => one.animation.kind !== "loop");
   // As the slide arrives: what comes in first isn't there yet.
-  for (const one of build.scheduled) for (const key of keysOf(one)) if (!states.has(key)) states.set(key, { ...STILL, shown: one.animation.kind !== "entrance" });
-  for (const one of build.scheduled) {
+  for (const one of scheduled) for (const key of keysOf(one)) if (!states.has(key)) states.set(key, { ...STILL, shown: one.animation.kind !== "entrance" });
+  for (const one of scheduled) {
     if (one.step > step || (one.step === step && !played)) continue;
     for (const key of keysOf(one)) states.set(key, deckAnimationApplied(states.get(key)!, one));
   }
@@ -212,14 +228,60 @@ export function deckSlideFace(slide: Pick<DeckSlide, "elements" | "animations" |
   return face.step;
 }
 
-/** An animation's defaults when it's added in the editor: on a click, half a second. */
+/** How long an effect lasts when it's added, in seconds: half a second but for these. A loop's is one round. */
+const LASTS: Partial<Record<DeckEffect, number>> = { count: 1.6, confetti: 3 };
+const ROUND = 6;
+
+/** An animation's defaults when it's added in the editor: on a click, half a second; a loop goes on its own, from when its target is there. */
 export function deckNewAnimation(target: string, kind: DeckAnimationKind, effect: DeckEffect): DeckAnimation {
-  return DeckAnimationSchema.parse({ id: generateId(ID_PREFIXES.deckAnimation), target, kind, effect, ...(kind === "path" ? { to: [200, 0] } : {}) });
+  const own = kind === "loop" ? { start: "with", duration: ROUND } : { duration: LASTS[effect] ?? 0.5 };
+  return DeckAnimationSchema.parse({ id: generateId(ID_PREFIXES.deckAnimation), target, kind, effect, ...own, ...(kind === "path" ? { to: [200, 0] } : {}) });
 }
 
-/** A slide with an animation added at the end of its order. */
+/** A slide with an animation added at the end of its order; a loop, right after what brings its target in, or first when it's there from the start. */
 export function deckAddAnimation<T extends Pick<DeckSlide, "animations">>(slide: T, animation: DeckAnimation): T {
-  return { ...slide, animations: [...(slide.animations ?? []), animation] };
+  const all = slide.animations ?? [];
+  if (animation.kind !== "loop") return { ...slide, animations: [...all, animation] };
+  const at = all.findIndex((one) => one.target === animation.target && one.kind === "entrance") + 1;
+  return { ...slide, animations: [...all.slice(0, at), animation, ...all.slice(at)] };
+}
+
+/** An animation with another effect of its kind: as long as that one lasts when it had its own effect's length, and without what the new one has no use for. */
+export function deckWithEffect(animation: DeckAnimation, effect: DeckEffect): DeckAnimation {
+  const [was, now] = [animation.effect, effect].map((one) => deckNewAnimation(animation.target, animation.kind, one));
+  const next = { ...animation, effect, duration: animation.duration === was!.duration ? now!.duration : animation.duration };
+  if (!["fly", "float", "wipe"].includes(effect)) delete next.direction;
+  if (!deckCanBounce(next)) delete next.bounce;
+  if (animation.kind !== "loop") delete next.amount;
+  return next;
+}
+
+/** A number in a text: its digits, with the marks between them (1 250, 1,250.50, 12,5). */
+const NUMBER = /\d{1,3}(?:[ \u00a0\u202f,.'’]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
+
+/** Whether a text has a number to count up to. */
+export const deckCounts = (element: DeckElement) => element.kind === "text" && element.paragraphs.some((paragraph) => paragraph.runs.some((run) => /\d/.test(run.text)));
+
+/**
+ * A text on its way to its numbers (issue #862), at `t` (0 to 1): each counts
+ * from `from` to what's written, written the same way - as many decimals, the
+ * same marks between its thousands.
+ */
+export function deckCountText(text: string, t: number, from = 0): string {
+  if (t >= 1) return text;
+  return text.replace(NUMBER, (written) => {
+    // Its last mark is a decimal one unless exactly three digits follow it, or it's the same as one before it.
+    const marks: string[] = written.match(/\D/g) ?? [];
+    const last = marks.at(-1);
+    const tail = last ? written.length - written.lastIndexOf(last) - 1 : 0;
+    const decimal = (last === "." || last === ",") && tail !== 3 && marks.indexOf(last) === marks.length - 1;
+    const places = decimal ? tail : 0;
+    const mark = marks.find((_, index) => !decimal || index < marks.length - 1) ?? "";
+    const end = Number(written.replace(/\D/g, "")) / 10 ** places;
+    const [whole, rest] = Math.abs(from + (end - from) * Math.max(0, t)).toFixed(places).split(".") as [string, string?];
+    const grouped = mark ? whole.replace(/\B(?=(\d{3})+$)/g, mark) : whole;
+    return rest ? `${grouped}${last}${rest}` : grouped;
+  });
 }
 
 /** A slide with one of its animations changed; an effect of another kind changes the kind too, and a direction an effect has no use for goes. */

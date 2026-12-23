@@ -1,4 +1,4 @@
-import type { CreateDeckRequest, DeckPassageRequest, DecksQuery, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, UpdateDeckRequest } from "../../requests/decks.js";
+import type { CreateDeckRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
 import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings } from "../../slides/index.js";
 import type { SetItemPassage } from "../../screens/index.js";
 import type { EndpointContext } from "./context.js";
@@ -22,6 +22,10 @@ export function decksEndpoints({ request }: EndpointContext) {
     /** Refused with DECK_CHANGED (409) when someone saved since the document's revision. */
     updateDeck: (deckId: string, data: UpdateDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}`, { method: "PATCH", body: JSON.stringify(data) }),
     deleteDeck: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}`, { method: "DELETE" }),
+    /** A copy with its files: its owner's when one may change it, else one's own. */
+    duplicateDeck: (deckId: string, data: DuplicateDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/duplicate`, { method: "POST", body: JSON.stringify(data) }),
+    /** Another owner for it: a team or an organisation one runs, or oneself. */
+    moveDeck: (deckId: string, to: MoveDeckRequest) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/owner`, { method: "PUT", body: JSON.stringify(to) }),
     getDeckHistory: (deckId: string) => request<DeckSave[]>(`/decks/${encodeURIComponent(deckId)}/history`),
     restoreDeckSave: (deckId: string, revisionId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}/history/${encodeURIComponent(revisionId)}/restore`, { method: "POST" }),
     uploadDeckFile: (deckId: string, kind: "picture" | "video" | "sound" | "shader", file: Blob, filename: string) => upload<DeckFileView>(`/decks/${encodeURIComponent(deckId)}/files?kind=${kind}`, file, filename),

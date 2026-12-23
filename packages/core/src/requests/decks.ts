@@ -29,6 +29,7 @@ export const UpdateDeckSchema = z.strictObject({
   name: optional(name),
   document: optional(DeckDocumentSchema).describe("Its slides (deck-document/v1), with the revision they were edited from"),
   brandId: z.string().max(40).nullable().optional().describe("The brand kit its slides use (issue #648); null for none"),
+  archived: optional(z.boolean()).describe("true puts it away: only listed with `archived`, the sets showing it keep it; false brings it back"),
 });
 export type UpdateDeckRequest = z.input<typeof UpdateDeckSchema>;
 
@@ -36,8 +37,20 @@ export const DecksQuerySchema = z.strictObject({
   teamId: optional(z.string().max(40)).describe("Only this team's"),
   organizationId: optional(z.string().max(40)).describe("Only this organisation's"),
   mine: optional(queryBoolean()).describe("Only your own"),
+  archived: optional(queryBoolean()).describe("The archived ones, rather than the others"),
 });
 export type DecksQuery = z.input<typeof DecksQuerySchema>;
+
+/** A copy of a deck (issue #867), under a name of its own. */
+export const DuplicateDeckSchema = z.strictObject({ name });
+export type DuplicateDeckRequest = z.input<typeof DuplicateDeckSchema>;
+
+/** Whose a deck becomes (issue #867). */
+export const MoveDeckSchema = z.strictObject({
+  teamId: optional(z.string().max(40)).describe("A team to own it. Omit both for your own"),
+  organizationId: optional(z.string().max(40)).describe("An organisation to own it"),
+});
+export type MoveDeckRequest = z.input<typeof MoveDeckSchema>;
 
 /** A file added to a deck: a picture, video, sound or filter (the document then refers to it by id), or a PDF made into slides. */
 export const DeckFileQuerySchema = z.strictObject({
