@@ -1,6 +1,6 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, UpdateDeckSchema } from "@oneverse/core";
+import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, DuplicateDeckSchema, MoveDeckSchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -15,6 +15,8 @@ import { DecksService } from "./decks.service.js";
 
 class CreateDeckDto extends zodDto(CreateDeckSchema) {}
 class UpdateDeckDto extends zodDto(UpdateDeckSchema) {}
+class DuplicateDeckDto extends zodDto(DuplicateDeckSchema) {}
+class MoveDeckDto extends zodDto(MoveDeckSchema) {}
 class DecksQueryDto extends zodDto(DecksQuerySchema) {}
 class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
 class DeckBrandLogoDto extends zodDto(DeckBrandLogoSchema) {}
@@ -30,7 +32,7 @@ export class DecksController {
   constructor(private readonly decks: DecksService) {}
 
   @Get()
-  @ApiOperation({ summary: "The decks the user sees", description: "Their own, their teams' and their organisations' (or one owner's), newest change first, each with its first slide for a card and `canEdit`." })
+  @ApiOperation({ summary: "The decks the user sees", description: "Their own, their teams' and their organisations' (or one owner's), newest change first, without the archived ones (or only those), each with its first slide for a card and `canEdit`." })
   list(@Query() query: DecksQueryDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["list"]> {
     return this.decks.list(user, query);
   }
@@ -56,7 +58,7 @@ export class DecksController {
   }
 
   @Patch(":deckId")
-  @ApiOperation({ summary: "Changes a deck", description: "Its name, or its document: one edited from an older revision than the saved one is refused with 409 DECK_CHANGED. The one replaced is kept in its history." })
+  @ApiOperation({ summary: "Changes a deck", description: "Its name, whether it's archived, or its document: one edited from an older revision than the saved one is refused with 409 DECK_CHANGED. The one replaced is kept in its history." })
   update(@Param("deckId") deckId: string, @Body() dto: UpdateDeckDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["update"]> {
     return this.decks.update(user, deckId, dto);
   }
@@ -66,6 +68,18 @@ export class DecksController {
   @ApiOperation({ summary: "Deletes a deck", description: "With its history and files; the sets' items showing it go too." })
   remove(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): Promise<void> {
     return this.decks.remove(user, deckId);
+  }
+
+  @Post(":deckId/duplicate")
+  @ApiOperation({ summary: "Copies a deck", description: "With its files, not its history: its owner's when the user may change it, else the user's own. A Quiz slide shows the same quiz. For anyone who sees the deck." })
+  duplicate(@Param("deckId") deckId: string, @Body() dto: DuplicateDeckDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["duplicate"]> {
+    return this.decks.duplicate(user, deckId, dto);
+  }
+
+  @Put(":deckId/owner")
+  @ApiOperation({ summary: "Gives a deck another owner", description: "A team or an organisation whose admin the user is, or the user. Its files then count in that owner's storage; the sets showing it keep it, for those who can see it." })
+  move(@Param("deckId") deckId: string, @Body() dto: MoveDeckDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["move"]> {
+    return this.decks.move(user, deckId, dto);
   }
 
   @Post(":deckId/passage")

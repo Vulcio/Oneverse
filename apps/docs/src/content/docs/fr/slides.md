@@ -13,6 +13,21 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 
 **Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe ou une organisation. **Rechercher une présentation** les trouve par leur nom.
 
+Un clic droit sur la carte d'une présentation (un appui long sur un écran tactile), ou son bouton **…**, propose ce qui peut se faire sans l'ouvrir :
+
+- **Ouvrir** et **Ouvrir dans un nouvel onglet** ;
+- **Sélectionner**, pour faire de même avec plusieurs (plus bas) ;
+- **Renommer** ;
+- **Dupliquer** en fait une copie, avec ses images, vidéos et sons. La copie d'une présentation d'une équipe ou d'une organisation est aussi à elle si vous pouvez la modifier, sinon à vous. Une diapositive de quiz affiche le même quiz ;
+- **Télécharger en fichier Oneverse** (voir [L'envoyer](/fr/slides/#lenvoyer)) ;
+- **Déplacer vers…** la donne à une équipe ou une organisation que vous administrez, ou vous la rend (**À moi**). Les déroulés qui l'affichent la gardent, pour ceux qui peuvent la voir, et un quiz qu'elle affiche reste à qui il était ;
+- **Archiver** la retire des listes, et de ce qui peut s'ajouter à un déroulé, sans la supprimer. **Archivées**, sur le rail, montre celles qui le sont ; **Désarchiver** en remet une avec les autres. Les déroulés qui l'affichent l'affichent toujours ;
+- **Supprimer**, après confirmation : les déroulés qui l'affichent la perdent.
+
+Ce qui la modifie n'y est que si vous pouvez la modifier.
+
+Pour en traiter plusieurs, cochez leurs cases (en haut à gauche d'une carte quand vous la pointez), ou maintenez Ctrl (⌘ sur Mac) et cliquez dessus ; Maj et un clic prennent toutes celles jusque-là, et Ctrl A toutes celles affichées. Le haut de la page propose alors **Déplacer vers…**, **Archiver** et **Supprimer** pour toutes, comme un clic droit sur l'une d'elles. **Annuler** ou Échap abandonne la sélection.
+
 - **Nouvelle présentation** en crée une vide : donnez-lui un **Nom**, sa **Taille des diapositives** - **Large (16:9)**, par défaut, **Standard (4:3)** pour les anciens projecteurs, ou **Personnalisée**, toute largeur et hauteur, à partir de 16:10, 21:9 ou 32:9 pour un mur LED, 9:16 pour un écran vertical, ou 1:1 - et, si vous administrez une équipe ou une organisation, dites **À qui** elle est - **À moi**, ou l'une d'elles. Celle d'une équipe est modifiée par ses administrateurs et vue par ses membres ; celle d'une organisation, par ses administrateurs et tous ses membres.
 - **Importer une présentation** crée une présentation à partir d'un fichier :
   - un **fichier Oneverse** (.oneverse), téléchargé depuis Slides ici ou sur un autre serveur, arrive tel qu'il était : ses diapositives, animations, places sur le [canevas](/fr/slides/#le-canevas), images, vidéos, sons et polices, et ses quiz, désormais à vous. Voir [L'envoyer](/fr/slides/#lenvoyer) ;

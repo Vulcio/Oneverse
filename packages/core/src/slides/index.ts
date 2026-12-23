@@ -844,6 +844,8 @@ export interface DeckSummary extends DeckOwner {
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
   passages?: DeckPassages;
   canEdit: boolean;
+  /** When it was put away (issue #867); null when it wasn't. */
+  archivedAt: string | null;
   updatedAt: string;
 }
 

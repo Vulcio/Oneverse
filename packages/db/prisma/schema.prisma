@@ -4907,6 +4907,8 @@ model Deck {
   importing           Json?
   /// The brand kit its slides use (issue #648): `brand:<id>` colours and `brand:<role>` fonts come from it; none, their defaults.
   brandId             String?
+  /// Put away (issue #867): only in the list of archived ones; the sets showing it keep it.
+  archivedAt          DateTime?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 

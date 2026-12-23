@@ -507,7 +507,7 @@ function QuizPartLook({ parts, onChange }: { parts: QuizPart[]; onChange: Change
   const onPart = (edit: (part: QuizPart) => QuizPart, field?: string) => onChange((element) => (element.kind === first.kind ? clean(edit(element as QuizPart)) : element), field);
   return (
     <Group title={t("slidesApp.textLook")}>
-      <p className="text-xs text-muted-foreground">{t("slidesApp.quizPartHint")}</p>
+      <p className="text-xs text-muted-foreground">{t("slidesApp.quizzes.quizPartHint")}</p>
       <div className="grid grid-cols-2 gap-2">
         {"size" in first ? <NumberField label={t("slidesApp.textSize")} value={first.size} min={8} max={400} onChange={(value) => onPart((part) => ("size" in part ? { ...part, size: value } : part), "size")} testId="quiz-part-size" /> : null}
         {first.kind === "media" ? <NumberField label={t("slidesApp.radius")} value={first.radius} min={0} max={500} onChange={(value) => onPart((part) => (part.kind === "media" ? { ...part, radius: value } : part), "radius")} testId="quiz-part-radius" /> : <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onPart((part) => (part.kind === "media" ? part : { ...part, color: value ?? part.color }), "color")} testId="quiz-part-color" />}

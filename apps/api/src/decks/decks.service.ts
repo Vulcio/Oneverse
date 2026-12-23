@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type UpdateDeckRequest } from "@oneverse/core";
+import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -42,6 +42,7 @@ const DECK_SELECT = {
   importing: true,
   brandId: true,
   brand: DECK_BRAND_SELECT,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
   ownerTeam: { select: { name: true } },
@@ -62,6 +63,7 @@ const SUMMARY_SELECT = {
   ownerOrganizationId: true,
   importing: true,
   brand: DECK_BRAND_SELECT,
+  archivedAt: true,
   updatedAt: true,
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
@@ -92,11 +94,11 @@ export class DecksService {
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
-  /** The decks they see, newest change first: their own, their teams' and their organisations' (or only one owner's). */
+  /** The decks they see, newest change first: their own, their teams' and their organisations' (or only one owner's); the archived ones only when asked for, on their own. */
   async list(user: AuthenticatedUser, query: DecksQuery) {
     const visible = await this.access.decksVisibleTo(user);
     const only: Prisma.DeckWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
-    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
+    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only, { archivedAt: query.archived ? { not: null } : null }] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
     const [canEdit, cards] = await Promise.all([this.access.editChecker(user), this.cards(decks.map((deck) => deck.id))]);
     return decks.map((deck) => summary(deck, cards.get(deck.id)!, canEdit(deck)));
   }
@@ -175,6 +177,11 @@ export class DecksService {
     } else if (data.name) {
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { name: data.name } });
     }
+    if (data.archived !== undefined) {
+      // Not a change of what's in it: when it was last changed stays.
+      const { updatedAt, archivedAt } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { updatedAt: true, archivedAt: true } });
+      if (data.archived !== !!archivedAt) await this.prisma.client.deck.update({ where: { id: deckId }, data: { archivedAt: data.archived ? new Date() : null, updatedAt } });
+    }
     if (data.brandId !== undefined) {
       const brandId = data.brandId === null ? null : await this.usableBrand(user, data.brandId);
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { brandId } });
@@ -198,6 +205,36 @@ export class DecksService {
     if (existing.length === 0) return;
     const seen = await this.quizzes.forDeck(user, existing.map((quiz) => quiz.id));
     if (existing.some((quiz) => !seen[quiz.id])) throw new NotFoundException("Quiz not found");
+  }
+
+  /**
+   * A copy (issue #867), with its files (stored once: the same bytes) but not
+   * its history: its owner's when they may change it, else their own. Its
+   * brand stays, and its Quiz slides show the same quizzes.
+   */
+  async duplicate(user: AuthenticatedUser, deckId: string, { name }: DuplicateDeckRequest) {
+    const deck = await this.visible(user, deckId);
+    const mine = await this.access.canEdit(user, deck);
+    const owner = mine ? { ownerScope: deck.ownerScope, ownerUserId: deck.ownerUserId, ownerTeamId: deck.ownerTeamId, ownerOrganizationId: deck.ownerOrganizationId } : await this.ownerFor(user, {});
+    const document = readDeckDocument(deck.document);
+    const files = await this.prisma.client.deckFile.findMany({ where: { deckId, id: { in: deckFileIds(document) } }, select: { id: true, kind: true, storageKey: true, mimeType: true, filename: true, sizeBytes: true, width: true, height: true } });
+    await this.assertCanStore(user, { ownerTeamId: owner.ownerTeamId ?? null }, files.reduce((sum, file) => sum + file.sizeBytes, 0));
+    const made = await this.prisma.client.$transaction(async (tx) => {
+      const { id } = await tx.deck.create({ data: { name, document: {}, ...owner, brandId: deck.brandId }, select: { id: true } });
+      const ids = new Map<string, string>();
+      for (const { id: fileId, ...file } of files) ids.set(fileId, (await tx.deckFile.create({ data: { ...file, deckId: id, uploadedByUserId: user.id }, select: { id: true } })).id);
+      return tx.deck.update({ where: { id }, data: { document: { ...renameDeckFiles(document, (one) => ids.get(one)), revision: 0 } as unknown as Prisma.InputJsonValue }, select: DECK_SELECT });
+    });
+    return present(made, true);
+  }
+
+  /** Another owner (issue #867): a team or an organisation they run, or themselves. Its files count there from now on. */
+  async move(user: AuthenticatedUser, deckId: string, to: MoveDeckRequest) {
+    const deck = await this.changeable(user, deckId);
+    const owner = await this.ownerFor(user, to);
+    if (owner.ownerTeamId !== deck.ownerTeamId) await this.assertCanStore(user, { ownerTeamId: owner.ownerTeamId ?? null }, deck.files.reduce((sum, file) => sum + file.sizeBytes, 0));
+    await this.prisma.client.deck.update({ where: { id: deckId }, data: { ...owner, updatedAt: deck.updatedAt } });
+    return this.saved(user, deckId);
   }
 
   async remove(user: AuthenticatedUser, deckId: string): Promise<void> {
@@ -660,6 +697,7 @@ function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
+    archivedAt: deck.archivedAt?.toISOString() ?? null,
     updatedAt: deck.updatedAt.toISOString(),
   };
 }
@@ -674,6 +712,7 @@ function present(deck: DeckRow, canEdit: boolean) {
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
+    archivedAt: deck.archivedAt?.toISOString() ?? null,
     createdAt: deck.createdAt.toISOString(),
     updatedAt: deck.updatedAt.toISOString(),
   };
