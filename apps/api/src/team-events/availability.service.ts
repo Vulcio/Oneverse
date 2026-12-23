@@ -81,7 +81,7 @@ export class AvailabilityService {
       this.awayOf(userIds, from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: [...new Set(dates.map((d) => d.eventId))] }, date: { gte: day(from), lte: day(to) } },
-        include: { user: { select: { displayName: true } } },
+        include: { user: { select: { displayName: true } }, uploadLink: { select: { sentAt: true } } },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -146,6 +146,8 @@ export class AvailabilityService {
           guest: !row.userId ? ("external" as const) : memberIds.has(row.userId) ? null : ("account" as const),
           // How to reach a speaker without an account (issue #523): the admins only.
           guestEmail: isAdmin ? row.guestEmail : null,
+          // The link they send files with (issue #526): when it was last sent.
+          speakerLinkSentAt: isAdmin ? (row.uploadLink?.sentAt.toISOString() ?? null) : null,
           mine,
           note: isAdmin || mine ? row.note : null,
           // A place one took oneself (issue #528): one may give it up.
@@ -405,7 +407,7 @@ export class AvailabilityService {
       this.awayOf([userId], from, to),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: { in: events.map((e) => e.id) }, date: { gte: day(from), lte: day(to) } },
-        include: { user: { select: { displayName: true } } },
+        include: { user: { select: { displayName: true } }, uploadLink: { select: { sentAt: true } } },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -513,6 +515,9 @@ export class AvailabilityService {
                   partKey: row.partKey,
                   status: row.status,
                   guest: !row.userId ? ("external" as const) : row.userId === userId && !memberTeams.has(event.teamId) ? ("account" as const) : null,
+                  // As on the team's calendar (issues #523, #526): the admins only.
+                  guestEmail: membership?.role === "ADMIN" ? row.guestEmail : null,
+                  speakerLinkSentAt: membership?.role === "ADMIN" ? (row.uploadLink?.sentAt.toISOString() ?? null) : null,
                   mine: row.userId === userId,
                   note: row.userId === userId ? row.note : null,
                   volunteered: !!row.userId && row.assignedByUserId === row.userId,

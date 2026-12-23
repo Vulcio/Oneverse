@@ -8,6 +8,7 @@ import { clashingDates, eventClashes, refuseClashes } from "../locations/booking
 import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations/booking-approvals.js";
 import { BookingsService } from "../locations/bookings.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { StorageService } from "../storage/storage.service.js";
 import { leadersOn, signedUpFor, signupKey } from "./signups.js";
 import type { CreateTeamEventDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
 
@@ -193,6 +194,7 @@ export class TeamEventsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly bookings: BookingsService,
+    private readonly storage: StorageService,
   ) {}
 
   /** Who signed up for an event's coming dates, from `today` (signedUpFor): each date and its people. */
@@ -577,7 +579,10 @@ export class TeamEventsService {
     const today = localDate(new Date(), event.timeZone);
     const signedUp = await this.signedUp(eventId, today);
     const empty = event.dates.filter((row) => dateText(row.date) >= today && row.setlist && row.setlist._count.items === 0).map((row) => row.setlist!.id);
+    // What speakers sent for its dates (issue #526) goes with it.
+    const sent = await this.prisma.client.teamEventFile.findMany({ where: { eventId }, select: { storageKey: true } });
     await this.prisma.client.teamEvent.delete({ where: { id: eventId } });
+    await this.storage.deleteUnreferenced(sent.map((file) => file.storageKey));
     await this.releaseSets(empty);
     // Those signed up for a coming date of it are told, once each.
     const team = await this.teamName(teamId);
@@ -750,6 +755,7 @@ export class TeamEventsService {
         await tx.teamEventAssignment.deleteMany({ where: { eventId: id, date: now.date } });
         await tx.teamEventAnswer.updateMany({ where: at, data: now });
         await tx.teamEventAssignment.updateMany({ where: at, data: now });
+        await tx.teamEventFile.updateMany({ where: at, data: now });
         await tx.teamEventReminder.deleteMany({ where: { eventId: id, date: { in: [at.date, now.date] } } });
       }
       // Its rehearsals (issue #635): its own ones move as many days; the usual one's change for it and the replies follow it.

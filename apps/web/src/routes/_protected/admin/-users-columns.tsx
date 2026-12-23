@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@oneverse/ui/components/dropdown-menu";
 import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { initials } from "@oneverse/ui/lib/initials";
 import { cn } from "@oneverse/ui/lib/utils";
 

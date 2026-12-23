@@ -326,6 +326,16 @@ export const AssignPartSchema = z
   .refine((place) => !place.guestName || !!place.guestEmail, "Someone without an account needs guestEmail");
 export type AssignPartRequest = z.input<typeof AssignPartSchema>;
 
+/** The files speakers sent (issue #526) for an event's date, or for a set: its date's. */
+export const EventFilesQuerySchema = z
+  .strictObject({
+    eventId: optional(z.string().trim().min(1).max(64)),
+    date: optional(date("date")),
+    setlistId: optional(z.string().trim().min(1).max(64)),
+  })
+  .refine((query) => (query.setlistId ? !query.eventId && !query.date : !!query.eventId && !!query.date), "Either eventId and date, or setlistId, is needed");
+export type EventFilesQuery = z.input<typeof EventFilesQuerySchema>;
+
 /** Someone puts themselves on an open place (issue #528): the event, its date and the part's key. */
 export const VolunteerSchema = z.strictObject({
   teamId: z.string().trim().min(1).max(64),

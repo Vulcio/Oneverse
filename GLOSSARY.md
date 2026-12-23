@@ -205,6 +205,9 @@ A position of an event date that members of other teams may take.
 Someone signed up for an event date, with or without an account: the places they take, their answers, and what it costs. An event's registration is set up once and each date has its own list.
 _Avoid_: booking (that's a room's or resource's), signup, RSVP (that's a member's answer), ticket (a QR code for one place, later)
 
+**Upload link**:
+What a team's admin emails someone on the line-up without an account, so they send files for that date: one per place, good until the date is over. Their files belong to the date.
+
 **Place kind**:
 What a registration counts, with its own limit and maybe a price: Adult, Child, Bus seat, Meal.
 _Avoid_: ticket type, category

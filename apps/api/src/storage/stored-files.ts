@@ -69,6 +69,8 @@ export const STORED_FILES: StoredFileKind[] = [
   { table: "DeckFile", keys: ["storageKey"], counts: [{ join: `JOIN "Deck" p ON p.id = f."deckId"`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
   // Quizzes' pictures, sounds and videos (issue #700).
   { table: "QuizFile", keys: ["storageKey"], counts: [{ join: `JOIN "Quiz" p ON p.id = f."quizId"`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
+  // Files a speaker without an account sent for a team's date (issue #526): the team's.
+  { table: "TeamEventFile", keys: ["storageKey"], counts: [{ join: `JOIN "TeamEvent" p ON p.id = f."eventId"`, team: `p."teamId"`, person: `NULL::text`, bytes: `f."sizeBytes"` }] },
 ];
 
 /** Whether anything in the server's storage still names this object: one row, `used`. */

@@ -8,7 +8,7 @@ import { LocaleProvider } from "@oneverse/app/components/locale-provider";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { apiClient } from "#/lib/api-client";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { getSession } from "@oneverse/app/server-auth";
 import { signInFirst } from "@oneverse/app/join";
 import { loadLocale } from "@oneverse/app/i18n";

@@ -17,6 +17,7 @@ import { RegistrationCard } from "../components/registration-card";
 import { RehearsalsCard } from "../components/rehearsals";
 import { DateScreensCard } from "../components/screen-requests";
 import { DateSeries } from "../components/series";
+import { SpeakerFilesCard } from "../components/speaker-files";
 import { SetAvailabilityCard } from "../components/set-availability";
 import { editEventHref } from "../edit-link";
 import { HostLink, usePlanning } from "../host";
@@ -225,6 +226,8 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
             </CardContent>
           </Card>
         ) : null}
+        {/* What its speakers sent (issue #526); nothing shows until they do. */}
+        {!date.rehearsalFor ? <SpeakerFilesCard of={{ eventId: date.eventId, date: date.date }} refreshKey={revision} /> : null}
         {/* Registration (issue #593): its managers set it up and see who registered; members get the link. */}
         {open && !date.rehearsalFor ? <RegistrationCard teamEventId={date.eventId} date={date.date} title={date.title} /> : null}
         {/* The organisation's screens (issue #623): ask to use one on this date. */}

@@ -6,7 +6,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { readChartOnDevice, readChartOnServer, type ReadProgress } from "#/lib/read-chart";
 import { isChartImage, isPdf } from "./attachment-types";
 import { FindChords } from "./find-chords";

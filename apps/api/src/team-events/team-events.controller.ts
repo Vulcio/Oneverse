@@ -9,9 +9,11 @@ import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
 import { TeamReaderGuard } from "../common/guards/team-reader.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
+import { RateLimit } from "../security/rate-limit.decorator.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { AvailabilityService } from "./availability.service.js";
 import { CalendarFeedService } from "./calendar-feed.service.js";
+import { EventFilesService } from "./event-files.service.js";
 import { EventTypesService } from "./event-types.service.js";
 import { JoinsService } from "./joins.service.js";
 import { LineupService } from "./lineup.service.js";
@@ -38,6 +40,7 @@ export class TeamEventsController {
     private readonly reminders: RemindersService,
     private readonly lineup: LineupService,
     private readonly joins: JoinsService,
+    private readonly files: EventFilesService,
     private readonly access: AccessPolicyService,
     private readonly feeds: CalendarFeedService,
     private readonly types: EventTypesService,
@@ -233,6 +236,14 @@ export class TeamEventsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   unassign(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
     return this.lineup.unassign(teamId, eventId, dateParam(date), assignmentId, user.id);
+  }
+
+  /** Someone without an account is emailed a link to send files for the date (issue #526); sent again, it replaces the last one. */
+  @Post("events/:eventId/dates/:date/lineup/:assignmentId/speaker-link")
+  @UseGuards(TeamAdminGuard)
+  @RateLimit("heavy")
+  sendSpeakerLink(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
+    return this.files.sendLink(teamId, eventId, dateParam(date), assignmentId, user.id);
   }
 
   /** An offer that waits for an admin (issue #559) is confirmed: by the team's admins or its organisation's (the service checks). */

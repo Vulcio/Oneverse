@@ -1,0 +1,176 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { SPEAKER_FILE_LIMITS, speakerFileType, speakerLinkEmail, eventDates, type EventFile, type EventFiles, type Messages, type SpeakerLink, type SpeakerUploadPage } from "@oneverse/core";
+import en from "@oneverse/core/i18n/locales/en";
+import fr from "@oneverse/core/i18n/locales/fr";
+import type { TeamEventFile } from "@oneverse/db";
+import type { Request, Response } from "express";
+import { createHash, randomBytes } from "node:crypto";
+import { AccessPolicyService } from "../access/access-policy.service.js";
+import { sendSpeakerLinkEmail } from "../auth/email.js";
+import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
+import { oneverseUrl, songverseUrl } from "../common/utils/web-apps.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { sendFile } from "../files/send-file.js";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
+import { StorageService } from "../storage/storage.service.js";
+import { AvailabilityService } from "./availability.service.js";
+import { changesOf, comingDate, dateText, day, timingOf, titleOn } from "./team-events.service.js";
+
+const MESSAGES: Record<string, Messages> = { en, fr };
+const HOUR_MS = 60 * 60 * 1000;
+const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/**
+ * Files for an event's date from a speaker without an account (issue #526):
+ * the team's admins send them a link, one per place on the line-up, good
+ * until the date is over or the place is gone. It opens a page with the date
+ * and the files sent through it, nothing else. Whoever sees the date sees them.
+ */
+@Injectable()
+export class EventFilesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly quota: StorageQuotaService,
+    private readonly availability: AvailabilityService,
+    private readonly access: AccessPolicyService,
+  ) {}
+
+  /** A new link for a place, emailed to its speaker; the one sent before stops working. Given back too, to pass on another way. */
+  async sendLink(teamId: string, eventId: string, date: string, assignmentId: string, by: string): Promise<SpeakerLink> {
+    const event = await comingDate(this.prisma.client, teamId, eventId, date);
+    const place = await this.prisma.client.teamEventAssignment.findFirst({ where: { id: assignmentId, eventId, date: day(date) }, select: { id: true, userId: true, guestName: true, guestEmail: true } });
+    if (!place) throw new NotFoundException("Not on the line-up");
+    if (place.userId || !place.guestEmail) throw new BadRequestException(["Only someone without an account, with an email, is sent a link"]);
+    const token = randomBytes(24).toString("base64url");
+    const fresh = { tokenHash: hash(token), sentAt: new Date() };
+    await this.prisma.client.teamEventUploadLink.upsert({ where: { assignmentId }, create: { assignmentId, ...fresh }, update: fresh });
+    const sender = await this.prisma.client.user.findUnique({ where: { id: by }, select: { locale: true } });
+    const locale = sender?.locale && MESSAGES[sender.locale] ? sender.locale : "en";
+    const [when] = eventDates(timingOf(event), date, date, changesOf(event));
+    const url = `${oneverseUrl() ?? songverseUrl()}/speaker/${token}`;
+    const email = speakerLinkEmail({ name: place.guestName ?? "", event: titleOn(event, date), team: event.team.name, startsAt: when!.startsAt, timeZone: event.timeZone }, MESSAGES[locale]!, locale);
+    let emailed = false;
+    try {
+      emailed = (await sendSpeakerLinkEmail(place.guestEmail, { ...email, url })) === "sent";
+    } catch {
+      // The provider refused it: the admin is told, and has the link to pass on.
+    }
+    return { url, emailed, sentAt: fresh.sentAt.toISOString() };
+  }
+
+  /** The place a link is for, while it's good: its date to come, not cancelled. */
+  private async byToken(token: string) {
+    const link = await this.prisma.client.teamEventUploadLink.findUnique({
+      where: { tokenHash: hash(token) },
+      select: { assignment: { select: { id: true, eventId: true, date: true, guestName: true, status: true, event: { select: { teamId: true } } } } },
+    });
+    const place = link?.assignment;
+    if (!place || place.status === "DECLINED") throw notFound();
+    const date = dateText(place.date);
+    const event = await comingDate(this.prisma.client, place.event.teamId, place.eventId, date).catch(() => {
+      throw notFound();
+    });
+    return { place, event, date };
+  }
+
+  /** GET /public/speaker/:token */
+  async page(token: string): Promise<SpeakerUploadPage> {
+    const { place, event, date } = await this.byToken(token);
+    const [when] = eventDates(timingOf(event), date, date, changesOf(event));
+    const files = await this.prisma.client.teamEventFile.findMany({ where: { assignmentId: place.id }, orderBy: { createdAt: "asc" } });
+    return { name: place.guestName ?? "", title: titleOn(event, date), team: event.team.name, startsAt: when!.startsAt, endsAt: when!.endsAt, timeZone: event.timeZone, files: files.map(({ id, filename, sizeBytes }) => ({ id, filename, sizeBytes })) };
+  }
+
+  /** Before a file is read: the link is good, and there's room for it. */
+  async assertCanSend(token: string, bytes: number) {
+    const found = await this.byToken(token);
+    if ((await this.prisma.client.teamEventFile.count({ where: { assignmentId: found.place.id } })) >= SPEAKER_FILE_LIMITS.files) throw new ConflictException({ code: "TOO_MANY_FILES", message: `At most ${SPEAKER_FILE_LIMITS.files} files` });
+    await this.quota.assertTeamHasRoom(found.place.event.teamId, bytes);
+    return found;
+  }
+
+  async send(token: string, file: UploadedDiskFile | undefined): Promise<SpeakerUploadPage> {
+    if (!file) throw new BadRequestException(["file is needed"]);
+    const mimeType = speakerFileType(file.originalname);
+    if (!mimeType) throw new BadRequestException({ code: "FILE_TYPE", message: "That kind of file isn't taken" });
+    const { place, date } = await this.assertCanSend(token, file.size);
+    const stored = await this.storage.putUpload(file, mimeType);
+    await this.prisma.client.teamEventFile.create({
+      data: { eventId: place.eventId, date: day(date), assignmentId: place.id, sentBy: place.guestName ?? "", filename: file.originalname.slice(0, 255), mimeType, sizeBytes: file.size, storageKey: stored.hash },
+    });
+    return this.page(token);
+  }
+
+  /** One of the files sent through this link, taken back. */
+  async takeBack(token: string, fileId: string): Promise<SpeakerUploadPage> {
+    const { place } = await this.byToken(token);
+    const file = await this.prisma.client.teamEventFile.findFirst({ where: { id: fileId, assignmentId: place.id } });
+    if (!file) throw new NotFoundException("No such file");
+    await this.delete(file);
+    return this.page(token);
+  }
+
+  /** A date's files for whoever sees the date, or a set's: its dates'. An organisation's event is one date, whichever team the speaker is on. */
+  async list(viewer: AuthenticatedUser, of: { eventId: string; date: string } | { setlistId: string }): Promise<EventFiles> {
+    const dates = "setlistId" in of ? (await this.prisma.client.teamEventDate.findMany({ where: { setlistId: of.setlistId }, select: { eventId: true, date: true } })).map((row) => ({ eventId: row.eventId, date: dateText(row.date) })) : [of];
+    const seen = (await Promise.all(dates.map(async (one) => ((await this.sees(viewer.id, one.eventId, one.date)) ? one : null)))).filter((one) => one !== null);
+    if (seen.length === 0) throw new NotFoundException("No such date on your calendar");
+    const files = await this.prisma.client.teamEventFile.findMany({
+      where: { OR: await Promise.all(seen.map(async (one) => ({ eventId: { in: await this.partsOf(viewer, one.eventId) }, date: day(one.date) }))) },
+      include: { event: { select: { teamId: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    const runs = new Map(await Promise.all([...new Set(files.map((file) => file.event.teamId))].map(async (teamId) => [teamId, await this.access.runsTeam(viewer, teamId)] as const)));
+    return { files: files.map((file) => view(file, runs.get(file.event.teamId)!)) };
+  }
+
+  async remove(viewer: AuthenticatedUser, fileId: string): Promise<void> {
+    const file = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId }, include: { event: { select: { teamId: true } } } });
+    if (!file || !(await this.sees(viewer.id, file.eventId, dateText(file.date)))) throw new NotFoundException("No such file");
+    if (!(await this.access.runsTeam(viewer, file.event.teamId))) throw new ForbiddenException("Only the team's admins remove its files");
+    await this.delete(file);
+  }
+
+  /** GET /event-files/:id/content: at its signed address. */
+  async sendContent(fileId: string, expires: string | undefined, signature: string | undefined, req: Request, res: Response): Promise<void> {
+    const file = await this.prisma.client.teamEventFile.findUnique({ where: { id: fileId } });
+    if (!file || !isValidAddress("event-files", `${file.id}.${file.storageKey}`, expires, signature)) throw new NotFoundException("No such file");
+    await sendFile(this.storage, file, req, res, "inline");
+  }
+
+  private async sees(userId: string, eventId: string, date: string): Promise<boolean> {
+    return this.availability.myDate(userId, eventId, date).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof NotFoundException) return false;
+        throw error;
+      },
+    );
+  }
+
+  /** The events that are the same one for people: an organisation's, one per group it needs - but a hidden team's (issue #664), which only its own see. */
+  private async partsOf(viewer: AuthenticatedUser, eventId: string): Promise<string[]> {
+    const event = await this.prisma.client.teamEvent.findUnique({ where: { id: eventId }, select: { organizationEvent: { select: { id: true, organizationId: true } } } });
+    if (!event?.organizationEvent) return [eventId];
+    const hidden = await this.access.hiddenTeamIds(viewer, event.organizationEvent.organizationId);
+    return (await this.prisma.client.teamEvent.findMany({ where: { organizationEventId: event.organizationEvent.id }, select: { id: true, teamId: true } })).filter((one) => !hidden.has(one.teamId)).map((one) => one.id);
+  }
+
+  private async delete(file: Pick<TeamEventFile, "id" | "storageKey">): Promise<void> {
+    await this.prisma.client.teamEventFile.delete({ where: { id: file.id } });
+    await this.storage.deleteUnreferenced([file.storageKey]);
+  }
+}
+
+const notFound = () => new NotFoundException({ code: "SPEAKER_LINK_OVER", message: "This link doesn't work any more" });
+
+function view(file: TeamEventFile, canRemove: boolean): EventFile {
+  // The end of the next hour at least: long enough to open it, and the page asks again.
+  const expires = (Math.floor(Date.now() / HOUR_MS) + 2) * HOUR_MS;
+  const query = new URLSearchParams({ expires: String(expires), signature: signAddress("event-files", `${file.id}.${file.storageKey}`, expires) });
+  const origin = new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
+  return { id: file.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, sentBy: file.sentBy, createdAt: file.createdAt.toISOString(), url: `${origin}/event-files/${encodeURIComponent(file.id)}/content?${query}`, canRemove };
+}

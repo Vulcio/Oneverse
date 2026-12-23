@@ -2,7 +2,7 @@ import { UNUSED_AFTER_DAYS, type UnusedFilesReport } from "@oneverse/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";

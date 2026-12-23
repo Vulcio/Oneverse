@@ -1779,6 +1779,7 @@ model TeamEvent {
   answers             TeamEventAnswer[]
   reminders           TeamEventReminder[]
   lineup              TeamEventAssignment[]
+  files               TeamEventFile[]
   rehearsalFor        TeamEvent?            @relation("Rehearsals", fields: [rehearsalForId], references: [id], onDelete: Cascade)
   rehearsals          TeamEvent[]           @relation("Rehearsals")
   organizationEvent   OrganizationEvent?    @relation(fields: [organizationEventId], references: [id], onDelete: Cascade)
@@ -2237,9 +2238,47 @@ model TeamEventAssignment {
   event      TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user       User?     @relation("Assignments", fields: [userId], references: [id], onDelete: Cascade)
   assignedBy User?     @relation("AssignmentsMade", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  // A speaker without an account sends files through a link (issue #526).
+  uploadLink TeamEventUploadLink?
+  files      TeamEventFile[]
 
   @@unique([eventId, date, partKey, userId])
   @@index([userId, date])
+}
+
+// The link a speaker without an account sends files with (issue #526): one for
+// their place, good until its date is over; sent again, it replaces the last.
+// Only its token's hash is kept.
+model TeamEventUploadLink {
+  id           String   @id @default(cuid())
+  assignmentId String   @unique
+  tokenHash    String   @unique
+  sentAt       DateTime @default(now())
+
+  assignment TeamEventAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+// A file a speaker sent for a date (issue #526): slides, notes, readings.
+// It stays with the date when its sender is taken off the line-up.
+model TeamEventFile {
+  id           String   @id @default(cuid())
+  eventId      String
+  date         DateTime @db.Date
+  assignmentId String?
+  // Their name on the line-up when they sent it.
+  sentBy       String
+  filename     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String
+  createdAt    DateTime @default(now())
+
+  event      TeamEvent            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignment TeamEventAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, date])
+  @@index([assignmentId])
+  @@index([storageKey])
 }
 
 // A reminder sent for one date of an event (issue #235), so it's sent once:

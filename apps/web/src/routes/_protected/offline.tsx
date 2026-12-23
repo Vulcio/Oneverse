@@ -17,7 +17,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { apiClient } from "#/lib/api-client";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { deleteOffline, forgetOffline, keysOffline } from "#/lib/offline-db";
 import { deviceStorage, offlineDays, onOfflineSync, setOfflineDays, syncOffline } from "#/lib/offline-data";
 import { formatSetDate, setlistTitle } from "#/lib/setlists";
