@@ -525,7 +525,7 @@ function Rail({
     return <RailItem key={entry.id} label={entry.label} icon={entry.icon} active={marked === entry.id || (!entry.panel && entry.here)} element={element} pinned={entry.pin} preview={panelOf} onPreview={onPreview} iconsOnly={iconsOnly} />;
   };
   return (
-    <nav className="bg-app-rail flex h-full w-[5.375rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
+    <nav className="bg-app-rail flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
       {/* The other apps (issue #552): the app's logo opens them (issue #668). */}
       <div className="flex shrink-0 justify-center px-1 pt-3 pb-3 rail-compact:pt-2 rail-compact:pb-1">
         <AppSwitcher current="songverse" api={apiClient} admin={session.isGlobalAdmin} home="/library" />

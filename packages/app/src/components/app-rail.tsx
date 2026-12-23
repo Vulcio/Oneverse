@@ -59,11 +59,11 @@ export function AppRail({ app, api, session, items, account, home, alone = false
   const { t } = useTranslation();
   const { top, apart } = splitItems(items);
   return (
-    <nav className={cn("app-tint bg-app-rail flex h-full w-[5.375rem] shrink-0 flex-col border-r", className)} aria-label={t("nav.rail")} data-testid={testId}>
+    <nav className={cn("app-tint bg-app-rail flex h-full w-[4.75rem] shrink-0 flex-col border-r", className)} aria-label={t("nav.rail")} data-testid={testId}>
       <div className="flex shrink-0 justify-center px-1 pt-3 pb-3">
         {alone ? <AppHomeLink current={app} home={home} /> : <AppSwitcher current={app} api={api} admin={session.isGlobalAdmin} home={home} />}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto px-0.5">
         {top.map((item) => (
           <RailButton key={item.id} item={item} />
         ))}
@@ -114,7 +114,7 @@ function RailButton({ item, wide = false }: { item: RailItem; wide?: boolean }) 
         aria-label={item.label}
         aria-current={item.active ? "true" : undefined}
         data-active={item.active || undefined}
-        className={cn(itemClass, wide ? "flex h-11 w-full items-center gap-3 px-3 text-sm" : "flex w-full flex-col items-center gap-0.5 py-1.5 text-center text-[0.6875rem] leading-tight max-sm:py-2")}
+        className={cn(itemClass, wide ? "flex h-11 w-full items-center gap-3 px-3 text-sm" : "flex w-full flex-col items-center gap-0.5 py-1.5 text-center text-[0.625rem] leading-tight max-sm:py-2")}
       >
         {item.icon}
         <span className={wide ? "truncate" : "w-full hyphens-auto break-words max-sm:sr-only"}>{item.label}</span>
