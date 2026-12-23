@@ -83,7 +83,7 @@ const clickText = (text) => async (page) => {
   await page.waitForTimeout(800);
 };
 
-const ADMIN = ["", "users", "teams", "organizations", "roles", "auth", "security", "storage", "backups", "stem-separation", "metadata", "catalogs", "bibles", "instruments", "notifications", "announcements", "collaboration", "error-reporting", "plugins", "server"];
+const ADMIN = ["", "users", "teams", "organizations", "roles", "auth", "security", "storage", "backups", "stem-separation", "metadata", "catalogs", "bibles", "instruments", "notifications", "announcements", "collaboration", "error-reporting", "plugins", "server", "agents", "features", "free-pictures"];
 
 const PAGES = [
   // Oneverse: what's yours.
@@ -171,7 +171,7 @@ const PAGES = [
   P("10 Plan", "notifications", "/notifications"),
   P("10 Plan", "settings-plan", "/settings/plan"),
   // Admin.
-  ...ADMIN.map((section) => S("11 Admin", section || "overview", `/admin${section ? `/${section}` : ""}`)),
+  ...ADMIN.map((section) => O("11 Admin", section || "overview", `/admin${section ? `/${section}` : ""}`)),
   // Signed out.
   { area: "12 Signed out", name: "sign-in", url: `${ONEVERSE}/sign-in`, signedOut: true },
   // A page whose id wasn't found ("/teams/") is left out.

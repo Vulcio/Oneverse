@@ -5,7 +5,7 @@
 // (cropped round) and removes it; an admin gives them another name and
 // shows it (issue #512); the admin's settings.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { png, startFakeProviders } from "../lib/fake-providers.mjs";
 
 const fake = await startFakeProviders();
@@ -90,7 +90,7 @@ await step("an admin gives them another name, shown instead: the page follows, t
 });
 
 await step("the admin's artist settings", async () => {
-  await page.goto(`${WEB}/admin/metadata`);
+  await page.goto(`${ONEVERSE}/admin/metadata`);
   const card = page.getByTestId("artist-settings");
   await card.getByText("Currently using: the defaults (on).").waitFor();
   await card.getByLabel("Look up artists' pictures and bios").uncheck();

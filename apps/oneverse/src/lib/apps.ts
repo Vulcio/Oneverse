@@ -24,8 +24,8 @@ export function appAddresses() {
 }
 
 /** The paths Plan has (as planiverse's planning-host.ts): a notification's path that isn't one opens in Songverse. */
-/** The home's own pages a notification opens here: a date's (issue #575), a set's running order (issue #521). */
-const HOME_PATHS = /^\/(events\/|series\/|teams(\/|$|[?#])|requests(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
+/** The home's own pages a notification opens here: a date's (issue #575), a set's running order (issue #521), Admin's (issue #850). */
+const HOME_PATHS = /^\/(admin(\/|$|[?#])|events\/|series\/|teams(\/|$|[?#])|requests(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
 
 const PLAN_PATHS = /^\/(calendar|teams|organizations|account|notifications)(\/|$|[?#])/;
 

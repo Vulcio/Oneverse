@@ -6,7 +6,7 @@
 // Admin > Agents in Songverse keeps the hosts allowed, and turns registration
 // off while some are.
 import { chromium } from "playwright";
-import { API, ONEVERSE, WEB, api, check, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, api, check, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
 
 const REDIRECT = "http://127.0.0.1:7998/callback";
 const MCP = `${API}/mcp`;
@@ -89,7 +89,7 @@ try {
     const adminPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page = adminPage;
     await signIn(adminPage, admin);
-    await adminPage.goto(`${WEB}/admin/agents`);
+    await adminPage.goto(`${ONEVERSE}/admin/agents`);
     await adminPage.getByRole("heading", { name: "Agents" }).waitFor();
     check("the MCP address is shown", (await adminPage.getByTestId("mcp-address").textContent()) === MCP);
     check("on by default", await adminPage.getByTestId("agents-enabled").isChecked());

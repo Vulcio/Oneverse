@@ -562,7 +562,7 @@ A new major can't open an older one's data, so don't change the image on the
 existing database: copy it into a new one. Dokploy also picks where a database
 keeps its data from the image it's created with.
 
-1. Press **Back up now** in Songverse's Admin > Backups and wait for it to say
+1. Press **Back up now** in Oneverse's Admin > Backups and wait for it to say
    done: it's the copy to go back to.
 2. In Dokploy, create a **new** Postgres database, its image set to
    `postgres:19` in the form, and deploy it. Leave the old one running.

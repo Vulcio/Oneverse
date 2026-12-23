@@ -1,6 +1,6 @@
 ---
 title: Administration
-description: Relire les chants proposés au catalogue global, et gérer un serveur Songverse.
+description: Relire les chants proposés au catalogue global, et gérer un serveur Oneverse.
 ---
 
 <div data-audience="reviewer admin">
@@ -25,7 +25,15 @@ La page **Relecture** liste aussi les **Modifications proposées** pour les chan
 
 ## Administrateurs globaux
 
-Les administrateurs globaux gèrent tout le serveur depuis **Administration**, dans la colonne de la barre latérale : son panneau s'ouvre sur le **Tableau de bord** (les relecteurs trouvent **Relecture** dans la colonne).
+Les administrateurs globaux gèrent tout le serveur depuis **Administration**, un seul endroit chez Oneverse pour toutes les applications : en haut de l'accueil d'Oneverse, en bas de la colonne dans Songverse, et dans chaque application sous **Changer d'application**. Les anciens liens vers l'administration de Songverse marchent toujours.
+
+Ses pages sont sur le côté, ou dans la liste en haut sur un téléphone, regroupées selon ce qu'elles concernent :
+
+- **Personnes** - les utilisateurs, les équipes, les organisations et les rôles ;
+- **Serveur** - ce qui compte pour toutes les applications : la connexion, la sécurité, les notifications, le stockage, les sauvegardes… ;
+- **Contenu partagé** - les Bibles ;
+- **Songverse** - les instruments, la séparation en pistes, les catalogues et les métadonnées, avec la **Relecture**, qui s'ouvre dans Songverse ;
+- **Slides** - les images libres.
 
 Les administrateurs globaux voient et modifient le catalogue global, et les chants qui y sont envoyés en relecture. Les chants personnels et ceux des équipes restent à leurs propriétaires : un administrateur global n'en voit un que comme n'importe qui (partagé avec lui, ou dans une de ses équipes ou déroulés), dans les déroulés comme par son lien.
 
@@ -175,7 +183,7 @@ Les **Bibles importées** sont des traductions importées depuis un fichier - Ze
 
 La page **Serveur** montre les tâches de fond et a deux tâches de maintenance : **Vérifier** compare les migrations de la base de données présentes sur le serveur avec celles appliquées, et **Exécuter le script de départ** réapplique les données intégrées (catégories d'étiquettes, étiquettes, accordages). On peut le relancer sans risque.
 
-En haut de **Tâches de fond** s'affiche la version d'Oneverse qui tourne (`0.9.0`, ou `0.9.0-dev` pour une version qui n'est pas une publication, avec son commit quand il est connu) et la dernière migration de la base de données, comme sur `/health` ; si le Worker tourne une autre version que l'API, c'est signalé : redéployez-le avec l'API. La version s'affiche aussi en bas de la barre latérale de l'administration, sur chaque page ; elle ouvre **Serveur**.
+En haut de **Tâches de fond** s'affiche la version d'Oneverse qui tourne (`0.9.0`, ou `0.9.0-dev` pour une version qui n'est pas une publication, avec son commit quand il est connu) et la dernière migration de la base de données, comme sur `/health` ; si le Worker tourne une autre version que l'API, c'est signalé : redéployez-le avec l'API. Sur un ordinateur, la version s'affiche aussi sous la liste des pages de l'administration, sur chacune ; elle ouvre **Serveur**.
 
 **Tâches de fond** montre si le Worker - le processus serveur qui fait le travail lent en arrière-plan (trouver illustrations et artistes, les imports de recueils, les prises enregistrées, les imports de Bibles, le nettoyage horaire des transferts expirés et des sessions en direct que plus personne ne mène, l'historique de ce qui a été fait dans chaque session en direct, gardé 90 jours après sa fin) - tourne, combien de tâches attendent dans chaque file ou ont échoué, et le résultat des dernières, actualisés toutes les quelques secondes. Les recherches en lot de l'administrateur ont leur propre file : les recherches d'un nouveau chant n'attendent jamais derrière. Les chants d'un import en masse sont cherchés en ligne un par un, dans une file à eux (**song-info**, voir [Import en masse](/fr/songbooks/#import-en-masse)) : chaque résultat dit ce qui a été complété, ou pourquoi rien ne l'a été. Les chants liés à MusicBrainz avant que leurs infos soient gardées avec le lien les ont enregistrées une fois, par un rattrapage qui se lance de lui-même au démarrage du serveur. Il signale aussi un Worker sans `SETTINGS_ENCRYPTION_KEY`, ou pas celle de l'API : il ne peut alors pas utiliser les secrets enregistrés ici (clés des sources, stockage). Il indique quel ffmpeg a le Worker, qui convertit les prises enregistrées en Opus (voir [Enregistrer une piste](/fr/library/#enregistrer-une-piste)) ; sans lui, les prises restent telles qu'enregistrées (WAV), environ huit fois plus lourdes. **Planifiées** liste les tâches qui se lancent d'elles-mêmes - **Déroulés des dates des calendriers d'équipe** toutes les 6 heures, **Rappels du calendrier** toutes les heures, **Suppression des anciennes notifications (lues après 90 jours, non lues après un an)** tous les jours, **Historique des sessions en direct** toutes les minutes, **Sessions en direct que personne ne mène, et historiques de plus de 90 jours** toutes les heures - avec **Lancer maintenant** pour chacune. **Sections reprises** parcourt tous les chants à la recherche de sections écrites à nouveau (voir [Sections reprises](/fr/song-editor/#sections-reprises)) : **Compter** dit combien de chants en ont, de chaque sorte, sans rien changer ; **Lier les identiques et transposées** les lie dans tous les chants (chacune gardée dans l'historique de son chant), en laissant celles qui ont des accords ou des lignes à elles aux éditeurs du chant. **Tâches en échec** liste les tâches qui ont échoué, avec la raison ; **Effacer les tâches en échec** vide cette liste, dans toutes les files. **Aucun Worker ne tourne** signifie que les tâches attendent : voir Deploy.md dans le dépôt pour en installer un, ou laisser l'API les exécuter elle-même (`JOBS_IN_API`).
 

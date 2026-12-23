@@ -5,7 +5,7 @@
 // accounts sign in as before. Switched back off at the end, so the other
 // suites can sign their users up.
 import { chromium } from "playwright";
-import { API, ORIGIN, WEB, api, call, check, finish, logOffset, signIn, sql, stamp, stepper, user, waitForLog } from "../lib/harness.mjs";
+import { API, ONEVERSE, ORIGIN, WEB, api, call, check, finish, logOffset, signIn, sql, stamp, stepper, user, waitForLog } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -126,7 +126,7 @@ try {
   await step("Admin > Users: the switch on, an invitation made, the list", async () => {
     await page.context().clearCookies();
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/users`);
+    await page.goto(`${ONEVERSE}/admin/users`);
     const card = page.getByTestId("invitations-card");
     if (!(await card.getByTestId("signup-invite-only-toggle").isChecked())) throw new Error("the switch is off");
     await card.locator("#invite-email").fill(email("from-admin"));

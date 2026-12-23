@@ -6,7 +6,7 @@
 // offers to turn it on here, links to the settings, and "Not now" stops
 // asking on this device; Getting started puts notifications first.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
 import { startFakePush } from "../lib/fake-push.mjs";
 
 let page;
@@ -36,7 +36,7 @@ try {
 
   await step("Admin > Notifications: not set up, then keys generated", async () => {
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/notifications`);
+    await page.goto(`${ONEVERSE}/admin/notifications`);
     await page.getByTestId("push-status").getByText("Not set up").waitFor();
     await page.getByTestId("vapid-generate").click();
     await page.getByTestId("push-status").getByText("Ready").waitFor();

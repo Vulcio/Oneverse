@@ -1,5 +1,5 @@
 import { type AttachmentAudience, type MusicBrainzWorkMatch, type LinkSearchServices, type SongLink, type SongVersionDetail, type StreamingLinkType, type TeamSummary } from "@oneverse/core";
-import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
+import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { StreamingLinkRow } from "#/components/streaming-link-row";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { apiClient } from "#/lib/api-client";
+import { oneverseUrl } from "@oneverse/app/public-env";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { FieldError } from "@oneverse/ui/components/field";
@@ -89,9 +90,9 @@ export function LinksTab({
                       ? {
                           text: t("songEditor.links.searchUnavailableAdmin", { service: label }),
                           action: (
-                            <Link to="/admin/metadata" className="font-medium text-primary hover:underline">
+                            <a href={`${oneverseUrl()}/admin/metadata`} className="font-medium text-primary hover:underline">
                               {t("songEditor.links.searchSetUp")}
-                            </Link>
+                            </a>
                           ),
                         }
                       : { text: t("songEditor.links.searchUnavailable", { service: label }) }

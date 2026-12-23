@@ -4,7 +4,7 @@
 // as read clears the count. A request to connect is answered right in the
 // list, and See all opens the Notifications page (issue #149).
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -123,7 +123,7 @@ try {
   await step("Admin > Notifications: the switch, where it comes from, back to the environment", async () => {
     await page.context().clearCookies();
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/notifications`);
+    await page.goto(`${ONEVERSE}/admin/notifications`);
     if (!(await page.getByTestId("notifications-email-enabled").isChecked())) throw new Error("saved on, should show on");
     await page.getByRole("button", { name: "Revert to environment variables" }).click();
     await page.getByRole("button", { name: "Confirm revert" }).click();

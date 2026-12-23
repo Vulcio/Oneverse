@@ -1,7 +1,7 @@
 // Admin > Instruments (issue #166): an admin adds an instrument; anyone picks
 // it in Settings > Songverse, and it's named on their dashboard.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -15,7 +15,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Instruments: the built-in list, and one added", async () => {
-    await page.goto(`${WEB}/admin/instruments`);
+    await page.goto(`${ONEVERSE}/admin/instruments`);
     await page.getByText("Celtic harp").waitFor();
     const form = page.getByTestId("instrument-form-new");
     await form.getByLabel("Name").fill(name);
@@ -34,7 +34,7 @@ try {
   });
 
   await step("removed: gone from their roles", async () => {
-    await page.goto(`${WEB}/admin/instruments`);
+    await page.goto(`${ONEVERSE}/admin/instruments`);
     const row = page.getByTestId(`custom-instrument-${name}`);
     await row.getByRole("button", { name: "Remove" }).click();
     await row.getByRole("button", { name: "Remove it from everyone" }).click();

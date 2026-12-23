@@ -5,7 +5,7 @@
 // the admin's artwork settings.
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { API, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { png, startFakeProviders } from "../lib/fake-providers.mjs";
 
 const fake = await startFakeProviders();
@@ -114,7 +114,7 @@ await step("removed: the cover made from its title", async () => {
 });
 
 await step("the admin's artwork settings", async () => {
-  await page.goto(`${WEB}/admin/metadata`);
+  await page.goto(`${ONEVERSE}/admin/metadata`);
   const settings = page.getByTestId("artwork-settings");
   await settings.getByText("Currently using: the defaults").waitFor();
   await settings.getByLabel("Find artwork for songs").uncheck();
@@ -128,7 +128,7 @@ await step("the admin's artwork settings", async () => {
   await settings.getByRole("button", { name: "Revert", exact: true }).click();
   await settings.getByText("Currently using: the defaults").waitFor();
   // Background jobs are on Admin > Server (issue #518).
-  await page.goto(`${WEB}/admin/server`);
+  await page.goto(`${ONEVERSE}/admin/server`);
   const jobs = page.getByTestId("background-jobs");
   await jobs.getByText(/The Worker is running|runs background jobs itself/).first().waitFor();
   await jobs.getByTestId("jobs-recent").getByText(/Tried \d+ songs, found artwork for \d+\./).first().waitFor({ timeout: 90000 });

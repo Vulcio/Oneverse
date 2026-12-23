@@ -30,7 +30,7 @@ try {
 
   await step("Admin > Users: by invitation only, then anyone asking for their organisation", async () => {
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/users`);
+    await page.goto(`${ONEVERSE}/admin/users`);
     const card = page.getByTestId("invitations-card");
     const toggle = card.getByTestId("signup-organization-requests-toggle");
     await toggle.waitFor();
@@ -119,7 +119,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const adminPage = await context.newPage();
     await signIn(adminPage, admin);
-    await adminPage.goto(`${WEB}/admin/organizations`);
+    await adminPage.goto(`${ONEVERSE}/admin/organizations`);
     const card = adminPage.locator("[data-request]", { hasText: name });
     await card.getByTestId("request-address-found").getByText("8 Quai des Chartrons 33000 Bordeaux · BAN").waitFor();
     if ((await card.getByTestId("request-phone").getAttribute("href")) !== "tel:+33556000000") throw new Error("no tel: link");

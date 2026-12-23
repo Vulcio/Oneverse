@@ -4,7 +4,7 @@
 // version's copyright beneath - against the suites' stand-in for YouVersion
 // (lib/fake-providers.mjs).
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeProviders, youversionKey } from "../lib/fake-providers.mjs";
 
 const fake = await startFakeProviders();
@@ -24,7 +24,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Bibles: no App Key, nothing to try", async () => {
-    await page.goto(`${WEB}/admin/bibles`);
+    await page.goto(`${ONEVERSE}/admin/bibles`);
     await page.getByTestId("youversion-source").getByText("no App Key").waitFor();
     if (await page.getByTestId("youversion-try").count()) throw new Error("a passage to try without a key");
   });
@@ -60,13 +60,15 @@ try {
   });
 
   await step("Ctrl K finds a passage as its reference is typed, and opens it on the Bible page (issue #803)", async () => {
+    await page.goto(`${WEB}/library`);
+    await page.waitForLoadState("networkidle");
     await page.keyboard.press("Control+k");
     const search = page.getByRole("dialog");
     await search.getByRole("combobox").fill("Psaume 23:1-2");
     await search.getByRole("option").filter({ hasText: "Psalms 23:1-2" }).click();
     await page.waitForURL("**/bible?reference=**");
     await page.getByText("Psalms 23:1-2").first().waitFor();
-    await page.goBack();
+    await page.goto(`${ONEVERSE}/admin/bibles`);
     await page.getByTestId("imported-bible").filter({ hasText: `Web Bible ${stamp}` }).waitFor();
   });
 

@@ -3,7 +3,7 @@
 // tells the people signed up for a date that its set is ready (the date
 // then shows it), and runs the reminders now from Admin > Background jobs.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -43,7 +43,7 @@ try {
   });
 
   await step("Admin > Background jobs: the calendar reminders run now", async () => {
-    await page.goto(`${WEB}/admin/server`);
+    await page.goto(`${ONEVERSE}/admin/server`);
     await page.getByTestId("run-event-reminders").click();
     await page.getByText("Queued: Calendar reminders").waitFor();
   });

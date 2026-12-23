@@ -67,7 +67,7 @@ Oneverse, c'est ce qui est à vous - vos dates, vos réponses, vos équipes et v
 
 ## Changer d'application
 
-Chaque application a en haut le même bouton **Changer d'application** : dans Songverse, c'est le logo de Songverse en haut de la barre latérale, avec une petite flèche dans son coin. Il ouvre la liste de l'accueil d'Oneverse, d'Oneverse Plan, de Songverse et de la console de Screen : les applications que vous avez sur l'accueil (ci-dessus), celle où vous êtes marquée. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; un déroulé entre Songverse et Screen (sa console pour ce déroulé). Sinon, elle s'ouvre sur son accueil. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
+Chaque application a en haut le même bouton **Changer d'application** : dans Songverse, c'est le logo de Songverse en haut de la barre latérale, avec une petite flèche dans son coin. Il ouvre la liste de l'accueil d'Oneverse, d'Oneverse Plan, de Songverse et de la console de Screen : les applications que vous avez sur l'accueil (ci-dessus), celle où vous êtes marquée. Chacune s'ouvre au même endroit quand elle l'a : une équipe, une organisation, une date ou le calendrier entre Plan et Songverse ; un déroulé entre Songverse et Screen (sa console pour ce déroulé). Sinon, elle s'ouvre sur son accueil. Les administrateurs du serveur ont **Administration** en dessous. La touche **Tab** l'atteint comme tout bouton, et dans Songverse, **Ctrl K** (**⌘ K** sur un Mac) trouve aussi les autres applications par leur nom : tapez **plan**.
 
 ## Se repérer
 
@@ -79,7 +79,7 @@ La barre latérale à gauche est la même sur chaque page. Sur son bord gauche, 
 - **Communauté** - vos **Équipes**, les groupes dont vous faites partie (voir [Équipes](/fr/teams/)), les **Organisations** sur un serveur qui en a, et les **Personnes** avec qui vous partagez des chants (voir [Personnes](/fr/people/)).
 - **Outils** - le **Métronome** (voir [Métronome](/fr/metronome/)), l'**Accordeur** (voir [Accordeur](/fr/tuner/)) et la **Bible** quand votre équipe l'a (voir [Bible](/fr/bible/)).
 - **Écrans** - vos écrans, et la vue **Opérateur** (voir [Écrans](/fr/screens/)).
-- En bas, pour les administrateurs, **Administration**, avec la **Relecture** dedans (les relecteurs qui ne sont pas administrateurs ont **Relecture** à la place ; voir [Administration](/fr/admin/)), puis votre photo.
+- En bas, pour les relecteurs, **Relecture**, et pour les administrateurs du serveur, **Administration**, qui s'ouvre dans Oneverse (voir [Administration](/fr/admin/)), puis votre photo.
 
 Ce dont vous vous servez le plus peut aussi aller dans la colonne : dans le panneau d'un groupe, l'épingle à côté des **Recueils**, des **Équipes**, des **Organisations**, des **Personnes**, du **Métronome**, de l'**Accordeur**, de la **Bible** ou de l'**Opérateur** le met dans la colonne, sous son groupe. Touchez de nouveau l'épingle pour l'enlever, ou faites un clic droit dessus dans la colonne (gardez le doigt dessus sur un écran tactile) et choisissez **Retirer de la colonne**. Les épingles sont gardées sur l'appareil : un ordinateur peut en porter plus qu'un téléphone.
 

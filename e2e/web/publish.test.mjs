@@ -3,7 +3,7 @@
 // global admin publishes their own song directly, and Admin > Users grants
 // and removes the reviewer role.
 import { chromium } from "playwright";
-import { WEB, api, call, finish, signIn, sql, stamp, stepper, user, showStatusColumn } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user, showStatusColumn } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -45,7 +45,7 @@ const openSubmission = async (songTitle, submitter, tab = "open") => {
 
 await step("admins give someone the Reviewer role in Admin > Users (issue #160)", async () => {
   page = await pageFor(admin);
-  await page.goto(`${WEB}/admin/users`);
+  await page.goto(`${ONEVERSE}/admin/users`);
   await page.waitForLoadState("networkidle");
   await page.getByPlaceholder("Search by name or email…").fill(reviewer.email);
   const row = page.getByRole("row").filter({ hasText: reviewer.email });

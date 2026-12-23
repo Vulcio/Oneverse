@@ -1,6 +1,6 @@
 ---
 title: For admins
-description: Reviewing songs for the global catalogue, and running a Songverse server.
+description: Reviewing songs for the global catalogue, and running a Oneverse server.
 ---
 
 <div data-audience="reviewer admin">
@@ -25,7 +25,15 @@ The **Review** page also lists **Suggested changes** to catalogue songs (see [Su
 
 ## Global admins
 
-Global admins manage the whole server from **Admin**, on the sidebar's rail: its panel opens with the **Dashboard** (reviewers find **Review** on the rail instead).
+Global admins manage the whole server from **Admin**, one place at Oneverse for every app: on Oneverse's home at the top, at the foot of the rail in Songverse, and in every app under **Switch app**. Old links to Songverse's Admin still work.
+
+Its pages are down the side, or in the list at the top on a phone, grouped by what they're about:
+
+- **People** - users, teams, organisations and roles;
+- **Server** - what counts for every app: signing in, security, notifications, storage, backups…;
+- **Shared content** - the Bibles;
+- **Songverse** - instruments, stem separation, catalogs and metadata, with **Review**, which opens in Songverse;
+- **Slides** - free pictures.
 
 Global admins see and change the global catalogue, and songs sent to it for review. People's own songs and their teams' stay theirs: a global admin sees one only as anyone else would (shared with them, or in a team or set of theirs), in lists and by its link alike.
 
@@ -175,7 +183,7 @@ Where Bible translations come from: files imported here, and YouVersion.
 
 The **Server** page shows the background jobs and has two maintenance tasks: **Check status** compares the database migrations on the server with what's applied, and **Run seed script** re-applies the built-in data (tag categories, tags, tuning presets). It's safe to re-run.
 
-At the top of **Background jobs** is the version of Oneverse running (`0.9.0`, or `0.9.0-dev` for a build that isn't a release, with its commit when known) and the database's latest migration, as on `/health`; a Worker running another version than the API's is pointed out: redeploy it with the API. The version is also at the foot of Admin's sidebar, on every admin page; it opens **Server**.
+At the top of **Background jobs** is the version of Oneverse running (`0.9.0`, or `0.9.0-dev` for a build that isn't a release, with its commit when known) and the database's latest migration, as on `/health`; a Worker running another version than the API's is pointed out: redeploy it with the API. On a computer, the version is also under Admin's list of pages, on every one of them; it opens **Server**.
 
 **Background jobs** shows whether the Worker - the server process that does the slow work in the background (finding artwork and artists, songbook uploads, recorded takes, Bible imports, the hourly clean-up of expired transfers, and of live sessions nobody runs any more, writing down what was done in each live session, kept 90 days after it ends) - is running, how many jobs wait in each queue or failed, and the last ones' results, refreshed every few seconds. The admin's backfills have a queue of their own, so a new song's lookups never wait behind one. The songs of a songbook upload are looked up for their song info one at a time, on a queue of their own (**song-info**, see [Bulk upload](/songbooks/#bulk-upload)): each result says what was filled in, or why nothing was. Songs linked to MusicBrainz before their song info was kept with the link have it saved once, by a backfill that starts by itself when the server does. It also warns when the Worker has no `SETTINGS_ENCRYPTION_KEY`, or not the API's: it then can't use the secrets saved here (the providers' keys, storage). It says which ffmpeg the Worker has, which turns recorded takes into Opus (see [Recording a part](/library/#recording-a-part)); without it, takes stay as recorded (WAV), about eight times bigger. **Scheduled** lists the jobs that run on their own - **Sets for team calendar dates** every 6 hours, **Calendar reminders** every hour, **Deleting old notifications (read after 90 days, unread after a year)** every day, **Live sessions' record** every minute, **Live sessions nobody runs, and records over 90 days** every hour - with **Run now** for each. **Repeated sections** looks through every song for sections written out again (see [Repeated sections](/song-editor/#repeated-sections)): **Count** says how many songs have some, of each kind, without changing anything; **Link the same and transposed** links those in every song (each kept in its song's history), leaving the ones with chords or lines of their own to the song's editors. **Failed jobs** lists the jobs that failed, with why; **Clear failed jobs** empties that list, in every queue. **No Worker is running** means jobs wait: see Deploy.md in the repository to set one up, or to let the API run them itself (`JOBS_IN_API`).
 

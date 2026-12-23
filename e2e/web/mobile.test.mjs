@@ -1,6 +1,6 @@
 // Browser test for issue #21: mobile sidebar closes on navigation; no horizontal scroll on phones.
 import { chromium } from "playwright";
-import { WEB, SP, tag, sql, stepper, user, api, signIn, finish } from "../lib/harness.mjs";
+import { ONEVERSE, SP, WEB, tag, sql, stepper, user, api, signIn, finish } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -173,7 +173,8 @@ for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 780 });
     const bad = [];
     for (const route of routes) {
-      await page.goto(`${WEB}${route}`);
+      // Admin is Oneverse's (issue #850).
+      await page.goto(`${route.startsWith("/admin") ? ONEVERSE : WEB}${route}`);
       await page.waitForLoadState("networkidle");
       const over = await overflow();
       if (over > 0) bad.push(`${route} +${over}px`);
@@ -184,7 +185,7 @@ for (const width of [360, 320]) {
 await page.setViewportSize({ width: 360, height: 780 });
 
 await step("phone: admin users shows status and the actions menu on screen", async () => {
-  await page.goto(`${WEB}/admin/users`);
+  await page.goto(`${ONEVERSE}/admin/users`);
   await page.waitForLoadState("networkidle");
   await page.getByPlaceholder(/Search/).fill(admin.email);
   const row = page.locator("tbody tr").first();

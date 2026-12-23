@@ -2,7 +2,7 @@
 // bucket saved here, "Back up now" run by the Worker and listed with what it
 // copied; then back to the environment. The version shows in Background jobs and Admin's sidebar (issue #164).
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeS3 } from "../lib/fake-s3.mjs";
 
 const s3 = await startFakeS3();
@@ -17,7 +17,7 @@ page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await signIn(page, admin);
 
 await step("with nothing set: no backups, and Back up now can't be pressed", async () => {
-  await page.goto(`${WEB}/admin/backups`);
+  await page.goto(`${ONEVERSE}/admin/backups`);
   await page.waitForLoadState("networkidle");
   await page.getByRole("heading", { name: "Backups" }).waitFor();
   await page.getByTestId("backups-source").getByText("Nothing configured").waitFor();
@@ -55,7 +55,7 @@ await step("back to the environment", async () => {
 });
 
 await step("the version is at the foot of Admin's sidebar, and opens Server", async () => {
-  await page.goto(`${WEB}/admin/backups`);
+  await page.goto(`${ONEVERSE}/admin/backups`);
   const version = page.getByTestId("admin-version").filter({ visible: true }).first();
   await version.getByText(/Oneverse \d+\.\d+\.\d+/).waitFor();
   await version.click();
@@ -63,7 +63,7 @@ await step("the version is at the foot of Admin's sidebar, and opens Server", as
 });
 
 await step("Background jobs says which version runs, and the database's migration", async () => {
-  await page.goto(`${WEB}/admin/server`);
+  await page.goto(`${ONEVERSE}/admin/server`);
   await page.getByTestId("server-version").getByText(/Oneverse \d+\.\d+\.\d+/).waitFor();
   await page.getByTestId("server-version").getByText(/Database at migration \d+_/).waitFor();
 });

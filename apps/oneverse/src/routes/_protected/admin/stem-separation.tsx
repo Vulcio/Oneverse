@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { apiClient } from "#/lib/api-client";
+import { appAddresses } from "#/lib/apps";
 import { FieldError } from "@oneverse/ui/components/field";
 
 export const Route = createFileRoute("/_protected/admin/stem-separation")({
@@ -197,15 +198,10 @@ function AdminStemSeparationPage() {
               <ul className="flex flex-col gap-1 text-sm">
                 {servers.map((server) => (
                   <li key={server.id} className="flex flex-wrap items-baseline gap-x-2">
-                    {server.owner.kind === "team" ? (
-                      <Link to="/teams/$teamId" params={{ teamId: server.owner.id }} className="font-medium hover:underline">
-                        {server.owner.name}
-                      </Link>
-                    ) : (
-                      <Link to="/organizations/$organizationId" params={{ organizationId: server.owner.id }} className="font-medium hover:underline">
-                        {server.owner.name}
-                      </Link>
-                    )}
+                    {/* Its server is set up on its page in Songverse. */}
+                    <a href={`${appAddresses().songverse}/${server.owner.kind === "team" ? "teams" : "organizations"}/${server.owner.id}`} className="font-medium hover:underline">
+                      {server.owner.name}
+                    </a>
                     <span className="truncate text-muted-foreground">{server.apiUrl}</span>
                     <span className="text-xs text-muted-foreground">{t("admin.stemOwnSeparations", { count: server.separations })}</span>
                   </li>

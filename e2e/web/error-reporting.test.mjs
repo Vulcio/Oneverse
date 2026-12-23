@@ -5,7 +5,7 @@
 // error isn't sent; reverted, reporting is off.
 import { createServer } from "node:http";
 import { chromium } from "playwright";
-import { WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 // The stand-in: every envelope it's sent, read.
 const received = [];
@@ -52,7 +52,7 @@ try {
   await signIn(page, admin);
 
   await step("the page: off with no DSN; a DSN and browsers' errors saved here, then on", async () => {
-    await page.goto(`${WEB}/admin/error-reporting`);
+    await page.goto(`${ONEVERSE}/admin/error-reporting`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("heading", { name: "Error reporting" }).waitFor();
     await page.locator('[data-testid="error-reporting-state"][data-on="false"]').waitFor();
@@ -96,7 +96,7 @@ try {
   });
 
   await step("reverted to the environment: off again", async () => {
-    await page.goto(`${WEB}/admin/error-reporting`);
+    await page.goto(`${ONEVERSE}/admin/error-reporting`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Revert to environment variables" }).click();
     await page.getByRole("button", { name: "Confirm revert" }).click();
