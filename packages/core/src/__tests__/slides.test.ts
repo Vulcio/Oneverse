@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckFileIds, deckFirstLineLift, deckFont, deckSlideFromLayout, deckTextDoc, deckTextParagraphs, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
+import { copyDeckSlide, DECK_FONT_WIDTHS, deckFileIds, deckFirstLineLift, deckFont, deckSlideFromLayout, deckTextDoc, deckTextParagraphs, deckWidthFamily, emptyDeckDocument, newDeckSlide, paragraphsFromText, readDeckDocument, renameDeckFiles, setItemSlides, textBoxText, type DeckParagraph } from "../index.js";
 
 // What conformance/slides.json doesn't cover: fresh decks and slides, and a deck in a set (#646).
 describe("decks", () => {
@@ -79,6 +79,15 @@ describe("a deck's fonts on screens (#647)", () => {
     // Nothing names it: what its name hints at, else Inter.
     expect(deckFont("Fancy Script Pro").standIn).toBe("dancing");
     expect(deckFont("Unknown Grotesk").standIn).toBe("sans");
+    // Fonts that aren't free: a look-alike drawn as wide as they are, before the look-alike itself (issue #863).
+    expect(deckFont("Verdana").css).toMatch(/^"Verdana", "Oneverse verdana", "Noto Sans Variable"/);
+    expect(deckFont("Palatino Linotype")).toMatchObject({ standIn: "gelasio", css: expect.stringContaining('"Oneverse palatino"') });
+    expect(deckFont("Trebuchet MS")).toMatchObject({ standIn: "fira-sans", css: expect.stringContaining('"Oneverse trebuchet"') });
+    expect(deckFont("Arial Black")).toMatchObject({ standIn: "archivo", weight: 900, css: expect.stringContaining('"Oneverse arial black"') });
+    expect(deckFont("Arial Narrow").css).toContain('"Oneverse arial narrow"');
+    expect(deckFont("Comic Sans MS")).toMatchObject({ standIn: "comic-relief", match: "widths" });
+    expect(deckFont("Arial").css).not.toContain("Oneverse");
+    for (const name of Object.keys(DECK_FONT_WIDTHS)) expect(deckFont(name).css, name).toContain(deckWidthFamily(name));
   });
 
   it("names the font as written first, so a device that has it uses it", () => {
@@ -102,7 +111,11 @@ describe("a text box's words in the editor and back (#648)", () => {
     expect(doc.content?.[0]).toMatchObject({ type: "paragraph", attrs: { align: "center", lineHeight: 1.1, list: null } });
     expect(doc.content?.[0]?.content?.[0]).toEqual({ type: "text", text: "Welcome ", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#ffcc00", size: null, font: null, letterSpacing: null, outline: null, script: null } }] });
     expect(doc.content?.[1]?.content?.map((node) => node.type)).toEqual(["text", "hardBreak", "text"]);
-    expect(deckTextDoc([]).content).toEqual([{ type: "paragraph", attrs: { align: null, list: null, level: null, lineHeight: null, spaceBefore: null, spaceAfter: null, marker: null, numbering: null, start: null, indent: null, firstLine: null, tabs: null, tabEvery: null } }]);
+    expect(deckTextDoc([]).content).toEqual([{ type: "paragraph", attrs: { align: null, list: null, level: null, lineHeight: null, lineExact: null, spaceBefore: null, spaceAfter: null, marker: null, numbering: null, start: null, indent: null, firstLine: null, tabs: null, tabEvery: null } }]);
+    // A break that doesn't look like the words before it says so: an empty line's own size.
+    const breaks = [{ runs: [{ text: "Big\n", size: 80 }, { text: "\n", size: 24 }, { text: "\nplain" }], lineExact: 90 }];
+    expect(deckTextDoc(breaks).content![0]!.content!.map((node) => [node.type, (node.marks?.[0]?.attrs?.size ?? null) as unknown])).toEqual([["text", 80], ["hardBreak", null], ["hardBreak", 24], ["hardBreak", null], ["text", null]]);
+    expect(deckTextParagraphs(deckTextDoc(breaks))).toEqual(breaks);
   });
   it("joins text the editor split with the same look", () => {
     expect(deckTextParagraphs({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "bold" }] }, { type: "text", text: "b", marks: [{ type: "bold" }] }] }] })).toEqual([{ runs: [{ text: "ab", bold: true }] }]);
@@ -179,5 +192,7 @@ describe("where a text box's first line sits (#723)", () => {
   });
   it("leaves the line alone when the font can't be measured", () => {
     expect(deckFirstLineLift({ size: 40, runSize: 40, lineHeight: 1.2, box: inter, run: { ascent: 0, descent: 0, gap: 0 } })).toBe(0);
+    // An exact line height is the paragraph's: its words' size only moves where they stand in it.
+    expect(deckFirstLineLift({ size: 40, runSize: 80, lineHeight: 1.2, lineExact: 100, box: inter, run: inter })).toBeCloseTo(100 * ((inter.ascent + inter.gap) / (inter.ascent + inter.descent + inter.gap)) - 50 - 20 * (inter.ascent - inter.descent), 0);
   });
 });

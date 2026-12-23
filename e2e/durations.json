@@ -258,6 +258,7 @@
 "web/slides": 20,
 "web/slides-editor": 25,
 "web/slides-animate": 20,
+"web/slides-lines": 20,
 "web/slides-lists": 15,
 "web/slides-rail": 15,
 "web/slides-saving": 25,

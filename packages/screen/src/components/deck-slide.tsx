@@ -521,7 +521,7 @@ function Paragraphs({ paragraphs, size, look }: { paragraphs: DeckParagraph[]; s
                 <span style={deckMarkerStyle(paragraph, size, look)}>{marker}</span>
               </span>
             ) : null}
-            <Runs paragraph={paragraph} look={look} />
+            <Runs paragraph={paragraph} size={size} look={look} />
           </p>
         );
       })}
@@ -530,7 +530,7 @@ function Paragraphs({ paragraphs, size, look }: { paragraphs: DeckParagraph[]; s
 }
 
 /** A paragraph's words. Tabs that stop where the paragraph says are placed once its words are laid out. */
-function Runs({ paragraph, look }: { paragraph: DeckParagraph; look: DeckLook }) {
+function Runs({ paragraph, size, look }: { paragraph: DeckParagraph; size: number; look: DeckLook }) {
   const end = useRef<HTMLSpanElement>(null);
   const loaded = useFontsLoaded();
   const placed = !!(paragraph.tabs?.length || paragraph.tabEvery) && paragraph.runs.some((run) => run.text.includes("\t"));
@@ -540,8 +540,10 @@ function Runs({ paragraph, look }: { paragraph: DeckParagraph; look: DeckLook })
   return (
     <>
       {paragraph.runs.map((run, at) => (
-        <span key={at} style={deckRunStyle(run, look)}>
+        <span key={at} style={deckRunStyle(run, look, paragraph, size)}>
           {placed ? run.text.split("\t").flatMap((words, part) => (part ? [<span key={part} data-tab="" style={{ display: "inline-block" }} />, words] : [words])) : run.text}
+          {/* A paragraph with no words, or a last line with none, takes its line's room, as in the editor. */}
+          {at === paragraph.runs.length - 1 && /(^|\n)$/.test(run.text) ? <br /> : null}
         </span>
       ))}
       {placed ? <span ref={end} /> : null}
@@ -684,7 +686,7 @@ export function useDeckTextLift(element: Extract<DeckElement, { kind: "text" }> 
 /** The same, once its fonts are loaded: how far above a page's own place for them its words are drawn. */
 export function deckTextLift(element: Extract<DeckElement, { kind: "text" }>, look: DeckLook): number {
   const first = element.paragraphs[0];
-  const run = first?.runs.find((each) => each.text) ?? first?.runs[0];
+  const run = first && firstLineRun(first, element.size);
   const boxFace = faceOf(element.font);
   const boxWeight = element.bold ? 700 : (boxFace.fontWeight ?? 400);
   const boxFamily = fontOf(element.font, look);
@@ -692,7 +694,7 @@ export function deckTextLift(element: Extract<DeckElement, { kind: "text" }>, lo
   const runFace = run?.font ? faceOf(run.font) : boxFace;
   const metrics = fontMetrics(run?.font ? fontOf(run.font, look) : boxFamily, run?.bold ? 700 : run?.font ? (runFace.fontWeight ?? 400) : boxWeight, run?.italic ? "italic" : runFace.fontStyle, runFace.fontStretch);
   if (!box || !metrics) return 0;
-  return deckFirstLineLift({ size: first ? paragraphSize(first, element.size) : element.size, runSize: run?.size ?? element.size, lineHeight: first?.lineHeight ?? element.lineHeight ?? 1.2, box, run: metrics });
+  return deckFirstLineLift({ size: first ? paragraphSize(first, element.size) : element.size, runSize: run?.size ?? element.size, lineHeight: first?.lineHeight ?? element.lineHeight ?? 1.2, lineExact: first?.lineExact, box, run: metrics });
 }
 
 /** A text box with no words in it. */
@@ -735,11 +737,20 @@ function Holder({ element, place, color }: { element: Extract<DeckElement, { kin
   );
 }
 
-/** How big a paragraph's words are: its largest run's size, up to its box's. A smaller paragraph's lines are as high as its own words, not its box's (issue #841). */
+/** The size a paragraph is set in: its smallest words', which the larger ones say over. So each of its lines is as high as its own largest words, as in PowerPoint, and not as the paragraph's (issue #863) or its box's (issue #841). */
 const paragraphSize = (paragraph: Pick<DeckParagraph, "runs">, box: number) => {
-  const sizes = paragraph.runs.filter((run) => run.text).map((run) => run.size ?? box);
-  return sizes.length ? Math.min(box, Math.max(...sizes)) : box;
+  const sized = paragraph.runs.filter((run) => run.text);
+  const sizes = (sized.length ? sized : paragraph.runs).map((run) => run.size ?? box);
+  return sizes.length ? Math.min(...sizes) : box;
 };
+
+/** The largest words of a paragraph's first line, as far as its first line break: what it stands on. */
+function firstLineRun(paragraph: Pick<DeckParagraph, "runs">, box: number): DeckTextRun | undefined {
+  const words = paragraph.runs.filter((run) => run.text);
+  const broken = words.findIndex((run) => run.text.includes("\n"));
+  const line = broken < 0 ? words : words.slice(0, words[broken]!.text.startsWith("\n") && broken ? broken : broken + 1);
+  return line.reduce<DeckTextRun | undefined>((largest, run) => (!largest || (run.size ?? box) > (largest.size ?? box) ? run : largest), undefined) ?? paragraph.runs[0];
+}
 
 /** A paragraph's look, in a box whose words are `size`: its spacing, alignment and room for a list's marker. */
 export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, marked: boolean, size: number): CSSProperties {
@@ -748,12 +759,12 @@ export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, mar
   // The room for a marker is the box's, whatever the paragraph's own size, so the points of a list line up.
   const room = (ems: number) => `${Math.round(((ems * size) / own) * 1000) / 1000}em`;
   return {
-    ...(own < size ? { fontSize: own } : {}),
+    ...(own !== size ? { fontSize: own } : {}),
     ...({ "--deck-marker": `${indent === undefined ? 1.2 * size : Math.max(0, -(paragraph.firstLine ?? 0))}px` } as CSSProperties),
     margin: 0,
     marginTop: first ? undefined : paragraph.spaceBefore,
     marginBottom: paragraph.spaceAfter,
-    lineHeight: paragraph.lineHeight,
+    lineHeight: paragraph.lineExact ? `${paragraph.lineExact}px` : paragraph.lineHeight,
     textAlign: paragraph.align ?? "left",
     paddingLeft: indent ?? (paragraph.list ? room(1.2 + (paragraph.level ?? 0) * 1.2) : undefined),
     textIndent: indent !== undefined ? paragraph.firstLine : marked ? room(-1.2) : undefined,
@@ -778,17 +789,21 @@ export function deckMarkerStyle(paragraph: DeckParagraph, size: number, look: De
     fontSize: own === paragraphSize(paragraph, size) ? undefined : own,
     fontWeight: first?.bold ? 700 : undefined,
     fontStyle: first?.italic ? "italic" : undefined,
-    // A big bullet doesn't push its line down.
-    lineHeight: own > paragraphSize(paragraph, size) ? 0 : undefined,
+    // A bullet bigger than its words doesn't push its line down.
+    lineHeight: paragraph.lineExact || own > (first?.size ?? size) ? 0 : undefined,
   };
 }
 
 /** How big raised and lowered words are, against the others: PowerPoint's two thirds. */
 const SCRIPT_SIZE = 2 / 3;
 
-/** A run's look: what it says over its box's. */
-export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CSSProperties {
+/** A run's look: what it says over its box's; in its `paragraph`, in a box whose words are `box`, what that needs too. */
+export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook, paragraph?: DeckParagraph, box?: number): CSSProperties {
+  // Words as big as their box say so in a paragraph set smaller.
+  const size = run.size ?? (paragraph && box !== undefined && paragraphSize(paragraph, box) !== box ? box : undefined);
   return {
+    // Lines of an exact height: the paragraph's own, that its words don't add to.
+    ...(paragraph?.lineExact ? { lineHeight: 0 } : {}),
     ...(run.font ? faceOf(run.font) : {}),
     fontWeight: run.bold ? 700 : run.font ? faceOf(run.font).fontWeight : undefined,
     fontStyle: run.italic ? "italic" : run.font ? faceOf(run.font).fontStyle : undefined,
@@ -796,7 +811,7 @@ export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CS
     color: run.outline ? "transparent" : (deckColor(run.color, look.brandColors) ?? undefined),
     // PowerPoint's outline is 0.75 pt wide by default: 1.5 canvas units on a 1920-wide slide.
     WebkitTextStroke: run.outline ? `1.5px ${deckColor(run.outline, look.brandColors) ?? "#000000"}` : undefined,
-    fontSize: run.script ? (run.size ? run.size * SCRIPT_SIZE : `${SCRIPT_SIZE}em`) : run.size,
+    fontSize: run.script ? (size ? size * SCRIPT_SIZE : `${SCRIPT_SIZE}em`) : size,
     ...(run.script ? { verticalAlign: run.script, lineHeight: 0 } : {}),
     fontFamily: run.font ? fontOf(run.font, look) : undefined,
     letterSpacing: run.letterSpacing,

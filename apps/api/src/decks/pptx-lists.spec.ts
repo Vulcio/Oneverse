@@ -50,6 +50,11 @@ describe("a PowerPoint's lists and tabs (issue #845)", () => {
     expect(read(markParagraphs(body(words("Tea\tCoffee", pPr), words("Water", pPr)), []))).toEqual([{ text: "Tea\tCoffee", tabs: [{ at: 200 }, { at: 400, align: "right" }], tabEvery: 72 }, { text: "Water" }]);
   });
 
+  it("keeps a line break's own size (#863), as words pptxtojson gives a look", () => {
+    const marked = markParagraphs(body('<a:p><a:r><a:rPr sz="4000"/><a:t>Big</a:t></a:r><a:br><a:rPr sz="1200"/></a:br><a:br/><a:r><a:rPr sz="2000"/><a:t>small</a:t></a:r></a:p>'), []);
+    expect(marked).toContain('<a:t>Big</a:t></a:r><a:r><a:rPr sz="1200"/><a:t>\ue0f3</a:t></a:r><a:br/><a:r>');
+  });
+
   it("marks a slide's words with its placeholder's and master's looks, and the shapes a master draws, never its prompts", async () => {
     const zip = new JSZip();
     const shape = (ph: string, text: string) => `<p:sp><p:nvSpPr><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/>${body(words(text))}</p:sp>`;

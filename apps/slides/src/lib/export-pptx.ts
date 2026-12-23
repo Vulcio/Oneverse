@@ -363,7 +363,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
       const paragraphLook: PptxGenJS.TextPropsOptions = {
         align: paragraph.align,
         bullet: false,
-        lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight,
+        ...(paragraph.lineExact ? { lineSpacing: points(paragraph.lineExact) } : { lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight }),
         paraSpaceBefore: paragraph.spaceBefore && index > 0 ? points(paragraph.spaceBefore) : undefined,
         paraSpaceAfter: paragraph.spaceAfter ? points(paragraph.spaceAfter) : undefined,
       };

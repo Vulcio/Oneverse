@@ -76,6 +76,35 @@ function listMarkers(look: DeckLook, size: number) {
   });
 }
 
+/** Words that say no more than their box, in a paragraph with others of another size: the size screens draw them with (`deckRunStyle`). */
+function wordsInParagraph(look: DeckLook, size: number) {
+  const drawn = (doc: ProseMirrorNode) => {
+    const found: Decoration[] = [];
+    doc.forEach((node, from) => {
+      const paragraph = paragraphOf(node);
+      let before: { size?: number; script?: "super" | "sub" } = {};
+      node.descendants((child, at) => {
+        // A line break is as big as the words before it, unless it says so itself.
+        const same = child.type.name === "hardBreak" && !child.marks.length;
+        const run = same ? before : defined(child.marks.find((mark) => mark.type.name === "textStyle")?.attrs ?? {}) as typeof before;
+        const { fontSize } = deckRunStyle({ size: run.size, script: run.script }, look, paragraph, size);
+        const style = run.size && !same ? "" : cssText({ fontSize: typeof fontSize === "number" ? fontSize : undefined });
+        before = run;
+        if (style) found.push(Decoration.inline(from + 1 + at, from + 1 + at + child.nodeSize, { style }));
+      });
+    });
+    return DecorationSet.create(doc, found);
+  };
+  return new Plugin<DecorationSet>({
+    state: { init: (_, state) => drawn(state.doc), apply: (change, before) => (change.docChanged ? drawn(change.doc) : before) },
+    props: {
+      decorations(state) {
+        return this.getState(state);
+      },
+    },
+  });
+}
+
 const TAB_WIDTHS = new PluginKey<DecorationSet>("tabWidths");
 
 /** Tabs that stop where their paragraph says, as screens place them: measured once the words are laid out, then drawn that wide. */
@@ -166,9 +195,9 @@ function deckTextExtensions(look: DeckLook, size: number, done: () => void) {
       parseHTML: () => [{ tag: "p" }, { tag: "li" }, { tag: "h1" }, { tag: "h2" }, { tag: "h3" }, { tag: "div" }],
       renderHTML: ({ node }) => {
         const paragraph = paragraphOf(node);
-        return ["p", { style: cssText(deckParagraphStyle(paragraph, false, !!paragraph.list, size)), ...(paragraph.list ? { "data-list": paragraph.list } : {}) }, 0];
+        return ["p", { style: cssText(deckParagraphStyle(paragraph, false, !!paragraph.list, size)), ...(paragraph.list ? { "data-list": paragraph.list } : {}), ...(paragraph.lineExact ? { "data-line-exact": "" } : {}) }, 0];
       },
-      addProseMirrorPlugins: () => [listMarkers(look, size), placedTabs()],
+      addProseMirrorPlugins: () => [listMarkers(look, size), wordsInParagraph(look, size), placedTabs()],
       addKeyboardShortcuts() {
         const atListStart = () => {
           const { selection } = this.editor.state;

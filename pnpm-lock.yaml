@@ -1107,6 +1107,9 @@ importers:
       '@fontsource/carlito':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/comic-relief':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/cousine':
         specifier: ^5.3.1
         version: 5.3.1
@@ -2264,6 +2267,9 @@ packages:
 
   '@fontsource/carlito@5.3.1':
     resolution: {integrity: sha512-mKfNBvuexGg2pQ67sQQf5TdlIk3K9+MoVh/p/6Rnp8h28tl/C/0FO8nDbfTEWRPnXy3wWXYZ2RTTgmZ4L/I4mQ==}
+
+  '@fontsource/comic-relief@5.3.1':
+    resolution: {integrity: sha512-d9wS1+bBjb2ww30zQuvJx87t1BdYj2cRugXuJpQO1mnhLinAbG04yLKW1CP9TXbwVZ+X0r47+SrsXFWi4KRWHA==}
 
   '@fontsource/cousine@5.3.1':
     resolution: {integrity: sha512-uwmubVPWWAgbwvanGrzApCdO51/jZeoHZ54rS7AFMXPgqYA+OD3Atq3IzT8UOoB6IsdzrwltX7Dsc59X+L5AiA==}
@@ -8942,6 +8948,8 @@ snapshots:
   '@fontsource/caladea@5.3.1': {}
 
   '@fontsource/carlito@5.3.1': {}
+
+  '@fontsource/comic-relief@5.3.1': {}
 
   '@fontsource/cousine@5.3.1': {}
 
