@@ -107,11 +107,19 @@ The team's leaders that date - its leading places on the line-up, not declining 
 
 Those who joined without a position are under **Joined, no position yet**, for the admins to place.
 
-**Guests**: **Add someone** also lists **Your People (guests)** - people you're connected with on [People](/people/) who aren't in the team. A guest is told and answers like a member, sees that date on their **My calendar** and its set (read-only), and loses it when taken off. **Someone without an account…** adds them by name and email, so they can be reached (only the team's admins see the email): they're on the line-up, marked **No account**, but never told anything.
+**Guests**: **Add someone** also lists **Your People (guests)** - people you're connected with on [People](/people/) who aren't in the team. A guest is told and answers like a member, sees that date on their **My calendar** and its set (read-only), and loses it when taken off. **Someone without an account…** adds them by name and email, so they can be reached (only the team's admins see the email): they're on the line-up, marked **No account**, and told nothing unless you send them an upload link.
 
 **Can't make it?** Beside your place, **Ask for a replacement**, with a note if you like, then **Ask**. The members who play that part - not on it already, not away or unavailable that date - are told, and see **Take Drums from Alex** on the team's calendar and **My calendar** - those who answered **If needed** for that date first: the others are asked only if none of them takes it within a day (two hours when the date is less than two days away), or straight away when no one answered **If needed**. The first to take it gets the place, accepted (and **Sign up** that date); you and the team's admins are told. Until then the place stays yours, marked **Looking for a replacement**; **Cancel** takes the request back.
 
 **Who's signed up for a date**: the people on its line-up - asked or accepted, not declining - and everyone who joined, whether or not they have a position on it; someone who asked to join, once confirmed. That's who sees its set in their sidebar, finds it in their calendar link, and is reminded and told about it.
+
+### Files from a speaker
+
+Someone on the line-up without an account can send you their slides, notes or readings. In the date's **Line-up**, a team admin presses **Send upload link** beside their name: they're emailed a link, in the admin's language, that opens a page with the date and the files they send. They need no account. The link is also shown once, with **Copy link**, to send it another way; when the server has no email set up, that's how to pass it on.
+
+- They can send PDF, PowerPoint, Keynote, Word, text, pictures and videos, up to 200 MB each and 20 files, and take back what they sent. Sound files aren't taken.
+- The link works until the date is over, and stops when they're taken off the line-up or the date is cancelled. **Send again** makes a new one, and the last one stops working. If the date is moved, the link and the files follow it.
+- The files are under **Files from the speaker**, on [the date's page](/teams/#a-dates-page) and on its set's page, for everyone who sees the date. The team's admins can **Remove** one. They stay when the speaker is taken off, are deleted with the event, and count toward the team's storage.
 
 ### Rehearsals
 

@@ -1,0 +1,129 @@
+import { ApiError, type EventFile, type LineupPlace, type SpeakerLink } from "@oneverse/core";
+import { Download, File, Upload } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@oneverse/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
+import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
+import { FieldError } from "@oneverse/ui/components/field";
+import { Input } from "@oneverse/ui/components/input";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
+import { usePlanning } from "../host";
+
+/**
+ * What a date's speakers sent through their link (issue #526), on the date's
+ * page and on its set's, for whoever sees the date; its team's admins remove
+ * them. Shows nothing while there's nothing.
+ */
+export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; date: string } | { setlistId: string }; refreshKey?: unknown }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [files, setFiles] = useState<EventFile[]>([]);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const which = JSON.stringify(of);
+  const load = useCallback(async () => {
+    try {
+      setFiles((await api.listEventFiles(JSON.parse(which) as typeof of)).files);
+    } catch (err) {
+      // Not a date on one's calendar: nothing to show.
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
+      setFiles([]);
+    }
+  }, [api, which]);
+  useEffect(() => {
+    void load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+  }, [load, refreshKey]);
+
+  if (files.length === 0) return error ? <FieldError>{error}</FieldError> : null;
+  const remove = async (file: EventFile) => {
+    setRemoving(file.id);
+    setError(null);
+    try {
+      await api.removeEventFile(file.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRemoving(null);
+    }
+  };
+  return (
+    <Card data-testid="speaker-files">
+      <CardHeader>
+        <CardTitle>{t("speakerFiles.cardTitle")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="flex flex-col divide-y">
+          {files.map((file) => (
+            <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 first:pt-0 last:pb-0" data-testid="speaker-file">
+              <File className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="min-w-0 flex-1 basis-48">
+                <a href={file.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:underline" title={file.filename}>
+                  {file.filename}
+                </a>
+                <p className="text-xs text-muted-foreground">
+                  {t("speakerFiles.sentBy", { name: file.sentBy })} · {formatBytes(file.sizeBytes)}
+                </p>
+              </div>
+              <Button variant="ghost" size="icon" className="size-8" render={<a href={file.url} download={file.filename} target="_blank" rel="noopener noreferrer" />} aria-label={`${t("speakerFiles.download")} ${file.filename}`}>
+                <Download />
+              </Button>
+              {file.canRemove ? <ConfirmButton label={t("speakerFiles.remove")} confirmLabel={t("speakerFiles.confirmRemove")} busyLabel={t("common.loading")} cancelLabel={t("speakerFiles.keep")} busy={removing === file.id} onConfirm={() => remove(file)} /> : null}
+            </li>
+          ))}
+        </ul>
+        {error ? <FieldError>{error}</FieldError> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** On the line-up, beside someone without an account: emails them the link to send files with, and shows it once to pass on another way. */
+export function SpeakerLinkButton({ teamId, eventId, date, place, onSent }: { teamId: string; eventId: string; date: string; place: LineupPlace; onSent: () => Promise<void> }) {
+  const { api } = usePlanning();
+  const { t, i18n } = useTranslation();
+  const [link, setLink] = useState<SpeakerLink | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Whether the one now shown replaced another.
+  const [replaced, setReplaced] = useState(false);
+  const before = place.speakerLinkSentAt;
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    setCopied(false);
+    try {
+      setReplaced(!!before);
+      setLink(await api.sendSpeakerLink(teamId, eventId, date, place.id));
+      await onSent();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => void send()} title={before ? t("speakerFiles.sentOn", { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(before)) }) : undefined} data-testid="speaker-link-send" data-sent={!!before}>
+        <Upload />
+        {before ? t("speakerFiles.sendAgain") : t("speakerFiles.sendLink")}
+      </Button>
+      {link ? (
+        <div className="order-last flex basis-full flex-col gap-2 rounded-md border p-2.5" data-testid="speaker-link" data-emailed={link.emailed}>
+          <p className="text-xs text-muted-foreground" role="status">
+            {t(link.emailed ? "speakerFiles.linkSent" : "speakerFiles.linkNotSent", { name: place.displayName })} {replaced ? t("speakerFiles.linkReplaces") : null}
+          </p>
+          <div className="flex gap-2">
+            <Input readOnly value={link.url} className="h-8 text-xs" aria-label={t("speakerFiles.copyLink")} onFocus={(event) => event.target.select()} />
+            <Button size="sm" variant="outline" className="h-8" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true), () => {})}>
+              {copied ? t("speakerFiles.copied") : t("speakerFiles.copyLink")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {error ? <FieldError className="order-last basis-full">{error}</FieldError> : null}
+    </>
+  );
+}

@@ -35,6 +35,7 @@ import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as RegisterPublicIdRouteImport } from './routes/register.$publicId'
 import { Route as RegistrationTokenRouteImport } from './routes/registration.$token'
 import { Route as SetInviteTokenRouteImport } from './routes/set-invite.$token'
+import { Route as SpeakerTokenRouteImport } from './routes/speaker.$token'
 import { Route as TransferTokenRouteImport } from './routes/transfer.$token'
 import { Route as ProtectedAdminIndexRouteImport } from './routes/_protected/admin/index'
 import { Route as ProtectedAdminAgentsRouteImport } from './routes/_protected/admin/agents'
@@ -225,6 +226,11 @@ const RegistrationTokenRoute = RegistrationTokenRouteImport.update({
 const SetInviteTokenRoute = SetInviteTokenRouteImport.update({
   id: '/set-invite/$token',
   path: '/set-invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpeakerTokenRoute = SpeakerTokenRouteImport.update({
+  id: '/speaker/$token',
+  path: '/speaker/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TransferTokenRoute = TransferTokenRouteImport.update({
@@ -592,6 +598,7 @@ export interface FileRoutesByFullPath {
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
   '/admin/agents': typeof ProtectedAdminAgentsRoute
   '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
@@ -679,6 +686,7 @@ export interface FileRoutesByTo {
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
   '/admin/agents': typeof ProtectedAdminAgentsRoute
   '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
@@ -770,6 +778,7 @@ export interface FileRoutesById {
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
   '/_protected/admin/agents': typeof ProtectedAdminAgentsRoute
   '/_protected/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
@@ -861,6 +870,7 @@ export interface FileRouteTypes {
     | '/register/$publicId'
     | '/registration/$token'
     | '/set-invite/$token'
+    | '/speaker/$token'
     | '/transfer/$token'
     | '/admin/agents'
     | '/admin/announcements'
@@ -948,6 +958,7 @@ export interface FileRouteTypes {
     | '/register/$publicId'
     | '/registration/$token'
     | '/set-invite/$token'
+    | '/speaker/$token'
     | '/transfer/$token'
     | '/admin/agents'
     | '/admin/announcements'
@@ -1038,6 +1049,7 @@ export interface FileRouteTypes {
     | '/register/$publicId'
     | '/registration/$token'
     | '/set-invite/$token'
+    | '/speaker/$token'
     | '/transfer/$token'
     | '/_protected/admin/agents'
     | '/_protected/admin/announcements'
@@ -1115,6 +1127,7 @@ export interface RootRouteChildren {
   RegisterPublicIdRoute: typeof RegisterPublicIdRoute
   RegistrationTokenRoute: typeof RegistrationTokenRoute
   SetInviteTokenRoute: typeof SetInviteTokenRoute
+  SpeakerTokenRoute: typeof SpeakerTokenRoute
   TransferTokenRoute: typeof TransferTokenRoute
 }
 
@@ -1300,6 +1313,13 @@ declare module '@tanstack/react-router' {
       path: '/set-invite/$token'
       fullPath: '/set-invite/$token'
       preLoaderRoute: typeof SetInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/speaker/$token': {
+      id: '/speaker/$token'
+      path: '/speaker/$token'
+      fullPath: '/speaker/$token'
+      preLoaderRoute: typeof SpeakerTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/transfer/$token': {
@@ -1939,6 +1959,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterPublicIdRoute: RegisterPublicIdRoute,
   RegistrationTokenRoute: RegistrationTokenRoute,
   SetInviteTokenRoute: SetInviteTokenRoute,
+  SpeakerTokenRoute: SpeakerTokenRoute,
   TransferTokenRoute: TransferTokenRoute,
 }
 export const routeTree = rootRouteImport

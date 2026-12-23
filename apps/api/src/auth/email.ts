@@ -16,7 +16,8 @@ import { getEffectiveAuthSettings, type SmtpSettings } from "./auth-settings.js"
  * account mail (verification, password reset, email change), a person's
  * request to connect (#79, limited per requester in PeopleService),
  * registrations for events (#593: to the person who registered, about their
- * own registration) and - only when an admin turns them on (Admin >
+ * own registration), a guest speaker's link (#526, when a team's admin sends
+ * it) and - only when an admin turns them on (Admin >
  * Notifications, off by default) - notifications (#236, from the
  * notifications job, one email per person per batch), never bulk or
  * marketing mail.
@@ -212,8 +213,24 @@ export async function sendNotificationEmail(
  * language of the page they registered on, with the link to see, change or
  * cancel it.
  */
-export async function sendRegistrationEmail(to: string, email: { subject: string; lines: string[]; open: string; url: string }): Promise<void> {
-  await sendEmail({
+export async function sendRegistrationEmail(to: string, email: LinkEmail): Promise<void> {
+  await sendLinkEmail(to, email);
+}
+
+/** To a speaker without an account (issue #526): the link they send files for their date with. "logged" when no email is set up. */
+export async function sendSpeakerLinkEmail(to: string, email: LinkEmail): Promise<"sent" | "logged"> {
+  return sendLinkEmail(to, email);
+}
+
+interface LinkEmail {
+  subject: string;
+  lines: string[];
+  open: string;
+  url: string;
+}
+
+async function sendLinkEmail(to: string, email: LinkEmail): Promise<"sent" | "logged"> {
+  return sendEmail({
     to,
     subject: email.subject,
     text: [...email.lines, `${email.open}: ${email.url}`].join("\n\n"),

@@ -39,7 +39,8 @@ const PLACE = [
   `{ "NAME": "sv_offset", "TYPE": "point2D", "DEFAULT": [0, 0] }`,
 ].join(",\n    ");
 
-const COMMON = `
+/** Colour turning and noise, for the built-in shaders and filters. */
+export const SHADER_COMMON = `
 vec3 svHueShift(vec3 c, float a) {
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
@@ -76,7 +77,7 @@ const MESH_GRADIENT = `/*{
     ${SCREEN(4)}
   ]
 }*/
-${COMMON}${GRADE}
+${SHADER_COMMON}${GRADE}
 void main() {
   vec2 uv = isf_FragNormCoord;
   float aspect = RENDERSIZE.x / RENDERSIZE.y;
@@ -116,7 +117,7 @@ const GLOW_LINES = `/*{
     ${SCREEN(4)}
   ]
 }*/
-${COMMON}${GRADE}
+${SHADER_COMMON}${GRADE}
 float line(float x, float y, float t, float i, float amp) {
   float offset = (i - (count - 1.0) / 2.0) * 0.07;
   float wave = sin((x + t + i * 1.3) * frequency * 3.14159) * amp;
@@ -164,7 +165,7 @@ const EMBERS = `/*{
     ${SCREEN(4)}
   ]
 }*/
-${COMMON}${GRADE}
+${SHADER_COMMON}${GRADE}
 void main() {
   vec2 uv = isf_FragNormCoord;
   vec2 p = svPlace(uv);
@@ -211,7 +212,7 @@ const PAPER_MESH = `/*{
     ${SCREEN(8)}
   ]
 }*/
-${COMMON}${GRADE}
+${SHADER_COMMON}${GRADE}
 vec2 rotate(vec2 uv, float th) { return mat2(cos(th), sin(th), -sin(th), cos(th)) * uv; }
 float hash21(vec2 p) {
   p = fract(p * vec2(0.3183099, 0.3678794)) + 0.1;
@@ -289,7 +290,7 @@ const NEURO_NOISE = `/*{
     ${SCREEN(3)}
   ]
 }*/
-${COMMON}
+${SHADER_COMMON}
 vec2 rotate(vec2 uv, float th) { return mat2(cos(th), sin(th), -sin(th), cos(th)) * uv; }
 float neuroShape(vec2 uv, float t, int layers) {
   vec2 sineAcc = vec2(0.0);

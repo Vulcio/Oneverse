@@ -205,6 +205,9 @@ A position of an event date that members of other teams may take.
 Someone signed up for an event date, with or without an account: the places they take, their answers, and what it costs. An event's registration is set up once and each date has its own list.
 _Avoid_: booking (that's a room's or resource's), signup, RSVP (that's a member's answer), ticket (a QR code for one place, later)
 
+**Upload link**:
+What a team's admin emails someone on the line-up without an account, so they send files for that date: one per place, good until the date is over. Their files belong to the date.
+
 **Place kind**:
 What a registration counts, with its own limit and maybe a price: Adult, Child, Bus seat, Meal.
 _Avoid_: ticket type, category
@@ -290,6 +293,10 @@ _Avoid_: session, game (in code), room
 **Slide** (of a deck):
 One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)
+
+**Filter** (of a picture):
+What changes how a slide's picture, video or background looks without changing its file - halftone, lens, paper, ribbed glass, or one of the deck's own: a shader and its controls' values (`DeckFilter`, issue #327). "Filtre" in French.
+_Avoid_: effect (a screen's, set off by the song)
 
 **Layout** (of a slide):
 A ready-made slide to start from (title, picture and words, steps…), drawn in the deck's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the deck changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.

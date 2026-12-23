@@ -3,9 +3,12 @@ import { LocationsModule } from "../locations/locations.module.js";
 import { Module } from "@nestjs/common";
 import { TEAM_EVENTS_QUEUE } from "../jobs/jobs.constants.js";
 import { NotificationsModule } from "../notifications/notifications.module.js";
+import { StorageModule } from "../storage/storage.module.js";
 import { AvailabilityService } from "./availability.service.js";
 import { CalendarFeedController, MyCalendarFeedController } from "./calendar-feed.controller.js";
 import { CalendarFeedService } from "./calendar-feed.service.js";
+import { EventFilesController, SpeakerController } from "./event-files.controller.js";
+import { EventFilesService } from "./event-files.service.js";
 import { EventTypesService } from "./event-types.service.js";
 import { JoinsService } from "./joins.service.js";
 import { MyCalendarController } from "./my-calendar.controller.js";
@@ -18,9 +21,9 @@ import { TeamEventsProcessor, TeamEventsScheduler } from "./team-events.processo
 import { TeamEventsService } from "./team-events.service.js";
 
 @Module({
-  imports: [BullModule.registerQueue({ name: TEAM_EVENTS_QUEUE }), NotificationsModule, LocationsModule],
-  controllers: [TeamEventsController, RehearsalsController, MyCalendarController, MyCalendarFeedController, CalendarFeedController],
-  providers: [TeamEventsService, RehearsalsService, EventTypesService, AvailabilityService, RemindersService, JoinsService, LineupService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
+  imports: [BullModule.registerQueue({ name: TEAM_EVENTS_QUEUE }), NotificationsModule, LocationsModule, StorageModule],
+  controllers: [TeamEventsController, RehearsalsController, MyCalendarController, MyCalendarFeedController, CalendarFeedController, EventFilesController, SpeakerController],
+  providers: [TeamEventsService, RehearsalsService, EventTypesService, EventFilesService, AvailabilityService, RemindersService, JoinsService, LineupService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
   // For an organisation's events (issue #241): each group's part is one of its team events.
   exports: [TeamEventsService, AvailabilityService, LineupService, EventTypesService, CalendarFeedService],
 })

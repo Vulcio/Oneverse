@@ -317,6 +317,8 @@ export interface LineupPlace {
   guest: "account" | "external" | null;
   /** A speaker without an account's email (issue #523): for the team's admins only, else null. */
   guestEmail?: string | null;
+  /** When they were last sent the link to send files with (issue #526): for the admins only, null for never. */
+  speakerLinkSentAt?: string | null;
   mine: boolean;
   /** A place they took themselves (issue #528): they may give it up. */
   volunteered?: boolean;
@@ -469,4 +471,39 @@ export interface DateRehearsals {
   /** The usual rehearsal's timing, to start a new one from. */
   usual: { daysBefore: number; startTime: string; durationMinutes: number } | null;
   rehearsals: RehearsalOnDate[];
+}
+
+/** A speaker's link (issue #526): emailed to them (`emailed` false: no email went out), and to pass on another way. Shown once. */
+export interface SpeakerLink {
+  url: string;
+  emailed: boolean;
+  sentAt: string;
+}
+
+/** What a speaker's link opens: their date, and the files they sent. */
+export interface SpeakerUploadPage {
+  name: string;
+  title: string;
+  team: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  files: { id: string; filename: string; sizeBytes: number }[];
+}
+
+/** A file a speaker sent for a date (issue #526). */
+export interface EventFile {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sentBy: string;
+  createdAt: string;
+  /** Where it opens or downloads, for an hour at least. */
+  url: string;
+  canRemove: boolean;
+}
+
+export interface EventFiles {
+  files: EventFile[];
 }

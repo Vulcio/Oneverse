@@ -7,6 +7,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
+import { SpeakerLinkButton } from "./speaker-files";
 import { usePlanning } from "../host";
 import { useInstrumentLabel } from "../instruments";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -351,6 +352,7 @@ export function LineupDialog({
                           {place.guestEmail}
                         </a>
                       ) : null}
+                      {place.guestEmail ? <SpeakerLinkButton teamId={teamId} eventId={eventId} date={date} place={place} onSent={onChanged} /> : null}
                       {place.guest ? (
                         <Badge variant="outline" data-guest={place.guest}>
                           {place.guest === "external" ? t("teamCalendar.externalBadge") : t("teamCalendar.guestBadge")}

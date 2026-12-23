@@ -8,6 +8,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
+import { FilterLook } from "#/components/filter-look";
 import { setTextStyle, textLookAt } from "#/components/deck-text-editor";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
@@ -125,6 +126,7 @@ export function ElementPanel({
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
+      {only === "picture" || only === "video" ? <ElementFilter elements={elements as (Picture | Video)[]} onChange={onChange} /> : null}
 
       {slides.length && elements.every((element) => element.kind !== "html" && element.kind !== "sound") ? (
         <Group title={t("slidesApp.goTo.title")}>
@@ -510,6 +512,12 @@ function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Pictu
       {cropping ? <p className="text-xs text-muted-foreground">{t("slidesApp.cropHint")}</p> : null}
     </Group>
   );
+}
+
+/** The chosen pictures' or videos' filter (issue #327), all given the same. */
+function ElementFilter({ elements, onChange }: { elements: (Picture | Video)[]; onChange: Change }) {
+  const first = elements[0]!;
+  return <FilterLook filter={first.filter} picture={first.kind === "picture" ? first.file : null} video={first.kind === "video"} onChange={(filter, field) => onChange((element) => (element.kind === "picture" || element.kind === "video" ? clean({ ...element, filter }) : element), field)} />;
 }
 
 /**

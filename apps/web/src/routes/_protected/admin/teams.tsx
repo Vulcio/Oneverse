@@ -10,7 +10,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card } from "@oneverse/ui/components/card";
 import { DataTable } from "@oneverse/ui/components/data-table";
 import { apiClient } from "#/lib/api-client";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { RolesDialog } from "./-roles-dialog";
 
 export const Route = createFileRoute("/_protected/admin/teams")({

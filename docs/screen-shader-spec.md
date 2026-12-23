@@ -73,9 +73,27 @@ Never shown as controls.
 | `sv_speed` | float | The clock's pace (above) |
 | `sv_quality` | float | 0, 1 or 2 (below) |
 | `sv_words` | image | White where the words are, blurred; keep the picture quieter there |
-| `sv_image` | image | The picture a filter changes (Slideverse, later); empty for a background |
+| `sv_image` | image | The picture a filter changes (below); empty for a background. `inputImage`, what ISF filters made for other apps call it, is the same |
 
 `sv_speed` and `sv_quality` can be used without declaring them.
+
+## Filters
+
+A shader with an `sv_image` (or `inputImage`) is a filter (issue #327): it changes a slide's picture, video or
+background in Oneverse Slides. The built-in ones are in `packages/core/src/screens/shader-filters.ts`; a deck may
+have its own, uploaded to it. What a filter gets:
+
+- `sv_image` is the picture as it's seen: already fitted and cropped, as big as what's drawn (`RENDERSIZE`), clear
+  where the picture doesn't reach. Its colours are multiplied by its alpha, and what the filter gives back must be too.
+- It has mipmaps: `textureLod()` reads the picture averaged over a dot or a blur.
+- `TIME` is a video's own time, and 0 for a picture, which is drawn once: a filter never makes a picture move.
+- There are no theme colours, effects or words: `sv_color1`… keep the header's defaults. Declare inputs of its own for
+  its colours.
+- Size what it draws against the height (`svPlace()`, or `RENDERSIZE.y`), so it looks the same in a thumbnail.
+- `sv_quality` goes down on a video the device can't keep up with, as for a background.
+
+One WebGL drawer serves the whole page (`packages/screen/src/lib/picture-filter.ts`): a browser keeps few of them, and
+a deck has many thumbnails. When a filter can't be drawn, the picture or video shows as it is.
 
 ## Quality
 
@@ -88,4 +106,4 @@ report says the quality it draws at.
 ## Credits
 
 The built-in "Paper" shaders are ported from [Paper Shaders](https://github.com/paper-design/shaders)
-(Apache-2.0, "Powered by Paper Shaders"), and say so in their header's `CREDIT`.
+(Apache-2.0, "Powered by Paper Shaders"), and the built-in filters are adapted from it; they say so in their header's `CREDIT`.

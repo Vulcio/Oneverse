@@ -124,7 +124,8 @@ export function deckTextContrast(slide: Pick<DeckSlide, "elements" | "background
   // From the bottom up: what shows under some part of the words.
   let under: string[] | null;
   const background = resolve(slide.background.color) ?? "#000000";
-  if (slide.background.file && slide.background.kind === "video") under = null;
+  // A video, or what a filter draws (issue #327), can't be told from the picture's own colours.
+  if (slide.background.file && (slide.background.kind === "video" || slide.background.filter)) under = null;
   else if (slide.background.file) {
     const aspect = pictures?.aspect(slide.background.file);
     const region = aspect ? pictureRegion({ x: 0, y: 0, w: size.width, h: size.height }, area, slide.background.fit, aspect) : null;
@@ -147,6 +148,9 @@ export function deckTextContrast(slide: Pick<DeckSlide, "elements" | "background
       const fill = resolve(below.fill);
       if (fill) mine = [fill];
       whole = !below.rotate && covers(below, area);
+    } else if (below.kind === "picture" && below.filter) {
+      mine = null;
+      whole = !below.round && !below.path && !below.rotate && covers(below, area);
     } else if (below.kind === "picture") {
       const aspect = pictures?.aspect(below.file);
       const region = aspect ? pictureRegion(below, area, below.fit, aspect, below.crop) : null;

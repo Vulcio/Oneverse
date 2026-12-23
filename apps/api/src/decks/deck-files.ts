@@ -1,4 +1,4 @@
-import { HTML_DECK_LIMITS, type DeckFileKind } from "@oneverse/core";
+import { HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,7 +7,7 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
@@ -95,5 +95,5 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
   return files.map((file) => ({ id: file.id, kind: file.kind as DeckFileKind, mimeType: file.mimeType, filename: file.filename, sizeBytes: file.sizeBytes, width: file.width, height: file.height, url: deckFileUrl(file.id, file.storageKey) }));
 }
 
-/** The files a slide shows (not the file it was made from): its pictures, videos, sounds and fonts, what a set and a card carry. */
-export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html"];
+/** The files a slide shows (not the file it was made from): its pictures, videos, sounds, fonts and filters, what a set and a card carry. */
+export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html", "shader"];

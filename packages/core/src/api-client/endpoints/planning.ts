@@ -1,9 +1,9 @@
 import type { ManageRegistrationRequest, RegisterRequest, RegistrationFormRequest, UpdateRegistrationRequest } from "../../requests/registrations.js";
 import type { AskBookingRequest, CreateLocationRequest, CreateResourceRequest, CreateRoomRequest, UpdateLocationRequest, UpdateResourceRequest, UpdateRoomRequest } from "../../requests/locations.js";
-import type { AnswerEventDateRequest, AssignPartRequest, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
+import type { AnswerEventDateRequest, AssignPartRequest, EventFilesQuery, CreateAnswerRequestRequest, RequestSwapRequest, RespondAssignmentRequest, CreateTeamEventRequest, UpdateTeamEventDateRequest, MoveEventDateRequest, SetTeamEventDateAsksRequest, SetTeamEventDateTeamRequest, UpdateTeamEventRequest, CreateTeamEventTypeRequest, UpdateTeamEventTypeRequest, CreateOrganizationEventRequest, UpdateOrganizationEventRequest, PlanRehearsalRequest, UpdateRehearsalRequest, UpdateTeamCalendarRequest } from "../../requests/events.js";
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestRequest, RequestSeriesRequest, SetDateSeriesRequest, UpdateSeriesRequest } from "../../requests/series.js";
-import type { DateRehearsals, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
+import type { DateRehearsals, EventFiles, SpeakerLink, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
 import type { Booking, BookingRequest, EventLocation, Resource } from "../types/places.js";
 import type { EventRegistration, MyRegistration, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList } from "../types/registrations.js";
 import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary } from "../types/series.js";
@@ -124,6 +124,19 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
       request<LineupPlace>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup`, { method: "POST", body: JSON.stringify(data) }),
     unassignTeamEventPart: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<void>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}`, { method: "DELETE" }),
+    /** Emails someone without an account the link to send files for the date (issue #526); a new one each time. */
+    sendSpeakerLink: (teamId: string, eventId: string, date: string, assignmentId: string) =>
+      request<SpeakerLink>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/speaker-link`, { method: "POST" }),
+    listEventFiles: (query: EventFilesQuery) => request<EventFiles>(`/event-files?${new URLSearchParams(query as Record<string, string>)}`),
+    removeEventFile: (fileId: string) => request<void>(`/event-files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
+    /** What a speaker's link opens; the link is all they need. */
+    getSpeakerPage: (token: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}`),
+    sendSpeakerFile: (token: string, file: Blob, filename: string) => {
+      const form = new FormData();
+      form.set("file", file, filename);
+      return request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files`, { method: "POST", body: form });
+    },
+    takeBackSpeakerFile: (token: string, fileId: string) => request<SpeakerUploadPage>(`/public/speaker/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}`, { method: "DELETE" }),
     /** An offer that waits for an admin (issue #559), confirmed by the team's or its organisation's admins. */
     confirmTeamEventOffer: (teamId: string, eventId: string, date: string, assignmentId: string) =>
       request<{ id: string; status: AssignmentStatus; note: string | null }>(`/teams/${teamId}/events/${eventId}/dates/${date}/lineup/${assignmentId}/confirm`, { method: "POST" }),

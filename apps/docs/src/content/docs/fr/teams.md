@@ -107,11 +107,19 @@ Les responsables de l'équipe ce jour-là - ses places de responsable dans l'éq
 
 Ceux qui ont rejoint sans poste sont sous **Inscrits, sans poste pour l'instant**, pour que les administrateurs les placent.
 
-**Invités** : **Ajouter quelqu'un** liste aussi **Vos personnes (invités)** - les personnes avec qui vous êtes en lien dans [Personnes](/fr/people/) et qui ne sont pas dans l'équipe. Un invité est prévenu et répond comme un membre, voit cette date dans son **Mon calendrier** et son déroulé (en lecture seule), et la perd quand on le retire. **Quelqu'un sans compte…** l'ajoute par son nom et son e-mail, pour pouvoir le joindre (seuls les administrateurs de l'équipe voient l'e-mail) : il figure dans l'équipe du jour, marqué **Sans compte**, mais n'est jamais prévenu.
+**Invités** : **Ajouter quelqu'un** liste aussi **Vos personnes (invités)** - les personnes avec qui vous êtes en lien dans [Personnes](/fr/people/) et qui ne sont pas dans l'équipe. Un invité est prévenu et répond comme un membre, voit cette date dans son **Mon calendrier** et son déroulé (en lecture seule), et la perd quand on le retire. **Quelqu'un sans compte…** l'ajoute par son nom et son e-mail, pour pouvoir le joindre (seuls les administrateurs de l'équipe voient l'e-mail) : il figure dans l'équipe du jour, marqué **Sans compte**, et n'est prévenu de rien, sauf si vous lui envoyez un lien de dépôt.
 
 **Un empêchement ?** À côté de votre place, **Chercher un remplaçant**, avec un mot si vous voulez, puis **Demander**. Les membres qui tiennent ce poste - pas déjà dessus, ni absents ou indisponibles ce jour-là - sont prévenus, et voient **Prendre Batterie à la place de Alex** dans le calendrier de l'équipe et **Mon calendrier** - d'abord ceux qui ont répondu **Si besoin** pour cette date : les autres ne sont sollicités que si aucun d'eux ne la prend dans la journée (deux heures quand la date est dans moins de deux jours), ou tout de suite quand personne n'a répondu **Si besoin**. Le premier qui la prend a la place, acceptée (et **Je m'inscris** ce jour-là) ; vous et les administrateurs de l'équipe êtes prévenus. D'ici là la place reste la vôtre, marquée **Cherche un remplaçant** ; **Annuler** retire la demande.
 
 **Qui est inscrit à une date** : les personnes de son équipe du jour - sollicitées ou ayant accepté, pas celles qui ont décliné - et toutes celles qui se sont inscrites, qu'elles y aient un poste ou non ; celles qui ont demandé à rejoindre, une fois confirmées. Ce sont eux qui voient son déroulé dans leur barre latérale, la trouvent dans leur lien de calendrier, et reçoivent rappels et notifications.
+
+### Fichiers d'un orateur
+
+Quelqu'un qui figure dans l'équipe du jour sans avoir de compte peut vous envoyer ses diapositives, ses notes ou ses lectures. Dans l'**Équipe du jour** de la date, un administrateur de l'équipe appuie sur **Envoyer un lien de dépôt** à côté de son nom : il reçoit par e-mail, dans la langue de l'administrateur, un lien vers une page avec la date et les fichiers qu'il envoie. Il n'a pas besoin de compte. Le lien s'affiche aussi une fois, avec **Copier le lien**, pour l'envoyer autrement ; quand le serveur n'a pas d'e-mail configuré, c'est ainsi qu'on le transmet.
+
+- Il peut envoyer des PDF, PowerPoint, Keynote, Word, textes, images et vidéos, jusqu'à 200 Mo chacun et 20 fichiers, et retirer ce qu'il a envoyé. Les fichiers audio ne sont pas acceptés.
+- Le lien fonctionne jusqu'à la fin de la date, et s'arrête si l'orateur est retiré de l'équipe du jour ou si la date est annulée. **Renvoyer** en crée un nouveau, et le précédent ne fonctionne plus. Si la date est déplacée, le lien et les fichiers la suivent.
+- Les fichiers sont sous **Fichiers de l'orateur**, sur [la page de la date](/fr/teams/#la-page-dune-date) et sur celle de son déroulé, pour tous ceux qui voient la date. Les administrateurs de l'équipe peuvent en **Retirer** un. Ils restent quand l'orateur est retiré, sont supprimés avec l'événement, et comptent dans le stockage de l'équipe.
 
 ### Répétitions
 

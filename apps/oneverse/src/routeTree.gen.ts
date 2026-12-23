@@ -21,6 +21,7 @@ import { Route as ProtectedRequestsRouteImport } from './routes/_protected/reque
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as RegisterPublicIdRouteImport } from './routes/register.$publicId'
 import { Route as RegistrationTokenRouteImport } from './routes/registration.$token'
+import { Route as SpeakerTokenRouteImport } from './routes/speaker.$token'
 import { Route as ProtectedSeriesSeriesIdRouteImport } from './routes/_protected/series.$seriesId'
 import { Route as ProtectedSetsSetlistIdRouteImport } from './routes/_protected/sets/$setlistId'
 import { Route as ProtectedSettingsIndexRouteImport } from './routes/_protected/settings.index'
@@ -88,6 +89,11 @@ const RegistrationTokenRoute = RegistrationTokenRouteImport.update({
   path: '/registration/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpeakerTokenRoute = SpeakerTokenRouteImport.update({
+  id: '/speaker/$token',
+  path: '/speaker/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProtectedSeriesSeriesIdRoute = ProtectedSeriesSeriesIdRouteImport.update({
   id: '/series/$seriesId',
   path: '/series/$seriesId',
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
   '/settings/$section': typeof ProtectedSettingsSectionRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/': typeof ProtectedIndexRoute
   '/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
   '/registration/$token': typeof RegistrationTokenRoute
+  '/speaker/$token': typeof SpeakerTokenRoute
   '/_protected/': typeof ProtectedIndexRoute
   '/_protected/series/$seriesId': typeof ProtectedSeriesSeriesIdRoute
   '/_protected/sets/$setlistId': typeof ProtectedSetsSetlistIdRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
+    | '/speaker/$token'
     | '/series/$seriesId'
     | '/sets/$setlistId'
     | '/settings/$section'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
+    | '/speaker/$token'
     | '/'
     | '/series/$seriesId'
     | '/sets/$setlistId'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/join/$token'
     | '/register/$publicId'
     | '/registration/$token'
+    | '/speaker/$token'
     | '/_protected/'
     | '/_protected/series/$seriesId'
     | '/_protected/sets/$setlistId'
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   JoinTokenRoute: typeof JoinTokenRoute
   RegisterPublicIdRoute: typeof RegisterPublicIdRoute
   RegistrationTokenRoute: typeof RegistrationTokenRoute
+  SpeakerTokenRoute: typeof SpeakerTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -347,6 +360,13 @@ declare module '@tanstack/react-router' {
       path: '/registration/$token'
       fullPath: '/registration/$token'
       preLoaderRoute: typeof RegistrationTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/speaker/$token': {
+      id: '/speaker/$token'
+      path: '/speaker/$token'
+      fullPath: '/speaker/$token'
+      preLoaderRoute: typeof SpeakerTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_protected/series/$seriesId': {
@@ -442,6 +462,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinTokenRoute: JoinTokenRoute,
   RegisterPublicIdRoute: RegisterPublicIdRoute,
   RegistrationTokenRoute: RegistrationTokenRoute,
+  SpeakerTokenRoute: SpeakerTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

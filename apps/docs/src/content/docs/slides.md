@@ -65,7 +65,7 @@ On the right, **Design**, for the chosen slide when nothing on it is chosen:
 
 - **Layout**: the one it was made from, and **Layouts** to add another;
 - **Name**: what the list and the operator call it; left empty, its first words.
-- **Background**: its colour, and **Choose a picture** to fill it with one (**Remove the picture** takes it away).
+- **Background**: its colour, and **Choose a picture** to fill it with one (**Remove the picture** takes it away), with a [filter](/slides/#filters) if you like.
 
 ### Simple and Advanced
 
@@ -112,7 +112,7 @@ On the right, for what's chosen:
 - where it is (**X**, **Y**), its **Width** and **Height**, its **Turn** and its **Opacity**;
 - a text box's **Text style**: **Bold**, **Italic**, **Underline**, **Bullets** and **Numbers**, its alignment and **Vertical position**, its **Size** and **Colour**, and a **Fill** behind it. While you type, they change the words chosen, or the paragraph the caret is in;
 - a shape's **Fill**, **Line**, **Line width**, **Line style** and, for a rectangle, rounded **Corners**. A fill brought in from PowerPoint as a **Gradient** says so under it: **Use one colour**, or choosing a **Fill**, takes the gradient off (the slide's background works the same way); a line's **Start** and **End** (an arrow, a dot…);
-- a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, **Round**, and **Crop**;
+- a picture's **Fit** in its box (**Fill the box**, **Whole picture** or **Stretch**), its **Corners**, **Round**, and **Crop**, and a picture's or a video's **Filter** (see [Filters](/slides/#filters));
 - **Line up**: the left sides, middles or right sides, the tops, middles or bottoms of what's chosen, on the box round them all (one thing alone, or one group, is lined up on the slide: **Line up on the slide**); with three or more, **Spread evenly across** or **down**, the outer ones staying;
 - **Arrange**: **Bring to front**, **Bring forward**, **Send backward**, **Send to back**, **Group** or **Ungroup**, **Duplicate** and **Delete**.
 
@@ -125,6 +125,19 @@ A deck you can see but not change opens the same way, read only.
 A text box or a Bible passage that doesn't stand out enough from what's under it says so at the top of the panel when it's chosen: **Hard to read**, its contrast (WCAG's measure, from 1:1 to 21:1) and what it needs. Words need 4.5:1, and words a title's size (a fifteenth of the slide's height or more) 3:1: a projector washes colours out, so the slides ask for more than a web page does for big words. What's under the words counts as the slide shows it: the box's own fill, the shapes, boxes and pictures beneath, the slide's background colour or picture (read from the picture's pixels under the words). **Try** offers colours that would pass, the brand's first, then the words' own colour made lighter or darker, then white or black: click one to use it where the words fall short.
 
 **Check contrast**, in **More** (**…**), lists every text in the deck that's hard to read, with its slide and its contrast; click one to go to it. Words over a video aren't measured.
+
+### Filters
+
+A picture, a video or a slide's background picture can have a **Filter**, in the panel on the right: each is shown on the picture itself, and changes how it looks everywhere it's shown, not the file.
+
+- **Halftone**: printed dots, bigger where the picture is darker, in its own colours or, without **Keep its colours**, in one **Ink** on a **Paper** colour;
+- **Lens**: bulging, or pinched to the other side of **Distortion**, with the colours splitting towards the edges;
+- **Paper**: printed on a sheet that's been folded and crumpled; **Another sheet** crumples it another way;
+- **Ribbed glass**: seen through glass with ribs, straight or in **Waves**.
+
+The sliders under them change the chosen one, and **Reset controls** puts them back. **None** takes the filter off. **Add your own…** adds an ISF shader (.fs, up to 64 KB) made to change a picture, such as those on isf.video or made for VDMX; it's kept with the deck, and the others in it can use it too.
+
+A filter on a video is drawn again for each of its frames, which asks more of the computer that shows it: try it on the one behind the screen. A computer that can't draw filters shows the picture or the video without. **Hard to read** isn't checked over a filtered picture.
 
 ### Free pictures
 
@@ -253,7 +266,7 @@ To show it on the room's screens, with a stage screen and several people moving 
 
 In the deck's **…** menu, at the top:
 
-- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos. Transitions and animations aren't in it, so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
+- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
 - **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown.
 
 ## On the screens

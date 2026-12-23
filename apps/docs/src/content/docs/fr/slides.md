@@ -65,7 +65,7 @@ Sous la diapositive choisie dans la liste : **Monter** et **Descendre**, **Dupli
 
 - **Mise en page** : celle dont elle est faite, et **Mises en page** pour en ajouter une autre ;
 - **Nom** : comment le déroulé et l'opérateur l'appellent ; laissé vide, ses premiers mots.
-- **Fond** : sa couleur, et **Choisir une image** pour la remplir d'une image (**Retirer l'image** l'enlève).
+- **Fond** : sa couleur, et **Choisir une image** pour la remplir d'une image (**Retirer l'image** l'enlève), avec un [filtre](/fr/slides/#filtres) si vous voulez.
 
 ### Simple et Avancé
 
@@ -112,7 +112,7 @@ Pour écrire, double-cliquez sur une zone de texte, ou cliquez sur une zone déj
 - où il est (**X**, **Y**), sa **Largeur** et sa **Hauteur**, sa **Rotation** et son **Opacité** ;
 - le **Style du texte** d'une zone de texte : **Gras**, **Italique**, **Souligné**, **Puces** et **Numéros**, son alignement et sa **Position verticale**, sa **Taille** et sa **Couleur**, et un **Remplissage** derrière. Pendant que vous écrivez, ils changent les mots choisis, ou le paragraphe où se trouve le curseur ;
 - le **Remplissage**, le **Trait**, l'**Épaisseur du trait**, le **Style du trait** d'une forme et, pour un rectangle, ses **Coins** arrondis. Un remplissage venu de PowerPoint en **Dégradé** l'indique dessous : **Une seule couleur**, ou choisir un **Remplissage**, retire le dégradé (de même pour le fond de la diapositive) ; le **Début** et la **Fin** d'une ligne (une flèche, un point…) ;
-- l'**Ajustement** d'une image dans sa zone (**Remplir la zone**, **Image entière** ou **Étirer**), ses **Coins**, **Rond**, et **Rogner** ;
+- l'**Ajustement** d'une image dans sa zone (**Remplir la zone**, **Image entière** ou **Étirer**), ses **Coins**, **Rond**, et **Rogner**, et le **Filtre** d'une image ou d'une vidéo (voir [Filtres](/fr/slides/#filtres)) ;
 - **Aligner** : les côtés gauches, les centres ou les côtés droits, les hauts, les centres ou les bas de ce qui est choisi, sur le cadre qui les entoure tous (un seul élément, ou un seul groupe, s'aligne sur la diapositive : **Aligner sur la diapositive**) ; à partir de trois, **Répartir en largeur** ou **en hauteur**, ceux des bords restant en place ;
 - **Disposition** : **Mettre au premier plan**, **Avancer**, **Reculer**, **Mettre à l'arrière-plan**, **Grouper** ou **Dégrouper**, **Dupliquer** et **Supprimer**.
 
@@ -125,6 +125,19 @@ Une présentation que vous pouvez voir sans la modifier s'ouvre de la même faç
 Une zone de texte ou un passage biblique qui ne se détache pas assez de ce qu'il y a dessous le dit en haut du panneau quand on le choisit : **Difficile à lire**, son contraste (la mesure du WCAG, de 1:1 à 21:1) et ce qu'il demande. Un texte demande 4.5:1, et un texte de la taille d'un titre (un quinzième de la hauteur de la diapositive ou plus) 3:1 : un projecteur délave les couleurs, alors les diapositives demandent plus qu'une page web pour un grand texte. Ce qu'il y a sous le texte compte tel que la diapositive le montre : le remplissage de la zone, les formes, zones et images en dessous, la couleur ou l'image de fond (lue dans les pixels de l'image sous le texte). **Essayer** propose des couleurs qui passeraient, celles de la marque d'abord, puis la couleur du texte éclaircie ou assombrie, puis le blanc ou le noir : cliquez sur l'une pour l'utiliser là où le texte ne se détache pas assez.
 
 **Vérifier le contraste**, sous **Plus** (**…**), liste chaque texte de la présentation difficile à lire, avec sa diapositive et son contraste ; cliquez sur l'un pour y aller. Le texte sur une vidéo n'est pas mesuré.
+
+### Filtres
+
+Une image, une vidéo ou l'image de fond d'une diapositive peut avoir un **Filtre**, dans le panneau de droite : chacun est montré sur l'image elle-même, et change son aspect partout où elle s'affiche, pas le fichier.
+
+- **Trame** : des points imprimés, plus gros là où l'image est sombre, dans ses propres couleurs ou, sans **Garder ses couleurs**, avec une seule **Encre** sur un **Papier** de couleur ;
+- **Lentille** : l'image bombée, ou pincée de l'autre côté de **Distorsion**, les couleurs se séparant vers les bords ;
+- **Papier** : imprimée sur une feuille pliée et froissée ; **Une autre feuille** la froisse autrement ;
+- **Verre cannelé** : vue à travers un verre strié, droit ou en **Vagues**.
+
+Les curseurs en dessous règlent celui qui est choisi, et **Réinitialiser les réglages** les remet comme au départ. **Aucun** retire le filtre. **Ajouter le vôtre…** ajoute un shader ISF (.fs, 64 Ko au plus) fait pour modifier une image, comme ceux d'isf.video ou faits pour VDMX ; il est gardé avec la présentation, et ses autres images peuvent s'en servir aussi.
+
+Un filtre sur une vidéo est redessiné pour chacune de ses images, ce qui demande plus à l'ordinateur qui l'affiche : essayez-le sur celui de l'écran. Un ordinateur qui ne peut pas dessiner les filtres montre l'image ou la vidéo sans. **Difficile à lire** n'est pas vérifié sur une image filtrée.
 
 ### Images libres
 
@@ -255,7 +268,7 @@ Pour la montrer sur les écrans de la salle, avec un écran de scène et plusieu
 
 Dans le menu **…** de la présentation, en haut :
 
-- **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne. Les transitions et animations n'y sont pas, donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
+- **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne ; une image avec un [filtre](/fr/slides/#filtres) part telle qu'on la voit, et une vidéo sans son filtre. Les transitions et animations n'y sont pas, donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
 - **Imprimer ou enregistrer en PDF** ouvre la fenêtre d'impression du navigateur avec une page par diapositive affichée (les masquées laissées de côté), à la taille et au format de la diapositive ; choisissez-y **Enregistrer au format PDF** pour un PDF. Les diapositives sont imprimées telles que faites, chaque élément animé visible.
 
 ## Sur les écrans

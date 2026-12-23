@@ -6,7 +6,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { attachmentTypeFor, isChartImage } from "#/components/song-editor/attachment-types";
 import { apiClient } from "#/lib/api-client";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { handOver, isChartFile, onLaunchedFiles, takeShared, textAsFile, type Incoming } from "#/lib/incoming";
 import { SongPicker } from "#/components/song-picker";
 import { FieldError } from "@oneverse/ui/components/field";

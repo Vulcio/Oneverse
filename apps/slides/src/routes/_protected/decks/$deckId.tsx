@@ -35,6 +35,7 @@ import { BrandPanel, EditorPanel, LayersPanel, MediaPanel, PanelModeSwitch, useP
 import { Rail, type RailItem } from "#/components/rail";
 import { SlideSizeDialog } from "#/components/slide-size";
 import { TemplateChooser, TemplatePicker } from "#/components/template-picker";
+import { FilterFiles } from "#/components/filter-look";
 import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { QuizDialog } from "#/components/quiz-dialog";
 import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
@@ -550,6 +551,18 @@ function DeckPage() {
       placePicture(await apiClient.uploadDeckFile(deckId, "picture", file, file.name), 0.5, "cover");
     } catch (err) {
       toast.error(message(err));
+    }
+  };
+
+  /** A filter of one's own (issue #327), added to the deck's files. */
+  const addFilter = async (file: File) => {
+    try {
+      const added = await apiClient.uploadDeckFile(deckId, "shader", file, file.name);
+      setDeck((current) => (current ? { ...current, files: [...current.files, added] } : current));
+      return added;
+    } catch (err) {
+      toast.error(message(err));
+      return null;
     }
   };
 
@@ -1139,6 +1152,7 @@ function DeckPage() {
           onClose={closeChecks}
         />
       ) : slide && view === "single" ? (
+        <FilterFiles.Provider value={{ files: files ?? [], onUpload: addFilter }}>
         <aside className="flex w-80 shrink-0 flex-col border-l bg-background max-lg:w-64" data-testid="design-panel">
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
             <div className="flex gap-0.5" role="tablist">
@@ -1230,9 +1244,10 @@ function DeckPage() {
               className="flex-1"
             />
           ) : (
-            <SlidePanel key={slide.id} html={htmlToSlides} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit) => changeSlide(slide.id, edit)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
+            <SlidePanel key={slide.id} html={htmlToSlides} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
           )}
         </aside>
+        </FilterFiles.Provider>
       ) : null}
 
       {freeProviders && freePictures ? (

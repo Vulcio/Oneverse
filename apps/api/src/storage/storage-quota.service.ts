@@ -126,6 +126,11 @@ export class StorageQuotaService {
   async assertCanStoreForTeam(userId: string, teamId: string, incomingBytes: number): Promise<void> {
     const uploader = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { isGlobalAdmin: true } });
     if (uploader?.isGlobalAdmin) return;
+    return this.assertTeamHasRoom(teamId, incomingBytes);
+  }
+
+  /** assertCanStoreForTeam() for a file from someone without an account (issue #526). */
+  async assertTeamHasRoom(teamId: string, incomingBytes: number): Promise<void> {
     const { usedBytes, limitBytes } = await this.getTeamUsage(teamId);
     if (usedBytes + incomingBytes > (limitBytes ?? Infinity)) {
       throw new PayloadTooLargeException({

@@ -15,7 +15,7 @@ import { songPlaybackStore } from "#/lib/playback";
 import { fileLoader } from "#/lib/song-files";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
-import { formatBytes } from "#/lib/format-bytes";
+import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { setMode, useMode } from "#/lib/mode";
 import { keysOffline } from "#/lib/offline-db";
 import { deviceStorage } from "#/lib/offline-data";

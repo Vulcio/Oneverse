@@ -26,6 +26,7 @@ import { SetExportButton } from "#/components/set-export";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { OfflinePinButton } from "#/components/offline-pin-button";
 import { FieldError } from "@oneverse/ui/components/field";
+import { SpeakerFilesCard } from "@oneverse/planning/components/speaker-files";
 import { SetAvailabilityCard } from "@oneverse/planning/components/set-availability";
 import { SetRehearsals } from "@oneverse/planning/components/rehearsals";
 import { AskToEditSet, SetEditRequestsCard } from "@oneverse/planning/components/set-edit-requests";
@@ -231,6 +232,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
 
       {/* The rehearsals of the date it was made for (issue #635), for everyone who sees it. */}
       {set.fromEvent ? <SetRehearsals setlistId={set.id} /> : null}
+      {/* What the date's speakers sent (issue #526). */}
+      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} /> : null}
 
       {set.canEdit ? (
         <div className="flex flex-col gap-6">

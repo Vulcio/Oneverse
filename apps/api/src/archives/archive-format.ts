@@ -244,7 +244,7 @@ export const ArchiveNoteSchema = SongRefSchema.extend({
 });
 export type ArchiveNote = z.infer<typeof ArchiveNoteSchema>;
 
-export const ARCHIVE_DECK_FILE_KINDS = ["picture", "video", "sound", "font", "html"] as const;
+export const ARCHIVE_DECK_FILE_KINDS = ["picture", "video", "sound", "font", "html", "shader"] as const;
 
 /** A deck's or a quiz's file: the bytes are `files/<sha256>`; the document names it by `id`. */
 const ArchiveShownFileSchema = z.object({

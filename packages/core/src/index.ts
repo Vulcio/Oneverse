@@ -99,6 +99,7 @@ export * from "./file-types/index.js";
 export * from "./calendar/index.js";
 export * from "./calendar/ical.js";
 export * from "./calendar/registration.js";
+export * from "./calendar/speaker-files.js";
 export * from "./notifications/index.js";
 export * from "./requests/index.js";
 export * from "./error-reporting/index.js";
