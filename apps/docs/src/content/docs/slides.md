@@ -60,7 +60,7 @@ At the foot of the slide, the toolbar has what can be put on it: **Text**, a **R
 
 Under the slide, **Notes** are for the presenter and the stage screen, never on the audience's.
 
-Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it; **Show on the screens** brings it back), **Start a section here** and **Delete**. Slides can also be dragged to another place in the list.
+Under the chosen slide in the list: **Move up** and **Move down**, **Duplicate**, **Hide on the screens** (a hidden slide stays in the deck, dimmed, and the screens skip it unless [a button opens it](/slides/#going-to-another-slide); **Show on the screens** brings it back), **Start a section here** and **Delete**. Slides can also be dragged to another place in the list.
 
 On the right, **Design**, for the chosen slide when nothing on it is chosen:
 
@@ -264,11 +264,13 @@ To change what it says or how it looks, choose its slide and press **Turn into e
 
 ## Going to another slide
 
-Anything on a slide can go to another when it's pressed: a button on a menu slide, a picture, a word. Choose it, and in the Design panel pick the slide under **When pressed, go to**. In **Play**, click or tap it. In a set, the operator's console shows such a slide above the tiles: pressed there, the slide it goes to is presented on every screen. A hidden slide isn't gone to. **Nowhere** takes it off.
+Anything on a slide can go to another when it's pressed: a button on a menu slide, a picture, a word. Choose it, and in the Design panel pick the slide under **When pressed, go to**. In **Play**, click or tap it. In a set, the operator's console shows such a slide above the tiles: pressed there, the slide it goes to is presented on every screen. **Nowhere** takes it off.
+
+It can be a hidden slide: extra slides kept for a question, a plan, a price list. Hide them, and only the button opens them: Next and Back never land on them. From one, Next goes to the next slide shown after it in the list (or back to the last one, when none follows), and Back to the one before it. The console keeps them after the others, under **Hidden slides, opened by a button**, where a press on their tile shows them too.
 
 ## Playing it
 
-**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back; **O** shows [the whole canvas](/slides/#the-canvas), where pressing a slide flies to it, and again goes back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
+**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped, unless a button opens it), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back; **O** shows [the whole canvas](/slides/#the-canvas), where pressing a slide flies to it, and again goes back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
 
 A slide's animations play a click at a time, as in PowerPoint: moving on shows the next one, and only after the last does the next slide come, with its own transition (a fade, a push, a wipe…) when it has one. Going back shows a slide as it ended.
 
@@ -279,7 +281,7 @@ To show it on the room's screens, with a stage screen and several people moving 
 In the deck's **…** menu, at the top:
 
 - **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
-- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown.
+- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
 
 ## On the screens
 

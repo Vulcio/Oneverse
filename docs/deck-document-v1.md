@@ -17,7 +17,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
     {
       "id": "sld_…",                   // kept through edits; a screen presents a slide by it
       "name": null,                    // null: its first words name it
-      "hidden": false,                 // skipped on the screens
+      "hidden": false,                 // skipped on the screens, unless a goTo opens it
       "background": { "color": "#000000", "file": "<DeckFile id>", "kind": "picture", "fit": "cover" },
       "elements": [ /* text, picture, video, sound, youtube, shape, passage - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
@@ -103,8 +103,8 @@ by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `de
 moves each slot's element to its new place, keeping its words, picture and look.
 
 An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
-operator's console (`deckGoTos()`); screens draw nothing for it. One naming a hidden slide, or one the deck no longer
-has, does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).
+operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the
+deck no longer has does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
@@ -197,6 +197,10 @@ for clicks, one a step of its quiz for a Quiz slide - each question asked, then 
 one), its `passId` the slide's id, its `lines`
 its words (text boxes top to bottom, a passage by its reference, then `words`), which the stage screen and the operator read. `DeckSlideView` in
 `@oneverse/screen` draws a slide: plain DOM in canvas units, scaled to fit, so text stays sharp at any size.
+
+The hidden slides a `goTo` opens (`deckOpenedSlides()`, issue #844) are cut after all the others, each with an `aside`:
+the slides Back and Next go to from it. `slidesInOrder()` counts those before them, and `stepSlide()` is the one way to
+move by one. A slide drawn once and still (a thumbnail, a printed page) shows the step `deckSlideFace()` gives.
 
 ## Imports
 

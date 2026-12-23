@@ -1,4 +1,4 @@
-import { deckPlaces, type DeckDocument, type DeckPlace, type DeckSlide } from "@oneverse/core";
+import { deckPlaces, deckSlideFace, type DeckDocument, type DeckPlace, type DeckSlide } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 
@@ -30,7 +30,7 @@ export function mapZoom(view: DeckPlace, box: { width: number; height: number },
  * place, turned and as big as it is there. The editor's map and Play's
  * overview draw it; what goes with a slide (a button, handles) is `children`.
  */
-export function CanvasMap({ document, slides, look, view, box, moveMs = 0, path = false, top, children }: { document: DeckDocument; /** The ones drawn, of the deck's. */ slides: DeckSlide[]; look: DeckLook; view: DeckPlace; box: { width: number; height: number }; /** Glides to a new view, in ms. */ moveMs?: number; /** A line from each slide to the next. */ path?: boolean; /** The one over the others, its handles with it. */ top?: string | null; children: (slide: DeckSlide, place: DeckPlace, zoom: number) => ReactNode }) {
+export function CanvasMap({ document, slides, look, stepOf, view, box, moveMs = 0, path = false, top, children }: { document: DeckDocument; /** The ones drawn, of the deck's. */ slides: DeckSlide[]; look: DeckLook; /** The step each is drawn at; left out, the one with the most on it (issue #844). */ stepOf?: (slide: DeckSlide) => number | undefined; view: DeckPlace; box: { width: number; height: number }; /** Glides to a new view, in ms. */ moveMs?: number; /** A line from each slide to the next. */ path?: boolean; /** The one over the others, its handles with it. */ top?: string | null; children: (slide: DeckSlide, place: DeckPlace, zoom: number) => ReactNode }) {
   const { size } = document;
   const ratio = size.height / size.width;
   const places = deckPlaces(document.slides);
@@ -55,7 +55,7 @@ export function CanvasMap({ document, slides, look, view, box, moveMs = 0, path 
         const [w, h] = [UNIT * place.scale, UNIT * ratio * place.scale];
         return (
           <div key={slide.id} className="absolute" style={{ left: place.x * UNIT - w / 2, top: place.y * UNIT * ratio - h / 2, width: w, height: h, zIndex: slide.id === top ? 1 : undefined, transform: place.turn ? `rotate(${place.turn}deg)` : undefined }}>
-            <DeckSlideView deck={{ size }} slide={slide} look={look} />
+            <DeckSlideView deck={{ size }} slide={slide} look={look} step={stepOf ? stepOf(slide) : deckSlideFace(slide)} />
             {children(slide, place, zoom / UNIT)}
           </div>
         );

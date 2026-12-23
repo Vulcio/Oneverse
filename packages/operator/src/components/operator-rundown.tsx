@@ -1,6 +1,7 @@
-import { passName, slideKey, type RenderedChart, type ScreenSlide, type SetlistOfflineCopy, type SyncPresenting } from "@oneverse/core";
+import { passName, slideKey, slidesInOrder, stepSlide, type RenderedChart, type ScreenSlide, type SetlistOfflineCopy, type SyncPresenting } from "@oneverse/core";
 import { MonitorUp } from "lucide-react";
 import { useMemo } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -38,6 +39,11 @@ export function useOperatorItems(copy: SetlistOfflineCopy): OperatorItem[] {
   );
 }
 
+/** Which of an item's slides is on the screens, in words: a deck's hidden one a button opened has no number (issue #844). */
+export function slidePlace(t: TFunction, slides: readonly Pick<ScreenSlide, "aside">[], slide: number): string {
+  return slides[slide]?.aside ? t("screens.hiddenSlide") : t("screens.slideOf", { slide: slide + 1, count: slidesInOrder(slides) });
+}
+
 /**
  * The slide the screens go to next (issue #358): the one after what's on
  * them, into the next item with slides past a song's last; with nothing up,
@@ -50,7 +56,8 @@ export function nextSlide(items: OperatorItem[], presenting: Pick<SyncPresenting
   }
   const at = items.findIndex((one) => one.itemId === presenting.itemId);
   if (at < 0) return null;
-  if (presenting.slide + 1 < items[at]!.slides.length) return { item: items[at]!, slide: presenting.slide + 1 };
+  const slide = stepSlide(items[at]!.slides, presenting.slide, 1);
+  if (slide !== null) return { item: items[at]!, slide };
   const item = items.slice(at + 1).find((one) => one.slides.length > 0);
   return item ? { item, slide: 0 } : null;
 }
@@ -93,10 +100,10 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
                   <span className="block truncate text-xs text-muted-foreground">
                     {live ? (
                       <span className="font-medium text-red-600 dark:text-red-400">
-                        {t("screens.operator.live")} · {t("screens.slideOf", { slide: (presenting?.slide ?? 0) + 1, count: item.slides.length })}
+                        {t("screens.operator.live")} · {slidePlace(t, item.slides, presenting?.slide ?? 0)}
                       </span>
                     ) : (
-                      t("screens.operator.slideCount", { count: item.slides.length })
+                      t("screens.operator.slideCount", { count: slidesInOrder(item.slides) })
                     )}
                   </span>
                 </span>

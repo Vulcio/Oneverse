@@ -757,6 +757,7 @@ const en = {
       live: "On screens",
       slideCount_one: "{{count}} slide",
       slideCount_other: "{{count}} slides",
+      hiddenSlides: "Hidden slides, opened by a button",
       buildStep: "Click {{step}}",
       putUp: "Put up its first slide",
       putUpItem: "Put up {{title}}",
@@ -826,6 +827,7 @@ const en = {
         nothing: "Nothing on the screens",
         black: "Black · {{title}}",
         up: "{{title}} · {{slide}} of {{count}}",
+        upHidden: "{{title}} · hidden slide",
         following_one: "{{count}} screen following",
         following_other: "{{count}} screens following",
         noScreens: "No screen connected",
@@ -898,6 +900,7 @@ const en = {
     followMusicWaiting: "Waiting for the music",
     black: "Screens black",
     slideOf: "Slide {{slide}} of {{count}}",
+    hiddenSlide: "Hidden slide",
     screenCount_one: "{{count}} screen",
     screenCount_other: "{{count}} screens",
     noScreens: "no screen connected",
@@ -4787,7 +4790,8 @@ const en = {
     goTo: {
       title: "When pressed, go to",
       none: "Nowhere",
-      hint: "Pressed in Play or in the operator's console, it shows that slide.",
+      hint: "Pressed in Play or in the operator's console, it shows that slide, even a hidden one.",
+      hidden: "{{name}} (hidden)",
     },
     htmlSlides: {
       start: "Turn into editable slides",

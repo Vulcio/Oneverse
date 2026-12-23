@@ -1,7 +1,8 @@
-import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemDeckCut, setItemSlides, slideKey, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemDeck, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
+import { barBeatPlaces, followMusicAt, lyricSlideLines, setItemDeckCut, setItemSlides, slideKey, slidesInOrder, stepSlide, structureOf, type ChartBar, type RenderedChart, type SetItemDeck, type SetItemPassage, type SetlistItemText, type SyncPresenting } from "@oneverse/core";
 import { AudioLines, ChevronLeft, ChevronRight, MonitorOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { slidePlace } from "./operator-rundown";
 import { Button } from "@oneverse/ui/components/button";
 import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -96,7 +97,7 @@ export function PresentControls({
   const operatorsItem = !chart && !!sync.session?.screens && !sync.screensMine;
   const locked = lockedAlone || operatorsItem;
 
-  useOpensOtherSong(presenting, itemId, slides.length, show);
+  useOpensOtherSong(presenting, itemId, slidesInOrder(slides), show);
 
   const slide = presenting && presenting.itemId === itemId ? Math.min(presenting.slide, Math.max(0, slides.length - 1)) : 0;
   const current = slides[slide];
@@ -116,7 +117,7 @@ export function PresentControls({
   function go(by: 1 | -1) {
     if (!presenting) return;
     takeInHand();
-    const to = stepSlide(slides.length, slide, by);
+    const to = stepSlide(slides, slide, by);
     if (to !== null) return show({ ...presenting, itemId, slide: to, line: undefined });
     if (by > 0) next?.();
     else if (previous) {
@@ -127,7 +128,8 @@ export function PresentControls({
   useSlideKeys(!!presenting && !locked, go);
   // A deck's slide that moves on by itself (PowerPoint's "After"): to its next slide, never into the next item.
   useDeckAdvance(current, !!deck && !!presenting && presenting.itemId === itemId && !presenting.black && !locked, () => {
-    if (presenting && slide < slides.length - 1) show({ ...presenting, itemId, slide: slide + 1, line: undefined });
+    const to = stepSlide(slides, slide, 1);
+    if (presenting && to !== null) show({ ...presenting, itemId, slide: to, line: undefined });
   });
 
   if (!presenting) return null;
@@ -142,8 +144,7 @@ export function PresentControls({
           </Button>
           <SlideShown
             presenting={presenting}
-            slide={slide}
-            count={slides.length}
+            place={slidePlace(t, slides, slide)}
             screens={screens.length}
             lines={current?.lines ?? []}
             line={line}
@@ -340,16 +341,15 @@ function LockedNotice({ alone }: { alone: boolean }) {
 /** What the screens show now: the slide's place, the screens, and its lines (a song's, to tap the one sung: `onLine`). */
 function SlideShown({
   presenting,
-  slide,
-  count,
+  place,
   screens,
   lines,
   line,
   onLine,
 }: {
   presenting: SyncPresenting;
-  slide: number;
-  count: number;
+  /** Which slide it is, in words. */
+  place: string;
   screens: number;
   lines: readonly string[];
   line: number | null;
@@ -360,7 +360,7 @@ function SlideShown({
   return (
     <div className={cn("min-w-0 flex-1 rounded-md border px-3 py-1.5", presenting.black && "bg-neutral-950 text-neutral-500")} data-testid="present-slide">
       <p className="truncate text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
-        {presenting.black ? t("screens.black") : `${t("screens.slideOf", { slide: slide + 1, count })}${screens ? ` · ${t("screens.screenCount", { count: screens })}` : ` · ${t("screens.noScreens")}`}`}
+        {presenting.black ? t("screens.black") : `${place}${screens ? ` · ${t("screens.screenCount", { count: screens })}` : ` · ${t("screens.noScreens")}`}`}
         {/* Not yet confirmed by the server (issue #247): a weak connection, sent again once it's back. */}
         {sync.sending ? <span data-testid="present-sending">{` · ${t("screens.sending")}`}</span> : null}
       </p>

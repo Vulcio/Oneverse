@@ -566,44 +566,77 @@ export function deckSlideName(slide: Pick<DeckSlide, "name" | "elements" | "word
 /**
  * A deck as the screens cut it (Oneverse Slides, #646): one slide each,
  * hidden ones skipped, in order, and one a step for a slide whose
- * animations wait for clicks (issue #652). `lines` are the slide's words, so
+ * animations wait for clicks (issue #652). The hidden ones a button opens
+ * (issue #844, `deckOpenedSlides`) come after them, each an `aside`: Next
+ * goes from it to the next slide shown after it, or back to the last one. `lines` are the slide's words, so
  * `slideKey` changes when they do; `passId` is the slide's id, which a screen
  * draws with `DeckSlide`, and `deck` says which of the document's slides it is.
  */
 export function deckSlides(document: Pick<DeckDocument, "slides"> & { quizzes?: DeckQuizzes }): ScreenSlide[] {
   const shown = document.slides.filter((slide) => !slide.hidden);
-  return shown.flatMap((slide, index): ScreenSlide[] => {
-    const one = { passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide) };
-    // A Quiz slide is a screen slide a step of its quiz (issue #649): people joining (#700), then each question asked, then its results.
-    const quiz = slide.quiz ? document.quizzes?.[slide.quiz.quizId] : null;
-    if (quiz && quiz.document.questions.length) {
-      return Array.from({ length: quizSteps(quiz.document) }, (_, step) => {
-        const { question, phase } = quizStep(quiz.document, step)!;
-        const lines = phase === "join" || phase === "podium" ? [quiz.name] : phase === "leaderboard" ? [question.prompt] : [question.prompt, ...question.choices.map((choice) => choice.text)];
-        return { ...one, lines: lines.filter(Boolean), part: step, deck: { slideId: slide.id, step } };
-      });
-    }
-    // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
-    // Its last step moves on by itself after the slide's `seconds`, when it has some.
-    // An HTML presentation's slide is a screen slide a page (issue #768), each named by its title.
-    const html = deckHtmlElement(slide);
-    if (html) {
-      return Array.from({ length: html.pages }, (_, step) => {
-        const title = html.titles[step]?.trim();
-        return { ...one, lines: title ? [title] : one.lines, part: step, deck: { slideId: slide.id, step } };
-      });
-    }
-    const steps = deckSlideSteps(slide);
-    const advance = typeof slide.seconds === "number" ? { advance: slide.seconds } : {};
-    if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
-    return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
+  const cut = shown.flatMap((slide, index) => cutSlide(document, slide, index));
+  const ordered = cut.length;
+  deckOpenedSlides(document).forEach((slide, index) => {
+    const place = document.slides.indexOf(slide);
+    const after = shown.findIndex((one) => document.slides.indexOf(one) > place);
+    const next = after < 0 ? ordered - 1 : cut.findIndex((one) => one.passIndex === after);
+    const previous = after < 0 ? ordered - 1 : Math.max(0, next - 1);
+    const steps = cutSlide(document, slide, shown.length + index);
+    const from = cut.length;
+    cut.push(...steps.map((one, step) => ({ ...one, aside: { before: step === 0 ? previous : from + step - 1, after: step === steps.length - 1 ? next : from + step + 1 } })));
   });
+  return cut;
 }
 
-/** The slides a slide's elements go to when pressed (issue #768), by the element: only those the deck has and shows. */
+/** One slide as the screens cut it: a screen slide a step. */
+function cutSlide(document: { quizzes?: DeckQuizzes }, slide: DeckSlide, index: number): ScreenSlide[] {
+  const one = { passIndex: index, passId: slide.id, label: slide.name?.trim() || null, lines: deckSlideLines(slide) };
+  // A Quiz slide is a screen slide a step of its quiz (issue #649): people joining (#700), then each question asked, then its results.
+  const quiz = slide.quiz ? document.quizzes?.[slide.quiz.quizId] : null;
+  if (quiz && quiz.document.questions.length) {
+    return Array.from({ length: quizSteps(quiz.document) }, (_, step) => {
+      const { question, phase } = quizStep(quiz.document, step)!;
+      const lines = phase === "join" || phase === "podium" ? [quiz.name] : phase === "leaderboard" ? [question.prompt] : [question.prompt, ...question.choices.map((choice) => choice.text)];
+      return { ...one, lines: lines.filter(Boolean), part: step, deck: { slideId: slide.id, step } };
+    });
+  }
+  // A slide with clicks is a screen slide a step (issue #652): Next plays its next one, and `part` is the step.
+  // Its last step moves on by itself after the slide's `seconds`, when it has some.
+  // An HTML presentation's slide is a screen slide a page (issue #768), each named by its title.
+  const html = deckHtmlElement(slide);
+  if (html) {
+    return Array.from({ length: html.pages }, (_, step) => {
+      const title = html.titles[step]?.trim();
+      return { ...one, lines: title ? [title] : one.lines, part: step, deck: { slideId: slide.id, step } };
+    });
+  }
+  const steps = deckSlideSteps(slide);
+  const advance = typeof slide.seconds === "number" ? { advance: slide.seconds } : {};
+  if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
+  return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
+}
+
+/** The slides a slide's elements go to when pressed (issue #768), by the element: only those the deck has, hidden ones too (issue #844). */
 export function deckGoTos(document: Pick<DeckDocument, "slides">, slide: Pick<DeckSlide, "id" | "elements">): Map<string, string> {
-  const shown = new Set(document.slides.filter((one) => !one.hidden && one.id !== slide.id).map((one) => one.id));
-  return new Map(slide.elements.flatMap((element) => (element.goTo && shown.has(element.goTo) ? [[element.id, element.goTo] as const] : [])));
+  const others = new Set(document.slides.filter((one) => one.id !== slide.id).map((one) => one.id));
+  return new Map(slide.elements.flatMap((element) => (element.goTo && others.has(element.goTo) ? [[element.id, element.goTo] as const] : [])));
+}
+
+/** The hidden slides something pressed opens (issue #844), from a slide shown or from another of them, in the deck's order. */
+export function deckOpenedSlides(document: Pick<DeckDocument, "slides">): DeckSlide[] {
+  const hidden = new Map(document.slides.filter((slide) => slide.hidden).map((slide) => [slide.id, slide]));
+  if (hidden.size === 0) return [];
+  const opened = new Set<string>();
+  const from = document.slides.filter((slide) => !slide.hidden);
+  for (const slide of from) {
+    for (const id of deckGoTos(document, slide).values()) {
+      const target = hidden.get(id);
+      if (!target || opened.has(id)) continue;
+      opened.add(id);
+      from.push(target);
+    }
+  }
+  return document.slides.filter((slide) => opened.has(slide.id));
 }
 
 /** A slide's HTML presentation (issue #768), when it shows one. */

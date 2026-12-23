@@ -370,7 +370,7 @@ export function useScreenDisplay(): ScreenDisplayState {
     // Offline (issue #195): the slide moved by hand, through the set as this screen cuts it; kept, so a reload starts there.
     const step = (move: ScreenStep) => {
       if (!current?.set || (online && !remoteKeys)) return;
-      const items = current.set.songs.map((view) => ({ id: view.item.id, slides: setItemView(view).slides.length }));
+      const items = current.set.songs.map((view) => ({ id: view.item.id, slides: setItemView(view).slides }));
       const next = stepPresenting(items, presenting.current, move);
       if (!next) return;
       // Online: sent, and shown when the session has it (refused when someone runs the screens alone).

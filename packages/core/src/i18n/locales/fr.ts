@@ -756,6 +756,7 @@ const fr: typeof en = {
       live: "À l'écran",
       slideCount_one: "{{count}} diapositive",
       slideCount_other: "{{count}} diapositives",
+      hiddenSlides: "Diapositives masquées, ouvertes par un bouton",
       buildStep: "Clic {{step}}",
       putUp: "Afficher sa première diapositive",
       putUpItem: "Afficher {{title}}",
@@ -825,6 +826,7 @@ const fr: typeof en = {
         nothing: "Rien sur les écrans",
         black: "Noir · {{title}}",
         up: "{{title}} · {{slide}} sur {{count}}",
+        upHidden: "{{title}} · diapositive masquée",
         following_one: "{{count}} écran suit",
         following_other: "{{count}} écrans suivent",
         noScreens: "Aucun écran connecté",
@@ -897,6 +899,7 @@ const fr: typeof en = {
     followMusicWaiting: "En attente de la musique",
     black: "Écrans noirs",
     slideOf: "Diapositive {{slide}} sur {{count}}",
+    hiddenSlide: "Diapositive masquée",
     screenCount_one: "{{count}} écran",
     screenCount_other: "{{count}} écrans",
     noScreens: "aucun écran connecté",
@@ -4789,7 +4792,8 @@ const fr: typeof en = {
     goTo: {
       title: "Au clic, aller à",
       none: "Nulle part",
-      hint: "Au clic dans Lire ou dans la console de l'opérateur, cette diapositive s'affiche.",
+      hint: "Au clic dans Lire ou dans la console de l'opérateur, cette diapositive s'affiche, même masquée.",
+      hidden: "{{name}} (masquée)",
     },
     htmlSlides: {
       start: "Transformer en diapositives modifiables",
