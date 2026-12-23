@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "knip": "6.57.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plus": "1.11.1"
   }
