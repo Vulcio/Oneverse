@@ -192,6 +192,8 @@ export interface PptTextContext {
   fonts: string[];
   /** The relationship of a link, by the document's number for it. */
   link: (id: number) => string | null;
+  /** The relationship of a picture drawn as a bullet, by the document's number for it. */
+  bullet: (number: number) => string | null;
 }
 
 const ALIGN = ["l", "ctr", "r", "just", "dist"];
@@ -209,7 +211,8 @@ export function paragraphXml(look: PptParagraphLook, context: PptTextContext, ta
     const color = look.ownBulletColor && look.bulletColor !== undefined ? `<a:buClr><a:srgbClr val="${textColor(look.bulletColor, context.scheme)}"/></a:buClr>` : "";
     const size = look.ownBulletSize && look.bulletSize ? (look.bulletSize > 0 ? `<a:buSzPct val="${Math.max(25, Math.min(400, look.bulletSize)) * 1000}"/>` : `<a:buSzPts val="${Math.min(400000, -look.bulletSize * 100)}"/>`) : "";
     const font = look.ownBulletFont && look.bulletFont !== undefined && context.fonts[look.bulletFont] ? `<a:buFont typeface="${escapeXml(context.fonts[look.bulletFont]!)}"/>` : "";
-    const char = look.numbered ? `<a:buAutoNum type="${NUMBERS[look.numbered.scheme] ?? "arabicPeriod"}" startAt="${Math.max(1, Math.min(32767, look.numbered.start))}"/>` : `<a:buChar char="${escapeXml(String.fromCharCode(look.bulletChar ?? 0x2022)) || "•"}"/>`;
+    const picture = look.numbered || look.bulletPicture === undefined || look.bulletPicture === null ? null : context.bullet(look.bulletPicture);
+    const char = picture ? `<a:buBlip><a:blip r:embed="${picture}"/></a:buBlip>` : look.numbered ? `<a:buAutoNum type="${NUMBERS[look.numbered.scheme] ?? "arabicPeriod"}" startAt="${Math.max(1, Math.min(32767, look.numbered.start))}"/>` : `<a:buChar char="${escapeXml(String.fromCharCode(look.bulletChar ?? 0x2022)) || "•"}"/>`;
     bullet = `${color}${size}${font}${char}`;
   }
   const tabs = look.tabs?.length ? `<a:tabLst>${look.tabs.slice(0, 32).map(({ at, kind }) => `<a:tab pos="${emu(at)}" algn="${["l", "ctr", "r", "dec"][kind] ?? "l"}"/>`).join("")}</a:tabLst>` : "";

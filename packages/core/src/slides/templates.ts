@@ -1048,6 +1048,7 @@ function scaledParagraph(paragraph: DeckParagraph, scale: number): DeckParagraph
     ...(paragraph.firstLine !== undefined ? { firstLine: round(paragraph.firstLine * scale) } : {}),
     ...(paragraph.tabs ? { tabs: paragraph.tabs.map((tab) => ({ ...tab, at: round(tab.at * scale) })) } : {}),
     ...(paragraph.tabEvery !== undefined ? { tabEvery: Math.max(1, round(paragraph.tabEvery * scale)) } : {}),
+    ...(paragraph.lineExact !== undefined ? { lineExact: Math.max(1, round(paragraph.lineExact * scale)) } : {}),
     ...(paragraph.spaceBefore !== undefined ? { spaceBefore: round(paragraph.spaceBefore * scale) } : {}),
     ...(paragraph.spaceAfter !== undefined ? { spaceAfter: round(paragraph.spaceAfter * scale) } : {}),
     runs: paragraph.runs.map((run) => ({ ...run, ...(run.size !== undefined ? { size: Math.max(1, round(run.size * scale)) } : {}), ...(run.letterSpacing !== undefined ? { letterSpacing: round(run.letterSpacing * scale) } : {}) })),

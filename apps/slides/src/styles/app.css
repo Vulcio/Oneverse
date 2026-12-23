@@ -41,6 +41,10 @@
 .deck-text-editor .ProseMirror > p:first-child {
   margin-top: 0 !important;
 }
+/* Lines of an exact height (issue #863) are the paragraph's: its words add nothing to them. */
+.deck-text-editor p[data-line-exact] span {
+  line-height: 0;
+}
 .deck-text-editor p[data-marker]::before {
   content: attr(data-marker);
   display: inline-block;
@@ -52,6 +56,13 @@
   font-weight: var(--marker-fontWeight, inherit);
   font-style: var(--marker-fontStyle, inherit);
   line-height: var(--marker-lineHeight, inherit);
+}
+/* A picture as the bullet (issue #865), as high as screens draw it (MARKER_PICTURE_SIZE). */
+.deck-text-editor p[data-marker-picture]::before {
+  content: "";
+  height: 0.75em;
+  vertical-align: middle;
+  background: var(--marker-picture) left bottom / auto 100% no-repeat;
 }
 
 /* An empty box of a page template's (issue #680): what goes in it, faded, until something is typed. */

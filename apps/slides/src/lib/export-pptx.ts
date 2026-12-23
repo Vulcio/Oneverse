@@ -209,7 +209,7 @@ function replaceFill(xml: string, from: number, end: string, fill: string): stri
 const NUMBERING_KINDS: Record<string, string> = { "1": "arabic", a: "alphaLc", A: "alphaUc", i: "romanLc", I: "romanUc" };
 
 /** What a paragraph says of its place, its bullet or numbering and its tabs (issue #845), as PowerPoint writes it: `a:pPr`'s attributes, and what goes in it after its spacing. */
-export function paragraphXml(paragraph: DeckParagraph, size: number, brandColors: Record<string, string>, emu: (units: number) => number): { attributes: string; inside: string } {
+export function paragraphXml(paragraph: DeckParagraph, size: number, brandColors: Record<string, string>, emu: (units: number) => number, pictures?: ReadonlyMap<string, string>): { attributes: string; inside: string } {
   const level = paragraph.level ?? 0;
   const room = paragraph.list && paragraph.indent === undefined ? 1.2 * size : 0;
   const attributes = `marL="${emu(paragraph.indent ?? room * (level + 1))}" indent="${emu(paragraph.firstLine ?? -room)}"${level ? ` lvl="${level}"` : ""}${paragraph.tabEvery ? ` defTabSz="${emu(paragraph.tabEvery)}"` : ""}`;
@@ -218,9 +218,28 @@ export function paragraphXml(paragraph: DeckParagraph, size: number, brandColors
   const around = numbering.startsWith("(") ? "ParenBoth" : numbering.endsWith(")") ? "ParenR" : numbering.endsWith(".") ? "Period" : "Plain";
   const kind = `${NUMBERING_KINDS[/[1aAiI]/.exec(numbering)![0]]}${around}`;
   const sign = paragraph.list === "number" ? `<a:buFont typeface="+mj-lt"/><a:buAutoNum type="${kind}"${paragraph.start ? ` startAt="${paragraph.start}"` : ""}/>` : `<a:buFont typeface="Arial"/><a:buChar char="${escapeXml(paragraph.marker?.char ?? "•")}"/>`;
+  const picture = paragraph.list === "bullet" && paragraph.marker?.file && pictures?.has(paragraph.marker.file) ? `<a:buBlip><a:blip r:embed="${BULLET_REL}${escapeXml(paragraph.marker.file)}"/></a:buBlip>` : null;
   const look = `${color ? `<a:buClr><a:srgbClr val="${color}"/></a:buClr>` : ""}<a:buSzPct val="${Math.round((paragraph.marker?.size ?? 1) * 100000)}"/>`;
   const tabs = paragraph.tabs?.length ? `<a:tabLst>${paragraph.tabs.map((tab) => `<a:tab pos="${emu(tab.at)}" algn="${tab.align === "right" ? "r" : tab.align === "center" ? "ctr" : "l"}"/>`).join("")}</a:tabLst>` : "";
-  return { attributes, inside: `${paragraph.list ? `${look}${sign}` : "<a:buNone/>"}${tabs}` };
+  return { attributes, inside: `${paragraph.list ? `${look}${picture ?? sign}` : "<a:buNone/>"}${tabs}` };
+}
+
+/** A picture's relationship as a bullet, in every slide that has it. */
+const BULLET_REL = "bullet-";
+
+/** The pictures a slide's words have as bullets, put in the file: its relationships, the pictures once each, their kinds. */
+function withBulletPictures(files: Record<string, Uint8Array>, slide: string, xml: string, pictures: ReadonlyMap<string, string>): void {
+  const used = [...new Set([...xml.matchAll(new RegExp(`<a:buBlip><a:blip r:embed="${BULLET_REL}([^"]+)"`, "g"))].map((match) => match[1]!))];
+  for (const id of used) {
+    const [, extension, data] = /^data:image\/(png|jpeg|gif)[^,]*,(.*)$/s.exec(pictures.get(id) ?? "") ?? [];
+    if (!extension || !data) continue;
+    const name = `${BULLET_REL}${id}.${extension}`;
+    files[`ppt/media/${name}`] ??= Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0));
+    const rels = `ppt/slides/_rels/${slide}.rels`;
+    files[rels] = strToU8(strFromU8(files[rels]!).replace("</Relationships>", `<Relationship Id="${BULLET_REL}${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${name}"/></Relationships>`));
+    const types = strFromU8(files["[Content_Types].xml"]!);
+    if (!types.includes(`Extension="${extension}"`)) files["[Content_Types].xml"] = strToU8(types.replace(/<Types\b[^>]*>/, (open) => `${open}<Default Extension="${extension}" ContentType="image/${extension}"/>`));
+  }
 }
 
 const escapeXml = (text: string) => text.replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]!);
@@ -246,7 +265,7 @@ function withParagraphs(xml: string, paragraphs: ReturnType<typeof paragraphXml>
  * (`oneverse-look-N`), a slide's background by the slide. Lists' and tabs' own looks, by the mark
  * before their words.
  */
-function withLooks(file: Uint8Array, elements: { fill?: string; shadow?: string }[], backgrounds: Map<number, string>, paragraphs: ReturnType<typeof paragraphXml>[]): Uint8Array {
+function withLooks(file: Uint8Array, elements: { fill?: string; shadow?: string }[], backgrounds: Map<number, string>, paragraphs: ReturnType<typeof paragraphXml>[], bullets: ReadonlyMap<string, string>): Uint8Array {
   if (!elements.length && !backgrounds.size && !paragraphs.length) return file;
   const files = unzipSync(file);
   for (const name of Object.keys(files)) {
@@ -266,7 +285,9 @@ function withLooks(file: Uint8Array, elements: { fill?: string; shadow?: string 
       const end = xml.indexOf("</p:spPr>", shapeProps);
       if (look.shadow && end >= 0) xml = xml.slice(0, end) + look.shadow + xml.slice(end);
     }
-    files[name] = strToU8(withParagraphs(xml, paragraphs));
+    xml = withParagraphs(xml, paragraphs);
+    withBulletPictures(files, name.slice("ppt/slides/".length), xml, bullets);
+    files[name] = strToU8(xml);
   }
   return zipSync(files);
 }
@@ -327,6 +348,12 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   let leftOut = 0;
   const looks: Parameters<typeof withLooks>[1] = [];
   const paragraphLooks: ReturnType<typeof paragraphXml>[] = [];
+  /** The pictures its lists have as bullets, by file. */
+  const bullets = new Map<string, string>();
+  for (const id of new Set(deck.slides.flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "text" ? element.paragraphs.flatMap(({ marker }) => marker?.file ?? []) : []))))) {
+    const data = await fileData(id);
+    if (data) bullets.set(id, data);
+  }
   const backgroundGradients = new Map<number, string>();
   /** A name that has the element's gradient and shadow put in once the file is written. */
   const lookName = (element: DeckElement, gradient?: DeckGradient) => {
@@ -363,12 +390,12 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
       const paragraphLook: PptxGenJS.TextPropsOptions = {
         align: paragraph.align,
         bullet: false,
-        lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight,
+        ...(paragraph.lineExact ? { lineSpacing: points(paragraph.lineExact) } : { lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight }),
         paraSpaceBefore: paragraph.spaceBefore && index > 0 ? points(paragraph.spaceBefore) : undefined,
         paraSpaceAfter: paragraph.spaceAfter ? points(paragraph.spaceAfter) : undefined,
       };
       const own = !!(paragraph.list || paragraph.indent || paragraph.firstLine || paragraph.tabs || paragraph.tabEvery) && paragraph.runs.some((run) => run.text);
-      if (own) paragraphLooks.push(paragraphXml(paragraph, element.size, brandColors, (units) => Math.round(inches(units) * 914400)));
+      if (own) paragraphLooks.push(paragraphXml(paragraph, element.size, brandColors, (units) => Math.round(inches(units) * 914400), bullets));
       const runs: DeckTextRun[] = paragraph.runs.length ? paragraph.runs.map((run, at) => (own && at === 0 ? { ...run, text: `\ue0f0${paragraphLooks.length - 1}\ue0f1${run.text}` } : run)) : [{ text: "" }];
       return runs.map((run, at) => {
         const letterSpacing = run.letterSpacing ?? element.letterSpacing;
@@ -539,7 +566,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   }
 
   const written = new Uint8Array((await pres.write({ outputType: "arraybuffer", compression: true })) as ArrayBuffer);
-  const file = withLooks(written, looks, backgroundGradients, paragraphLooks);
+  const file = withLooks(written, looks, backgroundGradients, paragraphLooks, bullets);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([file as BlobPart], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }));
   link.download = `${deckFileName(input.name)}.pptx`;

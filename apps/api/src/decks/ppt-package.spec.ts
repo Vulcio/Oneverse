@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { isOldOffice, PptUnreadable } from "./ppt-container.js";
 import { pptxFromPpt } from "./ppt-package.js";
 import { preparePptx } from "./pptx-prepare.js";
-import { slideFromPptx } from "./read-pptx.js";
+import { PPTX_READING, slideFromPptx } from "./read-pptx.js";
 
 /** Two slides made for these tests (no one's document), saved as PowerPoint 97-2003 does. */
 const notices = () => gunzipSync(readFileSync(new URL("../../../../e2e/fixtures/decks/notices.ppt.gz", import.meta.url)));
@@ -44,7 +44,7 @@ const slidesOf = async (file: Buffer) => {
   const zip = await pptxFromPpt(file);
   await preparePptx(zip);
   const bytes = await zip.generateAsync({ type: "arraybuffer" });
-  const { slides } = await parse(bytes, { imageMode: "base64", videoMode: "none", audioMode: "none" });
+  const { slides } = await parse(bytes, PPTX_READING);
   return { zip, slides: slides.map((slide) => slideFromPptx(slide, { scale: 2, x: 0, y: 0 }, (url) => url.slice(0, 20), { name: "Notices", page: 1 })) };
 };
 
@@ -61,8 +61,8 @@ describe("an old PowerPoint (.ppt, issue #841)", () => {
     expect(welcome!.background.color).toBe("#1f3a5f");
     expect(welcome!.notes).toBe("Greet the visitors");
     const [title, list] = welcome!.elements.filter((element) => element.kind === "text");
-    expect(title).toMatchObject({ x: 158, w: 1124, size: 88, color: "#ffffff" });
-    expect(title!.paragraphs[0]).toMatchObject({ align: "center", runs: [{ text: "Welcome home", bold: true, font: "Georgia" }] });
+    expect(title).toMatchObject({ x: 158, w: 1124, size: 88, color: "#ffffff", font: "Georgia" });
+    expect(title!.paragraphs[0]).toMatchObject({ align: "center", runs: [{ text: "Welcome home", bold: true }] });
     expect(list!.paragraphs.map(({ list: kind, level, runs }) => [kind, level ?? 0, runs[0]!.text, runs[0]!.size ?? list!.size])).toEqual([
       ["bullet", 0, "First point", 56],
       ["bullet", 1, "Under it", 36],

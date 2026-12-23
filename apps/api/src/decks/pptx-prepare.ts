@@ -1,5 +1,5 @@
 import type JSZip from "jszip";
-import { levelStyle, markParagraphs } from "./pptx-lists.js";
+import { bulletPictures, levelStyle, markParagraphs } from "./pptx-lists.js";
 import { motionOf, type PptxMotion } from "./pptx-motion.js";
 import { effectList, effectsOf, shadowMark, withShadowMark, type PptxEffects } from "./pptx-shadows.js";
 
@@ -46,6 +46,13 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     layouts.set(name, found);
     return found;
   };
+
+  for (const name of Object.keys(zip.files).filter((one) => /^ppt\/(slideMasters|slideLayouts|slides)\/\w+\.xml$/.test(one))) {
+    const xml = await read(name);
+    if (!xml?.includes("<a:buBlip")) continue;
+    const rels = await read(relsOf(name));
+    zip.file(name, bulletPictures(xml, (id) => relTarget(rels, "image", name, id)));
+  }
 
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/charts\/chart\d+\.xml$/.test(one))) {
     const xml = await read(name);
@@ -291,9 +298,9 @@ const upper = (words: string) => words.replace(/(&[a-zA-Z#0-9]+;)|([^&]+)/g, (_,
 export const relsOf = (name: string) => name.replace(/([^/]+)$/, "_rels/$1.rels");
 
 /** The part a relationship of this kind points to, as a name in the package. */
-export function relTarget(rels: string | null, kind: string, from: string): string | null {
+export function relTarget(rels: string | null, kind: string, from: string, id?: string): string | null {
   if (!rels) return null;
-  const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]).find((one) => new RegExp(`Type="[^"]*/${kind}"`).test(one));
+  const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((match) => match[0]).find((one) => new RegExp(`Type="[^"]*/${kind}"`).test(one) && (id === undefined || /\bId="([^"]*)"/.exec(one)?.[1] === id));
   const target = rel ? /\bTarget="([^"]+)"/.exec(rel)?.[1] : undefined;
   if (!target) return null;
   const parts = from.split("/").slice(0, -1);

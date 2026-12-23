@@ -57,6 +57,7 @@
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/caladea": "^5.3.1",
     "@fontsource/carlito": "^5.3.1",
+    "@fontsource/comic-relief": "^5.3.1",
     "@fontsource/cousine": "^5.3.1",
     "@fontsource/fira-sans": "^5.3.1",
     "@fontsource/lato": "^5.3.1",
@@ -69,7 +70,7 @@
     "@oneverse/app": "workspace:*",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react-i18next": "^17.1.13",
     "uqr": "0.1.3"
   },

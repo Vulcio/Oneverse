@@ -1,10 +1,10 @@
 import JSZip from "jszip";
 import { PptUnreadable } from "./ppt-container.js";
-import { OPT, pptPictures, readDrawing, readOptions, type PptOptions, type PptShape } from "./ppt-drawing.js";
+import { OPT, pptBulletPictures, pptPictures, readDrawing, readOptions, type PptOptions, type PptPicture, type PptShape } from "./ppt-drawing.js";
 import { entranceOf, timingXml, transitionXml, type PptEntrance } from "./ppt-motion.js";
 import { newerParts, newerTimingXml } from "./ppt-timing.js";
 import { PptFile, RT, type PptRecord } from "./ppt-records.js";
-import { numbering, pptDefaults, pptStyles, readText, styleOf, TEXT, textsOf, type PptField, type PptParagraph, type PptStyles } from "./ppt-text.js";
+import { newerLooks, pptDefaults, pptStyles, readText, styleOf, TEXT, textsOf, type PptField, type PptParagraph, type PptStyles, withNewerStyles } from "./ppt-text.js";
 import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml, placeOf, PptLook, runXml, shadowXml, shapeXml, xfrmXml, type PptScheme, type PptTextContext } from "./ppt-xml.js";
 import { seenThrough } from "./bitmap.js";
 import { backdrop } from "./ppt-backdrop.js";
@@ -71,6 +71,8 @@ class PptWriter {
   private readonly backs: { name: string; color: string }[] = [];
   /** Numbered lists of the words kept in the outline, by slide and kind of text. */
   private readonly outlineLists = new Map<string, Buffer>();
+  /** The pictures its lists have as bullets. */
+  private readonly bullets: Map<number, PptPicture>;
   private readonly overrides: string[] = [];
   private readonly layouts = new Map<string, string>();
   /** Each master's part and its layouts, written last (it names them). */
@@ -102,11 +104,9 @@ class PptWriter {
       const target = file.child(link, RT.string, 1);
       if (id && id.length >= 4 && target) this.links.set(id.readUInt32LE(0), untilNull(target.data));
     }
-    for (const { type, data } of newerParts(
-      file,
-      file.children(this.children.find((one) => one.type === RT.list)),
-      "___PPT9",
-    )) {
+    const newer = newerParts(file, file.children(this.children.find((one) => one.type === RT.list)), "___PPT9");
+    this.bullets = pptBulletPictures(file, newer);
+    for (const { type, data } of newer) {
       if (type !== RT.outlineStyle9) continue;
       const parts = file.records(data);
       parts.forEach((part, index) => {
@@ -187,7 +187,8 @@ class PptWriter {
       if (record?.type !== RT.mainMaster) continue;
       const name = this.file.child(record, RT.string, 3) ?? this.file.child(record, RT.string, 0);
       // A box of its own follows the document's style alone: PowerPoint passes over the one some masters have.
-      const styles = pptStyles(this.file.children(record).filter((one) => !(one.type === RT.masterStyle && one.instance === TEXT.other)), this.base);
+      const parts = this.file.children(record);
+      const styles = withNewerStyles(pptStyles(parts.filter((one) => !(one.type === RT.masterStyle && one.instance === TEXT.other)), this.base), newerParts(this.file, parts, "___PPT9"));
       this.masters.set(id, { record, above: null, name: name ? untilNull(name.data) : "", styles, scheme: this.scheme(record, USUAL_SCHEME), ...readDrawing(this.file, record), number: this.masters.size });
     }
     for (const { id, record } of listed) {
@@ -362,13 +363,22 @@ class PptWriter {
     return name && part.rel("image", `../media/${name}`);
   }
 
+  /** A picture drawn as a bullet, kept once in the package. */
+  bulletFor(part: Part, number: number): string | null {
+    const picture = this.bullets.get(number);
+    if (!picture) return null;
+    const name = `bullet${number}.${picture.extension}`;
+    if (!this.zip.file(`ppt/media/${name}`)) this.zip.file(`ppt/media/${name}`, picture.data);
+    return part.rel("image", `../media/${name}`);
+  }
+
   linkFor(part: Part, id: number): string | null {
     const target = this.links.get(id);
     return target && /^https?:\/\//i.test(target) ? part.rel("hyperlink", target, true) : null;
   }
 
   context(part: Part, scheme: PptScheme): PptTextContext {
-    return { scheme, fonts: this.fonts, link: (id) => this.linkFor(part, id) };
+    return { scheme, fonts: this.fonts, link: (id) => this.linkFor(part, id), bullet: (number) => this.bulletFor(part, number) };
   }
 
   wordsOf(shape: PptShape, master: Master, entry: { id: number; texts: PptRecord[][] }, headers: Headers): { type: number; paragraphs: PptParagraph[] } | null {
@@ -378,7 +388,7 @@ class PptWriter {
     const records = kept ? [...kept, ...shape.text.filter((one) => one.type !== RT.textHeader)] : shape.text;
     const header = records.find((one) => one.type === RT.textHeader)?.data;
     const lists = newerParts(this.file, shape.extra, "___PPT9").find((one) => one.type === RT.textStyle9)?.data ?? (kept && header && header.length >= 4 ? this.outlineLists.get(`${entry.id} ${header.readUInt32LE(0)}`) : undefined);
-    return readText(this.file, records, master.styles, headers.says, lists ? numbering(lists) : []);
+    return readText(this.file, records, master.styles, headers.says, lists ? newerLooks(lists) : []);
   }
 
   entrance(shape: PptShape, levels: number[]): PptEntrance | null {

@@ -29,7 +29,7 @@ import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, ODP_TYPE, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
-import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
+import { pptxBullets, pptxMedia, pptxPictures, pptxPlacement, PPTX_READING, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 import { keepUploads } from "../storage/keep-uploads.js";
 
@@ -242,7 +242,7 @@ export class DecksProcessor extends WorkerHost {
     const sectionNames = await pptxSections(zip).catch(() => []);
     // Its slide layouts read as slides after its own (issue #720), to become the deck's layouts.
     const design = await withLayoutSlides(zip).catch(() => ({ slides: Number.MAX_SAFE_INTEGER, layouts: [] as PptxLayout[] }));
-    const read = await parsePptx(await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    const read = await parsePptx(await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), PPTX_READING);
     const sectionOf = (index: number): string | undefined => {
       const name = sectionNames[index]?.slice(0, DECK_LIMITS.name);
       if (!name) return undefined;
@@ -265,6 +265,7 @@ export class DecksProcessor extends WorkerHost {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot|odp|otp)$/i, "")} ${index + 1}`, keep));
       }
+      await this.keepBullets(zip, slide, name, pictures, keep);
       // Its videos and sounds (issue #722), read from the package as they're needed.
       for (const ref of pptxMedia(slide)) {
         if (!pictures.has(ref)) pictures.set(ref, await this.keepMedia(zip, ref, keep));
@@ -288,6 +289,7 @@ export class DecksProcessor extends WorkerHost {
       for (const url of pptxPictures(slide)) {
         if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot|odp|otp)$/i, "")} ${layout.name}`, keep));
       }
+      await this.keepBullets(zip, slide, name, pictures, keep);
       const one = layoutFromPptx(layout, slide, place, (url) => pictures.get(url) ?? undefined, name);
       // A plain white page with nothing on it is the blank slide the deck already has.
       if (one && (one.elements.length || one.background.file || one.background.gradient || one.background.color !== "#ffffff")) made.layouts.push(one);
@@ -353,6 +355,15 @@ export class DecksProcessor extends WorkerHost {
       return await keep(png.data, "image/png", `${filename}.png`, png.info.width, png.info.height);
     } catch {
       return null;
+    }
+  }
+
+  /** The pictures a slide's lists have as bullets (issue #865), each kept once, as the deck's. */
+  private async keepBullets(zip: JSZip, slide: Parameters<typeof pptxBullets>[0], name: string, pictures: Map<string, string | null>, keep: Keep) {
+    for (const ref of pptxBullets(slide)) {
+      if (pictures.has(ref)) continue;
+      const data = await zip.file(ref)?.async("base64");
+      pictures.set(ref, data ? await this.keepPicture(`data:;base64,${data}`, `${name.replace(/\.\w+$/, "")} bullet`, keep) : null);
     }
   }
 

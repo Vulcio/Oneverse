@@ -1,10 +1,10 @@
-import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, deckFont, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
-import { markedLook, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
+import { LINE_BREAK, markedLook, markedPictures, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
 import { SHADOW_MARK } from "./pptx-shadows.js";
 import { isSignFont, signsOf } from "./symbol-fonts.js";
 
@@ -28,6 +28,9 @@ export interface PptxPlacement {
   x: number;
   y: number;
 }
+
+/** How pptxtojson reads a file: PowerPoint's single line is 1.2 times the size, and room above and below in percent is of that line (issue #863). */
+export const PPTX_READING = { imageMode: "base64", videoMode: "none", audioMode: "none", singleLineSpacingFactor: 1.2 } as const;
 
 /** What wasn't brought in, by kind: the import's summary. */
 export type PptxLeftOut = DeckLeftOut;
@@ -54,6 +57,17 @@ export function pptxPictures(slide: PptxSlide): string[] {
   fill(slide.fill);
   walk([...slide.layoutElements, ...slide.elements]);
   return [...found];
+}
+
+/** The pictures a slide's lists have as bullets (issue #865), by their names in the package: stored once each, before the slide is made. */
+export function pptxBullets(slide: PptxSlide): string[] {
+  const walk = (elements: PptxElement[]): string[] =>
+    elements.flatMap((element) => {
+      if (element.type === "group" || element.type === "diagram") return walk(element.elements);
+      if (element.type === "table") return element.data.flat().flatMap((cell) => markedPictures(cell.text));
+      return element.type === "text" || element.type === "shape" ? markedPictures(element.content) : [];
+    });
+  return [...new Set(walk([...slide.layoutElements, ...slide.elements]))];
 }
 
 /** The videos and sounds a slide holds (issue #722), by their names in the package: stored once each, before the slide is made. Linked ones and those a browser can't play aren't. */
@@ -111,7 +125,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
 
   /** Words as a text box; `defaults` the look its runs take where they don't say (a table cell's). */
   const text = (html: string, at: ReturnType<typeof box>, extra: Partial<Extract<DeckElement, { kind: "text" }>> = {}, defaults: { color?: DeckColor; bold?: boolean } = {}) => {
-    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text", 1, at)).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
+    const paragraphs = paragraphsFromHtml(html, place.scale, () => count("text", 1, at)).map((paragraph) => withBullet(paragraph, fileOf)).map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, color: run.color ?? defaults.color, bold: run.bold ?? defaults.bold })).map((run) => Object.fromEntries(Object.entries(run).filter(([, value]) => value !== undefined)) as DeckTextRun) }));
     if (!paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim()))) return;
     elements.push(textBox(paragraphs, at, extra));
   };
@@ -292,13 +306,27 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
   return made;
 }
 
+/** A paragraph whose bullet is a picture of the package's, with the deck's file for it: without one, a plain bullet. */
+function withBullet(paragraph: DeckParagraph, fileOf: (ref: string) => string | undefined): DeckParagraph {
+  if (!paragraph.marker?.file) return paragraph;
+  const { marker: said, ...rest } = paragraph;
+  const { file, ...marker } = said!;
+  const kept = fileOf(file!);
+  return kept ? { ...rest, marker: { ...marker, file: kept } } : Object.keys(marker).length ? { ...rest, marker } : rest;
+}
+
 function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: number; w: number; h: number; rotate?: number }, extra: Partial<Extract<DeckElement, { kind: "text" }>>): DeckElement {
-  // The box's own size and colour: its first words', which the runs then only repeat where they differ.
-  const first = paragraphs.flatMap((paragraph) => paragraph.runs).find((run) => run.text.trim());
+  // The box's own size, colour and font: its first words', which the runs then only repeat where they differ.
+  const words = paragraphs.flatMap((paragraph) => paragraph.runs).filter((run) => run.text.trim());
+  const first = words[0];
   const size = first?.size ?? 36;
   const color = first?.color ?? "#000000";
-  const runs = paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map(({ size: own, color: tint, ...run }): DeckTextRun => ({ ...run, ...(own !== undefined && own !== size ? { size: own } : {}), ...(tint && tint !== color ? { color: tint } : {}) })) }));
-  return { ...at, kind: "text", paragraphs: runs, size, color, valign: "top", ...extra };
+  // A line stands on its box's font too, so one no words use would push its lines apart (issue #863). A font whose
+  // name says a weight or a slant is the box's only when it's all the words', or the others would get it.
+  const face = first?.font ? deckFont(first.font) : undefined;
+  const font = first?.font && (words.every((run) => run.font === first.font) || !(face!.weight || face!.italic || face!.stretch)) ? first.font : undefined;
+  const runs = paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map(({ size: own, color: tint, font: named, ...run }): DeckTextRun => ({ ...run, ...(named && named !== font ? { font: named } : {}), ...(own !== undefined && own !== size ? { size: own } : {}), ...(tint && tint !== color ? { color: tint } : {}) })) }));
+  return { ...at, kind: "text", paragraphs: runs, size, color, ...(font ? { font } : {}), valign: "top", ...extra };
 }
 
 /** A shape's outline as SVG path data in its own box, when pptxtojson drew one a deck can hold. */
@@ -573,7 +601,15 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     let mark: ParagraphMark | null = null;
     const inline = (node: HtmlNode, look: Omit<DeckTextRun, "text">) => {
       if (!isElement(node)) {
-        let words = decode(node.rawText);
+        let words = decode(node.rawText).replaceAll(LINE_BREAK, "\n");
+        const before = runs[runs.length - 1];
+        // The end of a line of words is as big as they are; an empty line is its own break's size.
+        if (words.startsWith("\n") && before && !before.text.endsWith("\n")) {
+          before.text += "\n";
+          words = words.slice(1);
+        }
+        // What pptxtojson fills a last empty line with says no look: the words' before.
+        if (words && before && !Object.keys(look).length) look = { ...before, text: undefined } as Omit<DeckTextRun, "text">;
         // What preparePptx wrote before the paragraph's words of its indents, its bullet and its tabs.
         const found = PARAGRAPH_MARK.exec(words);
         if (found) {
@@ -586,7 +622,8 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       }
       const tag = node.tagName.toLowerCase();
       if (tag === "br") {
-        runs.push({ ...look, text: "\n" });
+        if (runs.length) runs[runs.length - 1]!.text += "\n";
+        else runs.push({ ...look, text: "\n" });
         return;
       }
       if (tag === "ul" || tag === "ol") return;
@@ -620,11 +657,11 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     }, []);
     const kept = merged.slice(0, DECK_LIMITS.runs).map((run) => ({ ...run, text: run.text.slice(0, DECK_LIMITS.text) }));
     if (merged.length > kept.length) onCut();
-    // PowerPoint's single spacing is about 1.2 times the size; spacing in points is over the paragraph's largest words.
-    const largest = Math.max(0, ...kept.map((run) => run.size ?? 0));
+    // Times the size already (`PPTX_READING`); spacing in points is exact, whatever the words' size.
     const height = look["line-height"]?.trim() ?? "";
     const points = /^([\d.]+)pt$/.exec(height);
-    const lineHeight = points ? (largest ? (parseFloat(points[1]!) * scale) / largest : undefined) : /^[\d.]+$/.test(height) ? parseFloat(height) * 1.2 : undefined;
+    const lineExact = points ? Math.max(1, Math.min(2000, Math.round(parseFloat(points[1]!) * scale * 10) / 10)) : undefined;
+    const lineHeight = /^[\d.]+$/.test(height) ? parseFloat(height) : undefined;
     const room = (value: string | undefined) => {
       const found = /^([\d.]+)pt$/.exec(value?.trim() ?? "");
       const units = found ? Math.round(parseFloat(found[1]!) * scale) : 0;
@@ -636,6 +673,7 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     return {
       runs: kept.length ? kept : [{ text: "" }],
       ...(lineHeight && Number.isFinite(lineHeight) ? { lineHeight: Math.round(Math.max(0.5, Math.min(4, lineHeight)) * 100) / 100 } : {}),
+      ...(lineExact ? { lineExact } : {}),
       ...(spaceBefore ? { spaceBefore } : {}),
       ...(spaceAfter ? { spaceAfter } : {}),
       ...(align === "center" || align === "right" || align === "justify" ? { align } : {}),

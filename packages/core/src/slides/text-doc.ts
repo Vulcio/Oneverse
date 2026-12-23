@@ -6,7 +6,8 @@ import type { DeckParagraph, DeckTextRun } from "./index.js";
  * per paragraph, its look in its attributes (flat: a list item is a paragraph
  * with `list` and `level`, as in the deck); a text node per run, its look in
  * marks (bold, italic, underline, link, textStyle for colour, size, font and
- * letter spacing); a line break inside a paragraph a hardBreak.
+ * letter spacing); a line break inside a paragraph a hardBreak, with marks
+ * when it doesn't look like the words before it (an empty line's own size).
  */
 export interface DeckTextNode {
   type: string;
@@ -17,7 +18,7 @@ export interface DeckTextNode {
 }
 
 /** What a paragraph and a run's style say, each an attribute in the editor. */
-export const DECK_PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter", "marker", "numbering", "start", "indent", "firstLine", "tabs", "tabEvery"] as const;
+export const DECK_PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "lineExact", "spaceBefore", "spaceAfter", "marker", "numbering", "start", "indent", "firstLine", "tabs", "tabEvery"] as const;
 export const DECK_STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline", "script"] as const;
 
 export function deckTextDoc(paragraphs: DeckParagraph[]): DeckTextNode {
@@ -26,13 +27,13 @@ export function deckTextDoc(paragraphs: DeckParagraph[]): DeckTextNode {
     type: "doc",
     content: list.map((paragraph) => {
       const attrs = Object.fromEntries(DECK_PARAGRAPH_ATTRS.map((key) => [key, paragraph[key] ?? null]));
-      const content = paragraph.runs.flatMap((run) => runNodes(run));
+      const content = paragraph.runs.flatMap((run, index) => runNodes(run, paragraph.runs[index - 1]));
       return { type: "paragraph", attrs, ...(content.length ? { content } : {}) };
     }),
   };
 }
 
-function runNodes(run: DeckTextRun): DeckTextNode[] {
+function runNodes(run: DeckTextRun, before: DeckTextRun | undefined): DeckTextNode[] {
   const marks = [
     ...(run.bold ? [{ type: "bold" }] : []),
     ...(run.italic ? [{ type: "italic" }] : []),
@@ -40,7 +41,9 @@ function runNodes(run: DeckTextRun): DeckTextNode[] {
     ...(run.link ? [{ type: "link", attrs: { href: run.link } }] : []),
     ...(DECK_STYLE_ATTRS.some((key) => run[key] !== undefined) ? [{ type: "textStyle", attrs: Object.fromEntries(DECK_STYLE_ATTRS.map((key) => [key, run[key] ?? null])) }] : []),
   ];
-  return run.text.split("\n").flatMap((part, index) => [...(index > 0 ? [{ type: "hardBreak" }] : []), ...(part ? [{ type: "text", text: part, ...(marks.length ? { marks } : {}) }] : [])]);
+  const plain = [{ type: "textStyle", attrs: Object.fromEntries(DECK_STYLE_ATTRS.map((key) => [key, null])) }];
+  const own = run.text.startsWith("\n") && !(before ? sameLook(before, run) : !marks.length);
+  return run.text.split("\n").flatMap((part, index) => [...(index > 0 ? [{ type: "hardBreak", ...(own && index === 1 ? { marks: marks.length ? marks : plain } : {}) }] : []), ...(part ? [{ type: "text", text: part, ...(marks.length ? { marks } : {}) }] : [])]);
 }
 
 /** The editor's document as paragraphs: runs with the same look joined. */
@@ -54,7 +57,7 @@ export function deckTextParagraphs(doc: DeckTextNode): DeckParagraph[] {
         if (value !== null && value !== undefined) (paragraph as Record<string, unknown>)[key] = value;
       }
       for (const child of node.content ?? []) {
-        const run: DeckTextRun = child.type === "hardBreak" ? { ...lookOf(paragraph.runs.at(-1)), text: "\n" } : child.type === "text" ? runOf(child) : { text: "" };
+        const run: DeckTextRun = child.type === "hardBreak" ? child.marks?.length ? { ...runOf(child), text: "\n" } : { ...lookOf(paragraph.runs.at(-1)), text: "\n" } : child.type === "text" ? runOf(child) : { text: "" };
         if (!run.text) continue;
         const last = paragraph.runs.at(-1);
         if (last && sameLook(last, run)) last.text += run.text;
