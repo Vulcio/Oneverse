@@ -4,6 +4,7 @@
 // picture kept with a deck - asked of the provider again by its number, the
 // file downloaded by the server, answered with its credit - against the
 // suites' stand-ins (lib/fake-providers.mjs).
+import { connect, registerApp } from "../lib/mcp-agent.mjs";
 import { api, call, check, finish, sql, user } from "../lib/harness.mjs";
 import { freePictures, startFakeProviders } from "../lib/fake-providers.mjs";
 
@@ -73,6 +74,26 @@ try {
   check("only someone who can change the deck adds one", r.status === 404 || r.status === 403, String(r.status));
 
   // --- back to the environment
+
+  // An AI app finds one and puts it on a slide itself, its credit with it (issue #860).
+  const agent = await connect(await (await registerApp("Picture Agent")).signIn(maker, "openid profile offline_access oneverse:read oneverse:write"));
+  const found = await agent.call("search_free_pictures", { query: "sunrise", orientation: "landscape" });
+  const picked = found.data?.pictures?.[0];
+  check("an agent searches them, without their addresses", !found.isError && picked?.provider === "pexels" && picked.author && !found.text.includes("http"), found.text.slice(0, 300));
+  const made = await agent.call("create_deck", { name: "Agent pictures", slides: [{ name: "Cover", background: "#101820", elements: [{ name: "title", kind: "text", x: 160, y: 800, w: 1600, text: "Sunrise", size: 120 }] }, { layout: "picture-words" }] });
+  const behind = await agent.call("add_free_picture", { deckId: made.data?.id, revision: 0, slide: 1, provider: picked?.provider, id: picked?.id, name: "photo" });
+  let stored = (await api(maker, "GET", `/decks/${made.data?.id}`)).document;
+  const [photo] = stored.slides[0].elements;
+  check("puts one behind a slide, with who took it", !behind.isError && photo.kind === "picture" && photo.w === 1920 && photo.credit === `Pexels Taker ${picked.id} / Pexels` && behind.data.credit === photo.credit, behind.text.slice(0, 400));
+  const place = stored.slides[1].elements.find((one) => one.holds)?.slot;
+  const filled = await agent.call("update_slide", { deckId: made.data?.id, revision: 1, slide: 2, elements: [{ name: place, file: behind.data?.file }] });
+  stored = (await api(maker, "GET", `/decks/${made.data?.id}`)).document;
+  const again = stored.slides[1].elements.find((one) => one.slot === place);
+  check("the same one in a layout's place, still credited", !filled.isError && again?.kind === "picture" && again.credit === photo.credit, filled.text.slice(0, 400));
+  const nowhere = await agent.call("add_free_picture", { deckId: made.data?.id, revision: 2, slide: 1, provider: "pexels", id: picked?.id, in: "nothing" });
+  check("a place that isn't there: nothing is downloaded", nowhere.isError && /no place called "nothing"/.test(nowhere.text) && (await api(maker, "GET", `/decks/${made.data?.id}`)).files.length === 1, nowhere.text);
+  await agent.client.close();
+
   settings = await api(admin, "PUT", "/admin/free-pictures", { pexelsKey: "", pixabayKey: "" });
   check("cleared: back to none", settings.pexels.source === "none" && settings.pixabay.source === "none", JSON.stringify(settings));
 } finally {

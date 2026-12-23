@@ -20,7 +20,7 @@ const WRITE = "openid profile offline_access oneverse:read oneverse:write";
 {
   const { client } = await connect(await app.signIn(member, "openid profile offline_access oneverse:read"));
   const names = (await client.listTools()).tools.map((tool) => tool.name);
-  check("allowed to read only, the agent lists open places but can't answer or make events", names.includes("list_open_places") && names.includes("list_slide_layouts") && !names.includes("answer_event_date") && !names.includes("create_event") && !names.includes("create_deck"), names.join(", "));
+  check("allowed to read only, the agent lists open places but can't answer or make events", names.includes("list_open_places") && names.includes("list_slide_layouts") && !names.includes("answer_event_date") && !names.includes("create_event") && names.includes("get_slides") && names.includes("check_deck") && !names.includes("create_deck") && !names.includes("remove_slides"), names.join(", "));
   const prompts = (await client.listPrompts()).prompts.map((one) => one.name);
   check("…and only the prompts that read (step 6)", prompts.includes("my_week") && prompts.includes("find_song") && !prompts.includes("plan_set") && !prompts.includes("make_deck"), prompts.join(", "));
   await client.close();
@@ -30,7 +30,7 @@ const asLead = await connect(await app.signIn(lead, WRITE));
 const asMember = await connect(await app.signIn(member, WRITE));
 const asStranger = await connect(await app.signIn(stranger, WRITE));
 const names = (await asLead.client.listTools()).tools.map((tool) => tool.name);
-check("allowed to write, it has Plan's and Slides' tools", ["answer_event_date", "respond_to_place", "add_days_away", "take_open_place", "create_event", "update_event", "change_event_date", "assign_part", "unassign_part", "create_deck", "add_slides", "update_slide"].every((name) => names.includes(name)), names.join(", "));
+check("allowed to write, it has Plan's and Slides' tools", ["answer_event_date", "respond_to_place", "add_days_away", "take_open_place", "create_event", "update_event", "change_event_date", "assign_part", "unassign_part", "create_deck", "add_slides", "update_slide", "arrange_deck", "remove_slides", "search_free_pictures", "add_free_picture"].every((name) => names.includes(name)), names.join(", "));
 check("still nothing that deletes an event or a deck", !names.some((name) => /delete/.test(name)));
 const prompts = (await asLead.client.listPrompts()).prompts.map((one) => one.name);
 check("allowed to write, it has every ready-made prompt", ["my_week", "find_song", "plan_set", "add_song", "answer_dates", "fill_lineup", "make_deck"].every((name) => prompts.includes(name)), prompts.join(", "));
@@ -108,6 +108,57 @@ const changed = await asLead.call("update_slide", { deckId, revision: 1, slide: 
 check("update_slide changes a slide's words and hides it", !changed.isError && changed.data?.slides?.[2]?.texts?.some((one) => one.place === "title" && one.text === "Next week") && changed.data.slides[2].hidden === true, changed.text.slice(0, 400));
 const history = await api(lead, "GET", `/decks/${deckId}/history`);
 check("the deck's history marks the saves as made through the app", history.length === 2 && history.every((one) => one.viaApp === "Planner Agent" && one.savedBy?.id === lead.id), JSON.stringify(history));
+
+// --- A deck of its own design (issue #860): a canvas, topics, text, shapes, buttons and movement, by names
+const flown = await asLead.call("create_deck", {
+  name: "Agent canvas",
+  teamId: team.id,
+  canvas: "center",
+  light: "dusk",
+  slides: [
+    {
+      name: "Welcome",
+      topic: "Start",
+      elements: [
+        { name: "title", kind: "text", x: 160, y: 200, w: 1600, text: "Our **week**", size: 150, align: "center" },
+        { name: "go", kind: "button", x: 760, y: 700, w: 400, h: 110, text: "See Sunday", size: 44, fill: "brand:accent", color: "#23262d", goTo: "Sunday" },
+      ],
+      animations: [{ on: "title", effect: "zoom", start: "after", bounce: true }, { on: "go", effect: "float" }, { on: "go", kind: "loop", effect: "pulse" }],
+    },
+    { name: "Teams", topic: "Monday", elements: [{ name: "title", kind: "text", x: 160, y: 200, w: 1600, text: "Teams", size: 120 }], transition: { effect: "canvas", flight: "swoop" } },
+    { name: "Sunday", background: "#101820", topic: "Sunday", elements: [{ name: "title", kind: "text", x: 160, y: 200, w: 300, h: 60, text: "Everything ready for Sunday morning", size: 60 }] },
+  ],
+});
+check("create_deck makes a deck laid out on a canvas, its slides in topics", !flown.isError && flown.data?.canvas === "center" && flown.data.slides.map((one) => one.topic).join() === "Start,Monday,Sunday" && flown.data.slides[0].steps === 2, flown.text.slice(0, 500));
+check("…and says which words don't fit", flown.data?.check?.length === 1 && /^Slide 3: "title".*high, its box is 60/.test(flown.data.check[0]), JSON.stringify(flown.data?.check));
+const flownId = flown.data?.id;
+const drawnDeck = (await api(lead, "GET", `/decks/${flownId}`)).document;
+const [first, second, third] = drawnDeck.slides;
+check("a button opens its slide, by the name it was given", first.elements.filter((one) => one.goTo === third.id).length === 2);
+check("things move by their names, a button as one", first.animations.map((one) => `${one.kind} ${one.effect}`).join() === "entrance zoom,entrance float,loop pulse" && first.animations[1].target === first.elements[1].group, JSON.stringify(first.animations));
+const light = (hex) => parseInt(hex.slice(1, 3), 16);
+check("the light goes from bright to dark; a slide's own background stays", light(first.background.color) > 230 && light(second.background.color) < 64 && third.background.color === "#101820" && first.elements[0].color === "#23262d" && second.elements[0].color === "#ffffff", JSON.stringify([first.background, second.background, first.elements[0].color, second.elements[0].color]));
+check("each slide is flown to, as it was asked", !first.transition && second.transition.flight === "swoop" && third.transition.effect === "canvas");
+
+const full = await asLead.call("get_slides", { deckId: flownId, slides: [1] });
+const read = full.data?.slides?.[0];
+check("get_slides gives a slide back in full, colours too", read?.elements?.[0]?.text === "Our **week**" && read.elements[0].color === "#23262d" && read.elements[1].group === "go" && read.animations?.[1]?.on === "go", full.text.slice(0, 600));
+const fixed = await asLead.call("update_slide", { deckId: flownId, revision: 0, slide: 3, elements: [{ name: "title", w: 1600, h: 160 }, { name: "line", kind: "shape", shape: "rect", x: 160, y: 400, w: 200, h: 8, fill: "brand:accent" }], place: { x: 4, y: 0, turn: 20 }, topic: "The day" });
+check("update_slide changes an element by its name and adds another; nothing is wrong any more", !fixed.isError && fixed.data?.check === undefined && fixed.data?.slides?.[2]?.topic === "The day", fixed.text.slice(0, 400));
+const moved = (await api(lead, "GET", `/decks/${flownId}`)).document.slides[2];
+check("…keeping what wasn't said", moved.elements.length === 2 && moved.elements[0].id === third.elements[0].id && moved.elements[0].size === 60 && moved.place.turn === 20, JSON.stringify(moved));
+const copied = await asLead.call("add_slides", { deckId: flownId, revision: 1, slides: [{ copyOf: "Sunday", name: "Sunday 2", transition: "morph", elements: [{ name: "title", y: 700 }] }] });
+check("add_slides copies a slide and moves its words, for a morph", !copied.isError && copied.data?.slides?.[3]?.transition === "morph" && copied.data.slides[3].topic === "The day", copied.text.slice(0, 400));
+const arranged = await asLead.call("arrange_deck", { deckId: flownId, revision: 2, name: "Our week", order: [2, 1, 3, 4], canvas: "journey", light: "dark", topics: [{ topic: "monday", name: "Tuesday" }], overviews: ["last"] });
+check("arrange_deck changes the order, the layout, a topic's name and adds an overview", !arranged.isError && arranged.data?.name === "Our week" && arranged.data.canvas === "journey" && arranged.data.slides.map((one) => one.name).slice(0, 2).join() === "Teams,Welcome" && arranged.data.slides[0].topic === "Tuesday" && arranged.data.slides[4]?.overview === true, arranged.text.slice(0, 500));
+check("…without a topic it doesn't have", /no topic is called/i.test((await asLead.call("arrange_deck", { deckId: flownId, revision: 3, topics: [{ topic: "Friday", name: "x" }] })).text));
+const fewer = await asLead.call("remove_slides", { deckId: flownId, revision: 3, slides: [3] });
+check("remove_slides takes one out, and says which button opens nothing now", !fewer.isError && fewer.data?.slides?.length === 4 && fewer.data.check?.some((one) => /Slide 2: .*opens a slide/.test(one)), fewer.text.slice(-500));
+const checked = await asMember.call("check_deck", { deckId: flownId });
+check("check_deck says it again, to anyone who can open the deck", checked.data?.check?.some((one) => /opens a slide/.test(one)), checked.text);
+const mistaken = await asLead.call("update_slide", { deckId: flownId, revision: 4, slide: 1, animations: [{ on: "nobody", effect: "fade" }] });
+check("a mistake says where it is and what's there", mistaken.isError && /Slide 1, animation 1.*nobody.*title/.test(mistaken.text), mistaken.text);
+check("a member's agent can't arrange the team's deck", (await asMember.call("arrange_deck", { deckId: flownId, revision: 4, light: "bright" })).isError);
 
 const set = await api(lead, "POST", "/setlists", { name: "Agent set", teamId: team.id });
 const inSet = await asLead.call("add_to_set", { setId: set.id, deckId });
