@@ -5,6 +5,7 @@ import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.j
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
+import { DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 import { HTML_DECK_LIMITS } from "./html.js";
 export * from "./fonts.js";
@@ -17,6 +18,7 @@ export * from "./templates.js";
 export * from "./sections.js";
 export * from "./animations.js";
 export * from "./morph.js";
+export * from "./canvas.js";
 export * from "./outline.js";
 export * from "./youtube.js";
 export * from "./html.js";
@@ -371,6 +373,8 @@ export const DeckSlideSchema = z.strictObject({
   layout: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
   /** How it comes in (issue #652); left out, as the screen's template says. */
   transition: DeckTransitionSchema.optional(),
+  /** Where it is on the deck's map (issue #831), for the `canvas` transition; left out, on the path in the slides' order. */
+  place: DeckPlaceSchema.optional(),
   /** Its elements' animations, in the order they play (issue #652): its clicks are its steps. */
   animations: z.array(DeckAnimationSchema).max(DECK_LIMITS.elements).optional(),
   /** A Quiz slide (issue #649): the quiz it shows, drawn with its elements once per question. */
@@ -506,6 +510,8 @@ export function copyDeckSlide(slide: DeckSlide): DeckSlide {
   const ids = new Map(slide.elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
   const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
   // Its elements name the ones they copy, so a Morph pairs them; its animations follow their new ids (issue #652); a group keeps its id, which is only the slide's.
+  // Its place on the map stays the one it copies': the copy is on the path (issue #831).
+  delete copy.place;
   if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target }));
   return copy;
 }

@@ -1,4 +1,4 @@
-import { deckAnimationApplied, deckBuildStates, deckStateKey, type DeckBuild, type DeckElementState, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
+import { deckAnimationApplied, deckBuildStates, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
@@ -215,6 +215,45 @@ export function dissolveKeyframes(size: { w: number; h: number }): Keyframe[] {
   // All shown, then no clip at all (the same look).
   const frames: Keyframe[] = Array.from({ length: stages + 1 }, (_, stage) => ({ offset: (stage / stages) * 0.99, clipPath: path((index) => stageOf[index]! < stage) }));
   return [...frames, { offset: 1, clipPath: "inset(0 0 0 0)" }];
+}
+
+/** Moments the flight is worked out at: straight between them, too close to tell from the curve. */
+const FLIGHT_FRAMES = 40;
+
+/**
+ * The canvas transition (issue #831): the view flies from the slide going to
+ * the one coming over the deck's map. Both slides' elements (their
+ * `data-canvas-world`) move as the view sees them; their backgrounds stay
+ * still, the old one's light fading into the new one's (`data-canvas-ground`).
+ * With reduced motion, or nothing to animate with, a cut.
+ */
+export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in" | "out" | "still" | undefined, transition: DeckTransition | null | undefined, places: { from: DeckPlace; to: DeckPlace } | null, size: { width: number; height: number }) {
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!node || !places || (phase !== "in" && phase !== "out")) return;
+    const world = node.querySelector<HTMLElement>("[data-canvas-world]");
+    const ground = node.querySelector<HTMLElement>("[data-canvas-ground]");
+    const still = !transition || !canAnimate() || reduced();
+    if (still) {
+      if (phase === "out" && world) world.style.visibility = "hidden";
+      if (ground) ground.style.visibility = "hidden";
+      return;
+    }
+    const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "linear", fill: "both" };
+    const running: Animation[] = [];
+    if (world) running.push(world.animate(deckCanvasKeyframes(places, phase, size), timing));
+    if (ground) running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: ground.style.opacity || 1, offset: 0.15 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], timing));
+    return () => running.forEach((animation) => animation.cancel());
+  }, [phase, places]);
+}
+
+/** A slide's keyframes in a flight: where the view sees it, the one going gone as the view arrives, the one coming there soon after it leaves. */
+export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }): Keyframe[] {
+  return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {
+    const offset = index / FLIGHT_FRAMES;
+    const opacity = Math.min(1, Math.max(0, phase === "in" ? (offset - 0.1) / 0.3 : (0.9 - offset) / 0.3));
+    return { offset, opacity, transform: deckSeenFrom(deckFlight(from, to, size, offset), phase === "in" ? to : from, size) };
+  });
 }
 
 type Box = { x: number; y: number; w: number; h: number; rotate?: number };

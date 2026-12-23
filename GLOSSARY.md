@@ -313,6 +313,9 @@ _Avoid_: build (except in code comments), effect (that's what an animation does:
 **Transition** (of a slide):
 How a deck's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom, dissolve, morph; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
 
+**Canvas** (of a deck):
+The map a deck's slides sit on, each at its place, and the transition that flies the view over it from one slide to the next (`deckPlaces`, `deckFlight`). "Canevas" in French.
+
 **Morph** (a transition):
 The transition that moves what two slides share from its place on one to its place on the other, the rest fading (PowerPoint's Morph; `deckMorphPairs`). "Morphose" in French, as PowerPoint says.
 

@@ -215,6 +215,7 @@
 "web/csp": 11,
 "web/dark-mode": 4,
 "web/deck-animations": 20,
+"web/deck-canvas": 20,
 "web/deck-morph": 15,
 "web/deck-youtube": 15,
 "web/quizzes": 30,

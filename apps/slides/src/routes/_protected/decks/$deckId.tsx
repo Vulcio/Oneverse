@@ -1,7 +1,7 @@
 import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -30,6 +30,7 @@ import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } 
 import { SlideCanvas } from "#/components/slide-canvas";
 import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
 import { SlideList } from "#/components/slide-list";
+import { CanvasEditor } from "#/components/canvas-editor";
 import { SlideGrid } from "#/components/slide-grid";
 import { BrandPanel, EditorPanel, LayersPanel, MediaPanel, PanelModeSwitch, usePanelMode } from "#/components/editor-panels";
 import { Rail, type RailItem } from "#/components/rail";
@@ -77,7 +78,7 @@ function DeckPage() {
   const { session } = Route.useRouteContext();
   // The left panel shown (none: the stage wider), one slide or the whole deck, and the right panel's mode.
   const [panel, setPanel] = useState<EditorPanelKind | null>("slides");
-  const [view, setView] = useState<"single" | "grid">("single");
+  const [view, setView] = useState<"single" | "grid" | "canvas">("single");
   // The right panel's tab (issue #652): Design, or Animate; and what Animate plays on the stage.
   const [tab, setTab] = useState<"design" | "animate">("design");
   const [preview, setPreview] = useState<DeckPreview | null>(null);
@@ -929,6 +930,7 @@ function DeckPage() {
               [
                 ["single", RectangleHorizontal],
                 ["grid", LayoutGrid],
+                ["canvas", MapIcon],
               ] as const
             ).map(([one, Icon]) => (
               <button key={one} type="button" aria-pressed={view === one} onClick={() => setView(one)} className={cn("flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4", view === one && "bg-background text-foreground shadow-sm")} aria-label={t(`slidesApp.view.${one}`)} title={t(`slidesApp.view.${one}`)} data-testid={`view-${one}`}>
@@ -1078,6 +1080,19 @@ function DeckPage() {
           />
           {toolbar}
           </div>
+        ) : view === "canvas" ? (
+          <CanvasEditor
+            document={doc}
+            look={look}
+            selected={selected}
+            editable={editable}
+            onSelect={setSelected}
+            onOpen={(id) => {
+              setSelected(id);
+              setView("single");
+            }}
+            onChange={change}
+          />
         ) : (
           <>
             <section className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-auto bg-muted/40 px-4 pt-4 pb-20 md:px-8">
@@ -1187,6 +1202,7 @@ function DeckPage() {
               onAllSlides={(transition) => allSlidesTransition(transition)}
               onSelect={setSelection}
               onPreview={setPreview}
+              onCanvas={() => setView("canvas")}
               className="flex-1"
             />
           ) : editable && chosenHere.length ? (

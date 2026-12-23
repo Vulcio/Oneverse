@@ -171,13 +171,24 @@ A deck can use one of your teams' or organisations' [brand kits](/brands/): **Br
 
 **Animate**, beside **Design** at the top of the panel, is where a slide's elements move and how the slide comes in.
 
-- **Transition into this slide**: **None**, **Fade**, **Push**, **Wipe**, **Cover**, **Uncover**, **Zoom**, **Dissolve** (the slide shows in small squares, at random) or **Morph**, with where it comes **From** for those that move, and its **Speed** (**Slow**, **Medium**, **Fast**; in **Advanced**, its duration in seconds). **All slides** gives every slide of the deck the same one.
+- **Transition into this slide**: **None**, **Fade**, **Push**, **Wipe**, **Cover**, **Uncover**, **Zoom**, **Dissolve** (the slide shows in small squares, at random), **Morph** or **Canvas**, with where it comes **From** for those that move, and its **Speed** (**Slow**, **Medium**, **Fast**; in **Advanced**, its duration in seconds). **All slides** gives every slide of the deck the same one.
 - **Next slide**: **On click**, or **After a time**: the slide moves on by itself that many seconds after its last click, when played, in Live and on the operator's console (never into the set's next item).
 - **Morph**: what's on both this slide and the one before moves, turns and changes size from its old place to its new one, its look blending into the new one, while the rest fades. The same words, the same picture or the same shape pair up (words in another colour or outlined still do). To move other things, copy the slide, then move or change what's on the copy: each element pairs with the one it was copied from. Animations on the slide play once the Morph is over, and **Preview** plays it from the slide before.
+- **Canvas**: the slides sit on one large canvas, and the view flies from the one before to this one: it backs off, travels and comes in, while the light of one background blends into the other's. See [The canvas](/slides/#the-canvas).
 - **Animations on this slide**: choose an element or a group on the slide, then **Add**: the menu lists the **Entrance**, **Emphasis**, **Exit** and **Motion path** effects, and pointing at one plays it on the slide. An animation **Starts** **On click**, **With previous** or **After previous**; it has a **Speed** (in **Advanced**, a **Delay** and a **Duration** in seconds), a direction for those that move, and, for a text, **A paragraph at a time**. **Remove the animation** takes it off.
 - With nothing chosen, the panel lists the slide's animations in the order they play, the clicks they take numbered: drag one to change the order. The same numbers show on the slide, and the slide's clicks and transition under its thumbnail.
 
 **Preview** plays the slide on the stage as it will be shown, clicks included; a click stops it. Deleting an element deletes its animations.
+
+### The canvas
+
+**Canvas**, beside **One slide** and **All slides** at the top, shows where each slide sits on the deck's canvas, with a line from each to the next. **Fly to every slide** gives all the slides the **Canvas** transition; or choose it slide by slide in **Animate**.
+
+- Slides start on a path in their order, four to a row. Drag one to give it a place of its own; it lines up with the others as it comes level with them. **Back on the path** takes its place away again.
+- Its corner makes it bigger or smaller, and the round handle turns it (Shift turns by steps of 15 degrees). However small or turned a slide is there, it fills the screen, upright, when the view gets to it: a small slide on a big one is a detail the view dives into.
+- Drag beside the slides to move around, use the wheel to zoom, and the button at the bottom right to see every slide again. With the keyboard, the arrows move the chosen slide, and Enter opens it, as a double click does.
+
+On a device set to reduce motion, the next slide shows at once instead.
 
 ### After importing a PowerPoint
 
@@ -256,7 +267,7 @@ Anything on a slide can go to another when it's pressed: a button on a menu slid
 
 ## Playing it
 
-**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
+**Play**, at the top, shows the deck full screen from the slide you're on, as the screens will (a hidden slide is skipped), to rehearse or to present from this computer. The arrows, the space bar, Page Up and Page Down (what a presentation remote sends), or a click move on and back; on a touch screen, a swipe. **Home** and **End** go to the first and last slide; **B** blacks the screen, and again brings it back; **O** shows [the whole canvas](/slides/#the-canvas), where pressing a slide flies to it, and again goes back. The controls at the bottom show when you move the pointer: previous and next, **Presenter's view** - the slide with the next one, its notes, a clock and the time since you started, laid out by the [Presenter](/screens/#templates-and-their-tags) screen template - and **Stop (Escape)**. **Escape** stops too, back in the editor on the slide you stopped at.
 
 A slide's animations play a click at a time, as in PowerPoint: moving on shows the next one, and only after the last does the next slide come, with its own transition (a fade, a push, a wipe…) when it has one. Going back shows a slide as it ended.
 

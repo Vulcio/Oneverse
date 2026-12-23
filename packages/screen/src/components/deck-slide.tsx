@@ -1,7 +1,7 @@
-import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckPlaces, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { deckAnimatedBoxes, useDeckBuild, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
+import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
@@ -71,7 +71,7 @@ export function DeckSlideView({
   wait?: number;
   /** The transition it comes in with, or (going out) the one the slide after it comes in with: the slide's own, not the template's. */
   transition?: DeckTransition | null;
-  /** With a Morph (issue #652): the slide going out (coming in), or the one coming in (going out). */
+  /** With a Morph (issue #652) or on the canvas (issue #831): the slide going out (coming in), or the one coming in (going out). */
   morphWith?: DeckSlide | null;
   children?: ReactNode;
 }) {
@@ -127,18 +127,34 @@ export function DeckSlideView({
     return new Map(slide.elements.map((element) => [element.id, { own: element, other: others.get(pairs.get(element.id) ?? "") ?? null }]));
   }, [morphing, morphWith, slide, phase]);
   useDeckMorph(canvas, phase, transition, plan);
+  // On the deck's canvas (issue #831): where the view flies from and to.
+  const places = useMemo(() => {
+    if (transition?.effect !== "canvas" || !morphWith || !deck.slides || (phase !== "in" && phase !== "out")) return null;
+    const all = deckPlaces(deck.slides);
+    const [here, there] = [all.get(slide.id), all.get(morphWith.id)];
+    if (!here || !there) return null;
+    return phase === "in" ? { from: there, to: here } : { from: here, to: there };
+  }, [transition?.effect, morphWith?.id, slide.id, phase]);
+  useDeckCanvas(canvas, phase, transition, places, deck.size);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
   // A YouTube video plays on a slide that's shown and playing its step, not in the editor, a thumbnail or a preview.
   const plays = useContext(DeckPlaysOnline) && animate && !look.placeholders && phase !== "out";
-  const background = file(slide.background.file);
   const color = (value: string | undefined, fallback: string | null = null) => deckColor(value, look.brandColors) ?? fallback;
-  const ground = [deckGradientCss(slide.background.gradient, look.brandColors), color(slide.background.color, "#000000")].filter(Boolean).join(", ");
-  const backdrop = background ? <FilterableMedia url={background.url} video={slide.background.kind === "video" || background.kind === "video"} fit={slide.background.fit} loop muted style={{ position: "absolute", inset: 0 }} filter={slide.background.filter} files={look.files} box={{ w: width, h: height }} /> : null;
+  const groundOf = ({ background }: DeckSlide) => [deckGradientCss(background.gradient, look.brandColors), color(background.color, "#000000")].filter(Boolean).join(", ");
+  const backdropOf = ({ background }: DeckSlide) => {
+    const media = file(background.file);
+    return media ? <FilterableMedia url={media.url} video={background.kind === "video" || media.kind === "video"} fit={background.fit} loop muted style={{ position: "absolute", inset: 0 }} filter={background.filter} files={look.files} box={{ w: width, h: height }} /> : null;
+  };
+  const ground = groundOf(slide);
+  const backdrop = backdropOf(slide);
+  // Going on top of the slide coming: its background fades out as a layer of its own (Morph), or under the coming one's elements (the canvas).
+  const over = phase === "out" && (morphing || !!places);
+  const sameGround = !!morphWith && JSON.stringify(slide.background) === JSON.stringify(morphWith.background);
   return (
     <QuizHere.Provider value={quiz}>
       <DeckScale.Provider value={scale}>
       <DeckStepHere.Provider value={step ?? 0}>
-      <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: morphing && phase === "out" ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
+      <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: over ? 1 : undefined }} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
         <div
           ref={canvas}
           style={{
@@ -149,19 +165,25 @@ export function DeckSlideView({
             height,
             transform: `translate(-50%, -50%) scale(${scale})`,
             transformOrigin: "center",
-            background: morphing && phase === "out" ? undefined : ground,
+            background: over ? undefined : ground,
             overflow: "hidden",
             visibility: scale > 0 ? "visible" : "hidden",
           }}
         >
           {morphing && phase === "out" ? (
             // Going with a Morph, on top of the slide coming: its background fades out (useDeckMorph), at once when they're the same.
-            <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: JSON.stringify(slide.background) === JSON.stringify(morphWith?.background) ? 0 : undefined }}>
+            <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: sameGround ? 0 : undefined }}>
               {backdrop}
             </div>
-          ) : (
+          ) : over ? null : (
             backdrop
           )}
+          {places && phase === "in" && morphWith && !sameGround ? (
+            <div data-canvas-ground="" style={{ position: "absolute", inset: 0, background: groundOf(morphWith) }}>
+              {backdropOf(morphWith)}
+            </div>
+          ) : null}
+          <CanvasWorld flying={!!places}>
           {slide.elements.map((element) => {
             const drawn = (
               <>
@@ -187,6 +209,7 @@ export function DeckSlideView({
               placed
             );
           })}
+          </CanvasWorld>
           {goTo && deck.slides && phase !== "out" ? [...deckGoTos({ slides: deck.slides }, slide)].map(([elementId, slideId]) => <GoTo key={elementId} element={slide.elements.find((element) => element.id === elementId)!} label={deckSlideName(deck.slides!.find((one) => one.id === slideId)!, "")} onPress={() => goTo(slideId)} />) : null}
           {children}
         </div>
@@ -194,6 +217,16 @@ export function DeckSlideView({
       </DeckStepHere.Provider>
       </DeckScale.Provider>
     </QuizHere.Provider>
+  );
+}
+
+/** A slide's elements: moved all together while the view flies over the deck's canvas (issue #831), cut to the slide as they are when it's still. */
+function CanvasWorld({ flying, children }: { flying: boolean; children: ReactNode }) {
+  // The same box still or flying, so a video on the slide isn't started again when the flight ends.
+  return (
+    <div data-canvas-world="" style={{ position: "absolute", inset: 0, overflow: flying ? "hidden" : undefined }}>
+      {children}
+    </div>
   );
 }
 

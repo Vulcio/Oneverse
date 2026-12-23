@@ -62,6 +62,12 @@ this order: the same `morph` key starting with `!!`; the same element, or one co
 the same `morph` key (PowerPoint's name for the shape, kept when a deck is imported) or the same path. An element an
 animation brings in isn't paired: it comes in by its animation, after the Morph.
 
+`canvas` (issue #831) flies the view from the slide before to this one over the deck's map (`canvas.ts` in core). A
+slide's optional `place` is where it is there: `{ "x": 1.35, "y": 0, "scale": 1, "turn": 0 }`, its middle counted in
+slides (1 is a slide's width across, a slide's height down), how big it is and how far it's turned, in degrees. Left
+out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
+The backgrounds stay still and blend; reduced motion makes it a cut.
+
 Its `animations` play in order, each on an element or a group (`target`, an `el_` or `grp_` id; one the slide no
 longer has is skipped):
 

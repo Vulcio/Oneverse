@@ -2,10 +2,11 @@ import { composeBuiltInTemplate, deckSlides, type DeckDocument } from "@oneverse
 import type { DeckLook } from "@oneverse/screen/components/deck-slide";
 import { PlayedSlide } from "@oneverse/screen/components/played-slide";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
-import { ChevronLeft, ChevronRight, Lock, LockOpen, MonitorPlay, PanelRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, LockOpen, Map as MapIcon, MonitorPlay, PanelRight, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
+import { CanvasOverview } from "#/components/canvas-overview";
 import { useQuizRuns } from "#/components/quiz-runs";
 import { apiClient } from "#/lib/api-client";
 import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
@@ -25,7 +26,7 @@ const SWIPE_PX = 50;
  * draw it: from the chosen slide, hidden ones skipped, each slide's
  * animations a click at a time and its transition as it comes (issue #652).
  * Arrows, space, Page Up/Down, a click or a swipe move on; Home and End go to the first and last;
- * B blacks the screen; Escape stops, back on the slide it stopped at. The
+ * B blacks the screen; O shows the whole canvas (issue #831); Escape stops, back on the slide it stopped at. The
  * presenter's view is the built-in Presenter screen template (issue #682):
  * the slide, the next one, its notes, the clock and the time, as a stage
  * screen shows them.
@@ -44,6 +45,8 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
   });
   const [presenter, setPresenter] = useState(false);
   const [black, setBlack] = useState(false);
+  // The deck's canvas, all of it (issue #831); "closing", on its way back to the slide.
+  const [overview, setOverview] = useState<"open" | "closing" | null>(null);
   const [controls, setControls] = useState(true);
   const [started] = useState(() => Date.now());
   const presenterTheme = useMemo(() => composeBuiltInTemplate("presenter")!, []);
@@ -109,24 +112,45 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     [],
   );
 
+  const toggleOverview = useCallback(() => {
+    setBlack(false);
+    setPresenter(false);
+    setOverview((now) => (now ? "closing" : "open"));
+  }, []);
+  // A slide pressed on the canvas: shown from its first step, already flown to.
+  const fromOverview = (slideId: string) => {
+    if (slideId !== current?.id) goToSlide(slideId);
+    setOverview(null);
+  };
+
   // The keys, ahead of the editor's.
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       const key = event.key;
+      // On the canvas, a key that chooses a slide is the slide's; one that moves on goes back to where it was.
+      if (overview && (key === "Enter" || key === " " || key === "Tab")) return event.stopImmediatePropagation();
       const action: (() => void) | null =
         key === "ArrowRight" || key === "ArrowDown" || key === "PageDown" || key === " " || key === "Enter" || key === "n" || key === "N"
-          ? () => go(index + 1)
+          ? overview
+            ? toggleOverview
+            : () => go(index + 1)
           : key === "ArrowLeft" || key === "ArrowUp" || key === "PageUp" || key === "Backspace" || key === "p" || key === "P"
-            ? () => go(index - 1)
+            ? overview
+              ? toggleOverview
+              : () => go(index - 1)
             : key === "Home"
               ? () => go(0)
               : key === "End"
                 ? () => go(last)
                 : key === "b" || key === "B" || key === "."
                   ? () => setBlack((on) => !on)
-                  : key === "Escape"
-                    ? close
-                    : null;
+                  : key === "o" || key === "O"
+                    ? toggleOverview
+                    : key === "Escape"
+                      ? overview
+                        ? toggleOverview
+                        : close
+                      : null;
       if (!action) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -134,10 +158,10 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     };
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
-  }, [go, index, last, close]);
+  }, [go, index, last, close, overview, toggleOverview]);
 
   // A slide that moves on by itself (its `seconds`, PowerPoint's "After"), from its last step; not while blacked out.
-  const advance = black ? undefined : at?.deck?.advance;
+  const advance = black || overview ? undefined : at?.deck?.advance;
   useEffect(() => {
     if (advance === undefined || index >= last) return;
     const timer = setTimeout(() => go(index + 1), Math.max(0, advance) * 1000);
@@ -185,7 +209,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
       {current && !black ? (
         <DeckHtmlHere.Provider value={htmlControl}>
           <DeckGoToHere.Provider value={goToSlide}>
-            <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />
+            {overview ? <CanvasOverview document={document} look={look} slideId={current.id} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}
@@ -215,6 +239,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
             {quizRun.joiningClosed ? <LockOpen /> : <Lock />}
           </Control>
         ) : null}
+        <Control label={t("slidesApp.canvas.overview")} onClick={toggleOverview} pressed={overview === "open"} testId="deck-player-overview-toggle">
+          <MapIcon />
+        </Control>
         <Control label={presenter ? t("slidesApp.playAudience") : t("slidesApp.playPresenter")} onClick={() => setPresenter((on) => !on)} pressed={presenter} testId="deck-player-presenter-toggle">
           {presenter ? <MonitorPlay /> : <PanelRight />}
         </Control>

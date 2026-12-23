@@ -25,6 +25,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
+import { CANVAS_SECONDS } from "./canvas-editor";
 import { layerName } from "./editor-panels";
 
 /**
@@ -34,13 +35,13 @@ import { layerName } from "./editor-panels";
  * speed, Advanced the seconds.
  */
 
-const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "dissolve", "morph"] as const;
+const TRANSITIONS = ["none", "fade", "push", "wipe", "cover", "uncover", "zoom", "dissolve", "morph", "canvas"] as const;
 const DIRECTED_TRANSITIONS = new Set(["push", "wipe", "cover", "uncover"]);
 const DIRECTED_EFFECTS = new Set<DeckEffect>(["fly", "float", "wipe"]);
-/** Simple's speeds, in seconds: an animation's, and a transition's. */
-const SPEEDS = { slow: [1, 1.2], medium: [0.5, 0.7], fast: [0.25, 0.4] } as const;
+/** Simple's speeds, in seconds: an animation's, a transition's, and a flight's over the canvas. */
+const SPEEDS = { slow: [1, 1.2, 2.4], medium: [0.5, 0.7, CANVAS_SECONDS], fast: [0.25, 0.4, 1] } as const;
 type Speed = keyof typeof SPEEDS;
-const speedOf = (seconds: number, which: 0 | 1): Speed => (Object.entries(SPEEDS) as [Speed, readonly number[]][]).reduce((best, [name, values]) => (Math.abs(values[which]! - seconds) < Math.abs(SPEEDS[best][which] - seconds) ? name : best), "medium" as Speed);
+const speedOf = (seconds: number, which: 0 | 1 | 2): Speed => (Object.entries(SPEEDS) as [Speed, readonly number[]][]).reduce((best, [name, values]) => (Math.abs(values[which]! - seconds) < Math.abs(SPEEDS[best][which] - seconds) ? name : best), "medium" as Speed);
 const DIRECTIONS: { id: DeckDirection; icon: ReactNode }[] = [
   { id: "left", icon: <ArrowRight /> },
   { id: "right", icon: <ArrowLeft /> },
@@ -74,6 +75,7 @@ export function AnimatePanel({
   onAllSlides,
   onSelect,
   onPreview,
+  onCanvas,
   className,
 }: {
   deck: Pick<DeckDocument, "size">;
@@ -87,6 +89,8 @@ export function AnimatePanel({
   onSelect: (ids: string[]) => void;
   /** Play the slide (null), or one animation on it, on the stage. */
   onPreview: (preview: DeckPreview | null) => void;
+  /** Show where the slides are on the deck's canvas (issue #831). */
+  onCanvas: () => void;
   className?: string;
 }) {
   const target = selection.length ? animationTarget(slide, selection) : null;
@@ -94,7 +98,7 @@ export function AnimatePanel({
     <div className={cn("flex flex-col overflow-y-auto", className)} data-testid="animate-panel" data-mode={advanced ? "advanced" : "simple"}>
       {selection.length === 0 ? (
         <>
-          <TransitionSection slide={slide} advanced={advanced} editable={editable} onChange={onChange} onAllSlides={onAllSlides} />
+          <TransitionSection slide={slide} advanced={advanced} editable={editable} onChange={onChange} onAllSlides={onAllSlides} onCanvas={onCanvas} />
           <OrderSection slide={slide} editable={editable} onChange={onChange} onSelect={onSelect} onPreview={onPreview} />
         </>
       ) : target ? (
@@ -202,7 +206,7 @@ function Seconds({ label, value, max, disabled, onChange, testId }: { label: str
   );
 }
 
-function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }: { slide: DeckSlide; advanced: boolean; editable: boolean; onChange: (edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => void; onAllSlides: (transition: DeckTransition | undefined) => void }) {
+function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, onCanvas }: { slide: DeckSlide; advanced: boolean; editable: boolean; onChange: (edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => void; onAllSlides: (transition: DeckTransition | undefined) => void; onCanvas: () => void }) {
   const { t } = useTranslation();
   const transition = slide.transition;
   const effect = transition?.effect ?? "none";
@@ -227,7 +231,7 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }:
     >
       <div className="grid grid-cols-4 gap-1.5">
         {TRANSITIONS.map((one) => (
-          <Chip key={one} label={t(`slidesApp.animate.transition.effects.${one}`)} on={effect === one} disabled={!editable} onClick={() => set(one === "none" ? null : { effect: one })} testId={`transition-${one}`} />
+          <Chip key={one} label={t(`slidesApp.animate.transition.effects.${one}`)} on={effect === one} disabled={!editable} onClick={() => set(one === "none" ? null : { effect: one, ...((one === "canvas") !== (effect === "canvas") && { duration: one === "canvas" ? CANVAS_SECONDS : SPEEDS.medium[1] }) })} testId={`transition-${one}`} />
         ))}
       </div>
       {transition?.effect === "morph" ? (
@@ -235,12 +239,20 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides }:
           {t("slidesApp.animate.transition.morphHint")}
         </p>
       ) : null}
+      {transition?.effect === "canvas" ? (
+        <div className="flex flex-col items-start gap-2" data-testid="canvas-hint">
+          <p className="text-xs text-muted-foreground">{t("slidesApp.animate.transition.canvasHint")}</p>
+          <Button size="sm" variant="outline" className="h-7 px-2" onClick={onCanvas} data-testid="canvas-open">
+            {t("slidesApp.canvas.open")}
+          </Button>
+        </div>
+      ) : null}
       {transition && DIRECTED_TRANSITIONS.has(transition.effect) ? <Directions label={t("slidesApp.animate.from")} value={transition.direction ?? "right"} disabled={!editable} onChange={(direction) => set({ direction })} testId="transition-from" /> : null}
       {transition && transition.effect !== "none" ? (
         advanced ? (
           <Seconds label={t("slidesApp.animate.duration")} value={transition.duration} max={10} disabled={!editable} onChange={(duration) => set({ duration }, `transition-duration-${slide.id}`)} testId="transition-duration" />
         ) : (
-          <Segments options={(["slow", "medium", "fast"] as const).map((id) => ({ id, label: t(`slidesApp.animate.speeds.${id}`) }))} value={speedOf(transition.duration, 1)} label={t("slidesApp.animate.speed")} disabled={!editable} onChange={(speed) => set({ duration: SPEEDS[speed][1] })} testId="transition-speed" />
+          <Segments options={(["slow", "medium", "fast"] as const).map((id) => ({ id, label: t(`slidesApp.animate.speeds.${id}`) }))} value={speedOf(transition.duration, effect === "canvas" ? 2 : 1)} label={t("slidesApp.animate.speed")} disabled={!editable} onChange={(speed) => set({ duration: SPEEDS[speed][effect === "canvas" ? 2 : 1] })} testId="transition-speed" />
         )
       ) : null}
       {/* Moving on by itself (PowerPoint's "After"), counted from the slide's last click. */}
@@ -520,7 +532,7 @@ function clean<T extends object>(value: T): T {
  * after the one before has played; or one animation as it comes in. Gone
  * once it ends, or on a click.
  */
-export function AnimationPreview({ deck, preview, before, look, onDone }: { deck: Pick<DeckDocument, "size">; preview: DeckPreview; before?: DeckSlide | null; look: DeckLook; onDone: () => void }) {
+export function AnimationPreview({ deck, preview, before, look, onDone }: { deck: Pick<DeckDocument, "size" | "slides">; preview: DeckPreview; before?: DeckSlide | null; look: DeckLook; onDone: () => void }) {
   const { t } = useTranslation();
   const build = useMemo(() => deckSlideBuild(preview.slide), [preview.slide]);
   const [step, setStep] = useState(0);
@@ -532,8 +544,9 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
     const timer = setTimeout(() => (step + 1 < build.steps ? setStep(step + 1) : onDone()), (coming + ends) * 1000 + (step + 1 < build.steps ? 500 : 1200));
     return () => clearTimeout(timer);
   }, [step, build, preview]);
-  // A Morph plays from the slide before, going out under it (issue #652).
-  const morph = preview.slide.transition?.effect === "morph" && before ? before : null;
+  // A Morph or a flight over the canvas plays from the slide before, going out under it (issue #652).
+  const effect = preview.slide.transition?.effect;
+  const morph = (effect === "morph" || effect === "canvas") && before ? before : null;
   const [leaving, setLeaving] = useState(!!morph);
   useEffect(() => {
     setLeaving(!!morph);
