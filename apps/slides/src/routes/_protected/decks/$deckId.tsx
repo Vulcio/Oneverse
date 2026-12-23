@@ -939,6 +939,7 @@ function DeckPage() {
         <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-24 flex-1 basis-40 border-transparent font-medium shadow-none hover:border-input focus-visible:border-input" aria-label={t("slidesApp.name")} data-testid="deck-name" />
           {deck.ownerName ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden">{deck.ownerName}</span> : null}
+          {editable && deck.canManage === false ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden" title={t("slidesApp.sharedForSetHint")} data-testid="deck-shared">{t("slidesApp.sharedForSet")}</span> : null}
           <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saves.state}>
             {editable ? (
               saves.state === "saving" ? (
@@ -1040,11 +1041,16 @@ function DeckPage() {
                     <Printer />
                     {t("slidesApp.export.pdf")}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
-                    <Trash2 />
-                    {t("slidesApp.deleteDeck")}
-                  </DropdownMenuItem>
+                  {/* Someone else's, shared in a set (issue #898): theirs to delete. */}
+                  {deck.canManage === false ? null : (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)} data-testid="deck-delete">
+                        <Trash2 />
+                        {t("slidesApp.deleteDeck")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               <DeleteDecksDialog

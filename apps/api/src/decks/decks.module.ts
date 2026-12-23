@@ -4,6 +4,7 @@ import { BrandsModule } from "../brands/brands.module.js";
 import { ScripturesModule } from "../scriptures/scriptures.module.js";
 import { QuizzesModule } from "../quizzes/quizzes.module.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
+import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { DecksController } from "./decks.controller.js";
 import { DecksProcessor } from "./decks.processor.js";
@@ -15,7 +16,8 @@ import { FreePicturesService } from "./free-pictures.service.js";
 @Module({
   imports: [StorageModule, BrandsModule, ScripturesModule, QuizzesModule, BullModule.registerQueue({ name: DECKS_QUEUE })],
   controllers: [DecksController, FreePicturesController],
-  providers: [DecksService, DecksProcessor, FreePicturesService],
+  // SetlistAccessService: who changes a presentation shared in a set (issue #898).
+  providers: [DecksService, SetlistAccessService, DecksProcessor, FreePicturesService],
   exports: [DecksService, FreePicturesService],
 })
 export class DecksModule {}

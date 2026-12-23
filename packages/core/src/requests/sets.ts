@@ -122,7 +122,7 @@ export const AddSetlistItemSchema = z
     segmentId: optional(z.string().min(1).max(40)).describe("At the end of this segment of the set (issue #887); give this or afterItemId"),
     screenTemplate: optional(SetlistItemScreenTemplateSchema).describe("A passage's screen template (issue #310); the screen's own when left out"),
     teamAccess: optional(z.enum(["share", "move"])).describe(
-      "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED",
+      "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED. For one of your own presentations (issue #898): share it with those who change the set, for as long as it's in it, or move it to the team you run; refused with DECK_NOT_SHARED without it",
     ),
   })
   .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId or quizId")

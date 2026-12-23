@@ -206,6 +206,26 @@ export class SetlistAccessService {
     if (part.segments && !reordersOnly(before, after, part.segments)) throw new ForbiddenException(NOT_THEIRS);
   }
 
+  /**
+   * Whether `user` changes a presentation because its owner shared it in a set
+   * (issue #898): they change that set, or the segment it's in. Its owner's
+   * word only: a set item somebody else marked, or from before it changed
+   * hands, shares nothing.
+   */
+  async editsSharedDeck(user: AuthenticatedUser, deck: { id: string; ownerScope: string; ownerUserId: string | null }): Promise<boolean> {
+    if (deck.ownerScope !== "USER" || !deck.ownerUserId) return false;
+    const items = await this.prisma.client.setlistItem.findMany({
+      where: { deckId: deck.id, sharedByUserId: deck.ownerUserId },
+      select: { segmentId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } },
+    });
+    if (items.length === 0) return false;
+    const access = await this.accessAll(user, items.map((item) => item.setlist));
+    return items.some(({ segmentId, setlist }) => {
+      const { canEdit, segments } = access.get(setlist.id) ?? NO_ACCESS;
+      return canEdit || (!!segmentId && !!segments?.includes(segmentId));
+    });
+  }
+
   /** Deleting a set or handing it to another owner (issue #520): not for the date's host or music leader. */
   async findManageable(user: AuthenticatedUser, setlistId: string): Promise<SetRow> {
     const { set, access } = await this.findViewable(user, setlistId);

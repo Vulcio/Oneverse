@@ -4901,6 +4901,8 @@ const en = {
     cropHint: "Drag the picture to move it in its box, and the handles to show more or less of it. Enter or Escape when done.",
     more: "More",
     readOnly: "You can see this presentation; only its owners can change it.",
+    sharedForSet: "Shared for a set",
+    sharedForSetHint: "It's someone else's: you change it because it's shared in a set you can change.",
     notFound: "This presentation doesn't exist, or isn't shared with you.",
     undo: "Undo",
     redo: "Redo",
@@ -5653,6 +5655,14 @@ const en = {
       move: "Move to {{team}}",
       moveHint: "It becomes the team's song: its admins, you among them, change it. You can't undo this yourself.",
       cancel: "Cancel",
+    },
+    // One's own presentation in a team's set (issue #898).
+    deckAccess: {
+      title: "Who can change {{name}}?",
+      description: "It's your own presentation. Everyone who can open this set sees it there; choose who can change its slides.",
+      share: "Share it for this set",
+      shareHint: "It stays yours. Whoever can change this set can change its slides too, until you take it out of the set.",
+      moveHint: "It becomes the team's: its members see it in Oneverse Slides, and its admins, you among them, change it.",
     },
     dragToReorder: "Drag to reorder {{title}}",
     version: "Translation",

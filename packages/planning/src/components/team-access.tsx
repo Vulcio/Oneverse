@@ -6,7 +6,8 @@ import { FieldError } from "@oneverse/ui/components/field";
 /**
  * Asks whether one's own personal song going where a team uses it - its set,
  * its songbook (issue #340) - is shared with the team or moved to it.
- * Open while `song` is set.
+ * Open while `song` is set. `words`: what's asked and offered, when it isn't
+ * a song (issue #898: a presentation); without `canMove`, only to share it.
  */
 export function TeamAccessDialog({
   testId,
@@ -15,6 +16,8 @@ export function TeamAccessDialog({
   description,
   busy,
   error,
+  words,
+  canMove = true,
   onChoose,
   onCancel,
 }: {
@@ -24,6 +27,8 @@ export function TeamAccessDialog({
   description: string;
   busy: boolean;
   error: string | null;
+  words?: { title: string; share: string; shareHint: string; moveHint: string };
+  canMove?: boolean;
   onChoose: (access: "share" | "move") => void;
   onCancel: () => void;
 }) {
@@ -32,22 +37,24 @@ export function TeamAccessDialog({
     <Dialog open={song !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent data-testid={testId}>
         <DialogHeader>
-          <DialogTitle>{t("sets.teamAccess.title", { song: song ?? "", team })}</DialogTitle>
+          <DialogTitle>{words?.title ?? t("sets.teamAccess.title", { song: song ?? "", team })}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <Button type="button" disabled={busy} onClick={() => onChoose("share")} data-testid={`${testId}-share`}>
-              {t("sets.teamAccess.share", { team })}
+              {words?.share ?? t("sets.teamAccess.share", { team })}
             </Button>
-            <p className="text-xs text-muted-foreground">{t("sets.teamAccess.shareHint")}</p>
+            <p className="text-xs text-muted-foreground">{words?.shareHint ?? t("sets.teamAccess.shareHint")}</p>
           </div>
+          {canMove ? (
           <div className="flex flex-col gap-1">
             <Button type="button" variant="outline" disabled={busy} onClick={() => onChoose("move")} data-testid={`${testId}-move`}>
               {t("sets.teamAccess.move", { team })}
             </Button>
-            <p className="text-xs text-muted-foreground">{t("sets.teamAccess.moveHint")}</p>
+            <p className="text-xs text-muted-foreground">{words?.moveHint ?? t("sets.teamAccess.moveHint")}</p>
           </div>
+          ) : null}
           {error ? (
             <FieldError>
               {error}

@@ -927,6 +927,8 @@ export interface DeckDetail extends DeckOwner {
   /** Its Quiz slides' quizzes (issue #649), by id: when it's opened, not with a save's answer. */
   quizzes?: DeckQuizzes;
   canEdit: boolean;
+  /** Deletes it, puts it away or gives it away: false for who changes it because it's shared in a set they change (issue #898). Left out by an older server: as canEdit. */
+  canManage?: boolean;
   createdAt: string;
   updatedAt: string;
 }

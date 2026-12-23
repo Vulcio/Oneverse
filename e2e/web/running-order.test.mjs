@@ -84,6 +84,8 @@ try {
 
   await step("a deck is added, and named in the running order", async () => {
     await (await addToSet(page, { filter: "decks" })).getByTestId("set-add-deck").filter({ hasText: `Notices ${stamp}` }).click();
+    // Their own, in the team's set (issue #898).
+    await page.getByTestId("set-deck-access-share").click();
     await closeAddToSet(page);
     const line = page.getByTestId("running-order-item").filter({ hasText: `Notices ${stamp}` });
     await line.waitFor();
