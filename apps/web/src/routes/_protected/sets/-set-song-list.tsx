@@ -19,6 +19,7 @@ import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { useMode } from "#/lib/mode";
+import { useReorderSpeech } from "#/lib/reorder-speech";
 import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
 import { ItemMovesOn } from "@oneverse/planning/components/item-moves-on";
@@ -96,6 +97,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const accessibility = useReorderSpeech(set);
   const { ref, wide } = useWide(TABLE_MIN_WIDTH);
 
   function onDragEnd({ active, over }: DragEndEvent) {
@@ -133,7 +135,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
 
   return (
     // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
-    <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={accessibility}>
       <SortableContext items={order.map((row) => row.id)} strategy={verticalListSortingStrategy}>
         <div ref={ref} className="min-w-0">
           {wide ? (
@@ -187,7 +189,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
 /** A segment's heading among the set's rows (issue #887), moved by its handle with what's in it. */
 function SegmentRow({ set, segment, features, editColumns, wide, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; editColumns: boolean; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
   const { t } = useTranslation();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: segment.id, disabled: !set.canEdit });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: segment.id, disabled: !set.canEdit, attributes: { roleDescription: t("sets.reorder.role") } });
   const style = { transform: CSS.Translate.toString(transform), transition };
   const handle = set.canEdit ? <DragHandle ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("sets.dragToReorder", { title: segment.name })} /> : null;
   const heading = <SegmentHeading set={set} segment={segment} features={features} onChanged={onChanged} onError={onError} />;
@@ -294,6 +296,7 @@ function SongRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !canEdit,
+    attributes: { roleDescription: t("sets.reorder.role") },
   });
   const navigate = useNavigate();
   const { mode } = useMode();
