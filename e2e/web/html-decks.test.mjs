@@ -233,6 +233,14 @@ try {
     if (!slides) throw new Error("its slides weren't saved");
     const [quiz, thanks] = slides.slice(1);
     if (thanks.transition?.effect !== "canvas" || Math.abs(thanks.place.x - quiz.place.x - 0.95) > 0.01 || Math.abs(thanks.place.y - quiz.place.y - 1.05) > 0.01 || thanks.place.scale !== 0.5) throw new Error(`the flight: ${JSON.stringify([quiz.place, thanks.place, thanks.transition])}`);
+    const { curve, lean, duration } = thanks.transition;
+    if (!(curve > 0.3 && curve < 3) || Math.abs(lean + 8) > 1.5 || Math.abs(duration - 1.2) > 0.25) throw new Error(`how it flies: ${JSON.stringify(thanks.transition)}`);
+    const beside = thanks.elements.filter((element) => element.depth);
+    const word = beside.find((element) => element.kind === "text");
+    if (word?.paragraphs[0].runs[0].text !== "Later" || word.y + word.h > 0) throw new Error(`the word above it: ${JSON.stringify(word)}`);
+    if (beside.filter((element) => element.kind === "shape").length !== 1) throw new Error(`the line to it: ${JSON.stringify(beside)}`);
+    const sons = quiz.animations.find(({ target }) => quiz.elements.find((element) => element.id === target)?.paragraphs?.[0].runs[0].text === "And his sons");
+    if (Math.abs(sons.delay - 0.7) > 0.3) throw new Error(`the second answer after ${sons.delay} s`);
     if (!quiz.transition?.overlap) throw new Error("its things wait for the slide to be in");
     const said = quiz.animations.map(({ target, kind, effect, direction, start }) => {
       const on = quiz.elements.find((element) => element.id === target);

@@ -30,6 +30,9 @@ export const DeckTransitionSchema = z.strictObject({
   direction: DeckDirectionSchema.optional(),
   /** Canvas: how the view flies there; left out, `glide`. */
   flight: z.enum(DECK_FLIGHTS).optional(),
+  /** Canvas: how far the view backs off on the way, and how far it leans (degrees), in place of its flight's own (issue #889). */
+  curve: z.number().min(0.3).max(3).optional(),
+  lean: z.number().min(-45).max(45).optional(),
   duration: z.number().min(0).max(10).default(0.7),
   /** The slide's animations start with it rather than once it's over (issue #884). */
   overlap: z.literal(true).optional(),

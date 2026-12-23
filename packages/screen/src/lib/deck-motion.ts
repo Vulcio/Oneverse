@@ -1,4 +1,4 @@
-import { deckAnimationApplied, deckBuildStates, deckCanBounce, deckCountText, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
+import { type DeckFlying, deckAnimationApplied, deckBuildStates, deckCanBounce, deckCountText, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
@@ -393,14 +393,14 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
     }
     const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "linear", fill: "both" };
     const running: Animation[] = [];
-    const frames = deckCanvasKeyframes(places, phase, size, transition.flight);
+    const frames = deckCanvasKeyframes(places, phase, size, transition);
     // The slide the view comes to a detail of is gone when it's there: the detail fills the screen.
     const under = frames.map((frame) => ({ ...frame, opacity: Math.min(Number(frame.opacity), Math.max(0, (0.9 - Number(frame.offset)) / 0.3)) }));
     for (const world of worlds) running.push(world.animate(world.dataset.canvasAround === "under" ? under : frames, timing));
     // What's nearer or farther than its slide goes by faster or slower (issue #862).
     for (const [element, depth] of depths ?? []) {
       const near = worlds[0]?.querySelector<HTMLElement>(`[data-depth="${element}"]`);
-      if (near) running.push(near.animate(deckDepthKeyframes(places, phase, size, depth, transition.flight), timing));
+      if (near) running.push(near.animate(deckDepthKeyframes(places, phase, size, depth, transition), timing));
     }
     if (ground) running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: ground.style.opacity || 1, offset: 0.15 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], timing));
     return () => running.forEach((animation) => animation.cancel());
@@ -408,7 +408,7 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
 }
 
 /** A slide's keyframes in a flight: where the view sees it, the one going gone as the view arrives, the one coming there soon after it leaves. */
-export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, flight?: DeckTransition["flight"]): Keyframe[] {
+export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, flight?: DeckFlying): Keyframe[] {
   return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {
     const offset = index / FLIGHT_FRAMES;
     const opacity = Math.min(1, Math.max(0, phase === "in" ? (offset - 0.1) / 0.3 : (0.9 - offset) / 0.3));
@@ -420,7 +420,7 @@ export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPla
 const DEPTH = { share: 0.22, most: 0.45 } as const;
 
 /** An element at its own depth in a flight (issue #862), in its slide's units: away from its place as far as the view is, the nearer the more, and in it when the view is. */
-export function deckDepthKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, depth: number, flight?: DeckTransition["flight"]): Keyframe[] {
+export function deckDepthKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, depth: number, flight?: DeckFlying): Keyframe[] {
   const place = phase === "in" ? to : from;
   const angle = (-place.turn * Math.PI) / 180;
   return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {

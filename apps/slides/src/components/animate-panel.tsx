@@ -2,6 +2,7 @@ import {
   deckArrivalWait,
   DECK_EFFECTS,
   DECK_FLIGHTS,
+  DECK_FLIGHT_SHAPES,
   deckAddAnimation,
   deckAnimationElements,
   deckCanBounce,
@@ -176,7 +177,7 @@ function Chip({ label, on, disabled, title, onClick, onPoint, testId }: { label:
   );
 }
 
-function Segments<T extends string>({ options, value, label, onChange, disabled, testId }: { options: { id: T; label: string }[]; value: T; label: string; onChange: (value: T) => void; disabled?: boolean; testId: string }) {
+function Segments<T extends string>({ options, value, label, onChange, disabled, testId }: { options: { id: T; label: string }[]; value: T | null; label: string; onChange: (value: T) => void; disabled?: boolean; testId: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
@@ -215,21 +216,21 @@ function Directions({ label, value, disabled, onChange, testId }: { label: strin
   );
 }
 
-function Seconds({ label, value, max, disabled, onChange, testId }: { label: string; value: number; max: number; disabled?: boolean; onChange: (value: number) => void; testId: string }) {
+function Seconds({ label, value, min = 0, max, step = 0.1, disabled, onChange, testId }: { label: string; value: number; min?: number; max: number; step?: number; disabled?: boolean; onChange: (value: number) => void; testId: string }) {
   return (
     <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
       {label}
       <Input
         type="number"
         className="h-8"
-        step={0.1}
-        min={0}
+        step={step}
+        min={min}
         max={max}
         disabled={disabled}
         value={Math.round(value * 100) / 100}
         onChange={(event) => {
           const number = Number(event.target.value);
-          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(0, number)));
+          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(min, number)));
         }}
         data-testid={testId}
       />
@@ -249,6 +250,7 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
       else copy.transition = { effect: "fade", duration: 0.7, ...current.transition, ...next };
       // How it flies is the canvas's only; Glide is what's left out.
       if (copy.transition && (copy.transition.effect !== "canvas" || copy.transition.flight === "glide")) delete copy.transition.flight;
+      for (const own of ["curve", "lean"] as const) if (copy.transition && (copy.transition.effect !== "canvas" || copy.transition[own] === undefined)) delete copy.transition[own];
       if (copy.transition && !copy.transition.overlap) delete copy.transition.overlap;
       return copy;
     }, gesture);
@@ -281,8 +283,14 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
             {t("slidesApp.canvas.open")}
           </Button>
           <div className="w-full">
-            <Segments options={DECK_FLIGHTS.map((id) => ({ id, label: t(`slidesApp.animate.flights.${id}`) }))} value={transition.flight ?? "glide"} label={t("slidesApp.animate.flight")} disabled={!editable} onChange={(flight) => set({ flight })} testId="transition-flight" />
+            <Segments options={DECK_FLIGHTS.map((id) => ({ id, label: t(`slidesApp.animate.flights.${id}`) }))} value={transition.curve === undefined && transition.lean === undefined ? (transition.flight ?? "glide") : null} label={t("slidesApp.animate.flight")} disabled={!editable} onChange={(flight) => set({ flight, curve: undefined, lean: undefined })} testId="transition-flight" />
           </div>
+          {advanced ? (
+            <div className="flex w-full gap-2">
+              <Seconds label={t("slidesApp.animate.flightCurve")} value={transition.curve ?? DECK_FLIGHT_SHAPES[transition.flight ?? "glide"].curve} min={0.3} max={3} disabled={!editable} onChange={(curve) => set({ curve }, `transition-curve-${slide.id}`)} testId="transition-curve" />
+              <Seconds label={t("slidesApp.animate.flightLean")} value={transition.lean ?? DECK_FLIGHT_SHAPES[transition.flight ?? "glide"].lean} min={-45} max={45} step={1} disabled={!editable} onChange={(lean) => set({ lean }, `transition-lean-${slide.id}`)} testId="transition-lean" />
+            </div>
+          ) : null}
         </div>
       ) : null}
       {transition && DIRECTED_TRANSITIONS.has(transition.effect) ? <Directions label={t("slidesApp.animate.from")} value={transition.direction ?? "right"} disabled={!editable} onChange={(direction) => set({ direction })} testId="transition-from" /> : null}

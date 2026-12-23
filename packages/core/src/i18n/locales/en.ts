@@ -4685,6 +4685,8 @@ const en = {
       round: "One round (seconds)",
       countFrom: "Counts from",
       flight: "How the view flies",
+      flightCurve: "Backs off",
+      flightLean: "Leans (degrees)",
       flights: { direct: "Direct", glide: "Glide", high: "High", swoop: "Swoop" },
       depth: { title: "Depth", label: "As the view flies past", far: "Far", level: "With the slide", near: "Near", hint: "With the Canvas transition, what's near goes by faster than the slide and what's far slower; each settles in its place as the view arrives." },
       start: "Starts",

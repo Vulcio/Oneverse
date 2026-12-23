@@ -41,18 +41,24 @@ addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&now<3)show(now+1
  * One whose pages lie about a map and move (issue #884): on the first a card
  * flies in from the right, a badge never stops bobbing, Next shows an answer
  * and then, a moment after, a second one, and Next again takes the question
- * away. The second lies below, half the size.
+ * away. The second lies below, half the size: the view flies there, backing
+ * off and leaning, past a word drawn above it and a line that comes to it.
  */
 export function movingHtmlDeck() {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Moving guide</title>
 <style>body{margin:0;overflow:hidden;background:#fff;font-family:sans-serif}#world{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
+#ink{position:fixed;inset:0;width:100%;height:100%}
 .slide{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}.slide:nth-child(2){transform:translate(120vw,130vh) scale(.5)}h1,p{position:absolute;margin:0;left:80px}h1{top:60px;font-size:64px}p{font-size:40px}
 .card{position:absolute;left:200px;top:300px;width:400px;height:200px;background:#c03030}.badge{position:absolute;left:900px;top:300px;width:200px;height:100px;background:#306090}[hidden]{display:none}
 .active .card{animation:in .8s .2s backwards}.active .badge{animation:bob 4s infinite}
 @keyframes in{from{transform:translateX(900px);opacity:0}}@keyframes bob{50%{transform:translateY(-30px)}}</style></head>
-<body><div id="world"><section class="slide active"><h1>Quiz</h1><div class="card"></div><div class="badge"></div><p class="q" style="top:600px">Who built the ark?</p><p class="a" style="top:700px" hidden>Noah</p><p class="b" style="top:800px" hidden>And his sons</p></section>
+<body><canvas id="ink"></canvas><div id="world"><section class="slide active"><h1>Quiz</h1><div class="card"></div><div class="badge"></div><p class="q" style="top:600px">Who built the ark?</p><p class="a" style="top:700px" hidden>Noah</p><p class="b" style="top:800px" hidden>And his sons</p></section>
 <section class="slide"><h1>Thanks</h1></section></div>
 <script>var pages=document.querySelectorAll('.slide'),now=0,step=0,$=function(q){return document.querySelector(q)};
-function show(i){now=i;step=0;$('.q').hidden=false;$('.a').hidden=$('.b').hidden=true;pages.forEach(function(p,j){p.classList.toggle('active',j===i)});$('#world').style.transform=i?'scale(2) translate(-120vw,-130vh)':''}
+function show(i){now=i;step=0;$('.q').hidden=false;$('.a').hidden=$('.b').hidden=true;pages.forEach(function(p,j){p.classList.toggle('active',j===i)});fly(i?{x:1.45,y:1.55,s:2}:{x:.5,y:.5,s:1})}
+var cam={x:.5,y:.5,s:1},flight=0,ink=$('#ink'),pen=ink.getContext('2d');
+function look(lean,away){var W=innerWidth,H=innerHeight,m='translate('+W/2+'px,'+H/2+'px) rotate('+lean+'deg) scale('+cam.s+') translate('+-cam.x*W+'px,'+-cam.y*H+'px)';$('#world').style.transform=m;
+ink.width=W;ink.height=H;if(!away)return;pen.setTransform(new DOMMatrix(m.replace(/ ?translate/,'translate')));pen.fillStyle=pen.strokeStyle='#808890';pen.globalAlpha=.5;pen.textAlign='center';pen.textBaseline='middle';pen.font='600 100px sans-serif';pen.fillText('Later',1.45*W,1.2*H);pen.lineWidth=6;pen.beginPath();pen.moveTo(W,.5*H);pen.lineTo(1.2*W,1.55*H);pen.stroke()}
+function fly(to){cancelAnimationFrame(flight);var a=cam,t0=performance.now();if(matchMedia('(prefers-reduced-motion:reduce)').matches){cam=to;look(0,0);return}(function tick(t){var k=Math.min(1,Math.max(0,(t-t0)/1200));cam={x:a.x+(to.x-a.x)*k,y:a.y+(to.y-a.y)*k,s:a.s*Math.pow(to.s/a.s,k)*(1-.5*Math.sin(Math.PI*k))};look(8*Math.sin(Math.PI*k),k<1);if(k<1)flight=requestAnimationFrame(tick)})(t0)}
 addEventListener('keydown',function(e){if(e.key==='ArrowRight'){if(now===0&&step<2){step++;if(step===1){$('.a').hidden=false;setTimeout(function(){$('.b').hidden=false},700)}else $('.q').hidden=true}else if(now<1)show(1)}if(e.key==='ArrowLeft'&&now>0)show(0)});</script></body></html>`;
 }

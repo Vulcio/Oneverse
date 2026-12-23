@@ -68,7 +68,8 @@ slide's optional `place` is where it is there: `{ "x": 1.35, "y": 0, "scale": 1,
 slides (1 is a slide's width across, a slide's height down), how big it is and how far it's turned, in degrees. Left
 out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
 The backgrounds stay still and blend; reduced motion makes it a cut. The transition's optional `flight` (issue #862) is how
-it flies: `direct`, `glide` (left out), `high` or `swoop`, each backing off and leaning its own amount (`deckFlight()`). An
+it flies: `direct`, `glide` (left out), `high` or `swoop`, each backing off and leaning its own amount (`deckFlight()`); `curve` (0.3 to 3) and `lean`
+(degrees) replace them (issue #889). An
 element's optional `depth`, -1 to 1, makes it go by faster (nearer) or slower (farther) than its slide on the way, in its
 place when the view is.
 

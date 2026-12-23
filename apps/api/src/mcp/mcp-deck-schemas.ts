@@ -84,8 +84,8 @@ const both = {
   hidden: z.boolean().optional().describe("Skipped when the deck is shown; a button's goTo still opens it"),
 };
 const transition = z
-  .union([z.string().max(20), z.looseObject({ effect: z.string(), duration: z.number().optional(), direction: z.string().optional(), flight: z.enum(DECK_FLIGHTS).optional(), overlap: z.literal(true).optional() })])
-  .describe("How it comes in: none, fade, push, wipe, cover, uncover, zoom, dissolve, morph (what has the same name on both slides moves from one to the other), canvas (the view flies over; flight says how). overlap: true starts the slide's animations with it instead of once it's over. Left out: canvas in a deck laid out on one, else as the screen does");
+  .union([z.string().max(20), z.looseObject({ effect: z.string(), duration: z.number().optional(), direction: z.string().optional(), flight: z.enum(DECK_FLIGHTS).optional(), curve: z.number().optional(), lean: z.number().optional(), overlap: z.literal(true).optional() })])
+  .describe("How it comes in: none, fade, push, wipe, cover, uncover, zoom, dissolve, morph (what has the same name on both slides moves from one to the other), canvas (the view flies over; flight says how, or curve, 0.3 to 3, how far it backs off, and lean, in degrees). overlap: true starts the slide's animations with it instead of once it's over. Left out: canvas in a deck laid out on one, else as the screen does");
 
 /** A slide to make. */
 export const slideSchema = z.strictObject({

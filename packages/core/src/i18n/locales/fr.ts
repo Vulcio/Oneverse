@@ -4686,6 +4686,8 @@ const fr: typeof en = {
       round: "Un tour (secondes)",
       countFrom: "Compte à partir de",
       flight: "Vol de la vue",
+      flightCurve: "Recul",
+      flightLean: "Inclinaison (degrés)",
       flights: { direct: "Direct", glide: "Souple", high: "En hauteur", swoop: "En virage" },
       depth: { title: "Profondeur", label: "Quand la vue passe", far: "Loin", level: "Avec la diapo", near: "Près", hint: "Avec la transition Canevas, ce qui est près passe plus vite que la diapositive et ce qui est loin moins vite ; chacun se pose à sa place quand la vue arrive." },
       start: "Démarre",

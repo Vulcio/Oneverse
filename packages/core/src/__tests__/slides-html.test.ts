@@ -1,3 +1,4 @@
+import { deckFlight } from "../slides/canvas.js";
 import { describe, expect, it } from "vite-plus/test";
 import { deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
@@ -144,6 +145,50 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     expect(slide!.animations!.at(-1)!.to).toEqual([30, -10]);
     expect(deckSlideSteps(slide!)).toBe(3);
     expect(readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides: [slide] }))).slides).toEqual([slide]);
+  });
+
+  it("flies as the view was seen to, past what's drawn beside the pages (issue #889)", () => {
+    const [from, to] = [at(0, 0), at(1.4, 0.2)];
+    const flight = Array.from({ length: 21 }, (_, step) => {
+      const view = deckFlight(from, to, { width: 16, height: 9 }, step / 20, { curve: 1.7, lean: -6 });
+      return { t: (step / 20) * 1.9, x: view.x - to.x, y: view.y - to.y, scale: view.scale, turn: view.turn };
+    });
+    const word = { kind: "words", text: "Monday", x: 960, y: -122, size: 360, weight: 600, font: "Inter", color: "#8b929c", opacity: 0.32, far: true };
+    const line = { kind: "line", points: [[-900, 800], [-400, 700], [0, 540]], color: "#8b929c", opacity: 0.8, width: 6 };
+    const [first, second] = moving([lying(0, null, to), lying(1, at(-1.4, -0.2), null)], [{ page: 0, moves: [], other: 0, beside: [{ ...word, y: 1300 }] }, { page: 1, moves: [], other: 0, flight, beside: [word, line] }]);
+    expect(second!.transition).toMatchObject({ effect: "canvas", duration: 1.9 });
+    expect(second!.transition!.curve).toBeCloseTo(1.7, 1);
+    expect(second!.transition!.lean).toBeCloseTo(-6, 0);
+    // The word is beside the page it's nearest to, once, and none of it on the slide.
+    expect(first!.elements).toEqual([]);
+    const [monday, thread] = second!.elements;
+    expect(monday!.y + monday!.h).toBeLessThanOrEqual(0);
+    expect(monday!.depth).toBeLessThan(-0.1);
+    expect(thread).toMatchObject({ kind: "shape", shape: "path", x: -900, y: 540, w: 900, h: 260, path: "M0 260 L500 160 L900 0" });
+    readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides: [first, second] })));
+  });
+
+  it("unfolds what goes on by itself after a press, at its pace (issue #889)", () => {
+    const items = [shape({ w: 900, h: 500 }), shape({ on: 1, at: 0.5 }), shape({ on: 1, at: 0.25, off: 1, gone: 0.5 }), shape({ off: 1 })];
+    const motion = { page: 0, other: 0, moves: [
+      { on: 1, items: [1], kind: "entrance", effect: "wipe", direction: "down", delay: 0.1, duration: 0.8, amount: null },
+      { on: 1, items: [0], kind: "emphasis", effect: "confetti", direction: null, delay: 0, duration: 2.8, amount: null },
+      { on: 1, items: [3], kind: "exit", effect: "zoom", direction: null, by: [40, 60], delay: 0, duration: 1, amount: null },
+    ] };
+    const [slide] = moving([lying(0, null, null, items)], [motion]);
+    const [card, grows, passes, leaves] = slide!.elements;
+    expect(slide!.animations!.map(({ target, kind, effect, direction, start, delay }) => [target, kind, effect, direction, start, delay])).toEqual([
+      [leaves!.id, "path", "line", undefined, "click", 0],
+      [card!.id, "emphasis", "confetti", undefined, "with", 0.2],
+      [passes!.id, "entrance", "fade", undefined, "with", 0.05],
+      [passes!.id, "exit", "fade", undefined, "with", 0.25],
+      [grows!.id, "entrance", "wipe", "down", "with", 0.1],
+      [leaves!.id, "exit", "zoom", undefined, "with", 0.1],
+    ]);
+    expect(deckSlideSteps(slide!)).toBe(2);
+    // Changed where it is: there at once, under the old one going.
+    const [changed] = moving([lying(0, null, null, [shape({ on: 1 }), shape({ off: 1 })])]);
+    expect(changed!.animations!.map(({ kind, effect }) => [kind, effect])).toEqual([["entrance", "appear"], ["exit", "fade"]]);
   });
 
   it("refuses what the page's own scripts could make up", () => {
