@@ -15,18 +15,19 @@ export class PptxTooBig extends Error {}
  * A PowerPoint's package, unpacked once for every step that reads it. What it
  * unpacks to is counted as it goes, never taken from what the file says: one
  * that's over the limits (a zip bomb) stops there. Parts named with
- * backslashes (some tools write them so) are renamed with slashes.
+ * backslashes (some tools write them so) are renamed with slashes. An
+ * OpenDocument presentation is a package too: `called` is what to say it is.
  */
-export async function openPptx(bytes: ArrayBuffer | Uint8Array, limits: { bytes: number; xml: number; parts: number } = PPTX_UNPACKED_LIMITS): Promise<JSZip> {
+export async function openPptx(bytes: ArrayBuffer | Uint8Array, limits: { bytes: number; xml: number; parts: number } = PPTX_UNPACKED_LIMITS, called = "PowerPoint"): Promise<JSZip> {
   const packed = await JSZip.loadAsync(bytes);
   const entries = Object.values(packed.files).filter((entry) => !entry.dir);
-  if (entries.length > limits.parts) throw new PptxTooBig("This PowerPoint has too many parts to be read");
+  if (entries.length > limits.parts) throw new PptxTooBig(`This ${called} has too many parts to be read`);
   const opened = new JSZip();
   const left = { bytes: limits.bytes, xml: limits.xml };
   for (const entry of entries) {
     const name = entry.name.replace(/\\/g, "/");
     const xml = /\.(xml|rels|vml)$/i.test(name);
-    const data = await unpack(entry, xml ? Math.min(left.bytes, left.xml) : left.bytes);
+    const data = await unpack(entry, xml ? Math.min(left.bytes, left.xml) : left.bytes, called);
     left.bytes -= data.length;
     if (xml) left.xml -= data.length;
     opened.file(name, data);
@@ -35,7 +36,7 @@ export async function openPptx(bytes: ArrayBuffer | Uint8Array, limits: { bytes:
 }
 
 /** One part, stopped as soon as it's over what's left. */
-function unpack(entry: JSZip.JSZipObject, most: number): Promise<Uint8Array> {
+function unpack(entry: JSZip.JSZipObject, most: number, called: string): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const stream = entry.nodeStream();
     const chunks: Buffer[] = [];
@@ -46,7 +47,7 @@ function unpack(entry: JSZip.JSZipObject, most: number): Promise<Uint8Array> {
         stream.pause();
         stream.removeAllListeners("data");
         chunks.length = 0;
-        reject(new PptxTooBig("This PowerPoint is too big once unpacked: make its pictures and videos smaller, or import it in parts"));
+        reject(new PptxTooBig(`This ${called} is too big once unpacked: make its pictures and videos smaller, or import it in parts`));
         return;
       }
       chunks.push(chunk);

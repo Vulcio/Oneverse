@@ -11,6 +11,7 @@ import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
 import { bitmapPicture } from "./bitmap.js";
 import { metafilePicture } from "./metafile.js";
+import { pptxFromOdp } from "./odp-package.js";
 import { isOldOffice, PptUnreadable } from "./ppt-container.js";
 import { pptxFromPpt } from "./ppt-package.js";
 import { pptxTheme, withLayoutSlides, type PptxLayout } from "./pptx-layouts.js";
@@ -25,7 +26,7 @@ import { importQuiz, type QuizOwner, quizzesOfDeck } from "../archives/archive-i
 import { pointQuizSlides } from "../archives/archive-import-rules.js";
 import { workFolder } from "../archives/archive-zip.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
-import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, ODP_TYPE, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
@@ -86,7 +87,7 @@ export class DecksProcessor extends WorkerHost {
     const { importing } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } });
     if (!isImporting(importing, fileId)) return { slides: 0 };
     if (job.data.kept?.length) await this.discard(job.data.kept);
-    const pptx = source.mimeType === PPTX_TYPE || source.mimeType === PPT_TYPE;
+    const pptx = source.mimeType === PPTX_TYPE || source.mimeType === PPT_TYPE || source.mimeType === ODP_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
     const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null, added: null, loose: [] };
     try {
@@ -111,7 +112,7 @@ export class DecksProcessor extends WorkerHost {
       };
       const oneverse = source.mimeType === IMPORT_TYPES.oneverse;
       const bytes = oneverse ? new Uint8Array() : new Uint8Array(await this.storage.get(source.storageKey));
-      const { leftOut, places } = oneverse ? { leftOut: await this.fromPackage(source, { ...deck, userId, room }, made, keepStored, progress), places: [] } : pptx ? await this.fromPptx(bytes, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
+      const { leftOut, places } = oneverse ? { leftOut: await this.fromPackage(source, { ...deck, userId, room }, made, keepStored, progress), places: [] } : pptx ? await this.fromPptx(bytes, source.mimeType, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
       await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now, which nobody changes until they're in.
         await lockDeck(tx, deckId);
@@ -147,7 +148,7 @@ export class DecksProcessor extends WorkerHost {
       this.logger.warn(`Couldn't make slides from ${name}: ${message}`);
       // The pictures kept so far aren't: the deck is as it was.
       await this.discard(made.files);
-      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError || error instanceof HttpException ? message : source.mimeType === IMPORT_TYPES.oneverse ? "This Oneverse presentation couldn't be read" : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
+      await this.setImporting(deckId, { fileId, name, state: "failed", done: 0, pages: 0, error: error instanceof UnrecoverableError || error instanceof HttpException ? message : source.mimeType === IMPORT_TYPES.oneverse ? "This Oneverse presentation couldn't be read" : source.mimeType === ODP_TYPE ? "This presentation couldn't be read" : pptx ? "This PowerPoint couldn't be read" : "This PDF couldn't be read" }).catch(() => undefined);
       await recordSlidesMade(this.prisma.client, deckId, { failed: true }).catch(() => undefined);
       // Read once: the same file won't read better a second time.
       throw new UnrecoverableError(message);
@@ -226,10 +227,12 @@ export class DecksProcessor extends WorkerHost {
    * A PowerPoint's slides as editable ones (issue #647): its text, shapes,
    * pictures, backgrounds and notes, placed on the deck's canvas - an empty
    * deck takes the PowerPoint's shape. Each picture kept once, as the deck's.
+   * An OpenDocument presentation's come in the same way.
    */
-  private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
-    // Unpacked once, for all that reads it (issue #778). An old one (.ppt) is written as a new one's package first (issue #841).
-    const zip = await (isOldOffice(Buffer.from(bytes.subarray(0, 8))) ? pptxFromPpt(bytes) : openPptx(bytes)).catch((error: unknown) => {
+  private async fromPptx(bytes: Uint8Array, mimeType: string, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
+    // Unpacked once, for all that reads it (issue #778). An old one (.ppt) is written as a new one's package first (issue #841), and so is an OpenDocument one (issue #837).
+    const open = async () => (mimeType === ODP_TYPE ? pptxFromOdp(await openPptx(bytes, undefined, "presentation")) : isOldOffice(Buffer.from(bytes.subarray(0, 8))) ? pptxFromPpt(bytes) : openPptx(bytes));
+    const zip = await open().catch((error: unknown) => {
       throw error instanceof PptxTooBig || error instanceof PptUnreadable ? new UnrecoverableError(error.message) : error;
     });
     await preparePptx(zip);
@@ -260,7 +263,7 @@ export class DecksProcessor extends WorkerHost {
     const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
       for (const url of pptxPictures(slide)) {
-        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot)$/i, "")} ${index + 1}`, keep));
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot|odp|otp)$/i, "")} ${index + 1}`, keep));
       }
       // Its videos and sounds (issue #722), read from the package as they're needed.
       for (const ref of pptxMedia(slide)) {
@@ -283,7 +286,7 @@ export class DecksProcessor extends WorkerHost {
       const slide = read.slides[layout.index];
       if (!slide) continue;
       for (const url of pptxPictures(slide)) {
-        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot)$/i, "")} ${layout.name}`, keep));
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot|odp|otp)$/i, "")} ${layout.name}`, keep));
       }
       const one = layoutFromPptx(layout, slide, place, (url) => pictures.get(url) ?? undefined, name);
       // A plain white page with nothing on it is the blank slide the deck already has.

@@ -229,7 +229,7 @@ function pathXml(options: PptOptions): string | null {
 }
 
 /** An arc as curves, a quarter of a turn at most each. */
-function arc(middle: Point, radii: Point, start: number, sweep: number, go: (to: Point) => void, curve: (a: Point, b: Point, to: Point) => void) {
+export function arc(middle: Point, radii: Point, start: number, sweep: number, go: (to: Point) => void, curve: (a: Point, b: Point, to: Point) => void) {
   if (!Number.isFinite(start) || !Number.isFinite(sweep)) return;
   const through = Math.max(-2 * Math.PI, Math.min(2 * Math.PI, sweep));
   const at = (turn: number): Point => [middle[0] + radii[0] * Math.cos(turn), middle[1] + radii[1] * Math.sin(turn)];

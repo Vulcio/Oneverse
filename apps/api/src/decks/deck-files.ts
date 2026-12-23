@@ -8,7 +8,7 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, ppt: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE, oneverse: 2 * 1024 * 1024 * 1024 } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, ppt: 200 * 1024 * 1024, odp: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE, oneverse: 2 * 1024 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
@@ -17,17 +17,21 @@ export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presenta
 /** PowerPoint 97 to 2003's (issue #841). */
 export const PPT_TYPE = "application/vnd.ms-powerpoint";
 
+/** OpenOffice's and LibreOffice's (issue #837). */
+export const ODP_TYPE = "application/vnd.oasis.opendocument.presentation";
+
 /** The kinds of file slides are made from, and the type each is stored as. */
-export const IMPORT_TYPES = { pdf: "application/pdf", pptx: PPTX_TYPE, ppt: PPT_TYPE, oneverse: "application/vnd.oneverse.deck+zip", html: "text/html" } as const;
+export const IMPORT_TYPES = { pdf: "application/pdf", pptx: PPTX_TYPE, ppt: PPT_TYPE, odp: ODP_TYPE, oneverse: "application/vnd.oneverse.deck+zip", html: "text/html" } as const;
 
 /** A zip whose first entry is an archive's manifest: a deck's own file (issue #848), or a backup's. */
 const isOneverseZip = (start: Buffer, filename: string) => start.subarray(30, 43).toString("latin1") === "manifest.json" || filename.toLowerCase().endsWith(DECK_FILE_EXTENSION);
 
-/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip; .ppt, an old Office file), a deck's own file (issue #848), an HTML presentation (issue #768), or none. */
+/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip; .ppt, an old Office file), an OpenDocument presentation (.odp, a zip, issue #837), a deck's own file (issue #848), an HTML presentation (issue #768), or none. */
 export function importKind(start: Buffer, filename: string): keyof typeof IMPORT_TYPES | null {
   const head = start.subarray(0, 5).toString("latin1");
   if (head === "%PDF-") return "pdf";
   if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(filename)) return "pptx";
+  if (head.startsWith("PK\u0003\u0004") && /\.(odp|otp)$/i.test(filename)) return "odp";
   if (head.startsWith("PK\u0003\u0004") && isOneverseZip(start, filename)) return "oneverse";
   if (isOldOffice(start) && /\.(ppt|pps|pot)$/i.test(filename)) return "ppt";
   if (/\.html?$/i.test(filename) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(start.subarray(0, 4096).toString("utf8"))) return "html";

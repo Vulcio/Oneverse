@@ -344,7 +344,7 @@ Then set `SCREEN_URL=https://screen.oneverse.top` on the **API** and redeploy it
 
 ### Oneverse Slides app
 
-Optional (#646): decks of slides for the screens, at `slides.oneverse.top` - made there, or a PowerPoint (.pptx) or a PDF turned into slides by the Worker, then put in a set in Songverse like a song. Signed in through Oneverse.
+Optional (#646): decks of slides for the screens, at `slides.oneverse.top` - made there, or a PowerPoint (.pptx, .ppt), an OpenDocument presentation (.odp) or a PDF turned into slides by the Worker, then put in a set in Songverse like a song. Signed in through Oneverse.
 
 **It's for global admins only until you open it** (Admin > Features > Oneverse Slides > **Everyone**, or `FEATURES_FOR_EVERYONE=slides` on the API): before that, others don't see it in the apps' switcher, Oneverse Slides tells them it's coming, Songverse's sets don't offer **Add a deck**, and the API refuses its decks routes (`FEATURE_OFF`). Decks already in sets still show on the screens. So you can deploy it, try it as an admin, and open it when you're happy.
 
@@ -371,7 +371,7 @@ Then:
 1. **DNS:** nothing new when the domain has a wildcard record (step 1); otherwise add `slides` there. Check `dig +short slides.oneverse.top`.
 2. **API:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy it, and the **Worker** with it (same image). Until then the API refuses Oneverse Slides' calls and sign-ins. The new migrations add the decks' tables and the features' settings.
 3. **Songverse:** set `SLIDES_URL=https://slides.oneverse.top` and redeploy, so its sets link decks there; Oneverse too, so a set's running order links to making one, and Oneverse Plan, so a speaker's file becomes a deck from its date.
-4. **Worker:** nothing else to set. It makes the slides: a PDF's pages drawn as pictures, a PowerPoint read into editable slides, its pictures converted with sharp (EMF and WMF pictures can't be, and are left out). Imports wait in the `decks` queue (Admin > Metadata > **Background jobs**) while no Worker runs.
+4. **Worker:** nothing else to set. It makes the slides: a PDF's pages drawn as pictures, a PowerPoint or an OpenDocument presentation read into editable slides, its pictures converted with sharp (EMF and WMF pictures can't be, and are left out). Imports wait in the `decks` queue (Admin > Metadata > **Background jobs**) while no Worker runs.
 5. **Check,** signed in as a global admin: `https://slides.oneverse.top` opens **Decks**; **Import PowerPoint or PDF** with a small .pptx ends with "N slides made from …"; the deck goes in a set with **Add a deck**, and a screen shows it. Signed in as someone else, it says Oneverse Slides is coming.
 6. **Open it to everyone** when ready: Admin > Features > Oneverse Slides > **Everyone** > **Save configuration**. Nothing to redeploy.
 

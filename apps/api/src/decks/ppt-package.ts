@@ -9,31 +9,13 @@ import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml,
 import { seenThrough } from "./bitmap.js";
 import { backdrop } from "./ppt-backdrop.js";
 import { PPTX_UNPACKED_LIMITS, PptxTooBig } from "./pptx-package.js";
+import { NAMESPACES, notesXml, Part, themeXml, tree, writeContents } from "./pptx-writer.js";
 
-const NAMESPACES = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-const RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const MOST_SLIDES = 2000;
 
 /** Placeholders by number (`PlaceholderEnum`): on a master, and on a slide. */
 const HOLDER = { masterTitle: 1, masterBody: 2, masterCentredTitle: 3, masterSubtitle: 4, notesBody: 12, date: 7, number: 8, footer: 9, header: 10 } as const;
 const isFooter = (holder: number) => holder >= HOLDER.date && holder <= HOLDER.header;
-
-/** A part being written, with the relationships it names. */
-class Part {
-  private readonly rels: string[] = [];
-  constructor(readonly name: string) {}
-  rel(kind: string, target: string, outside = false): string {
-    const known = this.rels.findIndex((one) => one.includes(`Type="${RELS}/${kind}" Target="${escapeXml(target)}"`));
-    if (known >= 0) return `rId${known + 1}`;
-    this.rels.push(`<Relationship Id="rId${this.rels.length + 1}" Type="${RELS}/${kind}" Target="${escapeXml(target)}"${outside ? ' TargetMode="External"' : ""}/>`);
-    return `rId${this.rels.length}`;
-  }
-  write(zip: JSZip, xml: string) {
-    zip.file(this.name, XML + xml);
-    if (this.rels.length) zip.file(this.name.replace(/([^/]+)$/, "_rels/$1.rels"), `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${this.rels.join("")}</Relationships>`);
-  }
-}
 
 /** A master, or a title master (which a title slide follows, and follows a master itself). */
 interface Master {
@@ -162,14 +144,7 @@ class PptWriter {
       const data = await this.zip.file(`ppt/media/${name}`)!.async("nodebuffer");
       this.zip.file(`ppt/media/${name}`, await backdrop(data, color, width / height).catch(() => data));
     }
-    this.zip.file("_rels/.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${RELS}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`);
-    const kinds = { rels: "application/vnd.openxmlformats-package.relationships+xml", xml: "application/xml", png: "image/png", jpeg: "image/jpeg", tiff: "image/tiff", bmp: "image/bmp", emf: "image/x-emf", wmf: "image/x-wmf", pict: "image/x-pict" };
-    this.zip.file(
-      "[Content_Types].xml",
-      `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${Object.entries(kinds)
-        .map(([extension, type]) => `<Default Extension="${extension}" ContentType="${type}"/>`)
-        .join("")}${this.overrides.join("")}</Types>`,
-    );
+    writeContents(this.zip, this.overrides);
     return this.zip;
   }
 
@@ -285,7 +260,7 @@ class PptWriter {
       .flatMap(({ text }) => text!.paragraphs);
     if (!words.some((paragraph) => paragraph.runs.some((run) => run.text.trim()))) return null;
     part.rel("slide", `../slides/slide${number}.xml`);
-    this.part(part, "presentationml.notesSlide", `<p:notes ${NAMESPACES}><p:cSld>${tree(`<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${words.map((paragraph) => `<a:p>${paragraph.runs.map((run) => `<a:r><a:t>${escapeXml(run.text.replaceAll("\v", "\n"))}</a:t></a:r>`).join("")}</a:p>`).join("")}</p:txBody></p:sp>`)}</p:cSld></p:notes>`);
+    this.part(part, "presentationml.notesSlide", notesXml(words.map((paragraph) => paragraph.runs.map((run) => run.text.replaceAll("\v", "\n")).join(""))));
     return part.name.split("/").pop()!;
   }
 
@@ -347,14 +322,8 @@ class PptWriter {
     // A theme's lights are light and its darks dark, whichever of them a slide's background is.
     const dark = brightness(background) < brightness(words);
     const colors: [string, string][] = [["dk1", dark ? background : words], ["lt1", dark ? words : background], ["dk2", dark ? shadows : titles], ["lt2", dark ? titles : shadows], ["accent1", fills], ["accent2", accent], ["accent3", titles], ["accent4", shadows], ["accent5", link], ["accent6", followed], ["hlink", link], ["folHlink", followed]];
-    const font = (type: number) => escapeXml(this.fonts[styleOf(master.styles, type)[0]?.run.font ?? 0] ?? "Arial");
-    const face = (tag: string, name: string) => `<a:${tag}><a:latin typeface="${name}"/><a:ea typeface=""/><a:cs typeface=""/></a:${tag}>`;
-    const three = (xml: string) => xml.repeat(3);
-    this.part(
-      new Part(`ppt/theme/theme${number}.xml`),
-      "theme",
-      `<a:theme ${NAMESPACES} name="${escapeXml(master.name || "PowerPoint")}"><a:themeElements><a:clrScheme name="PowerPoint">${colors.map(([tag, color]) => `<a:${tag}><a:srgbClr val="${color}"/></a:${tag}>`).join("")}</a:clrScheme><a:fontScheme name="PowerPoint">${face("majorFont", font(TEXT.title))}${face("minorFont", font(TEXT.body))}</a:fontScheme><a:fmtScheme name="PowerPoint"><a:fillStyleLst>${three('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')}</a:fillStyleLst><a:lnStyleLst>${three('<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>')}</a:lnStyleLst><a:effectStyleLst>${three("<a:effectStyle><a:effectLst/></a:effectStyle>")}</a:effectStyleLst><a:bgFillStyleLst>${three('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`,
-    );
+    const font = (type: number) => (this.fonts[styleOf(master.styles, type)[0]?.run.font ?? 0] ?? "Arial");
+    this.part(new Part(`ppt/theme/theme${number}.xml`), "theme", themeXml(master.name || "PowerPoint", colors, font(TEXT.title), font(TEXT.body)));
   }
 
   // What a drawer asks for ---------------------------------------------------
@@ -551,7 +520,6 @@ const USUAL_SCHEME: PptScheme = ["ffffff", "000000", "808080", "000000", "bbe0e3
 
 const brightness = (color: string) => parseInt(color.slice(0, 2), 16) * 0.3 + parseInt(color.slice(2, 4), 16) * 0.59 + parseInt(color.slice(4, 6), 16) * 0.11;
 const untilNull = (data: Buffer) => data.toString("utf16le").split("\0")[0]!;
-const tree = (shapes: string) => `<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree>`;
 const everyShape = (shapes: PptShape[]): PptShape[] => shapes.flatMap((shape) => [shape, ...everyShape(shape.children ?? [])]);
 
 /** Which placeholder a shape is, 0 for none. */

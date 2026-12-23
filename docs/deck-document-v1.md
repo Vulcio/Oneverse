@@ -222,7 +222,8 @@ element; charts, other video and sound are left out and counted.
 
 An old PowerPoint (.ppt, PowerPoint 97 to 2003, issue #841) is read by our own reader (`ppt-*.ts`, from Microsoft's
 published MS-PPT and MS-ODRAW) and written as a .pptx package in memory, every look worked out on its shapes and words,
-then goes the same way (`pptxFromPpt`). Windows' drawings (WMF, EMF), in either kind of file, are drawn as PNG
+then goes the same way (`pptxFromPpt`). An OpenDocument presentation (.odp, OpenOffice's and LibreOffice's, issue #837)
+is too (`odp-*.ts`, from OASIS's OpenDocument 1.3; `pptxFromOdp`), its master pages as slide layouts. Windows' drawings (WMF, EMF), in any of these files, are drawn as PNG
 (`metafile.ts`).
 
 Once done, the deck's `importing` says so until it's closed (`DELETE /decks/:id/import`) or another file comes in:

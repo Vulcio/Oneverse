@@ -9,6 +9,7 @@ import { PDFDocument, StandardFonts } from "@pdfme/pdf-lib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+import { noticesOdp } from "../lib/odp.mjs";
 import { embedFonts, eot } from "../lib/pptx-fonts.mjs";
 
 const admin = await user("Decks global admin");
@@ -298,6 +299,21 @@ const oldPictures = oldSecond?.elements.filter((element) => element.kind === "pi
 check("…its pictures, a Windows drawing (WMF) among them made one screens show, and a Wingdings tick", oldPictures.length === 2 && oldPictures.every((file) => file?.mimeType === "image/png") && oldWords(oldSecond).some((paragraph) => paragraph.runs.map((run) => run.text).join("") === "✓ Coffee is served"), JSON.stringify(oldSecond));
 const cutPpt = await importedDeck("Cut.ppt", oldBytes.slice(0, 5000));
 check("…a damaged one says so", cutPpt.importing?.state === "failed" && cutPpt.importing.error === "This PowerPoint is damaged", JSON.stringify(cutPpt.importing ?? cutPpt.taken));
+
+// --- an OpenDocument presentation (.odp, issue #837): OpenOffice's and LibreOffice's, drawn as a PowerPoint is
+const odpBytes = new Blob([noticesOdp()], { type: "application/vnd.oasis.opendocument.presentation" });
+r = await upload(lead, `/decks/${mine.id}/import`, odpBytes, "Notices.odt");
+check("an OpenDocument file that isn't named as a presentation isn't taken", r.status === 400, JSON.stringify(r.body));
+const fromOdp = await importedDeck("Notices.odp", odpBytes);
+const [odpWelcome, odpCoffee] = fromOdp.document.slides;
+check("an OpenDocument presentation (.odp) taken, nothing left out", fromOdp.importing?.state === "done" && fromOdp.document.slides.length === 2 && !fromOdp.importing.leftOut && fromOdp.document.size.width === 1920 && fromOdp.document.size.height === 1080, JSON.stringify(fromOdp.importing ?? fromOdp.taken));
+check("…its words editable, a point's own points under it, its master's background and colours, notes and transition", odpWelcome?.background.color === "#1f3a5f" && odpWelcome.notes === "Greet the visitors" && odpWelcome.transition?.effect === "push" && JSON.stringify(oldWords(odpWelcome).map((paragraph) => [paragraph.runs.map((run) => run.text).join(""), paragraph.list ?? null, paragraph.level ?? 0])) === JSON.stringify([["Welcome home", null, 0], ["First point", "bullet", 0], ["Under it", "bullet", 1], ["Second point", "bullet", 0]]) && odpWelcome.elements[0].color === "#ffcc00", JSON.stringify(odpWelcome));
+const odpPicture = fromOdp.files.find((file) => file.id === odpCoffee?.elements.find((element) => element.kind === "picture")?.file);
+check("…the hidden slide still hidden, its picture, and its shape coming in on a click", odpCoffee?.hidden === true && odpPicture?.mimeType === "image/png" && odpCoffee.animations?.[0]?.effect === "fade" && odpCoffee.animations[0].start === "click", JSON.stringify(odpCoffee));
+const lockedOdp = await importedDeck("Locked.odp", new Blob([noticesOdp({ password: true })]));
+check("…one a password protects says so", lockedOdp.importing?.state === "failed" && lockedOdp.importing.error === "This presentation is protected by a password: save it without one, then import it again", JSON.stringify(lockedOdp.importing ?? lockedOdp.taken));
+const cutOdp = await importedDeck("Cut.odp", odpBytes.slice(0, 900));
+check("…a damaged one too", cutOdp.importing?.state === "failed" && cutOdp.importing.error === "This presentation couldn't be read", JSON.stringify(cutOdp.importing ?? cutOdp.taken));
 
 // --- a PowerPoint's design (issue #720): its theme, and the slide layouts its slides use as the deck's layouts
 const designed = new PptxGenJS();

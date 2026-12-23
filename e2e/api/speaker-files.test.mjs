@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { PDFDocument } from "@pdfme/pdf-lib";
 import { htmlDeck } from "../lib/html-deck.mjs";
+import { noticesOdp } from "../lib/odp.mjs";
 import { API, LOG, ONEVERSE, STORAGE_DIR, api, call, check, finish, logOffset, sql, stamp, user, waitForLog } from "../lib/harness.mjs";
 
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -200,6 +201,14 @@ const oldFile = r.body.files.at(-1);
 for (let tries = 0; tries < 60 && !((look = await slidesOf(bens, oldFile.id)).body?.document?.slides?.length === 2); tries++) await new Promise((resolve) => setTimeout(resolve, 500));
 check("an old PowerPoint (.ppt) becomes a presentation too, its speaker sees its slides", r.status === 201 && look.body?.document?.slides?.length === 2 && !!(await sent(admin, "Old.ppt")).deckId, JSON.stringify(look.body).slice(0, 300));
 await open(bens, "DELETE", `/files/${oldFile.id}`);
+
+// --- an OpenDocument presentation (.odp, issue #837)
+r = await send(bens, "Free.odp", noticesOdp(), "application/vnd.oasis.opendocument.presentation");
+const freeFile = r.body.files.at(-1);
+await until(bens, "Free.odp", "ready");
+look = await slidesOf(bens, freeFile.id);
+check("an OpenDocument presentation (.odp) too", r.status === 201 && look.body?.document?.slides?.length === 2 && !!(await sent(admin, "Free.odp")).deckId, JSON.stringify(look.body).slice(0, 300));
+await open(bens, "DELETE", `/files/${freeFile.id}`);
 
 // --- not made
 const count = decks();
