@@ -1,4 +1,4 @@
-import { HTML_DECK_FRAME_PATH, HTML_DECK_LIMITS, HTML_DECK_READER, HtmlPageLinkSchema, HtmlPageMotionSchema, HtmlPageReadSchema, htmlDeckSource, type HtmlDeckCommand, type HtmlDeckMessage, type HtmlPageLink, type HtmlPageMotion, type HtmlPageRead } from "@oneverse/core";
+import { HTML_DECK_FRAME_PATH, HTML_DECK_LIMITS, HTML_DECK_READER, HtmlPageFontSchema, HtmlPageLinkSchema, HtmlPageMotionSchema, HtmlPageReadSchema, htmlDeckSource, type HtmlDeckCommand, type HtmlDeckMessage, type HtmlPageFont, type HtmlPageLink, type HtmlPageMotion, type HtmlPageRead } from "@oneverse/core";
 
 /** With no word from it for this long, it's given up on. */
 const SILENCE_MS = 20_000;
@@ -10,6 +10,8 @@ export interface HtmlDeckRead {
   links: HtmlPageLink[];
   /** How its pages move, when that's asked for. */
   motion: HtmlPageMotion[];
+  /** The fonts written into it. */
+  fonts: HtmlPageFont[];
   /** Pages that couldn't be read. */
   unread: number;
 }
@@ -29,7 +31,7 @@ export async function readHtmlPresentation(url: string, size: { width: number; h
   frame.tabIndex = -1;
   // On the page but under everything: a frame outside the window has its timers and layout put off.
   Object.assign(frame.style, { position: "fixed", left: "0", top: "0", width: `${size.width}px`, height: `${size.height}px`, border: "0", opacity: "0", pointerEvents: "none", zIndex: "-1" });
-  const read: HtmlDeckRead = { pages: [], links: [], motion: [], unread: 0 };
+  const read: HtmlDeckRead = { pages: [], links: [], motion: [], fonts: [], unread: 0 };
   let silence: ReturnType<typeof setTimeout> | undefined;
   let heard: ((event: MessageEvent) => void) | undefined;
   try {
@@ -54,6 +56,8 @@ export async function readHtmlPresentation(url: string, size: { width: number; h
         } else if (message.type === "motion") {
           const motion = HtmlPageMotionSchema.safeParse(message.motion);
           if (motion.success && read.motion.length < HTML_DECK_LIMITS.pages) read.motion.push(motion.data);
+        } else if (message.type === "fonts") {
+          read.fonts = (Array.isArray(message.fonts) ? message.fonts : []).flatMap((font) => HtmlPageFontSchema.safeParse(font).data ?? []);
         } else if (message.type === "read-done") {
           const links = Array.isArray(message.links) ? message.links : [];
           read.links = links.flatMap((link) => {
@@ -97,7 +101,7 @@ export async function htmlPictureFile(src: string): Promise<Blob | null> {
 }
 
 /** A `data:` address's bytes, read here: the page's policy may not let it be fetched. */
-async function blobOf(src: string): Promise<Blob> {
+export async function blobOf(src: string): Promise<Blob> {
   const comma = src.indexOf(",");
   const head = src.slice(5, comma);
   const type = head.split(";")[0]!;

@@ -49,6 +49,8 @@ export type HtmlDeckMessage =
   | { type: "unread"; page: number }
   /** How what's on a page moves (`HtmlPageMotionSchema`), after its `read`. */
   | { type: "motion"; motion: unknown }
+  /** The fonts written into it (`HtmlPageFontSchema`, issue #882), before its last word. */
+  | { type: "fonts"; fonts: unknown }
   | { type: "read-done"; pages: number; links: unknown };
 export type HtmlDeckCommand = { type: "read"; /** Its pages as they look, without how they move. */ still?: boolean } | { type: "load"; html: string } | { type: "go"; page: number } | { type: "acts"; acts: HtmlAct[] } | { type: "listen"; on: boolean };
 

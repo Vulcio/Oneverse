@@ -1,6 +1,6 @@
-import { deckFont, deckInsertSlides, deckSlidesFromHtml, htmlPagePictures, type DeckDocument, type DeckElement, type DeckFileView, type DeckSlide } from "@oneverse/core";
+import { DECK_LIMITS, deckFont, deckFontsWith, deckInsertSlides, deckSlidesFromHtml, htmlPageFonts, htmlPagePictures, type DeckDocument, type DeckElement, type DeckEmbeddedFont, type DeckFileView, type DeckSlide } from "@oneverse/core";
 import { deckTextLift } from "@oneverse/screen/components/deck-slide";
-import { deckSlideFonts, loadDeckFont } from "@oneverse/screen/lib/deck-fonts";
+import { deckSlideFonts, loadDeckFont, loadEmbeddedFont } from "@oneverse/screen/lib/deck-fonts";
 import { Button } from "@oneverse/ui/components/button";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { SquarePen } from "lucide-react";
@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "@oneverse/ui/components/toast";
 import { apiClient } from "#/lib/api-client";
-import { htmlPictureFile, readHtmlPresentation } from "#/lib/html-slides";
+import { blobOf, htmlPictureFile, readHtmlPresentation } from "#/lib/html-slides";
 
 /** Pictures sent to the server at once. */
 const UPLOADS = 4;
@@ -102,14 +102,33 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
           }
         }),
       );
+      const own = htmlPageFonts(read.fonts, read.pages, read.motion).slice(0, DECK_LIMITS.fonts);
+      if (own.length) setBusy(t("slidesApp.htmlSlides.fonts"));
+      // A file can be several faces: sent once.
+      const files = new Map<string, Promise<DeckFileView | null>>();
+      const fonts: DeckEmbeddedFont[] = [];
+      let refused = 0;
+      for (const { src, family, weight, weightTo, italic, range } of own) {
+        const sent = await (files.get(src) ?? files.set(src, blobOf(src).then((font) => apiClient.uploadDeckFile(deckId, "font", font, family)).catch(() => null)).get(src)!);
+        if (!sent) {
+          refused += 1;
+          continue;
+        }
+        if (!uploaded.includes(sent)) uploaded.push(sent);
+        // A family with a weight in its name ("Archivo Black") is asked for at that weight.
+        const named = weightTo > weight ? undefined : deckFont(family).weight;
+        const face: DeckEmbeddedFont = { family, weight: named ?? weight, ...(weightTo > weight ? { weightTo } : {}), italic, ...(range ? { range } : {}), file: sent.id };
+        fonts.push(face);
+        await loadEmbeddedFont(face, sent.url);
+      }
       const slides = deckSlidesFromHtml(read.pages, read.links, { name: file.filename, titles: element.titles, file: (src) => kept.get(src), ...(moving ? { motion: read.motion } : {}) });
       await placeWords(slides);
       onFiles(uploaded);
-      onChange((document) => deckInsertSlides({ ...document, slides: document.slides.map((one) => (one.id === slide.id ? { ...one, hidden: true } : one)) }, slide.id, slides));
+      onChange((document) => deckInsertSlides({ ...document, ...(fonts.length ? { fonts: deckFontsWith(document.fonts ?? [], fonts) } : {}), slides: document.slides.map((one) => (one.id === slide.id ? { ...one, hidden: true } : one)) }, slide.id, slides));
       onDone(slides[0]!.id);
       const working = read.pages.reduce((count, page) => count + page.working, 0);
       const lost = read.motion.reduce((count, page) => count + page.other, 0);
-      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", lost ? t("slidesApp.htmlSlides.lostMotion", { count: lost }) : "", working ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
+      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", refused ? t("slidesApp.htmlSlides.lostFonts", { count: refused }) : "", lost ? t("slidesApp.htmlSlides.lostMotion", { count: lost }) : "", working ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
       toast.success(t("slidesApp.htmlSlides.done", { count: slides.length }), { description: [...notes, t("slidesApp.htmlSlides.kept")].join(" ") });
     } catch {
       toast.error(t("slidesApp.htmlSlides.failed"));

@@ -217,6 +217,8 @@ try {
     if (card?.rotate !== -5 || Math.abs(card.w - 400) > 2 || Math.abs(card.h - 200) > 2) throw new Error(`the tilted card: ${JSON.stringify(card)}`);
     const tilted = bright.elements.find((element) => element.kind === "text" && element.rotate);
     if (tilted?.nowrap || Math.abs(tilted?.h - 96) > 2) throw new Error(`its words, on two lines: ${JSON.stringify(tilted)}`);
+    // In the card's own width, not their widest line's: they break where they did.
+    if (Math.abs(tilted.w - card.w) > 3) throw new Error(`its words' room: ${JSON.stringify([tilted, card])}`);
     const { shadow } = shape("#306090") ?? {};
     if (shadow?.y !== 20 || shadow.blur !== 40 || Math.abs(shadow.alpha - 0.4) > 0.02) throw new Error(`the shadow: ${JSON.stringify(shadow)}`);
     if (!bright.elements.some((element) => element.stroke === "#00aa55" && element.strokeWidth === 4 && !element.fill)) throw new Error("no outline");
@@ -254,6 +256,14 @@ try {
     await desk.keyboard.press("PageDown");
     await stage.and(desk.locator('[data-step="1"]')).waitFor();
     await desk.keyboard.press("Escape");
+  });
+
+  await step("its own font: kept and drawn with, but the one its maker doesn't allow and the one it doesn't use", async () => {
+    const { document, files } = await api(maker, "GET", `/decks/${moved.id}`);
+    if (document.fonts?.map((face) => face.family).join() !== "Pixel Own") throw new Error(JSON.stringify(document.fonts));
+    if (files.filter((file) => file.kind === "font").length !== 1) throw new Error("more than its font was kept");
+    await desk.reload();
+    await desk.waitForFunction(() => [...globalThis.document.fonts].some((face) => face.family.replace(/"/g, "") === "Pixel Own" && face.status === "loaded"), null, { timeout: 15000 });
   });
 
   await step("the same one without its movement: still slides", async () => {

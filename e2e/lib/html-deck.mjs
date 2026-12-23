@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 // An HTML presentation the way ChatGPT makes them (issue #768): pages as <section class="slide">,
 // one `.active`, a global show(n), a button jumping to another page, a window opened by a button,
 // a form, something kept on the device, and a script linked from the internet (which can't load).
@@ -45,8 +47,13 @@ addEventListener('keydown',function(e){if(e.key==='ArrowRight'&&now<3)show(now+1
  * off and leaning, past a word drawn above it and a line that comes to it.
  */
 export function movingHtmlDeck() {
+  const pixel = readFileSync(new URL("../fixtures/fonts/Silkscreen-Regular.ttf", import.meta.url));
+  const kept = Buffer.from(pixel);
+  // The rights its maker gives (fsType, in the OS/2 table): none.
+  for (let at = 12; at < 12 + kept.readUInt16BE(4) * 16; at += 16) if (kept.toString("latin1", at, at + 4) === "OS/2") kept.writeUInt16BE(2, kept.readUInt32BE(at + 8) + 8);
+  const face = (family, font) => `@font-face{font-family:"${family}";src:url(data:font/ttf;base64,${font.toString("base64")})}`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Moving guide</title>
-<style>body{margin:0;overflow:hidden;background:#fff;font-family:sans-serif}#world{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
+<style>${face("Pixel Own", pixel)}${face("Pixel Kept", kept)}${face("Pixel Unused", pixel)}.slide h1{font:400 64px 'Pixel Own'}.q{font-family:'Pixel Kept'}body{margin:0;overflow:hidden;background:#fff;font-family:sans-serif}#world{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
 #ink{position:fixed;inset:0;width:100%;height:100%}
 .slide{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}.slide:nth-child(2){transform:translate(120vw,130vh) scale(.5)}h1,p{position:absolute;margin:0;left:80px}h1{top:60px;font-size:64px}p{font-size:40px}
 .card{position:absolute;left:200px;top:300px;width:400px;height:200px;background:#c03030}.badge{position:absolute;left:900px;top:300px;width:200px;height:100px;background:#306090}[hidden]{display:none}

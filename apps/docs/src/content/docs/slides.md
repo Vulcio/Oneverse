@@ -314,7 +314,7 @@ To change what it says or how it looks, choose its slide and press **Turn into e
 
 - A button that went to another page still does: pressed in **Play** or in the operator's console, it shows that page's slide.
 - **Keep its movement** brings in how it moves: the flight from one page to the next, how things arrive, what never stops moving, and what each press of Next shows or hides on a page, up to 12 presses. They become the slides' own transitions and animations, to change in the Animate panel. A demo that goes on by itself after a press unfolds on the slide at the same pace. Words and lines drawn between its pages are put beside the slides, out of their frame, so they pass by during a flight. A message counts the movements Oneverse has no equivalent for. Untick it for slides that stay still.
-- Forms, calculators and drawings are shown as they were, but no longer work, and nor do windows its buttons opened. What it shows around its pages (a menu, a page count) isn't brought in. Nor are the fonts written into it: its words are drawn in the nearest font Oneverse has, a little smaller when they'd need more room.
+- Forms, calculators and drawings are shown as they were, but no longer work, and nor do windows its buttons opened. What it shows around its pages (a menu, a page count) isn't brought in. The fonts written into it are kept, unless their maker doesn't allow it. Words in one it only links to, such as Google Fonts, are drawn in the nearest font Oneverse has, a little smaller when they'd need more room.
 - The presentation itself stays, hidden, before the new slides: show it again to present it as it is, or delete it. **Undo** takes the new slides away.
 
 ## Going to another slide

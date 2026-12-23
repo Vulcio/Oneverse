@@ -1,6 +1,6 @@
 import { generateId, ID_PREFIXES, type IdPrefix } from "../ids/index.js";
 import { deckPlaces, deckTopics, readPlace, type DeckPlace } from "./canvas.js";
-import type { DeckBrandView, DeckDocument, DeckEmbeddedFont, DeckLayout, DeckSlide } from "./index.js";
+import { deckFontsWith, type DeckBrandView, type DeckDocument, type DeckLayout, type DeckSlide } from "./index.js";
 import { DECK_LIMITS } from "./limits.js";
 import { deckTidySections } from "./sections.js";
 import { deckFitSlides } from "./templates.js";
@@ -91,9 +91,7 @@ export function appendDeck(deck: DeckDocument, added: DeckDocument): DeckDocumen
   const size = deck.slides.length ? deck.size : copy.size;
   const under = placedUnder({ ...deck, size }, { ...copy, size, slides: sameSize ? copy.slides : deckFitSlides(copy.slides, copy.size, size, "layout") });
   const slides = [...deck.slides, ...under.slides].slice(0, DECK_LIMITS.slides);
-  const face = (font: DeckEmbeddedFont) => `${font.family.toLowerCase()}|${font.weight}|${font.italic}`;
-  const had = new Set((deck.fonts ?? []).map(face));
-  const fonts = [...(deck.fonts ?? []), ...(copy.fonts ?? []).filter((font) => !had.has(face(font)))].slice(0, DECK_LIMITS.fonts);
+  const fonts = deckFontsWith(deck.fonts ?? [], copy.fonts ?? []);
   const layouts = [...(deck.layouts ?? []), ...(copy.layouts ?? [])].slice(0, DECK_LIMITS.layouts);
   const sections = [...(deck.sections ?? []), ...(under.sections ?? [])];
   const theme = deck.theme ?? copy.theme;

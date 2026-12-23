@@ -468,10 +468,21 @@ export type DeckSection = z.infer<typeof DeckSectionSchema>;
 export const DeckEmbeddedFontSchema = z.strictObject({
   family: font,
   weight: z.number().int().min(1).max(1000).default(400),
+  /** The heaviest it's drawn at, for a variable font (issue #882): one file for every weight from `weight` to it. */
+  weightTo: z.number().int().min(1).max(1000).optional(),
   italic: z.boolean().default(false),
+  /** The letters it's for, as CSS's `unicode-range`, when a family's are in several files (issue #882). */
+  range: z.string().max(2000).regex(/^[U0-9A-F?+,\s-]+$/i).optional(),
   file: fileId,
 });
 export type DeckEmbeddedFont = z.infer<typeof DeckEmbeddedFontSchema>;
+
+/** Fonts with more of them after, each face once, up to what a deck holds. */
+export function deckFontsWith(fonts: readonly DeckEmbeddedFont[], more: readonly DeckEmbeddedFont[]): DeckEmbeddedFont[] {
+  const face = (one: DeckEmbeddedFont) => `${one.family.toLowerCase()}|${one.weight}|${one.weightTo ?? one.weight}|${one.italic}|${one.range ?? ""}`;
+  const had = new Set(fonts.map(face));
+  return [...fonts, ...more.filter((one) => !had.has(face(one)))].slice(0, DECK_LIMITS.fonts);
+}
 
 /**
  * A layout of the deck's own (issue #720: a PowerPoint's slide layouts): a

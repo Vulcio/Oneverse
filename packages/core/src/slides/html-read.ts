@@ -107,6 +107,17 @@ export type HtmlPageMotion = z.infer<typeof HtmlPageMotionSchema>;
 export const HtmlPageLinkSchema = z.object({ page: z.number().int().min(0), key: z.number().int().min(0), to: z.number().int().min(0).max(HTML_DECK_LIMITS.pages) });
 export type HtmlPageLink = z.infer<typeof HtmlPageLinkSchema>;
 
+/** A font written into the presentation (issue #882): a face of its CSS, with its file as a `data:` address. */
+export const HtmlPageFontSchema = z.object({
+  family: z.string().trim().min(1).max(80),
+  weight: z.number().int().min(1).max(1000),
+  weightTo: z.number().int().min(1).max(1000),
+  italic: z.boolean(),
+  range: z.string().max(2000).regex(/^[U0-9A-F?+,\s-]*$/i),
+  src: z.string().max(HTML_DECK_LIMITS.bytes * 2).regex(/^data:[a-z0-9/+.-]*(;[a-z0-9=-]+)*,/i),
+});
+export type HtmlPageFont = z.infer<typeof HtmlPageFontSchema>;
+
 /** How many times faster its scripts run while it's read: every clock they have goes by it, so what they show is the same. */
 const FAST = 3;
 
@@ -145,7 +156,7 @@ for(var j=1;j<stops.length;j++)if(stops[j].at===null){var k=j;while(stops[k].at=
 var solid=null;stops.forEach(function(x){if(x.color)solid=x.color});if(!solid)continue;
 return{angle:angle,stops:stops.slice(0,10).map(function(x,n){var near=x.color||(stops[n+1]&&stops[n+1].color)||(stops[n-1]&&stops[n-1].color)||solid;return{at:Math.max(0,Math.min(1,x.at)),color:near,alpha:x.alpha}})}}return null}
 function address(image){var m=/url\("?(data:image\/[^")]+)"?\)/.exec(image||"");return m?m[1]:null}
-function family(f){var skip=/^(-apple-system|blinkmacsystemfont|system-ui|ui-[a-z-]+|sans-serif|serif|monospace|cursive|fantasy|emoji|math)$/i,l=split(f||"");for(var i=0;i<l.length;i++){var n=l[i].replace(/["']/g,"").trim();if(n&&!skip.test(n))return n.slice(0,80)}return/monospace/.test(f)?"JetBrains Mono":/(^|[\s,])serif/.test(f)?"Lora":"Inter"}
+function family(f){var skip=/^(-apple-system|blinkmacsystemfont|system-ui|ui-[a-z-]+|sans-serif|serif|monospace|cursive|fantasy|emoji|math)$/i,l=split(f||"");for(var i=0;i<l.length;i++){var n=l[i].replace(/["']/g,"").trim();if(n&&!skip.test(n))return n.slice(0,80)}return/monospace/.test(f)?"JetBrains Mono":/(^|[\s,])serif/.test(f)?"Lora":/cursive/.test(f)?"Caveat":"Inter"}
 function inline(el){var d=getComputedStyle(el).display;return(d==="inline"||d==="contents"||el.tagName==="BR"||el.tagName==="WBR")&&!/^(IMG|SVG|CANVAS|VIDEO|INPUT|SELECT|TEXTAREA|BUTTON|IFRAME|PICTURE)$/i.test(el.tagName)}
 function words(el){for(var i=0;i<el.childNodes.length;i++){var n=el.childNodes[i];if(n.nodeType===3&&n.data.trim())return true;if(n.nodeType===1&&inline(n)&&n.textContent.trim())return true}return false}
 function leaf(el){if(!words(el))return false;var a=el.querySelectorAll("*");for(var i=0;i<a.length;i++)if(!inline(a[i])&&getComputedStyle(a[i]).display!=="none")return false;return true}
@@ -165,8 +176,11 @@ function height(s){var l=parseFloat(s.lineHeight),f=parseFloat(s.fontSize)||16;r
 function side(s){return s.textAlign==="center"||s.textAlign==="-webkit-center"?"center":s.textAlign==="right"||s.textAlign==="end"?"right":s.textAlign==="justify"?"justify":"left"}
 function text(el,range,s,o,z,k,paras){var m=measured(range),lh=height(s),r=upright(m.rect,turn);if(turn)m.lines=tilted(range,lh*parseFloat(s.fontSize)*k);if(!r.width||!paras.some(function(p){return p.runs.length}))return;var e=upright(el.getBoundingClientRect(),turn),pl=(parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth))*k||0,pr=(parseFloat(s.paddingRight)+parseFloat(s.borderRightWidth))*k||0,flex=/flex|grid/.test(s.display),align=side(s),left=e.left+pl,width=e.width-pl-pr;
 if(turn||flex||range.partial||s.display==="inline"){left=r.left;width=r.width;align=m.lines>1?align:/center/.test(s.justifyContent+s.justifyItems+s.placeItems)||align==="center"||turn?"center":align}
+var middle=null;if(turn&&m.lines>1&&!flex&&s.display!=="inline"&&width<e.width-pl-pr){var a=turn*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a),low=1/0,far=-1/0,q=range.getClientRects();
+for(var i=0;i<q.length;i++){if(q[i].width<1)continue;var d=(q[i].top+q[i].bottom)/2*ux-(q[i].left+q[i].right)/2*uy;low=Math.min(low,d);far=Math.max(far,d)}
+var along=(e.left+e.right)/2*ux+(e.top+e.bottom)/2*uy+(pl-pr)/2,down=(low+far)/2;width=e.width-pl-pr;left=along*ux-down*uy-width/2;middle=along*uy+down*ux;align=side(s)}
 if(m.lines>1&&!turn&&!range.partial&&/balance/.test(s.textWrapStyle||s.textWrap||"")&&r.width<width){var w=Math.min(width,r.width*1.02);left=align==="center"?left+(width-w)/2:align==="right"?left+width-w:left;width=w}
-var line=lh*parseFloat(s.fontSize)*k,all=m.lines*line,c=color(s.color),mid=(r.top+r.bottom)/2;
+var line=lh*parseFloat(s.fontSize)*k,all=m.lines*line,c=color(s.color),mid=middle===null?(r.top+r.bottom)/2:middle;
 var gaps=0;paras.forEach(function(p,i){if(i<paras.length-1)gaps+=p.after*k});
 put("text",{left:left,top:paras.length>1&&gaps?r.top-Math.max(0,(line-r.height/m.lines)/2):mid-all/2,width:width,height:all+gaps},o*(c?c.alpha:0),z,{lines:m.lines,align:align,lineHeight:lh,paragraphs:paras.map(function(p){return{runs:p.runs.slice(0,${DECK_LIMITS.runs}),list:p.list,after:Math.min(1000,p.after*k*fit)}}).slice(0,${DECK_LIMITS.paragraphs})})}
 function corner(s,r,k){var v=s.borderTopLeftRadius||"0",n=parseFloat(v)||0;return Math.min(Math.min(r.width,r.height)/2,/%/.test(v)?n/100*Math.min(r.width,r.height):n*k)*fit}
@@ -317,6 +331,9 @@ style.disabled=false;calm=true}
 function holds(el){return!!(el.textContent.trim()||el.querySelector("img,svg,canvas,video"))}
 var held={};
 async function hold(){var a=document.querySelectorAll("*"),wait=[];for(var i=0;i<a.length&&wait.length<20;i++){var p=address(getComputedStyle(a[i]).backgroundImage);if(p&&!held[p]){var m=held[p]=new Image();m.src=p;if(m.decode)wait.push(m.decode().catch(function(){}))}}await Promise.all(wait)}
+function fonts(){var out=[];(function each(rules){[].forEach.call(rules,function(r){if(r.type!==5){if(r.cssRules)try{each(r.cssRules)}catch(e){}return}
+var s=r.style,v=function(p){return s.getPropertyValue(p)||""},m=/url\("?(data:[^")]+)"?\)/.exec(v("src")),w=(v("font-weight")||"400").replace(/bold/g,"700").replace(/normal|auto/g,"400").trim().split(/\s+/).map(Number),name=v("font-family").replace(/["']/g,"").trim();
+if(m&&name&&w[0]&&out.length<200)out.push({family:name.slice(0,80),weight:Math.round(w[0]),weightTo:Math.round(w[1]||w[0]),italic:/italic|oblique/.test(v("font-style")),range:v("unicode-range"),src:m[1]})})})([].reduce.call(document.styleSheets,function(a,s){try{return a.concat([].slice.call(s.cssRules))}catch(e){return a}},[]));return out}
 var reading=false;
 async function readAll(still){if(reading)return;reading=true;
 var st=document.createElement("style");st.textContent="*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important;pointer-events:auto!important}"+(still?".reveal .slides .fragment{opacity:1!important;visibility:visible!important}":"");document.head.appendChild(st);
@@ -325,6 +342,7 @@ for(var n=0;n<list.length;n++){go(n);await settled(list[n]);try{var said=read(li
 var links=[],until=clock()+15000;
 for(n=0;n<list.length&&clock()<until;n++){var count=buttons(list[n]).length;for(var b=0;b<count&&clock()<until;b++){if(at()!==n){go(n);await wait(30)}var one=buttons(list[n])[b];if(!one||/^(submit|reset)$/.test(one.getAttribute("type")||"")||!one.getBoundingClientRect().width)continue;try{one.click()}catch(e){}await wait(12);var to=at();if(to!==n)links.push({page:n,key:b,to:to});[].forEach.call(document.querySelectorAll("dialog[open]"),function(d){try{d.close()}catch(e){}})}}
 if(!still&&document.getAnimations)await moving(list,st);
+try{post({type:"fonts",fonts:fonts()})}catch(e){}
 post({type:"read-done",pages:list.length,links:links})}
 window.addEventListener("message",function(e){if(e.source===up&&e.data&&e.data.oneverse===1&&e.data.type==="read")readAll(!!e.data.still)});
 `;
@@ -332,6 +350,29 @@ window.addEventListener("message",function(e){if(e.source===up&&e.data&&e.data.o
 /** The pictures its pages show, each once: written into it, to be kept as the deck's own. */
 export function htmlPagePictures(pages: readonly HtmlPageRead[]): string[] {
   return [...new Set(pages.flatMap((page) => [...(page.background.src ? [page.background.src] : []), ...page.items.flatMap((item) => (item.kind === "picture" ? [item.src] : []))]))];
+}
+
+/** The letters a CSS `unicode-range` is for; every letter when it says none. */
+function inRange(range: string): (letter: number) => boolean {
+  const spans = range.split(",").flatMap((part) => {
+    const [, from, to] = /^U\+([0-9A-F?]+)(?:-([0-9A-F]+))?$/i.exec(part.trim()) ?? [];
+    return from ? [[parseInt(from.replace(/\?/g, "0"), 16), parseInt(to ?? from.replace(/\?/g, "F"), 16)] as const] : [];
+  });
+  return (letter) => !spans.length || spans.some(([from, to]) => letter >= from && letter <= to);
+}
+
+/** The fonts written into it that its words are in (issue #882), one its letters aren't in left out: to be kept as the deck's own. */
+export function htmlPageFonts(fonts: readonly HtmlPageFont[], pages: readonly HtmlPageRead[], motion: readonly HtmlPageMotion[] = []): HtmlPageFont[] {
+  const letters = new Map<string, Set<number>>();
+  const used = (family: string, text: string) => {
+    const key = family.toLowerCase();
+    const had = letters.get(key) ?? new Set();
+    letters.set(key, had);
+    for (const letter of text) had.add(letter.codePointAt(0)!);
+  };
+  for (const item of pages.flatMap((page) => page.items)) if (item.kind === "text") for (const run of item.paragraphs.flatMap((paragraph) => paragraph.runs)) used(run.font, run.text);
+  for (const one of motion.flatMap((page) => page.beside)) if (one.kind === "words") used(one.font, one.text);
+  return fonts.filter((font) => [...(letters.get(font.family.toLowerCase()) ?? [])].some(inRange(font.range)));
 }
 
 const round = (value: number) => Math.round(value * 10) / 10;

@@ -196,7 +196,11 @@ CSS names a family of its own (`deckWidthFamily()`) before the look-alike, made 
 that can't do that draws the look-alike as it is.
 
 A deck may carry fonts of its own (issue #718: a PowerPoint's embedded fonts): `fonts` lists each face (the family as
-its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`, TrueType or OpenType).
+its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`: TrueType, OpenType, WOFF
+or WOFF2). A variable font also says the heaviest it goes to (`weightTo`), and one of several files a family's letters
+are in, the letters it's for (`range`, CSS's `unicode-range`); both came with the fonts written into an HTML
+presentation (issue #882), sent as a deck's file of kind `font` and refused for the same embedding rights as below
+(`apps/api/src/decks/font-file.ts`). A weight in a run's name ("Host Grotesk Black") is drawn with the family's face.
 `useDeckEmbeddedFonts()` hands each to the browser as a FontFace of that family, so a run naming it is drawn with it
 before the device's own font or any stand-in. On import, each face is taken out of its Embedded OpenType
 (`apps/api/src/decks/pptx-fonts.ts`; MicroType Express, how PowerPoint packs them, unpacked by `mtx-decompressor`,

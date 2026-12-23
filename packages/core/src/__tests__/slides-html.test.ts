@@ -1,6 +1,6 @@
 import { deckFlight } from "../slides/canvas.js";
 import { describe, expect, it } from "vite-plus/test";
-import { deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
+import { deckFont, deckFontsWith, deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlDeckSource, HtmlPageFontSchema, htmlPageFonts, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
 const html = (pages: number, titles: string[]): DeckElement => ({ id: generateId(ID_PREFIXES.slideElement), kind: "html", file: "file_1", x: 0, y: 0, w: 1920, h: 1080, pages, titles });
 
@@ -189,6 +189,19 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     // Changed where it is: there at once, under the old one going.
     const [changed] = moving([lying(0, null, null, [shape({ on: 1 }), shape({ off: 1 })])]);
     expect(changed!.animations!.map(({ kind, effect }) => [kind, effect])).toEqual([["entrance", "appear"], ["exit", "fade"]]);
+  });
+
+  it("keeps the fonts its words are in, a variable one's weights as one (issue #882)", () => {
+    const font = (over: object) => HtmlPageFontSchema.parse({ family: "Host Grotesk", weight: 300, weightTo: 800, italic: false, range: "", src: "data:font/woff2;base64,AAAA", ...over });
+    const latin = font({ family: "inter", range: "U+0000-00FF, U+20??" });
+    const greek = font({ family: "Inter", range: "U+0370-03FF" });
+    expect(htmlPageFonts([font({}), latin, greek], pages)).toEqual([latin]);
+    const beside = HtmlPageMotionSchema.parse({ page: 1, moves: [], other: 0, beside: [{ kind: "words", text: "Monday", x: 0, y: 0, size: 200, weight: 800, font: "Host Grotesk", color: "#111111", opacity: 0.3, far: false }] });
+    expect(htmlPageFonts([font({})], pages, [beside])).toHaveLength(1);
+    expect(HtmlPageFontSchema.safeParse({ ...latin, src: "https://example.com/font.woff2" }).success).toBe(false);
+    expect(deckFont("Host Grotesk ExtraBold")).toMatchObject({ weight: 800, css: expect.stringMatching(/^"Host Grotesk ExtraBold", "Host Grotesk", /) });
+    const face = { family: "Host Grotesk", weight: 300, weightTo: 800, italic: false, file: "file_1" };
+    expect(deckFontsWith([face], [{ ...face, file: "file_2" }, { ...face, italic: true, file: "file_3" }]).map((one) => one.file)).toEqual(["file_1", "file_3"]);
   });
 
   it("refuses what the page's own scripts could make up", () => {
