@@ -4,7 +4,7 @@ import { Building2, FileUp, Plus, Presentation, Search, UserRound, UsersRound } 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
@@ -14,11 +14,11 @@ import { ownerKey, ownerRequest, useDeckActions, useOwnerChoices } from "#/compo
 import { DeckCard, SelectionBar } from "#/components/deck-card";
 import { DeckPreview } from "#/components/deck-preview";
 import { SendingCard, useDropImport } from "#/components/drop-import";
+import { ImportDialog } from "#/components/import-dialog";
 import { LayoutTiles, LightChoices } from "#/components/canvas-layout";
 import { SlideSizeFields, usableSize } from "#/components/slide-size";
 import { browseRailItems, Rail } from "#/components/rail";
 import { apiClient } from "#/lib/api-client";
-import { IMPORT_ACCEPT, importAsDeck, importedName } from "#/lib/import-file";
 import { cn } from "@oneverse/ui/lib/utils";
 
 /** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations, or the archived ones (issue #867); and whose. */
@@ -100,16 +100,21 @@ function DecksPage() {
   });
   // Files dropped on the page (issue #876) go to whose list is shown, when one makes presentations for them.
   const dropOwner = owner && owner !== "mine" && decks?.some((deck) => ownerKey(deck) === owner && deck.canEdit) ? owner : "";
-  const { sending, cover } = useDropImport({
+  const look = (deckId: string) => void navigate({ search: (now) => ({ ...now, preview: deckId }) });
+  const { sending, cover, send } = useDropImport({
     owner: dropOwner,
     ownerName: owners.find((one) => one.key === dropOwner)?.name ?? null,
     paused: making !== null || !!preview,
     // Where they'll be seen.
-    onStart: () => {
+    onStart: (to) => {
       setQuery("");
-      if (archived || (view === "shared" && !dropOwner) || (owner && owner !== (dropOwner || "mine"))) void navigate({ search: {} });
+      if (archived || (view === "shared" && !to) || (owner && owner !== (to || "mine"))) void navigate({ search: {} });
     },
-    onSent: read,
+    // One on its own is shown, unless something else was opened meanwhile.
+    onSent: async (deckId, alone) => {
+      await read();
+      if (alone && !making && !preview) look(deckId);
+    },
   });
   const beingSent = new Set(sending.map((file) => file.deckId));
   const listed = shown.filter((deck) => !beingSent.has(deck.id));
@@ -185,7 +190,7 @@ function DecksPage() {
                 <SendingCard key={file.key} file={file} />
               ))}
               {listed.map((deck) => (
-                <DeckCard key={deck.id} deck={deck} actions={actions} onPreview={() => void navigate({ search: (now) => ({ ...now, preview: deck.id }) })} selecting={{ any: selected.length > 0, selected: chosen.has(deck.id), with: selected, toggle: (range) => toggle(deck.id, range) }} />
+                <DeckCard key={deck.id} deck={deck} actions={actions} onPreview={() => look(deck.id)} selecting={{ any: selected.length > 0, selected: chosen.has(deck.id), with: selected, toggle: (range) => toggle(deck.id, range) }} />
               ))}
             </ul>
           ) : null}
@@ -193,7 +198,23 @@ function DecksPage() {
       </main>
       {dialogs}
       <DeckPreview deckId={preview ?? null} onClose={() => void navigate({ search: (now) => ({ ...now, preview: undefined }), replace: true })} />
-      <NewDeckDialog making={making} onClose={() => setMaking(null)} />
+      {making === "import" ? (
+        <ImportDialog
+          owner={dropOwner}
+          onClose={() => setMaking(null)}
+          onImported={(deckId, waited) => {
+            void read();
+            if (!waited) return;
+            setMaking(null);
+            look(deckId);
+          }}
+          onSeveral={(files, to) => {
+            setMaking(null);
+            send(files, to);
+          }}
+        />
+      ) : null}
+      <NewDeckDialog open={making === "blank"} onClose={() => setMaking(null)} />
     </div>
   );
 }
@@ -208,41 +229,32 @@ function OwnerLink({ to, active, icon, label, count, testId }: { to: { view?: De
   );
 }
 
-/** A new deck: empty, or a PDF's pages as its slides; whose it is when one runs a team or an organisation. */
-function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null; onClose: () => void }) {
+/** A new deck, empty or a fly-through; whose it is when one runs a team or an organisation. */
+function NewDeckDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
-  const [file, setFile] = useState<File | null>(null);
   const [size, setSize] = useState<DeckDocument["size"]>({ ...DECK_SIZES.wide });
   // A fly-through (issue #859): how its topics are laid out, their names one a line, its light.
   const [layout, setLayout] = useState<DeckCanvasLayout | null>(null);
   const [topics, setTopics] = useState("");
   const [light, setLight] = useState<DeckLight>("dusk");
   const named = topics.split("\n").filter((one) => one.trim());
-  const choices = useOwnerChoices(making !== null) ?? [];
+  const choices = useOwnerChoices(open) ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (making === "import" && !file) return;
     setBusy(true);
     setError(null);
     try {
-      const called = name.trim() || (file && importedName(file)) || t("slidesApp.untitled");
-      const deckId =
-        making === "import" && file
-          ? await importAsDeck(file, called, ownerRequest(owner))
-          : (
-              await apiClient.createDeck({
-                name: called,
-                ...ownerRequest(owner),
-                // Its slide size (issue #680); an imported file brings its own.
-                document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size),
-              })
-            ).id;
+      const { id: deckId } = await apiClient.createDeck({
+        name: name.trim() || t("slidesApp.untitled"),
+        ...ownerRequest(owner),
+        // Its slide size (issue #680).
+        document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size),
+      });
       await navigate({ to: "/decks/$deckId", params: { deckId } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : message(err));
@@ -250,21 +262,15 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
     }
   };
   return (
-    <Dialog open={making !== null} onOpenChange={(open) => (open ? null : onClose())}>
+    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{making === "import" ? t("slidesApp.importFile") : t("slidesApp.newDeckTitle")}</DialogTitle>
-            {making === "import" ? <DialogDescription>{t("slidesApp.importFileHint")}</DialogDescription> : null}
+            <DialogTitle>{t("slidesApp.newDeckTitle")}</DialogTitle>
           </DialogHeader>
-          {making === "import" ? (
-            <Field>
-              <input ref={input} type="file" accept={IMPORT_ACCEPT} className="text-sm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} data-testid="new-deck-file" />
-            </Field>
-          ) : null}
           <Field>
             <FieldLabel htmlFor="deck-name">{t("slidesApp.name")}</FieldLabel>
-            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={(file && importedName(file)) || t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
+            <Input id="deck-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("slidesApp.untitled")} maxLength={200} autoFocus data-testid="new-deck-name" />
           </Field>
           {choices.length > 0 ? (
             <Field>
@@ -279,14 +285,12 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
               </NativeSelect>
             </Field>
           ) : null}
-          {making === "blank" ? (
-            <Field>
-              <FieldLabel>{t("slidesApp.canvas.layout")}</FieldLabel>
-              <LayoutTiles value={layout} onPick={setLayout} />
-              <FieldDescription>{t(`slidesApp.canvas.layoutHints.${layout ?? "path"}`)}</FieldDescription>
-            </Field>
-          ) : null}
-          {making === "blank" && layout ? (
+          <Field>
+            <FieldLabel>{t("slidesApp.canvas.layout")}</FieldLabel>
+            <LayoutTiles value={layout} onPick={setLayout} />
+            <FieldDescription>{t(`slidesApp.canvas.layoutHints.${layout ?? "path"}`)}</FieldDescription>
+          </Field>
+          {layout ? (
             <>
               <Field>
                 <FieldLabel htmlFor="deck-topics">{t("slidesApp.canvas.topics")}</FieldLabel>
@@ -299,15 +303,13 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
               </Field>
             </>
           ) : null}
-          {making === "blank" ? (
-            <Field>
-              <FieldLabel>{t("slidesApp.size.title")}</FieldLabel>
-              <SlideSizeFields value={size} onChange={setSize} />
-            </Field>
-          ) : null}
+          <Field>
+            <FieldLabel>{t("slidesApp.size.title")}</FieldLabel>
+            <SlideSizeFields value={size} onChange={setSize} />
+          </Field>
           {error ? <FieldError>{error}</FieldError> : null}
           <DialogFooter>
-            <Button type="submit" disabled={busy || (making === "import" && !file) || (making === "blank" && (!usableSize(size) || (!!layout && !named.length)))} data-testid="new-deck-create">
+            <Button type="submit" disabled={busy || !usableSize(size) || (!!layout && !named.length)} data-testid="new-deck-create">
               {busy ? <Spinner /> : null}
               {t("slidesApp.create")}
             </Button>

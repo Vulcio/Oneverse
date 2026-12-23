@@ -1,4 +1,4 @@
-// The list of presentations as a place for files (issue #876): files dropped on it imported, a lock on one's own,
+// The list of presentations as a place for files (issue #876): files dropped on it imported, there or in its dialog, a lock on one's own,
 // and a presentation looked through without the editor.
 import { chromium } from "playwright";
 import PptxGenJS from "pptxgenjs";
@@ -33,14 +33,14 @@ const signIn = async (who, on) => {
   await on.getByTestId("decks-title").waitFor();
 };
 /** Files held over the page; the drop is another call, with `type` "drop". */
-const drag = (type, files) =>
+const drag = (type, files, on = "main") =>
   page.evaluate(
-    ({ type, files }) => {
+    ({ type, files, on }) => {
       const transfer = new DataTransfer();
       for (const { name, base64 } of files) transfer.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], name));
-      document.querySelector("main").dispatchEvent(new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }));
+      document.querySelector(on).dispatchEvent(new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }));
     },
-    { type, files },
+    { type, files, on },
   );
 
 const browser = await chromium.launch();
@@ -89,9 +89,50 @@ try {
     await drag("dragover", files);
     await page.getByTestId("drop-cover").getByText(`They'll be Files team ${stamp}'s.`).waitFor();
     await drag("drop", files);
+    // One on its own is shown once it's there.
+    await page.getByTestId("deck-preview-stage").getByText("Grace").waitFor();
+    await page.keyboard.press("Escape");
     await card("Notices").getByText("3 slides").waitFor();
     expect(await card("Notices").getByTestId("private-mark").count(), 0);
     expect((await api(maker, "GET", `/decks?teamId=${team.id}`)).length, 2);
+  });
+
+  await step("the import dialog's drop zone takes a file dropped on it, names what can't be, and shows the presentation once it's made", async () => {
+    await page.getByTestId("rail-all").click();
+    await page.getByTestId("import-file").click();
+    const zone = page.getByTestId("import-drop-zone");
+    // Pressing it opens the file picker.
+    const [picker] = await Promise.all([page.waitForEvent("filechooser"), zone.click()]);
+    if (!picker.isMultiple()) throw new Error("one file only");
+    await drag("dragover", [{ name: "a.pptx", base64: sermon }], '[data-testid="import-drop-zone"]');
+    expect(await page.getByTestId("drop-cover").count(), 0);
+    await drag("drop", [{ name: "budget.xlsx", base64: html }], '[data-testid="import-drop-zone"]');
+    await page.getByTestId("import-dialog").getByText("Slides can't open this file: budget.xlsx").waitFor();
+    expect(await page.getByTestId("new-deck-create").isDisabled(), true);
+    await drag("drop", [{ name: `Vigil ${stamp}.pptx`, base64: sermon }], '[data-testid="import-drop-zone"]');
+    await page.getByTestId("import-chosen").getByText(`Vigil ${stamp}.pptx`).waitFor();
+    await page.getByTestId("new-deck-create").click();
+    const preview = page.getByTestId("deck-preview");
+    await preview.getByTestId("deck-preview-stage").getByText("Grace").waitFor();
+    await preview.getByTestId("deck-preview-edit").getByText("Edit").waitFor();
+    await page.getByRole("heading", { name: `Vigil ${stamp}` }).waitFor();
+    await page.keyboard.press("Escape");
+    await card("Vigil").waitFor();
+  });
+
+  await step("several chosen in the dialog are sent from the list; one refused there says why, and stays in the dialog", async () => {
+    await page.getByTestId("import-file").click();
+    const input = page.getByTestId("new-deck-file");
+    const file = (name, base64) => ({ name: `${name} ${stamp}.pptx`, mimeType: "application/octet-stream", buffer: Buffer.from(base64, "base64") });
+    await input.setInputFiles([file("Broken", Buffer.from("not a file").toString("base64"))]);
+    await page.getByTestId("new-deck-create").click();
+    await page.getByTestId("import-dialog").getByText("Slides are made from").waitFor();
+    await input.setInputFiles([file("Morning", sermon), file("Evening", sermon)]);
+    await page.getByRole("button", { name: "Import 2 files" }).click();
+    await card("Morning").getByText("3 slides").waitFor();
+    await card("Evening").getByText("3 slides").waitFor();
+    expect(await page.getByTestId("deck-preview").count(), 0);
+    expect((await api(maker, "GET", "/decks")).some((deck) => deck.name.startsWith("Broken")), false);
   });
 
   await step("the preview goes through the slides, by its arrows, keys and thumbnails; Back closes it", async () => {

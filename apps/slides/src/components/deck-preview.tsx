@@ -1,7 +1,7 @@
 import { ApiError, type DeckDetail } from "@oneverse/core";
 import { DeckViewerPager, DeckViewerStage, useDeckViewing } from "@oneverse/screen/components/deck-viewer";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Play, Presentation } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,14 +11,20 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { PrivateMark } from "@oneverse/ui/components/private-mark";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
+import { deckChecks, useSettledChecks } from "#/lib/deck-check";
+import { ImportNotice } from "#/components/import-summary";
 import { DeckPlayer } from "#/components/deck-player";
 import { SlideThumb } from "#/components/slide-thumb";
 import { apiClient } from "#/lib/api-client";
 
+/** How often one whose slides are being made is read again. */
+const IMPORT_POLL_MS = 1500;
+
 /**
  * A presentation looked through without opening the editor (issue #876): its
  * slides as the screens show them, with their thumbnails to jump, and Play
- * and Edit from there.
+ * and Edit from there. One whose slides are being made from a file says how
+ * far they got, and shows them once they're there.
  */
 export function DeckPreview({ deckId, onClose }: { /** Null: closed. */ deckId: string | null; onClose: () => void }) {
   const { t } = useTranslation();
@@ -37,6 +43,22 @@ export function DeckPreview({ deckId, onClose }: { /** Null: closed. */ deckId: 
       current = false;
     };
   }, [deckId, t]);
+  const state = deck?.importing?.state;
+  const making = state === "waiting" || state === "working";
+  useEffect(() => {
+    if (!deckId || !making) return;
+    let current = true;
+    const poll = setInterval(() => {
+      apiClient
+        .getDeck(deckId)
+        .then((found) => current && setDeck(found))
+        .catch(() => undefined);
+    }, IMPORT_POLL_MS);
+    return () => {
+      current = false;
+      clearInterval(poll);
+    };
+  }, [deckId, making]);
   if (!deckId) return null;
   if (deck?.id === deckId) return <Preview key={deckId} deck={deck} onClose={onClose} />;
   return (
@@ -55,6 +77,13 @@ function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
   const look = useDeckLook(useMemo(() => ({ files: deck.files, brand: deck.brand, passages: deck.passages, quizzes: deck.quizzes, placeholders: false }), [deck]));
   const viewing = useDeckViewing(document, deck.quizzes);
   const [playing, setPlaying] = useState(false);
+  const navigate = useNavigate();
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  const { importing } = deck;
+  const making = importing?.state === "waiting" || importing?.state === "working";
+  // What its import left to check (issue #685), for who can: said here, looked at in the editor.
+  const settled = useSettledChecks(deck.id);
+  const toCheck = useMemo(() => (deck.canEdit && importing?.state === "done" ? deckChecks(document, importing, new Set(settled)).length : 0), [deck.canEdit, document, importing, settled]);
   const shown = useMemo(() => document.slides.filter((slide) => !slide.hidden), [document]);
   const slideId = viewing.slide?.id;
   const strip = useRef<HTMLOListElement>(null);
@@ -98,6 +127,11 @@ function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
           </DialogTitle>
           <DialogDescription>{[deck.ownerName ?? t("slidesApp.mine"), t("slidesApp.slides", { count: document.slides.length })].join(" · ")}</DialogDescription>
         </DialogHeader>
+        {importing && !noticeClosed && (making || importing.state === "failed" || toCheck) ? (
+          <div className="overflow-hidden rounded-md">
+            <ImportNotice importing={importing} toCheck={toCheck} onReview={() => void navigate({ to: "/decks/$deckId", params: { deckId: deck.id } })} onClose={() => setNoticeClosed(true)} />
+          </div>
+        ) : null}
         {shown.length ? (
           <>
             <DeckViewerStage viewing={viewing} look={look} maxHeight="58dvh" testId="deck-preview-stage" />
@@ -114,7 +148,9 @@ function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
             ) : null}
           </>
         ) : (
-          <p className="py-10 text-center text-muted-foreground">{t("slidesApp.preview.none")}</p>
+          <div className="mx-auto flex aspect-video w-full items-center justify-center rounded-md border bg-muted text-muted-foreground" style={{ maxWidth: `calc(58dvh * ${16 / 9})` }}>
+            {making ? <Spinner className="size-8" /> : t("slidesApp.preview.none")}
+          </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {shown.length ? <DeckViewerPager viewing={viewing} testId="deck-preview" /> : <span />}

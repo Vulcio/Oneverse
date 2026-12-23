@@ -5,7 +5,7 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { ownerRequest } from "#/components/deck-actions";
-import { importAsDeck, importedName, isImportable } from "#/lib/import-file";
+import { importAsDeck, importedName, isImportable, useNotTaken } from "#/lib/import-file";
 
 /** A dropped file on its way to the server. `deckId`: the presentation made for it, once there's one. */
 export interface DroppedFile {
@@ -14,46 +14,49 @@ export interface DroppedFile {
   deckId?: string;
 }
 
-/** How many file names a message lists. */
-const NAMED = 3;
-
 /**
  * Files dropped anywhere on the list of presentations (issue #876), folders
  * too: each is made into a presentation of `owner` ("" is oneself, else
  * `team:<id>` or `organization:<id>`), one after the other. `cover` is what
- * shows over the page while files are held over it, with where they'd go.
+ * shows over the page while files are held over it, with where they'd go;
+ * `send` sends files chosen elsewhere the same way.
  */
-export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { owner: string; ownerName: string | null; /** A dialog is open: files aren't taken behind it. */ paused: boolean; onStart: () => void; /** One of them is on the server. */ onSent: () => Promise<unknown> }): { sending: DroppedFile[]; cover: ReactNode } {
+export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { owner: string; ownerName: string | null; /** A dialog is open: files aren't taken behind it. */ paused: boolean; onStart: (owner: string) => void; /** One of them is on the server; `alone` when it was dropped on its own. */ onSent: (deckId: string, alone: boolean) => Promise<unknown> }): { sending: DroppedFile[]; cover: ReactNode; send: (files: File[], owner: string) => void } {
   const { t } = useTranslation();
+  const notTaken = useNotTaken();
   const [sending, setSending] = useState<DroppedFile[]>([]);
   const [over, setOver] = useState(false);
   const keys = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // As the page is once a file is sent, not as it was when it was dropped.
+  const sent = useRef(onSent);
+  useEffect(() => {
+    sent.current = onSent;
+  });
 
-  const take = async (transfer: DataTransfer) => {
-    const files = await droppedFiles(transfer);
-    const taken = files.filter(isImportable);
-    const others = files.filter((file) => !isImportable(file));
-    if (others.length) {
-      const names = others.slice(0, NAMED).map((file) => file.name).join(", ");
-      toast.error(t("slidesApp.drop.notTaken", { count: others.length, names: others.length > NAMED ? `${names}…` : names }));
-    }
-    if (!taken.length) return;
-    onStart();
-    const batch = taken.map((file) => ({ file, key: ++keys.current }));
+  const send = (files: File[], to: string) => {
+    if (!files.length) return;
+    onStart(to);
+    const batch = files.map((file) => ({ file, key: ++keys.current }));
     setSending((all) => [...all, ...batch.map(({ file, key }) => ({ key, name: importedName(file) || file.name }))]);
     for (const { file, key } of batch) {
       // One at a time, also after those dropped before.
       queue.current = queue.current.then(async () => {
         try {
-          await importAsDeck(file, importedName(file) || t("slidesApp.untitled"), ownerRequest(owner), (deckId) => setSending((all) => all.map((one) => (one.key === key ? { ...one, deckId } : one))));
-          await onSent();
+          const id = await importAsDeck(file, importedName(file) || t("slidesApp.untitled"), ownerRequest(to), (deckId) => setSending((all) => all.map((one) => (one.key === key ? { ...one, deckId } : one))));
+          await sent.current(id, batch.length === 1);
         } catch (error) {
           toast.error(t("slidesApp.drop.failed", { name: file.name, error: error instanceof Error ? error.message : String(error) }));
         }
         setSending((all) => all.filter((one) => one.key !== key));
       });
     }
+  };
+  const take = async (transfer: DataTransfer) => {
+    const files = await droppedFiles(transfer);
+    const refused = notTaken(files);
+    if (refused) toast.error(refused);
+    send(files.filter(isImportable), owner);
   };
 
   const onDrag = useEffectEvent((event: DragEvent) => {
@@ -97,6 +100,7 @@ export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { o
 
   return {
     sending,
+    send,
     cover: over ? (
       <div className="pointer-events-none absolute inset-0 z-40 bg-background/95 p-4" data-testid="drop-cover">
         <div className="flex size-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/5 p-6 text-center">

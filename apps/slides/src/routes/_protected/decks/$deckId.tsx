@@ -42,6 +42,7 @@ import { SlidePanel, titleBox } from "#/components/slide-panel";
 import { QuizDialog } from "#/components/quiz-dialog";
 import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
 import { apiClient } from "#/lib/api-client";
+import { IMPORT_ACCEPT } from "#/lib/import-file";
 import { useDocumentSaver, type DocumentSaving } from "#/lib/use-document-saver";
 
 /** A deck (issue #646): its slides down the side, the one chosen big, what's on it beside. */
@@ -1064,7 +1065,7 @@ function DeckPage() {
               />
               {/* The file inputs the toolbar, the panels and the menu open: outside menus, which close as they open them. */}
               <input ref={pictureInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void addPicture(file); }} data-testid="add-picture-slide-file" />
-              <input ref={importInput} type="file" accept=".oneverse,.zip,application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,.ppt,.pps,.pot,application/vnd.oasis.opendocument.presentation,.odp,.otp,text/html,.html,.htm" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
+              <input ref={importInput} type="file" accept={IMPORT_ACCEPT} className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
               <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
               <input ref={elementSound} type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,audio/flac,.mp3,.m4a,.wav,.ogg,.flac" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertSound(file); }} data-testid="insert-sound-file" />
               <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />
