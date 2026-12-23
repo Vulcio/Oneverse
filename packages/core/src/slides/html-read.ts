@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
-import { HTML_DECK_LIMITS } from "./html.js";
+import { HTML_DECK_CALM, HTML_DECK_LIMITS, HtmlPartPathsSchema } from "./html.js";
 import { DECK_LIMITS } from "./limits.js";
 import type { DeckAnimation, DeckTransition } from "./animations.js";
 import { deckFlight, type DeckPlace } from "./canvas.js";
@@ -107,6 +107,18 @@ export type HtmlPageMotion = z.infer<typeof HtmlPageMotionSchema>;
 export const HtmlPageLinkSchema = z.object({ page: z.number().int().min(0), key: z.number().int().min(0), to: z.number().int().min(0).max(HTML_DECK_LIMITS.pages) });
 export type HtmlPageLink = z.infer<typeof HtmlPageLinkSchema>;
 
+/** What works on a page (issue #897), other than what "next" does: where its elements are in the page, which of its items are theirs, and the box they take. */
+export const HtmlPagePartSchema = z.object({
+  page: z.number().int().min(0).max(HTML_DECK_LIMITS.pages),
+  paths: HtmlPartPathsSchema,
+  items: z.array(z.number().int().min(0)).max(DECK_LIMITS.elements * 2),
+  x: number,
+  y: number,
+  w: z.number().min(1).max(20_000),
+  h: z.number().min(1).max(20_000),
+});
+export type HtmlPagePart = z.infer<typeof HtmlPagePartSchema>;
+
 /** A font written into the presentation (issue #882): a face of its CSS, with its file as a `data:` address. */
 export const HtmlPageFontSchema = z.object({
   family: z.string().trim().min(1).max(80),
@@ -140,7 +152,7 @@ window.requestAnimationFrame=function(f){return raf(function(t){f(t*${FAST})})};
 window.setInterval=function(f,ms){var a=[].slice.call(arguments);a[1]=(ms||0)/${FAST};return every.apply(window,a)};
 window.setTimeout=function(f,ms){if(typeof f!=="function")return later.apply(window,arguments);var more=[].slice.call(arguments,2),was=deep+1,id=later.call(window,function(){soonest.delete(id);var d=deep;deep=was;try{f.apply(window,more)}finally{deep=d;fired++}},(ms||0)/${FAST});if(was<6&&!(ms>3000))soonest.set(id,1);return id};
 window.clearTimeout=function(id){soonest.delete(id);drop.call(window,id)};
-var calm=true,media=window.matchMedia;if(media)window.matchMedia=function(q){var l=media.call(window,q);if(!/^\s*\(\s*prefers-reduced-motion\s*(:\s*(reduce|no-preference)\s*)?\)\s*$/i.test(q))return l;var not=/no-preference/i.test(q);return{get matches(){return calm!==not},media:l.media,onchange:null,addEventListener:function(){},removeEventListener:function(){},addListener:function(){},removeListener:function(){},dispatchEvent:function(){return false}}};
+${HTML_DECK_CALM}
 function upright(r,turn){var a=turn*Math.PI/180,c=Math.abs(Math.cos(a)),q=Math.abs(Math.sin(a)),d=c*c-q*q;if(q<.01||Math.abs(d)<.1)return r;var w=(r.width*c-r.height*q)/d,h=(r.height*c-r.width*q)/d,x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;if(w<=0||h<=0)return r;return{left:x-w/2,right:x+w/2,top:y-h/2,bottom:y+h/2,width:w,height:h}}
 function turned(s){var own=/(-?[\d.e-]+)deg$/.exec(s.rotate||""),o=own&&/^(z |0 0 1 )?-?[\d.e-]+deg$/.test(s.rotate)?parseFloat(own[1]):0,m=/^matrix\(([^)]+)\)$/.exec(s.transform||"");if(!m)return o;m=m[1].split(",");return o+Math.atan2(parseFloat(m[1]),parseFloat(m[0]))*180/Math.PI}
 function cut(s,r){var m=/^inset\(([^)]*?)(?: round .*)?\)$/.exec(s.clipPath||"");if(!m)return null;var p=m[1].trim().split(/\s+/),v=function(i,all){var t=p[i]===undefined?p[i-2]===undefined?p[0]:p[i-2]:p[i];return/%$/.test(t)?parseFloat(t)/100*all:parseFloat(t)||0};return{left:r.left+v(3,r.width),top:r.top+v(0,r.height),right:r.right-v(1,r.width),bottom:r.bottom-v(2,r.height)}}
@@ -162,7 +174,7 @@ function words(el){for(var i=0;i<el.childNodes.length;i++){var n=el.childNodes[i
 function leaf(el){if(!words(el))return false;var a=el.querySelectorAll("*");for(var i=0;i<a.length;i++)if(!inline(a[i])&&getComputedStyle(a[i]).display!=="none")return false;return true}
 function cased(t,s){return s==="uppercase"?t.toUpperCase():s==="lowercase"?t.toLowerCase():s==="capitalize"?t.replace(/(^|\s)(\S)/g,function(m,a,b){return a+b.toUpperCase()}):t}
 function pseudo(el,which){var s=getComputedStyle(el,which),c=s.content;if(!c||c==="none"||c==="normal"||s.display==="none")return null;var m=/^"((?:[^"\\]|\\.)*)"$/.exec(c);if(!m)return null;return{style:s,text:m[1].replace(/\\(.)/g,"$1")}}
-function read(el,n){var W=innerWidth,H=innerHeight,items=[],outside=0,working=0,key=-1,turn=0,clip=null,clipRound=0,where="",top=el.getBoundingClientRect();
+function read(el,n,only){var W=innerWidth,H=innerHeight,items=[],outside=0,working=0,key=-1,turn=0,clip=null,clipRound=0,where="",top=el.getBoundingClientRect();
 var tall=Math.max(el.scrollHeight,0)>H*1.02&&el.scrollHeight>top.height?el.scrollHeight:Math.max(top.height,0),fit=Math.min(1,H/Math.max(tall,1)),ox=0,oy=0;
 if(fit<1){ox=(W-W*fit)/2;oy=top.top}
 function put(k,r,o,z,more){if(clip&&!turn){var seen=within(r,clip);if(!seen)return;if(k==="box"){if(!more.radius||seen.width*seen.height<r.width*r.height*.9)r=seen}else if(k==="text"&&(r.top+r.height/2>clip.bottom||r.top+r.height/2<clip.top))return}var i={kind:k,x:r.left*fit+ox,y:(r.top-oy)*fit,w:Math.max(0,r.width)*fit,h:Math.max(0,r.height)*fit,opacity:Math.max(0,Math.min(1,o)),rotate:turn,key:key,z:z};for(var m in more)i[m]=more[m];i.p=where;if(i.x>W||i.y>H||i.x+i.w<0||i.y+i.h<0||items.length>=${DECK_LIMITS.elements})return;items.push(i)}
@@ -227,10 +239,11 @@ var after=seen?pseudo(x,"::after"):null;if(after&&after.style.position==="absolu
 key=was}
 function placed(p,r,o,z,k){var s=p.style,w=parseFloat(s.width)||0,h=parseFloat(s.height)||0,q={left:r.left+(parseFloat(s.left)||0)*k,top:r.top+(parseFloat(s.top)||0)*k,width:w*k,height:h*k};if(!w||!h)return;q.right=q.left+q.width;q.bottom=q.top+q.height;o*=parseFloat(s.opacity);if(s.zIndex!=="auto")z+=parseInt(s.zIndex,10)||0;boxed(s,q,o,z,k,false);if(p.text.trim())put("text",q,o,z,{lines:1,align:/center/.test(s.justifyContent+s.placeItems)?"center":side(s),lineHeight:height(s),paragraphs:[{runs:[run(p.text.trim(),s,k)],list:null,after:0}]})}
 var links=buttons(el),bg=null,bgg=null,covers=top.width>=W*.95&&top.height>=H*.85,y=covers?el:el.parentElement;
-for(;y;y=y.parentElement){var bs=getComputedStyle(y),bc=color(bs.backgroundColor),gg=gradient(bs.backgroundImage,W,H);if(gg&&!bgg)bgg=gg;if(bc&&bc.alpha>.9){bg=bc.color;break}if(gg)break}
-var back=behind(el,covers);if(back){bg=back.color;bgg=null}
+/* What's behind it and its notes don't change with what's done on it. */
+if(!only){for(;y;y=y.parentElement){var bs=getComputedStyle(y),bc=color(bs.backgroundColor),gg=gradient(bs.backgroundImage,W,H);if(gg&&!bgg)bgg=gg;if(bc&&bc.alpha>.9){bg=bc.color;break}if(gg)break}
+var back=behind(el,covers);if(back){bg=back.color;bgg=null}}
 walk(el,1,0,covers);
-items.forEach(function(i,n){i.n=n});items.sort(function(a,b){return a.z-b.z||a.n-b.n});items.forEach(function(i){delete i.z;delete i.n});
+items.forEach(function(i,n){i.n=n});items.sort(function(a,b){return a.z-b.z||a.n-b.n});items.forEach(function(i){delete i.z;delete i.n});if(only)return{items:items};
 var note=el.querySelector("aside.notes,.notes,.speaker-notes"),said=note&&getComputedStyle(note).display==="none"?note.textContent:el.getAttribute("data-notes")||"";
 return{page:n,background:{color:bg||(bgg?bgg.stops[0].color:"#ffffff"),gradient:bgg,src:back?back.src:null},items:items,notes:said.replace(/[ \t]+/g," ").trim().slice(0,${DECK_LIMITS.notes}),outside:outside,working:working}}
 function behind(el,covers){var W=innerWidth,H=innerHeight,stack=document.elementsFromPoint(W/2,H/2),from=stack.indexOf(el),layers=[],drawn=false,last=null;if(from<0)return null;
@@ -273,8 +286,8 @@ if(j>=0){var o=left.splice(j,1)[0];if(Math.hypot(o.at0[0]-i.x,o.at0[1]-i.y)>=3&&
 else if(all.length<${DECK_LIMITS.elements}){i.on=c;i.at=at;i.off=null;i.to=[];i.key=-1;i.at0=[i.x,i.y];changed=true;all.splice(last?all.indexOf(last)+1:0,0,i);now.push(last=i)}});
 left.forEach(function(o){o.off=c;o.gone=at;changed=true});here=now;return changed}
 var clicks=0;calm=false;for(var c=1;c<=${HTML_READ_CLICKS}&&spare>0;c++){var t0=clock(),since=0,changed=false,seen=0;await press();if(at()!==n)break;
-if(soonest.size){ended();changed=follow(read(el,n).items,c,0);seen=fired;while(soonest.size&&clock()-t0<4000){if(fired!==seen){seen=fired;var t=Math.round((clock()-t0)*${FAST}/50)/20;ended();if(follow(read(el,n).items,c,t)){changed=true;since=t}}await wait(8)}}
-await settled(el);if(follow(read(el,n).items,c,since))changed=true;if(!changed)break;clicks=c}
+if(soonest.size){ended();changed=follow(read(el,n,true).items,c,0);seen=fired;while(soonest.size&&clock()-t0<4000){if(fired!==seen){seen=fired;var t=Math.round((clock()-t0)*${FAST}/50)/20;ended();if(follow(read(el,n,true).items,c,t)){changed=true;since=t}}await wait(8)}}
+await settled(el);if(follow(read(el,n,true).items,c,since))changed=true;if(!changed)break;clicks=c}
 calm=true;known[n]=all.map(function(i){var k={p:i.p,on:i.on,off:i.off,cut:!!i.cut};delete i.p;delete i.l;delete i.at0;delete i.cut;return k});known[n].clicks=clicks;return said}
 var known={},met=new WeakSet();
 function stand(t,el){var r=t.getBoundingClientRect(),b=el.getBoundingClientRect(),k=b.width/innerWidth||1,s=getComputedStyle(t),o=1;for(var x=t;x&&x!==el;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return{x:((r.left+r.right)/2-b.left)/k,y:((r.top+r.bottom)/2-b.top)/k,w:r.width/k,h:r.height/k,o:o,turn:turned(s)}}
@@ -328,6 +341,38 @@ drawn=null;if(n&&path.length>3)said.flight=path;said.beside=nearby(into);
 for(var c=1;c<=(known[n].clicks||0)&&clock()<until;c++){var t1=clock();await press();do{await frame();try{var more=motion(el,n,c);said.moves=said.moves.concat(more.moves).slice(0,${DECK_LIMITS.elements});said.other+=more.other}catch(e){}}while(soonest.size&&clock()-t1<3000)}
 post({type:"motion",motion:said})}
 style.disabled=false;calm=true}
+/* What works on a page: each button tried from the page as it comes, then those only there after its "next"; one that does no more than "next" counts only beside others: the part is over it, so it's in it too. */
+var caught=null,eye=new MutationObserver(function(l){if(caught)l.forEach(function(m){caught.push(m.target)})});
+function watch(el){eye.takeRecords();caught=[];eye.observe(el,{subtree:true,childList:true,characterData:true,attributes:true})}
+function changed(paths){eye.takeRecords().forEach(function(m){caught.push(m.target)});eye.disconnect();var out=new Set();caught.forEach(function(x){while(x&&!paths.has(x))x=x.parentNode;if(x)out.add(paths.get(x))});caught=null;return out}
+function fresh(n){go(n?n-1:1);go(n)}
+async function calmed(){for(var i=0;soonest.size&&i<25;i++){ended();await wait(20)}ended()}
+async function tried(el,n,links){var k=known[n];if(!k)return null;var clicks=k.clicks||0,acts=new Set(),same=new Set(),idle=new Set(),done=new Set(),sigs=[],paths,until=clock()+9000;
+function map(){paths=new Map();paths.set(el,"/");[].forEach.call(el.querySelectorAll("*"),function(x){paths.set(x,pathIn(el,x))})}
+function sig(){return read(el,n,true).items.filter(function(i){var on=false;idle.forEach(function(p){if(i.p.indexOf(p)===0)on=true});return!on}).map(function(i){return look(i)+Math.round(i.x/3)+","+Math.round(i.y/3)}).sort().join("|")}
+async function state(c){fresh(n);for(var i=0;i<c&&at()===n;i++)await press();await calmed()}
+function seen(x){var r=x.getBoundingClientRect(),s=getComputedStyle(x);return r.width>1&&r.height>1&&s.visibility!=="hidden"&&!x.disabled&&!/^(submit|reset)$/.test(x.getAttribute("type")||"")&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight}
+function shut(){var had=false;[].forEach.call(document.querySelectorAll("dialog[open]"),function(d){had=true;try{d.close()}catch(e){}});return had}
+await state(0);map();var buttonsAt0=buttons(el).length;if(!buttonsAt0&&!el.querySelector("input,select,textarea"))return null;
+watch(el);await wait(450);changed(paths).forEach(function(p){idle.add(p)});
+for(var c=0;c<=clicks;c++){await state(c);if(at()!==n)break;sigs.push(sig())}
+for(c=0;c<sigs.length&&clock()<until;c++){var clean=false,now,once=new Set();for(var guard=0;guard<80&&clock()<until;guard++){if(!clean){await state(c);map();clean=true}
+var all=buttons(el).concat([].slice.call(el.querySelectorAll("input,select,textarea"))),one=null;for(var i=0;i<all.length;i++)if(paths.has(all[i])&&!done.has(paths.get(all[i]))&&!once.has(paths.get(all[i]))&&seen(all[i])){one=all[i];break}
+if(!one)break;var own=paths.get(one),field=/^(INPUT|SELECT|TEXTAREA)$/.test(one.tagName)&&!/^(button|checkbox|radio)$/.test(one.type);once.add(own);watch(el);
+try{if(field){if(one.type==="range")one.value=one.value===one.max?one.min:one.max;else if(one.tagName==="SELECT")one.selectedIndex=(one.selectedIndex+1)%Math.max(1,one.options.length);else if(/^(number|text|search|)$/.test(one.type))one.value="1";["input","change"].forEach(function(t){one.dispatchEvent(new Event(t,{bubbles:true}))})}else one.click()}catch(e){}
+await wait(12);if(at()!==n){if(!c&&i<buttonsAt0)links.push({page:n,key:i,to:at()});changed(paths);done.add(own);clean=false;continue}
+if(shut()){changed(paths);acts.add(own);done.add(own);continue}
+await calmed();var what=changed(paths);idle.forEach(function(p){what.delete(p)});if(!what.size&&!field)continue;clean=false;
+if(!field){now=sig();if(now===sigs[c+1]){done.add(own);same.add(own);what.forEach(function(p){same.add(p)})}if(now===sigs[c]||now===sigs[c+1])continue}acts.add(own);done.add(own);what.forEach(function(p){acts.add(p)})}}
+if(!acts.size)return null;same.forEach(function(p){acts.add(p)});idle.forEach(function(p){acts.add(p)});
+await state(0);map();var at0=new Map();paths.forEach(function(p,x){at0.set(p,x)});var nodes=new Set();acts.forEach(function(p){var x=at0.get(p);while(x&&x!==el&&inline(x)&&!/^(BUTTON|INPUT|SELECT)$/.test(x.tagName))x=x.parentElement;if(x)nodes.add(x)});
+function painted(x){var s=getComputedStyle(x),r=x.getBoundingClientRect(),b=color(s.backgroundColor);return(b&&b.alpha>.05||s.backgroundImage!=="none"||parseFloat(s.borderTopWidth)>0&&s.borderTopStyle!=="none"||s.boxShadow!=="none")&&(r.width<innerWidth*.95||r.height<innerHeight*.85)}
+function regions(x){if(x!==el&&(nodes.has(x)&&x!==el.firstElementChild||painted(x)))return[x];var o=[];[].forEach.call(x.children,function(y){var has=false;nodes.forEach(function(z){if(y.contains(z))has=true});if(has)o=o.concat(regions(y))});return o}
+var parts=regions(el);if(!parts.length||parts.length>60)return null;var ways=parts.map(function(x){return paths.get(x)}),l=1/0,t=1/0,q=-1/0,b=-1/0;
+for(c=0;c<sigs.length;c++){if(c)await state(c);ways.forEach(function(p){var x=el;p.split("/").forEach(function(i){if(i&&x)x=x.children[+i]});if(!x)return;var r=x.getBoundingClientRect();if(!r.width||!r.height)return;l=Math.min(l,r.left);t=Math.min(t,r.top);q=Math.max(q,r.right);b=Math.max(b,r.bottom)})}
+l=Math.max(0,l-100);t=Math.max(0,t-100);q=Math.min(innerWidth,q+100);b=Math.min(innerHeight,b+100);if(q-l<2||b-t<2)return null;
+var mine=[];k.forEach(function(i,m){if(ways.some(function(p){return i.p.indexOf(p)===0}))mine.push(m)});
+return{page:n,paths:ways,items:mine,x:l,y:t,w:q-l,h:b-t}}
 function holds(el){return!!(el.textContent.trim()||el.querySelector("img,svg,canvas,video"))}
 var held={};
 async function hold(){var a=document.querySelectorAll("*"),wait=[];for(var i=0;i<a.length&&wait.length<20;i++){var p=address(getComputedStyle(a[i]).backgroundImage);if(p&&!held[p]){var m=held[p]=new Image();m.src=p;if(m.decode)wait.push(m.decode().catch(function(){}))}}await Promise.all(wait)}
@@ -339,8 +384,9 @@ async function readAll(still){if(reading)return;reading=true;
 var st=document.createElement("style");st.textContent="*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important;pointer-events:auto!important}"+(still?".reveal .slides .fragment{opacity:1!important;visibility:visible!important}":"");document.head.appendChild(st);
 var list=pages();if(!list.length)list=[document.body];await wait(200);await hold();
 for(var n=0;n<list.length;n++){go(n);await settled(list[n]);try{var said=read(list[n],n);said.before=lies(list[n],list[n-1]);said.after=lies(list[n],list[n+1]);if(!still)await built(list[n],n,said);else said.items.forEach(function(i){delete i.p;delete i.cut});post(said.items.length||!holds(list[n])?{type:"read",read:said}:{type:"unread",page:n})}catch(e){post({type:"unread",page:n})}}
-var links=[],until=clock()+15000;
-for(n=0;n<list.length&&clock()<until;n++){var count=buttons(list[n]).length;for(var b=0;b<count&&clock()<until;b++){if(at()!==n){go(n);await wait(30)}var one=buttons(list[n])[b];if(!one||/^(submit|reset)$/.test(one.getAttribute("type")||"")||!one.getBoundingClientRect().width)continue;try{one.click()}catch(e){}await wait(12);var to=at();if(to!==n)links.push({page:n,key:b,to:to});[].forEach.call(document.querySelectorAll("dialog[open]"),function(d){try{d.close()}catch(e){}})}}
+var links=[],until=clock()+45000;
+if(still)for(n=0;n<list.length&&clock()<until;n++){var count=buttons(list[n]).length;for(var b=0;b<count&&clock()<until;b++){if(at()!==n){go(n);await wait(30)}var one=buttons(list[n])[b];if(!one||/^(submit|reset)$/.test(one.getAttribute("type")||"")||!one.getBoundingClientRect().width)continue;try{one.click()}catch(e){}await wait(12);var to=at();if(to!==n)links.push({page:n,key:b,to:to});[].forEach.call(document.querySelectorAll("dialog[open]"),function(d){try{d.close()}catch(e){}})}}
+if(!still)for(n=0;n<list.length&&clock()<until+45000;n++){post({type:"trying",page:n});try{var works=await tried(list[n],n,links);if(works)post({type:"part",part:works})}catch(e){}}
 if(!still&&document.getAnimations)await moving(list,st);
 try{post({type:"fonts",fonts:fonts()})}catch(e){}
 post({type:"read-done",pages:list.length,links:links})}
@@ -430,7 +476,7 @@ function turnBy({ x, y }: { x: number; y: number }, degrees: number): { x: numbe
  * none is left out), and what's in a button that goes to another page linked
  * to that page's slide (`goTo`).
  */
-export function deckSlidesFromHtml(pages: readonly HtmlPageRead[], links: readonly HtmlPageLink[], options: { name: string; titles: readonly string[]; file: (src: string) => string | null | undefined; /** How its pages move, to bring in; left out, they're still. */ motion?: readonly HtmlPageMotion[] }): DeckSlide[] {
+export function deckSlidesFromHtml(pages: readonly HtmlPageRead[], links: readonly HtmlPageLink[], options: { name: string; titles: readonly string[]; file: (src: string) => string | null | undefined; /** What works on its pages, kept working (issue #897), from its own file. */ parts?: { file: string; view: { width: number; height: number }; list: readonly HtmlPagePart[] }; /** How its pages move, to bring in; left out, they're still. */ motion?: readonly HtmlPageMotion[] }): DeckSlide[] {
   const ids = new Map(pages.map((page) => [page.page, generateId(ID_PREFIXES.slide)]));
   const moves = options.motion ? movesOf(pages) : [];
   // The same words, seen on the way to several pages, are beside the one they're nearest to.
@@ -465,6 +511,12 @@ export function deckSlidesFromHtml(pages: readonly HtmlPageRead[], links: readon
     const motion = options.motion?.find((one) => one.page === page.page);
     const elements = [...besideOf(motion, (words) => nearest.get(words)?.page === page.page), ...made.flat()].slice(0, DECK_LIMITS.elements);
     const animations = options.motion ? animationsOf(page, made, motion) : [];
+    const part = options.parts?.list.find((one) => one.page === page.page);
+    if (part && elements.length < DECK_LIMITS.elements) {
+      const { x, y, w, h } = part;
+      const over = part.items.flatMap((item) => made[item] ?? []).map((element) => element.id);
+      elements.push({ id: generateId(ID_PREFIXES.slideElement), kind: "html", box: true, file: options.parts!.file, pages: 1, titles: [], x: round(x), y: round(y), w: round(w), h: round(h), part: { page: page.page, paths: part.paths, view: { w: options.parts!.view.width, h: options.parts!.view.height }, at: { x: round(x), y: round(y), w: round(w), h: round(h) }, over } });
+    }
     const gradient = gradientOf(page.background.gradient);
     const behind = page.background.src ? options.file(page.background.src) : null;
     return newDeckSlide({ name: options.titles[page.page]?.slice(0, DECK_LIMITS.name) || null, background: { color: page.background.color, fit: "cover", ...(gradient ? { gradient } : {}), ...(behind ? { file: behind, kind: "picture" as const } : {}) }, elements, notes: page.notes, ...moves[index], ...(moves[index]?.transition ? { transition: { ...moves[index].transition, ...flownAs(motion, moves[index - 1]?.place, moves[index].place), ...(animations.length ? { overlap: true as const } : {}) } } : {}), ...(animations.length ? { animations } : {}), source: { kind: "html", name: options.name.slice(0, 200), page: page.page + 1 } });

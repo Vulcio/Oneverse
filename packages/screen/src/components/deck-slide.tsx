@@ -1,6 +1,6 @@
 import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
-import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
@@ -8,6 +8,7 @@ import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 import { DeckScale, FilteredMedia } from "./filtered-media.js";
 import { DeckPointingHere, placeIn, PointedAt, usePressShown } from "./deck-pointing.js";
+import { DeckHtmlPart, DeckHtmlPartMark, DeckPartsHere } from "./deck-html-part.js";
 import { DeckGoToHere, DeckHtml, DeckPressHere, DeckStepHere, NO_PRESSES, UNPRESSED } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
@@ -84,10 +85,12 @@ export function DeckSlideView({
   const pointed = useContext(DeckPointingHere);
   const showPress = usePressShown(slide.id);
   const presses = pressing.lists[slide.id] ?? NO_PRESSES;
-  // What was done inside an HTML piece is its own business: it plays no animation.
-  const pressed = useMemo(() => (presses.some((one) => one.act) ? presses.filter((one) => !one.act) : presses), [presses]);
+  // What was done inside an HTML piece is its own business: it plays no animation, and is no new list, or those that played would again.
+  const said = JSON.stringify(presses.filter((one) => !one.act));
+  const pressed = useMemo(() => JSON.parse(said) as DeckPress[], [said]);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
+  const parts = useWorkingParts(slide, { runs: (animate || !!pressing.onPress) && phase !== "out" && !given.placeholders, arrives: animate && phase !== "out", wait, step });
   // A Quiz slide's step is its quiz's (issue #649), not its animations'.
   const build = useMemo(() => (step !== undefined && slide.animations?.length && !slide.quiz ? deckSlideBuild(slide) : null), [slide, step !== undefined]);
   const animated = useMemo(() => deckAnimatedBoxes(build), [build]);
@@ -180,6 +183,7 @@ export function DeckSlideView({
     <QuizHere.Provider value={quiz}>
       <DeckScale.Provider value={scale}>
       <DeckStepHere.Provider value={step ?? 0}>
+      <DeckPartsHere.Provider value={parts.works}>
       <div ref={box} className={className} style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: over ? 1 : undefined }} onClickCapture={showPress ? (event) => pressedAt(event, showPress) : undefined} data-testid="deck-slide" data-slide-id={slide.id} data-phase={phase} data-step={step} data-own-transition={transition ? transition.effect : undefined}>
         <div
           ref={canvas}
@@ -221,7 +225,11 @@ export function DeckSlideView({
             const drawn = (
               <>
                 <Shadow element={element} look={look}>
-                  <Element element={element} look={look} file={file} slideId={slide.id} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                  {element.kind === "html" && element.part ? (
+                    parts.runs(element.id) ? <DeckHtmlPart element={{ ...element, part: element.part }} url={file(element.file)?.url} place={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element), opacity: element.opacity }} slideId={slide.id} plays={plays} shown={parts.shown(element.id)} size={{ w: width, h: height }} /> : look.placeholders ? <DeckHtmlPartMark place={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element) }} /> : null
+                  ) : (
+                    <Element element={element} look={look} file={file} slideId={slide.id} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                  )}
                 </Shadow>
                 {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
               </>
@@ -243,9 +251,11 @@ export function DeckSlideView({
             ) : (
               own
             );
+            // Under a working part (issue #897): out of sight once it works.
+            const under = parts.over.has(element.id);
             // In a Morph, each element in a box of the slide's size that useDeckMorph moves.
-            return plan ? (
-              <div key={element.id} data-morph={element.id} style={{ position: "absolute", inset: 0 }}>
+            return plan || under ? (
+              <div key={element.id} data-morph={plan ? element.id : undefined} data-under={under ? "" : undefined} style={{ position: "absolute", inset: 0, visibility: under && parts.over.get(element.id) ? "hidden" : undefined }}>
                 {placed}
               </div>
             ) : (
@@ -260,10 +270,39 @@ export function DeckSlideView({
           {pointed && phase !== "out" && (animate || pointed.onPoint) ? <PointedAt slideId={slide.id} width={width} height={height} here={pointed} /> : null}
         </div>
       </div>
+      </DeckPartsHere.Provider>
       </DeckStepHere.Provider>
       </DeckScale.Provider>
     </QuizHere.Provider>
   );
+}
+
+/**
+ * A slide's working parts (issue #897): which run here, and what's under them
+ * with whether it's hidden by now. A part takes over once it works, and once
+ * what it's over has arrived; one that ran goes on as its slide goes.
+ */
+function useWorkingParts(slide: DeckSlide, { runs, arrives, wait, step }: { runs: boolean; /** Its first animations play as it comes. */ arrives: boolean; wait: number; step: number | undefined }) {
+  const list = useMemo(() => slide.elements.flatMap((element) => (element.kind === "html" && element.part ? [{ id: element.id, over: element.part.over }] : [])), [slide.elements]);
+  const [working, setWorking] = useState<readonly string[]>([]);
+  const works = useCallback((id: string) => setWorking((all) => (all.includes(id) ? all : [...all, id])), []);
+  const [arrived, setArrived] = useState<string | null>(null);
+  useEffect(() => {
+    if (!list.length) return;
+    const under = new Set(list.flatMap((one) => one.over));
+    let began = 0;
+    let end = 0;
+    if (arrives)
+      for (const { start, delay, duration, kind, target } of slide.animations ?? []) {
+        if (start === "click" || kind !== "entrance") break;
+        began += delay ?? 0;
+        if (under.has(target) || slide.elements.some((element) => element.group === target && under.has(element.id))) end = Math.max(end, began + (duration ?? 0));
+      }
+    const timer = setTimeout(() => setArrived(slide.id), arrives ? wait + end * 1000 : 0);
+    return () => clearTimeout(timer);
+  }, [slide.id, wait, arrives]);
+  const shown = (id: string) => working.includes(id) && (arrived === slide.id || !!step);
+  return { works, shown, runs: (id: string) => runs || working.includes(id), over: new Map(list.flatMap((one) => one.over.map((id) => [id, shown(one.id)] as const))) };
 }
 
 /** What an element throws behind it (issue #846), around it as drawn: so it falls the same way however the element is turned. */

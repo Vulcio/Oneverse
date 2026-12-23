@@ -77,8 +77,10 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
   const { t } = useTranslation();
   const [busy, setBusy] = useState<string | null>(null);
   const [moving, setMoving] = useState(true);
+  const [working, setWorking] = useState(true);
   const convert = async () => {
     if (!file || busy) return;
+    const keeps = moving && working;
     setBusy(t("slidesApp.htmlSlides.reading", { n: 0, count: element.pages }));
     try {
       const read = await readHtmlPresentation(file.url, size, !moving, (n) => setBusy(t("slidesApp.htmlSlides.reading", { n, count: element.pages })));
@@ -121,14 +123,16 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
         fonts.push(face);
         await loadEmbeddedFont(face, sent.url);
       }
-      const slides = deckSlidesFromHtml(read.pages, read.links, { name: file.filename, titles: element.titles, file: (src) => kept.get(src), ...(moving ? { motion: read.motion } : {}) });
+      const slides = deckSlidesFromHtml(read.pages, read.links, { name: file.filename, titles: element.titles, file: (src) => kept.get(src), ...(moving ? { motion: read.motion } : {}), ...(keeps ? { parts: { file: file.id, view: size, list: read.parts } } : {}) });
       await placeWords(slides);
       onFiles(uploaded);
       onChange((document) => deckInsertSlides({ ...document, ...(fonts.length ? { fonts: deckFontsWith(document.fonts ?? [], fonts) } : {}), slides: document.slides.map((one) => (one.id === slide.id ? { ...one, hidden: true } : one)) }, slide.id, slides));
       onDone(slides[0]!.id);
-      const working = read.pages.reduce((count, page) => count + page.working, 0);
+      // Forms and drawings that work on a page whose working parts weren't kept.
+      const stopped = read.pages.some((page) => page.working > 0 && !(keeps && read.parts.some((part) => part.page === page.page)));
+      const staying = keeps ? read.parts.length : 0;
       const lost = read.motion.reduce((count, page) => count + page.other, 0);
-      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", refused ? t("slidesApp.htmlSlides.lostFonts", { count: refused }) : "", lost ? t("slidesApp.htmlSlides.lostMotion", { count: lost }) : "", working ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
+      const notes = [left ? t("slidesApp.htmlSlides.leftOut", { count: left }) : "", read.unread ? t("slidesApp.htmlSlides.unread", { count: read.unread }) : "", refused ? t("slidesApp.htmlSlides.lostFonts", { count: refused }) : "", lost ? t("slidesApp.htmlSlides.lostMotion", { count: lost }) : "", staying ? t("slidesApp.htmlSlides.works", { count: staying }) : "", stopped ? t("slidesApp.htmlSlides.working") : ""].filter(Boolean);
       toast.success(t("slidesApp.htmlSlides.done", { count: slides.length }), { description: [...notes, t("slidesApp.htmlSlides.kept")].join(" ") });
     } catch {
       toast.error(t("slidesApp.htmlSlides.failed"));
@@ -142,6 +146,10 @@ export function HtmlToSlides({ deckId, size, slide, element, file, onFiles, onCh
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" className="size-4 accent-primary" checked={moving} disabled={!!busy} onChange={(event) => setMoving(event.target.checked)} data-testid="html-to-slides-movement" />
         {t("slidesApp.htmlSlides.movement")}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-primary" checked={working && moving} disabled={!!busy || !moving} onChange={(event) => setWorking(event.target.checked)} data-testid="html-to-slides-working" />
+        {t("slidesApp.htmlSlides.keepWorking")}
       </label>
       <Button size="sm" variant="outline" disabled={!!busy || !file} onClick={() => void convert()} data-testid="html-to-slides-start">
         {busy ? <Spinner /> : <SquarePen />}

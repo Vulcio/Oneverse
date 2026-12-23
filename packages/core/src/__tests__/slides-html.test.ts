@@ -1,6 +1,6 @@
 import { deckFlight } from "../slides/canvas.js";
 import { describe, expect, it } from "vite-plus/test";
-import { deckFont, deckFontsWith, deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlActsSince, htmlDeckSource, HtmlPageFontSchema, htmlPageFonts, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
+import { copyDeckSlide, deckFont, deckFontsWith, deckGoTos, deckSlides, deckSlidesFromHtml, deckSlideSteps, emptyDeckDocument, generateId, HTML_DECK_POLICY, htmlActsFollow, htmlActsSince, htmlDeckSource, HtmlPageFontSchema, htmlPageFonts, htmlPagePictures, HtmlPageMotionSchema, HtmlPageReadSchema, ID_PREFIXES, newDeckSlide, readDeckDocument, samePresenting, type DeckElement, type SyncPresenting } from "../index.js";
 
 const html = (pages: number, titles: string[]): DeckElement => ({ id: generateId(ID_PREFIXES.slideElement), kind: "html", file: "file_1", x: 0, y: 0, w: 1920, h: 1080, pages, titles });
 
@@ -65,6 +65,25 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     expect(slides.map((slide) => [slide.name, slide.source])).toEqual([["Welcome", { kind: "html", name: "Guide.html", page: 1 }], ["Middle", { kind: "html", name: "Guide.html", page: 2 }], [null, { kind: "html", name: "Guide.html", page: 3 }]]);
     expect(slides[0]!.notes).toBe("Say hello");
     expect(readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides }))).slides).toEqual(slides);
+  });
+
+  it("keeps what works on a page as a part of it, over its still elements (issue #897)", () => {
+    const part = { page: 0, paths: ["/1/0/"], items: [0, 1], x: 100, y: 80, w: 400, h: 60 };
+    const slides = deckSlidesFromHtml(pages, [], { name: "Guide.html", titles: [], file: () => null, parts: { file: "file_page", view: { width: 1920, height: 1080 }, list: [part] } });
+    const [slide] = slides;
+    const works = slide!.elements.at(-1)!;
+    const at = { x: 100, y: 80, w: 400, h: 60 };
+    expect(works).toMatchObject({ kind: "html", box: true, file: "file_page", ...at, part: { page: 0, paths: ["/1/0/"], view: { w: 1920, h: 1080 }, at } });
+    const over = (one: DeckElement) => (one.kind === "html" ? one.part?.over : undefined);
+    expect(over(works)).toEqual(slide!.elements.slice(0, 2).map((element) => element.id));
+    expect(slides.slice(1).some((one) => one.elements.some((element) => element.kind === "html"))).toBe(false);
+    expect(readDeckDocument(JSON.parse(JSON.stringify({ ...emptyDeckDocument(), slides }))).slides).toEqual(slides);
+    // A copy's part is over the copy's own elements.
+    const copy = copyDeckSlide(slide!);
+    expect(over(copy.elements.at(-1)!)).toEqual(copy.elements.slice(0, 2).map((element) => element.id));
+    // The page it runs is told which part to show; without one, it's shown whole.
+    expect(htmlDeckSource("<p>Hi</p>", "", false, { page: 0, paths: ["/1/0/"] })).toContain("/1/0/");
+    expect(htmlDeckSource("<p>Hi</p>")).not.toContain("/1/0/");
   });
 
   it("writes a text's look once, and only what differs on its runs", () => {

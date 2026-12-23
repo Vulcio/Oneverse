@@ -134,6 +134,10 @@ slide, its `pages` the slide's steps named by their `titles`; with `box: true` (
 size, whose pages are its own and which draws no ground. What whoever presents does in it (`HtmlAct`) goes in
 `SyncPresenting.pressed` too, as a press of the element with its `act`, and every screen does it again; a field typed further
 or a slider slid on replaces its last act (`htmlActsSince()`). It's heard only on screens and in Play.
+With a `part` (issue #897) it's only what works on one `page` of its file: the elements at `paths` in the page, the rest
+hidden, the page laid out `view` big and its box `at` put where the element is. It does the page's own "next" as its slide's
+steps go. `over` names the slide's elements that draw the same, still: they're hidden once it works, and are what's seen where
+it doesn't run (the editor, a thumbnail, a printed page, an app without the frame).
 
 An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
 operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the

@@ -113,7 +113,7 @@ export function ElementPanel({
     <ThemeContext.Provider value={theme ?? null}>
     <ModeContext.Provider value={{ advanced, size: slideSize }}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel" data-mode={advanced ? "advanced" : "simple"}>
-      <h2 className="text-sm font-medium">{only === "html" && single?.kind === "html" && single.box ? t("slidesApp.htmlPiece.name") : single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
+      <h2 className="text-sm font-medium">{only === "html" && single?.kind === "html" && single.box ? t(single.part ? "slidesApp.htmlPiece.partName" : "slidesApp.htmlPiece.name") : single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
 
       {notice}
       {fill}
@@ -639,13 +639,13 @@ function HtmlLook({ html, onChange }: { html: Html; onChange: Change }) {
   const { t } = useTranslation();
   return (
     <Group title={t("slidesApp.htmlPiece.name")}>
-      {html.pages > 1 || !html.box ? (
+      {!html.part && (html.pages > 1 || !html.box) ? (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={!!html.box} onChange={(event) => onChange((element) => (element.kind === "html" ? clean({ ...element, box: event.target.checked || undefined }) : element))} data-testid="html-box" />
           {t("slidesApp.htmlPiece.box")}
         </label>
       ) : null}
-      <p className="text-xs text-muted-foreground">{t(html.box ? "slidesApp.htmlPiece.hint" : "slidesApp.htmlPiece.wholeHint")}</p>
+      <p className="text-xs text-muted-foreground">{t(html.part ? "slidesApp.htmlPiece.partHint" : html.box ? "slidesApp.htmlPiece.hint" : "slidesApp.htmlPiece.wholeHint")}</p>
     </Group>
   );
 }

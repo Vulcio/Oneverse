@@ -1,4 +1,4 @@
-import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActAgain, htmlActsSince, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type SyncPresenting } from "@oneverse/core";
+import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActAgain, htmlActsSince, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type HtmlPart, type SyncPresenting } from "@oneverse/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { placeIn, usePressShown } from "./deck-pointing.js";
 
@@ -82,14 +82,14 @@ const TAP_MS = 700;
 
 const sources = new Map<string, Promise<string>>();
 /** A presentation's file, read once per address (a screen's kept copy offline), made ready to show. */
-function sourceOf(url: string, quiet: boolean): Promise<string> {
+export function htmlSourceOf(url: string, quiet: boolean, part: Pick<HtmlPart, "page" | "paths"> | null = null): Promise<string> {
   let source = sources.get(url);
   if (!source) {
     source = fetch(url).then((response) => (response.ok ? response.text() : Promise.reject(new Error(`${response.status}`))));
     source.catch(() => sources.delete(url));
     sources.set(url, source);
   }
-  return source.then((html) => htmlDeckSource(html, "", quiet));
+  return source.then((html) => htmlDeckSource(html, "", quiet, part));
 }
 
 /**
@@ -139,7 +139,7 @@ export function DeckHtml({ element, url, place, slideId, plays }: { element: Ext
     const { url, plays } = latest.current;
     waiting.current = !url;
     if (!url) return;
-    sourceOf(url, !plays)
+    htmlSourceOf(url, !plays)
       .then((html) => send({ type: "load", html }))
       .catch(() => undefined);
   };

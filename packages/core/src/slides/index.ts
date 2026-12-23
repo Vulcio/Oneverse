@@ -7,7 +7,7 @@ import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
 import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
-import { HTML_DECK_LIMITS } from "./html.js";
+import { HTML_DECK_LIMITS, HtmlPartSchema } from "./html.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./light.js";
@@ -304,6 +304,8 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     pages: z.number().int().min(1).max(HTML_DECK_LIMITS.pages),
     titles: z.array(z.string().max(HTML_DECK_LIMITS.title)).max(HTML_DECK_LIMITS.pages).default([]),
     box: z.literal(true).optional(),
+    /** In a box, only a part of one of its pages, working (issue #897), its "next" done as the slide's steps go. */
+    part: HtmlPartSchema.optional(),
   }),
   z.strictObject({
     ...placed,
@@ -577,6 +579,11 @@ export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckS
   return DeckSlideSchema.parse({ id: generateId(ID_PREFIXES.slide), ...fields });
 }
 
+/** An HTML piece's working part (issue #897), over the copies (`ids`) of what it was over. */
+export function deckPartOver<T extends DeckElement>(element: T, ids: ReadonlyMap<string, string>): T {
+  return element.kind === "html" && element.part ? { ...element, part: { ...element.part, over: element.part.over.flatMap((id) => ids.get(id) ?? []) } } : element;
+}
+
 /** A new slide from one of the deck's own layouts (issue #720): its background and elements, with fresh ids, its placeholders to fill in. */
 export function deckSlideFromLayout(layout: DeckLayout): DeckSlide {
   const groups = new Map<string, string>();
@@ -591,7 +598,7 @@ export function deckSlideFromLayout(layout: DeckLayout): DeckSlide {
 /** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
 export function copyDeckSlide(slide: DeckSlide): DeckSlide {
   const ids = new Map(slide.elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
-  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
+  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...deckPartOver(structuredClone(element), ids), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
   // Its elements name the ones they copy, so a Morph pairs them; its animations follow their new ids (issue #652); a group keeps its id, which is only the slide's.
   // Its place on the map stays the one it copies': the copy is on the path (issue #831).
   delete copy.place;
