@@ -1,4 +1,4 @@
-import { DECK_PARAGRAPH_ATTRS, DECK_STYLE_ATTRS, deckListItems, deckListMarkers, deckTextDoc, deckTextParagraphs, type DeckElement, type DeckParagraph } from "@oneverse/core";
+import { DECK_PARAGRAPH_ATTRS, DECK_STYLE_ATTRS, deckShadowCss, deckListItems, deckListMarkers, deckTextDoc, deckTextParagraphs, type DeckElement, type DeckParagraph } from "@oneverse/core";
 import { Mark, Node, type Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
@@ -34,7 +34,7 @@ export function DeckTextEditor({ element, look, onChange, onDone, onReady }: { e
     onReady(editor);
     return () => onReady(null);
   }, [editor, onReady]);
-  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look, lift) }} />;
+  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look, lift), filter: deckShadowCss(element.shadow, look.brandColors) }} />;
 }
 
 /** CSS properties as an element's `style` attribute (ProseMirror renders plain HTML). */

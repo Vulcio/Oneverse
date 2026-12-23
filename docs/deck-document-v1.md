@@ -106,6 +106,8 @@ An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever p
 operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the
 deck no longer has does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).
 
+- **`shadow`**, on any element: `color`, `alpha`, how soft (`blur`) and how far it falls across (`x`) and down (`y`) the slide, in the deck's units; it
+  doesn't turn with the element. It's thrown by what's drawn: the letters of a text with no `fill`, a picture's own outline (`deckShadowCss()`).
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in, and `script`: `super` or `sub`, raised or lowered at two thirds of the size); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no

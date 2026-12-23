@@ -29,7 +29,7 @@ slide.addText("Only for rehearsals", { x: 1, y: 1, w: 11, h: 1.5, fontSize: 40 }
 pptx.addSection({ title: "Teaching" });
 slide = pptx.addSlide({ sectionTitle: "Teaching" });
 slide.addImage({ data: `image/png;base64,${png}`, x: 1, y: 3, w: 4, h: 3 });
-slide.addShape(pptx.ShapeType.star5, { x: 7, y: 2, w: 3, h: 3, fill: { color: "FFCC00" } });
+slide.addShape(pptx.ShapeType.star5, { x: 7, y: 2, w: 3, h: 3, fill: { color: "FFCC00" }, shadow: { type: "outer", color: "112233", opacity: 0.5, blur: 6, offset: 4, angle: 90 } });
 slide.addText("Three points", { x: 1, y: 1, w: 11, h: 1, fontSize: 40 });
 fs.writeFileSync(`${tmp}/talk.pptx`, new Uint8Array(await pptx.write({ outputType: "nodebuffer" })));
 
@@ -73,6 +73,8 @@ try {
     const third = text("ppt/slides/slide3.xml");
     if (!third.includes("Three points") || !third.includes("<p:pic>") || !third.includes("<a:custGeom>")) throw new Error("slide 3's words, picture or drawn shape");
     if (!Object.keys(files).some((name) => name.startsWith("ppt/media/"))) throw new Error("no picture");
+    // The star's shadow, kept on the way in and out (issue #846): 6 points soft, 4 down.
+    if (!/<a:custGeom>.*?<\/a:ln>\s*<a:effectLst><a:outerShdw blurRad="76200" dist="50800" dir="5400000"[^>]*><a:srgbClr val="112233"><a:alpha val="50000"\/>/s.test(third)) throw new Error(`shadow: ${/<a:effectLst>.*?<\/a:effectLst>/s.exec(third)?.[0]}`);
   });
 
   await step("…with its notes and its sections", async () => {

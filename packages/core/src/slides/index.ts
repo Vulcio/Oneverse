@@ -80,6 +80,34 @@ export function deckGradientCss(gradient: DeckGradient | undefined, brandColors:
   if (stops.length < 2) return null;
   return gradient.kind === "radial" ? `radial-gradient(closest-side, ${stops.join(", ")})` : `linear-gradient(${gradient.angle}deg, ${stops.join(", ")})`;
 }
+
+/** What an element throws behind it (issue #846): how far across and down the slide (it doesn't turn with the element), how soft its edge is, all in the canvas's units, and how strong. */
+export const DeckShadowSchema = z.strictObject({
+  color: DeckColorSchema.default("#000000"),
+  alpha: z.number().min(0).max(1).default(0.4),
+  blur: z.number().min(0).max(500).default(12),
+  x: z.number().min(-1000).max(1000).default(0),
+  y: z.number().min(-1000).max(1000).default(6),
+});
+export type DeckShadow = z.infer<typeof DeckShadowSchema>;
+
+/** Shadows ready made, for a 1080-high slide. */
+export const DECK_SHADOWS = {
+  soft: { color: "#000000", alpha: 0.3, blur: 24, x: 0, y: 6 },
+  lifted: { color: "#000000", alpha: 0.35, blur: 48, x: 0, y: 24 },
+  strong: { color: "#000000", alpha: 0.6, blur: 8, x: 8, y: 8 },
+} as const satisfies Record<string, DeckShadow>;
+
+/** A shadow as a CSS filter: thrown by what's drawn (a text's letters when it has no fill, a picture's own outline). None in a colour that isn't there. */
+export function deckShadowCss(shadow: DeckShadow | undefined, brandColors: Record<string, string> = {}): string | undefined {
+  const color = shadow ? deckColor(shadow.color, brandColors) : null;
+  if (!shadow || !color || !/^#[0-9a-f]{6}$/i.test(color)) return undefined;
+  const alpha = Math.round(shadow.alpha * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `drop-shadow(${shadow.x}px ${shadow.y}px ${shadow.blur}px ${color}${alpha})`;
+}
+
 /** A font: a family by name, or a brand's font by its role (`brand:heading`). */
 const font = z.string().trim().min(1).max(80);
 
@@ -155,6 +183,8 @@ const placed = {
   rotate: z.number().min(-360).max(360).optional(),
   /** 0 (invisible) to 1. */
   opacity: z.number().min(0).max(1).optional(),
+  /** Thrown behind it (issue #846). */
+  shadow: DeckShadowSchema.optional(),
   /** Mirrored across (h), upside down (v) or both, before it's turned. */
   flip: z.enum(["h", "v", "hv"]).optional(),
   /** Elements with the same group are chosen, moved and lined up as one (issue #648). */

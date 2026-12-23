@@ -4,7 +4,7 @@ import { OPT, pptPictures, readDrawing, readOptions, type PptOptions, type PptSh
 import { entranceOf, timingXml, transitionXml, type PptEntrance } from "./ppt-motion.js";
 import { PptFile, RT, type PptRecord } from "./ppt-records.js";
 import { numbering, pptDefaults, pptStyles, readText, styleOf, TEXT, textsOf, type PptField, type PptParagraph, type PptStyles } from "./ppt-text.js";
-import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml, placeOf, PptLook, runXml, shapeXml, xfrmXml, type PptScheme, type PptTextContext } from "./ppt-xml.js";
+import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml, placeOf, PptLook, runXml, shadowXml, shapeXml, xfrmXml, type PptScheme, type PptTextContext } from "./ppt-xml.js";
 import { seenThrough } from "./bitmap.js";
 import { backdrop } from "./ppt-backdrop.js";
 import { PPTX_UNPACKED_LIMITS, PptxTooBig } from "./pptx-package.js";
@@ -477,7 +477,7 @@ class Drawer {
       const crop = (option: number) => Math.round(((look.get(option) ?? 0) / 65536) * 100000);
       this.moves(shape, []);
       // One that can't be read is still said to be there, so it's counted among what's left out.
-      return `<p:pic><p:nvPicPr>${id}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel ?? "none"}"/><a:srcRect l="${crop(OPT.cropLeft)}" t="${crop(OPT.cropTop)}" r="${crop(OPT.cropRight)}" b="${crop(OPT.cropBottom)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${shape.options.has(OPT.lineFlags) ? lineXml(look, false) : ""}</p:spPr></p:pic>`;
+      return `<p:pic><p:nvPicPr>${id}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel ?? "none"}"/><a:srcRect l="${crop(OPT.cropLeft)}" t="${crop(OPT.cropTop)}" r="${crop(OPT.cropRight)}" b="${crop(OPT.cropBottom)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${shape.options.has(OPT.lineFlags) ? lineXml(look, false) : ""}${shadowXml(look)}</p:spPr></p:pic>`;
     }
 
     const wordArt = shape.type >= 136 && shape.type <= 175 ? this.wordArt(look, place.w, place.h) : null;
@@ -488,7 +488,7 @@ class Drawer {
     if (holder && !footer && !written) return "";
     this.moves(shape, written?.map((paragraph) => paragraph.level) ?? []);
     const body = written ? `<p:txBody>${wordArt ? '<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/>' : bodyXml(look)}<a:lstStyle/>${paragraphsXml(written, this.context)}</p:txBody>` : "";
-    const drawn = wordArt ? `<p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` : shapeXml(shape, look, place, this.picture);
+    const drawn = wordArt ? `<p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>${shadowXml(look)}</p:spPr>` : shapeXml(shape, look, place, this.picture);
     return `<p:sp><p:nvSpPr>${id}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>${drawn}${body}</p:sp>`;
   }
 

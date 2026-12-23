@@ -1,4 +1,4 @@
-import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { filteredPictureData } from "@oneverse/screen/lib/picture-filter";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type PptxGenJS from "pptxgenjs";
@@ -190,6 +190,13 @@ export function gradientXml(gradient: DeckGradient, brandColors: Record<string, 
   return `<a:gradFill rotWithShape="1"><a:gsLst>${stops}</a:gsLst>${way}</a:gradFill>`;
 }
 
+/** A shadow as PowerPoint writes one (`a:effectLst`), falling the same way however its element is turned. */
+export function shadowXml(shadow: DeckShadow, brandColors: Record<string, string>): string {
+  const emu = (units: number) => Math.round(inches(units) * 914400);
+  const way = Math.round(((Math.atan2(shadow.y, shadow.x) * 180) / Math.PI + 360) * 60000) % 21600000;
+  return `<a:effectLst><a:outerShdw blurRad="${emu(shadow.blur)}" dist="${emu(Math.hypot(shadow.x, shadow.y))}" dir="${way}" algn="ctr" rotWithShape="0"><a:srgbClr val="${hex(deckColor(shadow.color, brandColors)) ?? "000000"}"><a:alpha val="${Math.round(shadow.alpha * 100000)}"/></a:srgbClr></a:outerShdw></a:effectLst>`;
+}
+
 /** The first solid fill in `xml` from `from` (before `before`, when it comes) as `fill`. */
 function replaceFill(xml: string, from: number, end: string, fill: string): string {
   const stop = xml.indexOf(end, from);
@@ -235,11 +242,11 @@ function withParagraphs(xml: string, paragraphs: ReturnType<typeof paragraphXml>
 
 /**
  * What pptxgenjs can't write put into its file. Gradients, as it draws only
- * solid fills: an element's by the name it was given (`oneverse-gradient-N`),
- * a slide's background by the slide. Lists' and tabs' own looks, by the mark
+ * solid fills, and shadows: an element's by the name it was given
+ * (`oneverse-look-N`), a slide's background by the slide. Lists' and tabs' own looks, by the mark
  * before their words.
  */
-function withLooks(file: Uint8Array, elements: string[], backgrounds: Map<number, string>, paragraphs: ReturnType<typeof paragraphXml>[]): Uint8Array {
+function withLooks(file: Uint8Array, elements: { fill?: string; shadow?: string }[], backgrounds: Map<number, string>, paragraphs: ReturnType<typeof paragraphXml>[]): Uint8Array {
   if (!elements.length && !backgrounds.size && !paragraphs.length) return file;
   const files = unzipSync(file);
   for (const name of Object.keys(files)) {
@@ -251,10 +258,13 @@ function withLooks(file: Uint8Array, elements: string[], backgrounds: Map<number
       const at = xml.indexOf("<p:bgPr>");
       if (at >= 0) xml = replaceFill(xml, at, "</p:bgPr>", background);
     }
-    for (let at = xml.indexOf('name="oneverse-gradient-'); at >= 0; at = xml.indexOf('name="oneverse-gradient-', at + 1)) {
-      const index = Number(/oneverse-gradient-(\d+)/.exec(xml.slice(at, at + 40))![1]);
-      const shapeProps = xml.indexOf("<p:spPr>", at);
-      if (shapeProps >= 0 && elements[index]) xml = replaceFill(xml, shapeProps, "<a:ln", elements[index]);
+    for (let at = xml.indexOf('name="oneverse-look-'); at >= 0; at = xml.indexOf('name="oneverse-look-', at + 1)) {
+      const look = elements[Number(/oneverse-look-(\d+)/.exec(xml.slice(at, at + 40))![1])];
+      const shapeProps = xml.indexOf("<p:spPr", at);
+      if (shapeProps < 0 || !look) continue;
+      if (look.fill) xml = replaceFill(xml, shapeProps, "<a:ln", look.fill);
+      const end = xml.indexOf("</p:spPr>", shapeProps);
+      if (look.shadow && end >= 0) xml = xml.slice(0, end) + look.shadow + xml.slice(end);
     }
     files[name] = strToU8(withParagraphs(xml, paragraphs));
   }
@@ -315,14 +325,14 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   pres.title = input.name;
   if (deck.theme?.fonts.heading) pres.theme = { headFontFace: deck.theme.fonts.heading, bodyFontFace: deck.theme.fonts.body ?? deck.theme.fonts.heading };
   let leftOut = 0;
-  const gradients: string[] = [];
+  const looks: Parameters<typeof withLooks>[1] = [];
   const paragraphLooks: ReturnType<typeof paragraphXml>[] = [];
   const backgroundGradients = new Map<number, string>();
-  /** A name that has the element's gradient put in once the file is written. */
-  const gradientName = (gradient: DeckGradient | undefined) => {
-    if (!gradient) return undefined;
-    gradients.push(gradientXml(gradient, brandColors));
-    return `oneverse-gradient-${gradients.length - 1}`;
+  /** A name that has the element's gradient and shadow put in once the file is written. */
+  const lookName = (element: DeckElement, gradient?: DeckGradient) => {
+    if (!gradient && !element.shadow) return undefined;
+    looks.push({ ...(gradient ? { fill: gradientXml(gradient, brandColors) } : {}), ...(element.shadow ? { shadow: shadowXml(element.shadow, brandColors) } : {}) });
+    return `oneverse-look-${looks.length - 1}`;
   };
 
   // PowerPoint's sections hold runs of slides: one for each run of ours, and one for slides before the first.
@@ -418,7 +428,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
             fit: "none",
             wrap: !element.nowrap,
             fontFace: brandFont(element.font),
-            objectName: fill ? gradientName(element.gradient) : undefined,
+            objectName: lookName(element, fill ? element.gradient : undefined),
           });
           break;
         }
@@ -438,6 +448,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
             fontFace: brandFont(element.font),
             lineSpacingMultiple: element.lineHeight,
             fill: element.fill ? { color: color(element.fill) } : undefined,
+            objectName: lookName(element),
           });
           break;
         }
@@ -454,7 +465,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
                 transparency,
               }
             : { type: "none" };
-          const look = { ...box, fill: fill ? { color: fill, transparency } : { type: "none" as const }, line, objectName: gradientName(element.gradient) };
+          const look = { ...box, fill: fill ? { color: fill, transparency } : { type: "none" as const }, line, objectName: lookName(element, element.gradient) };
           if (element.shape === "path") {
             const drawn = element.path && element.pathBox ? pathPoints(element.path, element.pathBox, box.w, box.h) : [];
             if (!drawn.length) {
@@ -462,7 +473,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
               break;
             }
             page.addShape("custGeom" as PptxGenJS.ShapeType, { ...look, points: drawn as PptxGenJS.ShapeProps["points"] });
-          } else if (element.shape === "line") page.addShape(pres.ShapeType.line, { ...box, line });
+          } else if (element.shape === "line") page.addShape(pres.ShapeType.line, { ...box, line, objectName: look.objectName });
           else if (element.shape === "ellipse") page.addShape(pres.ShapeType.ellipse, look);
           else if (element.radius) page.addShape(pres.ShapeType.roundRect, { ...look, rectRadius: Math.min(inches(element.radius), box.w / 2, box.h / 2) });
           else page.addShape(pres.ShapeType.rect, look);
@@ -473,7 +484,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
           // PowerPoint has no such filters: the picture goes in as it looks, already fitted and cropped.
           const filtered = file && element.filter ? await filteredPictureData(element.filter, [...files.values()], { url: file.url, box: { w: element.w, h: element.h }, fit: element.fit, crop: element.crop }) : null;
           if (filtered) {
-            page.addImage({ ...box, data: filtered, rounding: element.round || undefined, transparency, altText: element.credit });
+            page.addImage({ ...box, data: filtered, rounding: element.round || undefined, transparency, altText: element.credit, objectName: lookName(element) });
             break;
           }
           const picture = await fileData(element.file);
@@ -493,7 +504,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
             size = { w: box.w, h: box.w * ratio };
             sizing = { type: element.fit, w: box.w, h: box.h };
           }
-          page.addImage({ ...box, ...size, data: picture, sizing, rounding: element.round || undefined, transparency, altText: element.credit });
+          page.addImage({ ...box, ...size, data: picture, sizing, rounding: element.round || undefined, transparency, altText: element.credit, objectName: lookName(element) });
           break;
         }
         case "video": {
@@ -527,7 +538,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   }
 
   const written = new Uint8Array((await pres.write({ outputType: "arraybuffer", compression: true })) as ArrayBuffer);
-  const file = withLooks(written, gradients, backgroundGradients, paragraphLooks);
+  const file = withLooks(written, looks, backgroundGradients, paragraphLooks);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([file as BlobPart], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }));
   link.download = `${deckFileName(input.name)}.pptx`;

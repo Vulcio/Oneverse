@@ -1,10 +1,11 @@
-import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
 import { markedLook, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
+import { SHADOW_MARK } from "./pptx-shadows.js";
 import { isSignFont, signsOf } from "./symbol-fonts.js";
 
 /**
@@ -125,8 +126,8 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
       const id = (element as { id?: unknown }).id;
       if (own && shapes && typeof id === "string" && id && elements.length > from) shapes.set(id, [...(shapes.get(id) ?? []), ...elements.slice(from).map((made) => made.id)]);
       // What pairs them with the slide before's in a Morph (issue #652): a shape's name, or any "!!" one PowerPoint forces a pair with.
-      const name = (element as { name?: unknown }).name;
-      if (typeof name === "string" && name.trim()) for (const made of elements.slice(from)) if (!made.morph && (made.kind === "shape" || name.startsWith("!!"))) made.morph = name.trim().slice(0, DECK_LIMITS.name);
+      const name = nameOf(element);
+      if (name) for (const made of elements.slice(from)) if (!made.morph && (made.kind === "shape" || name.startsWith("!!"))) made.morph = name.slice(0, DECK_LIMITS.name);
     }
   };
 
@@ -194,11 +195,13 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         const hasText = !!element.content && /\S/.test(htmlText(element.content));
         const valign = element.vAlign === "mid" ? "middle" : element.vAlign === "down" ? "bottom" : "top";
         const drawn = element.type === "shape" ? pathOf(element) : undefined;
+        const shadow = shadowOf(element, words.rotate ?? 0, place.scale);
+        const before = elements.length;
         if (picture) {
           // A shape filled with a picture: the picture stretched over its box, cut to its outline.
           const cut = geometry === "ellipse" ? { round: true } : geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : geometry !== "rect" && drawn ? drawn : {};
           // A picture made a shape before reading (pptx-prepare.ts) carries its crop in its name.
-          const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(element.name ?? "") : null;
+          const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(nameOf(element)) : null;
           const crop = marked ? cropOf({ l: Number(marked[1]) / 1000, t: Number(marked[2]) / 1000, r: Number(marked[3]) / 1000, b: Number(marked[4]) / 1000 }) : undefined;
           elements.push({ ...at, kind: "picture", file: picture, fit: "fill", ...cut, ...(crop ? { crop } : {}) });
         }
@@ -221,7 +224,11 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
             count("shapes", 1, at);
           }
         }
-        if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
+        // Thrown by what it's drawn as: a see-through fill under its line, once; an elbow's parts, each.
+        if (shadow) for (const made of /onnector/.test(geometry) ? elements.slice(before) : elements.slice(before, before + 1)) made.shadow = shadow;
+        // With nothing behind them, by its words; else those have their own.
+        const wordsShadow = (elements.length === before || !(fill || picture) ? shadow : undefined) ?? wordShadow(element.content, place.scale);
+        if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}), ...(wordsShadow ? { shadow: wordsShadow } : {}) });
         break;
       }
     }
@@ -383,6 +390,34 @@ export function elbow(at: Placed, bend: number): Placed[] {
     const flip = `${end.x < start.x - 0.5 ? "h" : ""}${end.y < start.y - 0.5 ? "v" : ""}` as "" | "h" | "v" | "hv";
     return [{ x: Math.round(Math.min(start.x, end.x)), y: Math.round(Math.min(start.y, end.y)), w, h, ...(flip ? { flip } : {}) }];
   });
+}
+
+/** An element's name in the PowerPoint, without the shadow put in it. */
+const nameOf = (element: PptxElement) => {
+  const { name } = element as { name?: unknown };
+  return typeof name === "string" ? name.replace(SHADOW_MARK, "").trim() : "";
+};
+
+/** A shadow a deck can hold: a point is `scale` of its units. */
+function shadowAt(color: DeckColor, alpha: number, blur: number, x: number, y: number, scale: number): DeckShadow {
+  const units = (points: number, most: number) => Math.max(-most, Math.min(most, Math.round(points * scale * 10) / 10));
+  return { color, alpha: Math.round(alpha * 100) / 100, blur: units(blur, 500), x: units(x, 1000), y: units(y, 1000) };
+}
+
+/** The shadow in an element's name (pptx-shadows.ts), its way on the slide: one that turns with its shape turned as it is. */
+function shadowOf(element: PptxElement, turn: number, scale: number): DeckShadow | undefined {
+  const [, color, alpha, blur, x, y, turns] = SHADOW_MARK.exec(String((element as { name?: unknown }).name ?? "")) ?? [];
+  if (!color) return undefined;
+  const angle = turns === "1" ? (turn * Math.PI) / 180 : 0;
+  const [across, down] = [Number(x) / 12700, Number(y) / 12700];
+  return shadowAt(color, Number(alpha), Number(blur) / 12700, across * Math.cos(angle) - down * Math.sin(angle), across * Math.sin(angle) + down * Math.cos(angle), scale);
+}
+
+/** The shadow a box's first words have. */
+function wordShadow(html: string | undefined, scale: number): DeckShadow | undefined {
+  const [, x, y, blur, value] = /text-shadow:\s*(-?[\d.e-]+)pt\s+(-?[\d.e-]+)pt\s+(?:([\d.e-]+)pt)?\s*(#[0-9a-f]+|rgba?\([^)]*\))/i.exec(html ?? "") ?? [];
+  const color = hex(value);
+  return color && (Number(x) || Number(y) || Number(blur)) ? shadowAt(color, alphaOf(value), Number(blur ?? 0), Number(x), Number(y), scale) : undefined;
 }
 
 /** A shape's fill and line: one drawing, or a see-through fill under a solid line as two (a deck's opacity is the whole element's). */

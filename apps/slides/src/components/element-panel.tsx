@@ -1,4 +1,4 @@
-import { DECK_FONT_CHOICES, DECK_NUMBERINGS, deckNumber, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckTheme, type DeckLineEnd, type DeckNumbering, type DeckParagraph } from "@oneverse/core";
+import { DECK_SHADOWS, type DeckShadow, DECK_FONT_CHOICES, DECK_NUMBERINGS, deckNumber, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckTheme, type DeckLineEnd, type DeckNumbering, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, ExternalLink, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
@@ -128,6 +128,8 @@ export function ElementPanel({
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
       {only === "picture" || only === "video" ? <ElementFilter elements={elements as (Picture | Video)[]} onChange={onChange} /> : null}
 
+      {elements.every((element) => SHADOWED.includes(element.kind)) ? <ShadowLook elements={elements} onChange={onChange} /> : null}
+
       {slides.length && elements.every((element) => element.kind !== "html" && element.kind !== "sound") ? (
         <Group title={t("slidesApp.goTo.title")}>
           <NativeSelect
@@ -217,6 +219,44 @@ export function ElementPanel({
     </ModeContext.Provider>
     </ThemeContext.Provider>
     </BrandContext.Provider>
+  );
+}
+
+/** What can have a shadow: what's drawn on the slide by itself. */
+const SHADOWED: DeckElement["kind"][] = ["text", "shape", "picture", "video", "passage"];
+
+/** The chosen elements' shadow (issue #846): none, one ready made, or, in Advanced, its own. */
+function ShadowLook({ elements, onChange }: { elements: DeckElement[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const { advanced, size } = useContext(ModeContext);
+  const { shadow } = elements[0]!;
+  // Ready made for a 1080-high slide.
+  const scale = size.height / 1080;
+  const made = (name: keyof typeof DECK_SHADOWS): DeckShadow => ({ ...DECK_SHADOWS[name], blur: Math.round(DECK_SHADOWS[name].blur * scale), x: Math.round(DECK_SHADOWS[name].x * scale), y: Math.round(DECK_SHADOWS[name].y * scale) });
+  const names = Object.keys(DECK_SHADOWS) as (keyof typeof DECK_SHADOWS)[];
+  const same = (one: DeckShadow) => !!shadow && (["color", "alpha", "blur", "x", "y"] as const).every((key) => one[key] === shadow[key]);
+  const chosen = shadow ? (names.find((name) => same(made(name))) ?? "own") : "none";
+  const set = (next: DeckShadow | undefined, field?: string) => onChange((element) => clean({ ...element, shadow: next }), field);
+  const number = (key: "blur" | "x" | "y", min: number, max: number) => <NumberField label={t(`slidesApp.shadow.${key}`)} value={shadow![key]} min={min} max={max} onChange={(value) => set({ ...shadow!, [key]: value }, `shadow-${key}`)} testId={`shadow-${key}`} />;
+  return (
+    <Group title={t("slidesApp.shadow.title")}>
+      <NativeSelect compact value={chosen} onChange={(event) => set(event.target.value === "none" ? undefined : event.target.value === "own" ? shadow : made(event.target.value as keyof typeof DECK_SHADOWS))} aria-label={t("slidesApp.shadow.title")} data-testid="element-shadow">
+        {["none", ...names, ...(chosen === "own" ? ["own"] : [])].map((name) => (
+          <option key={name} value={name}>
+            {t(`slidesApp.shadow.${name}`)}
+          </option>
+        ))}
+      </NativeSelect>
+      {advanced && shadow ? (
+        <div className="grid grid-cols-2 gap-2">
+          <ColorField label={t("slidesApp.shadow.color")} value={shadow.color} onChange={(value) => set({ ...shadow, color: value ?? "#000000" }, "shadow-color")} testId="shadow-color" />
+          <NumberField label={t("slidesApp.shadow.alpha")} value={Math.round(shadow.alpha * 100)} min={0} max={100} onChange={(value) => set({ ...shadow, alpha: value / 100 }, "shadow-alpha")} testId="shadow-alpha" />
+          {number("blur", 0, 500)}
+          {number("x", -1000, 1000)}
+          {number("y", -1000, 1000)}
+        </div>
+      ) : null}
+    </Group>
   );
 }
 

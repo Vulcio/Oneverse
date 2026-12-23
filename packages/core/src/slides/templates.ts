@@ -1018,7 +1018,14 @@ function scaledElement(element: DeckElement, from: { width: number; height: numb
   const scale = Math.min(to.width / from.width, to.height / from.height);
   const dx = (to.width - from.width * scale) / 2;
   const dy = (to.height - from.height * scale) / 2;
-  const place = { x: round(element.x * scale + dx), y: round(element.y * scale + dy), w: round(element.w * scale), h: round(element.h * scale) };
+  const { shadow } = element;
+  const place = {
+    x: round(element.x * scale + dx),
+    y: round(element.y * scale + dy),
+    w: round(element.w * scale),
+    h: round(element.h * scale),
+    ...(shadow ? { shadow: { ...shadow, x: round(shadow.x * scale), y: round(shadow.y * scale), blur: Math.min(500, round(shadow.blur * scale)) } } : {}),
+  };
   switch (element.kind) {
     case "text":
       return { ...element, ...place, size: round(element.size * scale), ...(element.letterSpacing ? { letterSpacing: round(element.letterSpacing * scale) } : {}), paragraphs: element.paragraphs.map((paragraph) => scaledParagraph(paragraph, scale)) };

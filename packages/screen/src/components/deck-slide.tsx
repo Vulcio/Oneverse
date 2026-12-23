@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckPlaces, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckPlaces, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -187,7 +187,9 @@ export function DeckSlideView({
           {slide.elements.map((element) => {
             const drawn = (
               <>
-                <Element element={element} look={look} file={file} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                <Shadow element={element} look={look}>
+                  <Element element={element} look={look} file={file} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                </Shadow>
                 {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
               </>
             );
@@ -217,6 +219,17 @@ export function DeckSlideView({
       </DeckStepHere.Provider>
       </DeckScale.Provider>
     </QuizHere.Provider>
+  );
+}
+
+/** What an element throws behind it (issue #846), around it as drawn: so it falls the same way however the element is turned. */
+function Shadow({ element, look, children }: { element: DeckElement; look: DeckLook; children: ReactNode }) {
+  const filter = deckShadowCss(element.shadow, look.brandColors);
+  if (!filter) return <>{children}</>;
+  return (
+    <div data-shadow="" style={{ position: "absolute", inset: 0, filter }}>
+      {children}
+    </div>
   );
 }
 

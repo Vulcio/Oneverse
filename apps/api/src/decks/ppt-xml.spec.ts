@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { OPT } from "./ppt-drawing.js";
-import { fillXml, paragraphsXml, PptLook, type PptTextContext } from "./ppt-xml.js";
+import { fillXml, paragraphsXml, PptLook, runXml, shadowXml, type PptTextContext } from "./ppt-xml.js";
 
 const scheme = ["FFFFFF", "000000", "808080", "000000", "BBE0E3", "333399", "009999", "99CC00"];
 const DEGREE = 65536;
@@ -29,6 +29,21 @@ describe("an old PowerPoint's looks (issue #841)", () => {
 
   it("…to white, where it doesn't say its other colour", () => {
     expect(gradient(0, 100, false)).toEqual(["0 FF0000", "100 FFFFFF"]);
+  });
+
+  it("reads a shape's shadow, where it has one: down and right by 2 points, unless it says (issue #846)", () => {
+    const shadow = (options: [number, number][]) => shadowXml(new PptLook([new Map(options.map(([id, value]) => [id, { value }])) as never], scheme));
+    expect(shadow([])).toBe("");
+    expect(shadow([[OPT.shadowFlags, 0x20000]])).toBe("");
+    expect(shadow([[OPT.shadowFlags, 0x20002]])).toContain('blurRad="0" dist="35921" dir="2700000" algn="ctr" rotWithShape="0"><a:srgbClr val="808080"/>');
+    expect(shadow([[OPT.shadowFlags, 0x20002], [OPT.shadowAcross, 0], [OPT.shadowDown, -12700], [OPT.shadowColor, 0x0000ff], [OPT.shadowOpacity, 32768], [OPT.shadowBlur, 25400]])).toContain('blurRad="25400" dist="12700" dir="16200000" algn="ctr" rotWithShape="0"><a:srgbClr val="ff0000"><a:alpha val="50000"/>');
+  });
+
+  it("gives shadowed words a shadow that shows behind them", () => {
+    const context = { scheme, fonts: ["Arial"], link: () => null } as unknown as PptTextContext;
+    expect(runXml({}, context)).not.toContain("outerShdw");
+    expect(runXml({ shadow: true, color: 0xfe000000 }, context)).toContain('<a:srgbClr val="C0C0C0"></a:srgbClr></a:outerShdw>');
+    expect(runXml({ shadow: true, color: 0xfeffffff }, context)).toContain('<a:srgbClr val="000000"><a:alpha val="43137"/></a:srgbClr></a:outerShdw>');
   });
 
   it("keeps a symbol font for the signs in it, not the words beside them", () => {

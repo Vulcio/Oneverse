@@ -137,6 +137,14 @@ export function lineXml(look: PptLook, usual = true): string {
   return `<a:ln w="${width}">${solidXml(look.color(look.get(OPT.lineColor) ?? 0), look.get(OPT.lineOpacity))}<a:prstDash val="${DASHES[look.get(OPT.lineDash) ?? 0] ?? "solid"}"/>${end("headEnd", OPT.lineStart, OPT.lineStartWidth, OPT.lineStartLength)}${end("tailEnd", OPT.lineEnd, OPT.lineEndWidth, OPT.lineEndLength)}</a:ln>`;
 }
 
+/** A shape's shadow, or none: an old PowerPoint's falls down and right by 2 points, sharp and grey, unless it says. */
+export function shadowXml(look: PptLook): string {
+  if (!look.is(OPT.shadowFlags, 0x2, false)) return "";
+  const [across, down] = [look.get(OPT.shadowAcross) ?? 25400, look.get(OPT.shadowDown) ?? 25400];
+  const way = Math.round(((Math.atan2(down, across) * 180) / Math.PI + 360) * 60000) % 21600000;
+  return `<a:effectLst><a:outerShdw blurRad="${Math.max(0, Math.min(1270000, look.get(OPT.shadowBlur) ?? 0))}" dist="${Math.min(12700000, Math.round(Math.hypot(across, down)))}" dir="${way}" algn="ctr" rotWithShape="0">${colorXml(look.color(look.get(OPT.shadowColor) ?? 0x808080), look.get(OPT.shadowOpacity))}</a:outerShdw></a:effectLst>`;
+}
+
 /** Where a shape is: its box on the slide, its turn and mirroring. */
 export interface PptPlace {
   x: number;
@@ -167,7 +175,7 @@ export function xfrmXml(place: PptPlace, tag = "a:xfrm", inside = ""): string {
 export function shapeXml(shape: PptShape, look: PptLook, place: PptPlace, picture: (number: number) => string | null): string {
   const { xml, upsideDown } = geometryXml(shape.type, shape.options, place.w, place.h);
   const line = isLine(shape.type);
-  return `<p:spPr>${xfrmXml(upsideDown ? { ...place, flipV: !place.flipV } : place)}${xml}${line ? "<a:noFill/>" : fillXml(look, picture)}${lineXml(look)}</p:spPr>`;
+  return `<p:spPr>${xfrmXml(upsideDown ? { ...place, flipV: !place.flipV } : place)}${xml}${line ? "<a:noFill/>" : fillXml(look, picture)}${lineXml(look)}${shadowXml(look)}</p:spPr>`;
 }
 
 /** How a shape's words sit in it. */
@@ -208,6 +216,12 @@ export function paragraphXml(look: PptParagraphLook, context: PptTextContext, ta
   return `<${tag} marL="${emu(left)}" indent="${emu(indent)}" algn="${ALIGN[look.align ?? 0] ?? "l"}"${look.tabEvery ? ` defTabSz="${emu(look.tabEvery)}"` : ""}${look.rightToLeft ? ' rtl="1"' : ""}${level && tag === "a:pPr" ? ` lvl="${level}"` : ""}>${spacing("lnSpc", look.lineSpacing || undefined)}${spacing("spcBef", look.before)}${spacing("spcAft", look.after)}${bullet}${tabs}${inside}</${tag}>`;
 }
 
+/** Shadowed words, as PowerPoint writes them when it opens an old file: a light grey behind dark words, a see-through black behind light ones. */
+function wordShadow(color: string): string {
+  const light = parseInt(color.slice(0, 2), 16) * 0.3 + parseInt(color.slice(2, 4), 16) * 0.59 + parseInt(color.slice(4, 6), 16) * 0.11 > 64;
+  return `<a:effectLst><a:outerShdw blurRad="38100" dist="38100" dir="2700000" algn="tl"><a:srgbClr val="${light ? "000000" : "C0C0C0"}">${light ? '<a:alpha val="43137"/>' : ""}</a:srgbClr></a:outerShdw></a:effectLst>`;
+}
+
 /** A run's look (`a:rPr`, `a:defRPr`, `a:endParaRPr`). */
 export function runXml(look: PptRunLook, context: PptTextContext, tag = "a:rPr", link: string | null = null, linked = false): string {
   const color = linked ? context.scheme[6]! : textColor(look.color ?? 0x01000000, context.scheme);
@@ -215,7 +229,7 @@ export function runXml(look: PptRunLook, context: PptTextContext, tag = "a:rPr",
   const eastAsian = look.eastAsianFont !== undefined ? context.fonts[look.eastAsianFont] : undefined;
   const symbol = look.symbolFont !== undefined ? context.fonts[look.symbolFont] : undefined;
   const face = (kind: string, name: string | undefined) => (name ? `<a:${kind} typeface="${escapeXml(name)}"/>` : "");
-  return `<${tag} lang="en-US" sz="${Math.max(100, Math.min(400000, Math.round((look.size ?? 18) * 100)))}" b="${look.bold ? 1 : 0}" i="${look.italic ? 1 : 0}"${look.underline || linked ? ' u="sng"' : ""}${look.strike ? ' strike="sngStrike"' : ""}${look.position ? ` baseline="${Math.max(-100, Math.min(100, look.position)) * 1000}"` : ""}><a:solidFill><a:srgbClr val="${color}"/></a:solidFill>${face("latin", symbol ?? font)}${face("ea", eastAsian)}${face("sym", symbol)}${link ? `<a:hlinkClick r:id="${link}"/>` : ""}</${tag}>`;
+  return `<${tag} lang="en-US" sz="${Math.max(100, Math.min(400000, Math.round((look.size ?? 18) * 100)))}" b="${look.bold ? 1 : 0}" i="${look.italic ? 1 : 0}"${look.underline || linked ? ' u="sng"' : ""}${look.strike ? ' strike="sngStrike"' : ""}${look.position ? ` baseline="${Math.max(-100, Math.min(100, look.position)) * 1000}"` : ""}><a:solidFill><a:srgbClr val="${color}"/></a:solidFill>${look.shadow ? wordShadow(color) : ""}${face("latin", symbol ?? font)}${face("ea", eastAsian)}${face("sym", symbol)}${link ? `<a:hlinkClick r:id="${link}"/>` : ""}</${tag}>`;
 }
 
 /** A text's paragraphs (`a:p`). */

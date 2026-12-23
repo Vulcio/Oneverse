@@ -36,6 +36,7 @@ interface PptTab {
 /** How a run of words looks, each part only where it's said. */
 export interface PptRunLook {
   bold?: boolean;
+  shadow?: boolean;
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
@@ -140,6 +141,7 @@ function runLook(from: Reader): PptRunLook {
     if (mask & 1) look.bold = !!(flags & 1);
     if (mask & 2) look.italic = !!(flags & 2);
     if (mask & 4) look.underline = !!(flags & 4);
+    if (mask & 0x10) look.shadow = !!(flags & 0x10);
     if (mask & 0x100) look.strike = !!(flags & 0x100);
     if (mask & 0x3c00) look.extra = (flags >> 10) & 0xf;
   }
