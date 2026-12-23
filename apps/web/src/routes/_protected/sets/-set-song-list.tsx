@@ -19,6 +19,7 @@ import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { useMode } from "#/lib/mode";
+import { useReorderSpeech } from "#/lib/reorder-speech";
 import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
@@ -87,6 +88,7 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const accessibility = useReorderSpeech(items.map((item) => ({ id: item.id, title: setItemTitle(item, t) })));
   const { ref, wide } = useWide(TABLE_MIN_WIDTH);
 
   function onDragEnd({ active, over }: DragEndEvent) {
@@ -119,7 +121,7 @@ export function SetSongList({ setlistId, items, progress, canEdit, ownership, on
 
   return (
     // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
-    <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={accessibility}>
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
         <div ref={ref} className="min-w-0">
           {wide ? (
@@ -242,6 +244,7 @@ function SongRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !canEdit,
+    attributes: { roleDescription: t("sets.reorder.role") },
   });
   const navigate = useNavigate();
   const { mode } = useMode();
