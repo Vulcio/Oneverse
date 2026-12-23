@@ -18,7 +18,7 @@ export function DeckTextEditor({ element, look, onChange, onDone, onReady }: { e
   handlers.current = { onChange, onDone };
   // Made once: the editor lives as long as this box is typed in, and the words come from it from then on.
   const [options] = useState(() => ({
-    extensions: [...deckTextExtensions(look, () => handlers.current.onDone()), ...(element.placeholder ? [Placeholder.configure({ placeholder: element.placeholder })] : [])],
+    extensions: [...deckTextExtensions(look, element.size, () => handlers.current.onDone()), ...(element.placeholder ? [Placeholder.configure({ placeholder: element.placeholder })] : [])],
     content: deckTextDoc(element.paragraphs),
     immediatelyRender: false,
     autofocus: "end" as const,
@@ -49,7 +49,7 @@ const plain = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.
 const defined = (attrs: Record<string, unknown>) => Object.fromEntries(Object.entries(attrs).filter(([, value]) => value !== null && value !== undefined));
 
 /** The editor's schema: exactly what a deck's text can hold (see `deckTextDoc`). */
-function deckTextExtensions(look: DeckLook, done: () => void) {
+function deckTextExtensions(look: DeckLook, size: number, done: () => void) {
   const runMark = (name: string, run: Record<string, boolean>, tags: string[], key?: string) =>
     Mark.create({
       name,
@@ -68,8 +68,9 @@ function deckTextExtensions(look: DeckLook, done: () => void) {
       addAttributes: () => plain(PARAGRAPH_ATTRS),
       parseHTML: () => [{ tag: "p" }, { tag: "li" }, { tag: "h1" }, { tag: "h2" }, { tag: "h3" }, { tag: "div" }],
       renderHTML: ({ node }) => {
-        const paragraph = { runs: [], ...defined(node.attrs) } as DeckParagraph;
-        return ["p", { style: cssText(deckParagraphStyle(paragraph, false, !!paragraph.list)), ...(paragraph.list ? { "data-list": paragraph.list } : {}) }, 0];
+        const runs = node.children.map((child) => ({ text: child.text ?? "\n", ...defined(child.marks.find((mark) => mark.type.name === "textStyle")?.attrs ?? {}) }));
+        const paragraph = { runs, ...defined(node.attrs) } as DeckParagraph;
+        return ["p", { style: cssText(deckParagraphStyle(paragraph, false, !!paragraph.list, size)), ...(paragraph.list ? { "data-list": paragraph.list } : {}) }, 0];
       },
       addKeyboardShortcuts() {
         const atListStart = () => {

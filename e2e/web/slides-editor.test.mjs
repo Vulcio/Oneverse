@@ -372,6 +372,22 @@ try {
     await page.getByTestId("slide-background-color").waitFor();
   });
 
+  await step("lines of smaller words are as high as their own words, shown and while typed in (issue #841)", async () => {
+    const small = await api(maker, "POST", "/decks", { name: `Small words ${stamp}` });
+    const lines = [{ runs: [{ text: "Big" }] }, { runs: [{ text: "Small", size: 20 }] }, { runs: [{ text: "Point", size: 20 }], list: "bullet" }];
+    await api(maker, "PATCH", `/decks/${small.id}`, { document: { ...small.document, slides: [{ id: "sld_small", background: { color: "#ffffff" }, elements: [{ id: "el_words", kind: "text", x: 100, y: 100, w: 1200, h: 600, size: 100, paragraphs: lines }] }] } });
+    await page.goto(`${SLIDES}/decks/${small.id}`);
+    const heights = (box) => box.locator("p").evaluateAll((all) => all.map((one) => one.offsetHeight));
+    const words = page.getByTestId("deck-stage").locator('[data-element="text"]').first();
+    await words.waitFor();
+    const shown = await heights(words);
+    if (JSON.stringify(shown) !== "[120,24,24]") throw new Error(`shown ${shown}`);
+    await page.locator('[data-element-id="el_words"]').dblclick();
+    await page.getByTestId("text-editor").waitFor();
+    const typed = await heights(page.getByTestId("text-editor"));
+    if (JSON.stringify(typed) !== JSON.stringify(shown)) throw new Error(`typed ${typed}`);
+  });
+
   await step("no page errors", async () => {
     if (errors.length) throw new Error(errors.join("\n"));
   });
