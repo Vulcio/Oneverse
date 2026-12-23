@@ -95,6 +95,19 @@ describe("an HTML presentation made into slides (issue #768)", () => {
     expect(htmlPagePictures(pages)).toEqual([picture, "data:image/png;base64,BBBB"]);
   });
 
+  it("keeps what's drawn behind a page as its background, and a box's shadow (issue #833)", () => {
+    const light = "data:image/jpeg;base64,AAAA";
+    const shadow = { color: "#000000", alpha: 0.4, x: 0, y: 20, blur: 40 };
+    const lit = HtmlPageReadSchema.parse({ page: 0, background: { color: "#101216", gradient: null, src: light }, items: [shape({ shadow }), shape()], notes: "", outside: 0, working: 0 });
+    expect(htmlPagePictures([lit])).toEqual([light]);
+    const make = (file: string | null) => deckSlidesFromHtml([lit], [], { name: "Guide.html", titles: [""], file: () => file })[0]!;
+    expect(make("file_2").background).toMatchObject({ color: "#101216", file: "file_2", kind: "picture", fit: "cover" });
+    expect(make("file_2").elements.map((one) => "shadow" in one && one.shadow)).toEqual([shadow, false]);
+    // One that couldn't be kept leaves its colour.
+    expect(make(null).background.file).toBeUndefined();
+    expect(HtmlPageReadSchema.safeParse({ ...lit, background: { ...lit.background, src: "https://x.test/a.png" } }).success).toBe(false);
+  });
+
   it("refuses what the page's own scripts could make up", () => {
     const read = { page: 0, background: { color: "#ffffff", gradient: null }, items: [], notes: "", outside: 0, working: 0 };
     expect(HtmlPageReadSchema.safeParse({ ...read, background: { color: "url(https://x.test)", gradient: null } }).success).toBe(false);

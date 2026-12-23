@@ -3,10 +3,12 @@
 // Play there, a key it doesn't use (a clicker's Page Up) moves the slides. In a set: the operator's
 // console shows the page on the screens live; what's tapped and typed there the paired screen does too, a
 // jump from its own button is presented, a clicker key pressed in it moves the slides. Turned into editable
-// slides: one a page, its jump still jumping in Play and the console, to a hidden slide too (issue #844); no page errors.
+// slides: one a page, its jump still jumping in Play and the console, to a hidden slide too (issue #844). One
+// whose view flies, its light behind its pages (issue #833): each page read once it's there, with what's behind
+// it, its tilt, shadow, outline and wash of colour, the one with nothing seen counted; no page errors.
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
-import { htmlDeck } from "../lib/html-deck.mjs";
+import { flyingHtmlDeck, htmlDeck } from "../lib/html-deck.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -26,6 +28,11 @@ again.append("file", new Blob([htmlDeck(API)], { type: "text/html" }), "Guide.ht
 await fetch(`${API}/decks/${editable.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: again });
 const linkedSet = await api(maker, "POST", "/setlists", { name: `Editable night ${stamp}` });
 await api(maker, "POST", `/setlists/${linkedSet.id}/items`, { deckId: editable.id });
+// And one whose view flies from page to page.
+const flown = await api(maker, "POST", "/decks", { name: `Flying guide ${stamp}` });
+const flying = new FormData();
+flying.append("file", new Blob([flyingHtmlDeck()], { type: "text/html" }), "Flying.html");
+await fetch(`${API}/decks/${flown.id}/import`, { method: "POST", headers: { Authorization: `Bearer ${maker.bearer}` }, body: flying });
 /** What `read` gives once it gives something, within ten seconds. */
 async function until(read) {
   for (let i = 0; i < 40; i++) {
@@ -176,7 +183,38 @@ try {
     if (!linked.length || linked.some((element) => element.goTo !== slides[3].id)) throw new Error(`its jump goes to ${JSON.stringify(linked.map((element) => element.goTo))}`);
   });
 
+  await step("one whose view flies: every page read once it's there, with the light behind it, the one with nothing seen counted", async () => {
+    await desk.goto(`${SLIDES}/decks/${flown.id}`);
+    await desk.getByTestId("html-to-slides-start").click();
+    await desk.getByText("1 page couldn't be read.").waitFor({ timeout: 40000 });
+    const slides = await until(async () => {
+      const { document } = await api(maker, "GET", `/decks/${flown.id}`);
+      return document.slides.length === 4 ? document.slides : null;
+    });
+    if (!slides) throw new Error("its slides weren't saved");
+    const [bright, dark, dusk] = slides.slice(1);
+    const words = (slide) => slide.elements.flatMap((element) => (element.kind === "text" ? [element.paragraphs.flatMap((one) => one.runs.map((run) => run.text)).join("")] : []));
+    if (JSON.stringify([bright, dark, dusk].map(words)) !== JSON.stringify([["Bright", "Two lines,tilted"], ["Dark"], ["Dusk"]])) throw new Error(`read ${JSON.stringify([bright, dark, dusk].map(words))}`);
+    for (const slide of [bright, dark, dusk]) {
+      const heading = slide.elements.find((element) => element.kind === "text");
+      if (Math.abs(heading.x - 80) > 3 || Math.abs(heading.y - 60) > 25) throw new Error(`a heading at ${heading.x}, ${heading.y}`);
+    }
+    if (bright.background.color !== "#f0f2f4" || bright.background.file) throw new Error(`behind the first: ${JSON.stringify(bright.background)}`);
+    if (dark.background.color !== "#101216" || dark.background.file) throw new Error(`behind the second: ${JSON.stringify(dark.background)}`);
+    if (!dusk.background.file || dusk.background.kind !== "picture") throw new Error(`behind the third: ${JSON.stringify(dusk.background)}`);
+    const shape = (fill) => bright.elements.find((element) => element.kind === "shape" && element.fill === fill);
+    const card = shape("#c03030");
+    if (card?.rotate !== -5 || Math.abs(card.w - 400) > 2 || Math.abs(card.h - 200) > 2) throw new Error(`the tilted card: ${JSON.stringify(card)}`);
+    const tilted = bright.elements.find((element) => element.kind === "text" && element.rotate);
+    if (tilted?.nowrap || Math.abs(tilted?.h - 96) > 2) throw new Error(`its words, on two lines: ${JSON.stringify(tilted)}`);
+    const { shadow } = shape("#306090") ?? {};
+    if (shadow?.y !== 20 || shadow.blur !== 40 || Math.abs(shadow.alpha - 0.4) > 0.02) throw new Error(`the shadow: ${JSON.stringify(shadow)}`);
+    if (!bright.elements.some((element) => element.stroke === "#00aa55" && element.strokeWidth === 4 && !element.fill)) throw new Error("no outline");
+    if (!bright.elements.some((element) => element.kind === "picture" && Math.abs(element.x - 900) < 2 && Math.abs(element.y - 640) < 2)) throw new Error("no wash of colour");
+  });
+
   await step("Play: its button still jumps to its last page, on the new slides", async () => {
+    await desk.goto(`${SLIDES}/decks/${editable.id}`);
     await desk.getByTestId("slide-list-item").nth(1).click();
     await desk.getByTestId("deck-play").click();
     const stage = desk.getByTestId("deck-player-stage");
