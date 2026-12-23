@@ -8,6 +8,7 @@ import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
 import { useDeckAdvance } from "../lib/deck-advance";
+import { MovesOn } from "./moves-on";
 
 /** After a step back past a song's first slide: the previous song opens on its last. */
 let openOnLastSlide = false;
@@ -127,7 +128,8 @@ export function PresentControls({
   }
   useSlideKeys(!!presenting && !locked, go);
   // A deck's slide that moves on by itself (PowerPoint's "After"): to its next slide, never into the next item.
-  useDeckAdvance(current, !!deck && !!presenting && presenting.itemId === itemId && !presenting.black && !locked, () => {
+  // The server counts it (issue #895); an older one, or a room on its own, leaves it to the devices.
+  useDeckAdvance(current, sync.session?.auto === undefined && !!deck && !!presenting && presenting.itemId === itemId && !presenting.black && !locked, () => {
     const to = stepSlide(slides, slide, 1);
     if (presenting && to !== null) show({ ...presenting, itemId, slide: to, line: undefined });
   });
@@ -137,6 +139,7 @@ export function PresentControls({
   return (
     <section className="flex shrink-0 flex-col gap-2 border-t-2 border-t-primary bg-card px-2 py-2 sm:px-4" aria-label={t("screens.presenting")} data-testid="present-panel" data-slide={slide} data-black={String(presenting.black)} data-sending={String(!!sync.sending)}>
       {locked ? <LockedNotice alone={lockedAlone} /> : null}
+      <MovesOn disabled={locked} />
       <fieldset disabled={locked} className="contents">
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" size="icon" className="size-12 shrink-0" onClick={() => go(-1)} aria-label={t("screens.previousSlide")} data-testid="present-previous">
@@ -230,10 +233,20 @@ function samePresenting(a: SyncPresenting, b: SyncPresenting): boolean {
   return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black;
 }
 
-/** Another song opened while presenting: its first slide (its last, stepping back), as black or not as it was. */
+/**
+ * Another song opened while presenting: its first slide (its last, stepping
+ * back), as black or not as it was. Not when the set itself went on to
+ * another (issue #895): this page follows it there.
+ */
 function useOpensOtherSong(presenting: SyncPresenting | null, itemId: string, slideCount: number, show: (next: SyncPresenting) => void) {
+  const { session } = useLive();
+  const movedByItself = session?.autoRev !== undefined && session.autoRev === session.presentingRev;
+  const opened = useRef<string | null>(null);
   useEffect(() => {
+    const another = opened.current !== itemId;
+    opened.current = itemId;
     if (!presenting || presenting.itemId === itemId) return;
+    if (movedByItself && !another) return;
     const slide = openOnLastSlide ? Math.max(0, slideCount - 1) : 0;
     openOnLastSlide = false;
     show({ itemId, slide, black: presenting.black });

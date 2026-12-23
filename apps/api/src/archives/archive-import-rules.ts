@@ -1,4 +1,4 @@
-import { lyricsSearchText, readItemTimer, readRecordingChords, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
+import { lyricsSearchText, readAutoNext, readItemTimer, readRecordingChords, validateSongbookSections, type DeckDocument, type QuizDocument, type SongDocumentV2 } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { ArchiveAttachment, ArchiveImportSummary, ArchiveNote, ArchiveSet, ArchiveSong, ArchiveSongbook } from "./archive-format.js";
 
@@ -158,9 +158,10 @@ export function songbookSections(sections: ArchiveSongbook["sections"]): object 
   }
 }
 
-/** What every kind of set item keeps: its key, tempo, notes, transition (chords the set's own would take) and timer. */
+/** What every kind of set item keeps: its key, tempo, notes, transition (chords the set's own would take) timer, and how it moves on by itself. */
 export function setItemCommon(item: ArchiveSet["items"][number]) {
   const timer = readItemTimer(item.timer);
+  const autoNext = readAutoNext(item.autoNext);
   return {
     transposeSteps: item.transposeSteps,
     tempoOverride: item.tempoOverride ?? null,
@@ -169,6 +170,8 @@ export function setItemCommon(item: ArchiveSet["items"][number]) {
     transitionNote: item.transitionNote ?? null,
     transitionChords: item.transitionChords.filter((chord) => TRANSITION_CHORD.test(chord)),
     ...(timer && { timer: timer as object }),
+    autoplay: item.autoplay,
+    ...(autoNext && { autoNext: autoNext as object }),
   };
 }
 

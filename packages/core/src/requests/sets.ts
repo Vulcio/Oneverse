@@ -137,7 +137,7 @@ export const AddSetSegmentSchema = z.strictObject({
   teamId: segmentTeam,
   beforeItemId: optional(z.string().min(1).max(40)).describe("Starts at this item: it and those after it, down to the next segment, go in it. Left out: empty, at the end of the set"),
 });
-export const UpdateSetSegmentSchema = z.strictObject({ name: segmentName.optional(), teamId: segmentTeam });
+export const UpdateSetSegmentSchema = z.strictObject({ name: segmentName.optional(), teamId: segmentTeam, repeats: optional(z.boolean()).describe("After its last item, back to its first, until someone moves on (issue #895)") });
 export const UsualSegmentsSchema = z.array(z.strictObject({ name: segmentName, teamId: segmentTeam })).max(SET_SEGMENTS_MAX);
 export type UsualSegment = z.output<typeof UsualSegmentsSchema>[number];
 
@@ -159,6 +159,18 @@ export function readItemTimer(value: unknown): SetlistItemTimer | null {
   return timer.success ? timer.data : null;
 }
 
+/** What starts the item after this one by itself (issue #895). */
+export const SetAutoNextSchema = z.discriminatedUnion("when", [
+  z.strictObject({ when: z.literal("after"), seconds: z.number().int().min(1).max(86_400).describe("Seconds since it came on the screens") }),
+  z.strictObject({ when: z.literal("finished") }).describe("Its own countdown at zero, or its last slide's time over"),
+]);
+export type SetAutoNext = z.output<typeof SetAutoNextSchema>;
+
+/** What starts the next item, as it's kept: null when nothing does, or it can't be read. */
+export function readAutoNext(value: unknown): SetAutoNext | null {
+  return SetAutoNextSchema.safeParse(value).data ?? null;
+}
+
 export const UpdateSetlistItemSchema = z.strictObject({
   songVersionId: optional(z.string()).describe("Another version of the same song"),
   transposeSteps: optional(transposeSteps),
@@ -173,6 +185,8 @@ export const UpdateSetlistItemSchema = z.strictObject({
     .optional()
     .describe('For a transition (issue #10): the chords played into the next song, as degrees of its key ("2m7", "57"); [] for none'),
   timer: SetlistItemTimerSchema.nullable().optional().describe("Its own timer (issue #269), started on the screens when Live comes to it; null: none"),
+  autoNext: SetAutoNextSchema.nullable().optional().describe("What starts the next item by itself, while presenting (issue #895); null: someone moves on"),
+  autoplay: optional(z.boolean()).describe("Whether a presentation plays by its slides' own times in this set (issue #895); refused for any other kind"),
   text: optional(SetlistItemTextSchema).describe("A text item's title and body (issue #305); refused for a song"),
   passage: optional(SetlistItemPassageSchema).describe("A passage item's Bible and reference (issue #301); refused for any other kind"),
   screenTemplate: SetlistItemScreenTemplateSchema.nullable().optional().describe("A passage item's screen template (issue #310); null: the screen's own. Refused for any other kind"),

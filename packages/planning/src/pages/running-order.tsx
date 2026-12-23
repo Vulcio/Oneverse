@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 import { AddToSet } from "../components/add-to-set";
+import { ItemMovesOn } from "../components/item-moves-on";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
 import { AddSegment, rowMoved, SegmentHeading, TheirSegments } from "../components/set-segments";
 import { SpeakerFilesCard } from "../components/speaker-files";
@@ -151,6 +152,9 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
                     </span>
                     {itemDetail(item) ? <span className="truncate text-xs text-muted-foreground">{itemDetail(item)}</span> : null}
                   </div>
+                  {item.request ? null : (
+                    <ItemMovesOn item={item} title={title} canEdit={canEditSetItem(set, item)} onChange={(data) => void change(() => api.updateSetlistItem(set.id, item.id, data))} className="shrink-0 max-sm:max-w-32" />
+                  )}
                   {item.request ? (
                     <Badge variant="muted" data-testid="running-order-requested">
                       {t("songRequests.requested")}

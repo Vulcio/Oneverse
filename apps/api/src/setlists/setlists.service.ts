@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -264,7 +264,7 @@ export class SetlistsService {
         eventDates: { select: { id: true }, take: 1 },
         ownerUser: { select: { displayName: true } },
         items: { orderBy: { position: "asc" }, include: ITEM_INCLUDE },
-        segments: { orderBy: { position: "asc" }, select: { id: true, name: true, team: { select: { id: true, name: true } } } },
+        segments: { orderBy: { position: "asc" }, select: { id: true, name: true, repeats: true, team: { select: { id: true, name: true } } } },
       },
     });
 
@@ -331,7 +331,7 @@ export class SetlistsService {
       // Its segments (issue #887), the empty ones too.
       segments: set.segments.map((segment) => ({ ...segment, team: segment.team && !hiddenTeams.has(segment.team.id) ? segment.team : null, canEdit: access.canEdit || !!access.segments?.includes(segment.id) })),
       items: set.items.map((item) => {
-        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? { id: item.deck.id, name: item.deck.name, slides: readDeckDocument(item.deck.document).slides.length } : null, quiz: item.quiz ? { id: item.quiz.id, name: item.quiz.name, questions: readQuizDocument(item.quiz.document).questions.filter(quizAsks).length } : null };
+        if (!hasSong(item)) return { ...otherItem(item, passages.get(item.id) ?? null), request: itemRequest(item), deck: item.deck ? deckRef(item.deck) : null, ...(item.deck && { autoplay: item.autoplay }), quiz: item.quiz ? { id: item.quiz.id, name: item.quiz.name, questions: readQuizDocument(item.quiz.document).questions.filter(quizAsks).length } : null };
         const song = item.songVersion;
         const shown = readable.has(item.id) || inViewersLibrary(song);
         const sharedPersonalSong = !!set.ownerTeamId && song.ownerScope === "USER" && !!song.ownerUserId;
@@ -352,6 +352,8 @@ export class SetlistsService {
           transitionNote: item.transitionNote,
           transitionChords: item.transitionChords,
           timer: readItemTimer(item.timer),
+          // What starts the next one by itself (issue #895).
+          autoNext: readAutoNext(item.autoNext),
           ...(playsOf && shown && { recentPlays: playsOf(song.workId) }),
           // Its first and last chords as played, where transitions start and lead (issue #217).
           edgeChords: shown ? edgeChords(item) : null,
@@ -614,6 +616,7 @@ export class SetlistsService {
       if (dto.text !== undefined && item.kind !== "TEXT") throw new BadRequestException("Only a text item has a text");
       if (dto.passage !== undefined && item.kind !== "PASSAGE") throw new BadRequestException("Only a passage item has a passage");
       if (dto.screenTemplate !== undefined && item.kind !== "PASSAGE") throw new BadRequestException("Only a passage item has a screen template");
+      if (dto.autoplay !== undefined && item.kind !== "DECK") throw new BadRequestException("Only a presentation plays by itself");
       if (dto.screenTemplate) await this.assertTemplate(user, dto.screenTemplate);
       const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : undefined;
       await this.prisma.client.setlistItem.update({
@@ -625,6 +628,8 @@ export class SetlistsService {
           ...(dto.transition !== undefined && { transition: dto.transition }),
           ...(dto.transitionNote !== undefined && { transitionNote: dto.transitionNote }),
           ...(dto.timer !== undefined && { timer: dto.timer ?? Prisma.DbNull }),
+          ...(dto.autoNext !== undefined && { autoNext: dto.autoNext ?? Prisma.DbNull }),
+          ...(dto.autoplay !== undefined && { autoplay: dto.autoplay }),
           ...(dto.screenTemplate !== undefined && { screenTemplate: dto.screenTemplate ?? Prisma.DbNull }),
         },
       });
@@ -634,6 +639,7 @@ export class SetlistsService {
     if (dto.text !== undefined) throw new BadRequestException("Only a text item has a text");
     if (dto.passage !== undefined) throw new BadRequestException("Only a passage item has a passage");
     if (dto.screenTemplate !== undefined) throw new BadRequestException("Only a passage item has a screen template");
+    if (dto.autoplay !== undefined) throw new BadRequestException("Only a presentation plays by itself");
     const itemSongId = item.songVersionId;
     if (dto.songVersionId !== undefined && dto.songVersionId !== itemSongId) {
       const [current, next] = await Promise.all([
@@ -673,6 +679,7 @@ export class SetlistsService {
         ...(dto.transitionNote !== undefined && { transitionNote: dto.transitionNote }),
         ...(dto.transitionChords !== undefined && { transitionChords: dto.transitionChords }),
         ...(dto.timer !== undefined && { timer: dto.timer ?? Prisma.DbNull }),
+        ...(dto.autoNext !== undefined && { autoNext: dto.autoNext ?? Prisma.DbNull }),
       },
       });
     });
@@ -768,7 +775,7 @@ export class SetlistsService {
   async updateSegment(user: AuthenticatedUser, setlistId: string, segmentId: string, dto: UpdateSetSegmentDto) {
     const set = await this.sets.findEditable(user, setlistId);
     if (dto.teamId) await this.assertSegmentTeam(user, set, dto.teamId);
-    const { count } = await this.prisma.client.setSegment.updateMany({ where: { id: segmentId, setlistId }, data: { name: dto.name, teamId: dto.teamId } });
+    const { count } = await this.prisma.client.setSegment.updateMany({ where: { id: segmentId, setlistId }, data: { name: dto.name, teamId: dto.teamId, repeats: dto.repeats } });
     if (count === 0) throw new NotFoundException("That segment isn't in this set any more.");
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
@@ -872,7 +879,7 @@ export class SetlistsService {
       passage: item.kind === "PASSAGE" ? await this.itemPassage(item, passages, held) : null,
       // A deck's (issue #646): its document, and its files' addresses for the screens.
       // Its Bible passages' verses (issue #648) as `passages` may have them, like a passage item's.
-      deck: item.deck ? await this.itemDeck(item.deck, passages, held) : null,
+      deck: item.deck ? await this.itemDeck(item.deck, item.autoplay, passages, held) : null,
       // A quiz's (issue #709): a deck of one Quiz slide, in the look of the set's team's brand kit.
       quiz: item.quiz ? await this.itemQuiz(item.id, item.quiz, set) : null,
       // What happens after it (issue #199), with the key and tempo it goes from and to.
@@ -988,8 +995,10 @@ export class SetlistsService {
   }
 
   /** A deck item's deck (issue #646), with its passages' verses as `use` may have them (issue #648). */
-  private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0] }, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
-    const document = readDeckDocument(deck.document);
+  private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0] }, autoplay: boolean, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
+    const read = readDeckDocument(deck.document);
+    // Moved by hand in this set (issue #895): its slides' own times left out, for every device that plays it.
+    const document = autoplay ? read : { ...read, slides: read.slides.map((slide) => ({ ...slide, seconds: null })) };
     const quizIds = deckQuizIds(document);
     return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
   }
@@ -1158,7 +1167,7 @@ function edgeChords(item: { transposeSteps: number; songVersion: SongRow; arrang
  * a passage (issue #301), named by its Bible and reference - and none of a
  * song's parts. Shown the same to everyone who opens the set.
  */
-function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; segmentId: string | null; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown }, passage: SetItemPassage | null) {
+function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQUEST" | "DECK" | "QUIZ"; text: unknown; position: number; segmentId: string | null; notes: string | null; transition: SetTransitionValue | null; transitionNote: string | null; timer: unknown; autoNext: unknown }, passage: SetItemPassage | null) {
   return {
     id: item.id,
     kind: item.kind,
@@ -1172,6 +1181,7 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQU
     transitionNote: item.transitionNote,
     transitionChords: [],
     timer: readItemTimer(item.timer),
+    autoNext: readAutoNext(item.autoNext),
     edgeChords: null,
     song: null,
     inLibrary: false,
@@ -1183,6 +1193,12 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQU
     arrangement: null,
     arrangements: [],
   };
+}
+
+/** A set item's presentation: how many slides, and whether some move on by themselves (issue #895). */
+function deckRef(deck: { id: string; name: string; document: unknown }) {
+  const { slides } = readDeckDocument(deck.document);
+  return { id: deck.id, name: deck.name, slides: slides.length, timed: slides.some((slide) => slide.seconds !== null && !slide.hidden) };
 }
 
 /** A song asked for (issue #621): what, and who asked; null for any other item. */

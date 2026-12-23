@@ -7,6 +7,8 @@ import { Button } from "@oneverse/ui/components/button";
 import { cn } from "@oneverse/ui/lib/utils";
 import { setItemTitle, setItemView } from "@oneverse/screen/lib/set-items";
 import { useLive, useOperatorHost } from "../host";
+import { useAutoHere } from "../lib/auto-here";
+import { ProgressOutline } from "./progress-outline";
 
 /** A set item as the console steps through it (issues #277, #358): its slides, what they say, its sections' first slides. */
 export interface OperatorItem {
@@ -85,6 +87,7 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
     if (item.itemId !== itemId) onLook(item.itemId);
   };
   const row = layout === "row";
+  const auto = useAutoHere();
   return (
     <nav aria-label={t("screens.operator.rundown")} className={cn("flex min-w-0 flex-col gap-2", row && "-mx-1 px-1")} data-testid="operator-rundown" data-layout={layout} data-strip={row ? "" : undefined}>
       {row ? null : <h2 className="text-sm font-semibold">{t("screens.operator.rundown")}</h2>}
@@ -101,7 +104,7 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
               </li>
             ) : null}
             <li
-              className={cn("group flex items-center gap-1 rounded-md border", row ? "w-56 shrink-0 bg-card" : null, looked ? "border-primary bg-primary/10" : row ? null : "border-transparent hover:bg-muted", live && "border-red-500/60")}
+              className={cn("group relative flex items-center gap-1 rounded-md border", row ? "w-56 shrink-0 bg-card" : null, looked ? "border-primary bg-primary/10" : row ? null : "border-transparent hover:bg-muted", live && "border-red-500/60")}
               data-testid="operator-rundown-card"
             >
               <button type="button" onClick={() => onLook(item.itemId)} aria-current={looked ? "true" : undefined} className={cn("flex min-w-0 flex-1 items-center gap-2 text-left text-sm", row ? "px-2.5 py-1.5" : "px-2 py-2")} data-testid="operator-rundown-item" data-live={live ? "" : undefined}>
@@ -132,6 +135,8 @@ export function Rundown({ items, itemId, onLook, layout = "column" }: { items: O
               >
                 <MonitorUp />
               </Button>
+              {/* The time until it starts the next item (issue #895), as the slide's own tile shows its. */}
+              {live && auto?.item ? <ProgressOutline key={`${auto.itemId}-${auto.since}`} auto={auto} from={auto.since} radius={8} className="text-red-500" /> : null}
             </li>
             </Fragment>
           );

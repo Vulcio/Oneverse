@@ -181,6 +181,9 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
       presentShown = presenting;
       emit({});
     },
+    hold(on) {
+      if (state.canPresent) commands.submit({ kind: "hold", on }, session?.epoch);
+    },
     takeScreens(control) {
       if (!state.canOperate) return;
       if (control === null) heldScreens = null;

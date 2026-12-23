@@ -138,6 +138,8 @@ export const LiveOpSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("present"), presenting: SyncPresentingSchema.nullable(), basedOn }),
   /** The screens to the next or previous song or section (issue #322), from someone who may cue: where to is worked out from the set, not sent. */
   z.object({ kind: z.literal("cue"), direction: z.enum(["next", "previous"]), to: z.enum(["item", "section"]), basedOn }),
+  /** The set's own moves (issue #895) held where they are, or let go on, by anyone who may present. */
+  z.object({ kind: z.literal("hold"), on: z.boolean() }),
   /** The leader hands presenting to someone in the set, by the name they're there with, or takes it back. */
   z.object({ kind: z.literal("presenter"), userId: id, name: z.string().max(200).optional(), allow: z.boolean() }),
   /**
@@ -178,6 +180,7 @@ const INVALID: Record<string, string> = {
   played: "played must list the set's items",
   direction: "direction must be next or previous",
   to: "to must be item or section",
+  on: "on must be true or false",
 };
 
 /** The session as it is at `now`: screens whose operator dropped more than LIVE_SCREENS_GRACE_MS ago are the leader's again. */
@@ -259,6 +262,8 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
         presentingRev: current?.presentingRev ?? 0,
         // What was played stays the set's (issue #200).
         ...(current?.played && { played: current.played }),
+        // What moves by itself goes on (issue #895).
+        ...(current?.auto && { auto: current.auto }),
         // Who the last leader handed presenting to keeps it (issue #305), and an operator running the screens keeps them (issue #275).
         presenters: current?.presenters ?? [],
         screens: current?.screens ?? null,
@@ -322,6 +327,18 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
       if (!presenting || samePresenting(current.presenting ?? null, presenting)) return unchanged(current);
       return changed({ ...current, rev: current.rev + 1, presenting, presentingRev: (current.presentingRev ?? 0) + 1 });
     }
+    case "hold": {
+      if (!current) return refuse("forbidden", "Nobody's leading this set yet");
+      if (!mayPresent(current, actor)) return refuse("forbidden", lockedBy ? `${lockedBy} runs the screens` : "Take the screens first");
+      const { auto } = current;
+      // Nothing moves by itself, or it's so already.
+      if (!auto || !!auto.held === op.on) return unchanged(current);
+      // The time goes on from where it stood once the server works it out again (autoTiming).
+      const next = { ...auto, at: null, pausedAt: auto.pausedAt ?? now };
+      if (op.on) next.held = true;
+      else delete next.held;
+      return changed({ ...current, rev: current.rev + 1, auto: next });
+    }
     case "presenter": {
       // Whoever moves the screens lets others move them too (issue #561): a singer stepping through the lines.
       if (!current || !mayPresent(current, actor)) return refuse("forbidden", "Only someone who moves the screens lets others move them");
@@ -365,5 +382,6 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
       return changed(null);
   }
 }
+export * from "./auto.js";
 export * from "./commands.js";
 export * from "./cue.js";

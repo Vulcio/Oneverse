@@ -214,6 +214,9 @@ const ArchiveSetItemSchema = z.object({
   transitionNote: optionalText(200),
   transitionChords: z.array(text(20)).max(8).default([]),
   timer: json.optional(),
+  /** Whether a presentation plays by its slides' times, and what starts the next item (issue #895). */
+  autoplay: z.boolean().default(true),
+  autoNext: json.optional(),
   screenTemplate: json.optional(),
 });
 
@@ -225,6 +228,8 @@ export const ArchiveSetSchema = z.object({
   eventDate: date,
   /** Its segments' names, in order (issue #887). */
   segments: z.array(text(200)).max(100).default([]),
+  /** Those that go back to their first item (issue #895), counted from 0. */
+  segmentsRepeating: z.array(z.number().int().min(0)).max(100).default([]),
   items: z.array(ArchiveSetItemSchema).max(500).default([]),
 });
 export type ArchiveSet = z.infer<typeof ArchiveSetSchema>;

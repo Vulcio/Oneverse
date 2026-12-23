@@ -400,6 +400,9 @@ const LIVE_SESSION = {
   screens: null,
 };
 const LIVE_LOCKED = { ...LIVE_SESSION, screens: { id: "u_o", name: "Olu", device: "i:3", exclusive: true } };
+/** A slide that goes on to the next by itself at 6000 (issue #895), and held since 2000. */
+const LIVE_AUTO = { ...LIVE_SESSION, auto: { itemId: "item_1", slide: 2, since: 0, slideSince: 1000, at: 6000, to: { itemId: "item_1", slide: 3, black: false } } };
+const LIVE_HELD = { ...LIVE_SESSION, auto: { ...LIVE_AUTO.auto, at: null, pausedAt: 2000, held: true } };
 const LIVE_CUER = { ...LIVE_SINGER, canCue: true };
 const LIVE_ROUTER = { ...LIVE_SINGER, canRoute: true };
 /** A set of three items as a cue sees it: a song of three sections, a text of one, a passage whose words aren't known. */
@@ -3695,6 +3698,12 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "past the set's last item: no change", args: [{ ...LIVE_SESSION, presenting: { itemId: "item_3", slide: 0, black: false } }, LIVE_CUER, { kind: "cue", direction: "next", to: "item" }, 1000, CUE] },
           { name: "a cue where the set isn't known is refused", args: [LIVE_SESSION, LIVE_CUER, { kind: "cue", direction: "next", to: "item" }, 1000] },
           { name: "a cue to somewhere it doesn't know is refused", args: [LIVE_SESSION, LIVE_CUER, { kind: "cue", direction: "up", to: "item" }, 1000, CUE] },
+          { name: "someone who may present holds the next move (issue #895)", args: [LIVE_AUTO, LIVE_PRESENTER, { kind: "hold", on: true }, 2000] },
+          { name: "held already: no change", args: [LIVE_HELD, LIVE_PRESENTER, { kind: "hold", on: true }, 3000] },
+          { name: "let go on, from where the time stood", args: [LIVE_HELD, LIVE_PRESENTER, { kind: "hold", on: false }, 9000] },
+          { name: "nothing moves by itself: nothing to hold", args: [LIVE_SESSION, LIVE_PRESENTER, { kind: "hold", on: true }, 2000] },
+          { name: "a singer can't hold it", args: [LIVE_AUTO, LIVE_SINGER, { kind: "hold", on: true }, 2000] },
+          { name: "taking over the lead keeps the next move", args: [LIVE_AUTO, { ...LIVE_EDITOR, userId: "u_b", name: "Bea", device: "i:2" }, { kind: "lead" }, 2000] },
           { name: "an editor ends it", args: [LIVE_SESSION, { ...LIVE_EDITOR, device: "i:9" }, { kind: "end" }, 1000] },
           { name: "an op nobody knows is refused", args: [LIVE_SESSION, LIVE_EDITOR, { kind: "dance" }, 1000] },
         ],

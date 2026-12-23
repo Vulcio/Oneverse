@@ -1,9 +1,10 @@
 import { Logger } from "@nestjs/common";
-import { applyLiveOp, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand } from "@oneverse/core";
+import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand } from "@oneverse/core";
 import { randomUUID } from "node:crypto";
 import { redis } from "../jobs/redis.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
+import { autoMove, startsOnScreens } from "./auto-moves.js";
 import { setCueItems } from "./cue-items.js";
 import { endLiveSession, recordLiveOp, startLiveSession } from "./live-sessions.js";
 import { issueLivePass, livePassKey, pulseRoomAddress } from "./live-pass.js";
@@ -54,6 +55,8 @@ export class SetSessions {
   private readonly waiting = new Set<string>();
   /** Each set's quizzes following what's presented, one step after another (see followQuizzes). */
   private readonly quizzes = new Map<string, Promise<void>>();
+  /** Each set's next move by itself (issue #895), timed by every instance with someone in it; the first to come makes it. */
+  private readonly moves = new Map<string, { at: number; timer: NodeJS.Timeout }>();
 
   constructor(
     private readonly hub: SyncHub,
@@ -140,6 +143,8 @@ export class SetSessions {
   /** A set changed (issue #200, announced by SetlistsService): the people in it here, and those watching it (issue #521), are told, to read it again. */
   setChanged(setId: string) {
     for (const connection of this.hub.connections()) if ((connection.setId === setId || connection.watchingSet === setId) && connection.user) this.hub.send(connection, { type: "set-changed", setId });
+    // What starts by itself may be something else now (issue #895).
+    if ([...this.hub.connections()].some((connection) => connection.setId === setId)) void this.retime(setId);
   }
 
   /** Watching a set without joining it (issue #521): only one the person can open. null stops. */
@@ -309,7 +314,7 @@ export class SetSessions {
       const applied = applyLiveOp(current, actor, op, Date.now());
       if (applied.ok && applied.changed && applied.session) {
         const before = current?.presenting;
-        await this.write(setId, applied.session);
+        await this.write(setId, applied.session, current);
         const session = applied.session;
         this.followQuizzes(setId, op, before, session.presenting, null);
         if (session.sessionId) await recordLiveOp({ sessionId: session.sessionId, rev: session.rev, epoch: session.epoch ?? 0, at: Date.now(), userId: null, deviceId: actor.device, origin: "cloud", op }).catch(() => undefined);
@@ -436,7 +441,7 @@ export class SetSessions {
     const handback = parsed.data;
     const taken = await this.withSetLock(setId, async () => {
       const result = liveHandedBack(await this.read(setId), handback);
-      if (result?.session) await this.write(setId, result.session);
+      if (result?.session) await this.write(setId, result.session, null);
       else if (result) {
         await redis().del(sessionKey(setId));
         await this.changed(setId);
@@ -493,7 +498,7 @@ export class SetSessions {
     this.followQuizzes(setId, op, previous?.presenting, result.session?.presenting, connection.user.id);
     // Another item: its own timer, if it has one, starts (issue #269).
     const itemId = result.session?.itemId;
-    if (op.kind === "tempo" && itemId && itemId !== previous?.itemId) await this.itemTimer(setId, itemId).catch(() => undefined);
+    if (op.kind === "tempo" && itemId && itemId !== previous?.itemId) await this.itemTimer(setId, itemId, result.session?.presenting?.itemId === itemId).catch(() => undefined);
   }
 
   /** Who holds what in a session: the device, or the connection for a client that doesn't say which device it is. */
@@ -516,7 +521,7 @@ export class SetSessions {
           const row = await startLiveSession(this.prisma, setId, connection.user!.id).catch((err: unknown) => this.logger.error(`Can't record the live session of ${setId}: ${String(err)}`));
           if (row) Object.assign(result.session, { sessionId: row.id, epoch: row.epoch });
         }
-        await this.write(setId, result.session);
+        await this.write(setId, result.session, previous);
         await this.record(connection, result.session, op);
       } else {
         await redis().del(sessionKey(setId));
@@ -577,15 +582,91 @@ export class SetSessions {
     const next = applyStageCommand(await this.readStage(setId), command, Date.now(), presenting);
     if (!next) return this.hub.send(connection, { type: "error", code: "bad-request", message: "Invalid timer, message or layers" });
     await this.writeStage(setId, next);
+    // The next item may be waiting for the countdown (issue #895).
+    if (command.timer !== undefined || command.reset || command.run !== undefined || command.add !== undefined) await this.retime(setId);
   }
 
-  /** A set item with a timer of its own (issue #269), come on in Live: the stage's timer, started. */
-  private async itemTimer(setId: string, itemId: string) {
+  /** A set item with a timer of its own (issue #269), come on in Live: the stage's timer, started - unless it did as the item came on the screens (issue #895). */
+  private async itemTimer(setId: string, itemId: string, onScreens: boolean) {
+    if (onScreens && (await startsOnScreens(this.prisma, setId, itemId))) return;
     const item = await this.prisma.client.setlistItem.findUnique({ where: { id: itemId }, select: { setlistId: true, timer: true } });
     const timer = item?.setlistId === setId ? readItemTimer(item.timer) : null;
     if (!timer) return;
     const next = applyStageCommand(await this.readStage(setId), { timer, run: true }, Date.now());
-    if (next) await this.writeStage(setId, next);
+    if (!next) return;
+    await this.writeStage(setId, next);
+    await this.retime(setId);
+  }
+
+  /** The session with its next move by itself (issue #895), for what's presented now; the one there was when nothing it depends on changed. */
+  private async withMove(setId: string, session: LiveSessionState, previous: LiveSessionState | null, again = false): Promise<LiveSessionState> {
+    const { presenting } = session;
+    if (!presenting) return { ...session, auto: null };
+    if (!again && session.auto !== undefined && session.auto === previous?.auto && samePresenting(previous?.presenting ?? null, presenting)) return session;
+    const auto = await autoMove(this.prisma, setId, {
+      presenting,
+      before: session.auto ?? null,
+      cameUp: !again && previous?.presenting?.itemId !== presenting.itemId,
+      stage: () => this.readStage(setId),
+      startTimer: async (timer) => {
+        const stage = applyStageCommand(await this.readStage(setId), { timer, run: true }, Date.now());
+        if (stage) await redis().set(stageKey(setId), JSON.stringify(stage), "EX", STAGE_TTL_S);
+        return stage;
+      },
+    }).catch((err: unknown) => {
+      this.logger.error(`Can't tell what ${setId} does next by itself: ${String(err)}`);
+      return null;
+    });
+    return { ...session, auto };
+  }
+
+  /** The set, its countdown or what starts the next item changed: its next move by itself worked out again. */
+  private async retime(setId: string) {
+    const again = async () => {
+      const session = await this.read(setId);
+      if (!session?.presenting) return;
+      const next = await this.withMove(setId, session, session, true);
+      if (JSON.stringify(next.auto) === JSON.stringify(session.auto ?? null)) return;
+      await this.keep(setId, { ...next, rev: session.rev + 1 });
+    };
+    await this.withSetLock(setId, again).catch((err: unknown) => this.logger.warn(`Next move of ${setId} not worked out: ${String(err)}`));
+  }
+
+  /** The set's next move by itself waited for here, in place of the one that was (every broadcast says which). */
+  private schedule(setId: string, at: number | null) {
+    const waiting = this.moves.get(setId);
+    if (waiting && waiting.at === at) return;
+    if (waiting) clearTimeout(waiting.timer);
+    this.moves.delete(setId);
+    if (at === null) return;
+    const timer = setTimeout(() => {
+      if (this.moves.get(setId)?.timer === timer) this.moves.delete(setId);
+      void this.moveOn(setId).catch((err: unknown) => {
+        this.logger.warn(`${setId} didn't move on by itself: ${String(err)}`);
+        this.queueBroadcast(setId);
+      });
+    }, Math.max(0, at - Date.now()));
+    timer.unref?.();
+    this.moves.set(setId, { at, timer });
+  }
+
+  /** Its time come (issue #895): the next slide or item, unless someone moved the screens, held them or another instance was first. */
+  private async moveOn(setId: string) {
+    await this.withSetLock(setId, async () => {
+      const current = await this.read(setId);
+      const auto = current?.auto;
+      if (!current || !auto) return;
+      const now = Date.now();
+      // Woken a little early, or by a clock a little ahead: again when it's time.
+      if (!autoDue(auto, current.presenting, now)) return this.schedule(setId, auto.at !== null && auto.at > now ? auto.at : null);
+      const presentingRev = (current.presentingRev ?? 0) + 1;
+      // An item from its start: its times count from now.
+      const session: LiveSessionState = { ...current, rev: current.rev + 1, presenting: auto.to, presentingRev, ...(auto.item && { auto: undefined, autoRev: presentingRev }) };
+      await this.write(setId, session, auto.item ? null : current);
+      const op: LiveOp = { kind: "present", presenting: auto.to };
+      this.followQuizzes(setId, op, current.presenting, auto.to, null);
+      if (session.sessionId) await recordLiveOp({ sessionId: session.sessionId, rev: session.rev, epoch: session.epoch ?? 0, at: now, userId: null, deviceId: "auto", origin: "cloud", op }).catch(() => undefined);
+    });
   }
 
   private async readStage(setId: string): Promise<SyncStage | null> {
@@ -608,7 +689,12 @@ export class SetSessions {
     return liveSessionAt(session, Date.now());
   }
 
-  private async write(setId: string, session: LiveSessionState) {
+  /** The session changed from `previous`: kept with its next move by itself, and announced. */
+  private async write(setId: string, session: LiveSessionState, previous: LiveSessionState | null) {
+    await this.keep(setId, await this.withMove(setId, session, previous));
+  }
+
+  private async keep(setId: string, session: LiveSessionState) {
     await redis().set(sessionKey(setId), JSON.stringify(session), "EX", SESSION_TTL_S);
     await this.changed(setId);
   }
@@ -654,8 +740,9 @@ export class SetSessions {
   /** The session and who's there, to this instance's connections in the set. */
   private async broadcastLocal(setId: string) {
     const local = [...this.hub.connections()].filter((connection) => connection.setId === setId);
-    if (local.length === 0) return;
+    if (local.length === 0) return this.schedule(setId, null);
     const [stored, rawMembers, stage] = await Promise.all([this.read(setId), redis().hgetall(membersKey(setId)), this.readStage(setId)]);
+    this.schedule(setId, stored?.auto?.at ?? null);
     const now = Date.now();
     const present = Object.entries(rawMembers)
       .map(([conn, raw]) => ({ conn, ...(JSON.parse(raw) as { id: string; name: string; at: number; screen?: boolean; node?: boolean; device?: string; pulse?: string; canLead?: boolean; silent?: boolean }) }))
