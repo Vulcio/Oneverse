@@ -56,7 +56,12 @@ for (const [seen, camera] of [["", qrCamera], [", dim and blurry", dimCamera]]) 
     await step(`Scan beside the code opens the camera, which reads the QR code${seen}: its code is filled in`, async () => {
       await signIn(page, leader);
       await page.goto(`${WEB}/screens`);
-      await page.getByTestId("screen-first-stage").click();
+      // Clicked again until the form is there: a click before the page has hydrated is lost.
+      await page.getByTestId("screen-first-stage").waitFor();
+      for (let tries = 0; tries < 20 && !(await page.getByTestId("screen-code-scan").isVisible()); tries++) {
+        await page.getByTestId("screen-first-stage").click({ timeout: 2000 }).catch(() => undefined);
+        await page.waitForTimeout(250);
+      }
       await page.getByTestId("screen-code-scan").click();
       await page.getByTestId("qr-scan-dialog").waitFor();
       await page.getByTestId("qr-scan-dialog").waitFor({ state: "detached", timeout: 15000 });
