@@ -16,10 +16,6 @@ export function setRecordingTake(next: boolean) {
   for (const listener of listeners) listener();
 }
 
-export function isRecordingTake(): boolean {
-  return recording;
-}
-
 export function useRecordingTake(): boolean {
   return useSyncExternalStore(
     (listener) => {

@@ -15,7 +15,6 @@ import {
   type SongSnapshot,
 } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
-import { PrismaService } from "../prisma/prisma.service.js";
 import { SongHistoryService } from "../song-versions/song-history.service.js";
 
 type Tx = Prisma.TransactionClient;
@@ -40,7 +39,6 @@ const FOLD_LOCK = 7_502_075;
 @Injectable()
 export class SongFoldService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly history: SongHistoryService,
   ) {}
 

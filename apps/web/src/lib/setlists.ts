@@ -4,8 +4,8 @@ import type { TFunction } from "i18next";
 
 
 export { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
-// A set's and its items' titles, and an item as the screens cut it: shared with the screen (issue #305).
-export { setItemTitle, setItemView, setlistTitle } from "@oneverse/screen/lib/set-items";
+// A set's and its items' titles: shared with the screen (issue #305).
+export { setItemTitle, setlistTitle } from "@oneverse/screen/lib/set-items";
 
 /** The team's name, "Personal", or for a set shared with you, who shared it. */
 export function setOwnerLabel(set: Pick<SetlistSummary, "teamName" | "ownerName" | "isGuest">, t: TFunction): string {

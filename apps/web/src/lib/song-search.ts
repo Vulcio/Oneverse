@@ -2,7 +2,7 @@ import { useSongSearch as useSharedSongSearch, type SongSearchOptions } from "@o
 import { apiClient } from "#/lib/api-client";
 import { deviceStorage } from "#/lib/offline-data";
 
-export type { FoundLyrics, FoundSong } from "@oneverse/app/song-search";
+export type { FoundSong } from "@oneverse/app/song-search";
 
 const source = { api: apiClient, kept: () => deviceStorage() };
 

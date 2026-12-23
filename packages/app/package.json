@@ -18,7 +18,7 @@
     "@better-auth/passkey": "^1.7.31",
     "@oneverse/core": "workspace:*",
     "@oneverse/ui": "workspace:*",
-    "@whatwg-node/server": "^0.11.0",
+    "@whatwg-node/server": "^0.13.3",
     "better-auth": "^1.7.31",
     "lucide-react": "^1.94.0",
     "react-i18next": "^17.1.13"
@@ -41,7 +41,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "zod": "^4.6.7"
   }
 }

@@ -18,9 +18,14 @@ import { refusedWhileRecording } from "#/lib/recording-lock";
  */
 
 const STORAGE_KEY = "songverse.metronome";
-/** How far ahead clicks are scheduled: longer than a page change keeps a slow phone busy (measured: 0.44 s), or beats are lost (issue #817). A hidden tab's timers slow to one a second, so much further then. */
-const LOOKAHEAD = 0.6;
-const HIDDEN_LOOKAHEAD = 1.5;
+/**
+ * How far ahead clicks are scheduled (s): longer than the page is ever busy,
+ * with room for a slow machine (issue #836), or beats are lost; as far as a
+ * loop's passes are (LOOP_AHEAD in stem-engine.ts), and longer than a hidden
+ * tab's timers wait (a second). Nothing is heard later for it: a change
+ * silences what's scheduled from the next beat on, a stop all of it.
+ */
+const LOOKAHEAD = 1.5;
 const TICK_MS = 25;
 /** Time to start after a press, so the first click isn't late; longer when leading Sync play, for the others to hear it too (issue #13). */
 let startDelay = 0.08;
@@ -281,7 +286,7 @@ export function audioTimeFromEpoch(epoch: number): number {
 function schedule() {
   const ctx = context;
   if (!ctx || !output || !buffers || !state.playing) return;
-  const horizon = ctx.currentTime + (document.hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD);
+  const horizon = ctx.currentTime + LOOKAHEAD;
   if (host) return scheduleHosted(ctx, horizon);
   const until = positionAt(horizon);
   const log = probe();
@@ -366,11 +371,14 @@ let songBars: MetronomeBars | null = null;
 
 /** The click counts a song's bars (a bar of its own length kept in step) while the metronome plays for it, with its stems, or follows the leader. */
 export function setMetronomeBars(next: MetronomeBars | null) {
+  const before = barsHere();
   songBars = next;
+  // Clicks scheduled ahead counted the bars it had: from the next beat, these.
+  if (state.playing && barsHere() !== before) rescheduleFromNow();
 }
 
 export function releaseMetronomeBars(mine: MetronomeBars | null) {
-  if (songBars === mine) songBars = null;
+  if (songBars === mine) setMetronomeBars(null);
 }
 
 /** The bars the click counts now: the song's, when it plays for that song (or its stems, or the leader's); else plain bars. */
@@ -497,10 +505,10 @@ function scheduleGroove(ctx: AudioContext, playing: MetronomeGroove, from: numbe
   if (log && log.drums.length > 400) log.drums.splice(0, log.drums.length - 400);
 }
 
-/** What's scheduled from the next beat on, again: a groove or its options changed. */
+/** What's scheduled from the next beat on, again: the song's bars, a groove or its options changed. */
 function rescheduleFromNow() {
   const ctx = context;
-  if (!ctx || host) return;
+  if (!ctx) return;
   const next = Math.ceil(positionAt(ctx.currentTime + 0.05));
   cancelFrom(timeOf(next));
   scheduledUntil = Math.min(scheduledUntil, next);

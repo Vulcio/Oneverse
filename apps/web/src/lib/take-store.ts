@@ -333,17 +333,6 @@ export async function uploadWaitingTakes(userId: string, api: Uploader): Promise
   return sent;
 }
 
-/** The WAV of a take kept, ready to play (a recording cut short: once recovered). */
-export async function storedTakeAudio(id: string): Promise<Blob | null> {
-  const take = await run([TAKES], "readonly", (tx) => request(tx.objectStore(TAKES).get(id) as IDBRequest<StoredTake | undefined>)).catch(() => undefined);
-  return take?.wav ?? null;
-}
-
-/** For the suites: how much of a take is on the device (blocks written). */
-export async function storedTakeChunks(id: string): Promise<number> {
-  return run([CHUNKS], "readonly", (tx) => request(tx.objectStore(CHUNKS).index("take").count(id))).catch(() => 0);
-}
-
 /** A file waiting without a TakeLog (none could be kept while recording): stored now, before it's uploaded. */
 export async function storeTakeFile(target: TakeTarget, wav: Blob, sampleRate: number): Promise<StoredTake | null> {
   if (!available()) return null;

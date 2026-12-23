@@ -61,8 +61,8 @@ overrides:
   # (react-start's vite peer) name vite as that core too, or a plain Vite
   # comes back into the lockfile when the workspace's peers are resolved
   # again (Vitest's, once apps/planiverse came).
-  vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest@*: 5.1.1
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest@*: 5.1.2
   # webpack: an optional peer of @nestjs/cli and TanStack's router plugin, kept
   # at an old 5.97 in the lockfile though @nestjs/cli now asks ^5.105.4 (#615).
   webpack@5: ^5.105.4
