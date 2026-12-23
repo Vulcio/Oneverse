@@ -260,7 +260,7 @@ export class DecksService {
   /** The deck as a file of its own, written to the response as it's made; to whom the address was given, if they still see it. */
   async sendPackage(deckId: string, userId: string | undefined, expires: string | undefined, signature: string | undefined, res: Response): Promise<void> {
     if (!userId || !isValidAddress("deck-download", `${deckId}.${userId}`, expires, signature)) throw new ForbiddenException("This address has expired");
-    const viewer = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, email: true, isGlobalAdmin: true, isReviewer: true } });
+    const viewer = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, isGlobalAdmin: true } });
     const deck = viewer && (await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT }));
     if (!deck || !(await this.sees(viewer, deck))) throw new NotFoundException("Presentation not found");
     res.set({
@@ -638,7 +638,7 @@ export class DecksService {
     return deck;
   }
 
-  private async sees(user: AuthenticatedUser, deck: DeckRow): Promise<boolean> {
+  private async sees(user: Viewer, deck: DeckRow): Promise<boolean> {
     return (await this.access.canSeeDeck(user, deck)) || (await this.sets.editsSharedDeck(user, deck));
   }
 

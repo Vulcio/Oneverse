@@ -82,12 +82,12 @@ export class SetlistAccessService {
     private readonly policy: AccessPolicyService,
   ) {}
 
-  async access(user: AuthenticatedUser, set: SetRow): Promise<SetAccess> {
+  async access(user: Viewer, set: SetRow): Promise<SetAccess> {
     return (await this.accessAll(user, [set])).get(set.id) ?? NO_ACCESS;
   }
 
   /** access() for several sets at once (the list of sets). */
-  async accessAll(user: AuthenticatedUser, sets: readonly SetRow[]): Promise<Map<string, SetAccess>> {
+  async accessAll(user: Viewer, sets: readonly SetRow[]): Promise<Map<string, SetAccess>> {
     const out = new Map<string, SetAccess>();
     const left = sets.filter((set) => {
       if (user.isGlobalAdmin || set.ownerUserId === user.id) out.set(set.id, { canView: true, canEdit: true, canManage: true, isGuest: false });
@@ -212,7 +212,7 @@ export class SetlistAccessService {
    * word only: a set item somebody else marked, or from before it changed
    * hands, shares nothing.
    */
-  async editsSharedDeck(user: AuthenticatedUser, deck: { id: string; ownerScope: string; ownerUserId: string | null }): Promise<boolean> {
+  async editsSharedDeck(user: Viewer, deck: { id: string; ownerScope: string; ownerUserId: string | null }): Promise<boolean> {
     if (deck.ownerScope !== "USER" || !deck.ownerUserId) return false;
     const items = await this.prisma.client.setlistItem.findMany({
       where: { deckId: deck.id, sharedByUserId: deck.ownerUserId },

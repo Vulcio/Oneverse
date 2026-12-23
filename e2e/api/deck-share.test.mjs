@@ -36,6 +36,8 @@ check("…what it was before kept in its history", (await api(maker, "GET", `/de
 const picture = new FormData();
 picture.append("file", new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")], { type: "image/png" }), "dot.png");
 check("…and adds a picture", (await fetch(`${API}/decks/${talk.id}/files?kind=picture`, { method: "POST", headers: { Authorization: `Bearer ${admin.bearer}` }, body: picture })).status === 201);
+const file = await fetch((await api(admin, "POST", `/decks/${talk.id}/download`)).url);
+check("…and downloads it as a file", file.status === 200 && Buffer.from(await file.arrayBuffer()).subarray(0, 2).toString() === "PK", String(file.status));
 check("they can't delete it", (await call(admin, "DELETE", `/decks/${talk.id}`)).status === 403);
 check("…nor give it away", (await call(admin, "PUT", `/decks/${talk.id}/owner`, { teamId: team.id })).status === 403);
 check("…nor put it away", (await call(admin, "PATCH", `/decks/${talk.id}`, { archived: true })).status === 403);
