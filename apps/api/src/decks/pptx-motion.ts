@@ -274,18 +274,19 @@ function effectOf(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
   // An entrance or an exit.
   const entering = kind === "entrance";
   const named = presetEffect(id, entering);
-  const wipe = filters.find((filter) => filter.startsWith("wipe("));
-  const effect: DeckEffect = named ?? (wipe ? "wipe" : moves.length ? "fly" : filters.some((filter) => filter.startsWith("fade")) ? "fade" : scale ? "zoom" : entering ? "appear" : "disappear");
+  // Peek In slides in behind an edge: closest to a wipe from the same side.
+  const wipe = filters.find((filter) => /^(wipe|slide)\(/.test(filter));
+  const effect: DeckEffect = named ?? (wipe ? "wipe" : moves.length ? "fly" : filters.some((filter) => filter) ? "fade" : scale ? "zoom" : entering ? "appear" : "disappear");
   let direction: DeckDirection | undefined;
   if (effect === "fly") direction = sideOf(subtype) ?? "down";
-  if (effect === "wipe") direction = sideOf(subtype) ?? WIPES[/wipe\((\w+)\)/.exec(wipe ?? "")?.[1] ?? ""] ?? "left";
+  if (effect === "wipe") direction = sideOf(subtype) ?? WIPES[/\((\w+)\)/.exec(wipe ?? "")?.[1] ?? ""] ?? "left";
   if (effect === "float" && id === 47) direction = "down";
   const kept = direction && !(effect === "fly" && direction === "down") && !(effect === "wipe" && direction === "left") ? { direction } : {};
   return { ...base, kind, effect, ...kept };
 }
 
 /** A filter's wipe (the way it moves) as the side it comes from. */
-const WIPES: Record<string, DeckDirection> = { right: "left", left: "right", down: "up", up: "down" };
+const WIPES: Record<string, DeckDirection> = { right: "left", left: "right", down: "up", up: "down", fromLeft: "left", fromRight: "right", fromTop: "up", fromBottom: "down" };
 
 /** The presets of ours, by PowerPoint's number: Appear, Fly, Fade, Wipe, Zoom, Grow/Shrink & Turn, Float (Ascend, Descend). */
 function presetEffect(id: number, entering: boolean): DeckEffect | undefined {
