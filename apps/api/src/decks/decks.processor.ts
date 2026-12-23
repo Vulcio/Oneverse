@@ -9,6 +9,10 @@ import sharp from "sharp";
 import { DECKS_QUEUE, JOB_WORKER_OPTIONS } from "../jobs/jobs.constants.js";
 import { decompressMtx } from "mtx-decompressor";
 import { fontFromEot, pptxFonts, type MtxUnpack } from "./pptx-fonts.js";
+import { bitmapPicture } from "./bitmap.js";
+import { metafilePicture } from "./metafile.js";
+import { isOldOffice, PptUnreadable } from "./ppt-container.js";
+import { pptxFromPpt } from "./ppt-package.js";
 import { pptxTheme, withLayoutSlides, type PptxLayout } from "./pptx-layouts.js";
 import { withMotion } from "./pptx-motion.js";
 import { openPptx, PptxTooBig } from "./pptx-package.js";
@@ -21,7 +25,7 @@ import { importQuiz, type QuizOwner, quizzesOfDeck } from "../archives/archive-i
 import { pointQuizSlides } from "../archives/archive-import-rules.js";
 import { workFolder } from "../archives/archive-zip.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
-import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
 import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
@@ -82,7 +86,7 @@ export class DecksProcessor extends WorkerHost {
     const { importing } = await this.prisma.client.deck.findUniqueOrThrow({ where: { id: deckId }, select: { importing: true } });
     if (!isImporting(importing, fileId)) return { slides: 0 };
     if (job.data.kept?.length) await this.discard(job.data.kept);
-    const pptx = source.mimeType === PPTX_TYPE;
+    const pptx = source.mimeType === PPTX_TYPE || source.mimeType === PPT_TYPE;
     const state = (patch: Partial<DeckImporting>) => this.setImporting(deckId, { fileId, name, state: "working", done: 0, pages: 0, ...patch });
     const made: Made = { files: [], slides: [], fonts: [], sections: [], layouts: [], theme: null, page: null, added: null, loose: [] };
     try {
@@ -224,9 +228,9 @@ export class DecksProcessor extends WorkerHost {
    * deck takes the PowerPoint's shape. Each picture kept once, as the deck's.
    */
   private async fromPptx(bytes: Uint8Array, name: string, canvas: { width: number; height: number } | null, room: number, made: Made, keep: Keep, progress: Progress) {
-    // Unpacked once, for all that reads it (issue #778).
-    const zip = await openPptx(bytes).catch((error: unknown) => {
-      throw error instanceof PptxTooBig ? new UnrecoverableError(error.message) : error;
+    // Unpacked once, for all that reads it (issue #778). An old one (.ppt) is written as a new one's package first (issue #841).
+    const zip = await (isOldOffice(Buffer.from(bytes.subarray(0, 8))) ? pptxFromPpt(bytes) : openPptx(bytes)).catch((error: unknown) => {
+      throw error instanceof PptxTooBig || error instanceof PptUnreadable ? new UnrecoverableError(error.message) : error;
     });
     await preparePptx(zip);
     made.theme = await pptxTheme(zip).catch(() => null);
@@ -256,7 +260,7 @@ export class DecksProcessor extends WorkerHost {
     const places: DeckLeftOutPlace[] = [];
     for (const [index, slide] of slides.entries()) {
       for (const url of pptxPictures(slide)) {
-        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${index + 1}`, keep));
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot)$/i, "")} ${index + 1}`, keep));
       }
       // Its videos and sounds (issue #722), read from the package as they're needed.
       for (const ref of pptxMedia(slide)) {
@@ -279,7 +283,7 @@ export class DecksProcessor extends WorkerHost {
       const slide = read.slides[layout.index];
       if (!slide) continue;
       for (const url of pptxPictures(slide)) {
-        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx)$/i, "")} ${layout.name}`, keep));
+        if (!pictures.has(url)) pictures.set(url, await this.keepPicture(url, `${name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot)$/i, "")} ${layout.name}`, keep));
       }
       const one = layoutFromPptx(layout, slide, place, (url) => pictures.get(url) ?? undefined, name);
       // A plain white page with nothing on it is the blank slide the deck already has.
@@ -328,13 +332,15 @@ export class DecksProcessor extends WorkerHost {
     return keep(data, type.mimeType, ref.split("/").pop()!, null, null, type.kind);
   }
 
-  /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG; null when it can't be read (EMF, WMF). */
+  /** A PowerPoint's picture as the deck's: as it is when screens show it as such, else drawn as a PNG (Windows' old drawings, WMF and EMF, among them); null when it can't be read. */
   private async keepPicture(dataUrl: string, filename: string, keep: Keep): Promise<string | null> {
     const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl);
     if (!match?.[2]) return null;
     const data = Buffer.from(match[3]!, "base64");
     if (data.length === 0 || data.length > DECK_FILE_LIMITS.picture) return null;
     try {
+      const drawn = (await metafilePicture(data)) ?? (await bitmapPicture(data));
+      if (drawn) return await keep(drawn.png, "image/png", `${filename}.png`, drawn.width, drawn.height);
       const meta = await sharp(data, { animated: true }).metadata();
       const type = meta.format ? SHOWN_AS_IS[meta.format] : undefined;
       const width = meta.width ?? 0;

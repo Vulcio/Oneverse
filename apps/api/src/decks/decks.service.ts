@@ -396,7 +396,7 @@ export class DecksService {
     const deck = await this.changeable(user, deckId);
     // Another presentation is saved as one of them first.
     const kind = importKind(await uploadHead(file, 4096), file.originalname);
-    if (!kind) throw new BadRequestException("Slides are made from a Oneverse presentation (.oneverse), a PDF, a PowerPoint (.pptx) or an HTML presentation (.html): save the presentation as one first");
+    if (!kind) throw new BadRequestException("Slides are made from a Oneverse presentation (.oneverse), a PDF, a PowerPoint (.pptx, .ppt) or an HTML presentation (.html): save the presentation as one first");
     if (file.size > DECK_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS[kind] / 1024 / 1024} MB`);
     if (isImporting(await this.importingNow(deckId, deck.importing))) throw new ConflictException("This presentation is already making slides from a file: wait for it to finish");
     await this.assertCanStore(user, deck, file.size);

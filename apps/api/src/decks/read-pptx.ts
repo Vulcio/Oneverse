@@ -4,6 +4,7 @@ import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "nod
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
+import { signsOf } from "./symbol-fonts.js";
 
 /**
  * A PowerPoint's slides made into a deck's (Oneverse Slides, issue #647), from
@@ -181,7 +182,7 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         const at = box(element, frame);
         const words = box(element, frame, false);
         const inset = element.textInset;
-        const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : words;
+        const textAt = inset ? { ...words, x: words.x + Math.round(u(inset.l)), y: words.y + Math.round(u(inset.t)), w: Math.max(0, words.w - Math.round(u(inset.l + inset.r))), h: Math.max(0, words.h - Math.round(u(inset.t + inset.b))) } : { ...words };
         const geometry = element.type === "shape" ? element.shapType : "rect";
         const gradient = gradientOf(element.fill);
         const fill = gradient ? gradientColor(gradient) : fillColor(element.fill);
@@ -219,6 +220,8 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
             count("shapes", 1, at);
           }
         }
+        const before = hasText ? Math.round(u(roomBefore(element.content))) : 0;
+        if (before && before < textAt.w * 0.8) Object.assign(textAt, { x: textAt.x + before, w: textAt.w - before });
         if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
         break;
       }
@@ -290,6 +293,17 @@ function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: nu
   const color = first?.color ?? "#000000";
   const runs = paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map(({ size: own, color: tint, ...run }): DeckTextRun => ({ ...run, ...(own !== undefined && own !== size ? { size: own } : {}), ...(tint && tint !== color ? { color: tint } : {}) })) }));
   return { ...at, kind: "text", paragraphs: runs, size, color, valign: "top", ...extra };
+}
+
+/** How far in from its box's left all of a text's lines start, in points, when none is in a list: the box is made that much narrower, as a deck's paragraphs have no room before them. */
+function roomBefore(html: string): number {
+  const paragraphs = parseHtml(html, { blockTextElements: {} }).childNodes.filter(isElement);
+  if (!paragraphs.length || !paragraphs.every((one) => one.tagName.toLowerCase() === "p")) return 0;
+  const points = (value: string | undefined) => parseFloat(/^(-?[\d.]+)pt$/.exec(value ?? "")?.[1] ?? "0");
+  return Math.max(0, Math.min(...paragraphs.filter((one) => /\S/.test(htmlText(one.outerHTML))).map((one) => {
+    const look = styleOf(one);
+    return points(look["margin-left"]) + Math.min(0, points(look["text-indent"]));
+  })));
 }
 
 /** A shape's outline as SVG path data in its own box, when pptxtojson drew one a deck can hold. */
@@ -513,15 +527,18 @@ const styleOf = (element: HTMLElement): Record<string, string> =>
 export function paragraphsFromHtml(html: string, scale: number, onCut: () => void = () => undefined): DeckParagraph[] {
   const root = parseHtml(html, { blockTextElements: {} });
   const paragraphs: DeckParagraph[] = [];
-  const blocks = (node: HtmlNode, list: DeckParagraph["list"] | undefined, level: number) => {
+  const blocks = (node: { childNodes: HtmlNode[] }, list: DeckParagraph["list"] | undefined, level: number) => {
     for (const child of node.childNodes) {
       if (!isElement(child)) continue;
       const tag = child.tagName.toLowerCase();
       if (tag === "ul" || tag === "ol") {
         const type = (styleOf(child)["list-style-type"] ?? "").toLowerCase();
         blocks(child, tag === "ol" || /decimal|alpha|roman|number/.test(type) ? "number" : "bullet", list ? level + 1 : 0);
-      } else if (tag === "p" || tag === "li" || tag === "div") paragraphs.push(paragraph(child, tag === "li" ? list : undefined, level));
-      else blocks(child, list, level);
+      } else if (tag === "p" || tag === "li" || tag === "div") {
+        paragraphs.push(paragraph(child, tag === "li" ? list : undefined, level));
+        // The points under a point are lists inside it.
+        for (const under of child.childNodes) if (isElement(under) && /^[uo]l$/i.test(under.tagName)) blocks({ childNodes: [under] }, list, level);
+      } else blocks(child, list, level);
     }
   };
   const paragraph = (element: HTMLElement, list: DeckParagraph["list"] | undefined, level: number): DeckParagraph => {
@@ -533,7 +550,8 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     const inline = (node: HtmlNode, look: Omit<DeckTextRun, "text">) => {
       if (!isElement(node)) {
         const words = decode(node.rawText);
-        if (words) runs.push({ ...look, text: words });
+        const signs = words && look.font ? signsOf(look.font, words) : null;
+        if (words) runs.push(signs === null ? { ...look, text: words } : { ...look, font: undefined, text: signs });
         return;
       }
       const tag = node.tagName.toLowerCase();

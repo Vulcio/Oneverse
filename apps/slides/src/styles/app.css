@@ -50,7 +50,7 @@
 }
 .deck-text-editor p[data-list]::before {
   display: inline-block;
-  width: 1.2em;
+  width: var(--deck-marker, 1.2em);
   text-indent: 0;
 }
 .deck-text-editor p[data-list="bullet"]::before {

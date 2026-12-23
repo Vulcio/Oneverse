@@ -18,6 +18,8 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   text box so), with no theme style to take one from, isn't drawn, as in
  *   PowerPoint (pptxtojson draws it 1 px black): given `a:noFill`, in the
  *   masters and in shapes that inherit from nothing.
+ * - an empty line keeps its height (its `a:endParaRPr`'s size), which
+ *   pptxtojson takes from the box's usual words: given a no-break space.
  * - a chart's categories written on several levels are given as one
  *   (chartCategories), or pptxtojson reads none.
  * Everything else is left as it is. The package (`openPptx`) is changed in place.
@@ -65,7 +67,7 @@ export async function preparePptx(zip: JSZip): Promise<void> {
       }
       return capitals(next, from?.caps ?? false);
     });
-    const capped = outlines(changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false))));
+    const capped = emptyLines(outlines(changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false)))));
     const shaped = capped.replace(PICTURE, (block) => {
       const own = geometryOf(block);
       const ph = placeholder(block);
@@ -113,6 +115,13 @@ export function outlines(xml: string): string {
     const color = /\/>\s*$/.test(fill[1]!) ? fill[1]!.replace(/<a:(\w+Clr)\b([^>]*?)\s*\/>\s*$/, '<a:$1$2><a:alpha val="1"/></a:$1>') : fill[1]!.replace(/<a:(\w+Clr)\b([^>]*)>/, '<a:$1$2><a:alpha val="1"/>');
     return rest.replace(/<a:noFill\s*\/>/, `<a:solidFill>${color}</a:solidFill>`).replace("\u0000", ln[0]);
   });
+}
+
+/** Empty lines given a space as big as the words that would be typed there. */
+export function emptyLines(xml: string): string {
+  return xml.replace(/<a:p>(?:(?!<\/a:p>)[\s\S])*<\/a:p>/g, (paragraph) =>
+    /<a:(?:r|br|fld)\b/.test(paragraph) ? paragraph : paragraph.replace(/<a:endParaRPr\b([^>]*\bsz="\d+"[^>]*?)(?:\/>|>([\s\S]*?)<\/a:endParaRPr>)/, (end, look: string, inside: string | undefined) => `<a:r><a:rPr${look}>${inside ?? ""}</a:rPr><a:t>\u00a0</a:t></a:r>${end}`),
+  );
 }
 
 /**

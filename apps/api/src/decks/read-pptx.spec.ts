@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import JSZip from "jszip";
 import { alphaOf, compactPath, cropOf, elbow, gradientOf, hex, lineEnd, htmlText, paragraphsFromHtml, pptxPictures, pptxPlacement, slideFromPptx, turned, type PptxLeftOut } from "./read-pptx.js";
 import { openPptx } from "./pptx-package.js";
-import { outlines, pptxMotion, preparePptx, unpaintedLines } from "./pptx-prepare.js";
+import { emptyLines, outlines, pptxMotion, preparePptx, unpaintedLines } from "./pptx-prepare.js";
 
 // What pptxtojson 3 reads from a PowerPoint made with PptxGenJS (issue #647), cut down to what's read here.
 const span = (style: string, text: string) => `<span style="${style}">${text}</span>`;
@@ -82,6 +82,29 @@ describe("PowerPoint slides into a deck's (#647)", () => {
   it("lists the pictures a slide needs, once each", () => {
     expect(pptxPictures(slides[1]!)).toEqual([PNG]);
     expect(pptxPictures(slides[0]!)).toEqual([]);
+  });
+
+  it("keeps the points under a point, written inside it (issue #841)", () => {
+    const item = (words: string, under = "") => `<li><p>${span("font-size: 10pt;", words)}</p>${under}</li>`;
+    const read = paragraphsFromHtml(`<ul>${item("a", `<ol style="list-style-type: decimal">${item("b", `<ul>${item("c")}</ul>`)}${item("d")}</ol>`)}${item("e")}</ul>`, 1);
+    expect(read.map(({ list, level, runs }) => [runs[0]!.text, list, level ?? 0])).toEqual([["a", "bullet", 0], ["b", "number", 1], ["c", "bullet", 2], ["d", "number", 1], ["e", "bullet", 0]]);
+  });
+
+  it("keeps an empty line as high as the words that would be typed there", () => {
+    const line = '<a:p><a:pPr/><a:endParaRPr lang="en" sz="800"/></a:p>';
+    expect(emptyLines(line)).toBe('<a:p><a:pPr/><a:r><a:rPr lang="en" sz="800"></a:rPr><a:t>\u00a0</a:t></a:r><a:endParaRPr lang="en" sz="800"/></a:p>');
+    const words = '<a:p><a:r><a:t>a</a:t></a:r><a:endParaRPr sz="800"/></a:p>';
+    expect(emptyLines(words)).toBe(words);
+  });
+
+  it("starts words set in from their box's left where PowerPoint does", () => {
+    const line = (style: string) => `<p style="${style}">${span("font-size: 10pt;", "Words")}</p>`;
+    const drawn = (content: string) => slideFromPptx({ ...slides[0]!, elements: [shape({ content })] } as unknown as PptxSlide, place, files, { name: "Notices.pptx", page: 1 }).elements.find((element) => element.kind === "text")!;
+    const plain = drawn(line("margin-left: 0pt;"));
+    const inset = drawn(line("margin-left: 20pt;text-indent: 0pt;") + line("margin-left: 30pt;text-indent: 0pt;"));
+    expect(inset.x - plain.x).toBe(Math.round(20 * place.scale));
+    expect(plain.w - inset.w).toBe(inset.x - plain.x);
+    expect(drawn(line("margin-left: 20pt;text-indent: -20pt;")).x).toBe(plain.x);
   });
 
   it("reads colours and HTML as PowerPoint wrote them", () => {

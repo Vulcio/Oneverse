@@ -284,13 +284,13 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
       if (!look.placeholders) return null;
       return (
         <div style={{ ...place, ...deckTextBoxStyle(element, look, lift) }} data-element="text" data-empty="">
-          <p style={{ ...deckParagraphStyle(element.paragraphs[0] ?? { runs: [] }, true, false), opacity: 0.45 }}>{element.placeholder}</p>
+          <p style={{ ...deckParagraphStyle(element.paragraphs[0] ?? { runs: [] }, true, false, element.size), opacity: 0.45 }}>{element.placeholder}</p>
         </div>
       );
     }
     return (
       <div style={{ ...place, ...deckTextBoxStyle(element, look, lift) }} data-element="text">
-        <Paragraphs paragraphs={element.paragraphs} look={look} />
+        <Paragraphs paragraphs={element.paragraphs} size={element.size} look={look} />
       </div>
     );
   }
@@ -495,7 +495,7 @@ function transformOf(element: DeckElement): string | undefined {
 const dashOf = (dash: "dash" | "dot" | undefined, width: number) => (dash === "dash" ? `${width * 4} ${width * 3}` : dash === "dot" ? `0 ${width * 2}` : undefined);
 
 /** A text box's paragraphs: a list's items numbered within their run of the same list and level. */
-function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: DeckLook }) {
+function Paragraphs({ paragraphs, size, look }: { paragraphs: DeckParagraph[]; size: number; look: DeckLook }) {
   const numbers: number[] = [];
   return (
     <>
@@ -507,8 +507,8 @@ function Paragraphs({ paragraphs, look }: { paragraphs: DeckParagraph[]; look: D
         const empty = !paragraph.runs.some((run) => run.text.trim());
         const marker = empty ? null : paragraph.list === "bullet" ? "•" : paragraph.list === "number" ? `${numbers[index]}.` : null;
         return (
-          <p key={index} style={deckParagraphStyle(paragraph, index === 0, !!marker)}>
-            {marker ? <span style={{ display: "inline-block", width: "1.2em", textIndent: 0 }}>{marker}</span> : null}
+          <p key={index} style={deckParagraphStyle(paragraph, index === 0, !!marker, size)}>
+            {marker ? <span style={{ display: "inline-block", width: "var(--deck-marker)", textIndent: 0 }}>{marker}</span> : null}
             {paragraph.runs.map((run, at) => (
               <span key={at} style={deckRunStyle(run, look)}>
                 {run.text}
@@ -644,7 +644,7 @@ export function deckTextLift(element: Extract<DeckElement, { kind: "text" }>, lo
   const runFace = run?.font ? faceOf(run.font) : boxFace;
   const metrics = fontMetrics(run?.font ? fontOf(run.font, look) : boxFamily, run?.bold ? 700 : run?.font ? (runFace.fontWeight ?? 400) : boxWeight, run?.italic ? "italic" : runFace.fontStyle, runFace.fontStretch);
   if (!box || !metrics) return 0;
-  return deckFirstLineLift({ size: element.size, runSize: run?.size ?? element.size, lineHeight: first?.lineHeight ?? element.lineHeight ?? 1.2, box, run: metrics });
+  return deckFirstLineLift({ size: first ? paragraphSize(first, element.size) : element.size, runSize: run?.size ?? element.size, lineHeight: first?.lineHeight ?? element.lineHeight ?? 1.2, box, run: metrics });
 }
 
 /** A text box with no words in it. */
@@ -687,16 +687,27 @@ function Holder({ element, place, color }: { element: Extract<DeckElement, { kin
   );
 }
 
-/** A paragraph's look: its spacing, alignment and room for a list's marker. */
-export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, marked: boolean): CSSProperties {
+/** How big a paragraph's words are: its largest run's size, up to its box's. A smaller paragraph's lines are as high as its own words, not its box's (issue #841). */
+const paragraphSize = (paragraph: Pick<DeckParagraph, "runs">, box: number) => {
+  const sizes = paragraph.runs.filter((run) => run.text).map((run) => run.size ?? box);
+  return sizes.length ? Math.min(box, Math.max(...sizes)) : box;
+};
+
+/** A paragraph's look, in a box whose words are `size`: its spacing, alignment and room for a list's marker. */
+export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, marked: boolean, size: number): CSSProperties {
+  const own = paragraphSize(paragraph, size);
+  // The room for a marker is the box's, whatever the paragraph's own size, so the points of a list line up.
+  const room = (ems: number) => `${Math.round(((ems * size) / own) * 1000) / 1000}em`;
   return {
+    ...(own < size ? { fontSize: own } : {}),
+    ...({ "--deck-marker": room(1.2) } as CSSProperties),
     margin: 0,
     marginTop: first ? undefined : paragraph.spaceBefore,
     marginBottom: paragraph.spaceAfter,
     lineHeight: paragraph.lineHeight,
     textAlign: paragraph.align ?? "left",
-    paddingLeft: paragraph.list ? `${1.2 + (paragraph.level ?? 0) * 1.2}em` : undefined,
-    textIndent: marked ? "-1.2em" : undefined,
+    paddingLeft: paragraph.list ? room(1.2 + (paragraph.level ?? 0) * 1.2) : undefined,
+    textIndent: marked ? room(-1.2) : undefined,
     minHeight: "1em",
     // Moved as a whole to where PowerPoint puts the first line, without changing the room they take.
     position: "relative",

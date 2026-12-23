@@ -45,7 +45,8 @@ FROM base AS runtime
 ENV NODE_ENV=production
 # ffmpeg (and its ffprobe): the Worker turns recorded takes into Opus with it (issue #127), and uploads above 320 kbps (#182).
 # Only the runtime image needs it; without it, takes stay as recorded (WAV).
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# fonts-liberation: the words in an old PowerPoint's drawings (WMF, EMF) are drawn with them (issue #841), as wide as Arial, Times and Courier.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-liberation && rm -rf /var/lib/apt/lists/*
 # pg_dump and pg_restore for the backups (issue #119), from PostgreSQL's own
 # packages: pg_dump refuses a server newer than itself, and reads older ones.
 # 19 is the oldest server Oneverse runs on (issue #772). Add a major here when

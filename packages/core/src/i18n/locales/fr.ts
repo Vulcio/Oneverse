@@ -4334,7 +4334,7 @@ const fr: typeof en = {
       hint: {
         charts: "Mettez une image du graphique à sa place.",
         media: "Ajoutez de nouveau la vidéo, ou laissez-la de côté.",
-        pictures: "Dans un format que les écrans ne savent pas afficher (EMF, WMF) : ajoutez de nouveau l'image.",
+        pictures: "Dans un format que les écrans ne savent pas afficher : ajoutez de nouveau l'image.",
         elements: "Des éléments que les diapositives ne savent pas contenir.",
         shapes: "Les diapositives ne savent pas les dessiner : chacune est montrée comme son cadre.",
         text: "Trop long pour une zone de texte : la fin a été coupée.",
@@ -4392,7 +4392,7 @@ const fr: typeof en = {
     mine: "À moi",
     create: "Créer",
     importFile: "Importer une présentation",
-    importFileHint: "Un fichier Oneverse (.oneverse), téléchargé depuis Slides, arrive tel qu'il était. Un PowerPoint (.pptx) arrive modifiable : ses textes, formes, images et notes. Les pages d'un PDF arrivent en images, leurs mots gardés pour l'écran de scène et la recherche. Une présentation HTML (.html) est affichée telle quelle, ses boutons en état de marche.",
+    importFileHint: "Un fichier Oneverse (.oneverse), téléchargé depuis Slides, arrive tel qu'il était. Un PowerPoint (.pptx, ou un .ppt plus ancien) arrive modifiable : ses textes, formes, images et notes. Les pages d'un PDF arrivent en images, leurs mots gardés pour l'écran de scène et la recherche. Une présentation HTML (.html) est affichée telle quelle, ses boutons en état de marche.",
     empty: "Aucune présentation pour l'instant. Créez-en une, ou importez un PowerPoint ou un PDF.",
     slides_one: "{{count}} diapositive",
     slides_other: "{{count}} diapositives",

@@ -4332,7 +4332,7 @@ const en = {
       hint: {
         charts: "Put a picture of the chart in its place.",
         media: "Add the video again, or leave it out.",
-        pictures: "In a kind screens can't show (EMF, WMF): add the picture again.",
+        pictures: "In a kind screens can't show: add the picture again.",
         elements: "Parts the slides can't hold.",
         shapes: "The slides can't draw them: each is shown as its box.",
         text: "Too long for a text box: the end was cut.",
@@ -4390,7 +4390,7 @@ const en = {
     mine: "Mine",
     create: "Create",
     importFile: "Import a presentation",
-    importFileHint: "A Oneverse file (.oneverse), downloaded from Slides, comes in as it was. A PowerPoint (.pptx) comes in editable: its text, shapes, pictures and notes. A PDF's pages come in as pictures, their words kept for the stage screen and search. An HTML presentation (.html) is shown as it is, its buttons working.",
+    importFileHint: "A Oneverse file (.oneverse), downloaded from Slides, comes in as it was. A PowerPoint (.pptx, or an older .ppt) comes in editable: its text, shapes, pictures and notes. A PDF's pages come in as pictures, their words kept for the stage screen and search. An HTML presentation (.html) is shown as it is, its buttons working.",
     empty: "No presentations yet. Make one, or import a PowerPoint or a PDF.",
     slides_one: "{{count}} slide",
     slides_other: "{{count}} slides",
