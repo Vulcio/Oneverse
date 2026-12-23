@@ -58,7 +58,9 @@ try {
     await page.getByTestId("view-canvas").click();
     await card("welcome").waitFor();
     check("no topics on one path", (await page.getByTestId("canvas-topic").count()) === 0);
-    await page.getByTestId("canvas-by-topic").click();
+    await page.getByTestId("canvas-layout").click();
+    await page.getByTestId("layout-board").click();
+    await page.keyboard.press("Escape");
     await topic("ahead").waitFor();
     check("a frame a section", (await page.getByTestId("canvas-topic").count()) === 3);
     check("saved", (await stored((one) => one.canvas)).canvas?.layout === "board");
@@ -164,11 +166,48 @@ try {
     await page.goto(`${SLIDES}/decks/${deck.id}`);
     await page.getByTestId("view-canvas").click();
     await topic("week").waitFor();
-    await page.getByTestId("canvas-by-topic").click();
+    await page.getByTestId("canvas-layout").click();
+    await page.getByTestId("layout-path").click();
     await page.getByTestId("canvas-lay-out").click();
     await topic("week").waitFor({ state: "detached" });
     const document = await stored((one) => !one.canvas);
     check("no topics, no places", !document.canvas && document.slides.every((one) => !one.place));
+  });
+
+  await step("a new presentation from a layout: a topic a line, on its light", async () => {
+    await page.goto(`${SLIDES}/decks`);
+    await page.getByTestId("new-deck").click();
+    await page.getByTestId("new-deck-name").fill(`Fly ${stamp}`);
+    await page.getByTestId("layout-center").click();
+    check("not without topics", await page.getByTestId("new-deck-create").isDisabled());
+    await page.getByTestId("new-deck-topics").fill("Grace\nGiven\nReceived\nShared\nKept");
+    await page.getByTestId("new-deck-create").click();
+    await page.waitForURL(/decks\/(?!$)[^/]+$/);
+    await page.getByTestId("slide-list").waitFor();
+    const id = new URL(page.url()).pathname.split("/").at(-1);
+    const read = async () => (await api(maker, "GET", `/decks/${id}`)).document;
+    const made = await read();
+    check("five topics around a centre", made.canvas?.layout === "center" && made.sections.length === 5 && made.slides.length === 5, JSON.stringify(made.canvas));
+    check("from bright to dark and back", made.slides[0].background.color === made.slides[4].background.color && made.slides[2].background.color !== made.slides[0].background.color);
+    await page.getByTestId("view-canvas").click();
+    await page.getByTestId("canvas-topic").nth(4).waitFor();
+    // Swapped as many times as one likes: nothing on the slides changes, and nothing asks.
+    for (const layout of ["journey", "dive", "timeline", "branches", "board"]) {
+      await page.getByTestId("canvas-layout").click();
+      await page.getByTestId(`layout-${layout}`).click();
+      await page.locator(`[data-testid="layout-${layout}"][aria-pressed="true"]`).waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page.getByTestId("canvas-light").click();
+    await page.getByTestId("light-dark").click();
+    let document;
+    for (let tries = 0; tries < 25; tries++) {
+      document = await read();
+      if (document.canvas.layout === "board" && new Set(document.slides.map((one) => one.background.color)).size === 1) break;
+      await page.waitForTimeout(300);
+    }
+    check("one dark light behind them all", new Set(document.slides.map((one) => one.background.color)).size === 1 && document.canvas.layout === "board");
+    check("their words now light", document.slides.every((one) => parseInt(one.elements[0].color.slice(1, 3), 16) > 150), document.slides.map((one) => one.elements[0].color).join());
   });
 
   check("no page errors", errors.length === 0, errors.join(" | "));

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DeckDocument, DeckSection, DeckSlide } from "./index.js";
+import { DECK_CANVAS_LAYOUTS, inRows, layOutLines, layOutSlides, layOutTopics } from "./canvas-layouts.js";
 import { deckSectionRuns } from "./sections.js";
 
 /**
@@ -24,11 +25,10 @@ export const DeckPlaceSchema = z.strictObject({
 export type DeckPlace = z.infer<typeof DeckPlaceSchema>;
 
 /**
- * How a deck's sections are laid out as topics on its canvas (issue #858).
- * `board`: side by side in rows, each with its slides inside. Left out: no
- * topics, every slide on one path.
+ * How a deck's sections are laid out as topics on its canvas (issues #858,
+ * #859; canvas-layouts.ts). Left out: no topics, every slide on one path.
  */
-export const DeckCanvasSchema = z.strictObject({ layout: z.enum(["board"]) });
+export const DeckCanvasSchema = z.strictObject({ layout: z.enum(DECK_CANVAS_LAYOUTS) });
 export type DeckCanvas = z.infer<typeof DeckCanvasSchema>;
 
 /** What of a deck says where its slides are on the map. */
@@ -43,16 +43,6 @@ export interface DeckTopic {
 
 /** The path of the slides without a place: rows of four, there and back, with room between them. */
 const PATH = { across: 4, step: 1.35 } as const;
-/** Topics on a board: from one to the next, with room for its name above, and how much of its share of a topic a slide fills. */
-const BOARD = { across: 1.3, down: 1.45, fill: 0.88 } as const;
-
-/** There and back in rows: each next to the one before. Of `count`, a last row that isn't full is in the middle. */
-function inRows(index: number, across: number, count?: number): [column: number, row: number] {
-  const row = Math.floor(index / across);
-  const along = index % across;
-  const inRow = Math.min(across, (count ?? Infinity) - row * across);
-  return [(across - inRow) / 2 + (row % 2 ? inRow - 1 - along : along), row];
-}
 
 /** The deck's topics, where they are on its canvas: none when it isn't laid out by topics. */
 export function deckTopics(deck: DeckOnCanvas): DeckTopic[] {
@@ -62,11 +52,13 @@ export function deckTopics(deck: DeckOnCanvas): DeckTopic[] {
     const slides = run.slides.map(({ slide }) => slide).filter((slide) => !slide.overview);
     if (slides.length) topics.push({ section: run.section, slides });
   }
-  const across = Math.ceil(Math.sqrt(topics.length));
-  return topics.map((topic, index) => {
-    const [column, row] = inRows(index, across, topics.length);
-    return { ...topic, place: topic.section?.place ?? { x: column * BOARD.across, y: row * BOARD.down, scale: 1, turn: 0 } };
-  });
+  const places = layOutTopics(deck.canvas.layout, topics.length);
+  return topics.map((topic, index) => ({ ...topic, place: topic.section?.place ?? places[index]! }));
+}
+
+/** The lines between the topics an overview draws (issue #859), where the layout has some: each a list of points on the map. Topics moved by hand keep theirs. */
+export function deckTopicLines(deck: DeckOnCanvas): [x: number, y: number][][] {
+  return deck.canvas ? layOutLines(deck.canvas.layout, deckTopics(deck).map((topic) => topic.place)) : [];
 }
 
 /** A place inside another, given as if that one were at the middle of the map, straight and a slide wide. */
@@ -94,14 +86,10 @@ export function deckPlaces(deck: DeckOnCanvas): Map<string, DeckPlace> {
   const onMap = deck.slides.filter((slide) => !slide.overview);
   if (deck.canvas) {
     const ratio = ratioOf(deck);
-    for (const { place, slides } of deckTopics(deck)) {
-      const across = Math.ceil(Math.sqrt(slides.length));
-      const down = Math.ceil(slides.length / across);
-      slides.forEach((slide, index) => {
-        const [column, row] = inRows(index, across, slides.length);
-        places.set(slide.id, slide.place ?? placeInside(place, { x: (column - (across - 1) / 2) / across, y: (row - (down - 1) / 2) / across, scale: BOARD.fill / across, turn: 0 }, ratio));
-      });
-    }
+    deckTopics(deck).forEach(({ place, slides }, topic) => {
+      const inside = layOutSlides(deck.canvas!.layout, slides.length, topic === 0);
+      slides.forEach((slide, index) => places.set(slide.id, slide.place ?? placeInside(place, inside[index]!, ratio)));
+    });
   } else {
     onMap.forEach((slide, index) => {
       const [column, row] = inRows(index, PATH.across);

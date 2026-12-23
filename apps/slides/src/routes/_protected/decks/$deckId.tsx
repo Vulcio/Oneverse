@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
@@ -290,8 +290,8 @@ function DeckPage() {
   /** Slides added after the chosen one (a template's, issue #680), the first of them chosen. */
   const addSlides = (added: DeckSlide[]) => {
     if (!added.length) return;
-    // In the chosen one's section (issue #690).
-    change((document) => deckInsertSlides(document, selected, added));
+    // In the chosen one's section (issue #690), on its light when that's a topic (issue #859).
+    change((document) => deckInsertSlides(document, selected, deckJoinTopic(document, selected, added, look.brandColors)));
     setSelected(added[0]!.id);
   };
   const addTitleSlide = () => {

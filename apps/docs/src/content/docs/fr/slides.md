@@ -196,11 +196,24 @@ Sur un appareil réglé pour réduire les animations, la diapositive suivante s'
 
 ### Les thèmes et la vue d'ensemble
 
-**Disposer par thème**, sous le canevas, fait de chaque [section](/fr/slides/#sections) un thème : un cadre à son nom, avec ses diapositives dedans, les thèmes côte à côte. Il faut d'abord des sections.
+**Disposition**, sous le canevas, fait de chaque [section](/fr/slides/#sections) un thème : un cadre à son nom, avec ses diapositives dedans. Il faut d'abord des sections. Choisissez comment les thèmes se placent :
+
+- **Tableau** : côte à côte, pour les annonces de la semaine ou une liste de ministères.
+- **Voyage** : le long d'un chemin sinueux, pour une histoire ou le bilan de l'année.
+- **Autour d'un centre** : le premier au milieu et les autres autour, pour un message et ses points.
+- **Plongée** : le premier est une grande diapositive, les autres des détails dans lesquels plonger.
+- **Frise** : le long d'une ligne, pour une histoire ou un projet de construction.
+- **Branches** : le premier en haut, les autres dessous, chacun avec ses diapositives sous sa première.
+- **Un seul chemin** remet les diapositives dans leur ordre, sans thèmes.
+
+Une disposition dit seulement où vont les choses : changez-en autant que vous voulez, le contenu des diapositives reste. Si vous en avez placé à la main, une question est posée avant, et **Annuler** ramène tout. Une nouvelle présentation peut commencer par là : sous **Disposition** dans **Nouvelle présentation**, choisissez-la, écrivez les **Thèmes**, un par ligne, et la **Lumière**. Chaque thème commence par une diapositive à son nom ; ajoutez les vôtres après.
+
+Sur le canevas :
 
 - Faites glisser le cadre d'un thème et ses diapositives le suivent ; son coin et sa poignée ronde l'agrandissent ou le tournent, diapositives comprises. Une diapositive déplacée seule reste où vous la mettez. **Remettre dans la disposition** rend à une diapositive ou à un thème la place prévue par la disposition.
 - Quand la vue vole, on voit passer les diapositives proches de son trajet. Une petite diapositive posée sur une grande s'y voit avant que la vue y plonge.
-- **Revenir à un seul chemin** remet les diapositives dans leur ordre. Si vous en avez placé à la main, une question est posée avant, et **Annuler** ramène tout.
+
+**Lumière** règle ce qu'il y a derrière toutes les diapositives d'un coup : **Claire**, **Sombre**, ou **Du clair au sombre, puis retour**, un thème après l'autre, avec une touche de la couleur de votre marque. Ou prenez une couleur ou une image : elle reste immobile derrière les diapositives quand la vue vole. Les mots qu'on n'y lirait plus sont foncés ou éclaircis, sauf sur une image. Le fond de chaque diapositive peut encore être changé ensuite, et une diapositive ajoutée à un thème prend celui de la précédente.
 
 Une **vue d'ensemble** est une diapositive qui montre tout le canevas, avec le nom des thèmes. **Ajouter une vue d'ensemble** en met une **Au début**, **Entre les thèmes** ou **À la fin** ; sans elle, la vue va directement d'un thème à l'autre. **Retirer les vues d'ensemble** les enlève toutes. On peut aussi en ajouter une comme n'importe quelle diapositive, par la flèche à côté du bouton qui en ajoute, et la faire glisser dans la liste ; elle peut avoir son fond et ses propres mots. Dans **Lire**, appuyez sur un thème ou une diapositive et la vue y vole.
 

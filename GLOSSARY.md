@@ -318,6 +318,10 @@ _Avoid_: zone, frame, chapter
 A slide that shows the whole canvas, its topics named, where pressing one flies to it (`DeckSlide.overview`, issue #858). "Vue d'ensemble" in French.
 _Avoid_: map, home slide
 
+**Layout** (of a canvas):
+How a presentation's topics sit on its canvas - board, journey, around a centre, dive in, timeline, branches - swapped without touching the slides (`DeckDocument.canvas.layout`, issue #859). "Disposition" in French, where a slide's layout is "mise en page". What's behind them all is the canvas's **light** ("lumière").
+_Avoid_: template, theme
+
 **Animation** (on a slide):
 An element coming in, standing out, going out or moving along a path, on a click, with the one before or after it (`DeckSlide.animations`, issue #652). A slide's clicks are its **steps**: Next plays the next one before the next slide. "Animation" and "étape" in French.
 _Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)

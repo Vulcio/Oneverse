@@ -1,14 +1,16 @@
-import { ApiError, DECK_SIZES, emptyDeckDocument, type DeckDocument, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
+import { ApiError, DECK_SIZES, deckFlyThrough, emptyDeckDocument, type DeckCanvasLayout, type DeckDocument, type DeckLight, type DeckSummary, type MyOrganizations, type TeamSummary } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Building2, FileUp, Plus, Presentation, Search, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@oneverse/ui/components/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
+import { Textarea } from "@oneverse/ui/components/textarea";
+import { LayoutTiles, LightChoices } from "#/components/canvas-layout";
 import { SlideSizeFields, usableSize } from "#/components/slide-size";
 import { SlideThumb } from "#/components/slide-thumb";
 import { browseRailItems, Rail } from "#/components/rail";
@@ -146,6 +148,11 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
   const [owner, setOwner] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [size, setSize] = useState<DeckDocument["size"]>({ ...DECK_SIZES.wide });
+  // A fly-through (issue #859): how its topics are laid out, their names one a line, its light.
+  const [layout, setLayout] = useState<DeckCanvasLayout | null>(null);
+  const [topics, setTopics] = useState("");
+  const [light, setLight] = useState<DeckLight>("dusk");
+  const named = topics.split("\n").filter((one) => one.trim());
   const [owners, setOwners] = useState<{ teams: TeamSummary[]; organizations: MyOrganizations["organizations"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +174,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
         name: name.trim() || file?.name.replace(/\.(oneverse|zip|pdf|pptx|ppsx|potx|ppt|pps|pot|odp|otp|html?)$/i, "") || t("slidesApp.untitled"),
         ...(scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {}),
         // Its slide size (issue #680); an imported file brings its own.
-        ...(making === "blank" ? { document: emptyDeckDocument(size) } : {}),
+        ...(making === "blank" ? { document: layout ? deckFlyThrough({ size, layout, topics: named, light }) : emptyDeckDocument(size) } : {}),
       });
       if (file) await apiClient.importIntoDeck(deck.id, file, file.name);
       await navigate({ to: "/decks/$deckId", params: { deckId: deck.id } });
@@ -179,7 +186,7 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
   const choices = owners ? [...owners.teams.map((team) => ({ value: `team:${team.id}`, label: team.name })), ...owners.organizations.map((one) => ({ value: `organization:${one.id}`, label: one.name }))] : [];
   return (
     <Dialog open={making !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{making === "import" ? t("slidesApp.importFile") : t("slidesApp.newDeckTitle")}</DialogTitle>
@@ -209,13 +216,33 @@ function NewDeckDialog({ making, onClose }: { making: "blank" | "import" | null;
           ) : null}
           {making === "blank" ? (
             <Field>
+              <FieldLabel>{t("slidesApp.canvas.layout")}</FieldLabel>
+              <LayoutTiles value={layout} onPick={setLayout} />
+              <FieldDescription>{t(`slidesApp.canvas.layoutHints.${layout ?? "path"}`)}</FieldDescription>
+            </Field>
+          ) : null}
+          {making === "blank" && layout ? (
+            <>
+              <Field>
+                <FieldLabel htmlFor="deck-topics">{t("slidesApp.canvas.topics")}</FieldLabel>
+                <Textarea id="deck-topics" rows={4} value={topics} onChange={(event) => setTopics(event.target.value)} placeholder={t("slidesApp.canvas.topicsPlaceholder")} data-testid="new-deck-topics" />
+                <FieldDescription>{t("slidesApp.canvas.topicsHint")}</FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel>{t("slidesApp.canvas.light")}</FieldLabel>
+                <LightChoices value={light} onPick={setLight} />
+              </Field>
+            </>
+          ) : null}
+          {making === "blank" ? (
+            <Field>
               <FieldLabel>{t("slidesApp.size.title")}</FieldLabel>
               <SlideSizeFields value={size} onChange={setSize} />
             </Field>
           ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
           <DialogFooter>
-            <Button type="submit" disabled={busy || (making === "import" && !file) || (making === "blank" && !usableSize(size))} data-testid="new-deck-create">
+            <Button type="submit" disabled={busy || (making === "import" && !file) || (making === "blank" && (!usableSize(size) || (!!layout && !named.length)))} data-testid="new-deck-create">
               {busy ? <Spinner /> : null}
               {t("slidesApp.create")}
             </Button>

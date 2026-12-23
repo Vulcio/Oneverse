@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -52,6 +52,7 @@ export function DeckSlideView({
   step,
   animate = false,
   wait = 0,
+  bare = false,
   transition,
   morphWith,
   children,
@@ -61,6 +62,8 @@ export function DeckSlideView({
   slide: DeckSlide;
   look: DeckLook;
   className?: string;
+  /** Without its background: drawn on one like it. */
+  bare?: boolean;
   /** On a stage: coming in, going out, or still. */
   phase?: "in" | "out" | "still";
   /** Its build's step (issue #652): what its animations have shown, moved or taken away by then. Left out: drawn as made, everything shown (the editor). A still one takes `deckSlideFace`. */
@@ -177,7 +180,7 @@ export function DeckSlideView({
             height,
             transform: `translate(-50%, -50%) scale(${scale})`,
             transformOrigin: "center",
-            background: over ? undefined : ground,
+            background: over || bare ? undefined : ground,
             overflow: "hidden",
             visibility: scale > 0 ? "visible" : "hidden",
           }}
@@ -187,7 +190,7 @@ export function DeckSlideView({
             <div data-morph-bg="" style={{ position: "absolute", inset: 0, background: ground, opacity: sameGround ? 0 : undefined }}>
               {backdrop}
             </div>
-          ) : over ? null : (
+          ) : over || bare ? null : (
             backdrop
           )}
           {places && phase === "in" && morphWith && !sameGround ? (
@@ -197,8 +200,8 @@ export function DeckSlideView({
           ) : null}
           {around && spread ? (
             <>
-              <Around layer="under" deck={deck} slides={around.under} seen={spread} from={slide.id} look={given} />
-              <Around layer="beside" deck={deck} slides={around.beside} seen={spread} from={slide.id} look={given} />
+              <Around layer="under" deck={deck} slides={around.under} seen={spread} from={slide.id} look={given} ground={slide.background} />
+              <Around layer="beside" deck={deck} slides={around.beside} seen={spread} from={slide.id} look={given} ground={slide.background} />
               {slide.overview ? <Overview deck={{ ...deck, slides: deck.slides! }} slide={slide} seen={spread} look={given} ground={color(slide.background.color, "#000000")!} background={(cover) => ({ css: [deckGradientCss(cover.gradient, look.brandColors), color(cover.color, "#000000")].filter(Boolean).join(", "), media: backdropOf({ ...slide, background: cover }) })} brandFont={look.brandFonts?.heading} goTo={phase !== "out" ? goTo : null} /> : null}
             </>
           ) : null}
@@ -231,7 +234,7 @@ export function DeckSlideView({
             );
           })}
           </CanvasWorld>
-          {around && spread && !slide.overview ? <Around layer="on" deck={deck} slides={around.on} seen={spread} from={slide.id} look={given} /> : null}
+          {around && spread && !slide.overview ? <Around layer="on" deck={deck} slides={around.on} seen={spread} from={slide.id} look={given} ground={slide.background} /> : null}
           {goTo && deck.slides && phase !== "out" ? [...deckGoTos({ slides: deck.slides }, slide)].map(([elementId, slideId]) => <GoTo key={elementId} element={slide.elements.find((element) => element.id === elementId)!} label={deckSlideName(deck.slides!.find((one) => one.id === slideId)!, "")} onPress={() => goTo(slideId)} />) : null}
           {children}
         </div>
@@ -275,24 +278,24 @@ function At({ size, view, place, children, ...rest }: { size: DeckDocument["size
 }
 
 /** Other slides where they are on the canvas, seen from one of them (issue #858): still, at the step with the most on it, playing nothing. */
-function Around({ layer, deck, slides, seen, from, look }: { layer: "under" | "beside" | "on"; deck: Deck; slides: DeckSlide[]; seen: Map<string, DeckPlace>; from: string; look: DeckLook }) {
+function Around({ layer, deck, slides, seen, from, look, ground }: { layer: "under" | "beside" | "on"; deck: Deck; slides: DeckSlide[]; seen: Map<string, DeckPlace>; from: string; look: DeckLook; ground: DeckBackground }) {
   if (slides.length === 0) return null;
   return (
     <div data-canvas-around={layer} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
       {slides.map((slide) => (
         <At key={slide.id} size={deck.size} view={seen.get(from)!} place={seen.get(slide.id)!}>
-          <StillSlide deck={deck} slide={slide} look={look} />
+          <StillSlide deck={deck} slide={slide} look={look} ground={ground} />
         </At>
       ))}
     </div>
   );
 }
 
-function StillSlide({ deck, slide, look }: { deck: Deck; slide: DeckSlide; look: DeckLook }) {
+function StillSlide({ deck, slide, look, ground }: { deck: Deck; slide: DeckSlide; look: DeckLook; /** What it's on: not drawn again behind it when it's the same (issue #859). */ ground: DeckBackground }) {
   return (
     <DeckPlaysOnline.Provider value={false}>
       <DeckGoToHere.Provider value={null}>
-        <DeckSlideView deck={{ size: deck.size, fonts: deck.fonts }} slide={slide} look={look} step={deckSlideFace(slide)} />
+        <DeckSlideView deck={{ size: deck.size, fonts: deck.fonts }} slide={slide} look={look} step={deckSlideFace(slide)} bare={JSON.stringify(slide.background) === JSON.stringify(ground)} />
       </DeckGoToHere.Provider>
     </DeckPlaysOnline.Provider>
   );
@@ -303,16 +306,28 @@ function Overview({ deck, slide, seen, look, ground, background, brandFont, goTo
   const { size } = deck;
   const view = seen.get(slide.id)!;
   const topics = deckTopics(deck).filter((topic) => topic.slides.some((one) => !one.hidden));
+  const lines = deckTopicLines(deck);
+  // On the big slide of a dive, the details say what they are themselves.
+  const [big] = deck.canvas?.layout === "dive" ? topics : [];
   const covered = new Set(topics.flatMap((topic) => (topic.section?.cover ? topic.slides.map((one) => one.id) : [])));
   const font = `${brandFont ? `${brandFont}, ` : ""}${FALLBACK_FONT}`;
   return (
     <>
       <div data-canvas-around="overview" style={{ position: "absolute", inset: 0 }}>
+        {lines.length ? (
+          <svg width={size.width} height={size.height} viewBox={`${-size.width / 2} ${-size.height / 2} ${size.width} ${size.height}`} style={{ position: "absolute", inset: 0 }} aria-hidden data-testid="topic-lines">
+            {lines.map((line, index) => (
+              <polyline key={index} points={line.map(([x, y]) => `${((x - view.x) / view.scale) * size.width},${((y - view.y) / view.scale) * size.height}`).join(" ")} fill="none" stroke={inkOn(ground)} strokeOpacity={0.35} strokeWidth={size.width * 0.0016} strokeLinejoin="round" />
+            ))}
+          </svg>
+        ) : null}
         {deckSlidesOn(deck, slide, seen)
           .filter((one) => !covered.has(one.id))
           .map((one) => (
             <At key={one.id} size={size} view={view} place={seen.get(one.id)!}>
-              <StillSlide deck={deck} slide={one} look={look} />
+              <StillSlide deck={deck} slide={one} look={look} ground={slide.background} />
+              {/* On its own colour, it's its outline that says it's a slide. */}
+              {JSON.stringify(one.background) === JSON.stringify(slide.background) ? <div style={{ position: "absolute", inset: 0, border: `${size.width * 0.004}px solid ${inkOn(ground)}`, opacity: 0.3 }} /> : null}
             </At>
           ))}
         {topics.map(({ section, place }) => {
@@ -327,7 +342,7 @@ function Overview({ deck, slide, seen, look, ground, background, brandFont, goTo
                   {cover.media ? <div style={{ position: "absolute", inset: 0, background: "rgba(0, 0, 0, 0.4)" }} /> : null}
                   <span style={{ position: "relative", color: cover.media ? "#ffffff" : inkOn(deckColor(section.cover!.color, look.brandColors) ?? "#000000"), font: `600 ${size.height * 0.15}px/1.15 ${font}`, textAlign: "center", overflowWrap: "anywhere" }}>{section.name}</span>
                 </div>
-              ) : (
+              ) : big && section !== big.section ? null : (
                 <span data-testid="topic-name" style={{ position: "absolute", left: 0, right: 0, bottom: "100%", padding: `0 ${size.width * 0.02}px`, color: inkOn(ground), font: `600 ${size.height * 0.1}px/1.3 ${font}`, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {section.name}
                 </span>

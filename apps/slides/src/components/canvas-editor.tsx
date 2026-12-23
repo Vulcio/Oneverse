@@ -1,6 +1,6 @@
-import { DECK_LIMITS, deckAddOverviews, deckCanvasView, deckLayOut, deckPlaces, deckPlaceTopic, deckSlideName, deckTidySections, deckTopics, newDeckSlide, readPlace, type DeckBackground, type DeckDocument, type DeckPlace, type DeckSection, type DeckSlide } from "@oneverse/core";
+import { DECK_LIMITS, deckAddOverviews, deckCanvasView, deckLayOut, deckLit, deckOnBackground, DECK_FLIGHT_SECONDS, type DeckCanvasLayout, deckPlaces, deckPlaceTopic, deckSlideName, deckTidySections, deckTopics, newDeckSlide, readPlace, type DeckBackground, type DeckDocument, type DeckPlace, type DeckSection, type DeckSlide } from "@oneverse/core";
 import type { DeckLook } from "@oneverse/screen/components/deck-slide";
-import { ImagePlus, LayoutDashboard, Map as MapIcon, Maximize, Minus, Plus, RotateCw, Route, Trash2, Undo2 } from "lucide-react";
+import { ImagePlus, Map as MapIcon, Maximize, Minus, Plus, RotateCw, Route, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -8,12 +8,13 @@ import { ColorInput } from "@oneverse/ui/components/color-input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
+import { LayoutButton, LightButton } from "./canvas-layout";
 import { CanvasMap, mapBox, mapZoom, useBoxSize } from "./canvas-map";
 
 /** How close, in pixels, a slide dragged lines up with another. */
 const SNAP_PX = 8;
 /** How long the view flies to a slide coming in on the canvas, when nothing else was chosen. */
-export const CANVAS_SECONDS = 1.6;
+export const CANVAS_SECONDS = DECK_FLIGHT_SECONDS;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -63,7 +64,7 @@ export function CanvasEditor({ document, look, selected, editable, onSelect, onO
       const place = readPlace(edit(now));
       return "topic" in what ? deckPlaceTopic(current, what.topic, place) : { ...current, slides: current.slides.map((slide) => (slide.id === what.slide ? { ...slide, place } : slide)) };
     }, gesture);
-  const lay = (layout: "board" | null) => {
+  const lay = (layout: DeckCanvasLayout | null) => {
     onChange((current) => deckLayOut(current, layout));
     setTopicId(null);
     setView(deckCanvasView(deckLayOut(document, layout)));
@@ -274,7 +275,8 @@ export function CanvasEditor({ document, look, selected, editable, onSelect, onO
             onRemove={() => onChange((current) => deckTidySections({ ...current, slides: current.slides.filter((slide) => !slide.overview) }))}
           />
         ) : null}
-        {editable ? <LayoutButton byTopic={!!document.canvas} sections={!!document.sections?.length} placed={document.slides.some((slide) => slide.place) || !!document.sections?.some((section) => section.place)} onLay={lay} /> : null}
+        {editable && onMap.length ? <LightButton color={document.slides[0]!.background.color} onLight={(light) => onChange((current) => deckLit(current, light, look.brandColors))} onBackground={(background, gesture) => onChange((current) => deckOnBackground(current, background, look.brandColors), gesture)} onPicture={onPicture} /> : null}
+        {editable ? <LayoutButton layout={document.canvas?.layout ?? null} sections={!!document.sections?.length} placed={document.slides.some((slide) => slide.place) || !!document.sections?.some((section) => section.place)} onLay={lay} /> : null}
         {editable && !flown ? (
           <Button size="sm" onClick={() => onChange((current) => ({ ...current, slides: current.slides.map((slide) => (slide.transition?.effect === "canvas" ? slide : { ...slide, transition: { effect: "canvas", duration: CANVAS_SECONDS } })) }))} data-testid="canvas-fly-all">
             <Route />
@@ -296,55 +298,6 @@ function Handles({ px, onResize, onTurn }: { px: (value: number) => number; onRe
         <RotateCw style={{ width: px(14), height: px(14) }} aria-hidden />
       </span>
     </>
-  );
-}
-
-/** By topic, or on one path. It asks first when something was placed by hand: those places go. */
-function LayoutButton({ byTopic, sections, placed, onLay }: { byTopic: boolean; sections: boolean; placed: boolean; onLay: (layout: "board" | null) => void }) {
-  const { t } = useTranslation();
-  const [asking, setAsking] = useState(false);
-  const to = byTopic ? null : ("board" as const);
-  const label = (
-    <>
-      <LayoutDashboard />
-      {t(byTopic ? "slidesApp.canvas.onePath" : "slidesApp.canvas.byTopic")}
-    </>
-  );
-  if (!byTopic && !sections) {
-    return (
-      <Popover>
-        <PopoverTrigger render={<Button size="sm" variant="outline" data-testid="canvas-by-topic" />}>{label}</PopoverTrigger>
-        <PopoverContent side="top" align="end" className="w-72 text-sm">
-          {t("slidesApp.canvas.needsSections")}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-  if (!placed) {
-    return (
-      <Button size="sm" variant="outline" onClick={() => onLay(to)} data-testid="canvas-by-topic">
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <Popover open={asking} onOpenChange={setAsking}>
-      <PopoverTrigger render={<Button size="sm" variant="outline" data-testid="canvas-by-topic" />}>{label}</PopoverTrigger>
-      <PopoverContent side="top" align="end" className="flex w-72 flex-col gap-3 text-sm">
-        {t("slidesApp.canvas.placedGo")}
-        <Button
-          size="sm"
-          className="self-end"
-          onClick={() => {
-            setAsking(false);
-            onLay(to);
-          }}
-          data-testid="canvas-lay-out"
-        >
-          {t("slidesApp.canvas.layOut")}
-        </Button>
-      </PopoverContent>
-    </Popover>
   );
 }
 

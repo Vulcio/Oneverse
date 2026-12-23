@@ -69,13 +69,14 @@ slides (1 is a slide's width across, a slide's height down), how big it is and h
 out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
 The backgrounds stay still and blend; reduced motion makes it a cut.
 
-A document's optional `canvas`, `{ "layout": "board" }` (issue #858), makes its sections **topics**: `deckTopics()` gives each a
-place, side by side, and `deckPlaces()` puts its slides inside it. A section's own `place` (moved with its slides by
+A document's optional `canvas`, `{ "layout": "board" }` (issues #858, #859: `board`, `journey`, `center`, `dive`, `timeline` or `branches`, in `canvas-layouts.ts`), makes its sections **topics**: `deckTopics()` gives each a
+place, for any number of them, and `deckPlaces()` puts its slides inside it. A section's own `place` (moved with its slides by
 `deckPlaceTopic()`) wins over the layout's, as a slide's does. A slide with `"overview": true` shows the whole canvas under
 its own elements: every slide, or a section's `cover` (a background, as a slide's) in place of its slides, with the topics'
 names; it has no `place`, being wherever everything is seen (`deckCanvasView()`). Pressed there, what `deckOverviewStops()` lists
 is gone to, as a `goTo`. In a flight, `deckPassed()` says which other slides are seen on the way, and `deckSlidesOn()` which
-small ones lie on a slide at rest. Without `canvas`, nothing of this shows but overviews.
+small ones lie on a slide at rest. Without `canvas`, nothing of this shows but overviews. The light behind a canvas
+(`deckLit()`, `deckOnBackground()`) is written on the slides' own backgrounds: nothing else is stored.
 
 Its `animations` play in order, each on an element or a group (`target`, an `el_` or `grp_` id; one the slide no
 longer has is skipped):

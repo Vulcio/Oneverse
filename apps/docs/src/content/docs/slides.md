@@ -196,11 +196,24 @@ On a device set to reduce motion, the next slide shows at once instead.
 
 ### Topics and the overview
 
-**Lay out by topic**, under the canvas, turns each [section](/slides/#sections) into a topic: a frame with its name and its slides inside, the topics side by side. It needs sections first.
+**Layout**, under the canvas, turns each [section](/slides/#sections) into a topic: a frame with its name and its slides inside. It needs sections first. Choose how the topics sit:
+
+- **Board**: side by side, for the week's announcements or a list of ministries.
+- **Journey**: along a winding way, for a story or the year in review.
+- **Around a centre**: the first in the middle and the others around it, for a message and its points.
+- **Dive in**: the first is one big slide, the others details on it to fly into.
+- **Timeline**: along a line, for a history or a building project.
+- **Branches**: the first on top, the others under it, each with its own slides below its first.
+- **One path** puts the slides in their order again, without topics.
+
+A layout only says where things go: change it as often as you like, what's on the slides stays. If you placed some by hand, it asks first, and **Undo** brings it all back. A new presentation can start with one: under **Layout** in **New presentation**, choose it, type the **Topics**, one a line, and the **Light**. Each topic starts with a slide of its name; add yours after it.
+
+On the canvas:
 
 - Drag a topic's frame and its slides go with it; its corner and its round handle make it bigger or turn it, slides included. A slide dragged by itself stays where you put it. **Back in the layout** gives a slide or a topic back the place the layout had for it.
 - When the view flies, the slides near its way are seen as it passes. A small slide placed on a big one is seen on it before the view dives in.
-- **Back to one path** puts the slides in their order again. If you placed some by hand, it asks first, and **Undo** brings it all back.
+
+**Light** sets what's behind all the slides at once: **Bright**, **Dark**, or **Bright to dark and back**, a topic at a time, with a touch of your brand's colour. Or take one colour or a picture: it stays still behind the slides as the view flies. Words that couldn't be read on it are made darker or lighter, except over a picture. Each slide's background can still be changed afterwards, and a slide added to a topic takes the background of the slide before it.
 
 An **overview** is a slide that shows the whole canvas, with the topics' names. **Add an overview** puts one **At the start**, **Between topics** or **At the end**; without any, the view goes straight from topic to topic. **Remove the overviews** takes them all out. One can also be added like any slide, from the arrow beside the button that adds slides, and dragged in the list; it can have a background and words of its own. In **Play**, press a topic or a slide on it and the view flies there.
 
