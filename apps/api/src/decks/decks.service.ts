@@ -22,7 +22,8 @@ import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, 
 import { deckPackageName, writeDeckPackage } from "./deck-package.js";
 import { isValidAddress } from "../common/utils/signed-address.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
-import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type SlidesMade, type DeckImportJob } from "./deck-history.js";
+import { announceSetChanged } from "../setlists/set-announce.js";
+import { importingWhere, isImporting, lockDeck, isUntouched, recordSlidesMade, saveDeckDocument, takeItsPlace, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
@@ -523,7 +524,7 @@ export class DecksService {
       data: { deckId, kind: "html", storageKey: file.storageKey, mimeType: file.mimeType, filename: name, sizeBytes: file.sizeBytes, uploadedByUserId: user.id },
       select: { id: true },
     });
-    const saved = await this.prisma.client.$transaction(async (tx) => {
+    const replaced = await this.prisma.client.$transaction(async (tx) => {
       await lockDeck(tx, deckId);
       const deck = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true } });
       const document = readDeckDocument(deck.document);
@@ -536,12 +537,15 @@ export class DecksService {
         source: { kind: "html", name },
       });
       const saved = await saveDeckDocument(tx, deckId, { ...document, slides: [...document.slides, slide].slice(0, DECK_LIMITS.slides) }, user.id);
-      if (saved) await recordSlidesMade(tx, deckId, { revision: document.revision + 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) });
-      return saved;
+      if (!saved) return null;
+      await recordSlidesMade(tx, deckId, { revision: document.revision + 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) });
+      return takeItsPlace(tx, deckId);
     });
-    if (!saved) throw new ConflictException("The presentation changed while the file came in: try again");
+    if (!replaced) throw new ConflictException("The presentation changed while the file came in: try again");
     const state: DeckImporting = { fileId: created.id, name, state: "done", done: 1, pages: 1, ...(outline.outside && { leftOut: { outside: outline.outside } }) };
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { importing: state as unknown as Prisma.InputJsonValue } });
+    await this.storage.deleteUnreferenced(replaced.storageKeys);
+    await Promise.all(replaced.setlistIds.map(announceSetChanged));
   }
 
   /**
@@ -570,7 +574,7 @@ export class DecksService {
     const keys = await this.prisma.client.$transaction(async (tx) => {
       await lockDeck(tx, deckId);
       const deck = await tx.deck.findUnique({ where: { id: deckId }, select: { document: true, files: { select: { storageKey: true } }, _count: { select: { setlistItems: true } } } });
-      if (!deck || deck._count.setlistItems > 0 || readDeckDocument(deck.document).revision > revision) return [];
+      if (!deck || deck._count.setlistItems > 0 || !isUntouched(deck.document, revision)) return [];
       await tx.deck.delete({ where: { id: deckId } });
       return deck.files.map((file) => file.storageKey);
     });

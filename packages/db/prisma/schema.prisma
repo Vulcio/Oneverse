@@ -2282,6 +2282,9 @@ model TeamEventFile {
   deckId       String?
   // How that went (issue #835, SlidesMade): the deck's revision with its slides just in, what they left out; or that it failed.
   made         Json?
+  // One sent to correct another (issue #886): the deck made from that one, {deckId, revision}, whose place in
+  // its sets this one's takes once its slides are in. Null once it did. No foreign key: one deleted since is nothing.
+  replaces     Json?
   // When the speaker said its slides look right.
   checkedAt    DateTime?
   createdAt    DateTime @default(now())

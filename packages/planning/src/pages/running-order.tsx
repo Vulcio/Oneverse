@@ -9,6 +9,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 import { AddToSet } from "../components/add-to-set";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
+import { SpeakerFilesCard } from "../components/speaker-files";
 import { HostLink, usePlanning } from "../host";
 
 /**
@@ -149,6 +150,9 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
           ) : null}
         </CardContent>
       </Card>
+
+      {/* What the date's speakers sent (issue #526), put in the set from here (issue #886). */}
+      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} set={set} onAdded={setSet} /> : null}
 
       {error ? <FieldError>{error}</FieldError> : null}
     </div>

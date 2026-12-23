@@ -527,6 +527,8 @@ export interface EventFile {
   canMakeDeck: boolean;
   /** The deck made from it, for those who can open it. */
   deckId?: string;
+  /** The deck made from it, ready to go in the set these files were asked for (issue #886), by whoever edits it. */
+  forSet?: string;
   /** When its speaker said the slides made from it look right (issue #835). */
   checkedAt: string | null;
 }

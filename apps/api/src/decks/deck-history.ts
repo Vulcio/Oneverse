@@ -43,6 +43,32 @@ export async function recordSlidesMade(db: Pick<Prisma.TransactionClient, "teamE
   await db.teamEventFile.updateMany({ where: { deckId, made: { equals: Prisma.DbNull } }, data: { made } });
 }
 
+/** The deck of the file a speaker corrected (issue #886, `TeamEventFile.replaces`), as its slides came in. */
+export type SlidesReplaced = { deckId: string; revision: number };
+
+/** Whether nobody has worked on a deck since the revision its slides came in with. */
+export const isUntouched = (document: unknown, revision: number) => readDeckDocument(document).revision <= revision;
+
+/**
+ * A corrected file's slides are in (issue #886): its deck takes the first
+ * one's place in the sets that show it, and the first one goes - unless the
+ * team worked on it since, when it stays where it is. In the caller's
+ * transaction, which then tells the sets and lets go of the files.
+ */
+export async function takeItsPlace(tx: Prisma.TransactionClient, deckId: string): Promise<{ setlistIds: string[]; storageKeys: string[] }> {
+  const nothing = { setlistIds: [], storageKeys: [] };
+  const file = await tx.teamEventFile.findFirst({ where: { deckId, replaces: { not: Prisma.DbNull } }, select: { id: true, replaces: true } });
+  if (!file) return nothing;
+  await tx.teamEventFile.update({ where: { id: file.id }, data: { replaces: Prisma.DbNull } });
+  const { deckId: first, revision } = file.replaces as SlidesReplaced;
+  await lockDeck(tx, first);
+  const deck = await tx.deck.findUnique({ where: { id: first }, select: { document: true, files: { select: { storageKey: true } }, setlistItems: { select: { setlistId: true } } } });
+  if (!deck || !isUntouched(deck.document, revision)) return nothing;
+  await tx.setlistItem.updateMany({ where: { deckId: first }, data: { deckId } });
+  await tx.deck.delete({ where: { id: first } });
+  return { setlistIds: [...new Set(deck.setlistItems.map((item) => item.setlistId))], storageKeys: deck.files.map((one) => one.storageKey) };
+}
+
 /**
  * Saves a deck's document (issue #646) if it was edited from the revision
  * saved now - false when someone saved since - keeping the one it replaces
