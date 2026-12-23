@@ -231,17 +231,23 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
   useLayoutEffect(() => {
     const node = canvas.current;
     if (!node || !places || (phase !== "in" && phase !== "out")) return;
-    const world = node.querySelector<HTMLElement>("[data-canvas-world]");
-    const ground = node.querySelector<HTMLElement>("[data-canvas-ground]");
+    // Its own, not those of the slides drawn around it.
+    const own = (name: string) => [...node.children].filter((one): one is HTMLElement => one instanceof HTMLElement && one.hasAttribute(name));
+    const worlds = [...own("data-canvas-world"), ...own("data-canvas-around")];
+    const [ground] = own("data-canvas-ground");
     const still = !transition || !canAnimate() || reduced();
     if (still) {
-      if (phase === "out" && world) world.style.visibility = "hidden";
+      // Those passed on the way are only for the way.
+      for (const world of worlds) if (phase === "out" || ["under", "beside"].includes(world.dataset.canvasAround ?? "")) world.style.visibility = "hidden";
       if (ground) ground.style.visibility = "hidden";
       return;
     }
     const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "linear", fill: "both" };
     const running: Animation[] = [];
-    if (world) running.push(world.animate(deckCanvasKeyframes(places, phase, size), timing));
+    const frames = deckCanvasKeyframes(places, phase, size);
+    // The slide the view comes to a detail of is gone when it's there: the detail fills the screen.
+    const under = frames.map((frame) => ({ ...frame, opacity: Math.min(Number(frame.opacity), Math.max(0, (0.9 - Number(frame.offset)) / 0.3)) }));
+    for (const world of worlds) running.push(world.animate(world.dataset.canvasAround === "under" ? under : frames, timing));
     if (ground) running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: ground.style.opacity || 1, offset: 0.15 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], timing));
     return () => running.forEach((animation) => animation.cancel());
   }, [phase, places]);

@@ -310,6 +310,18 @@ _Avoid_: template (a screen's), page template, slide master
 A named run of a presentation's slides (welcome, message, closing), over them in the slide list, the grid of all slides and Live; a slide says which one it's in (`DeckSlide.section`, `DeckDocument.sections`, issue #690). "Section" in French too. Not a song's section.
 _Avoid_: chapter, group of slides
 
+**Topic** (of a presentation):
+A section with a place on the presentation's canvas, moved with its slides, when the canvas is laid out by topic (`DeckDocument.canvas`, `DeckSection.place`, issue #858). Its **cover** is the colour or picture an overview shows with its name in place of its slides (`DeckSection.cover`). "Thème" and "couverture" in French. A song's theme and the brand's are other things.
+_Avoid_: zone, frame, chapter
+
+**Overview** (in a presentation):
+A slide that shows the whole canvas, its topics named, where pressing one flies to it (`DeckSlide.overview`, issue #858). "Vue d'ensemble" in French.
+_Avoid_: map, home slide
+
+**Layout** (of a canvas):
+How a presentation's topics sit on its canvas - board, journey, around a centre, dive in, timeline, branches - swapped without touching the slides (`DeckDocument.canvas.layout`, issue #859). "Disposition" in French, where a slide's layout is "mise en page". What's behind them all is the canvas's **light** ("lumière").
+_Avoid_: template, theme
+
 **Animation** (on a slide):
 An element coming in, standing out, going out or moving along a path, on a click, with the one before or after it (`DeckSlide.animations`, issue #652). A slide's clicks are its **steps**: Next plays the next one before the next slide. "Animation" and "étape" in French.
 _Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)

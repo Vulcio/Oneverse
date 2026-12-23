@@ -1,4 +1,4 @@
-import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
@@ -30,7 +30,7 @@ import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } 
 import { SlideCanvas } from "#/components/slide-canvas";
 import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
 import { SlideList } from "#/components/slide-list";
-import { CanvasEditor } from "#/components/canvas-editor";
+import { CanvasEditor, newOverview } from "#/components/canvas-editor";
 import { SlideGrid } from "#/components/slide-grid";
 import { BrandPanel, EditorPanel, LayersPanel, MediaPanel, PanelModeSwitch, usePanelMode } from "#/components/editor-panels";
 import type { RailItem } from "@oneverse/app/components/app-rail";
@@ -290,14 +290,25 @@ function DeckPage() {
   /** Slides added after the chosen one (a template's, issue #680), the first of them chosen. */
   const addSlides = (added: DeckSlide[]) => {
     if (!added.length) return;
-    // In the chosen one's section (issue #690).
-    change((document) => deckInsertSlides(document, selected, added));
+    // In the chosen one's section (issue #690), on its light when that's a topic (issue #859).
+    change((document) => deckInsertSlides(document, selected, deckJoinTopic(document, selected, added, look.brandColors)));
     setSelected(added[0]!.id);
   };
   const addTitleSlide = () => {
     if (doc) addSlide(newDeckSlide({ elements: [titleBox(doc.size, t("slidesApp.titlePlaceholder"), deck?.brand?.fonts.heading ? { font: "brand:heading" } : doc.theme?.fonts.heading ? { font: doc.theme.fonts.heading } : {})] }));
   };
 
+  /** A picture stored with the deck, on no slide yet: its id, or null when it can't be. */
+  const storePicture = async (file: File) => {
+    try {
+      const picture = await apiClient.uploadDeckFile(deckId, "picture", file, file.name);
+      setDeck((current) => (current ? { ...current, files: [...current.files, picture] } : current));
+      return picture.id;
+    } catch (err) {
+      toast.error(message(err));
+      return null;
+    }
+  };
   const addPicture = async (file: File, slideId?: string) => {
     try {
       const picture = await apiClient.uploadDeckFile(deckId, "picture", file, file.name);
@@ -871,7 +882,7 @@ function DeckPage() {
             <ListChecks />
           </ToolButton>
         ) : null}
-        <TemplatePicker size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
+        <TemplatePicker size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onOverview={() => addSlide(newOverview(doc, t("slidesApp.canvas.overviewSlide")))} onPicture={() => pictureInput.current?.click()} />
       </div>
     </div>
   ) : null;
@@ -908,7 +919,7 @@ function DeckPage() {
       ) : panel === "layouts" && editable ? (
         <EditorPanel title={t("slidesApp.rail.layouts")} testId="panel-layouts">
           <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-            <TemplateChooser panel size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onPicture={() => pictureInput.current?.click()} />
+            <TemplateChooser panel size={doc.size} brand={deck.brand ?? null} layouts={doc.layouts ?? []} files={deck.files} onAdd={addSlides} onTitle={addTitleSlide} onOverview={() => addSlide(newOverview(doc, t("slidesApp.canvas.overviewSlide")))} onPicture={() => pictureInput.current?.click()} />
           </div>
         </EditorPanel>
       ) : panel === "media" && editable ? (
@@ -1118,6 +1129,7 @@ function DeckPage() {
               setView("single");
             }}
             onChange={change}
+            onPicture={storePicture}
           />
         ) : (
           <>

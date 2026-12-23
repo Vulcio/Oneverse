@@ -15,8 +15,8 @@ export function CanvasOverview({ document, look, slideId, step, closing, onChose
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const boxSize = useBoxSize(box);
-  const slides = document.slides.filter((slide) => !slide.hidden || slide.id === slideId);
-  const places = deckPlaces(document.slides);
+  const slides = document.slides.filter((slide) => !slide.overview && (!slide.hidden || slide.id === slideId));
+  const places = deckPlaces(document);
   // Where the view goes: a slide, or null for all of them.
   const [at, setAt] = useState<string | null>(slideId);
   const [ms] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : GLIDE_MS));

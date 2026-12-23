@@ -1,5 +1,5 @@
 import { DECK_TEMPLATE_GROUPS, DECK_TEMPLATES, deckSlideFromLayout, deckTemplateLook, deckTemplateSlides, newDeckSlide, type DeckBrandView, type DeckDocument, type DeckFileView, type DeckLayout, type DeckSlide, type DeckTemplateGroup } from "@oneverse/core";
-import { ChevronDown, ImagePlus, Plus, Square, Type } from "lucide-react";
+import { ChevronDown, ImagePlus, Map as MapIcon, Plus, Square, Type } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -22,7 +22,7 @@ export function useTemplateSlides(size: DeckDocument["size"], brand: DeckBrandVi
  * one of the page templates, by group, each drawn in the deck's brand and
  * size as it will be added. From the toolbar's "Slide" button.
  */
-export function TemplatePicker({ size, brand, layouts, files, onAdd, onTitle, onPicture, className }: { size: DeckDocument["size"]; brand: DeckBrandView | null; layouts: DeckLayout[]; files: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; className?: string }) {
+export function TemplatePicker({ size, brand, layouts, files, onAdd, onTitle, onOverview, onPicture, className }: { size: DeckDocument["size"]; brand: DeckBrandView | null; layouts: DeckLayout[]; files: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onOverview: () => void; onPicture: () => void; className?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pick = (run: () => void) => {
@@ -37,7 +37,7 @@ export function TemplatePicker({ size, brand, layouts, files, onAdd, onTitle, on
         <ChevronDown className="opacity-60" />
       </PopoverTrigger>
       <PopoverContent side="top" align="center" className="flex max-h-[min(36rem,80vh)] w-[min(46rem,94vw)] flex-col gap-3 p-3" data-testid="template-picker">
-        {open ? <TemplateChooser size={size} brand={brand} layouts={layouts} files={files} onPick={pick} onAdd={onAdd} onTitle={onTitle} onPicture={onPicture} /> : null}
+        {open ? <TemplateChooser size={size} brand={brand} layouts={layouts} files={files} onPick={pick} onAdd={onAdd} onTitle={onTitle} onOverview={onOverview} onPicture={onPicture} /> : null}
       </PopoverContent>
     </Popover>
   );
@@ -48,7 +48,7 @@ export function TemplatePicker({ size, brand, layouts, files, onAdd, onTitle, on
  * the page templates by group. In the toolbar's picker, or the editor's
  * Layouts panel (`panel`: narrow, the groups as a list on top).
  */
-export function TemplateChooser({ size, brand, layouts = [], files = [], onAdd, onTitle, onPicture, onPick = (run) => run(), panel }: { size: DeckDocument["size"]; brand: DeckBrandView | null; /** The deck's own layouts (issue #720), first. */ layouts?: DeckLayout[]; files?: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onPicture: () => void; onPick?: (run: () => void) => void; panel?: boolean }) {
+export function TemplateChooser({ size, brand, layouts = [], files = [], onAdd, onTitle, onOverview, onPicture, onPick = (run) => run(), panel }: { size: DeckDocument["size"]; brand: DeckBrandView | null; /** The deck's own layouts (issue #720), first. */ layouts?: DeckLayout[]; files?: DeckFileView[]; onAdd: (slides: DeckSlide[]) => void; onTitle: () => void; onOverview: () => void; onPicture: () => void; onPick?: (run: () => void) => void; panel?: boolean }) {
   const { t } = useTranslation();
   const [group, setGroup] = useState<DeckTemplateGroup | "deck">(layouts.length ? "deck" : "basics");
   const groups: (DeckTemplateGroup | "deck")[] = layouts.length ? ["deck", ...DECK_TEMPLATE_GROUPS] : [...DECK_TEMPLATE_GROUPS];
@@ -67,6 +67,9 @@ export function TemplateChooser({ size, brand, layouts = [], files = [], onAdd, 
         </QuickButton>
         <QuickButton onClick={() => pick(onPicture)} testId="add-picture-slide" icon={<ImagePlus />}>
           {t("slidesApp.templates.fromFile")}
+        </QuickButton>
+        <QuickButton onClick={() => pick(onOverview)} testId="add-overview-slide" icon={<MapIcon />}>
+          {t("slidesApp.canvas.overviewSlide")}
         </QuickButton>
       </div>
       <div className={cn("flex min-h-0 flex-1 gap-3 border-t pt-3", panel ? "flex-col" : "max-sm:flex-col")}>

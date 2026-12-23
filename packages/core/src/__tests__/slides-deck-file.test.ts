@@ -34,7 +34,7 @@ describe("a deck's file", () => {
     const both = readDeckDocument(appendDeck(deck(), deck()));
     expect(both.slides).toHaveLength(4);
     expect(both.sections).toHaveLength(2);
-    const [, , third, fourth] = [...deckPlaces(both.slides).values()];
+    const [, , third, fourth] = [...deckPlaces(both).values()];
     expect(third!.y - 0.5).toBeGreaterThan(0.5);
     // Laid out as they were, among themselves.
     expect([fourth!.x - third!.x, Math.round((fourth!.y - third!.y) * 100) / 100]).toEqual([2, -1]);

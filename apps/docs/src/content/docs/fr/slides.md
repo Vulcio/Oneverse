@@ -194,6 +194,33 @@ Une présentation peut utiliser l'une des [marques](/fr/brands/) de vos équipes
 
 Sur un appareil réglé pour réduire les animations, la diapositive suivante s'affiche simplement d'un coup.
 
+### Les thèmes et la vue d'ensemble
+
+**Disposition**, sous le canevas, fait de chaque [section](/fr/slides/#sections) un thème : un cadre à son nom, avec ses diapositives dedans. Il faut d'abord des sections. Choisissez comment les thèmes se placent :
+
+- **Tableau** : côte à côte, pour les annonces de la semaine ou une liste de ministères.
+- **Voyage** : le long d'un chemin sinueux, pour une histoire ou le bilan de l'année.
+- **Autour d'un centre** : le premier au milieu et les autres autour, pour un message et ses points.
+- **Plongée** : le premier est une grande diapositive, les autres des détails dans lesquels plonger.
+- **Frise** : le long d'une ligne, pour une histoire ou un projet de construction.
+- **Branches** : le premier en haut, les autres dessous, chacun avec ses diapositives sous sa première.
+- **Un seul chemin** remet les diapositives dans leur ordre, sans thèmes.
+
+Une disposition dit seulement où vont les choses : changez-en autant que vous voulez, le contenu des diapositives reste. Si vous en avez placé à la main, une question est posée avant, et **Annuler** ramène tout. Une nouvelle présentation peut commencer par là : sous **Disposition** dans **Nouvelle présentation**, choisissez-la, écrivez les **Thèmes**, un par ligne, et la **Lumière**. Chaque thème commence par une diapositive à son nom ; ajoutez les vôtres après.
+
+Sur le canevas :
+
+- Faites glisser le cadre d'un thème et ses diapositives le suivent ; son coin et sa poignée ronde l'agrandissent ou le tournent, diapositives comprises. Une diapositive déplacée seule reste où vous la mettez. **Remettre dans la disposition** rend à une diapositive ou à un thème la place prévue par la disposition.
+- Quand la vue vole, on voit passer les diapositives proches de son trajet. Une petite diapositive posée sur une grande s'y voit avant que la vue y plonge.
+
+**Lumière** règle ce qu'il y a derrière toutes les diapositives d'un coup : **Claire**, **Sombre**, ou **Du clair au sombre, puis retour**, un thème après l'autre, avec une touche de la couleur de votre marque. Ou prenez une couleur ou une image : elle reste immobile derrière les diapositives quand la vue vole. Les mots qu'on n'y lirait plus sont foncés ou éclaircis, sauf sur une image. Le fond de chaque diapositive peut encore être changé ensuite, et une diapositive ajoutée à un thème prend celui de la précédente.
+
+Une **vue d'ensemble** est une diapositive qui montre tout le canevas, avec le nom des thèmes. **Ajouter une vue d'ensemble** en met une **Au début**, **Entre les thèmes** ou **À la fin** ; sans elle, la vue va directement d'un thème à l'autre. **Retirer les vues d'ensemble** les enlève toutes. On peut aussi en ajouter une comme n'importe quelle diapositive, par la flèche à côté du bouton qui en ajoute, et la faire glisser dans la liste ; elle peut avoir son fond et ses propres mots. Dans **Lire**, appuyez sur un thème ou une diapositive et la vue y vole.
+
+Un thème peut avoir une **Couverture** : choisissez son cadre, puis **Couverture**, et une couleur ou une image. La vue d'ensemble la montre avec le nom du thème, à la place de ses diapositives, jusqu'à ce que la vue y entre.
+
+Dans un déroulé, la console de l'opérateur montre une vue d'ensemble au-dessus des vignettes : appuyez sur un thème et les écrans y volent. **Canevas**, à côté des commandes de la console, montre tout le canevas à tout moment, sans rien changer aux écrans tant que vous n'appuyez pas.
+
 ### Après l'import d'un PowerPoint
 
 Une fois un PowerPoint ou un .odp arrivé, une ligne sous le haut dit combien de diapositives il a données et combien de points sont à vérifier. **Vérifier** les ouvre à côté de la diapositive, à la place du panneau Apparence, et un point marque chaque diapositive où il y a quelque chose à vérifier. Choisissez-en un pour aller à une diapositive où il se trouve ; les numéros mènent aux autres. Fermez le panneau et **N à vérifier**, en haut, le rouvre.
@@ -286,7 +313,7 @@ Pour la montrer sur les écrans de la salle, avec un écran de scène et plusieu
 Dans le menu **…** de la présentation, en haut :
 
 - **Télécharger en fichier Oneverse** l'enregistre en entier, en fichier .oneverse : pour en garder une copie, ou la donner à quelqu'un sur un autre serveur, qui l'ouvre dans Slides avec **Importer une présentation**. Il contient tout ce que ses diapositives montrent et les quiz que vous pouvez ouvrir. Son [identité visuelle](/fr/brands/) reste ici : là où la présentation est ouverte sans elle, ses couleurs et ses polices intégrées sont écrites dans les diapositives. Les passages bibliques gardent leur référence, et sont lus là-bas dans la même Bible si ce serveur l'a. Si vous voyez une présentation sans pouvoir la modifier, ce téléchargement est un bouton en haut ;
-- **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses ombres (sauf celle d'une vidéo), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne ; une image avec un [filtre](/fr/slides/#filtres) part telle qu'on la voit, et une vidéo sans son filtre. Les transitions et animations n'y sont pas, donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
+- **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses ombres (sauf celle d'une vidéo), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne ; une image avec un [filtre](/fr/slides/#filtres) part telle qu'on la voit, et une vidéo sans son filtre. Les transitions et animations n'y sont pas, ni les [vues d'ensemble](/fr/slides/#les-thèmes-et-la-vue-densemble), donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
 - **Imprimer ou enregistrer en PDF** ouvre la fenêtre d'impression du navigateur avec une page par diapositive affichée (les masquées laissées de côté), à la taille et au format de la diapositive ; choisissez-y **Enregistrer au format PDF** pour un PDF. Les diapositives sont imprimées telles que faites, chaque élément animé visible ; une diapositive dont un élément disparaît est imprimée au clic où il y en a le plus, pour que ce qui se relaie au même endroit ne s'imprime pas l'un sur l'autre. La liste des diapositives et [le canevas](/fr/slides/#le-canevas) vu en entier montrent une diapositive de la même façon.
 
 ## Sur les écrans

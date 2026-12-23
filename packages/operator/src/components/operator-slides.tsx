@@ -1,5 +1,5 @@
-import { deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
-import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
+import { newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -37,6 +37,9 @@ const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
 const TEXT_SIZE: Record<OperatorDisplay["size"], string> = { s: "text-xs", m: "text-sm", l: "text-base", xl: "text-lg" };
 const TILE_HEIGHT: Record<OperatorDisplay["size"], string> = { s: "min-h-16", m: "min-h-24", l: "min-h-28", xl: "min-h-32" };
 
+/** Draws the whole of a deck's canvas: an overview, in no deck. */
+const WHOLE_CANVAS: DeckSlide = newDeckSlide({ overview: true, background: { color: "#1f2229", fit: "cover" } });
+
 /**
  * An item's slides as tiles (issues #275, #358), the one on the screens
  * picked out: a tile sends its slide. How they look is this device's
@@ -55,6 +58,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   const presenting = session?.presenting ?? null;
   const [notesShown, setNotesShown] = useState(false);
   const [position, setPosition] = useState("");
+  const [canvasShown, setCanvasShown] = useState(false);
   // A song's chart and lyrics, a text's paragraphs (issue #305), or a passage's verses (issue #301).
   const { chart, slides } = useMemo(() => (item ? item : view ? setItemView(view) : { chart: null, slides: [] }), [item, view]);
   const viewDeck = view ? setItemDeck(view) : null;
@@ -89,7 +93,15 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   const hereSlide = here !== null ? slides[here] : undefined;
   const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
   // A slide with something on it that goes to another (issue #768): under the presenter's hand too.
-  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckGoTos(viewDeck.document, one).size) : undefined;
+  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && (one.overview || deckGoTos(viewDeck.document, one).size > 0)) : undefined;
+  // The whole canvas (issue #831), for a deck whose view flies over it: a slide pressed is flown to.
+  const flies = !!viewDeck && viewDeck.document.slides.some((one) => one.transition?.effect === "canvas" || one.overview);
+  const goToSlide = canPresent
+    ? (slideId: string) => {
+        const index = slides.findIndex((one) => one.deck?.slideId === slideId);
+        if (index >= 0) send(index);
+      }
+    : null;
   const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
@@ -126,16 +138,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           deck={viewDeck}
           slide={linkSlide}
           step={hereSlide.deck?.step ?? 0}
-          onSlide={
-            canPresent
-              ? (slideId) => {
-                  const index = slides.findIndex((one) => one.deck?.slideId === slideId);
-                  if (index >= 0) send(index);
-                }
-              : null
-          }
+          onSlide={goToSlide}
         />
       ) : null}
+      {canvasShown && flies && viewDeck && !linkSlide?.overview ? <LinksPanel deck={viewDeck} slide={WHOLE_CANVAS} step={0} words={t("screens.operator.links.canvas")} onSlide={goToSlide} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="icon" variant="outline" disabled={!canPresent || previous === null} onClick={() => previous !== null && send(previous)} aria-label={t("screens.previousSlide")}>
           <ChevronLeft />
@@ -158,6 +164,12 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           <Square />
           {t("screens.stopPresenting")}
         </Button>
+        {flies ? (
+          <Button size="sm" variant={canvasShown ? "default" : "outline"} aria-pressed={canvasShown} onClick={() => setCanvasShown((on) => !on)} data-testid="operator-canvas">
+            <MapIcon />
+            {t("screens.operator.links.showCanvas")}
+          </Button>
+        ) : null}
         <div className="ml-auto flex items-center gap-2">
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" className="accent-primary" checked={notesShown} onChange={(e) => setNotesShown(e.target.checked)} data-testid="operator-notes" />

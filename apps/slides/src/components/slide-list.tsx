@@ -159,7 +159,7 @@ export function SlideList({ document, toCheck, files, brand, passages, quizzes, 
                         {toCheck?.has(slide.id) ? <span className="mt-1 ml-auto block size-2 rounded-full bg-amber-600" role="img" aria-label={t("slidesApp.check.here")} title={t("slidesApp.check.here")} data-testid="slide-to-check" /> : null}
                       </span>
                       <span className="relative flex-1">
-                        <SlideThumb size={document.size} slide={slide} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn(here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
+                        <SlideThumb size={document.size} slide={slide} deck={document} files={files} brand={brand} passages={passages} quizzes={quizzes} className={cn(here ? "ring-2 ring-primary" : "", slide.hidden ? "opacity-40" : "")} />
                         <MotionMarks slide={slide} />
                       </span>
                     </button>

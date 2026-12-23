@@ -104,12 +104,13 @@ export class DecksService {
   /**
    * What each deck's card shows of its document: its size, how many slides
    * and the first one shown, with the files on it. Taken out by the database,
-   * so a list of long decks doesn't read every slide of each.
+   * so a list of long decks doesn't read every slide of each. An overview
+   * needs the others to be drawn (issue #858), so the slide after it is taken.
    */
   private async cards(deckIds: string[]): Promise<Map<string, DeckCard>> {
     const rows = await this.prisma.client.$queryRaw<{ id: string; size: DeckDocument["size"]; slides: number; first: unknown }[]>`
       SELECT id, document->'size' AS size, jsonb_array_length(document->'slides') AS slides,
-        (SELECT slide FROM jsonb_array_elements(document->'slides') WITH ORDINALITY AS s(slide, n) WHERE slide->'hidden' IS DISTINCT FROM 'true'::jsonb ORDER BY n LIMIT 1) AS first
+        (SELECT slide FROM jsonb_array_elements(document->'slides') WITH ORDINALITY AS s(slide, n) WHERE slide->'hidden' IS DISTINCT FROM 'true'::jsonb ORDER BY slide->'overview' IS NOT DISTINCT FROM 'true'::jsonb, n LIMIT 1) AS first
       FROM "Deck" WHERE id = ANY(${deckIds})`;
     const cards = rows.map((row) => ({ ...row, first: row.first ? DeckSlideSchema.parse(row.first) : null }));
     const shown = new Map(cards.map((card) => [card.id, card.first ? deckFileIds({ slides: [card.first] }) : []]));
