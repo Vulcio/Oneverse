@@ -120,7 +120,7 @@ export function DeckSlideView({
     return () => observer.disconnect();
   }, [width, height]);
   useDeckBuild(canvas, build, step, deck.size, animate, wait);
-  useDeckLoops(canvas, slide.id, build, step, deck.size, animate, phase === "out");
+  useDeckLoops(canvas, slide.id, build, step, deck.size, animate, phase === "out", wait);
   useDeckTransition(box, phase, transition);
   // A Morph: each element's place here and on the other slide (null: only on this one).
   const morphing = transition?.effect === "morph" && !!morphWith && (phase === "in" || phase === "out");
@@ -151,7 +151,9 @@ export function DeckSlideView({
     const whole = { ...deck, slides: deck.slides };
     return { on: deckSlidesOn(whole, slide, spread), ...(places && phase === "in" ? deckPassed(whole, morphWith!, slide, spread) : { beside: [], under: [] }) };
   }, [spread, places, slide.id]);
-  const depths = useMemo(() => new Map(slide.elements.flatMap((element) => (element.depth ? [[element.id, element.depth] as const] : []))), [slide.elements]);
+  // Seen from an overview everything's flat: it draws the slide too, and the two must lie on each other.
+  const flat = !!slide.overview || !!morphWith?.overview;
+  const depths = useMemo(() => new Map(slide.elements.flatMap((element) => (element.depth && !flat ? [[element.id, element.depth] as const] : []))), [slide.elements, flat]);
   useDeckCanvas(canvas, phase, transition, places, deck.size, depths);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
   // A YouTube video plays on a slide that's shown and playing its step, not in the editor, a thumbnail or a preview.

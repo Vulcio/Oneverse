@@ -263,26 +263,27 @@ const loopsBegan = new Map<string, number>();
 
 /**
  * What keeps moving while a slide is shown (issue #862), from its step on, on
- * top of what its other animations do (`data-loop`, inside `data-anim`). Two
- * loops never go quite at the same pace, so a slide of them isn't in step.
+ * top of what its other animations do (`data-loop`, inside `data-anim`).
  * Still with reduced motion, and wherever nothing plays (`animate` false).
  */
-export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: string, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, leaving: boolean) {
+export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: string, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, leaving: boolean, wait: number) {
   const mine = useRef(new Set<string>());
+  const arrived = useRef(step);
   useLayoutEffect(() => {
     const root = canvas.current;
     if (!root || !build || step === undefined || !(animate || leaving) || !canAnimate() || reduced()) return;
     const running: Animation[] = [];
-    build.scheduled.forEach((one, index) => {
-      if (one.animation.kind !== "loop" || one.step > step) return;
+    for (const one of build.scheduled) {
+      if (one.animation.kind !== "loop" || one.step > step) continue;
       const key = `${slideId} ${one.animation.id}`;
       const now = Number(document.timeline.currentTime ?? 0);
       const began = leaving || mine.current.has(key) ? loopsBegan.get(key) : undefined;
-      const start = began ?? now + (one.step === step ? one.at * 1000 : 0);
+      // Once the slide is in, like its other animations; one still to begin is timed again (its transition found after it was first drawn).
+      const start = began !== undefined && began < now ? began : now + (arrived.current === step ? wait : 0) + (one.step === step ? one.at * 1000 : 0);
       loopsBegan.set(key, start);
       mine.current.add(key);
       const frames = deckLoopKeyframes(one, size);
-      const duration = Math.max(200, one.animation.duration * 1000 * (one.animation.effect === "spin" ? 1 : 1 + ((index * 5) % 7) * 0.04));
+      const duration = Math.max(200, one.animation.duration * 1000);
       for (const element of one.elements) {
         const node = root.querySelector<HTMLElement>(`[data-anim="${element}"] > [data-loop]`);
         if (!node) continue;
@@ -290,9 +291,9 @@ export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: str
         loop.startTime = start;
         running.push(loop);
       }
-    });
+    }
     return () => running.forEach((animation) => animation.cancel());
-  }, [build, step, animate, leaving]);
+  }, [build, step, animate, leaving, wait]);
 }
 
 /** A slide's own transition (issue #652), on its whole box: the one coming in, and the one it replaces going out. */
