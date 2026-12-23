@@ -9,6 +9,11 @@ sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const busy = await user("Busy");
 const calm = await user("Calm");
 
+// Requests are counted by the clock's minute: a burst that crosses into the next one is counted in two
+// halves, so with little of this minute left, start in the next.
+const leftOfMinute = 60_000 - (Date.now() % 60_000);
+if (leftOfMinute < 15_000) await new Promise((resolve) => setTimeout(resolve, leftOfMinute + 100));
+
 let r = await call(busy, "PUT", "/admin/security", { rateLimitEnabled: true });
 check("only global admins change it", r.status === 403, String(r.status));
 r = await call(admin, "PUT", "/admin/security", { rateLimitPerMinute: 5 });
