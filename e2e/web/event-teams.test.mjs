@@ -33,6 +33,8 @@ try {
   await step("an admin makes an event: the team's line with its leaders, people and positions", async () => {
     await signIn(page, admin);
     await page.goto(`${PLANIVERSE}/teams/${team.id}`);
+    // Pressed before the page is ready, it does nothing.
+    await page.waitForLoadState("networkidle");
     await page.getByTestId("calendar-new-event").click();
     const dialog = page.getByTestId("event-dialog");
     await dialog.getByLabel("Title").fill(`Sunday ${stamp}`);
@@ -135,6 +137,8 @@ try {
     page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, timezoneId: "UTC" });
     await signIn(page, admin);
     await page.goto(`${PLANIVERSE}/teams/${team.id}`);
+    // Pressed before the page is ready, it does nothing.
+    await page.waitForLoadState("networkidle");
     await page.getByTestId("calendar-new-event").click();
     const dialog = page.getByTestId("event-dialog");
     await dialog.getByLabel("Title").fill(`Recording ${stamp}`);
@@ -159,6 +163,7 @@ try {
     await page.context().clearCookies();
     await signIn(page, drummer);
     await page.goto(`${PLANIVERSE}/teams/${team.id}`);
+    await page.waitForLoadState("networkidle");
     const line = recording().getByTestId("team-answer");
     await line.getByTestId("team-answer-join").filter({ hasText: "Ask to join" }).click();
     const join = page.getByTestId("team-join");
