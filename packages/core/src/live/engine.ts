@@ -140,7 +140,9 @@ export class LiveEngine {
     const sessionId = this.session?.sessionId;
     if (!this.session || !sessionId) return false;
     const epoch = (this.session.epoch ?? 0) + 1;
+    // The set's own moves (issue #895) are the cloud's: in the room, the devices that present count a slide's time.
     this.session = { ...this.session, epoch, authority: this.authority };
+    delete this.session.auto;
     this.taken = { sessionId, epoch, rev: this.session.rev };
     return true;
   }

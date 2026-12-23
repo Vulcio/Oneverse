@@ -910,6 +910,18 @@ const en = {
     sending: "sending…",
     continueOnPulse: "Continue on Pulse",
     continueOnPulseHint: "The internet is gone, and Pulse runs the set in the room: continue there, on the venue's network.",
+    // The next move that comes by itself (issue #895).
+    movesOn: {
+      slide: "Next slide in {{time}}",
+      item: "{{title}} in {{time}}",
+      nextItem: "Next item",
+      held: "Held: nothing moves by itself",
+      black: "Waits while the screens are black",
+      waiting: "Waits for the countdown",
+      hold: "Hold",
+      goOn: "Continue",
+      now: "Go now",
+    },
     noWords: "No words here",
     displayCodeLabel: "To show a set here, pair this screen:",
     displayCodeHint: "Scan the code with your phone, or go to {{host}}/screens and type it. It changes every 10 minutes.",
@@ -5552,6 +5564,22 @@ const en = {
     playedCount_other: "{{count}} songs played",
     lastPlayed: "Where Live picks up",
     emptySet: "Nothing in this set yet.",
+    // What an item does by itself on the screens (issue #895).
+    movesOn: {
+      label: "On the screens after {{title}}",
+      title: "On the screens, by itself",
+      autoplay: "Autoplay",
+      autoplayHint: "Its slides move on after the times set in Slides.",
+      noTimes: "None of its slides has a time. In Slides, set Next slide to After a time.",
+      next: "Next item",
+      someone: "When someone moves on",
+      finished: "When this one is finished",
+      after: "After {{time}}",
+      finishedHint: "Once its countdown reaches zero, or its last slide's time is over.",
+      cantFinish: "Give it a countdown here, or a time to its last slide in Slides: until then, someone moves on.",
+      nextFinished: "Next when finished",
+      nextAfter: "Next after {{time}}",
+    },
     // A set's segments (issue #887): Welcome, Worship, Message…
     segments: {
       new: "Add a segment",
@@ -5569,6 +5597,9 @@ const en = {
       noTeam: "No team",
       teamOf: "Team for {{name}}",
       theirs: "You can change what's in: {{names}}.",
+      repeat: "Repeat until someone moves on",
+      dontRepeat: "Don't repeat",
+      repeats: "Repeats",
       usual: "Usual segments",
       usualHint: "The set of each new date starts with them.",
       suggestions: {

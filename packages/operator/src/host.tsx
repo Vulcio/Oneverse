@@ -41,6 +41,8 @@ export interface OperatorHost {
   useLive: () => OperatorLive;
   /** What the screens show, based on what they showed (the app's client adds the revision). */
   present: (presenting: SyncPresenting | null) => void;
+  /** The set's own moves (issue #895) held where they are (true), or let go on; left out, the controls don't offer it. */
+  hold?: (on: boolean) => void;
   /** Takes the screens - shared, or locked to this device - or (null) gives them back. */
   takeScreens: (control: "shared" | "exclusive" | null) => void;
   /** The stage's timer, message and layers. */

@@ -9,6 +9,8 @@ export interface SetSegment {
   name: string;
   /** Whose it is, if anyone's in particular: who edits that team's sets changes what's in it. */
   team?: { id: string; name: string } | null;
+  /** After its last item, back to its first (issue #895). Left out by an older API: no. */
+  repeats?: boolean;
   /** The viewer may change what's in it, with or without the rest of the set (its `canEdit`). */
   canEdit?: boolean;
 }

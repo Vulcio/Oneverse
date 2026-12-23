@@ -21,6 +21,7 @@ import { apiClient } from "#/lib/api-client";
 import { useMode } from "#/lib/mode";
 import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
+import { ItemMovesOn } from "@oneverse/planning/components/item-moves-on";
 import { SegmentHeading, setInOrder } from "@oneverse/planning/components/set-segments";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
@@ -560,6 +561,9 @@ function SongRow({
       </span>
     ) : null;
 
+  // What it does by itself on the screens (issue #895); a song asked for isn't one yet.
+  const movesOn = item.request ? null : <ItemMovesOn item={item} title={title} canEdit={canEdit} onChange={onChange} />;
+
   // Into the next song: a transition's chords and note, or chords offered where nothing is said yet; the key change.
   const intoNext =
     hasNext && (offersChords || item.transition === "TRANSITION" || keyChanges) ? (
@@ -614,7 +618,13 @@ function SongRow({
           <td className="py-2 pr-2">{keyCell(true)}</td>
           <td className="py-2 pr-2">{tempoCell(true)}</td>
           <td className="max-w-36 py-2 pr-2">{versionCell(true)}</td>
-          <td className="py-2 pr-2">{thenCell(true)}</td>
+          <td className="py-2 pr-2">
+            {/* Beside it until there's something to say: a row no taller for it. */}
+            <div className={cn("flex", item.autoNext || (item.deck?.timed && item.autoplay !== false) ? "flex-col items-start" : "items-center")}>
+              {thenCell(true)}
+              {movesOn}
+            </div>
+          </td>
           <td className="py-2 pr-2">{timerCell(true)}</td>
           <td className="py-2 text-right leading-7 text-muted-foreground tabular-nums">{length}</td>
           {editColumns ? <td className="py-1.5 text-right">{removeButton}</td> : null}
@@ -685,6 +695,7 @@ function SongRow({
                   {intoNext}
                 </div>
               ) : null}
+              {movesOn ? <Field label={t("sets.movesOn.title")}>{movesOn}</Field> : null}
               <Button variant="ghost" className="self-start text-destructive" onClick={() => { setSheetOpen(false); onRemove(); }}>
                 <X />
                 {t("sets.removeFromSet")}

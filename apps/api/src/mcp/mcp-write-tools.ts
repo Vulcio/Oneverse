@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import { z } from "zod";
-import { AddSetlistItemSchema, CreateSetlistSchema, CreateSongVersionSchema, SET_TRANSITIONS, UpdateSetlistItemSchema, UpdateSetlistSchema, UpdateSongVersionSchema, readSongDocument, semitonesBetween } from "@oneverse/core";
+import { AddSetlistItemSchema, CreateSetlistSchema, CreateSongVersionSchema, SET_TRANSITIONS, SetAutoNextSchema, UpdateSetlistItemSchema, UpdateSetlistSchema, UpdateSongVersionSchema, readSongDocument, semitonesBetween } from "@oneverse/core";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { songverseUrl } from "../common/utils/web-apps.js";
@@ -217,7 +217,7 @@ export class McpWriteTools {
     tool(
       "update_set_item",
       "Change a set item",
-      "Changes one item of a set the person may edit: a song's key, its tempo in this set, its notes, or what happens after it.",
+      "Changes one item of a set the person may edit: a song's key, its tempo in this set, its notes, what happens after it, or how the screens move on from it by themselves.",
       z.strictObject({
         setId: id("The set's id"),
         itemId: id("The item's id, from get_set"),
@@ -227,6 +227,8 @@ export class McpWriteTools {
         notes: z.string().trim().max(500).nullable().optional().describe("Notes on it in this set; null clears them"),
         transition: z.enum(SET_TRANSITIONS).nullable().optional().describe("After it: STOP, NEXT (straight on), SEGUE (no gap) or TRANSITION (something played into the next)"),
         transitionNote: z.string().trim().max(200).nullable().optional().describe("For a TRANSITION: what's played into the next song"),
+        autoplay: z.boolean().optional().describe("A presentation's: whether it plays by the times its slides have"),
+        autoNext: SetAutoNextSchema.nullable().optional().describe("What starts the next item on the screens by itself: {when: after, seconds} once it's up, or {when: finished} (its countdown at zero, or its last slide's time over); null: someone moves on"),
       }),
       async (args) => {
         if (args.key !== undefined && args.transposeSteps !== undefined) throw new BadRequestException("Give key or transposeSteps, not both.");
@@ -243,6 +245,8 @@ export class McpWriteTools {
           ...(args.notes !== undefined && { notes: args.notes }),
           ...(args.transition !== undefined && { transition: args.transition }),
           ...(args.transitionNote !== undefined && { transitionNote: args.transitionNote }),
+          ...(args.autoplay !== undefined && { autoplay: args.autoplay }),
+          ...(args.autoNext !== undefined && { autoNext: args.autoNext }),
         });
         await this.sets.updateItem(user, args.setId, args.itemId, dto);
         return setAnswer(await this.sets.findOne(user, args.setId));

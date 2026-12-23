@@ -67,6 +67,12 @@ describe("noteWhere", () => {
 });
 
 describe("sets", () => {
+  it("keeps how an item moves on by itself, when it can be read (issue #895)", () => {
+    const item = { transposeSteps: 0, transitionChords: [], autoplay: false };
+    expect(setItemCommon({ ...item, autoNext: { when: "after", seconds: 30 } } as never)).toMatchObject({ autoplay: false, autoNext: { when: "after", seconds: 30 } });
+    expect(setItemCommon({ ...item, autoNext: { when: "tomorrow" } } as never)).not.toHaveProperty("autoNext");
+  });
+
   it("keeps only transition chords a set's own would take", () => {
     const common = setItemCommon({ transposeSteps: 0, transitionChords: ["4", "5/7", "G", "b7sus"] } as never);
     expect(common.transitionChords).toEqual(["4", "5/7", "b7sus"]);

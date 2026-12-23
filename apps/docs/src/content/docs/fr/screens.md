@@ -125,6 +125,16 @@ Tant que rien ne joue, le bouton indique **En attente de la musique**. **Diaposi
 
 Qui a un rôle qui permet d'**Avancer les écrans** (voir [Rôles](/fr/admin/#rôles)) - un chanteur qui fait avancer le déroulé, par exemple - ne présente pas, mais a **Avancer les écrans** dans le panneau Synchro de Live : **Chant précédent**, **Partie précédente**, **Partie suivante** et **Chant suivant**. Les écrans passent à la première diapositive de ce chant ou de cette partie, telle que le Live de chacun la découpe : après la dernière partie d'un chant, **Partie suivante** passe au chant suivant. Comme **Diapositive suivante**, deux personnes qui appuient au même moment ne font avancer les écrans qu'une fois, et tant que quelqu'un pilote les écrans seul, rien ne se passe. Un passage de la Bible compte pour une seule partie. Cela marche de même sur Pulse quand Internet tombe.
 
+### Quand le déroulé avance tout seul
+
+Un élément peut lancer le suivant, une présentation peut défiler selon les durées de ses diapositives et un segment peut se répéter (voir [Avancer tout seul](/fr/sets/#avancer-tout-seul)). Tant qu'une suite est en route, le panneau de Live et la vue de l'opérateur disent ce qui vient et quand : **Diapositive suivante dans 0:12**, **Annonces dans 0:45**.
+
+- **Pause** arrête le temps où il en est, sur tous les appareils ; **Reprendre** le laisse repartir de là.
+- **Maintenant** n'attend pas.
+- L'écran noir arrête aussi le temps, jusqu'au retour de l'image.
+
+Faire avancer les écrans à la main ne casse rien : le temps repart pour la diapositive choisie. Le Live de qui mène va à chaque élément avec les écrans. Dans une salle qui tourne sur [Pulse](/fr/screens/#quand-internet-tombe--continuer-sur-pulse) sans Internet, les diapositives avancent encore selon leurs durées, mais l'élément suivant attend quelqu'un.
+
 ### Quand un écran perd le réseau
 
 Un écran garde son déroulé sur l'appareil : les paroles et les accords de chaque chant, son modèle, et les images, vidéos et polices du modèle. Quand le réseau tombe, il continue d'afficher sa diapositive, avec un petit signe dans un coin, et les touches de l'écran lui-même font avancer les diapositives en attendant : une télécommande de télé, un clavier ou une télécommande de présentation.

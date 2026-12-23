@@ -1,6 +1,6 @@
 import type { AssignmentStatus, EventPart } from "../../calendar/index.js";
 import type { SetTransitionValue, SetlistItemKind } from "../../constants/index.js";
-import type { OperatorTimerPreset, SetlistItemText } from "../../requests/sets.js";
+import type { OperatorTimerPreset, SetAutoNext, SetlistItemText } from "../../requests/sets.js";
 import type { ArrangementDocumentV2 } from "../../schemas/arrangement-document-v2.js";
 import type { SectionInstance, SectionV2, SongDocumentV2 } from "../../schemas/song-document-v2.js";
 import type { SetItemPassage } from "../../screens/index.js";
@@ -119,7 +119,7 @@ export interface SetlistItem {
   /** A song asked for (issue #621): what, and who asked; null or left out for any other kind. */
   request?: SetlistItemRequestView | null;
   /** A deck of slides (issue #646): its name and how many slides; null or left out for any other kind. */
-  deck?: { id: string; name: string; slides: number } | null;
+  deck?: { id: string; name: string; slides: number; /** Some of its slides move on by themselves (issue #895): autoplay has something to turn off. */ timed?: boolean } | null;
   /** A quiz on its own (issue #709): its name and how many questions; null or left out for any other kind. */
   quiz?: { id: string; name: string; questions: number } | null;
   position: number;
@@ -137,6 +137,10 @@ export interface SetlistItem {
   transitionChords?: string[];
   /** Its own timer (issue #269), started on the screens' stage when Live comes to it; left out by an older API. */
   timer?: { kind: "countdown" | "count-up"; duration: number } | null;
+  /** What starts the next item by itself (issue #895); null or left out: someone moves on. */
+  autoNext?: SetAutoNext | null;
+  /** A presentation plays by its slides' own times in this set (issue #895); left out: yes. */
+  autoplay?: boolean;
   /** A song in a team set: how often it was played in the team's other sets lately (issue #335); left out otherwise. */
   recentPlays?: RecentPlays | null;
   /** Its first and last chords as played (issue #217); null when the viewer can't read it. */

@@ -125,6 +125,16 @@ While nothing plays, the button says **Waiting for the music**. **Next slide**, 
 
 Someone whose role lets them **Move the screens on** (see [Roles](/admin/#roles)) - a singer leading the set on, say - doesn't present, but has **Move the screens** in Live's Sync panel: **Previous song**, **Previous section**, **Next section** and **Next song**. The screens go to the first slide of that song or section, as everyone's Live cuts it: past a song's last section, **Next section** goes to the next song. Like **Next slide**, two people pressing at the same moment move the screens once, and while someone runs the screens alone it does nothing. A Bible passage counts as one section. It works the same on Pulse when the internet goes.
 
+### When the set moves on by itself
+
+An item can start the next one, a presentation can play by its slides' times and a segment can repeat (see [Moving on by itself](/sets/#moving-on-by-itself)). While the next move is on its way, the panel in Live and the operator's view say what comes and when: **Next slide in 0:12**, **Notices in 0:45**.
+
+- **Hold** stops the time where it is, on every device; **Continue** lets it go on from there.
+- **Go now** doesn't wait.
+- Black stops the time too, until the screens are back.
+
+Moving the screens by hand never breaks anything: the time starts again for the slide you chose. The leader's Live goes to each item with the screens. In a room that runs on [Pulse](/screens/#when-the-internet-goes-continue-on-pulse) without internet, slides still move on by their times, but the next item waits for someone.
+
 ### When a screen loses the network
 
 A screen keeps its set on the device: every song's words and chords, its template, and the template's pictures, videos and fonts. When the network drops, it goes on showing the slide it had, with a small sign in a corner, and the keys on the screen itself move the slides meanwhile: a TV remote, a keyboard or a presenter clicker.
