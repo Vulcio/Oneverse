@@ -1,6 +1,6 @@
 import { chordRows, setExportFileId, type Attachment, type RenderedChart, type RenderedPass, type SetExportSource, type SetItemPassage, type SetlistItemText } from "@oneverse/core";
-import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "@pdfme/pdf-lib";
+import * as fontkit from "fontkit";
 import sansBoldUrl from "@expo-google-fonts/ibm-plex-sans/700Bold/IBMPlexSans_700Bold.ttf?url";
 import sansRegularUrl from "@expo-google-fonts/ibm-plex-sans/400Regular/IBMPlexSans_400Regular.ttf?url";
 import sansSemiBoldUrl from "@expo-google-fonts/ibm-plex-sans/600SemiBold/IBMPlexSans_600SemiBold.ttf?url";
@@ -13,7 +13,7 @@ import monoRegularUrl from "@expo-google-fonts/jetbrains-mono/400Regular/JetBrai
  * key, its words, its own PDF and picture files copied in as they are - a
  * text, a passage. The same file is downloaded, shared or printed. Fonts are
  * IBM Plex Sans and JetBrains Mono (OFL), embedded with only the letters
- * used (Inter can't be: pdf-lib's subsetting loses most of its letters).
+ * used.
  */
 
 export type PaperSize = "a4" | "letter";
@@ -208,7 +208,8 @@ class Writer {
 /** The PDF's bytes. */
 export async function buildSetPdf(items: PdfItem[], words: PdfWords, options: PdfOptions): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
+  // pdf-lib also reads the font tables fontkit has but leaves out of its types.
+  doc.registerFontkit(fontkit as unknown as Parameters<typeof doc.registerFontkit>[0]);
   doc.setTitle(words.setTitle);
   doc.setCreator("Songverse");
   const [regular, semibold, bold, mono, monoBold] = await loadFonts();
