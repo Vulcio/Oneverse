@@ -52,6 +52,12 @@ export interface ScreenSlide {
     /** On a slide's last step: the seconds after which it moves on by itself (its `seconds`, PowerPoint's "After"). */
     advance?: number;
   };
+  /**
+   * On a deck's hidden slide a button opens (issue #844): it comes after the
+   * others, Next and Back never land on it, and from it they go to these
+   * slides (or its own next and previous step).
+   */
+  aside?: { before: number; after: number };
 }
 
 /**
@@ -508,13 +514,30 @@ export function slideKey(slides: Pick<ScreenSlide, "lines">[]): string {
   return `${slides.length.toString(36)}-${hash.toString(36)}`;
 }
 
+/** How many slides Next goes through: all of them but a deck's hidden ones a button opens (issue #844), which come last. */
+export function slidesInOrder(slides: readonly Pick<ScreenSlide, "aside">[]): number {
+  const first = slides.findIndex((slide) => slide.aside);
+  return first < 0 ? slides.length : first;
+}
+
 /**
- * The slide `slide` moves to, going `by` slides on, kept within the song;
- * null when it would leave it (the leader goes to the next or previous song).
+ * The slide Next (`by` 1) or Back (-1) shows after `slide`, kept within the
+ * song; null when it would leave it (the leader goes to the next or previous
+ * song). A hidden slide a button opened goes back among the others.
  */
-export function stepSlide(count: number, slide: number, by: number): number | null {
+export function stepSlide(slides: readonly Pick<ScreenSlide, "aside">[], slide: number, by: 1 | -1): number | null {
+  const aside = slides[slide]?.aside;
+  if (aside) return by > 0 ? aside.after : aside.before;
   const next = slide + by;
-  return next < 0 || next >= count ? null : next;
+  return next < 0 || next >= slidesInOrder(slides) ? null : next;
+}
+
+/** The first slide of the pass (a deck's slide) after the one `slide` is in, past the rest of its own; null when none follows. */
+export function nextPassSlide(slides: readonly Pick<ScreenSlide, "aside" | "passIndex">[], slide: number): number | null {
+  const pass = slides[slide]?.passIndex;
+  let next = stepSlide(slides, slide, 1);
+  while (next !== null && slides[next]!.passIndex === pass) next = stepSlide(slides, next, 1);
+  return next;
 }
 
 /** A screen's pairing code: letters and digits nobody mixes up (no 0/O, 1/I/L). */

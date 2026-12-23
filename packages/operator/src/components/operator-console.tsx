@@ -7,6 +7,8 @@ import {
   type SyncStageCommand,
   type TeamMember,
   type TeamPosition,
+  slidesInOrder,
+  stepSlide,
 } from "@oneverse/core";
 import { Crown, Keyboard, Layers, MonitorUp, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -270,7 +272,9 @@ function StateLine({ items, expected, onScreens }: { items: OperatorItem[]; expe
           ? t("screens.operator.state.nothing")
           : presenting.black
             ? t("screens.operator.state.black", { title: item.title })
-            : t("screens.operator.state.up", { title: item.title, slide: presenting.slide + 1, count: item.slides.length })}
+            : item.slides[presenting.slide]?.aside
+              ? t("screens.operator.state.upHidden", { title: item.title })
+              : t("screens.operator.state.up", { title: item.title, slide: presenting.slide + 1, count: slidesInOrder(item.slides) })}
       </span>
       <button type="button" onClick={onScreens} className={cn(chip, connected.length ? "" : "text-muted-foreground", "hover:bg-muted")} data-testid="operator-state-screens" data-count={connected.length}>
         <span className={cn("size-2 rounded-full", connected.length ? "bg-emerald-500" : "bg-muted-foreground/40")} aria-hidden />
@@ -325,7 +329,7 @@ function useOperatorKeys({ items, itemId, onLook, onLayers, enabled }: { items: 
   const sync = useLive();
   const { present: presentScreens } = useOperatorHost();
   const canPresent = useCanPresent();
-  const slides = useMemo(() => items.map((item) => ({ itemId: item.itemId, count: item.slides.length, key: item.key, sections: item.sections })), [items]);
+  const slides = useMemo(() => items.map((item) => ({ itemId: item.itemId, slides: item.slides, count: slidesInOrder(item.slides), key: item.key, sections: item.sections })), [items]);
   // What these keys last sent, until the server's answer comes back: a key pressed again before it toggles from
   // there, not from a state the screens have already left (B twice quickly: black, then back).
   const sent = useRef<{ presenting?: SyncPresenting | null; layers?: { hidden: ScreenSwitchableLayer[]; title: boolean } }>({});
@@ -333,8 +337,9 @@ function useOperatorKeys({ items, itemId, onLook, onLayers, enabled }: { items: 
   const shownNow = sync.session?.presenting ?? null;
   const shownItem = shownNow ? items.find((item) => item.itemId === shownNow.itemId) : undefined;
   useDeckAdvance(shownNow && shownItem ? shownItem.slides[shownNow.slide] : undefined, enabled && canPresent && !!shownNow && !shownNow.black, () => {
-    if (!shownNow || !shownItem || shownNow.slide >= shownItem.slides.length - 1) return;
-    const next = { ...shownNow, slide: shownNow.slide + 1, line: undefined, slideKey: shownItem.key };
+    const to = shownNow && shownItem ? stepSlide(shownItem.slides, shownNow.slide, 1) : null;
+    if (!shownNow || !shownItem || to === null) return;
+    const next = { ...shownNow, slide: to, line: undefined, slideKey: shownItem.key };
     sent.current.presenting = next;
     presentScreens(next);
   });
@@ -372,8 +377,8 @@ function useOperatorKeys({ items, itemId, onLook, onLayers, enabled }: { items: 
         if (direction === 1 && looked?.count) present(looked.itemId, 0);
         return;
       }
-      const slide = presenting.slide + direction;
-      if (slide >= 0 && slide < slides[at]!.count) return present(presenting.itemId, slide);
+      const slide = stepSlide(slides[at]!.slides, presenting.slide, direction);
+      if (slide !== null) return present(presenting.itemId, slide);
       // Into the next song with words, or back to the previous one's last slide.
       for (let i = at + direction; i >= 0 && i < slides.length; i += direction) {
         if (slides[i]!.count) return present(slides[i]!.itemId, direction === 1 ? 0 : slides[i]!.count - 1);

@@ -1,4 +1,4 @@
-import { quizRunTarget, SYNC_PATH, type DeckDocument, type DeckQuizzes, type QuizRunView, type ScreenSlide } from "@oneverse/core";
+import { deckOpenedSlides, quizRunTarget, SYNC_PATH, type DeckDocument, type DeckQuizzes, type QuizRunView, type ScreenSlide } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "#/lib/api-client";
@@ -14,7 +14,7 @@ import { apiClient } from "#/lib/api-client";
 export function useQuizRuns(document: DeckDocument, quizzes: DeckQuizzes | undefined, deckId: string | undefined, at: ScreenSlide | undefined): Record<string, QuizRunView> {
   const [runs, setRuns] = useState<Record<string, QuizRunView>>({});
   const quizIds = useMemo(
-    () => [...new Set(document.slides.flatMap((slide) => (!slide.hidden && slide.quiz && quizzes?.[slide.quiz.quizId]?.document.questions.length ? [slide.quiz.quizId] : [])))].sort(),
+    () => [...new Set([...document.slides.filter((slide) => !slide.hidden), ...deckOpenedSlides(document)].flatMap((slide) => (slide.quiz && quizzes?.[slide.quiz.quizId]?.document.questions.length ? [slide.quiz.quizId] : [])))].sort(),
     [document.slides, quizzes],
   );
   const key = quizIds.join(",");

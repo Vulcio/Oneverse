@@ -2,7 +2,8 @@
 // ones skipped; arrows, keys, a click and the controls move on and back; B blacks the screen; the
 // presenter's view is the Presenter screen template (issue #682) - the slide, the next one, its notes,
 // the clock, how far through; Escape stops, back on the slide it stopped at; a slide set to move on after a
-// time does (PowerPoint's "After"); no page errors.
+// time does (PowerPoint's "After"); a hidden slide a button opens is shown by it alone, Next going back from it
+// (issue #844), and drawn in the list at one of its steps; no page errors.
 import { chromium } from "playwright";
 import { ONEVERSE, SLIDES, api, call, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -10,12 +11,21 @@ let page;
 const step = stepper(() => page);
 const maker = await user("Deck player");
 const deck = await api(maker, "POST", "/decks", { name: `Play ${stamp}` });
-const words = (id, text) => ({ id, kind: "text", x: 160, y: 400, w: 1600, h: 280, paragraphs: [{ runs: [{ text }] }] });
+const words = (id, text, goTo) => ({ id, kind: "text", x: 160, y: 400, w: 1600, h: 280, paragraphs: [{ runs: [{ text }] }], ...(goTo && { goTo }) });
 const slides = [
   { id: "sld_first", background: { color: "#203040" }, elements: [words("el_first", "First slide")], notes: "Welcome everyone" },
   { id: "sld_hidden", hidden: true, elements: [words("el_hidden", "Hidden slide")] },
   { id: "sld_second", background: { color: "#402030" }, elements: [words("el_second", "Second slide")], notes: "" },
-  { id: "sld_third", elements: [words("el_third", "Third slide")], notes: "The end" },
+  { id: "sld_third", elements: [words("el_third", "Third slide", "sld_extra")], notes: "The end" },
+  {
+    id: "sld_extra",
+    hidden: true,
+    elements: [words("el_before", "Hall before"), words("el_after", "Hall after")],
+    animations: [
+      { id: "anm_out", target: "el_before", kind: "exit", effect: "fade", start: "click" },
+      { id: "anm_in", target: "el_after", kind: "entrance", effect: "fade", start: "with" },
+    ],
+  },
 ];
 const saved = await call(maker, "PATCH", `/decks/${deck.id}`, { document: { ...deck.document, slides } });
 if (saved.status !== 200) throw new Error(JSON.stringify(saved.body));
@@ -63,7 +73,7 @@ try {
     await at("sld_first");
     await page.keyboard.press("Delete");
     const now = await api(maker, "GET", `/decks/${deck.id}`);
-    if (now.document.slides.length !== 4) throw new Error("a slide was deleted while playing");
+    if (now.document.slides.length !== 5) throw new Error("a slide was deleted while playing");
   });
 
   await step("a click moves on; the controls go back", async () => {
@@ -107,6 +117,32 @@ try {
     await page.keyboard.press("Escape");
     await page.getByTestId("deck-player").waitFor({ state: "detached" });
     await page.waitForSelector('[data-testid="slide-list-item"][data-slide-id="sld_third"][aria-current="true"]');
+  });
+
+  await step("a hidden slide opened by a button: its steps, then Next goes back among the others (issue #844)", async () => {
+    await page.locator('[data-testid="slide-list-item"][data-slide-id="sld_third"]').click();
+    await page.getByTestId("deck-play").click();
+    await at("sld_third");
+    await page.keyboard.press("ArrowRight");
+    await at("sld_third");
+    await stage.getByTestId("deck-go-to").click();
+    await at("sld_extra");
+    await stage.getByText("Hall before").waitFor();
+    await page.getByTestId("deck-player-controls").getByText("Hidden slide").waitFor();
+    await page.keyboard.press("ArrowRight");
+    await stage.getByText("Hall after").waitFor();
+    await at("sld_extra");
+    await page.keyboard.press("ArrowRight");
+    await at("sld_third");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("deck-player").waitFor({ state: "detached" });
+  });
+
+  await step("the list draws what takes turns on a slide at one of its steps, not on top of each other", async () => {
+    const thumb = page.locator('[data-testid="slide-list-item"][data-slide-id="sld_extra"]');
+    const seen = (text) => thumb.getByText(text).evaluate((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    if (!(await seen("Hall after"))) throw new Error("its last step isn't drawn");
+    if (await seen("Hall before")) throw new Error("both drawn");
   });
 
   await step("the stop button too", async () => {

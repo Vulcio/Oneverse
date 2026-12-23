@@ -1,4 +1,4 @@
-import { deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
+import { deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,6 +62,8 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   if (view.passage && slides.length === 0) return <p className="text-sm text-muted-foreground" data-testid="operator-passage-hidden">{t(view.passage.projection ? "sets.passage.missing" : "sets.passage.notProjected")}</p>;
   const itemId = view.item.id;
   const here = presenting?.itemId === itemId ? presenting.slide : null;
+  const next = here !== null ? stepSlide(slides, here, 1) : null;
+  const previous = here !== null ? stepSlide(slides, here, -1) : null;
   const send = (slide: number) => presentScreens({ itemId, slide, black: false, slideKey: item?.key ?? slideKey(slides) });
   const sections = item?.sections ?? [];
   // The notes (issue #275): those on the song, filtered by their writers' team position.
@@ -99,9 +101,9 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           run={run}
           canRun={canOperate && !!quizHost}
           host={quizHost ?? null}
-          nextLabel={here !== null && here < slides.length - 1 ? quizStepLabel(viewDeck, slides[here + 1], t) : null}
-          onBack={canPresent && here !== null && here > 0 ? () => send(here - 1) : null}
-          onNext={canPresent && here !== null && here < slides.length - 1 ? () => send(here + 1) : null}
+          nextLabel={next !== null ? quizStepLabel(viewDeck, slides[next], t) : null}
+          onBack={canPresent && previous !== null ? () => send(previous) : null}
+          onNext={canPresent && next !== null ? () => send(next) : null}
           onEnd={() => (quizHost ? quizHost.move(run.id, { phase: "ended" }).then(() => undefined, () => undefined) : Promise.resolve())}
         />
       ))}
@@ -135,10 +137,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="icon" variant="outline" disabled={!canPresent || here === null || here <= 0} onClick={() => here !== null && send(here - 1)} aria-label={t("screens.previousSlide")}>
+        <Button size="icon" variant="outline" disabled={!canPresent || previous === null} onClick={() => previous !== null && send(previous)} aria-label={t("screens.previousSlide")}>
           <ChevronLeft />
         </Button>
-        <Button size="icon" variant="outline" disabled={!canPresent || (here !== null && here >= slides.length - 1)} onClick={() => send(here === null ? 0 : here + 1)} aria-label={t("screens.nextSlide")} data-testid="operator-next">
+        <Button size="icon" variant="outline" disabled={!canPresent || (here !== null && next === null)} onClick={() => send(next ?? 0)} aria-label={t("screens.nextSlide")} data-testid="operator-next">
           <ChevronRight />
         </Button>
         <Button
@@ -212,7 +214,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
               const first = index === 0 || slides[index - 1]!.passIndex !== slide.passIndex;
               const passNotes = first ? notesFor(slide.passIndex) : [];
               // A deck's section starting here (issue #690): its name across the tiles.
-              const deckSection = deckSectionAt(viewDeck, slides, index);
+              const deckSection = slide.aside ? (slides[index - 1]?.aside ? null : t("screens.operator.hiddenSlides")) : deckSectionAt(viewDeck, slides, index);
               return (
                 <Fragment key={index}>
                 {deckSection ? (
@@ -276,6 +278,7 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
       aria-current={on ? "true" : undefined}
       data-testid="operator-slide"
       data-slide={index}
+      data-hidden={slide.aside ? "" : undefined}
     >
       {header ? (
         <span className="flex min-h-5 items-center gap-1 bg-[var(--section-tag)] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--section-ink)] uppercase" data-testid="operator-slide-header">
@@ -288,7 +291,7 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, black, disable
           {tag && pass ? (
             <span className={cn("rounded px-1.5 text-[10px] font-semibold tracking-wide uppercase", color === "none" ? "bg-muted text-muted-foreground" : "bg-[var(--section-tag)] text-[var(--section-ink)]")}>{name}</span>
           ) : null}
-          {display.numbers ? <span className={cn("ml-auto text-[10px] tabular-nums", dark ? "text-neutral-400" : "text-muted-foreground")}>{index + 1}</span> : null}
+          {display.numbers && !slide.aside ? <span className={cn("ml-auto text-[10px] tabular-nums", dark ? "text-neutral-400" : "text-muted-foreground")}>{index + 1}</span> : null}
         </span>
       ) : null}
       {deckSlide && deck ? (

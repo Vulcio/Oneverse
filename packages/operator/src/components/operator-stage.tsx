@@ -21,7 +21,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
-import { nextSlide, type OperatorItem } from "./operator-rundown";
+import { nextSlide, slidePlace, type OperatorItem } from "./operator-rundown";
 
 /** The main timer's lengths, one press away (minutes). */
 const LENGTHS = [1, 3, 5, 10, 15, 30];
@@ -122,7 +122,7 @@ export function ProgramCard({ items, itemId, compact = false }: { items: Operato
           {item && presenting ? (
             <>
               <span className="absolute top-2 left-2 max-w-[70%] truncate rounded bg-white/15 px-1.5 text-[10px] font-semibold tracking-wide uppercase">{section ? `${item.title} · ${section.label}` : item.title}</span>
-              <span className="absolute top-2 right-2 text-[10px] text-white/70 tabular-nums">{t("screens.slideOf", { slide: presenting.slide + 1, count: item.slides.length })}</span>
+              <span className="absolute top-2 right-2 text-[10px] text-white/70 tabular-nums">{slidePlace(t, item.slides, presenting.slide)}</span>
               <div className={cn("flex flex-col gap-0.5 leading-snug", compact ? "px-1 pt-3 text-[11px]" : "text-sm @lg:text-base", (presenting.black || wordsHidden) && "opacity-25")}>
                 {slide?.lines.length ? slide.lines.map((line, index) => <p key={index}>{line}</p>) : <p className="text-white/60 italic">{t("screens.noWords")}</p>}
               </div>

@@ -1,4 +1,4 @@
-import { deckHtmlElement, deckSlides, SPEAKER_FILE_ACCEPT, type DeckLeftOut } from "@oneverse/core";
+import { deckHtmlElement, deckSlides, slidesInOrder, SPEAKER_FILE_ACCEPT, stepSlide, type DeckLeftOut } from "@oneverse/core";
 import type { SpeakerSlidesView } from "@oneverse/app/components/speaker-page";
 import { Button } from "@oneverse/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
@@ -18,7 +18,7 @@ import { PlayedSlide } from "./played-slide.js";
 export function SpeakerSlidesDialog({ file, slides, onRight, onCorrected, onClose }: SpeakerSlidesView) {
   const { t, i18n } = useTranslation();
   const { document } = slides;
-  const shown = useMemo(() => document.slides.filter((slide) => !slide.hidden), [document]);
+  const slideOf = useCallback((one: { deck?: { slideId: string } } | undefined) => document.slides.find((slide) => slide.id === one?.deck?.slideId), [document]);
   // As screens cut it: a slide a step of its animations, or a page of an HTML presentation.
   const cut = useMemo(() => deckSlides(document), [document]);
   const [index, setIndex] = useState(0);
@@ -27,19 +27,21 @@ export function SpeakerSlidesDialog({ file, slides, onRight, onCorrected, onClos
   const picker = useRef<HTMLInputElement>(null);
   const look = useMemo(() => ({ files: slides.files }), [slides.files]);
   const at = cut[index];
-  const slide = at ? shown[at.passIndex] : undefined;
+  const slide = slideOf(at);
   const isHtml = !!slide && !!deckHtmlElement(slide);
   // What's counted: slides, and an HTML presentation's pages - not a slide's animations.
-  const places = useMemo(() => cut.map((one) => (deckHtmlElement(shown[one.passIndex]!) ? `${one.passIndex}/${one.deck?.step ?? 0}` : `${one.passIndex}`)), [cut, shown]);
-  const counted = [...new Set(places)];
-  const go = useCallback((to: number) => setIndex(Math.min(Math.max(0, to), Math.max(0, cut.length - 1))), [cut]);
+  const places = useMemo(() => cut.map((one) => (deckHtmlElement(slideOf(one)!) ? `${one.passIndex}/${one.deck?.step ?? 0}` : `${one.passIndex}`)), [cut, slideOf]);
+  const counted = [...new Set(places.slice(0, slidesInOrder(cut)))];
+  const next = stepSlide(cut, index, 1);
+  const previous = stepSlide(cut, index, -1);
+  const go = (to: number | null) => to !== null && setIndex(to);
   const goToSlide = useCallback((slideId: string) => {
     const to = cut.findIndex((one) => one.deck?.slideId === slideId);
     if (to >= 0) setIndex(to);
   }, [cut]);
   const move = (key: string) => {
-    if (["ArrowRight", "ArrowDown", "PageDown"].includes(key)) go(index + 1);
-    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(key)) go(index - 1);
+    if (["ArrowRight", "ArrowDown", "PageDown"].includes(key)) go(next);
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(key)) go(previous);
     else return false;
     return true;
   };
@@ -81,7 +83,7 @@ export function SpeakerSlidesDialog({ file, slides, onRight, onCorrected, onClos
           <DialogDescription>{t(isHtml ? "speakerFiles.slides.htmlHint" : "speakerFiles.slides.hint")}</DialogDescription>
         </DialogHeader>
         {/* Never taller than leaves room for the buttons. */}
-        <div className="relative mx-auto w-full overflow-hidden rounded-md border bg-black select-none" style={{ aspectRatio: `${document.size.width} / ${document.size.height}`, maxWidth: `calc(55dvh * ${document.size.width / document.size.height})` }} onClick={() => go(index + 1)} data-testid="speaker-slides-stage">
+        <div className="relative mx-auto w-full overflow-hidden rounded-md border bg-black select-none" style={{ aspectRatio: `${document.size.width} / ${document.size.height}`, maxWidth: `calc(55dvh * ${document.size.width / document.size.height})` }} onClick={() => go(next)} data-testid="speaker-slides-stage">
           {slide ? (
             <DeckPlaysOnline.Provider value={false}>
               <DeckHtmlHere.Provider value={control}>
@@ -93,11 +95,11 @@ export function SpeakerSlidesDialog({ file, slides, onRight, onCorrected, onClos
           ) : null}
         </div>
         <div className="flex items-center justify-center gap-2">
-          <Button variant="outline" size="icon" aria-label={t("speakerFiles.slides.previous")} disabled={index === 0} onClick={() => go(index - 1)} data-testid="speaker-slides-previous">
+          <Button variant="outline" size="icon" aria-label={t("speakerFiles.slides.previous")} disabled={previous === null} onClick={() => go(previous)} data-testid="speaker-slides-previous">
             <ChevronLeft />
           </Button>
-          <span className="min-w-20 text-center text-sm tabular-nums" role="status" data-testid="speaker-slides-count">{t("slidesApp.playCount", { n: counted.indexOf(places[index] ?? "") + 1, count: counted.length })}</span>
-          <Button variant="outline" size="icon" aria-label={t("speakerFiles.slides.next")} disabled={index >= cut.length - 1} onClick={() => go(index + 1)} data-testid="speaker-slides-next">
+          <span className="min-w-20 text-center text-sm tabular-nums" role="status" data-testid="speaker-slides-count">{at?.aside ? t("screens.hiddenSlide") : t("slidesApp.playCount", { n: counted.indexOf(places[index] ?? "") + 1, count: counted.length })}</span>
+          <Button variant="outline" size="icon" aria-label={t("speakerFiles.slides.next")} disabled={next === null} onClick={() => go(next)} data-testid="speaker-slides-next">
             <ChevronRight />
           </Button>
         </div>

@@ -195,6 +195,23 @@ export function deckBuildStates(build: DeckBuild, step: number, played: boolean)
   return states;
 }
 
+/**
+ * The step a slide shows when it's drawn once and still (issue #844: a
+ * thumbnail, a printed page): the one with the most on it, the last of them.
+ * Undefined, to draw it as made, when nothing on it leaves: every step's
+ * elements fit together then.
+ */
+export function deckSlideFace(slide: Pick<DeckSlide, "elements" | "animations" | "quiz">): number | undefined {
+  if (slide.quiz || !slide.animations?.some((animation) => animation.kind === "exit")) return undefined;
+  const build = deckSlideBuild(slide);
+  let face = { step: 0, shown: -1 };
+  for (let step = 0; step < build.steps; step++) {
+    const shown = [...deckBuildStates(build, step, true).values()].filter((state) => state.shown).length;
+    if (shown >= face.shown) face = { step, shown };
+  }
+  return face.step;
+}
+
 /** An animation's defaults when it's added in the editor: on a click, half a second. */
 export function deckNewAnimation(target: string, kind: DeckAnimationKind, effect: DeckEffect): DeckAnimation {
   return DeckAnimationSchema.parse({ id: generateId(ID_PREFIXES.deckAnimation), target, kind, effect, ...(kind === "path" ? { to: [200, 0] } : {}) });

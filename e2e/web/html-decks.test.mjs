@@ -3,7 +3,7 @@
 // Play there, a key it doesn't use (a clicker's Page Up) moves the slides. In a set: the operator's
 // console shows the page on the screens live; what's tapped and typed there the paired screen does too, a
 // jump from its own button is presented, a clicker key pressed in it moves the slides. Turned into editable
-// slides: one a page, its jump still jumping in Play and the console; no page errors.
+// slides: one a page, its jump still jumping in Play and the console, to a hidden slide too (issue #844); no page errors.
 import { chromium } from "playwright";
 import { API, ONEVERSE, SCREEN, SLIDES, WEB, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
 import { htmlDeck } from "../lib/html-deck.mjs";
@@ -197,6 +197,27 @@ try {
     await links.getByTestId("deck-go-to").last().click({ timeout: 10000 });
     await tiles.nth(2).and(desk.locator('[aria-current="true"]')).waitFor({ timeout: 10000 });
     await links.waitFor({ state: "detached" });
+  });
+
+  await step("the console: a hidden slide comes last, reached by the button and not by Next, which goes back from it", async () => {
+    const { document } = await api(maker, "GET", `/decks/${editable.id}`);
+    document.slides[3].hidden = true;
+    await api(maker, "PATCH", `/decks/${editable.id}`, { document });
+    await desk.reload();
+    await desk.getByTestId("operator-tab-slides").click();
+    const current = desk.locator('[aria-current="true"]');
+    await desk.locator('[data-testid="operator-slide"][data-hidden]').waitFor();
+    await desk.getByText("Hidden slides, opened by a button").waitFor();
+    if ((await tiles.count()) !== 3) throw new Error(`${await tiles.count()} tiles`);
+    if ((await desk.getByTestId("operator-control").getAttribute("data-control")) !== "shared") await desk.getByTestId("operator-take-shared").click();
+    await tiles.nth(1).click();
+    await tiles.nth(1).and(current).waitFor();
+    if (!(await desk.getByTestId("operator-next").isDisabled())) throw new Error("Next goes on to the hidden slide");
+    await tiles.first().click();
+    await desk.getByTestId("operator-links").getByTestId("deck-go-to").last().click({ timeout: 10000 });
+    await tiles.nth(2).and(current).waitFor({ timeout: 10000 });
+    await desk.getByTestId("operator-next").click();
+    await tiles.nth(1).and(current).waitFor({ timeout: 10000 });
   });
 
   await step("no page errors", async () => {

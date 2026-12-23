@@ -3725,6 +3725,18 @@ export const CONFORMANCE: ConformanceArea[] = [
               ],
             ],
           },
+          {
+            name: "a deck with a hidden slide a button opens, in two steps",
+            args: [
+              "item_3",
+              [
+                { passIndex: 0, lines: ["Menu"] },
+                { passIndex: 1, lines: ["See you"] },
+                { passIndex: 2, lines: ["The way in"], aside: { before: 0, after: 3 } },
+                { passIndex: 2, lines: ["The way in"], aside: { before: 2, after: 1 } },
+              ],
+            ],
+          },
           { name: "words not known", args: ["item_2", null] },
         ],
       },
@@ -3743,6 +3755,7 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "nothing shown: the first item", args: [CUE_ITEMS, null, "next", "item"] },
           { name: "an item no longer in the set: the first item", args: [CUE_ITEMS, { itemId: "gone", slide: 1, black: false }, "next", "section"] },
           { name: "words not known: no key", args: [CUE_ITEMS, { itemId: "item_2", slide: 0, black: false }, "next", "item"] },
+          { name: "next section from a deck's hidden slide: the one shown after it", args: [[{ id: "item_3", sections: [0, 1], asides: { 2: { before: 0, after: 1 } } }], { itemId: "item_3", slide: 2, black: false }, "next", "section"] },
           { name: "an empty set", args: [[], null, "next", "item"] },
         ],
       },
@@ -4006,11 +4019,25 @@ export const CONFORMANCE: ConformanceArea[] = [
         ],
       },
       deckSlides: {
-        about: "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`.",
+        about: "A deck as the screens cut it: one slide each, hidden ones skipped, its words as lines, its id as passId and in `deck`. The hidden ones an element's goTo opens (issue #844) come after them, each with an `aside`: the slides Back and Next go to from it.",
         params: ["deck"],
         run: (json: unknown) => deckSlides(readDeckDocument(json)),
         cases: [
           { name: "a hidden slide skipped", args: [DECK] },
+          {
+            name: "a hidden slide a button opens",
+            args: [
+              {
+                $schema: "deck-document/v1",
+                revision: 0,
+                slides: [
+                  { id: "sld_menu", elements: [{ id: "el_map", kind: "text", x: 0, y: 0, w: 400, h: 100, goTo: "sld_map", paragraphs: [{ runs: [{ text: "Map" }] }] }] },
+                  { id: "sld_map", hidden: true, words: "The way in" },
+                  { id: "sld_end", words: "See you" },
+                ],
+              },
+            ],
+          },
           { name: "no slides", args: [{ $schema: "deck-document/v1", revision: 0, slides: [] }] },
         ],
       },

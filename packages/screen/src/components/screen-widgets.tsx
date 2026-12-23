@@ -1,4 +1,4 @@
-import { formatTimer, placeScreenWidget, screenWidgetShows, readScreenTimer, SCREEN_FONT_FAMILIES, screenQrPayload, screenSlideCount, timerColors, type ScreenSlide, type ScreenTheme, type ScreenWidget, type ScreenLayersShown, type SyncTimer, type SyncNamedTimer } from "@oneverse/core";
+import { formatTimer, nextPassSlide, slidesInOrder, stepSlide, placeScreenWidget, screenWidgetShows, readScreenTimer, SCREEN_FONT_FAMILIES, screenQrPayload, screenSlideCount, timerColors, type ScreenSlide, type ScreenTheme, type ScreenWidget, type ScreenLayersShown, type SyncTimer, type SyncNamedTimer } from "@oneverse/core";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { useTranslation } from "react-i18next";
@@ -148,7 +148,8 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
       return words;
     case "current-slide":
     case "next-slide": {
-      const slide = widget.kind === "current-slide" ? slides?.[index] : slides && index + 1 < slides.length ? slides[index + 1] : live.nextSong?.slides[0];
+      const following = slides ? stepSlide(slides, index, 1) : null;
+      const slide = widget.kind === "current-slide" ? slides?.[index] : following !== null ? slides![following] : live.nextSong?.slides[0];
       // A deck's slide (issue #679): drawn as it was made, in the cell, under its label.
       const deckSlide = slide?.deck && deck && slide !== live.nextSong?.slides[0] ? deck.document.slides.find((one) => one.id === slide.deck!.slideId) : undefined;
       if (deckSlide && deck) {
@@ -165,7 +166,7 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
           </div>
         );
       }
-      if (widget.kind === "next-slide" && slides?.[index]?.deck && index + 1 >= slides.length && !live.nextSong) {
+      if (widget.kind === "next-slide" && slides?.[index]?.deck && following === null && !live.nextSong) {
         return box(<p className="opacity-60">{t("screens.widgetSample.endOfDeck")}</p>, `widget-${widget.kind}`, 16);
       }
       const lines = slide?.lines ?? [];
@@ -265,7 +266,7 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
       // The song's title or its credits (issue #398), on the slides the widget says: a passage's copyright on every one.
       const song = slides?.[index] ? live.songCredits : null;
       const words = widget.kind === "song-title" ? song?.title : song?.credits;
-      if (!song || !slides || !words || (!(widget.kind === "credits" && song.attribution) && !screenWidgetShows(options.when, index, slides.length))) return null;
+      if (!song || !slides || !words || (!(widget.kind === "credits" && song.attribution) && !screenWidgetShows(options.when, index, slidesInOrder(slides)))) return null;
       return box(
         <p className={widget.kind === "song-title" ? "font-semibold tracking-[0.12em] uppercase opacity-80" : "opacity-70"} style={{ fontWeight: widget.kind === "credits" ? 400 : undefined }}>
           {words}
@@ -289,7 +290,8 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
       let pass: ScreenSlide[];
       if (widget.kind === "current-section") pass = slides.filter((one) => one.passIndex === current.passIndex);
       else {
-        const next = slides.find((one) => one.passIndex > current.passIndex);
+        const to = nextPassSlide(slides, index);
+        const next = to !== null ? slides[to] : undefined;
         pass = next ? slides.filter((one) => one.passIndex === next.passIndex) : (live.nextSong?.slides.filter((one) => one.passIndex === live.nextSong!.slides[0]?.passIndex) ?? []);
       }
       const lines = pass.flatMap((one) => one.lines.map((line) => ({ line, now: widget.kind === "current-section" && one === current })));
@@ -313,8 +315,10 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
       // The song's passes in the order they're sung (issue #272), the one on screen picked out, and how far through it is.
       const current = slides?.[index];
       if (!slides || !current) return null;
-      const passes = slides.filter((one, i) => i === 0 || slides[i - 1]!.passIndex !== one.passIndex);
-      const progress = slides.length > 1 ? index / (slides.length - 1) : 1;
+      // A deck's hidden slide (issue #844) has no place in the order.
+      const ordered = slides.slice(0, slidesInOrder(slides));
+      const passes = ordered.filter((one, i) => i === 0 || slides[i - 1]!.passIndex !== one.passIndex);
+      const progress = ordered.length > 1 ? Math.min(1, index / (ordered.length - 1)) : 1;
       return (
         <div className={cn("absolute inset-0 flex flex-col justify-center gap-[6cqh] px-[4cqw] py-[3cqh]", justify)} data-testid="widget-song-structure">
           {label ? <p className="text-[16cqh] leading-none font-semibold tracking-wide uppercase opacity-70">{label}</p> : null}
@@ -376,7 +380,7 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
     }
     case "slide-count": {
       // Where the screens are (issue #289): the song's slide, or the set's, and a bar.
-      const counts = options.scope === "set" ? live.setSlides : slides ? { counts: [slides.length], item: 0 } : null;
+      const counts = options.scope === "set" ? live.setSlides : slides ? { counts: [slidesInOrder(slides)], item: 0 } : null;
       const at = counts ? screenSlideCount(options.scope, counts.counts, counts.item, index) : null;
       if (!at) return null;
       const text = `${at.position} / ${at.count}`;

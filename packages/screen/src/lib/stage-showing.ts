@@ -1,4 +1,4 @@
-import { chartBars, composeBuiltInTemplate, screenLayers, setItemDeck, slideKey, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { chartBars, composeBuiltInTemplate, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
@@ -62,7 +62,7 @@ export function useStageShowing({
   }, [view, credits, t, presenting?.slideKey, quizRuns]);
 
   // Each item's slides, counted once per set (issue #289): the Slide count widget's set.
-  const slideCounts = useMemo(() => (set?.songs ?? []).map((one) => setItemView(one).slides.length), [set]);
+  const slideCounts = useMemo(() => (set?.songs ?? []).map((one) => slidesInOrder(setItemView(one).slides)), [set]);
 
   // What the template's widgets read (issue #268): the song's details, the next song, when this item came on.
   const [itemStartedAt, setItemStartedAt] = useState<number | null>(null);
