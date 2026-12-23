@@ -1,4 +1,4 @@
-import { ApiError, keptSetDetail, onlineOrKept, type SetlistDetail, type SetlistItem, type TeamSummary } from "@oneverse/core";
+import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Mic, MonitorPlay, RotateCcw } from "lucide-react";
@@ -19,6 +19,7 @@ import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progres
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
 import { AddToSet } from "@oneverse/planning/components/add-to-set";
+import { AddSegment, TheirSegments } from "@oneverse/planning/components/set-segments";
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { ShowOnScreenButton } from "#/components/show-on-screen";
@@ -61,7 +62,7 @@ function SetRoute() {
       </div>
     );
   }
-  return <SetOrLive loaded={offline ? { ...loaded, canEdit: false } : loaded} />;
+  return <SetOrLive loaded={offline ? { ...loaded, canEdit: false, segments: loaded.segments?.map((segment) => ({ ...segment, canEdit: false })) } : loaded} />;
 }
 
 /** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first. */
@@ -120,17 +121,10 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
     announceSetChanged(changed);
   }
 
-  function reorder(items: SetlistItem[]) {
+  function reorder(changed: SetlistDetail, ids: string[]) {
     const previous = set;
-    setSet({ ...set, items });
-    announceSetChanged({ ...set, items });
-    void apply(
-      apiClient.reorderSetlistItems(
-        set.id,
-        items.map((item) => item.id),
-      ),
-      previous,
-    );
+    added(changed);
+    void apply(apiClient.reorderSetlistItems(set.id, ids), previous);
   }
 
   const subtitle = [set.name && set.eventDate ? formatSetDate(set.eventDate, i18n.language, "long") : null, setOwnerLabel(set, t)]
@@ -195,7 +189,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
         </p>
       ) : !set.canEdit ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">{t("sets.readOnly")}</p>
+          {editableSegments(set).length > 0 ? <TheirSegments set={set} /> : <p className="text-sm text-muted-foreground">{t("sets.readOnly")}</p>}
           {/* A date's set one only views (issue #578): ask those who edit it. */}
           {set.canAskToEdit ? <AskToEditSet setlistId={set.id} request={set.myEditRequest} onAsked={async () => setSet(await apiClient.getSetlist(set.id))} /> : null}
         </div>
@@ -208,24 +202,30 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
           <CardTitle className="text-sm">{t("sets.songs")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {set.items.length === 0 ? (
+          {set.items.length === 0 && !set.segments?.length ? (
             <p className="text-sm text-muted-foreground">{t("sets.emptySet")}</p>
           ) : (
             <SetSongList
-              setlistId={set.id}
-              items={set.items}
+              set={set}
+              features={session.features}
               progress={progress}
-              canEdit={set.canEdit}
               ownership={ownership}
               onReorder={reorder}
               onChangeItem={(itemId, change) => void apply(apiClient.updateSetlistItem(set.id, itemId, change))}
               onRemoveItem={(itemId) => void apply(apiClient.removeSetlistItem(set.id, itemId))}
               onAnswered={setSet}
+              onChanged={added}
+              onError={setError}
               teamName={set.teamName ?? null}
             />
           )}
           {/* Songs, text, passages, decks and quizzes (issue #803): one button, as in the Oneverse app. */}
-          {set.canEdit ? <AddToSet set={set} features={session.features} onAdded={added} /> : null}
+          {set.canEdit || editableSegments(set).length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <AddToSet set={set} features={session.features} onAdded={added} />
+              {set.canEdit ? <AddSegment set={set} onChanged={added} /> : null}
+            </div>
+          ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
         </CardContent>
       </Card>
@@ -233,7 +233,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       {/* The rehearsals of the date it was made for (issue #635), for everyone who sees it. */}
       {set.fromEvent ? <SetRehearsals setlistId={set.id} /> : null}
       {/* What the date's speakers sent (issue #526). */}
-      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} /> : null}
+      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} set={set} onAdded={added} /> : null}
 
       {set.canEdit ? (
         <div className="flex flex-col gap-6">

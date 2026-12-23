@@ -16,7 +16,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { becomesDeck } from "../decks/deck-files.js";
-import type { SlidesMade } from "../decks/deck-history.js";
+import type { SlidesMade, SlidesReplaced } from "../decks/deck-history.js";
 import { DecksService } from "../decks/decks.service.js";
 import { hasFeature } from "../features/features.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
@@ -117,7 +117,7 @@ export class EventFilesService {
     const before = replaces ? await this.sentThrough(place.id, replaces) : null;
     const stored = await this.storage.putUpload(file, mimeType);
     const sent = await this.prisma.client.teamEventFile.create({
-      data: { eventId: place.eventId, date: day(date), assignmentId: place.id, sentBy: place.guestName ?? "", filename: file.originalname.slice(0, 255), mimeType, sizeBytes: file.size, storageKey: stored.hash },
+      data: { eventId: place.eventId, date: day(date), assignmentId: place.id, sentBy: place.guestName ?? "", filename: file.originalname.slice(0, 255), mimeType, sizeBytes: file.size, storageKey: stored.hash, ...(before && { replaces: replacedBy(before) ?? Prisma.DbNull }) },
     });
     if (sentBy) await this.makeSlides({ ...sentBy, isReviewer: false }, place.event.teamId, sent);
     if (before) await this.takenBack(before);
@@ -196,6 +196,16 @@ export class EventFilesService {
     if (file.deckId) await this.decks.removeUntouched(file.deckId, made && "revision" in made ? made.revision : 0);
   }
 
+  /** Whether a deck was made from a file sent for one of a set's dates (issue #886): who edits the set puts it there, on the speaker's team or not. */
+  async isForSet(viewer: AuthenticatedUser, setlistId: string, deckId: string): Promise<boolean> {
+    if (!(await this.prisma.client.teamEventFile.findFirst({ where: { deckId }, select: { id: true } }))) return false;
+    const files = await this.list(viewer, { setlistId }).catch((error: unknown) => {
+      if (error instanceof NotFoundException) return { files: [] };
+      throw error;
+    });
+    return files.files.some((file) => file.forSet === deckId);
+  }
+
   /** A date's files for whoever sees the date, or a set's: its dates'. An organisation's event is one date, whichever team the speaker is on. */
   async list(viewer: AuthenticatedUser, of: { eventId: string; date: string } | { setlistId: string }): Promise<EventFiles> {
     const dates = "setlistId" in of ? (await this.prisma.client.teamEventDate.findMany({ where: { setlistId: of.setlistId }, select: { eventId: true, date: true } })).map((row) => ({ eventId: row.eventId, date: dateText(row.date) })) : [of];
@@ -215,7 +225,7 @@ export class EventFilesService {
         }),
       ),
     );
-    return { files: files.map((file) => view(file, may.get(file.event.teamId)!)) };
+    return { files: files.map((file) => ({ ...view(file, may.get(file.event.teamId)!), ...("setlistId" in of && slides && file.deckId && isReady(file) && { forSet: file.deckId }) })) };
   }
 
   /** The deck made from a speaker's PDF, PowerPoint or HTML presentation (issue #829), the team's: made now, else the one made before. */
@@ -274,6 +284,15 @@ const notFound = () => new NotFoundException({ code: "SPEAKER_LINK_OVER", messag
 
 /** What became of the deck made from a file (issue #835); null while its slides are being made, or when none was. */
 const madeOf = (file: TeamEventFile) => file.made as SlidesMade | null;
+const isReady = (file: TeamEventFile) => {
+  const made = madeOf(file);
+  return !!made && "revision" in made;
+};
+/** What a file sent to correct this one takes the place of (issue #886): its deck, or the one it was itself to replace and hasn't. */
+const replacedBy = (file: TeamEventFile): SlidesReplaced | null => {
+  const made = madeOf(file);
+  return (file.replaces as SlidesReplaced | null) ?? (file.deckId && made && "revision" in made ? { deckId: file.deckId, revision: made.revision } : null);
+};
 const hasFailed = (file: TeamEventFile) => {
   const made = madeOf(file);
   return !!made && "failed" in made;

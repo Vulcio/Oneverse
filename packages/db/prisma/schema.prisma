@@ -764,6 +764,7 @@ model Team {
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
   ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
+  setSegments            SetSegment[]
   ownershipRequests      SongOwnershipRequest[]
   visibleAttachments     Attachment[]            @relation("AttachmentVisibleToTeam")
   askedAttachments       Attachment[]            @relation("AttachmentAskedTeam")
@@ -1683,6 +1684,7 @@ model Setlist {
   // Every song asked for on it (issue #621), answered or not: what its organisation's limit counts.
   songRequestCount  Int                    @default(0)
   items             SetlistItem[]
+  segments          SetSegment[]
   notes             Note[]
   shareLink         SetlistShareLink?
   guests            SetlistGuest[]
@@ -1936,6 +1938,8 @@ model TeamEventType {
   // peopleMax, required, takesGuests }], teamId "own" for the team using a team's own type.
   teams           Json     @default("[]")
   withSet         Boolean  @default(true)
+  // The segments each date's set starts with (issue #887): [{ name: "Welcome" }, { name: "Worship" }].
+  segments        Json @default("[]")
   // An organisation's type (issue #578): the groups that edit its events' sets; empty, every group that uses Songverse.
   editingTeamIds  String[] @default([])
   // Where its events usually are (issue #559, from the organisations' presets it replaced).
@@ -2282,6 +2286,9 @@ model TeamEventFile {
   deckId       String?
   // How that went (issue #835, SlidesMade): the deck's revision with its slides just in, what they left out; or that it failed.
   made         Json?
+  // One sent to correct another (issue #886): the deck made from that one, {deckId, revision}, whose place in
+  // its sets this one's takes once its slides are in. Null once it did. No foreign key: one deleted since is nothing.
+  replaces     Json?
   // When the speaker said its slides look right.
   checkedAt    DateTime?
   createdAt    DateTime @default(now())
@@ -2417,6 +2424,25 @@ model SongOwnershipRequest {
   @@index([teamId])
 }
 
+// A named part of a set's running order (issue #887): Welcome, Worship, Message. Its items follow it, in
+// the set's own order (SetlistItem.position never goes back to an earlier segment's); it may have none.
+model SetSegment {
+  id        String   @id @default(cuid())
+  setlistId String
+  name      String
+  position  Int // Its order among the set's segments (0-based)
+  // Whose it is (null: nobody's in particular): those who edit that team's sets change what's in it, and its members see the set.
+  teamId    String?
+  createdAt DateTime @default(now())
+
+  setlist Setlist       @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  team    Team?         @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  items   SetlistItem[]
+
+  @@index([setlistId, position])
+  @@index([teamId])
+}
+
 model SetlistItem {
   id                String          @id @default(cuid())
   setlistId         String
@@ -2440,6 +2466,8 @@ model SetlistItem {
   quizId            String?
   arrangementId     String?
   position          Int // Sort order (0-based)
+  /// The segment it's in (issue #887); null above the first, or in a set without any.
+  segmentId         String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -2475,8 +2503,10 @@ model SetlistItem {
   songRequest    SongRequest? @relation(fields: [songRequestId], references: [id], onDelete: SetNull)
   deck           Deck?        @relation(fields: [deckId], references: [id], onDelete: Cascade)
   quiz           Quiz?        @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  segment        SetSegment?  @relation(fields: [segmentId], references: [id], onDelete: SetNull)
 
   @@index([setlistId, position])
+  @@index([segmentId])
   @@index([deckId])
   @@index([quizId])
   @@index([songVersionId])

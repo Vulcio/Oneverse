@@ -26,6 +26,6 @@ import { TeamEventsService } from "./team-events.service.js";
   controllers: [TeamEventsController, RehearsalsController, MyCalendarController, MyCalendarFeedController, CalendarFeedController, EventFilesController, SpeakerController],
   providers: [TeamEventsService, RehearsalsService, EventTypesService, EventFilesService, AvailabilityService, RemindersService, JoinsService, LineupService, CalendarFeedService, TeamEventsProcessor, TeamEventsScheduler],
   // For an organisation's events (issue #241): each group's part is one of its team events.
-  exports: [TeamEventsService, AvailabilityService, LineupService, EventTypesService, CalendarFeedService],
+  exports: [TeamEventsService, EventFilesService, AvailabilityService, LineupService, EventTypesService, CalendarFeedService],
 })
 export class TeamEventsModule {}

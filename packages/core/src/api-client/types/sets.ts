@@ -4,6 +4,7 @@ import type { OperatorTimerPreset, SetlistItemText } from "../../requests/sets.j
 import type { ArrangementDocumentV2 } from "../../schemas/arrangement-document-v2.js";
 import type { SectionInstance, SectionV2, SongDocumentV2 } from "../../schemas/song-document-v2.js";
 import type { SetItemPassage } from "../../screens/index.js";
+import type { SetSegment } from "../../sets/segments.js";
 import type { SetItemDeck, SetItemQuiz } from "../../slides/index.js";
 import type { ChartViewSettings } from "./charts.js";
 import type { MemberEventAnswer } from "./events.js";
@@ -122,6 +123,8 @@ export interface SetlistItem {
   /** A quiz on its own (issue #709): its name and how many questions; null or left out for any other kind. */
   quiz?: { id: string; name: string; questions: number } | null;
   position: number;
+  /** The segment it's in (issue #887): one of the set's; null above the first. Left out by an older API. */
+  segmentId?: string | null;
   /** Semitones relative to the song's own key. */
   transposeSteps: number;
   /** Its own tempo in this set (issue #382), in the song's tempo note; null: the song's. Left out by an older API. */
@@ -160,6 +163,8 @@ export interface SetlistItem {
 
 export interface SetlistDetail extends SetlistSummary {
   items: SetlistItem[];
+  /** Its segments in order (issue #887), empty ones too: setRows() reads the two together. Left out by an older API. */
+  segments?: SetSegment[];
   /** Deletes it or gives it to another owner (issue #520): false for those who edit it through its date, who only edit it. Left out: as canEdit. */
   canManage?: boolean;
   /** A date's set the viewer only views (issue #578): they may ask to edit it. Left out by an older API. */
@@ -201,6 +206,8 @@ export interface SetTransitionView {
 
 export interface SetlistSongView {
   set: SetlistSummary;
+  /** Whether the viewer may change this item: with the whole set, or in a segment of their team (issue #887). Left out by an older server. */
+  canEditItem?: boolean;
   item: { id: string; position: number; transposeSteps: number; /** Its own tempo in this set (issue #382); null or left out: the song's. */ tempoOverride?: number | null; notes: string | null; arrangementId: string | null; kind?: SetlistItemKind };
   /** A text item's title and body (issue #305); null or left out for a song. */
   text?: SetlistItemText | null;

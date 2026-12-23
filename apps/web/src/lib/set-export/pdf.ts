@@ -1,6 +1,6 @@
 import { chordRows, setExportFileId, type Attachment, type RenderedChart, type RenderedPass, type SetExportSource, type SetItemPassage, type SetlistItemText } from "@oneverse/core";
-import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "@pdfme/pdf-lib";
+import * as fontkit from "fontkit";
 import sansBoldUrl from "@expo-google-fonts/ibm-plex-sans/700Bold/IBMPlexSans_700Bold.ttf?url";
 import sansRegularUrl from "@expo-google-fonts/ibm-plex-sans/400Regular/IBMPlexSans_400Regular.ttf?url";
 import sansSemiBoldUrl from "@expo-google-fonts/ibm-plex-sans/600SemiBold/IBMPlexSans_600SemiBold.ttf?url";
@@ -13,7 +13,7 @@ import monoRegularUrl from "@expo-google-fonts/jetbrains-mono/400Regular/JetBrai
  * key, its words, its own PDF and picture files copied in as they are - a
  * text, a passage. The same file is downloaded, shared or printed. Fonts are
  * IBM Plex Sans and JetBrains Mono (OFL), embedded with only the letters
- * used (Inter can't be: pdf-lib's subsetting loses most of its letters).
+ * used.
  */
 
 export type PaperSize = "a4" | "letter";
@@ -71,6 +71,8 @@ export interface PdfWords {
 export interface PdfOptions {
   paper: PaperSize;
   runningOrder: boolean;
+  /** The running order's lines: an item by its number, a segment's heading by its name (issue #887). */
+  order: (number | string)[];
   newPage: boolean;
 }
 
@@ -208,7 +210,8 @@ class Writer {
 /** The PDF's bytes. */
 export async function buildSetPdf(items: PdfItem[], words: PdfWords, options: PdfOptions): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
+  // pdf-lib also reads the font tables fontkit has but leaves out of its types.
+  doc.registerFontkit(fontkit as unknown as Parameters<typeof doc.registerFontkit>[0]);
   doc.setTitle(words.setTitle);
   doc.setCreator("Songverse");
   const [regular, semibold, bold, mono, monoBold] = await loadFonts();
@@ -230,22 +233,32 @@ export async function buildSetPdf(items: PdfItem[], words: PdfWords, options: Pd
       await drawSource(w, item, source, words);
     }
   }
-  const before = options.runningOrder ? drawRunningOrder(w, items, words, startPage) : 0;
+  const before = options.runningOrder ? drawRunningOrder(w, items, options.order, words, startPage) : 0;
   if (before === 0 && doc.getPageCount() === 0) w.newPage();
   drawFooters(w, words);
   return doc.save();
 }
 
 /** The running order, on pages put before the rest; how many. */
-function drawRunningOrder(w: Writer, items: PdfItem[], words: PdfWords, startPage: Map<number, number>): number {
+function drawRunningOrder(w: Writer, items: PdfItem[], order: (number | string)[], words: PdfWords, startPage: Map<number, number>): number {
   const { fonts } = w;
   const rowHeight = 30;
   const head = 96;
-  const perFirst = Math.max(1, Math.floor((w.top - w.bottom - head) / rowHeight));
-  const perNext = Math.max(1, Math.floor((w.top - w.bottom - 24) / rowHeight));
-  const pages = items.length <= perFirst ? 1 : 1 + Math.ceil((items.length - perFirst) / perNext);
+  const rows = order.flatMap((one): (PdfItem | string)[] => (typeof one === "string" ? [one] : items.filter((item) => item.number === one)));
+  // Cut into pages first: each item's page number counts them. A heading isn't left at the foot of one.
+  const byPage: (PdfItem | string)[][] = [[]];
+  let room = w.top - w.bottom - head;
+  rows.forEach((row, index) => {
+    const needed = typeof row === "string" && index < rows.length - 1 ? rowHeight * 2 : rowHeight;
+    if (room < needed && byPage.at(-1)!.length > 0) {
+      byPage.push([]);
+      room = w.top - w.bottom - 24;
+    }
+    byPage.at(-1)!.push(row);
+    room -= rowHeight;
+  });
+  const pages = byPage.length;
   const columns = { number: MARGIN, item: MARGIN + 24, key: w.size[0] - MARGIN - 150, tempo: w.size[0] - MARGIN - 106, page: w.size[0] - MARGIN };
-  let index = 0;
   for (let p = 0; p < pages; p++) {
     w.page = w.doc.insertPage(p, w.size);
     w.y = w.top;
@@ -265,9 +278,14 @@ function drawRunningOrder(w: Writer, items: PdfItem[], words: PdfWords, startPag
     w.text(pageLabel, columns.page - fonts.semibold.widthOfTextAtSize(pageLabel, 8), header, fonts.semibold, 8, MUTED);
     w.y = header - 7;
     w.rule(w.y, 0.75, rgb(0.63, 0.63, 0.67));
-    const count = p === 0 ? perFirst : perNext;
-    for (const item of items.slice(index, index + count)) {
+    for (const item of byPage[p]!) {
       const top = w.y;
+      if (typeof item === "string") {
+        w.text(fit(item, fonts.bold, 11, columns.page - columns.number), columns.number, top - 20, fonts.bold, 11);
+        w.y = top - rowHeight;
+        w.rule(w.y);
+        continue;
+      }
       const titleWidth = columns.key - columns.item - 10;
       w.text(String(item.number), columns.number, top - 13, fonts.regular, 10, MUTED);
       w.text(fit(item.title, fonts.semibold, 11, titleWidth), columns.item, top - 13, fonts.semibold, 11);
@@ -282,7 +300,6 @@ function drawRunningOrder(w: Writer, items: PdfItem[], words: PdfWords, startPag
       w.y = top - rowHeight;
       w.rule(w.y);
     }
-    index += count;
   }
   return pages;
 }

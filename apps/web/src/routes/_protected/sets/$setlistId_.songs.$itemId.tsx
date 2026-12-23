@@ -69,6 +69,8 @@ function SetSongRoute() {
 function SetSongPage({ view }: { view: SetlistSongView }) {
   const { t, i18n } = useTranslation();
   const { set, item, song } = view;
+  // Also in a segment of one's team, without the rest of the set (issue #887).
+  const canEdit = view.canEditItem ?? set.canEdit;
   const { note } = Route.useSearch();
   const navigate = useNavigate();
   useSongView(song?.id);
@@ -83,7 +85,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const router = useRouter();
   // What's open to them (Admin > Features): Oneverse Slides, to turn a text into slides.
   const features = Route.useRouteContext().session?.features;
-  const changeTempo = set.canEdit
+  const changeTempo = canEdit
     ? (tempoOverride: number | null) => void apiClient.updateSetlistItem(set.id, item.id, { tempoOverride }).then(() => router.invalidate())
     : null;
   // The note the song's tempo counts (issue #377), its time signature's default when it doesn't say.
@@ -193,7 +195,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
             />
           ) : null}
           {/* Its own version for this set (issues #16, #752): for those who change the set, the song theirs to change or not. */}
-          {song && view.inLibrary && set.canEdit ? <ChangeForSet setlistId={set.id} itemId={item.id} songVersionId={song.id} /> : null}
+          {song && view.inLibrary && canEdit ? <ChangeForSet setlistId={set.id} itemId={item.id} songVersionId={song.id} /> : null}
           {song && view.inLibrary ? (
             <Button variant="outline" size="sm" render={<Link to="/library/$songVersionId" params={{ songVersionId: song.id }} />}>
                 {t("sets.openInLibrary")}
@@ -232,7 +234,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
         <Card>
           <CardContent className="flex flex-col gap-6">
             {/* Made into a deck, to dress it up in Oneverse Slides (issue #648). */}
-            {set.canEdit && features?.includes("slides") && slidesUrl() ? <TurnIntoSlides setlistId={set.id} itemId={item.id} onTurned={() => void router.invalidate()} /> : null}
+            {canEdit && features?.includes("slides") && slidesUrl() ? <TurnIntoSlides setlistId={set.id} itemId={item.id} onTurned={() => void router.invalidate()} /> : null}
             <TextItemSlides text={view.text} />
           </CardContent>
         </Card>

@@ -44,6 +44,17 @@ Un déroulé fait pour une date du calendrier de l'équipe montre, à ceux qui p
   - son **Minuteur** (sur les écrans) - **Pas de minuteur**, **Chronomètre** ou un compte à rebours : lancé sur les [écrans](/fr/screens/#lopérateur-média) du déroulé quand Live arrive à ce chant.
 - **×** (sur un téléphone, **Retirer du déroulé** dans ses réglages) retire un chant du déroulé (le chant lui-même n'est pas touché).
 
+### Segments
+
+Un culte a des parties : l'accueil, les annonces, la louange, un temps de prière libre, le message, encore de la louange, une conclusion. **Ajouter un segment**, à côté d'**Ajouter au déroulé**, met un titre pour l'une d'elles dans le déroulé : choisissez un nom habituel ou écrivez le vôtre, l'un après l'autre. Ce qui est sous un titre fait partie de ce segment, et ce qui est au-dessus du premier n'est dans aucun. Un déroulé peut s'en passer, un segment peut être vide, et deux peuvent avoir le même nom.
+
+- **+**, à côté du nom d'un segment, y ajoute quelque chose. Depuis **Ajouter au déroulé**, **Dans le segment** dit où cela va : le dernier, tant que vous n'en choisissez pas un autre.
+- Glissez un chant, un texte ou une présentation sous un autre titre pour changer son segment. Glissez un titre pour déplacer le segment avec tout ce qu'il contient. Un segment vide peut aussi être déposé parmi les chants : ce qui est en dessous en fait alors partie.
+- Le **…** à côté du nom propose **Renommer**, et **Retirer le segment, garder son contenu** : ce qu'il contenait passe dans le segment au-dessus.
+- **Équipe**, dans le même menu, confie le segment à une équipe : celle du déroulé, ou une autre de son organisation. Son nom s'affiche à côté de celui du segment. Les membres de cette équipe voient alors le déroulé, et ceux qui modifient les déroulés de l'équipe (ses admins, et la personne qui la mène à cette date) ajoutent, modifient et déplacent ce qui est dans ce segment, et rien d'autre dans le déroulé. Ils peuvent y ajouter les chants de leur propre équipe, que tous ceux qui ouvrent le déroulé peuvent alors y lire. **Pas d'équipe** le reprend.
+
+Les éléments restent numérotés sur tout le déroulé, et Live et les écrans passent de l'un au suivant comme avant. Les titres apparaissent dans la liste du déroulé de la barre latérale, dans la vue de l'opérateur, dans l'[app Oneverse](#le-déroulé-dans-oneverse) et sur le [déroulé imprimé](#imprimer-un-déroulé-ou-en-faire-un-pdf). Si vos cultes ont toujours les mêmes, un [type d'événement](/fr/teams/#types-dévénement) les garde : le déroulé de chaque nouvelle date commence avec eux.
+
 ### Ajouter un chant depuis le chant ou la bibliothèque
 
 Pas besoin d'ouvrir le déroulé pour y ajouter un chant :
@@ -176,7 +187,7 @@ Si un appareil n'est pas en rythme avec les autres, ajoutez `?debug=sync` à l'a
 
 Pour ceux qui préparent un culte sans y jouer - un animateur, un pasteur - un déroulé s'ouvre aussi dans l'app Oneverse (là où l'on se connecte) : ses chants, textes, passages et présentations dans l'ordre, sans rien à travailler ni à jouer. [Oneverse Plan](/fr/plan/), l'accueil de l'app Oneverse et la page d'une date y ouvrent le déroulé d'une date, même sur un serveur sans Songverse.
 
-Si vous modifiez le déroulé, **Ajouter au déroulé** ouvre la même recherche que dans Songverse (voir [Les chants d'un déroulé](#les-chants-dun-déroulé)), pour les chants, le texte, les passages de la Bible, les présentations et les quiz. Ses chants sont ceux que vous pouvez lire et qui peuvent aller dans le déroulé : les vôtres, ceux de vos équipes, les recueils de votre organisation, les recueils partagés avec vous et le catalogue. Pas besoin d'être dans une équipe qui utilise Songverse pour cela. **Monter**, **Descendre** et **Retirer** changent l'ordre. Si vous ne faites que voir le déroulé d'une date, **Demander à modifier** le demande à ceux qui le modifient (voir [Organisations](/fr/organizations/)).
+Si vous modifiez le déroulé, **Ajouter au déroulé** ouvre la même recherche que dans Songverse (voir [Les chants d'un déroulé](#les-chants-dun-déroulé)), pour les chants, le texte, les passages de la Bible, les présentations et les quiz. Ses chants sont ceux que vous pouvez lire et qui peuvent aller dans le déroulé : les vôtres, ceux de vos équipes, les recueils de votre organisation, les recueils partagés avec vous et le catalogue. Pas besoin d'être dans une équipe qui utilise Songverse pour cela. **Monter**, **Descendre** et **Retirer** changent l'ordre. **Ajouter un segment** et les [segments](#segments) sont les mêmes que dans Songverse ; leurs flèches les déplacent avec ce qu'ils contiennent. Si vous ne faites que voir le déroulé d'une date, **Demander à modifier** le demande à ceux qui le modifient (voir [Organisations](/fr/organizations/)).
 
 ### Demander un chant
 

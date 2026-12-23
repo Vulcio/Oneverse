@@ -6,7 +6,7 @@
 import { chromium } from "playwright";
 import { PDFDocument } from "@pdfme/pdf-lib";
 import { htmlDeck } from "../lib/html-deck.mjs";
-import { SLIDES, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, SLIDES, WEB, api, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -116,12 +116,47 @@ try {
     await dialog.waitFor({ state: "detached" });
   });
 
-  await step("and on its set, where an admin removes it", async () => {
+  await step("in the Oneverse app's running order, one press puts it in the set", async () => {
+    page = team_;
+    await page.goto(`${ONEVERSE}/sets/${setlistId}`);
+    const card = page.getByTestId("speaker-files");
+    await page.waitForLoadState("networkidle");
+    check("not in it by itself", (await page.getByTestId("running-order-item").count()) === 0);
+    await card.getByTestId("speaker-file-add").click();
+    await page.getByTestId("running-order-item").filter({ hasText: "Guide" }).waitFor();
+    await card.getByTestId("speaker-file-in-set").waitFor();
+    check("nothing to press twice", (await card.getByTestId("speaker-file-add").count()) === 0);
+  });
+
+  await step("in a set with segments, in the one picked", async () => {
+    const [item] = (await api(admin, "GET", `/setlists/${setlistId}`)).items;
+    await api(admin, "DELETE", `/setlists/${setlistId}/items/${item.id}`);
+    for (const name of ["Message", "Closing"]) await api(admin, "POST", `/setlists/${setlistId}/segments`, { name });
+    await page.getByTestId("running-order-segment").filter({ hasText: "Closing" }).waitFor();
+    await page.getByTestId("speaker-files").getByTestId("speaker-file-add").click();
+    await page.getByTestId("speaker-file-segment").filter({ hasText: "Message" }).click();
+    await page.getByTestId("speaker-file-in-set").waitFor();
+    const now = await api(admin, "GET", `/setlists/${setlistId}`);
+    check("the message's", now.items[0].segmentId === now.segments.find((one) => one.name === "Message").id, JSON.stringify(now.segments));
+  });
+
+  await step("a corrected file takes its place there, while the page is open", async () => {
+    page = speaker;
+    await page.getByTestId("speaker-see-slides").click();
+    await page.getByTestId("speaker-corrected-input").setInputFiles({ name: "Better.pdf", mimeType: "application/pdf", buffer: Buffer.from(await paper.save()) });
+    page = team_;
+    await page.getByTestId("running-order-item").filter({ hasText: "Better" }).waitFor({ timeout: 60000 });
+    check("alone in it", (await page.getByTestId("running-order-item").count()) === 1);
+    await page.getByTestId("speaker-file").filter({ hasText: "Better.pdf" }).getByTestId("speaker-file-in-set").waitFor();
+  });
+
+  await step("and on its set in Songverse, where an admin removes it", async () => {
     page = team_;
     await page.goto(`${WEB}/sets/${setlistId}`);
     const card = page.getByTestId("speaker-files");
     await card.waitFor();
     await page.waitForLoadState("networkidle");
+    await card.getByTestId("speaker-file-in-set").waitFor();
     await card.getByRole("button", { name: "Remove", exact: true }).click();
     await card.getByRole("button", { name: "Remove the file" }).click();
     await card.waitFor({ state: "detached" });

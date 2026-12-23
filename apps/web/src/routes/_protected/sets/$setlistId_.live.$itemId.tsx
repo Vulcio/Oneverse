@@ -174,7 +174,7 @@ function SetLiveView({ views, readings }: { views: SetlistSongView[]; readings: 
       songVersionId: song?.id,
       // Changed here by who can change the set (issue #214), online.
       // Shown at once, and saved - without reloading the page under the player's scroll; put back if it can't be.
-      onTransitionChords: set.canEdit
+      onTransitionChords: view.canEditItem ?? set.canEdit
         ? (transitionChords) => {
             const before = chordsChanged[item.id];
             setChordsChanged((all) => ({ ...all, [item.id]: transitionChords }));

@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@oneverse/db";
-import { SHOWN_CREDIT_ROLES, setEditors, setRight, type SetDateTeam } from "@oneverse/core";
+import { SHOWN_CREDIT_ROLES, reordersOnly, setEditors, setRight, type SetDateTeam } from "@oneverse/core";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import { offerWaits } from "../team-events/signups.js";
@@ -38,7 +38,18 @@ export interface SetAccess {
   canManage: boolean;
   /** Joined through the set's share link, rather than owning it or being on its team. */
   isGuest: boolean;
+  /** Without editing the set, the segments whose items they change: their teams' (issue #887). */
+  segments?: readonly string[];
 }
+
+/** What someone changes in a set: all of it, or only what's in their teams' segments (issue #887). */
+export interface EditablePart {
+  set: SetRow;
+  /** Null: the whole set. */
+  segments: ReadonlySet<string> | null;
+}
+
+const NOT_THEIRS = "You change only what's in your team's segments of this set";
 
 const NO_ACCESS: SetAccess = { canView: false, canEdit: false, canManage: false, isGuest: false };
 
@@ -55,6 +66,8 @@ export type SetDate = SetDateTeam & { eventId: string; date: Date };
  *   the teams that edit it (setRight() in core) their admins and their
  *   people on the date's line-up edit it - without deleting it or giving it
  *   away - as does a viewer whose ask to edit was granted.
+ * - A segment given to a team (issue #887): the team's members view the set,
+ *   and its admins and its leaders that date change what's in the segment.
  * - Guests (joined through the share link) view it.
  * - Everyone who can open a set can read every song in it that its owner
  *   could put there today (see addableWhere) - so a guest sees songs that
@@ -82,7 +95,8 @@ export class SetlistAccessService {
     });
     if (left.length === 0) return out;
     const dates = await this.datesOfAll(left.map((set) => set.id));
-    const teamIds = [...new Set([...left.flatMap((set) => (set.ownerTeamId ? [set.ownerTeamId] : [])), ...[...dates.values()].flat().map((date) => date.teamId)])];
+    const segments = await this.prisma.client.setSegment.findMany({ where: { setlistId: { in: left.map((set) => set.id) }, teamId: { not: null } }, select: { id: true, setlistId: true, teamId: true } });
+    const teamIds = [...new Set([...left.flatMap((set) => (set.ownerTeamId ? [set.ownerTeamId] : [])), ...segments.map((segment) => segment.teamId!), ...[...dates.values()].flat().map((date) => date.teamId)])];
     const [memberships, granted, guestOf] = await Promise.all([
       this.prisma.client.teamMembership.findMany({ where: { userId: user.id, teamId: { in: teamIds } }, select: { teamId: true, role: true } }),
       this.prisma.client.setEditRequest.findMany({ where: { userId: user.id, status: "GRANTED", setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
@@ -101,8 +115,12 @@ export class SetlistAccessService {
       }
       const ofSet = dates.get(set.id) ?? [];
       // A set made by hand for a team: its members view it.
-      const right = ofSet.length > 0 ? setRight({ userId: user.id, teamRoles, granted: grants.has(set.id) }, ofSet) : set.ownerTeamId && teamRoles[set.ownerTeamId] ? "view" : null;
-      if (right) out.set(set.id, { canView: true, canEdit: right === "edit", canManage: false, isGuest: false });
+      const given = segments.filter((segment) => segment.setlistId === set.id);
+      const ofDate = ofSet.length > 0 ? setRight({ userId: user.id, teamRoles, granted: grants.has(set.id) }, ofSet) : null;
+      const right = ofDate ?? ((ofSet.length === 0 && set.ownerTeamId && teamRoles[set.ownerTeamId]) || given.some((segment) => teamRoles[segment.teamId!]) ? "view" : null);
+      // A segment's team edits it whether or not it edits the date's set.
+      const editsFor = (teamId: string) => teamRoles[teamId] === "ADMIN" || setRight({ userId: user.id, teamRoles }, ofSet.filter((date) => date.teamId === teamId).map((date) => ({ ...date, dateEditsSet: true }))) === "edit";
+      if (right) out.set(set.id, { canView: true, canEdit: right === "edit", canManage: false, isGuest: false, ...(right === "view" && { segments: given.filter((segment) => editsFor(segment.teamId!)).map((segment) => segment.id) }) });
       else if (guests.has(set.id)) out.set(set.id, { canView: true, canEdit: false, canManage: false, isGuest: true });
       else out.set(set.id, NO_ACCESS);
     }
@@ -171,6 +189,23 @@ export class SetlistAccessService {
     return set;
   }
 
+  /** 403 unless they edit the set, or a segment of it (issue #887): what they change is then checked with `assertIn()`. */
+  async findEditablePart(user: AuthenticatedUser, setlistId: string): Promise<EditablePart> {
+    const { set, access } = await this.findViewable(user, setlistId);
+    if (!access.canEdit && access.segments?.length) return { set, segments: new Set(access.segments) };
+    return { set: await this.findEditable(user, setlistId), segments: null };
+  }
+
+  /** 403 unless what's in this segment (null: in none) is in the part they change. */
+  assertIn(part: EditablePart, segmentId: string | null): void {
+    if (part.segments && !(segmentId && part.segments.has(segmentId))) throw new ForbiddenException(NOT_THEIRS);
+  }
+
+  /** 403 when an order moves more than what's in the part they change, within it. */
+  assertReorders(part: EditablePart, ...[before, after]: [Parameters<typeof reordersOnly>[0], Parameters<typeof reordersOnly>[1]]): void {
+    if (part.segments && !reordersOnly(before, after, part.segments)) throw new ForbiddenException(NOT_THEIRS);
+  }
+
   /** Deleting a set or handing it to another owner (issue #520): not for the date's host or music leader. */
   async findManageable(user: AuthenticatedUser, setlistId: string): Promise<SetRow> {
     const { set, access } = await this.findViewable(user, setlistId);
@@ -237,9 +272,19 @@ export class SetlistAccessService {
    * they're added (issue #331, AddSetlistItem's teamAccess) - not in the set
    * of a group that only plans (issue #531), which has no songs to share with.
    */
-  async pickableWhere(user: AuthenticatedUser, set: SetRow): Promise<Prisma.SongVersionWhereInput> {
+  async pickableWhere(user: AuthenticatedUser, part: EditablePart): Promise<Prisma.SongVersionWhereInput> {
+    const { set } = part;
     const addable = await this.addableWhere(set);
+    if (part.segments) return { OR: [addable, await this.segmentSongsWhere(user, part)] };
     return set.ownerTeamId && (await this.policy.usesSongverse(set.ownerTeamId)) ? { OR: [addable, { ownerScope: "USER", ownerUserId: user.id }] } : addable;
+  }
+
+  /** What a segment's team may put in its own sets, of what `user` sees (issue #887): shared into this one by who adds it. */
+  async segmentSongsWhere(user: AuthenticatedUser, part: EditablePart): Promise<Prisma.SongVersionWhereInput> {
+    const rows = await this.prisma.client.setSegment.findMany({ where: { id: { in: [...(part.segments ?? [])] } }, select: { teamId: true } });
+    const teamIds = [...new Set(rows.flatMap((row) => row.teamId ?? []))];
+    const ofTeams = await Promise.all(teamIds.map((ownerTeamId) => this.addableWhere({ id: part.set.id, ownerUserId: null, ownerTeamId })));
+    return { AND: [{ OR: ofTeams }, await this.policy.songsVisibleWhere(user, await this.policy.teamIds(user.id))] };
   }
 
   /** In-memory twin of `addableWhere()`, for songs already loaded. */

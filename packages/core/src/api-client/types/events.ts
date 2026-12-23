@@ -1,4 +1,5 @@
 import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, EventTeam, EventTypeTeam, PartCoverage } from "../../calendar/index.js";
+import type { UsualSegment } from "../../requests/sets.js";
 import type { DeckDocument, DeckFileView, DeckLeftOut } from "../../slides/index.js";
 import type { EventResourceUse, EventRoom } from "./places.js";
 import type { SeriesTag } from "./series.js";
@@ -97,6 +98,8 @@ export interface TeamEventType {
   /** The teams it needs (issue #605), with their leaders and people; left out by older servers. */
   teams?: EventTypeTeam[];
   withSet: boolean;
+  /** The segments each date's set starts with (issue #887); left out by an older API. */
+  segments?: UsualSegment[];
   /** An organisation's type (issue #578): the groups that edit its events' sets; empty: every group that uses Songverse. */
   editingTeamIds?: string[];
   /** Where its events usually are (issue #559). */
@@ -527,6 +530,8 @@ export interface EventFile {
   canMakeDeck: boolean;
   /** The deck made from it, for those who can open it. */
   deckId?: string;
+  /** The deck made from it, ready to go in the set these files were asked for (issue #886), by whoever edits it. */
+  forSet?: string;
   /** When its speaker said the slides made from it look right (issue #835). */
   checkedAt: string | null;
 }

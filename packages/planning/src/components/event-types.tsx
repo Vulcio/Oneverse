@@ -1,4 +1,4 @@
-import { EVENT_TYPE_SUGGESTIONS, needsFromParts, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EventPart, type TeamEventType, type TeamPosition } from "@oneverse/core";
+import { EVENT_TYPE_SUGGESTIONS, needsFromParts, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EventPart, type TeamEventType, type TeamPosition, type UsualSegment } from "@oneverse/core";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ import { resourceChoices, ResourcesField, useResources } from "./resources";
 import { DEFAULT_START, useOpenToTeams } from "./team-calendar";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, teamPartBody, type EventTeamInfo, type TeamOnEvent } from "./event-teams";
 import { DurationField } from "./duration-field";
+import { UsualSegmentsField } from "./set-segments";
 
 /**
  * Whose event types: a team's own, or (issue #528) an organisation's, which
@@ -267,6 +268,8 @@ function EventTypeDialog({
     return needsFromParts(parts, type?.teams ?? []).map(({ teamId, parts: asked, ...numbers }) => newTeamOnEvent(teamId, { ...numbers, parts: asked, editsSet: editsOf(teamId) }));
   });
   const [withSet, setWithSet] = useState(type?.withSet ?? true);
+  // The segments its dates' sets start with (issue #887).
+  const [segments, setSegments] = useState<UsualSegment[]>(type?.segments ?? []);
   // Where its events usually are (issue #559): one of the owner's locations.
   const locations = useLocations("teamId" in owner ? { teamId: owner.teamId } : { organizationId: owner.organizationId });
   const resources = useResources("teamId" in owner ? { teamId: owner.teamId } : { organizationId: owner.organizationId });
@@ -282,7 +285,7 @@ function EventTypeDialog({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
+    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
       if (type) await calls.update(type.id, body);
       else await calls.create(body);
@@ -324,6 +327,7 @@ function EventTypeDialog({
           <LocationField id="event-type-location" locations={locations} value={locationId} place="" rooms={roomIds} onRooms={setRoomIds} onChange={(change) => setLocationId(change.locationId)} />
           <ResourcesField resources={resources} value={resourceUses} onChange={setResourceUses} />
           {makesSets ? <WithSetField id="event-type-with-set" checked={withSet} onChange={setWithSet} /> : null}
+          {makesSets && withSet ? <UsualSegmentsField value={segments} teams={"teamId" in owner ? teamTeams : owner.teams} onChange={setSegments} /> : null}
           {/* The teams it needs (issue #605), as an event's. */}
           <EventTeamsSection
             teams={teams}
