@@ -1,4 +1,4 @@
-import { HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
+import { DECK_FILE_EXTENSION, HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,17 +7,24 @@ const expiry = (now: number) => (Math.floor(now / DAY_MS) + 2) * DAY_MS;
 const apiOrigin = () => new URL(process.env.AUTH_URL ?? "http://localhost:3001").origin;
 
 /** The largest of each kind a deck takes (issue #646). */
-export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE } as const;
+export const DECK_FILE_LIMITS = { picture: 20 * 1024 * 1024, video: 300 * 1024 * 1024, pdf: 100 * 1024 * 1024, pptx: 200 * 1024 * 1024, font: 20 * 1024 * 1024, sound: 100 * 1024 * 1024, html: HTML_DECK_LIMITS.bytes, shader: ISF_MAX_SOURCE, oneverse: 2 * 1024 * 1024 * 1024 } as const;
 /** The most pages a PDF is made into: a deck's own limit. */
 export const DECK_PDF_PAGES = 200;
 
 export const PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), an HTML presentation (issue #768), or none. */
-export function importKind(start: Buffer, filename: string): "pdf" | "pptx" | "html" | null {
+/** The kinds of file slides are made from, and the type each is stored as. */
+export const IMPORT_TYPES = { pdf: "application/pdf", pptx: PPTX_TYPE, oneverse: "application/vnd.oneverse.deck+zip", html: "text/html" } as const;
+
+/** A zip whose first entry is an archive's manifest: a deck's own file (issue #848), or a backup's. */
+const isOneverseZip = (start: Buffer, filename: string) => start.subarray(30, 43).toString("latin1") === "manifest.json" || filename.toLowerCase().endsWith(DECK_FILE_EXTENSION);
+
+/** What a file to make slides from is, by its first bytes and name: a PDF, a PowerPoint (.pptx, a zip), a deck's own file (issue #848), an HTML presentation (issue #768), or none. */
+export function importKind(start: Buffer, filename: string): keyof typeof IMPORT_TYPES | null {
   const head = start.subarray(0, 5).toString("latin1");
   if (head === "%PDF-") return "pdf";
   if (head.startsWith("PK\u0003\u0004") && /\.(pptx|ppsx|potx)$/i.test(filename)) return "pptx";
+  if (head.startsWith("PK\u0003\u0004") && isOneverseZip(start, filename)) return "oneverse";
   if (/\.html?$/i.test(filename) && /<(!doctype html|html|head|body|section|div)[\s>]/i.test(start.subarray(0, 4096).toString("utf8"))) return "html";
   return null;
 }
@@ -70,6 +77,28 @@ export function pptxMediaType(name: string): { kind: "video" | "sound"; mimeType
     default:
       return null;
   }
+}
+
+const FONT_TYPES = new Set(["font/ttf", "font/otf", "font/woff", "font/woff2"]);
+
+/** The type a file that came in with a deck's own (issue #848) is kept as, or null for one its kind can't be. An SVG is a brand's logo, to be cleaned again. */
+export function broughtFileType(kind: string, mimeType: string): string | null {
+  const type = mimeType.split(";")[0]!.trim().toLowerCase();
+  if (kind === "font") return FONT_TYPES.has(type) ? type : null;
+  if (kind === "html") return "text/html";
+  if (kind === "shader") return "text/plain";
+  if (kind === "picture" && type === "image/svg+xml") return type;
+  return kind === "picture" || kind === "video" || kind === "sound" ? (deckFileType(kind, type)?.mimeType ?? null) : null;
+}
+
+/** How long the address a deck is downloaded from works. */
+const DOWNLOAD_MS = 60 * 60 * 1000;
+
+/** Where someone downloads a deck as its own file (issue #848): theirs only, for an hour, whether they still see the deck asked again then. */
+export function deckDownloadUrl(deckId: string, userId: string, now = Date.now()): string {
+  const expires = now + DOWNLOAD_MS;
+  const query = new URLSearchParams({ user: userId, expires: String(expires), signature: signAddress("deck-download", `${deckId}.${userId}`, expires) });
+  return `${apiOrigin()}/decks/${encodeURIComponent(deckId)}/file?${query}`;
 }
 
 /** A deck file's address: signed and expiring, handed out with the deck to whoever may see it, and to the screens showing it. */

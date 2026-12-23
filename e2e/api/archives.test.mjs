@@ -333,6 +333,6 @@ const stolen = await importZip(quizThief, "user", await zip({
   "decks.json": JSON.stringify([{ id: "d1", name: `Thief deck ${stamp}`, document: { ...withPage.document, slides: [quizSlide] }, files: [] }]),
 }));
 const thiefDeck = sql(`select document::text from "Deck" where "ownerUserId"='${quizThief.id}'`);
-check("someone else's quiz doesn't come in by its id", stolen.status === "DONE" && !!thiefDeck && !thiefDeck.includes(quiz.id) && stolen.summary.leftOut.some((line) => line.startsWith("Quiz slides of deck")), JSON.stringify(stolen));
+check("someone else's quiz doesn't come in by its id", stolen.status === "DONE" && !!thiefDeck && !thiefDeck.includes(quiz.id) && stolen.summary.leftOut.some((line) => line.startsWith("Quiz slides of presentation")), JSON.stringify(stolen));
 
 finish();

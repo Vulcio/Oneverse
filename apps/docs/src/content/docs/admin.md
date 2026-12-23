@@ -45,7 +45,7 @@ To invite someone, enter their email under **Email to invite** and choose **Invi
 
 ### Teams
 
-Every team, with its roles, members, songs and **storage pool**: what's on a team's songs, decks, quizzes, brands and screen templates counts there, whoever uploaded it, not against the uploader. **Roles…** gives the team roles: each one applies to every member, and a storage tier sets the team's pool.
+Every team, with its roles, members, songs and **storage pool**: what's on a team's songs, presentations, quizzes, brands and screen templates counts there, whoever uploaded it, not against the uploader. **Roles…** gives the team roles: each one applies to every member, and a storage tier sets the team's pool.
 
 ### Organisations
 
@@ -107,7 +107,7 @@ How the API protects itself. **Limit requests** caps how many requests it takes 
 
 ### Features
 
-Features that aren't ready for everyone yet: global admins have them all, and each one is for **Admins only** until you choose **Everyone** and **Save configuration**. Today that's **Oneverse Slides** (see [Oneverse Slides](/slides/)): admins only, nobody else sees its app or **Decks** in a set's **Add to the set**. **Export sets** puts **Export** on sets, to print them or make a PDF or ChordPro files (see [Sets](/sets/#printing-a-set-or-making-a-pdf)). **Grid view** offers the [chord grid](/metronome/#chord-grid) beside **Chart** in Practice and Live, and the Editor's **Bars** mode. **Backing band** offers the [backing band](/metronome/#backing-band) in Practice. Each feature shows where its setting comes from - saved here, the `FEATURES_FOR_EVERYONE` environment variable, or the default - and **Revert to environment variables** goes back to the server's configuration.
+Features that aren't ready for everyone yet: global admins have them all, and each one is for **Admins only** until you choose **Everyone** and **Save configuration**. Today that's **Oneverse Slides** (see [Oneverse Slides](/slides/)): admins only, nobody else sees its app or **Presentations** in a set's **Add to the set**. **Export sets** puts **Export** on sets, to print them or make a PDF or ChordPro files (see [Sets](/sets/#printing-a-set-or-making-a-pdf)). **Grid view** offers the [chord grid](/metronome/#chord-grid) beside **Chart** in Practice and Live, and the Editor's **Bars** mode. **Backing band** offers the [backing band](/metronome/#backing-band) in Practice. Each feature shows where its setting comes from - saved here, the `FEATURES_FOR_EVERYONE` environment variable, or the default - and **Revert to environment variables** goes back to the server's configuration.
 
 ### Error reporting
 
@@ -127,7 +127,7 @@ News for people - a new version, new features - sent as notifications: under the
 
 ### Storage
 
-Where uploaded files are kept (object storage such as Cloudflare R2, or local disk for development), how much is used, the largest song file of each type (**File size limits**: PDF, ChordPro, MusicXML, ABC, Text, Image, Audio, Other - 25 MB, audio 50 MB, unless set here, up to 500 MB; **Reset** goes back to the built-in one; global admins aren't held to them, only to the 500 MB), and the default storage limits: **Default limit per user (MB)** and **Default limit for a team's pool (MB)**, for whoever no storage tier (see [Roles](/admin/#roles)) gives a limit. What's on a team's songs, decks, quizzes, brands and screen templates counts toward the team's pool; the rest of what someone uploads, toward their own. Someone, or a team, over their limit keeps every file but can't add more until they're under it: **Users** and **Teams** show them in red. Global admins have no limit. An upload waits in the API's temporary folder until it's stored, so leave that disk room for a few of the largest files.
+Where uploaded files are kept (object storage such as Cloudflare R2, or local disk for development), how much is used, the largest song file of each type (**File size limits**: PDF, ChordPro, MusicXML, ABC, Text, Image, Audio, Other - 25 MB, audio 50 MB, unless set here, up to 500 MB; **Reset** goes back to the built-in one; global admins aren't held to them, only to the 500 MB), and the default storage limits: **Default limit per user (MB)** and **Default limit for a team's pool (MB)**, for whoever no storage tier (see [Roles](/admin/#roles)) gives a limit. What's on a team's songs, presentations, quizzes, brands and screen templates counts toward the team's pool; the rest of what someone uploads, toward their own. Someone, or a team, over their limit keeps every file but can't add more until they're under it: **Users** and **Teams** show them in red. Global admins have no limit. An upload waits in the API's temporary folder until it's stored, so leave that disk room for a few of the largest files.
 
 A file goes once nothing uses it any more. **Unused files** finds those left behind all the same: **Look for unused files** has the Worker compare the storage with the database, and shows how many nothing uses, their size, when they were stored and the largest of them. Files less than 7 days old are left out, and so is anything in the bucket Oneverse didn't name. Looking deletes nothing: **Delete these files**, then **Delete them for good**, deletes what you were shown, each file checked once more just before. If another Oneverse server keeps its files in the same bucket, they show here as unused: don't delete them. A deleted file only comes back from a [backup](#backups).
 
@@ -165,7 +165,7 @@ Where Bible translations come from: files imported here, and YouVersion.
 
 ### Free pictures
 
-**Free pictures** holds the API keys of Pexels and Pixabay, which [Oneverse Slides](/slides/) searches for free photos (**How to set it up** has the steps for each; both are free). Enter one as **API key** - kept encrypted and never shown again; leave it blank to keep the current one. Without a key (here or in the `PEXELS_API_KEY` or `PIXABAY_API_KEY` environment variable) that provider isn't searched, and with neither, Slides doesn't offer free pictures. **Test connection** searches it once; **Revert to environment variables** goes back to the environment's key. Searches are kept a day, and a picture put on a slide is downloaded and kept with its deck, as Pixabay asks.
+**Free pictures** holds the API keys of Pexels and Pixabay, which [Oneverse Slides](/slides/) searches for free photos (**How to set it up** has the steps for each; both are free). Enter one as **API key** - kept encrypted and never shown again; leave it blank to keep the current one. Without a key (here or in the `PEXELS_API_KEY` or `PIXABAY_API_KEY` environment variable) that provider isn't searched, and with neither, Slides doesn't offer free pictures. **Test connection** searches it once; **Revert to environment variables** goes back to the environment's key. Searches are kept a day, and a picture put on a slide is downloaded and kept with its presentation, as Pixabay asks.
 
 ### Plugins
 

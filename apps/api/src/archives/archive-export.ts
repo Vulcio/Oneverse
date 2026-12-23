@@ -70,16 +70,6 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     if (sha) files.set(sha, { mimeType, location });
     return sha ?? null;
   };
-  /** A deck's or a quiz's file, its bytes kept in the archive. */
-  const shownFile = (file: { id: string; storageKey: string; mimeType: string; filename: string; sizeBytes: number; width: number | null; height: number | null }) => ({
-    id: file.id,
-    sha256: keep(file.storageKey, file.mimeType)!,
-    mimeType: file.mimeType,
-    filename: file.filename,
-    sizeBytes: file.sizeBytes,
-    width: file.width,
-    height: file.height,
-  });
   // Another person's private file or link on these songs is theirs, not the owner's.
   const owns = (visibility: string, by: string | null, teamId: string | null) =>
     visibility === "SONG" || visibility === "SHARED" || (userId ? by === userId : visibility === "TEAM" && !!teamId && teamIds.includes(teamId));
@@ -243,47 +233,12 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     orderBy: { createdAt: "asc" },
     include: { files: { orderBy: { createdAt: "asc" } } },
   });
-  const decks: ArchiveDeck[] = deckRows.flatMap((deck) => {
-    let shown: Set<string>;
-    try {
-      shown = new Set(deckFileIds(readDeckDocument(deck.document)));
-    } catch {
-      return [];
-    }
-    return [
-      {
-        id: deck.id,
-        teamId: deck.ownerTeamId,
-        name: deck.name,
-        document: deck.document,
-        files: deck.files
-          .filter((file) => shown.has(file.id) && isOneOf(ARCHIVE_DECK_FILE_KINDS, file.kind))
-          .map((file) => ({ ...shownFile(file), kind: file.kind as ArchiveDeck["files"][number]["kind"] })),
-      },
-    ];
-  });
+  const decks = deckRows.flatMap((deck) => archivedDeck(deck) ?? []);
 
   // Quizzes (issue #819), those their decks and sets show among them, with the files their questions show.
   const quizRows = await db.quiz.findMany({ where: owned, orderBy: { createdAt: "asc" }, include: { files: { orderBy: { createdAt: "asc" } } } });
-  const quizzes: ArchiveQuiz[] = quizRows.flatMap((quiz) => {
-    let shown: Set<string>;
-    try {
-      shown = new Set(quizFileIds(readQuizDocument(quiz.document)));
-    } catch {
-      return [];
-    }
-    return [
-      {
-        id: quiz.id,
-        teamId: quiz.ownerTeamId,
-        name: quiz.name,
-        document: quiz.document,
-        files: quiz.files
-          .filter((file) => shown.has(file.id) && isOneOf(QUIZ_MEDIA_KINDS, file.kind))
-          .map((file) => ({ ...shownFile(file), kind: file.kind as ArchiveQuiz["files"][number]["kind"] })),
-      },
-    ];
-  });
+  const quizzes = quizRows.flatMap((quiz) => archivedQuiz(quiz) ?? []);
+  for (const file of [...decks.flatMap((deck) => deck.files), ...quizzes.flatMap((quiz) => quiz.files)]) keep(file.sha256, file.mimeType);
 
   const songIds = songRows.map((song) => song.id);
   const noteWhere: Prisma.NoteWhereInput = {
@@ -369,7 +324,39 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   }
 }
 
-const isOneOf = (kinds: readonly string[], kind: string) => kinds.includes(kind);
+const isOneOf = <T extends string>(kinds: readonly T[], kind: string): kind is T => (kinds as readonly string[]).includes(kind);
+
+type FileRow = { id: string; kind: string; storageKey: string; mimeType: string; filename: string; sizeBytes: number; width: number | null; height: number | null };
+type ShownRow = { id: string; ownerTeamId: string | null; name: string; document: Prisma.JsonValue; files: FileRow[] };
+
+/** A deck's or a quiz's files its document shows, as the archive names them. */
+function shownFiles<T extends string>(files: FileRow[], shown: readonly string[], kinds: readonly T[]) {
+  return files.flatMap((file) =>
+    shown.includes(file.id) && isOneOf(kinds, file.kind)
+      ? [{ id: file.id, kind: file.kind, sha256: file.storageKey, mimeType: file.mimeType, filename: file.filename, sizeBytes: file.sizeBytes, width: file.width, height: file.height }]
+      : [],
+  );
+}
+
+/** A deck as an archive holds it, with the files its slides show; null when it can't be read. */
+export function archivedDeck(deck: ShownRow): ArchiveDeck | null {
+  try {
+    const files = shownFiles(deck.files, deckFileIds(readDeckDocument(deck.document)), ARCHIVE_DECK_FILE_KINDS);
+    return { id: deck.id, teamId: deck.ownerTeamId, name: deck.name, document: deck.document, files };
+  } catch {
+    return null;
+  }
+}
+
+/** A quiz the same way, with the files its questions show. */
+export function archivedQuiz(quiz: ShownRow): ArchiveQuiz | null {
+  try {
+    const files = shownFiles(quiz.files, quizFileIds(readQuizDocument(quiz.document)), QUIZ_MEDIA_KINDS);
+    return { id: quiz.id, teamId: quiz.ownerTeamId, name: quiz.name, document: quiz.document, files };
+  } catch {
+    return null;
+  }
+}
 
 async function whose(prisma: PrismaService, owner: ArchiveOwner): Promise<{ name: string; teams: { id: string; name: string }[]; userId: string | null }> {
   const db = prisma.client;
@@ -403,7 +390,7 @@ function readme(manifest: ArchiveManifest): string {
   return [
     `Oneverse archive of ${manifest.scope.name}, made ${manifest.createdAt}.`,
     "",
-    "Import it back in Songverse: Backups, in your dashboard's settings, or on the team's or organisation's page.",
+    "Import it back in Oneverse: Backups, in your settings, or on the team's or organisation's page in Songverse;",
     "nothing already there is changed, and everything it holds gets new IDs.",
     "",
     "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, notes.json: the content.",

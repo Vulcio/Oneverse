@@ -27,7 +27,7 @@ The planning app: calendars, events, line-ups and organisations' groups, on its 
 _Avoid_: Planiverse (its name until 2026-11-20)
 
 **Oneverse Slides**:
-The presentation app, at slides.oneverse.top (issue #646): decks of slides made there or imported, shown on the same screens and in the same live sessions as songs.
+The presentation app, at slides.oneverse.top (issue #646): presentations made there or imported, shown on the same screens and in the same live sessions as songs.
 _Avoid_: Slideverse (its working name until 2026-12-07)
 
 **Oneverse Screen**:
@@ -43,7 +43,7 @@ The server that splits recordings into stems and analyses them (tempo, beats, ke
 _Avoid_: Demucs server, stem server
 
 **Rail**:
-The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672). Oneverse Slides has one too (issue #690): Decks, Recent and Shared while browsing, a deck's panels (Slides, Layers, Layouts, Media, Bible, Brand) while one is open.
+The column of Songverse's sidebar naming its groups - Library, Sets, My calendar, Community, Tools, Screens, Admin - beside the panel listing what's in the one open; an entry of a group can be pinned to it (issue #672). Oneverse Slides has one too (issue #690): Presentations, Recent and Shared while browsing, a presentation's panels (Slides, Layers, Layouts, Media, Bible, Brand) while one is open.
 
 **Community**:
 The rail's group holding Teams, Organisations and People ("Communauté" in French).
@@ -270,12 +270,16 @@ A team's or organisation's logos, colours, fonts and links, for templates and wi
 **Layer**:
 One level of what a screen shows (background, words, widgets, messages), that can be hidden or cleared on its own.
 
-**Deck**:
-An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`).
-_Avoid_: presentation (in English UI and code; "présentation" in French), slideshow
+**Presentation** ("présentation" in French):
+An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`; code, ids and the API say deck).
+_Avoid_: deck (in the UI and the docs), slideshow
+
+**Oneverse file**:
+A presentation whole in one file (`.oneverse`), with the files its slides show and its quizzes, to keep or to open on another server (`readDeckPackage()`, issue #848): an archive of one presentation. "Fichier Oneverse" in French.
+_Avoid_: export, archive (for one presentation)
 
 **Quiz**:
-An owned set of questions (a person's, a team's or an organisation's), made in Oneverse Slides and shown in a deck by a **Quiz slide**, a question a step, then its results (`Quiz`, `DeckSlide.quiz`, issue #649). One with no right answers is a **poll** ("sondage" in French); "quiz" in French too.
+An owned set of questions (a person's, a team's or an organisation's), made in Oneverse Slides and shown in a presentation by a **Quiz slide**, a question a step, then its results (`Quiz`, `DeckSlide.quiz`, issue #649). One with no right answers is a **poll** ("sondage" in French); "quiz" in French too.
 _Avoid_: survey, test, game
 
 **Puzzle**, **Slider**, **Pin answer** (question kinds):
@@ -283,27 +287,27 @@ Questions answered by putting tiles in order, picking a number on a scale, or dr
 _Avoid_: ordering, range, hotspot
 
 **Slide** (of a quiz):
-A step of a quiz's story between its questions, a title and words, that asks nothing (`kind: "slide"`, issue #704); not a deck's slide.
+A step of a quiz's story between its questions, a title and words, that asks nothing (`kind: "slide"`, issue #704); not a presentation's slide.
 _Avoid_: interlude, story card
 
 **Run** (of a quiz):
 A quiz played with phones (`QuizRun`, issue #700): started from Play, joined with its six-letter **code** at the screen app's `/j`, its people **players** (`QuizParticipant`) who answer on their phones and score points. "Partie" in French.
 _Avoid_: session, game (in code), room
 
-**Slide** (of a deck):
-One page of a deck, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
+**Slide** (of a presentation):
+One page of a presentation, drawn as it was made, with its notes for the presenter; not one of a song's slides, which a template cuts from its words.
 _Avoid_: page (except for a PDF's, before it becomes a slide)
 
 **Filter** (of a picture):
-What changes how a slide's picture, video or background looks without changing its file - halftone, lens, paper, ribbed glass, or one of the deck's own: a shader and its controls' values (`DeckFilter`, issue #327). "Filtre" in French.
+What changes how a slide's picture, video or background looks without changing its file - halftone, lens, paper, ribbed glass, or one of the presentation's own: a shader and its controls' values (`DeckFilter`, issue #327). "Filtre" in French.
 _Avoid_: effect (a screen's, set off by the song)
 
 **Layout** (of a slide):
-A ready-made slide to start from (title, picture and words, steps…), drawn in the deck's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the deck changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.
+A ready-made slide to start from (title, picture and words, steps…), drawn in the presentation's size and brand, its empty boxes saying what goes in them; a slide remembers its layout so it's laid out again when the presentation changes size (`DeckSlide.layout`, `slot`, issue #680). "Mise en page" in French.
 _Avoid_: template (a screen's), page template, slide master
 
-**Section** (of a deck):
-A named run of a deck's slides (welcome, message, closing), over them in the slide list, the grid of all slides and Live; a slide says which one it's in (`DeckSlide.section`, `DeckDocument.sections`, issue #690). "Section" in French too. Not a song's section.
+**Section** (of a presentation):
+A named run of a presentation's slides (welcome, message, closing), over them in the slide list, the grid of all slides and Live; a slide says which one it's in (`DeckSlide.section`, `DeckDocument.sections`, issue #690). "Section" in French too. Not a song's section.
 _Avoid_: chapter, group of slides
 
 **Animation** (on a slide):
@@ -311,10 +315,10 @@ An element coming in, standing out, going out or moving along a path, on a click
 _Avoid_: build (except in code comments), effect (that's what an animation does: fade, fly…)
 
 **Transition** (of a slide):
-How a deck's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom, dissolve, morph; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
+How a presentation's slide comes in over the one before (fade, push, wipe, cover, uncover, zoom, dissolve, morph; `DeckSlide.transition`, issue #652); left out, the screen's template's. "Transition" in French too.
 
-**Canvas** (of a deck):
-The map a deck's slides sit on, each at its place, and the transition that flies the view over it from one slide to the next (`deckPlaces`, `deckFlight`). "Canevas" in French.
+**Canvas** (of a presentation):
+The map a presentation's slides sit on, each at its place, and the transition that flies the view over it from one slide to the next (`deckPlaces`, `deckFlight`). "Canevas" in French.
 
 **Morph** (a transition):
 The transition that moves what two slides share from its place on one to its place on the other, the rest fading (PowerPoint's Morph; `deckMorphPairs`). "Morphose" in French, as PowerPoint says.

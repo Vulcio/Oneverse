@@ -19,6 +19,7 @@ export * from "./sections.js";
 export * from "./animations.js";
 export * from "./morph.js";
 export * from "./canvas.js";
+export * from "./deck-file.js";
 export * from "./outline.js";
 export * from "./youtube.js";
 export * from "./html.js";
@@ -716,8 +717,8 @@ export interface DeckLeftOutPlace {
   h?: number;
 }
 
-/** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length; animations and slides' transitions. */
-export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions" | "fonts" | "outside", number>>;
+/** What a PowerPoint held that its slides don't: charts, videos and sounds, pictures that couldn't be read, other parts; shapes drawn as their box; words cut for length; animations and slides' transitions. Of a deck's own file (issue #848): slides whose quiz isn't here, slides over a deck's limit. */
+export type DeckLeftOut = Partial<Record<"charts" | "media" | "pictures" | "shapes" | "elements" | "text" | "animations" | "transitions" | "fonts" | "outside" | "quizzes" | "slides", number>>;
 
 interface DeckOwner {
   ownerScope: "USER" | "TEAM" | "ORGANIZATION";

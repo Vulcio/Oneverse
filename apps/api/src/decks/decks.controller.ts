@@ -79,6 +79,21 @@ export class DecksController {
     return this.decks.passage(user, deckId, dto);
   }
 
+  @Post(":deckId/download")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit("heavy")
+  @ApiOperation({ summary: "Downloads a deck as a file", description: "`url`, theirs for an hour: the deck as a Oneverse presentation (.oneverse), with the files its slides show and its quizzes, to open again with `POST /decks/:deckId/import`, here or on another server. For anyone who sees the deck." })
+  download(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["downloadLink"]> {
+    return this.decks.downloadLink(user, deckId);
+  }
+
+  @Public()
+  @Get(":deckId/file")
+  @ApiExcludeEndpoint()
+  sendPackage(@Param("deckId") deckId: string, @Query("user") userId: string | undefined, @Query("expires") expires: string | undefined, @Query("signature") signature: string | undefined, @Res() res: Response): Promise<void> {
+    return this.decks.sendPackage(deckId, userId, expires, signature, res);
+  }
+
   @Get(":deckId/history")
   @ApiOperation({ summary: "A deck's saves", description: "Newest first, the last 100." })
   history(@Param("deckId") deckId: string, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["history"]> {
@@ -120,11 +135,11 @@ export class DecksController {
   @RateLimit("heavy")
   @Post(":deckId/import")
   @UseInterceptors(UploadInterceptor("file", {
-    limit: DECK_FILE_LIMITS.pptx,
+    limit: DECK_FILE_LIMITS.oneverse,
     allowed: { service: DecksService, check: (decks, { user, params }, bytes) => decks.assertCanAddFile(user, String(params.deckId), bytes) },
   }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Makes slides from a PDF, a PowerPoint or an HTML presentation", description: "A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx) up to 200 MB: its slides as editable ones, with the videos and sounds it holds. Added at the end by the Worker. An HTML presentation (.html, up to 20 MB, issue #768) at once, as one slide showing it as it is, its pages that slide's steps. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
+  @ApiOperation({ summary: "Makes slides from a Oneverse presentation, a PDF, a PowerPoint or an HTML presentation", description: "A Oneverse presentation (.oneverse, up to 2 GB, issue #848; or a backup holding just one): its slides as they were, an empty deck becoming it. A PDF up to 100 MB and 200 pages: each page becomes a slide showing it, with the words it holds. A PowerPoint (.pptx) up to 200 MB: its slides as editable ones, with the videos and sounds it holds. Added at the end by the Worker. An HTML presentation (.html, up to 20 MB, issue #768) at once, as one slide showing it as it is, its pages that slide's steps. The deck's `importing` says how far it got, then what came in and what didn't (`state: done`, `leftOut`)." })
   importFile(@Param("deckId") deckId: string, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["importFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.importFile(user, deckId, file);
