@@ -143,8 +143,12 @@ An ordered list of items prepared for one occasion, owned by a person or a team.
 _Avoid_: setlist, playlist, service order
 
 **Segment**:
-A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. "Segment" in French too.
+A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. One may repeat (`SetSegment.repeats`): after its last item, back to its first, until someone moves on. "Segment" in French too.
 _Avoid_: section (a song's or a presentation's), part (a place on an event)
+
+**Autoplay**:
+A presentation in a set playing by its slides' own times (issue #895; `SetlistItem.autoplay`, on unless turned off there). "Lecture automatique" in French. What starts the next item by itself is `SetlistItem.autoNext`: after a time, or once this one is finished.
+_Avoid_: transition (a musicians' note between two songs, or a slide's), auto-advance
 
 **Set item**:
 One entry of a set: a song (in one of its versions), slides of text, a Bible passage, or a song request.

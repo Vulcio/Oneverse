@@ -21,6 +21,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
+import { useServerNow } from "../lib/server-now";
 import { nextSlide, slidePlace, type OperatorItem } from "./operator-rundown";
 
 /** The main timer's lengths, one press away (minutes). */
@@ -33,17 +34,6 @@ const BUILT_IN_TIMERS = [
   { key: "sermon", kind: "countdown", duration: 30 * 60 },
   { key: "announcements", kind: "countdown", duration: 5 * 60 },
 ] as const;
-
-/** The server's clock now, ticking four times a second: what the timers read. */
-function useServerNow(): number {
-  const { offset } = useLive();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(tick);
-  }, []);
-  return now + (offset ?? 0);
-}
 
 /**
  * The set's named timers and quick messages (issue #358): its owner's, from

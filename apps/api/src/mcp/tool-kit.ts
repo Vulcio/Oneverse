@@ -91,6 +91,8 @@ export function setAnswer(set: SetDetail): Record<string, unknown> {
         passage: one.passage,
         deck: one.deck,
         timer: one.timer,
+        autoplay: one.autoplay,
+        autoNext: one.autoNext ?? undefined,
         transition: one.transition,
         transitionNote: one.transitionNote,
       };

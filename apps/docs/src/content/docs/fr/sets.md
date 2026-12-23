@@ -52,8 +52,22 @@ Un culte a des parties : l'accueil, les annonces, la louange, un temps de prièr
 - Glissez un chant, un texte ou une présentation sous un autre titre pour changer son segment. Glissez un titre pour déplacer le segment avec tout ce qu'il contient. Un segment vide peut aussi être déposé parmi les chants : ce qui est en dessous en fait alors partie.
 - Le **…** à côté du nom propose **Renommer**, et **Retirer le segment, garder son contenu** : ce qu'il contenait passe dans le segment au-dessus.
 - **Équipe**, dans le même menu, confie le segment à une équipe : celle du déroulé, ou une autre de son organisation. Son nom s'affiche à côté de celui du segment. Les membres de cette équipe voient alors le déroulé, et ceux qui modifient les déroulés de l'équipe (ses admins, et la personne qui la mène à cette date) ajoutent, modifient et déplacent ce qui est dans ce segment, et rien d'autre dans le déroulé. Ils peuvent y ajouter les chants de leur propre équipe, que tous ceux qui ouvrent le déroulé peuvent alors y lire. **Pas d'équipe** le reprend.
+- **Répéter jusqu'à ce que quelqu'un passe à la suite**, dans le même menu, reprend le segment à son premier élément après le dernier : voir [Avancer tout seul](#avancer-tout-seul).
 
 Les éléments restent numérotés sur tout le déroulé, et Live et les écrans passent de l'un au suivant comme avant. Les titres apparaissent dans la liste du déroulé de la barre latérale, dans la vue de l'opérateur, dans l'[app Oneverse](#le-déroulé-dans-oneverse) et sur le [déroulé imprimé](#imprimer-un-déroulé-ou-en-faire-un-pdf). Si vos cultes ont toujours les mêmes, un [type d'événement](/fr/teams/#types-dévénement) les garde : le déroulé de chaque nouvelle date commence avec eux.
+
+### Avancer tout seul
+
+Sur les [écrans](/fr/screens/), un déroulé attend que quelqu'un le fasse avancer. Là où vous préférez ne pas appuyer sur **Diapositive suivante** - les annonces avant le culte, un accueil, un compte à rebours - un élément peut lancer le suivant tout seul. Le bouton sous **Ensuite**, sur la page du déroulé (dans les réglages de l'élément sur un téléphone, et à côté de l'élément dans l'[app Oneverse](#le-déroulé-dans-oneverse)), ouvre **Sur les écrans, tout seul** :
+
+- **Lecture automatique**, pour une présentation : ses diapositives avancent selon les durées réglées dans Oneverse Slides (**Diapositive suivante**, **Après un délai**, voir [Slides](/fr/slides/)). Elle est activée au départ ; désactivez-la pour les faire avancer à la main dans ce déroulé, sans changer la présentation.
+- **Élément suivant** : **Quand quelqu'un passe à la suite**, **Quand celui-ci est terminé** (son compte à rebours arrive à zéro, ou sa dernière diapositive a fait son temps) ou après une durée que vous choisissez, comptée depuis son arrivée. Un élément qui attend son compte à rebours le démarre en arrivant sur les écrans.
+
+Votre choix s'affiche à côté du bouton : **Lecture automatique**, **Suivant après 0:30**. Un chant attend toujours quelqu'un, sauf si vous dites le contraire.
+
+**Répéter jusqu'à ce que quelqu'un passe à la suite**, dans le **…** d'un [segment](#segments), fait une boucle : après son dernier élément, il revient au premier. Dans un tel segment, une présentation ou un compte à rebours terminé lance le suivant sans qu'on le lui dise : une présentation dont chaque diapositive a une durée tourne donc en boucle. Un élément qui ne peut pas se terminer arrête la boucle jusqu'à ce que quelqu'un passe à la suite.
+
+C'est le serveur qui compte le temps : le déroulé avance sans aucun Live ni vue de l'opérateur ouverts, tant qu'un écran ou un appareil est dans le déroulé. Qui fait avancer les écrans l'emporte toujours : le déroulé continue depuis la diapositive choisie. Pour l'arrêter un moment, voir [Quand le déroulé avance tout seul](/fr/screens/#quand-le-déroulé-avance-tout-seul).
 
 ### Ajouter un chant depuis le chant ou la bibliothèque
 

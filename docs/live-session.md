@@ -181,6 +181,7 @@ The server answers `{type: "ack", id, rev}`, or `{type: "error", id, code}` with
 | `tempo`, `take lead` | Who can edit the set | `canLead` |
 | `present` | The leader, the screens' holder, presenters, a role that runs screens (`canOperateScreens`) where the set's team or organisation has it; not while someone else holds the screens alone | `mayPresent` |
 | `cue` (next or previous song or section, issue #322) | Anyone who may present, or a role that cues (`canCue`) where the set's team or organisation has it; not while someone else holds the screens alone. Where to is worked out from the set where the session runs (`cueTarget`): the API reads the set, Pulse its copy | new |
+| `hold` (issue #895): the set's own next move stopped where it is, or let go on | Who may `present`. The move itself is the cloud's, never a device's: `auto` on the session (`autoTiming`, `packages/core/src/live/auto.ts`) says when and to what, every API instance with someone in the set waits for it, and the first makes it, under the set's lock. Pulse's room has none yet: there, the devices that present count a slide's time | new |
 | `stage`, `take screens` | Who can edit the set, or a role that runs screens | `canLead \|\| canOperate` |
 | Route: a `stage` that only carries `layers` (issue #322) | Who can edit the set, runs screens, or a role that routes (`canRoute`) where the set's team or organisation has it; while someone holds the screens alone, only they (`mayRoute`) - the leader included. Pulse's room has no stage yet | new |
 | `presenter` | The leader | same |

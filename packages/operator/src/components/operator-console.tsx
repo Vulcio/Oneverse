@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/component
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
 import { ContinueOnPulse } from "./continue-on-pulse";
+import { MovesOn } from "./moves-on";
 import { Rundown, useOperatorItems, type OperatorItem } from "./operator-rundown";
 import { MessageCard, OperatorPresetsProvider, TimersCard } from "./operator-stage";
 import { Kbd } from "@oneverse/ui/components/kbd";
@@ -131,6 +132,7 @@ export function OperatorConsole({
       ) : (
         <OperatorPresetsProvider>
           <ControlBar items={items} expected={expected} onScreens={() => setDrawer(true)} />
+          <MovesOn titleOf={(id) => items.find((one) => one.itemId === id)?.title} />
           {/* The slides first (issue #358): the running order down the left, along the top or hidden (Display options), and the timers and messages a tab away. */}
           <div className={cn("grid items-start gap-5", rundown === "left" && "grid-cols-[13rem_minmax(0,1fr)]")} data-testid="operator-columns" data-rundown={rundown ?? "off"}>
             {rundown === "left" ? (
@@ -336,7 +338,8 @@ function useOperatorKeys({ items, itemId, onLook, onLayers, enabled }: { items: 
   // A deck's slide that moves on by itself (PowerPoint's "After"): to its next slide, never into the next item.
   const shownNow = sync.session?.presenting ?? null;
   const shownItem = shownNow ? items.find((item) => item.itemId === shownNow.itemId) : undefined;
-  useDeckAdvance(shownNow && shownItem ? shownItem.slides[shownNow.slide] : undefined, enabled && canPresent && !!shownNow && !shownNow.black, () => {
+  // The server counts it (issue #895); an older one, or a room on its own, leaves it to the devices.
+  useDeckAdvance(shownNow && shownItem ? shownItem.slides[shownNow.slide] : undefined, enabled && canPresent && sync.session?.auto === undefined && !!shownNow && !shownNow.black, () => {
     const to = shownNow && shownItem ? stepSlide(shownItem.slides, shownNow.slide, 1) : null;
     if (!shownNow || !shownItem || to === null) return;
     const next = { ...shownNow, slide: to, line: undefined, slideKey: shownItem.key };

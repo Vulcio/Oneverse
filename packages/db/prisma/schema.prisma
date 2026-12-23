@@ -2433,6 +2433,8 @@ model SetSegment {
   position  Int // Its order among the set's segments (0-based)
   // Whose it is (null: nobody's in particular): those who edit that team's sets change what's in it, and its members see the set.
   teamId    String?
+  // After its last item, back to its first (issue #895), until someone moves on.
+  repeats   Boolean  @default(false)
   createdAt DateTime @default(now())
 
   setlist Setlist       @relation(fields: [setlistId], references: [id], onDelete: Cascade)
@@ -2485,6 +2487,10 @@ model SetlistItem {
   transitionChords String[]       @default([])
   /// Its own timer (issue #269): {kind: "countdown"|"count-up", duration: seconds}, started on the screens' stage when Live comes to it.
   timer            Json?
+  /// A presentation's (issue #895): whether it plays by its slides' own times (Slides' "After a time") in this set.
+  autoplay         Boolean        @default(true)
+  /// What starts the next item by itself (issue #895): {when: "after", seconds} since it came up, or {when: "finished"}. Null: someone moves on.
+  autoNext         Json?
   /// A passage's own screen template (issue #310): {id} a saved one, or {builtIn}. No foreign key: one deleted since is the screen's own again.
   screenTemplate   Json?
 

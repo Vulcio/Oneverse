@@ -52,8 +52,22 @@ A service has parts: a welcome, the announcements, worship, a time of open praye
 - Drag a song, a text or a presentation under another heading to change its segment. Drag a heading to move the segment with everything in it. An empty one can also be dropped among the songs: what's under it is then in it.
 - The **…** beside the name has **Rename**, and **Remove the segment, keep what's in it**: what was in it goes in the segment above.
 - **Team**, in the same menu, gives the segment to a team: the one the set is for, or another of its organisation. Its name shows beside the segment's. The members of that team then see the set, and those who edit the team's sets (its admins, and whoever leads that date for it) add, change and move what's in that segment, and nothing else in the set. They can add their own team's songs, which everyone who opens the set can then read in it. **No team** takes it back.
+- **Repeat until someone moves on**, in the same menu, starts the segment again from its first item after its last: see [Moving on by itself](#moving-on-by-itself).
 
 The items stay numbered through the whole set, and Live and the screens go from one to the next as before. The headings show in the set's list in the sidebar, in the operator's view, in the [Oneverse app](#a-sets-running-order) and on the [printed running order](#printing-a-set-or-making-a-pdf). When your services always have the same ones, an [event type](/teams/#event-types) keeps them: the set of each new date starts with them.
+
+### Moving on by itself
+
+On the [screens](/screens/), a set waits for someone to move it on. Where you'd rather not press **Next slide** - the notices before the service, a welcome, a countdown - an item can start the next one by itself. The button under **Then**, on the set's page (in an item's settings on a phone, and beside the item in the [Oneverse app](#a-sets-running-order)), opens **On the screens, by itself**:
+
+- **Autoplay**, for a presentation: its slides move on after the times set in Oneverse Slides (**Next slide**, **After a time**, see [Slides](/slides/)). It's on to start with; turn it off to move them by hand in this set, without changing the presentation.
+- **Next item**: **When someone moves on**, **When this one is finished** (its countdown reaches zero, or its last slide's time is over) or after a time you pick, counted from when it came up. An item that waits for its countdown starts it as it comes on the screens.
+
+What you chose shows beside the button: **Autoplay**, **Next after 0:30**. A song always waits for someone unless you say otherwise.
+
+**Repeat until someone moves on**, in a [segment](#segments)'s **…**, makes a loop: after its last item it goes back to its first. In such a segment, a presentation or a countdown that's finished starts the next one without being told to, so one presentation whose slides all have a time plays round and round. An item that can't finish stops the loop until someone moves on.
+
+The server keeps the time, so it goes on with no Live or operator's view open, as long as a screen or a device is in the set. Whoever moves the screens always wins: the set goes on from the slide they chose. To stop it for a moment, see [When the set moves on by itself](/screens/#when-the-set-moves-on-by-itself).
 
 ### Adding a song from the song or the library
 

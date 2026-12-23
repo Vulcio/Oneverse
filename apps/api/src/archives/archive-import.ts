@@ -483,7 +483,7 @@ async function importSets(run: ImportRun) {
     });
     run.setIds.set(set.id, made.id);
     const segments: string[] = [];
-    for (const [position, name] of set.segments.entries()) segments.push((await tx.setSegment.create({ data: { setlistId: made.id, name, position }, select: { id: true } })).id);
+    for (const [position, name] of set.segments.entries()) segments.push((await tx.setSegment.create({ data: { setlistId: made.id, name, position, repeats: set.segmentsRepeating.includes(position) }, select: { id: true } })).id);
     // Never back in an earlier segment, whatever the file says: they follow one another.
     let segment = -1;
     for (const { archive, data } of items) {

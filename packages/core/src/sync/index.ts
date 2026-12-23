@@ -157,6 +157,36 @@ export interface SyncSession {
    * the top" clears them for everyone. Left out: each device's own.
    */
   played?: string[];
+  /**
+   * The next move that comes by itself (issue #895), kept by the server; null:
+   * nothing does. Left out by an older server, or a room that runs on its own:
+   * the devices that present count a slide's time themselves.
+   */
+  auto?: SyncAuto | null;
+  /** The `presentingRev` at which the set itself went on to another item (issue #895): the leader's page follows. */
+  autoRev?: number;
+}
+
+/** What moves a set's screens on by themselves (issue #895), as the server counts it (its time, ms). */
+export interface SyncAuto {
+  /** What was presented when it was worked out. */
+  itemId: string;
+  slide: number;
+  /** When the item came up, and the slide, less the time they stood still. */
+  since: number;
+  slideSince: number;
+  /** When the next move comes; null while held, black, or waiting for a countdown that's paused. */
+  at: number | null;
+  /** Where to. */
+  to: SyncPresenting;
+  /** On to another item (or the same one from its start), rather than the next slide. */
+  item?: true;
+  /** Standing still since. */
+  pausedAt?: number;
+  /** Standing still: how long was left until the move (ms); left out when it waits for a countdown. */
+  left?: number;
+  /** Someone pressed Hold. */
+  held?: true;
 }
 
 /**

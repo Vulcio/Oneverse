@@ -1,5 +1,5 @@
 import { editableSegments, moveSetRow, reordersOnly, setFromRows, setRowBeside, SET_SEGMENTS_MAX, type FeatureKey, type SetlistDetail, type SetlistItem, type SetRow, type SetSegment, type UsualSegment } from "@oneverse/core";
-import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Rows3, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Repeat, Rows3, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -98,6 +98,12 @@ export function SegmentHeading({ set, segment, features, onChanged, onError }: {
           {segment.team.name}
         </span>
       ) : null}
+      {segment.repeats ? (
+        <span className="ml-1 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground" data-testid="set-segment-repeats">
+          <Repeat className="size-3.5" aria-hidden />
+          {t("sets.segments.repeats")}
+        </span>
+      ) : null}
       {set.canEdit || segment.canEdit ? <AddToSet set={set} features={features} segmentId={segment.id} onAdded={onChanged} /> : null}
       {set.canEdit ? (
           <DropdownMenu onOpenChange={(open) => void (open && !teams && api.listSetSegmentTeams(set.id).then(setTeams, () => setTeams([])))}>
@@ -114,6 +120,10 @@ export function SegmentHeading({ set, segment, features, onChanged, onError }: {
               >
                 <Pencil />
                 {t("sets.segments.rename")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void run(() => api.updateSetSegment(set.id, segment.id, { repeats: !segment.repeats }))} data-testid="set-segment-repeat">
+                <Repeat />
+                {t(segment.repeats ? "sets.segments.dontRepeat" : "sets.segments.repeat")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void run(() => api.removeSetSegment(set.id, segment.id))} data-testid="set-segment-remove">
                 <Trash2 />

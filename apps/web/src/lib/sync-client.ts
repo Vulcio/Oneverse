@@ -636,6 +636,10 @@ export function presentScreens(presenting: SyncPresenting | null) {
   emit({});
 }
 
+/** The set's own moves (issue #895) held where they are, or let go on: from anyone who may present. */
+export function holdScreens(on: boolean) {
+  if (state.canPresent) commands.submit({ kind: "hold", on }, serverSession?.epoch);
+}
 
 /**
  * The screens to the next or previous song or section (issue #322): from
@@ -804,6 +808,16 @@ export function useSyncSong(setId: string, itemId: string, go: (itemId: string) 
     presentedBefore.current = presentedItem;
     if (presentedItem && presentedItem !== itemId) goRef.current(presentedItem);
   }, [presentedItem]);
+  // Leading, the page goes where the set went by itself (issue #895), as the screens did.
+  const session = on && sync.leading ? sync.session : null;
+  const movedTo = session?.autoRev !== undefined && session.autoRev === session.presentingRev ? (session.presenting?.itemId ?? null) : null;
+  const movedRev = movedTo ? session!.autoRev! : null;
+  const movedBefore = useRef(movedRev);
+  useEffect(() => {
+    if (movedBefore.current === movedRev) return;
+    movedBefore.current = movedRev;
+    if (movedTo && movedTo !== itemId) goRef.current(movedTo);
+  }, [movedRev]);
 }
 
 /**

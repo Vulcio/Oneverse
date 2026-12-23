@@ -3955,6 +3955,535 @@
           }
         },
         {
+          "name": "someone who may present holds the next move (issue #895)",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": 6000,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                }
+              }
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "hold",
+              "on": true
+            },
+            2000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": null,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                },
+                "pausedAt": 2000,
+                "held": true
+              }
+            }
+          }
+        },
+        {
+          "name": "held already: no change",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": null,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                },
+                "pausedAt": 2000,
+                "held": true
+              }
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "hold",
+              "on": true
+            },
+            3000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": false,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": null,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                },
+                "pausedAt": 2000,
+                "held": true
+              }
+            }
+          }
+        },
+        {
+          "name": "let go on, from where the time stood",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": null,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                },
+                "pausedAt": 2000,
+                "held": true
+              }
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "hold",
+              "on": false
+            },
+            9000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": null,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                },
+                "pausedAt": 2000
+              }
+            }
+          }
+        },
+        {
+          "name": "nothing moves by itself: nothing to hold",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "hold",
+              "on": true
+            },
+            2000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": false,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
+          "name": "a singer can't hold it",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": 6000,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                }
+              }
+            },
+            {
+              "userId": "u_s",
+              "name": "Sam",
+              "device": "i:5",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "hold",
+              "on": true
+            },
+            2000
+          ],
+          "expected": {
+            "ok": false,
+            "code": "forbidden",
+            "message": "Take the screens first"
+          }
+        },
+        {
+          "name": "taking over the lead keeps the next move",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": 6000,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                }
+              }
+            },
+            {
+              "userId": "u_b",
+              "name": "Bea",
+              "device": "i:2",
+              "canLead": true,
+              "canOperate": false
+            },
+            {
+              "kind": "lead"
+            },
+            2000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_b",
+                "name": "Bea",
+                "device": "i:2"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "auto": {
+                "itemId": "item_1",
+                "slide": 2,
+                "since": 0,
+                "slideSince": 1000,
+                "at": 6000,
+                "to": {
+                  "itemId": "item_1",
+                  "slide": 3,
+                  "black": false
+                }
+              },
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
           "name": "an editor ends it",
           "args": [
             {
