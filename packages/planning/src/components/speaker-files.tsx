@@ -1,5 +1,5 @@
-import { ApiError, type EventFile, type LineupPlace, type SpeakerLink } from "@oneverse/core";
-import { Check, Download, File, Presentation, Upload } from "lucide-react";
+import { ApiError, type EventFile, type LineupPlace, type SetlistDetail, type SpeakerLink } from "@oneverse/core";
+import { Check, Download, File, ListPlus, Presentation, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -13,15 +13,20 @@ import { usePlanning } from "../host";
 /**
  * What a date's speakers sent through their link (issue #526), on the date's
  * page and on its set's, for whoever sees the date; its team's admins remove
- * them. Shows nothing while there's nothing.
+ * them. On its set's, whoever edits the set puts the slides made from one in
+ * it (issue #886): never by itself, someone looks at them first. Shows
+ * nothing while there's nothing.
  */
-export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; date: string } | { setlistId: string }; refreshKey?: unknown }) {
+export function SpeakerFilesCard({ of, set, onAdded, refreshKey }: { of: { eventId: string; date: string } | { setlistId: string }; set?: SetlistDetail; onAdded?: (set: SetlistDetail) => void; refreshKey?: unknown }) {
   const { api, slides } = usePlanning();
   const { t } = useTranslation();
   const [files, setFiles] = useState<EventFile[]>([]);
   const [removing, setRemoving] = useState<string | null>(null);
   const [making, setMaking] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The set's presentations: one a corrected file took the place of is another now.
+  const shown = set?.items.flatMap((item) => (item.deck ? [item.deck.id] : [])).join(" ");
   const which = JSON.stringify(of);
   const load = useCallback(async () => {
     try {
@@ -34,7 +39,7 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
   }, [api, which]);
   useEffect(() => {
     void load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [load, refreshKey]);
+  }, [load, refreshKey, shown]);
 
   if (files.length === 0) return error ? <FieldError>{error}</FieldError> : null;
   const remove = async (file: EventFile) => {
@@ -63,6 +68,18 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
     await load().catch(() => {});
     setMaking(null);
   };
+  const addToSet = async (file: EventFile) => {
+    if (!set || !file.forSet) return;
+    setAdding(file.id);
+    setError(null);
+    try {
+      onAdded?.(await api.addSetlistItem(set.id, { deckId: file.forSet }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAdding(null);
+    }
+  };
   return (
     <Card data-testid="speaker-files">
       <CardHeader>
@@ -87,6 +104,17 @@ export function SpeakerFilesCard({ of, refreshKey }: { of: { eventId: string; da
                   </p>
                 ) : null}
               </div>
+              {set && file.forSet && shown?.split(" ").includes(file.forSet) ? (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="speaker-file-in-set">
+                  <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
+                  {t("speakerFiles.inSet")}
+                </span>
+              ) : set?.canEdit && file.forSet ? (
+                <Button size="sm" disabled={adding !== null} onClick={() => void addToSet(file)} data-testid="speaker-file-add">
+                  <ListPlus />
+                  {t(adding === file.id ? "speakerFiles.addingToSet" : "speakerFiles.addToSet")}
+                </Button>
+              ) : null}
               {slides && file.deckId ? (
                 <Button variant="outline" size="sm" render={<a href={`${slides}/decks/${encodeURIComponent(file.deckId)}`} />} data-testid="speaker-file-deck">
                   <Presentation />

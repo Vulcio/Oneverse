@@ -233,7 +233,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       {/* The rehearsals of the date it was made for (issue #635), for everyone who sees it. */}
       {set.fromEvent ? <SetRehearsals setlistId={set.id} /> : null}
       {/* What the date's speakers sent (issue #526). */}
-      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} /> : null}
+      {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} set={set} onAdded={added} /> : null}
 
       {set.canEdit ? (
         <div className="flex flex-col gap-6">

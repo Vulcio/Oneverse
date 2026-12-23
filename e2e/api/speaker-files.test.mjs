@@ -184,6 +184,37 @@ await api(admin, "POST", `/setlists/${shown}/items`, { deckId: hope2.deckId });
 await open(bens, "DELETE", `/files/${hope2.id}`);
 check("taken back: a deck a set shows stays", (await call(admin, "GET", `/decks/${hope2.deckId}`)).status === 200);
 
+// --- in the date's set (issue #886)
+const setDecks = async () => (await api(admin, "GET", `/setlists/${shown}`)).items.flatMap((item) => (item.deck ? [item.deck.id] : []));
+const ofSet = async (who, name) => (await api(who, "GET", `/event-files?setlistId=${shown}`)).files.find((one) => one.filename === name);
+await send(bens, "Love.pdf", pdfBytes);
+await until(bens, "Love.pdf", "ready");
+const love = await ofSet(admin, "Love.pdf");
+check("asked for the set: its presentation is ready to go in; for the date, not said", love.forSet === love.deckId && !(await sent(admin, "Love.pdf")).forSet && !(await setDecks()).includes(love.deckId), JSON.stringify(love));
+await api(admin, "POST", `/setlists/${shown}/items`, { deckId: love.forSet });
+const inSet = (await api(admin, "GET", `/setlists/${shown}`)).items.find((item) => item.deck?.id === love.deckId);
+await api(admin, "PATCH", `/setlists/${shown}/items/${inSet.id}`, { notes: "After the song" });
+await send(bens, "Love torn.pdf", `%PDF-1.4 torn love ${stamp}`, "application/pdf", love.id);
+const lost = await until(bens, "Love torn.pdf", "failed");
+check("corrected by one that can't be read: the first one stays in the set", (await setDecks()).includes(love.deckId) && !(await ofSet(admin, "Love torn.pdf")).forSet, JSON.stringify(lost));
+await send(bens, "Love 2.pdf", pdfBytes, "application/pdf", lost.id);
+const love2 = await until(bens, "Love 2.pdf", "ready");
+const second2 = (await sent(admin, "Love 2.pdf")).deckId;
+const now = (await api(admin, "GET", `/setlists/${shown}`)).items.find((item) => item.id === inSet.id);
+check("then by a good one: in the first one's place, with its note, and the first one gone", now.deck?.id === second2 && now.notes === "After the song" && (await call(admin, "GET", `/decks/${love.deckId}`)).status === 404, JSON.stringify(now));
+r = await send(bens, "Love.html", htmlDeck(API), "text/html", love2.id);
+const third = (await sent(admin, "Love.html")).deckId;
+check("by an HTML presentation: at once", r.status === 201 && (await setDecks()).includes(third) && (await call(admin, "GET", `/decks/${second2}`)).status === 404, JSON.stringify(r.body));
+const worked = structuredClone((await api(admin, "GET", `/decks/${third}`)).document);
+worked.slides[0].notes = "Ours now";
+await api(admin, "PATCH", `/decks/${third}`, { document: worked });
+await send(bens, "Love 4.pdf", pdfBytes, "application/pdf", r.body.files.find((one) => one.filename === "Love.html").id);
+const love4 = await until(bens, "Love 4.pdf", "ready");
+check("one the team worked on stays in the set", (await setDecks()).includes(third) && !(await setDecks()).includes((await sent(admin, "Love 4.pdf")).deckId));
+const other = await api(outsider, "POST", "/setlists", { name: `Elsewhere ${stamp}` });
+check("in another set, only by who can open it", (await call(outsider, "POST", `/setlists/${other.id}/items`, { deckId: (await sent(admin, "Love 4.pdf")).deckId })).status === 404);
+await open(bens, "DELETE", `/files/${love4.id}`);
+
 // --- an HTML presentation
 r = await send(bens, "Guide.html", htmlDeck(API), "text/html");
 const guide = r.body.files.at(-1);

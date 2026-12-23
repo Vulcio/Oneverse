@@ -28,7 +28,8 @@ import { workFolder } from "../archives/archive-zip.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, ODP_TYPE, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
-import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
+import { announceSetChanged } from "../setlists/set-announce.js";
+import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, takeItsPlace, type DeckImportJob } from "./deck-history.js";
 import { pptxBullets, pptxMedia, pptxPictures, pptxPlacement, PPTX_READING, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 import { keepUploads } from "../storage/keep-uploads.js";
@@ -113,7 +114,7 @@ export class DecksProcessor extends WorkerHost {
       const oneverse = source.mimeType === IMPORT_TYPES.oneverse;
       const bytes = oneverse ? new Uint8Array() : new Uint8Array(await this.storage.get(source.storageKey));
       const { leftOut, places } = oneverse ? { leftOut: await this.fromPackage(source, { ...deck, userId, room }, made, keepStored, progress), places: [] } : pptx ? await this.fromPptx(bytes, source.mimeType, name, current.slides.length === 0 ? null : current.size, room, made, keep, progress) : (await this.fromPdf(bytes, name, room, made, keep, progress), { leftOut: {}, places: [] });
-      await this.prisma.client.$transaction(async (tx) => {
+      const replaced = await this.prisma.client.$transaction(async (tx) => {
         // Someone may have saved meanwhile: the slides go at the end of what's saved now, which nobody changes until they're in.
         await lockDeck(tx, deckId);
         const row = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { document: true, importing: true, ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
@@ -141,7 +142,10 @@ export class DecksProcessor extends WorkerHost {
         const done: DeckImporting = { fileId, name, state: "done", done: count, pages: count, ...(Object.keys(leftOut).length ? { leftOut } : {}), ...(places.length ? { leftOutAt: places } : {}) };
         await tx.deck.update({ where: { id: deckId }, data: { importing: done as unknown as Prisma.InputJsonValue } });
         await recordSlidesMade(tx, deckId, { revision: now.revision + 1, ...(done.leftOut && { leftOut: done.leftOut }) });
+        return takeItsPlace(tx, deckId);
       });
+      made.loose.push(...replaced.storageKeys);
+      await Promise.all(replaced.setlistIds.map(announceSetChanged));
       return { slides: made.added?.document.slides.length ?? made.slides.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

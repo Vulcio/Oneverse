@@ -6,6 +6,7 @@ import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDoc
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { EventFilesService } from "../team-events/event-files.service.js";
 import { signedUpFor, signupKey } from "../team-events/signups.js";
 import { songbookReferencesOf } from "../songbooks/songbook-references.js";
 import type {
@@ -100,6 +101,7 @@ export class SetlistsService {
     private readonly songRequests: SongRequests,
     private readonly requestLibrary: SongRequestLibraryService,
     private readonly decks: DecksService,
+    private readonly eventFiles: EventFilesService,
     private readonly quizzes: QuizzesService,
     private readonly quizRunsService: QuizRunsService,
   ) {}
@@ -464,7 +466,7 @@ export class SetlistsService {
     if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
     else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
     const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : null;
-    if (dto.deckId) await this.assertDeckAddable(user, dto.deckId);
+    if (dto.deckId) await this.assertDeckAddable(user, setlistId, dto.deckId);
     if (dto.quizId) await this.assertQuizAddable(user, dto.quizId);
     const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
@@ -894,12 +896,12 @@ export class SetlistsService {
     return this.findOne(user, setlistId);
   }
 
-  /** A deck put in a set (issue #646): one the person adding it can see. Everyone who opens the set then sees it. */
-  private async assertDeckAddable(user: AuthenticatedUser, deckId: string): Promise<void> {
+  /** A deck put in a set (issue #646): one the person adding it can see, or made from what the speaker of its date sent (issue #886). Everyone who opens the set then sees it. */
+  private async assertDeckAddable(user: AuthenticatedUser, setlistId: string, deckId: string): Promise<void> {
     // Oneverse Slides isn't for everyone yet (Admin > Features).
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
-    if (!deck || !(await this.policy.canSeeDeck(user, deck))) throw new NotFoundException("Presentation not found");
+    if (!deck || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, setlistId, deckId)))) throw new NotFoundException("Presentation not found");
   }
 
   /** Its quizzes played from Live (issue #709), for anyone who can open the set. */

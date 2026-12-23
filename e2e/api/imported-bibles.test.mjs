@@ -32,7 +32,6 @@ check("only an admin imports a Bible", (await upload(reader, ZEFANIA, "bible.xml
 let res = await upload(admin, ZEFANIA, "e2e.xml");
 const started = await res.json();
 check("an admin uploads a Bible file: importing", res.status === 201 && started.status === "IMPORTING", JSON.stringify(started));
-check("not listed for others while it imports", !(await api(reader, "GET", "/scriptures/bibles")).some((bible) => bible.id === started.id));
 
 const bible = await imported(started.id);
 check("the Worker imports it: its details from the file", bible?.status === "READY" && bible.name === `E2E Bible ${stamp}` && bible.verseCount === 4 && bible.sourceFormat === "zefania" && bible.copyright === "Public Domain", JSON.stringify(bible));
@@ -42,6 +41,10 @@ check("its file is gone once read", sql(`select count(*) from "Bible" where id='
 
 const listed = (await api(reader, "GET", "/scriptures/bibles")).find((one) => one.id === bible.id);
 check("anyone signed in sees it", !!listed && listed.rights.projection === false);
+// Put back to importing here: the Worker reads one this small before it can be looked at.
+sql(`update "Bible" set status='IMPORTING' where id='${bible.id}'`);
+check("not listed for others while it imports", !(await api(reader, "GET", "/scriptures/bibles")).some((one) => one.id === bible.id));
+sql(`update "Bible" set status='READY' where id='${bible.id}'`);
 
 let passage = await api(reader, "GET", `/scriptures/bibles/${bible.id}/passage?${new URLSearchParams({ reference: "Jn 3:16-17" })}`);
 check(

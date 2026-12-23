@@ -4,7 +4,8 @@
 // admins and their leaders that date edit it (issue #605). A date can give
 // editing to a group that usually only views it, and someone who only views
 // it asks to edit it: those who edit it are told, and grant or decline.
-import { call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+import { htmlDeck } from "../lib/html-deck.mjs";
+import { API, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
 const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 const notes = async (who, kind) => (await call(who, "GET", "/users/me/notifications?limit=100")).body.items.filter((item) => item.kind === kind);
@@ -44,7 +45,7 @@ try {
     needs: [
       { teamId: hosts.id, parts: [] },
       { teamId: music.id, parts: [{ part: "DRUMS", count: 1 }] },
-      { teamId: media.id, editsSet: false },
+      { teamId: media.id, editsSet: false, parts: [{ name: "Speaker", count: 1 }] },
     ],
   });
   check("an organisation's event with a set for each date", r.status === 201 && r.body.withSet === true, JSON.stringify(r.body));
@@ -73,6 +74,25 @@ try {
   check("…and it's in their sets", (await call(techie, "GET", "/setlists")).body.some((one) => one.id === setlistId && one.canEdit === false && one.isGuest === false));
   r = await call(presider, "POST", `/setlists/${setlistId}/items`, { text: { title: "Welcome", body: "Hello" } });
   check("…so the host can't change it", r.status === 403, String(r.status));
+
+  // --- what a speaker of another group sent, put in the set by who edits it (issue #886)
+  // Its presentation is made as who sent the link: the group's own admin.
+  sql(`insert into "TeamMembership" (id, "teamId", "userId", role, "joinedAt", "updatedAt") values ('tmse5${stamp}', '${media.id}', '${planner.id}', 'ADMIN', now(), now()) on conflict ("teamId", "userId") do update set role = 'ADMIN'`);
+  const speaking = `/teams/${media.id}/events/${partOf(media.id)}/dates/${date}/lineup`;
+  const speaker = (await call(planner, "POST", speaking, { guestName: "Ana", guestEmail: `ana-${stamp}@example.org`, part: "name:speaker" })).body;
+  const link = (await call(planner, "POST", `${speaking}/${speaker.id}/speaker-link`)).body.url.split("/speaker/")[1];
+  const form = new FormData();
+  form.set("file", new Blob([htmlDeck(API)], { type: "text/html" }), "Sermon.html");
+  await fetch(`${API}/public/speaker/${link}/files`, { method: "POST", body: form });
+  const sermonFor = async (who) => (await call(who, "GET", `/event-files?setlistId=${setlistId}`)).body.files?.[0];
+  const sermon = await sermonFor(drummer);
+  check("the media group's speaker's slides, ready for the set, which the music leader can't open as a presentation", !!sermon?.forSet && !sermon.deckId && (await call(drummer, "GET", `/decks/${sermon.forSet}`)).status === 404, JSON.stringify(sermon));
+  check("…a set of their own doesn't take them", (await call(drummer, "POST", `/setlists/${(await call(drummer, "POST", "/setlists", { name: "Mine" })).body.id}/items`, { deckId: sermon.forSet })).status === 404);
+  check("…nor who only views the date's put them in", (await call(techie, "POST", `/setlists/${setlistId}/items`, { deckId: sermon.forSet })).status === 403);
+  r = await call(drummer, "POST", `/setlists/${setlistId}/items`, { deckId: sermon.forSet });
+  check("…the music leader does", r.status === 201 && r.body.items.some((item) => item.deck?.id === sermon.forSet), JSON.stringify(r.body).slice(0, 300));
+  await call(planner, "DELETE", `${speaking}/${speaker.id}`);
+  await call(drummer, "DELETE", `/setlists/${setlistId}/items/${r.body.items.find((item) => item.deck).id}`);
 
   // --- one date gives editing to a group that usually views it
   const editorsOn = (who, body) => call(who, "PUT", `${base}/events/${event.id}/dates/${date}/editors`, body);
