@@ -9,7 +9,6 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "strictPropertyInitialization": false,
-    "outDir": "./dist",
-    "baseUrl": "./"
+    "outDir": "./dist"
   }
 }

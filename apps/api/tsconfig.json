@@ -1,9 +1,8 @@
 {
   "extends": "@oneverse/tsconfig/nestjs.json",
   "compilerOptions": {
-    "baseUrl": "./",
-    "incremental": true,
     "skipLibCheck": true,
+    "rootDir": "./src",
     "outDir": "./dist",
     // This is a runnable application, never imported as a library by
     // anything else - declaration output serves no purpose. It would also

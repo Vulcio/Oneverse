@@ -87,7 +87,7 @@ function addWidths(standIn: DeckFontSource): void {
         // A variable font is its regular's width up to semi-bold, its bold's from there.
         for (const [low, high, width] of [[from, Math.min(to, 549), regular], [Math.max(from, 550), to, bold]] as const) {
           if (low > high) continue;
-          const own = [...face.style].filter((property) => !["font-family", "font-weight", "size-adjust"].includes(property)).map((property) => `${property}:${face.style.getPropertyValue(property)};`);
+          const own = Array.from(face.style).filter((property) => !["font-family", "font-weight", "size-adjust"].includes(property)).map((property) => `${property}:${face.style.getPropertyValue(property)};`);
           sheet.insertRule(`@font-face{font-family:"${family}";font-weight:${low === high ? low : `${low} ${high}`};size-adjust:${Math.round(width * 1000) / 10}%;${own.join("")}}`, sheet.cssRules.length);
           widened.add(family);
         }
