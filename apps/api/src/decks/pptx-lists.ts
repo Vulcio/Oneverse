@@ -147,5 +147,5 @@ export function markedLook(mark: ParagraphMark, scale: number, size: number | un
 
 /** A bullet's sign as any font draws it: one kept for a sign font (or a control character) that isn't known becomes a •. */
 function bulletSign(sign: string): string {
-  return !sign.trim() || /[\u0000-\u001f\u007f-\u009f\ufffd\ue000-\uf8ff]/.test(sign) ? "•" : [...sign].slice(0, 2).join("");
+  return !sign.trim() || /[\p{Cc}\p{Co}\ufffd]/u.test(sign) ? "•" : [...sign].slice(0, 2).join("");
 }
