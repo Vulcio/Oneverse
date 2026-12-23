@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vite-plus/test";
-import { markParagraphs, numberingOf } from "./pptx-lists.js";
+import { bulletPictures, markedPictures, markParagraphs, numberingOf } from "./pptx-lists.js";
 import { preparePptx } from "./pptx-prepare.js";
 import { paragraphsFromHtml } from "./read-pptx.js";
 
@@ -48,6 +48,16 @@ describe("a PowerPoint's lists and tabs (issue #845)", () => {
   it("keeps where tabs stop, only for words with tabs in them", () => {
     const pPr = '<a:pPr defTabSz="457200"><a:tabLst><a:tab pos="1270000" algn="l"/><a:tab pos="2540000" algn="r"/></a:tabLst></a:pPr>';
     expect(read(markParagraphs(body(words("Tea\tCoffee", pPr), words("Water", pPr)), []))).toEqual([{ text: "Tea\tCoffee", tabs: [{ at: 200 }, { at: 400, align: "right" }], tabEvery: 72 }, { text: "Water" }]);
+  });
+
+  it("keeps a bullet that's a picture (#865), named by its place in the package, its size with it", () => {
+    const pPr = '<a:pPr marL="254000" indent="-254000"><a:buSzPct val="120000"/><a:buBlip><a:blip r:embed="rId3"/></a:buBlip></a:pPr>';
+    const named = bulletPictures(body(words("One", pPr)), (id) => (id === "rId3" ? "ppt/media/star.png" : null));
+    const marked = markParagraphs(named, []);
+    expect(markedPictures(marked)).toEqual(["ppt/media/star.png"]);
+    expect(read(marked)).toEqual([{ text: "One", list: "bullet", indent: 40, firstLine: -40, marker: { file: "ppt/media/star.png", size: 1.2 } }]);
+    // One whose picture isn't in the file is a plain bullet.
+    expect(read(markParagraphs(body(words("One", pPr)), []))[0]!.marker).toEqual({ size: 1.2 });
   });
 
   it("keeps a line break's own size (#863), as words pptxtojson gives a look", () => {

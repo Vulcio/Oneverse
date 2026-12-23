@@ -131,7 +131,7 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
   `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in, and `script`: `super` or `sub`, raised or lowered at two thirds of the size); a paragraph has `align`, its own `lineHeight` (times the size of the largest words on each line) or `lineExact` (every line that high, in the deck's units, whatever its words' size), `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
-  bullet). A list item may have a bullet of its own (`marker`: `char`, `color`, and `size` as a share of the words'; a number takes its colour and size), a
+  bullet). A list item may have a bullet of its own (`marker`: `char`, `file`, a picture of the deck's drawn instead of the sign, three quarters of its size high, `color`, and `size` as a share of the words'; a number takes its colour and size), a
   `numbering` (`1.`, `a)`, `(I)`…) and the number its list `start`s at: what each shows is `deckListMarkers()`'s to say, never a client's own count. `indent`
   is where a paragraph's words start and `firstLine` how far its first line starts from there (a list's sign hangs in a negative one); without
   them a list takes our own, by level. `tabs` are where its tabs stop (`at`, and `align` when the words after end there or are centred on it), then every

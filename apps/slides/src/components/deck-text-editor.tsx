@@ -6,7 +6,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { deckMarkerStyle, deckParagraphStyle, deckRunStyle, deckTabWidth, deckTextBoxStyle, useDeckTextLift, type DeckLook } from "@oneverse/screen/components/deck-slide";
+import { deckMarkerPicture, deckMarkerStyle, deckParagraphStyle, deckRunStyle, deckTabWidth, deckTextBoxStyle, useDeckTextLift, type DeckLook } from "@oneverse/screen/components/deck-slide";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 
@@ -62,7 +62,9 @@ function listMarkers(look: DeckLook, size: number) {
       const marker = markers[index];
       if (!marker) return;
       const style = Object.entries(deckMarkerStyle(paragraphs[index]!, size, look)).flatMap(([key, value]) => (value === undefined ? [] : [`--marker-${key}:${key === "fontSize" ? `${value}px` : value}`]));
-      found.push(Decoration.node(from, from + node.nodeSize, { "data-marker": marker, style: style.join(";") }));
+      const picture = deckMarkerPicture(paragraphs[index]!, look);
+      if (picture) style.push(`--marker-picture:url(${JSON.stringify(picture)})`);
+      found.push(Decoration.node(from, from + node.nodeSize, { "data-marker": marker, ...(picture ? { "data-marker-picture": "" } : {}), style: style.join(";") }));
     });
     return DecorationSet.create(doc, found);
   };

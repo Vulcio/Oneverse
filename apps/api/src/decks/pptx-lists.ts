@@ -29,6 +29,8 @@ interface Marked {
   colored?: boolean;
   format?: string;
   start?: number;
+  /** The picture its bullet is, by its name in the package. */
+  picture?: string;
   tabs?: [number, string][];
   tabEvery?: number;
 }
@@ -77,7 +79,12 @@ export function markParagraphs(body: string, above: (string | null | undefined)[
       if (marked.list === "number") {
         marked.format = attribute(said, "type") ?? "arabicPeriod";
         marked.start = Number(attribute(said, "startAt") ?? 1) || 1;
-      } else sign = attribute(said, "char") || "•";
+      } else {
+        sign = attribute(said, "char") || "•";
+        // Its name in the package, put there by `bulletPictures`.
+        const picture = kind === "buBlip" ? /\br:embed="(ppt\/media\/[^"]+)"/.exec(said)?.[1] : undefined;
+        if (picture) marked.picture = picture;
+      }
       const color = first(looks, (one) => (/<a:buClrTx\b/.test(one) ? "" : element(one, "buClr")));
       if (color) {
         marked.colored = true;
@@ -104,6 +111,14 @@ export function markParagraphs(body: string, above: (string | null | undefined)[
   return marked.replace(/<a:br>\s*(<a:rPr\b[^>]*?(?:\/>|>[\s\S]*?<\/a:rPr>))\s*<\/a:br>/g, (_, look: string) => `<a:r>${look}<a:t>${LINE_BREAK}</a:t></a:r>`);
 }
 
+/** A part's picture bullets naming their pictures by their place in the package, not by the part's own number for them: a slide takes its master's. */
+export function bulletPictures(xml: string, target: (id: string) => string | null): string {
+  return xml.replace(/<a:buBlip\b[^>]*>[\s\S]*?<\/a:buBlip>/g, (blip) => blip.replace(/\br:embed="([^"]*)"/, (named, id: string) => `r:embed="${target(id) ?? id}"`));
+}
+
+/** The pictures a text's marks name as bullets, as `markedLook` will. */
+export const markedPictures = (html: string): string[] => [...html.matchAll(/picture(?:"|&quot;):(?:"|&quot;)(ppt\/media\/[^"&]+)/g)].map((match) => match[1]!);
+
 /** A mark read back: its settings, its bullet's sign (as Unicode's own, when it was a sign font's) and that sign's colour. */
 export interface ParagraphMark {
   settings: string;
@@ -129,6 +144,7 @@ export function markedLook(mark: ParagraphMark, scale: number, size: number | un
   const share = mark.sign !== mark.written && /^[●○■□◆▲▼]$/.test(mark.sign) ? said * 0.75 : said;
   const marker = {
     ...(char && char !== "•" ? { char } : {}),
+    ...(marked.list === "bullet" && marked.picture ? { file: marked.picture } : {}),
     ...(marked.list && marked.colored && mark.color ? { color: mark.color } : {}),
     ...(marked.list && Math.abs(share - 1) > 0.01 ? { size: Math.round(within(share, 0.25, 4) * 100) / 100 } : {}),
   };
