@@ -20,13 +20,23 @@ export interface PptParagraphLook {
   left?: number;
   indent?: number;
   rightToLeft?: boolean;
+  /** Where its tabs stop, and how far apart after those. */
+  tabs?: PptTab[];
+  tabEvery?: number;
   /** Numbered rather than bulleted: PowerPoint's numbering, and the number it starts from. */
   numbered?: { scheme: number; start: number };
+}
+
+/** A place a tab stops, and what's there: 0 its words' start, 1 their middle, 2 their end, 3 their decimal point. */
+interface PptTab {
+  at: number;
+  kind: number;
 }
 
 /** How a run of words looks, each part only where it's said. */
 export interface PptRunLook {
   bold?: boolean;
+  shadow?: boolean;
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
@@ -91,6 +101,8 @@ class Reader {
   }
 }
 
+const tabStops = (from: Reader): PptTab[] => Array.from({ length: Math.min(from.u16(), 1000) }, () => ({ at: from.i16(), kind: from.u16() }));
+
 /** A paragraph's look: a mask of what's said, then each of those, in this order. */
 function paragraphLook(from: Reader): PptParagraphLook {
   const mask = from.u32();
@@ -112,8 +124,8 @@ function paragraphLook(from: Reader): PptParagraphLook {
   if (mask & 0x4000) look.after = from.i16();
   if (mask & 0x100) look.left = from.i16();
   if (mask & 0x400) look.indent = from.i16();
-  if (mask & 0x8000) from.u16();
-  if (mask & 0x100000) from.skip(from.u16() * 4);
+  if (mask & 0x8000) look.tabEvery = from.u16();
+  if (mask & 0x100000) look.tabs = tabStops(from);
   if (mask & 0x10000) from.u16();
   if (mask & 0xe0000) from.u16();
   if (mask & 0x200000) look.rightToLeft = from.u16() === 1;
@@ -129,6 +141,7 @@ function runLook(from: Reader): PptRunLook {
     if (mask & 1) look.bold = !!(flags & 1);
     if (mask & 2) look.italic = !!(flags & 2);
     if (mask & 4) look.underline = !!(flags & 4);
+    if (mask & 0x10) look.shadow = !!(flags & 0x10);
     if (mask & 0x100) look.strike = !!(flags & 0x100);
     if (mask & 0x3c00) look.extra = (flags >> 10) & 0xf;
   }
@@ -299,12 +312,12 @@ function withRuler(levels: Look[], ruler: PptRecord | undefined): Look[] {
   const from = new Reader(ruler.data);
   const mask = from.u32();
   if (mask & 2) from.u16();
-  if (mask & 1) from.u16();
-  if (mask & 4) from.skip(from.u16() * 4);
+  const tabEvery = mask & 1 ? { tabEvery: from.u16() } : {};
+  const tabs = mask & 4 ? { tabs: tabStops(from) } : {};
   return levels.map((level, index) => {
     const left = mask & (0x8 << index) ? { left: from.i16() } : {};
     const indent = mask & (0x100 << index) ? { indent: from.i16() } : {};
-    return { ...level, paragraph: { ...level.paragraph, ...left, ...indent } };
+    return { ...level, paragraph: { ...level.paragraph, ...tabEvery, ...tabs, ...left, ...indent } };
   });
 }
 

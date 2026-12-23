@@ -1,4 +1,4 @@
-import { DECK_FONT_CHOICES, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckTheme, type DeckLineEnd, type DeckParagraph } from "@oneverse/core";
+import { DECK_SHADOWS, type DeckShadow, DECK_FONT_CHOICES, DECK_NUMBERINGS, deckNumber, deckReadVideoTime, deckVideoTime, deckYouTubeAddress, deckYouTubeLink, type DeckAlign, type DeckBrandView, type DeckElement, type DeckTheme, type DeckLineEnd, type DeckNumbering, type DeckParagraph } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDownToLine, ArrowUpToLine, Bold, BringToFront, Copy, Crop, ExternalLink, Group as GroupIcon, Italic, List, ListOrdered, SendToBack, Trash2, Underline, Ungroup } from "lucide-react";
@@ -9,7 +9,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FilterLook } from "#/components/filter-look";
-import { setTextStyle, textLookAt } from "#/components/deck-text-editor";
+import { listItemAt, NO_LIST, setListLook, setTextStyle, textLookAt } from "#/components/deck-text-editor";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 type Shape = Extract<DeckElement, { kind: "shape" }>;
@@ -128,6 +128,8 @@ export function ElementPanel({
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
       {only === "picture" || only === "video" ? <ElementFilter elements={elements as (Picture | Video)[]} onChange={onChange} /> : null}
 
+      {elements.every((element) => SHADOWED.includes(element.kind)) ? <ShadowLook elements={elements} onChange={onChange} /> : null}
+
       {slides.length && elements.every((element) => element.kind !== "html" && element.kind !== "sound") ? (
         <Group title={t("slidesApp.goTo.title")}>
           <NativeSelect
@@ -220,6 +222,44 @@ export function ElementPanel({
   );
 }
 
+/** What can have a shadow: what's drawn on the slide by itself. */
+const SHADOWED: DeckElement["kind"][] = ["text", "shape", "picture", "video", "passage"];
+
+/** The chosen elements' shadow (issue #846): none, one ready made, or, in Advanced, its own. */
+function ShadowLook({ elements, onChange }: { elements: DeckElement[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const { advanced, size } = useContext(ModeContext);
+  const { shadow } = elements[0]!;
+  // Ready made for a 1080-high slide.
+  const scale = size.height / 1080;
+  const made = (name: keyof typeof DECK_SHADOWS): DeckShadow => ({ ...DECK_SHADOWS[name], blur: Math.round(DECK_SHADOWS[name].blur * scale), x: Math.round(DECK_SHADOWS[name].x * scale), y: Math.round(DECK_SHADOWS[name].y * scale) });
+  const names = Object.keys(DECK_SHADOWS) as (keyof typeof DECK_SHADOWS)[];
+  const same = (one: DeckShadow) => !!shadow && (["color", "alpha", "blur", "x", "y"] as const).every((key) => one[key] === shadow[key]);
+  const chosen = shadow ? (names.find((name) => same(made(name))) ?? "own") : "none";
+  const set = (next: DeckShadow | undefined, field?: string) => onChange((element) => clean({ ...element, shadow: next }), field);
+  const number = (key: "blur" | "x" | "y", min: number, max: number) => <NumberField label={t(`slidesApp.shadow.${key}`)} value={shadow![key]} min={min} max={max} onChange={(value) => set({ ...shadow!, [key]: value }, `shadow-${key}`)} testId={`shadow-${key}`} />;
+  return (
+    <Group title={t("slidesApp.shadow.title")}>
+      <NativeSelect compact value={chosen} onChange={(event) => set(event.target.value === "none" ? undefined : event.target.value === "own" ? shadow : made(event.target.value as keyof typeof DECK_SHADOWS))} aria-label={t("slidesApp.shadow.title")} data-testid="element-shadow">
+        {["none", ...names, ...(chosen === "own" ? ["own"] : [])].map((name) => (
+          <option key={name} value={name}>
+            {t(`slidesApp.shadow.${name}`)}
+          </option>
+        ))}
+      </NativeSelect>
+      {advanced && shadow ? (
+        <div className="grid grid-cols-2 gap-2">
+          <ColorField label={t("slidesApp.shadow.color")} value={shadow.color} onChange={(value) => set({ ...shadow, color: value ?? "#000000" }, "shadow-color")} testId="shadow-color" />
+          <NumberField label={t("slidesApp.shadow.alpha")} value={Math.round(shadow.alpha * 100)} min={0} max={100} onChange={(value) => set({ ...shadow, alpha: value / 100 }, "shadow-alpha")} testId="shadow-alpha" />
+          {number("blur", 0, 500)}
+          {number("x", -1000, 1000)}
+          {number("y", -1000, 1000)}
+        </div>
+      ) : null}
+    </Group>
+  );
+}
+
 /** Where it is, how big, how far turned, how see-through. */
 function Placement({ element, onChange }: { element: DeckElement; onChange: Change }) {
   const { t } = useTranslation();
@@ -236,13 +276,16 @@ function Placement({ element, onChange }: { element: DeckElement; onChange: Chan
   );
 }
 
+/** The bullets offered; a PowerPoint's own is offered too where a list has it. */
+const BULLETS = ["•", "◦", "▪", "–", "→", "➢", "✓", "★", "♪", "✞"];
+
 /** A text box's words: typed into, the words chosen; otherwise the whole box. */
 function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Editor | null; onChange: Change }) {
   const { t } = useTranslation();
   const { advanced, size: slide } = useContext(ModeContext);
   const brand = useContext(BrandContext);
   const first = boxes[0]!;
-  const look = useEditorState({ editor, selector: ({ editor: current }) => (current ? { ...textLookAt(current), range: !current.state.selection.empty } : null) });
+  const look = useEditorState({ editor, selector: ({ editor: current }) => (current ? { ...textLookAt(current), item: listItemAt(current), range: !current.state.selection.empty } : null) });
   const typing = editor && look;
   const runs = boxes.flatMap((box) => box.paragraphs.flatMap((paragraph) => paragraph.runs));
   const all = (key: "bold" | "italic" | "underline") => runs.length > 0 && runs.every((run) => run[key]);
@@ -259,7 +302,24 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
   const align = typing ? (look.align ?? "left") : (first.paragraphs[0]?.align ?? "left");
   const list = typing ? look.list : (first.paragraphs[0]?.list ?? null);
   const setAlign = (value: DeckParagraph["align"]) => (typing ? editor.chain().updateAttributes("paragraph", { align: value === "left" ? null : value }).run() : everyParagraph({ align: value === "left" ? undefined : value }));
-  const setList = (value: DeckParagraph["list"] | null) => (typing ? editor.chain().updateAttributes("paragraph", { list: value === list ? null : value }).run() : everyParagraph({ list: value === list ? undefined : (value ?? undefined) }));
+  // Out of its list, a paragraph forgets what it said of it; from bullets to numbers (or back), only its sign.
+  const setList = (value: DeckParagraph["list"] | null) => {
+    const change = value === list ? NO_LIST : { list: value, marker: null, numbering: null, start: null };
+    if (typing) editor.chain().updateAttributes("paragraph", change).run();
+    else everyParagraph(Object.fromEntries(Object.keys(change).map((key) => [key, change[key as keyof typeof change] ?? undefined])));
+  };
+  const item = typing ? look.item : (first.paragraphs.find((paragraph) => paragraph.list) ?? null);
+  // On the list being typed in; else on the boxes' lists, at its level.
+  const onList = (edit: (one: DeckParagraph) => Pick<DeckParagraph, "marker" | "numbering" | "start">, field: string) => {
+    const change = (one: DeckParagraph) => ({ marker: undefined, numbering: undefined, start: undefined, ...edit(one) });
+    if (typing) setListLook(editor, (one) => Object.fromEntries(Object.entries(change(one)).map(([key, value]) => [key, value ?? null])));
+    else onText((box) => ({ ...box, paragraphs: box.paragraphs.map((paragraph) => (paragraph.list === item?.list && (paragraph.level ?? 0) === (item?.level ?? 0) ? clean({ ...paragraph, ...change(paragraph) }) : paragraph)) }), field);
+  };
+  const withMarker = (one: DeckParagraph, change: Partial<NonNullable<DeckParagraph["marker"]>>) => {
+    const marker = clean({ ...one.marker, ...change });
+    return { ...one, marker: Object.keys(marker).length ? marker : undefined };
+  };
+  const listLook = ({ marker, numbering, start }: DeckParagraph) => ({ marker, numbering, start });
   // Typed into with words chosen, size and colour go on those words; otherwise on the box.
   const onWords = typing && look.range;
   return (
@@ -305,6 +365,37 @@ function TextLook({ boxes, editor, onChange }: { boxes: TextBox[]; editor: Edito
           <ListOrdered />
         </IconButton>
       </div>
+      {item ? (
+        <div className="grid grid-cols-2 gap-2" data-testid="list-look">
+          {item.list === "bullet" ? (
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("slidesApp.list.bullet")}
+              <NativeSelect compact value={item.marker?.char ?? "•"} onChange={(event) => onList((one) => listLook(withMarker(one, { char: event.target.value === "•" ? undefined : event.target.value })), "list")} data-testid="list-bullet">
+                {[...new Set([...BULLETS, item.marker?.char ?? "•"])].map((sign) => (
+                  <option key={sign} value={sign}>
+                    {sign}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                {t("slidesApp.list.numbering")}
+                <NativeSelect compact value={item.numbering ?? "1."} onChange={(event) => onList((one) => ({ ...listLook(one), numbering: event.target.value === "1." ? undefined : (event.target.value as DeckNumbering) }), "list")} data-testid="list-numbering">
+                  {DECK_NUMBERINGS.map((numbering) => (
+                    <option key={numbering} value={numbering}>
+                      {[1, 2, 3].map((number) => deckNumber(number, numbering)).join(" ")}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <NumberField label={t("slidesApp.list.start")} value={item.start ?? 1} min={1} max={32767} onChange={(value) => onList((one) => ({ ...listLook(one), start: Math.round(value) > 1 ? Math.round(value) : undefined }), "list-start")} testId="list-start" />
+            </>
+          )}
+          <ColorField label={t(item.list === "bullet" ? "slidesApp.list.bulletColor" : "slidesApp.list.numberColor")} value={item.marker?.color} optional onChange={(value) => onList((one) => listLook(withMarker(one, { color: value ?? undefined })), "list-color")} testId="list-color" />
+        </div>
+      ) : null}
       {advanced ? null : (
         <div className="flex gap-1" role="group" aria-label={t("slidesApp.textSize")}>
           {TEXT_SIZES.map(([name, share]) => {

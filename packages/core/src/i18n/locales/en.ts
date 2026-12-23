@@ -4849,6 +4849,8 @@ const en = {
     underline: "Underline",
     bullets: "Bullets",
     numbers: "Numbers",
+    shadow: { title: "Shadow", none: "None", soft: "Soft", lifted: "Lifted", strong: "Strong", own: "Its own", color: "Shadow colour", alpha: "Strength (%)", blur: "Softness", x: "Across", y: "Down" },
+    list: { bullet: "Bullet", numbering: "Numbering", start: "Starts at", bulletColor: "Bullet colour", numberColor: "Number colour" },
     alignJustify: "Justify",
     valign: "Vertical position",
     valignTop: "Top",

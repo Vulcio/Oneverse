@@ -145,6 +145,17 @@ try {
     if (shape.fill || shape.stroke !== "#00ff00" || shape.strokeWidth !== 8 || shape.dash !== "dot") throw new Error(JSON.stringify(shape));
   });
 
+  await step("given a shadow, drawn on the slide; then its own strength; then none (issue #846)", async () => {
+    await page.getByTestId("element-shadow").selectOption("lifted");
+    if (JSON.stringify((await saved()).elements[0].shadow) !== '{"color":"#000000","alpha":0.35,"blur":48,"x":0,"y":24}') throw new Error(JSON.stringify((await saved()).elements[0].shadow));
+    const drawn = await page.getByTestId("deck-stage").locator("[data-shadow]").first().evaluate((node) => getComputedStyle(node).filter);
+    if (!/drop-shadow\(rgba\(0, 0, 0, 0\.3\d*\) 0px 24px 48px\)/.test(drawn)) throw new Error(drawn);
+    await page.getByTestId("shadow-alpha").fill("80");
+    if ((await saved()).elements[0].shadow.alpha !== 0.8 || (await page.getByTestId("element-shadow").inputValue()) !== "own") throw new Error("its own strength");
+    await page.getByTestId("element-shadow").selectOption("none");
+    if ((await saved()).elements[0].shadow) throw new Error("still has one");
+  });
+
   await step("words typed on the slide, one made bold", async () => {
     await page.getByTestId("insert-text").click();
     const editor = page.getByTestId("text-editor");

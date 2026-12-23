@@ -16,15 +16,16 @@ export interface DeckTextNode {
   marks?: { type: string; attrs?: Record<string, unknown> }[];
 }
 
-const PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter"] as const;
-const STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline"] as const;
+/** What a paragraph and a run's style say, each an attribute in the editor. */
+export const DECK_PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter", "marker", "numbering", "start", "indent", "firstLine", "tabs", "tabEvery"] as const;
+export const DECK_STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline", "script"] as const;
 
 export function deckTextDoc(paragraphs: DeckParagraph[]): DeckTextNode {
   const list = paragraphs.length ? paragraphs : [{ runs: [] }];
   return {
     type: "doc",
     content: list.map((paragraph) => {
-      const attrs = Object.fromEntries(PARAGRAPH_ATTRS.map((key) => [key, paragraph[key] ?? null]));
+      const attrs = Object.fromEntries(DECK_PARAGRAPH_ATTRS.map((key) => [key, paragraph[key] ?? null]));
       const content = paragraph.runs.flatMap((run) => runNodes(run));
       return { type: "paragraph", attrs, ...(content.length ? { content } : {}) };
     }),
@@ -37,7 +38,7 @@ function runNodes(run: DeckTextRun): DeckTextNode[] {
     ...(run.italic ? [{ type: "italic" }] : []),
     ...(run.underline ? [{ type: "underline" }] : []),
     ...(run.link ? [{ type: "link", attrs: { href: run.link } }] : []),
-    ...(STYLE_ATTRS.some((key) => run[key] !== undefined) ? [{ type: "textStyle", attrs: Object.fromEntries(STYLE_ATTRS.map((key) => [key, run[key] ?? null])) }] : []),
+    ...(DECK_STYLE_ATTRS.some((key) => run[key] !== undefined) ? [{ type: "textStyle", attrs: Object.fromEntries(DECK_STYLE_ATTRS.map((key) => [key, run[key] ?? null])) }] : []),
   ];
   return run.text.split("\n").flatMap((part, index) => [...(index > 0 ? [{ type: "hardBreak" }] : []), ...(part ? [{ type: "text", text: part, ...(marks.length ? { marks } : {}) }] : [])]);
 }
@@ -48,7 +49,7 @@ export function deckTextParagraphs(doc: DeckTextNode): DeckParagraph[] {
     .filter((node) => node.type === "paragraph")
     .map((node) => {
       const paragraph: DeckParagraph = { runs: [] };
-      for (const key of PARAGRAPH_ATTRS) {
+      for (const key of DECK_PARAGRAPH_ATTRS) {
         const value = node.attrs?.[key];
         if (value !== null && value !== undefined) (paragraph as Record<string, unknown>)[key] = value;
       }
@@ -71,7 +72,7 @@ function runOf(node: DeckTextNode): DeckTextRun {
     else if (mark.type === "underline") run.underline = true;
     else if (mark.type === "link" && typeof mark.attrs?.href === "string" && mark.attrs.href) run.link = mark.attrs.href;
     else if (mark.type === "textStyle") {
-      for (const key of STYLE_ATTRS) {
+      for (const key of DECK_STYLE_ATTRS) {
         const value = mark.attrs?.[key];
         if (value !== null && value !== undefined) (run as Record<string, unknown>)[key] = value;
       }

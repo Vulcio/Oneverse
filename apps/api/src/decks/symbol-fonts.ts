@@ -1,5 +1,5 @@
 /**
- * Fonts whose letters are signs (Symbol, Wingdings): what they show, as Unicode's own letters, so any font draws them.
+ * Fonts whose letters are signs (Symbol, Wingdings, Zapf Dingbats and its twin Monotype Sorts): what they show, as Unicode's own letters, so any font draws them.
  * Screens don't have these fonts, and would show an "ü" for a tick.
  */
 
@@ -22,10 +22,20 @@ for (let digit = 0; digit <= 10; digit += 1) {
   WINGDINGS[0x8b + digit] = digit ? String.fromCharCode(0x2775 + digit) : "⓿";
 }
 
+/** Zapf Dingbats' signs: Unicode took them in the font's own order, but for those it had already. */
+const DINGBATS: Record<number, string> = {
+  0x20: " ", 0x25: "☎", 0x2a: "☛", 0x2b: "☞", 0x48: "★", 0x6c: "●", 0x6e: "■", 0x73: "▲", 0x74: "▼", 0x75: "◆", 0x77: "◗", 0xa8: "♣", 0xa9: "♦", 0xaa: "♥", 0xab: "♠", 0xd5: "→", 0xd6: "↔", 0xd7: "↕",
+};
+for (let code = 0x21; code <= 0x7e; code += 1) DINGBATS[code] ??= String.fromCharCode(0x2701 + code - 0x21);
+for (let code = 0xa1; code <= 0xfe; code += 1) if (code !== 0xf0) DINGBATS[code] ??= String.fromCharCode(code >= 0xac && code <= 0xb5 ? 0x2460 + code - 0xac : 0x2761 + code - 0xa1);
+
+/** Whether a font's letters are signs, known here or not. */
+export const isSignFont = (font: string) => /^symbol$|wingdings|webdings|dingbats|monotype sorts/i.test(font.trim());
+
 /** What words in such a font show; null for another font, or a sign that has no letter here. */
 export function signsOf(font: string, words: string): string | null {
   const name = font.trim().toLowerCase();
-  const sign = name === "symbol" ? (code: number) => SYMBOL[code - 32] : name === "wingdings" ? (code: number) => WINGDINGS[code] : null;
+  const sign = name === "symbol" ? (code: number) => SYMBOL[code - 32] : name === "wingdings" ? (code: number) => WINGDINGS[code] : /dingbats|monotype sorts/.test(name) ? (code: number) => DINGBATS[code] : null;
   if (!sign) return null;
   let shown = "";
   for (const char of words) {

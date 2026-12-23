@@ -11,6 +11,7 @@ import { HTML_DECK_LIMITS } from "./html.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./text-doc.js";
+export * from "./lists.js";
 export * from "./edit.js";
 export * from "./passages.js";
 export * from "./from-text.js";
@@ -80,6 +81,34 @@ export function deckGradientCss(gradient: DeckGradient | undefined, brandColors:
   if (stops.length < 2) return null;
   return gradient.kind === "radial" ? `radial-gradient(closest-side, ${stops.join(", ")})` : `linear-gradient(${gradient.angle}deg, ${stops.join(", ")})`;
 }
+
+/** What an element throws behind it (issue #846): how far across and down the slide (it doesn't turn with the element), how soft its edge is, all in the canvas's units, and how strong. */
+export const DeckShadowSchema = z.strictObject({
+  color: DeckColorSchema.default("#000000"),
+  alpha: z.number().min(0).max(1).default(0.4),
+  blur: z.number().min(0).max(500).default(12),
+  x: z.number().min(-1000).max(1000).default(0),
+  y: z.number().min(-1000).max(1000).default(6),
+});
+export type DeckShadow = z.infer<typeof DeckShadowSchema>;
+
+/** Shadows ready made, for a 1080-high slide. */
+export const DECK_SHADOWS = {
+  soft: { color: "#000000", alpha: 0.3, blur: 24, x: 0, y: 6 },
+  lifted: { color: "#000000", alpha: 0.35, blur: 48, x: 0, y: 24 },
+  strong: { color: "#000000", alpha: 0.6, blur: 8, x: 8, y: 8 },
+} as const satisfies Record<string, DeckShadow>;
+
+/** A shadow as a CSS filter: thrown by what's drawn (a text's letters when it has no fill, a picture's own outline). None in a colour that isn't there. */
+export function deckShadowCss(shadow: DeckShadow | undefined, brandColors: Record<string, string> = {}): string | undefined {
+  const color = shadow ? deckColor(shadow.color, brandColors) : null;
+  if (!shadow || !color || !/^#[0-9a-f]{6}$/i.test(color)) return undefined;
+  const alpha = Math.round(shadow.alpha * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `drop-shadow(${shadow.x}px ${shadow.y}px ${shadow.blur}px ${color}${alpha})`;
+}
+
 /** A font: a family by name, or a brand's font by its role (`brand:heading`). */
 const font = z.string().trim().min(1).max(80);
 
@@ -110,8 +139,14 @@ export const DeckTextRunSchema = z.strictObject({
   letterSpacing: z.number().min(-100).max(200).optional(),
   /** Words drawn as their outline in this colour, hollow inside (PowerPoint's outlined text with no fill). */
   outline: DeckColorSchema.optional(),
+  /** Small and raised, or lowered: the th of 5th, the 2 of H2O. */
+  script: z.enum(["super", "sub"]).optional(),
 });
 export type DeckTextRun = z.infer<typeof DeckTextRunSchema>;
+
+/** How a list's numbers are written; the 1, a or i is the number. */
+export const DECK_NUMBERINGS = ["1.", "1)", "(1)", "1", "a.", "a)", "(a)", "A.", "A)", "(A)", "i.", "i)", "(i)", "I.", "I)", "(I)"] as const;
+export type DeckNumbering = (typeof DECK_NUMBERINGS)[number];
 
 export const DeckParagraphSchema = z.strictObject({
   runs: z.array(DeckTextRunSchema).max(DECK_LIMITS.runs),
@@ -119,6 +154,18 @@ export const DeckParagraphSchema = z.strictObject({
   /** A list's item, and how deep (0 the first level). */
   list: z.enum(["bullet", "number"]).optional(),
   level: z.number().int().min(0).max(8).optional(),
+  /** Its bullet (a • when left out) or number: the bullet's sign, its colour and its size against the words it's before (theirs when left out). */
+  marker: z.strictObject({ char: z.string().min(1).max(8).optional(), color: DeckColorSchema.optional(), size: z.number().min(0.25).max(4).optional() }).optional(),
+  /** How a numbered list's numbers are written ("1." when left out), and the first one; the items of a list say the same (`deckListMarkers`). */
+  numbering: z.enum(DECK_NUMBERINGS).optional(),
+  start: z.number().int().min(1).max(32767).optional(),
+  /** Where its lines start, in canvas units from the box's left; left out, 0, or for a list's item the room its marker and level take. */
+  indent: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
+  /** Where its first line starts from there: under 0, before the others (a list's marker takes that room). */
+  firstLine: z.number().min(-DECK_LIMITS.canvas).max(DECK_LIMITS.canvas).optional(),
+  /** Where its tabs stop, in canvas units from the box's left, in order, then every `tabEvery`; left out, every eight spaces. */
+  tabs: z.array(z.strictObject({ at: z.number().min(0).max(DECK_LIMITS.canvas), align: z.enum(["center", "right"]).optional() })).max(32).optional(),
+  tabEvery: z.number().min(1).max(DECK_LIMITS.canvas).optional(),
   /** Its lines' height, times the size; left out, the text box's. */
   lineHeight: z.number().min(0.5).max(4).optional(),
   /** Room above and below it, in canvas units (none above a box's first paragraph). */
@@ -137,6 +184,8 @@ const placed = {
   rotate: z.number().min(-360).max(360).optional(),
   /** 0 (invisible) to 1. */
   opacity: z.number().min(0).max(1).optional(),
+  /** Thrown behind it (issue #846). */
+  shadow: DeckShadowSchema.optional(),
   /** Mirrored across (h), upside down (v) or both, before it's turned. */
   flip: z.enum(["h", "v", "hv"]).optional(),
   /** Elements with the same group are chosen, moved and lined up as one (issue #648). */

@@ -252,3 +252,11 @@ describe("a PowerPoint slide's motion put on its elements (issue #652)", () => {
     expect(some.animations!.map(({ byParagraph }) => byParagraph ?? false)).toEqual([false]);
   });
 });
+
+describe("effects ours has nothing of its own for", () => {
+  const filtered = (filter: string) => `<p:animEffect transition="in" filter="${filter}"><p:cBhvr><p:cTn dur="500"/>TARGET</p:cBhvr></p:animEffect>`;
+  it("fade where a filter draws them, or wipe from the side they slide in from", () => {
+    const { effects } = motionOf(slideXml(timing([{ id: 3, cls: "entr", body: filtered("blinds(horizontal)") }, { id: 9, cls: "exit", body: filtered("dissolve") }, { id: 12, cls: "entr", sub: 1, body: filtered("slide(fromTop)") }])));
+    expect(effects.map((one) => [one.effect, one.direction])).toEqual([["fade", undefined], ["fade", undefined], ["wipe", "up"]]);
+  });
+});

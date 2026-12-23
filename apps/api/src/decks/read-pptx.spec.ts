@@ -98,13 +98,11 @@ describe("PowerPoint slides into a deck's (#647)", () => {
   });
 
   it("starts words set in from their box's left where PowerPoint does", () => {
-    const line = (style: string) => `<p style="${style}">${span("font-size: 10pt;", "Words")}</p>`;
-    const drawn = (content: string) => slideFromPptx({ ...slides[0]!, elements: [shape({ content })] } as unknown as PptxSlide, place, files, { name: "Notices.pptx", page: 1 }).elements.find((element) => element.kind === "text")!;
-    const plain = drawn(line("margin-left: 0pt;"));
-    const inset = drawn(line("margin-left: 20pt;text-indent: 0pt;") + line("margin-left: 30pt;text-indent: 0pt;"));
-    expect(inset.x - plain.x).toBe(Math.round(20 * place.scale));
-    expect(plain.w - inset.w).toBe(inset.x - plain.x);
-    expect(drawn(line("margin-left: 20pt;text-indent: -20pt;")).x).toBe(plain.x);
+    const line = (settings: object) => `<p>${span("font-size: 10pt;", `\ue0f0${JSON.stringify({ list: null, level: 0, indent: 0, firstLine: 0, ...settings })}\ue0f1\ue0f2Words`)}</p>`;
+    expect(paragraphsFromHtml(line({ indent: 254000, firstLine: -127000 }) + line({}), 2)).toEqual([
+      { runs: [{ text: "Words", size: 20 }], indent: 40, firstLine: -20 },
+      { runs: [{ text: "Words", size: 20 }] },
+    ]);
   });
 
   it("reads colours and HTML as PowerPoint wrote them", () => {
@@ -352,5 +350,27 @@ describe("outlined words (Tennis deck)", () => {
     const [paragraph] = paragraphsFromHtml('<p><span style="color: #dcfc6200;font-size: 20pt;">DEUCE</span></p>', 1);
     expect(paragraph!.runs[0]).toMatchObject({ text: "DEUCE", outline: "#dcfc62" });
     expect(paragraph!.runs[0]!.color).toBeUndefined();
+  });
+});
+
+describe("shadows (issue #846)", () => {
+  const made = (fields: Record<string, unknown>) => slideFromPptx({ ...slides[0]!, elements: [shape({ width: 100, height: 100, ...fields })] } as unknown as PptxSlide, place, files, { name: "Shadows.pptx", page: 1 }).elements;
+  const words = (look = "") => `<p><span style="font-size: 20pt;${look}">Words</span></p>`;
+  const fill = { type: "color", value: "#ff0000" };
+  const name = (turns: 0 | 1) => `Box oneverse:shadow #102030 0.5 12700 0 25400 ${turns}`;
+
+  it("falls behind the shape, not the words in it; by the words when nothing is behind them", () => {
+    const shadow = { color: "#102030", alpha: 0.5, blur: 2, x: 0, y: 4 };
+    expect(made({ name: name(0), fill, content: words() }).map((one) => [one.kind, one.shadow, one.kind === "shape" ? one.morph : null])).toEqual([["shape", shadow, "Box"], ["text", undefined, null]]);
+    expect(made({ name: name(0), content: words() }).map((one) => [one.kind, one.shadow])).toEqual([["text", shadow]]);
+  });
+
+  it("turns with its shape where the PowerPoint says so", () => {
+    expect(made({ name: name(1), fill, rotate: 90 })[0]!.shadow).toMatchObject({ x: -4, y: 0 });
+    expect(made({ name: name(0), fill, rotate: 90 })[0]!.shadow).toMatchObject({ x: 0, y: 4 });
+  });
+
+  it("is the words' own where they have one", () => {
+    expect(made({ fill, content: words("text-shadow: 2.1pt 2.1pt 3pt #0000006e;") }).map((one) => one.shadow)).toEqual([undefined, { color: "#000000", alpha: 0.43, blur: 6, x: 4.2, y: 4.2 }]);
   });
 });

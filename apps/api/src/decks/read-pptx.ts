@@ -1,10 +1,12 @@
-import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { DECK_LIMITS, deckYouTubeLink, newDeckSlide, type DeckColor, type DeckElement, type DeckGradient, type DeckLeftOut, type DeckLeftOutPlace, type DeckLineEnd, type DeckParagraph, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { generateId, ID_PREFIXES } from "@oneverse/core";
 import { parse as parseHtml, type HTMLElement, type Node as HtmlNode } from "node-html-parser";
 import type { Element as PptxElement, Fill, Slide as PptxSlide } from "pptxtojson/dist/index.js";
 import { pptxMediaType } from "./deck-files.js";
 import { chartElements, type PptxChart } from "./pptx-chart.js";
-import { signsOf } from "./symbol-fonts.js";
+import { markedLook, PARAGRAPH_MARK, type ParagraphMark } from "./pptx-lists.js";
+import { SHADOW_MARK } from "./pptx-shadows.js";
+import { isSignFont, signsOf } from "./symbol-fonts.js";
 
 /**
  * A PowerPoint's slides made into a deck's (Oneverse Slides, issue #647), from
@@ -124,8 +126,8 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
       const id = (element as { id?: unknown }).id;
       if (own && shapes && typeof id === "string" && id && elements.length > from) shapes.set(id, [...(shapes.get(id) ?? []), ...elements.slice(from).map((made) => made.id)]);
       // What pairs them with the slide before's in a Morph (issue #652): a shape's name, or any "!!" one PowerPoint forces a pair with.
-      const name = (element as { name?: unknown }).name;
-      if (typeof name === "string" && name.trim()) for (const made of elements.slice(from)) if (!made.morph && (made.kind === "shape" || name.startsWith("!!"))) made.morph = name.trim().slice(0, DECK_LIMITS.name);
+      const name = nameOf(element);
+      if (name) for (const made of elements.slice(from)) if (!made.morph && (made.kind === "shape" || name.startsWith("!!"))) made.morph = name.slice(0, DECK_LIMITS.name);
     }
   };
 
@@ -193,11 +195,13 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
         const hasText = !!element.content && /\S/.test(htmlText(element.content));
         const valign = element.vAlign === "mid" ? "middle" : element.vAlign === "down" ? "bottom" : "top";
         const drawn = element.type === "shape" ? pathOf(element) : undefined;
+        const shadow = shadowOf(element, words.rotate ?? 0, place.scale);
+        const before = elements.length;
         if (picture) {
           // A shape filled with a picture: the picture stretched over its box, cut to its outline.
           const cut = geometry === "ellipse" ? { round: true } : geometry === "roundRect" ? { radius: Math.round(Math.min(at.w, at.h) * 0.1667) } : geometry !== "rect" && drawn ? drawn : {};
           // A picture made a shape before reading (pptx-prepare.ts) carries its crop in its name.
-          const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(element.name ?? "") : null;
+          const marked = element.type === "shape" ? /^oneverse:crop (-?\d+) (-?\d+) (-?\d+) (-?\d+)$/.exec(nameOf(element)) : null;
           const crop = marked ? cropOf({ l: Number(marked[1]) / 1000, t: Number(marked[2]) / 1000, r: Number(marked[3]) / 1000, b: Number(marked[4]) / 1000 }) : undefined;
           elements.push({ ...at, kind: "picture", file: picture, fit: "fill", ...cut, ...(crop ? { crop } : {}) });
         }
@@ -220,9 +224,11 @@ export function slideFromPptx(slide: PptxSlide, place: PptxPlacement, fileOf: (d
             count("shapes", 1, at);
           }
         }
-        const before = hasText ? Math.round(u(roomBefore(element.content))) : 0;
-        if (before && before < textAt.w * 0.8) Object.assign(textAt, { x: textAt.x + before, w: textAt.w - before });
-        if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}) });
+        // Thrown by what it's drawn as: a see-through fill under its line, once; an elbow's parts, each.
+        if (shadow) for (const made of /onnector/.test(geometry) ? elements.slice(before) : elements.slice(before, before + 1)) made.shadow = shadow;
+        // With nothing behind them, by its words; else those have their own.
+        const wordsShadow = (elements.length === before || !(fill || picture) ? shadow : undefined) ?? wordShadow(element.content, place.scale);
+        if (hasText) text(element.content, { ...textAt, id: generateId(ID_PREFIXES.slideElement) }, { valign, ...(element.wrap === false ? { nowrap: true } : {}), ...(wordsShadow ? { shadow: wordsShadow } : {}) });
         break;
       }
     }
@@ -293,17 +299,6 @@ function textBox(paragraphs: DeckParagraph[], at: { id: string; x: number; y: nu
   const color = first?.color ?? "#000000";
   const runs = paragraphs.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map(({ size: own, color: tint, ...run }): DeckTextRun => ({ ...run, ...(own !== undefined && own !== size ? { size: own } : {}), ...(tint && tint !== color ? { color: tint } : {}) })) }));
   return { ...at, kind: "text", paragraphs: runs, size, color, valign: "top", ...extra };
-}
-
-/** How far in from its box's left all of a text's lines start, in points, when none is in a list: the box is made that much narrower, as a deck's paragraphs have no room before them. */
-function roomBefore(html: string): number {
-  const paragraphs = parseHtml(html, { blockTextElements: {} }).childNodes.filter(isElement);
-  if (!paragraphs.length || !paragraphs.every((one) => one.tagName.toLowerCase() === "p")) return 0;
-  const points = (value: string | undefined) => parseFloat(/^(-?[\d.]+)pt$/.exec(value ?? "")?.[1] ?? "0");
-  return Math.max(0, Math.min(...paragraphs.filter((one) => /\S/.test(htmlText(one.outerHTML))).map((one) => {
-    const look = styleOf(one);
-    return points(look["margin-left"]) + Math.min(0, points(look["text-indent"]));
-  })));
 }
 
 /** A shape's outline as SVG path data in its own box, when pptxtojson drew one a deck can hold. */
@@ -395,6 +390,34 @@ export function elbow(at: Placed, bend: number): Placed[] {
     const flip = `${end.x < start.x - 0.5 ? "h" : ""}${end.y < start.y - 0.5 ? "v" : ""}` as "" | "h" | "v" | "hv";
     return [{ x: Math.round(Math.min(start.x, end.x)), y: Math.round(Math.min(start.y, end.y)), w, h, ...(flip ? { flip } : {}) }];
   });
+}
+
+/** An element's name in the PowerPoint, without the shadow put in it. */
+const nameOf = (element: PptxElement) => {
+  const { name } = element as { name?: unknown };
+  return typeof name === "string" ? name.replace(SHADOW_MARK, "").trim() : "";
+};
+
+/** A shadow a deck can hold: a point is `scale` of its units. */
+function shadowAt(color: DeckColor, alpha: number, blur: number, x: number, y: number, scale: number): DeckShadow {
+  const units = (points: number, most: number) => Math.max(-most, Math.min(most, Math.round(points * scale * 10) / 10));
+  return { color, alpha: Math.round(alpha * 100) / 100, blur: units(blur, 500), x: units(x, 1000), y: units(y, 1000) };
+}
+
+/** The shadow in an element's name (pptx-shadows.ts), its way on the slide: one that turns with its shape turned as it is. */
+function shadowOf(element: PptxElement, turn: number, scale: number): DeckShadow | undefined {
+  const [, color, alpha, blur, x, y, turns] = SHADOW_MARK.exec(String((element as { name?: unknown }).name ?? "")) ?? [];
+  if (!color) return undefined;
+  const angle = turns === "1" ? (turn * Math.PI) / 180 : 0;
+  const [across, down] = [Number(x) / 12700, Number(y) / 12700];
+  return shadowAt(color, Number(alpha), Number(blur) / 12700, across * Math.cos(angle) - down * Math.sin(angle), across * Math.sin(angle) + down * Math.cos(angle), scale);
+}
+
+/** The shadow a box's first words have. */
+function wordShadow(html: string | undefined, scale: number): DeckShadow | undefined {
+  const [, x, y, blur, value] = /text-shadow:\s*(-?[\d.e-]+)pt\s+(-?[\d.e-]+)pt\s+(?:([\d.e-]+)pt)?\s*(#[0-9a-f]+|rgba?\([^)]*\))/i.exec(html ?? "") ?? [];
+  const color = hex(value);
+  return color && (Number(x) || Number(y) || Number(blur)) ? shadowAt(color, alphaOf(value), Number(blur ?? 0), Number(x), Number(y), scale) : undefined;
 }
 
 /** A shape's fill and line: one drawing, or a see-through fill under a solid line as two (a deck's opacity is the whole element's). */
@@ -547,9 +570,16 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
     const look = { ...styleOf(element), ...(inner ? styleOf(inner) : {}) };
     const align = look["text-align"];
     const runs: DeckTextRun[] = [];
+    let mark: ParagraphMark | null = null;
     const inline = (node: HtmlNode, look: Omit<DeckTextRun, "text">) => {
       if (!isElement(node)) {
-        const words = decode(node.rawText);
+        let words = decode(node.rawText);
+        // What preparePptx wrote before the paragraph's words of its indents, its bullet and its tabs.
+        const found = PARAGRAPH_MARK.exec(words);
+        if (found) {
+          mark = { settings: found[1]!, sign: look.font && isSignFont(look.font) ? (signsOf(look.font, found[2]!) ?? "•") : found[2]!, written: found[2]!, color: look.color };
+          words = words.slice(found[0].length);
+        }
         const signs = words && look.font ? signsOf(look.font, words) : null;
         if (words) runs.push(signs === null ? { ...look, text: words } : { ...look, font: undefined, text: signs });
         return;
@@ -576,6 +606,7 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       if (font) next.font = font.slice(0, 80);
       const spacing = /^(-?[\d.]+)pt$/.exec(css["letter-spacing"] ?? "");
       if (spacing) next.letterSpacing = Math.max(-100, Math.min(200, Math.round(parseFloat(spacing[1]!) * scale * 10) / 10));
+      if (css["vertical-align"] === "super" || css["vertical-align"] === "sub") next.script = css["vertical-align"];
       const href = tag === "a" ? node.getAttribute("href") : undefined;
       if (href && /^https?:\/\//.test(href)) next.link = href.slice(0, 500);
       for (const child of node.childNodes) inline(child, next);
@@ -599,6 +630,7 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       const units = found ? Math.round(parseFloat(found[1]!) * scale) : 0;
       return units > 0 ? Math.min(1000, units) : undefined;
     };
+    const marked = mark && markedLook(mark, scale, kept.find((run) => run.text.trim())?.size);
     const spaceBefore = room(look["margin-top"]);
     const spaceAfter = room(look["margin-bottom"]);
     return {
@@ -607,7 +639,7 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
       ...(spaceBefore ? { spaceBefore } : {}),
       ...(spaceAfter ? { spaceAfter } : {}),
       ...(align === "center" || align === "right" || align === "justify" ? { align } : {}),
-      ...(list ? { list, ...(level ? { level: Math.min(8, level) } : {}) } : {}),
+      ...(marked ?? (list ? { list, ...(level ? { level: Math.min(8, level) } : {}) } : {})),
     };
   };
   blocks(root, undefined, 0);
@@ -619,6 +651,6 @@ export function paragraphsFromHtml(html: string, scale: number, onCut: () => voi
 }
 
 const isElement = (node: HtmlNode): node is HTMLElement => node.nodeType === 1;
-const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link && a.letterSpacing === b.letterSpacing && a.outline === b.outline;
+const sameLook = (a: DeckTextRun, b: DeckTextRun) => a.bold === b.bold && a.italic === b.italic && a.underline === b.underline && a.color === b.color && a.size === b.size && a.font === b.font && a.link === b.link && a.letterSpacing === b.letterSpacing && a.outline === b.outline && a.script === b.script;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decode = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => (code[0] === "#" ? String.fromCodePoint(code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)) : (ENTITIES[code.toLowerCase()] ?? whole)));

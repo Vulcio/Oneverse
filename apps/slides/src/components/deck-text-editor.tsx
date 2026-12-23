@@ -1,9 +1,12 @@
-import { deckTextDoc, deckTextParagraphs, type DeckElement, type DeckParagraph } from "@oneverse/core";
+import { DECK_PARAGRAPH_ATTRS, DECK_STYLE_ATTRS, deckShadowCss, deckListItems, deckListMarkers, deckTextDoc, deckTextParagraphs, type DeckElement, type DeckParagraph } from "@oneverse/core";
 import { Mark, Node, type Editor } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { deckParagraphStyle, deckRunStyle, deckTextBoxStyle, useDeckTextLift, type DeckLook } from "@oneverse/screen/components/deck-slide";
+import { deckMarkerStyle, deckParagraphStyle, deckRunStyle, deckTabWidth, deckTextBoxStyle, useDeckTextLift, type DeckLook } from "@oneverse/screen/components/deck-slide";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 
@@ -31,7 +34,7 @@ export function DeckTextEditor({ element, look, onChange, onDone, onReady }: { e
     onReady(editor);
     return () => onReady(null);
   }, [editor, onReady]);
-  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look, lift) }} />;
+  return <EditorContent editor={editor} className="deck-text-editor cursor-text select-text" style={{ width: "100%", height: "100%", ...deckTextBoxStyle(element, look, lift), filter: deckShadowCss(element.shadow, look.brandColors) }} />;
 }
 
 /** CSS properties as an element's `style` attribute (ProseMirror renders plain HTML). */
@@ -43,10 +46,104 @@ function cssText(style: CSSProperties): string {
     .join(";");
 }
 
-const PARAGRAPH_ATTRS = ["align", "list", "level", "lineHeight", "spaceBefore", "spaceAfter"] as const;
-const STYLE_ATTRS = ["color", "size", "font", "letterSpacing", "outline"] as const;
 const plain = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, { default: null, rendered: false }])) as Record<K, { default: null; rendered: false }>;
 const defined = (attrs: Record<string, unknown>) => Object.fromEntries(Object.entries(attrs).filter(([, value]) => value !== null && value !== undefined));
+
+const paragraphOf = (node: ProseMirrorNode): DeckParagraph => deckTextParagraphs({ type: "doc", content: [node.toJSON()] })[0]!;
+
+/** Each list item's bullet or number, as screens draw it, in its `data-marker` (app.css shows it before the words). */
+function listMarkers(look: DeckLook, size: number) {
+  const drawn = (doc: ProseMirrorNode) => {
+    const paragraphs = doc.children.map(paragraphOf);
+    // Shown on an empty item too while typing: it says a list goes on there.
+    const markers = deckListMarkers(paragraphs.map((paragraph) => (paragraph.list && !paragraph.runs.some((run) => run.text.trim()) ? { ...paragraph, runs: [{ text: "x" }] } : paragraph)));
+    const found: Decoration[] = [];
+    doc.forEach((node, from, index) => {
+      const marker = markers[index];
+      if (!marker) return;
+      const style = Object.entries(deckMarkerStyle(paragraphs[index]!, size, look)).flatMap(([key, value]) => (value === undefined ? [] : [`--marker-${key}:${key === "fontSize" ? `${value}px` : value}`]));
+      found.push(Decoration.node(from, from + node.nodeSize, { "data-marker": marker, style: style.join(";") }));
+    });
+    return DecorationSet.create(doc, found);
+  };
+  return new Plugin<DecorationSet>({
+    state: { init: (_, state) => drawn(state.doc), apply: (change, before) => (change.docChanged ? drawn(change.doc) : before) },
+    props: {
+      decorations(state) {
+        return this.getState(state);
+      },
+    },
+  });
+}
+
+const TAB_WIDTHS = new PluginKey<DecorationSet>("tabWidths");
+
+/** Tabs that stop where their paragraph says, as screens place them: measured once the words are laid out, then drawn that wide. */
+function placedTabs() {
+  const measure = (view: EditorView): Decoration[] =>
+    view.state.doc.children.flatMap((node, index) => {
+      const paragraph = paragraphOf(node);
+      const line = view.dom.children[index];
+      if (!(paragraph.tabs?.length || paragraph.tabEvery) || !(line instanceof HTMLElement)) return [];
+      const from = view.posAtDOM(line, 0);
+      const spans = [...line.querySelectorAll<HTMLElement>("[data-tab]")];
+      const places: number[] = [];
+      node.descendants((child, at) => {
+        if (child.isText) for (let i = 0; i < child.text!.length; i++) if (child.text![i] === "\t") places.push(from + at + i);
+      });
+      // Not drawn as tabs yet: their widths come next time.
+      if (spans.length !== places.length) return places.map((at) => tab(at, 0));
+      let moved = 0;
+      return places.map((at, one) => {
+        const span = spans[one]!;
+        const next = spans[one + 1];
+        const start = span.offsetLeft - line.offsetLeft;
+        const after = start + span.offsetWidth;
+        // Up to the next tab, or the paragraph's end.
+        let words = next ? next.offsetLeft - line.offsetLeft - after : 0;
+        if (!next) {
+          const range = document.createRange();
+          range.setStartAfter(span);
+          range.setEndAfter(line.lastChild!);
+          words = range.getBoundingClientRect().width / (line.getBoundingClientRect().width / line.offsetWidth || 1);
+        }
+        const width = Math.round(deckTabWidth(paragraph, start + moved, Math.max(0, words)));
+        moved += width - span.offsetWidth;
+        return tab(at, width);
+      });
+    });
+  const tab = (at: number, width: number) => Decoration.inline(at, at + 1, { "data-tab": "", style: `display:inline-block;overflow:hidden;vertical-align:bottom;width:${width}px` }, { width });
+  const said = (tabs: Decoration[]) => tabs.map((one) => `${one.from}:${(one.spec as { width: number }).width}`).join();
+  return new Plugin<DecorationSet>({
+    key: TAB_WIDTHS,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (change, before) => (change.getMeta(TAB_WIDTHS) as DecorationSet | undefined) ?? before.map(change.mapping, change.doc),
+    },
+    props: {
+      decorations(state) {
+        return this.getState(state);
+      },
+    },
+    view: (first) => {
+      let turns = 0;
+      const place = (view: EditorView) => {
+        if (view.isDestroyed || view.composing) return;
+        const tabs = measure(view);
+        const now = said(tabs);
+        // Settled, or going round (a tab whose line breaks where it's wide enough to).
+        if (now === said(TAB_WIDTHS.getState(view.state)!.find()) || turns > 4) return void (turns = 0);
+        turns++;
+        view.dispatch(view.state.tr.setMeta(TAB_WIDTHS, DecorationSet.create(view.state.doc, tabs)).setMeta("addToHistory", false));
+      };
+      const frame = requestAnimationFrame(() => place(first));
+      return { update: place, destroy: () => cancelAnimationFrame(frame) };
+    },
+  });
+}
+
+/** What a paragraph out of its list no longer says. */
+export const NO_LIST = { list: null, level: null, marker: null, numbering: null, start: null, indent: null, firstLine: null };
 
 /** The editor's schema: exactly what a deck's text can hold (see `deckTextDoc`). */
 function deckTextExtensions(look: DeckLook, size: number, done: () => void) {
@@ -65,26 +162,29 @@ function deckTextExtensions(look: DeckLook, size: number, done: () => void) {
       name: "paragraph",
       group: "block",
       content: "inline*",
-      addAttributes: () => plain(PARAGRAPH_ATTRS),
+      addAttributes: () => plain(DECK_PARAGRAPH_ATTRS),
       parseHTML: () => [{ tag: "p" }, { tag: "li" }, { tag: "h1" }, { tag: "h2" }, { tag: "h3" }, { tag: "div" }],
       renderHTML: ({ node }) => {
-        const runs = node.children.map((child) => ({ text: child.text ?? "\n", ...defined(child.marks.find((mark) => mark.type.name === "textStyle")?.attrs ?? {}) }));
-        const paragraph = { runs, ...defined(node.attrs) } as DeckParagraph;
+        const paragraph = paragraphOf(node);
         return ["p", { style: cssText(deckParagraphStyle(paragraph, false, !!paragraph.list, size)), ...(paragraph.list ? { "data-list": paragraph.list } : {}) }, 0];
       },
+      addProseMirrorPlugins: () => [listMarkers(look, size), placedTabs()],
       addKeyboardShortcuts() {
         const atListStart = () => {
           const { selection } = this.editor.state;
           return selection.empty && selection.$from.parentOffset === 0 && !!selection.$from.parent.attrs.list;
         };
         const level = (by: number) => {
-          const { $from } = this.editor.state.selection;
-          if (!$from.parent.attrs.list) return false;
-          return this.editor.commands.updateAttributes("paragraph", { level: Math.max(0, Math.min(8, ($from.parent.attrs.level ?? 0) + by)) || null });
+          const { attrs } = this.editor.state.selection.$from.parent;
+          if (!attrs.list) return false;
+          const to = Math.max(0, Math.min(8, (attrs.level ?? 0) + by));
+          // One that says where its words start moves by the room a level takes.
+          const indent = attrs.indent === null ? {} : { indent: Math.max(0, attrs.indent + (to - (attrs.level ?? 0)) * 1.2 * size) };
+          return this.editor.commands.updateAttributes("paragraph", { level: to || null, ...indent });
         };
         return {
           // Backspace at an item's start makes it a plain paragraph first, as in PowerPoint.
-          Backspace: () => (atListStart() ? this.editor.commands.updateAttributes("paragraph", { list: null, level: null }) : false),
+          Backspace: () => (atListStart() ? this.editor.commands.updateAttributes("paragraph", NO_LIST) : false),
           // All the words, inside the paragraphs: typed over, the first paragraph keeps its look (alignment, list).
           "Mod-a": () => this.editor.commands.setTextSelection({ from: 1, to: this.editor.state.doc.content.size - 1 }),
           Tab: () => level(1),
@@ -121,7 +221,7 @@ function deckTextExtensions(look: DeckLook, size: number, done: () => void) {
     }),
     Mark.create({
       name: "textStyle",
-      addAttributes: () => plain(STYLE_ATTRS),
+      addAttributes: () => plain(DECK_STYLE_ATTRS),
       renderHTML: ({ mark }) => ["span", { style: cssText(deckRunStyle(defined(mark.attrs), look)) }, 0],
     }),
     UndoRedo,
@@ -135,12 +235,31 @@ export function textLookAt(editor: Editor) {
   return { bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"), color: style.color ?? null, size: style.size ?? null, font: style.font ?? null, align: paragraph.align ?? null, list: paragraph.list ?? null };
 }
 
+/** The list item the caret is in, and what's said of it; null out of a list. */
+export function listItemAt(editor: Editor): DeckParagraph | null {
+  const { $from } = editor.state.selection;
+  const item = $from.depth ? paragraphOf($from.node(1)) : null;
+  return item?.list ? item : null;
+}
+
+/** Something said of the whole list the caret is in (its bullet, its numbering, the number it starts at). */
+export function setListLook(editor: Editor, change: (item: DeckParagraph) => Partial<Record<(typeof DECK_PARAGRAPH_ATTRS)[number], unknown>>) {
+  const { state, view } = editor;
+  const paragraphs = state.doc.children.map(paragraphOf);
+  const items = new Set(deckListItems(paragraphs, state.selection.$from.index(0)));
+  const transaction = state.tr;
+  state.doc.forEach((node, from, index) => {
+    if (items.has(index)) transaction.setNodeMarkup(from, undefined, { ...node.attrs, ...change(paragraphs[index]!) });
+  });
+  view.dispatch(transaction);
+}
+
 /** A run style set on the words chosen; null takes it off (the box's own look shows). */
-export function setTextStyle(editor: Editor, change: Partial<Record<(typeof STYLE_ATTRS)[number], string | number | null>>) {
+export function setTextStyle(editor: Editor, change: Partial<Record<(typeof DECK_STYLE_ATTRS)[number], string | number | null>>) {
   const current = editor.getAttributes("textStyle");
   const next = defined({ ...current, ...change });
   const chain = editor.chain();
-  if (Object.keys(next).length) chain.setMark("textStyle", { ...Object.fromEntries(STYLE_ATTRS.map((key) => [key, null])), ...next });
+  if (Object.keys(next).length) chain.setMark("textStyle", { ...Object.fromEntries(DECK_STYLE_ATTRS.map((key) => [key, null])), ...next });
   else chain.unsetMark("textStyle");
   chain.run();
 }

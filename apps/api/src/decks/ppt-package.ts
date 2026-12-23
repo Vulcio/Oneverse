@@ -2,9 +2,10 @@ import JSZip from "jszip";
 import { PptUnreadable } from "./ppt-container.js";
 import { OPT, pptPictures, readDrawing, readOptions, type PptOptions, type PptShape } from "./ppt-drawing.js";
 import { entranceOf, timingXml, transitionXml, type PptEntrance } from "./ppt-motion.js";
+import { newerParts, newerTimingXml } from "./ppt-timing.js";
 import { PptFile, RT, type PptRecord } from "./ppt-records.js";
 import { numbering, pptDefaults, pptStyles, readText, styleOf, TEXT, textsOf, type PptField, type PptParagraph, type PptStyles } from "./ppt-text.js";
-import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml, placeOf, PptLook, runXml, shapeXml, xfrmXml, type PptScheme, type PptTextContext } from "./ppt-xml.js";
+import { bodyXml, EMU, escapeXml, fillXml, lineXml, paragraphsXml, paragraphXml, placeOf, PptLook, runXml, shadowXml, shapeXml, xfrmXml, type PptScheme, type PptTextContext } from "./ppt-xml.js";
 import { seenThrough } from "./bitmap.js";
 import { backdrop } from "./ppt-backdrop.js";
 import { PPTX_UNPACKED_LIMITS, PptxTooBig } from "./pptx-package.js";
@@ -119,9 +120,10 @@ class PptWriter {
       const target = file.child(link, RT.string, 1);
       if (id && id.length >= 4 && target) this.links.set(id.readUInt32LE(0), untilNull(target.data));
     }
-    for (const { type, data } of newer(
+    for (const { type, data } of newerParts(
       file,
       file.children(this.children.find((one) => one.type === RT.list)),
+      "___PPT9",
     )) {
       if (type !== RT.outlineStyle9) continue;
       const parts = file.records(data);
@@ -248,7 +250,7 @@ class PptWriter {
     this.part(
       part,
       "presentationml.slide",
-      `<p:sld ${NAMESPACES}${info.followsShapes ? "" : ' showMasterSp="0"'}${motion.hidden ? ' show="0"' : ""}><p:cSld>${backdrop}${tree(drawn)}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${motion.xml}${timingXml(drawer.entrances)}</p:sld>`,
+      `<p:sld ${NAMESPACES}${info.followsShapes ? "" : ' showMasterSp="0"'}${motion.hidden ? ' show="0"' : ""}><p:cSld>${backdrop}${tree(drawn)}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${motion.xml}${newerTimingXml(this.file, newerParts(this.file, this.file.children(record), "___PPT10"), drawer.starts) || timingXml(drawer.entrances)}</p:sld>`,
     );
     return part.name;
   }
@@ -406,7 +408,7 @@ class PptWriter {
     const kept = reference && reference.data.length >= 4 ? entry.texts[reference.data.readUInt32LE(0)] : undefined;
     const records = kept ? [...kept, ...shape.text.filter((one) => one.type !== RT.textHeader)] : shape.text;
     const header = records.find((one) => one.type === RT.textHeader)?.data;
-    const lists = newer(this.file, shape.extra).find((one) => one.type === RT.textStyle9)?.data ?? (kept && header && header.length >= 4 ? this.outlineLists.get(`${entry.id} ${header.readUInt32LE(0)}`) : undefined);
+    const lists = newerParts(this.file, shape.extra, "___PPT9").find((one) => one.type === RT.textStyle9)?.data ?? (kept && header && header.length >= 4 ? this.outlineLists.get(`${entry.id} ${header.readUInt32LE(0)}`) : undefined);
     return readText(this.file, records, master.styles, headers.says, lists ? numbering(lists) : []);
   }
 
@@ -427,6 +429,8 @@ type On = (box: { x: number; y: number; w: number; h: number }) => { x: number; 
 /** Draws the shapes of one part, in one scheme's colours. */
 class Drawer {
   readonly entrances: PptEntrance[] = [];
+  /** The shapes drawn, each with where its words' paragraphs begin, in letters. */
+  readonly starts = new Map<number, number[]>();
   private readonly context: PptTextContext;
 
   constructor(
@@ -477,7 +481,7 @@ class Drawer {
       const crop = (option: number) => Math.round(((look.get(option) ?? 0) / 65536) * 100000);
       this.moves(shape, []);
       // One that can't be read is still said to be there, so it's counted among what's left out.
-      return `<p:pic><p:nvPicPr>${id}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel ?? "none"}"/><a:srcRect l="${crop(OPT.cropLeft)}" t="${crop(OPT.cropTop)}" r="${crop(OPT.cropRight)}" b="${crop(OPT.cropBottom)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${shape.options.has(OPT.lineFlags) ? lineXml(look, false) : ""}</p:spPr></p:pic>`;
+      return `<p:pic><p:nvPicPr>${id}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel ?? "none"}"/><a:srcRect l="${crop(OPT.cropLeft)}" t="${crop(OPT.cropTop)}" r="${crop(OPT.cropRight)}" b="${crop(OPT.cropBottom)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${shape.options.has(OPT.lineFlags) ? lineXml(look, false) : ""}${shadowXml(look)}</p:spPr></p:pic>`;
     }
 
     const wordArt = shape.type >= 136 && shape.type <= 175 ? this.wordArt(look, place.w, place.h) : null;
@@ -486,9 +490,9 @@ class Drawer {
     const holder = holderOf(shape);
     // A placeholder with nothing in it isn't in the show.
     if (holder && !footer && !written) return "";
-    this.moves(shape, written?.map((paragraph) => paragraph.level) ?? []);
+    this.moves(shape, written ?? []);
     const body = written ? `<p:txBody>${wordArt ? '<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/>' : bodyXml(look)}<a:lstStyle/>${paragraphsXml(written, this.context)}</p:txBody>` : "";
-    const drawn = wordArt ? `<p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` : shapeXml(shape, look, place, this.picture);
+    const drawn = wordArt ? `<p:spPr>${xfrmXml(place)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>${shadowXml(look)}</p:spPr>` : shapeXml(shape, look, place, this.picture);
     return `<p:sp><p:nvSpPr>${id}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>${drawn}${body}</p:sp>`;
   }
 
@@ -513,8 +517,17 @@ class Drawer {
     return escapeXml(look.text(OPT.name));
   }
 
-  private moves(shape: PptShape, levels: number[]) {
-    const entrance = this.deck.entrance(shape, levels);
+  private moves(shape: PptShape, words: PptParagraph[]) {
+    let letter = 0;
+    this.starts.set(
+      shape.id,
+      words.map((paragraph) => {
+        const start = letter;
+        letter += paragraph.runs.reduce((sum, run) => sum + run.text.length, 0) + 1;
+        return start;
+      }),
+    );
+    const entrance = this.deck.entrance(shape, words.map((paragraph) => paragraph.level));
     if (entrance) this.entrances.push(entrance);
   }
 
@@ -570,17 +583,4 @@ function holderType(shape: PptShape): string | null {
     default:
       return null;
   }
-}
-
-/** What PowerPoint 2000 and later added, kept apart so 97 passes over it (a tag named "___PPT9"). */
-function newer(file: PptFile, records: PptRecord[]): PptRecord[] {
-  return records
-    .filter((one) => one.type === RT.tags)
-    .flatMap((tags) => file.children(tags))
-    .filter((one) => one.type === RT.binaryTag)
-    .flatMap((tag) => {
-      const name = file.child(tag, RT.string);
-      const data = file.child(tag, RT.binaryTagData);
-      return data && name && untilNull(name.data) === "___PPT9" ? file.records(data.data) : [];
-    });
 }

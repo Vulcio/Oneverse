@@ -1,5 +1,7 @@
 import type JSZip from "jszip";
+import { levelStyle, markParagraphs } from "./pptx-lists.js";
 import { motionOf, type PptxMotion } from "./pptx-motion.js";
+import { effectList, effectsOf, shadowMark, withShadowMark, type PptxEffects } from "./pptx-shadows.js";
 
 /**
  * A PowerPoint made ready for pptxtojson (issue #647), fixing what real decks
@@ -22,6 +24,12 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   pptxtojson takes from the box's usual words: given a no-break space.
  * - a chart's categories written on several levels are given as one
  *   (chartCategories), or pptxtojson reads none.
+ * - every paragraph is marked with its indents, its bullet or numbering and its
+ *   tabs (`markParagraphs`), which pptxtojson leaves out.
+ * - a shape's or picture's shadow goes in its name (`shadowMark`), wherever it
+ *   takes it from; a picture with one becomes a shape filled with it.
+ * - a line of words centred in its shape as a block (`anchorCtr`) is centred as a
+ *   paragraph (`centredBlock`), which comes to the same.
  * Everything else is left as it is. The package (`openPptx`) is changed in place.
  */
 export async function preparePptx(zip: JSZip): Promise<void> {
@@ -33,7 +41,8 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     if (known) return known;
     const xml = (await read(name)) ?? "";
     const master = name.includes("slideLayout") ? await placeholdersOf(relTarget(await read(relsOf(name)), "slideMaster", name)) : null;
-    const found: Placeholders = { shapes: shapes(xml).flatMap((block) => placeholder(block) ?? []), master };
+    const styles = (kind: string) => new RegExp(`<p:${kind}Style>[\\s\\S]*?</p:${kind}Style>`).exec(xml)?.[0] ?? null;
+    const found: Placeholders = { shapes: shapes(xml).flatMap((block) => placeholder(block) ?? []), master, ...(name.includes("slideMaster") ? { text: { title: styles("title"), body: styles("body"), other: styles("other") }, effects: effectsOf((await read(relTarget(await read(relsOf(name)), "theme", name) ?? "")) ?? "", xml) } : {}) };
     layouts.set(name, found);
     return found;
   };
@@ -44,10 +53,40 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     if (xml && fixed !== xml) zip.file(name, fixed!);
   }
 
+  const usual = /<p:defaultTextStyle>[\s\S]*?<\/p:defaultTextStyle>/.exec((await read("ppt/presentation.xml")) ?? "")?.[0] ?? null;
+  /** A shape's words, marked, with the styles above its own: its placeholder's in its layout and master, its master's for its kind of text, the presentation's. */
+  const markedShape = (block: string, layout: Placeholders) => {
+    const own = placeholder(block);
+    const text = (layout.master ?? layout).text;
+    const kind = !own || !["title", "ctrTitle", "subTitle", "obj", "body"].includes(own.type) ? text?.other : /title$/i.test(own.type) && own.type !== "subTitle" ? text?.title : text?.body;
+    const above = [...(own ? (inherited(own, layout)?.styles ?? []) : []), kind, usual];
+    return centredBlock(block).replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, (body) => markParagraphs(body, above));
+  };
+
+  /** The shapes, lines and pictures of `xml` with their shadows in their names. A picture has no name pptxtojson gives: it's made a shape. */
+  const shadowed = (xml: string, layout: Placeholders) => {
+    const effects = (layout.master ?? layout).effects;
+    if (!effects) return xml;
+    return xml.replace(/<p:(sp|cxnSp|pic)\b[^>]*>[\s\S]*?<\/p:\1>/g, (block, kind: string) => {
+      const own = placeholder(block);
+      const mark = shadowMark(block, SP_PR.exec(block)?.[1] ?? "", own ? [inherited(own, layout)?.effects] : [], effects);
+      if (!mark) return block;
+      if (kind !== "pic") return withShadowMark(block, mark);
+      // A video or a sound stays what it is.
+      return /<a:(?:videoFile|audioFile|quickTimeFile|wavAudioFile)\b/.test(block) ? block : withShadowMark(pictureAsShape(block, geometryOf(block) ?? RECTANGLE), mark);
+    });
+  };
+
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/(slideMasters\/slideMaster|slideLayouts\/slideLayout)\d+\.xml$/.test(one))) {
     const xml = await read(name);
-    const fixed = xml && unpaintedLines(xml, name.includes("slideMaster"));
-    if (xml && fixed !== xml) zip.file(name, fixed!);
+    if (!xml) continue;
+    const above = await placeholdersOf(name);
+    // The shapes it draws on its slides; its placeholders' words are only prompts.
+    const fixed = shadowed(
+      unpaintedLines(xml, name.includes("slideMaster")).replace(SHAPE, (block) => (placeholder(block) ? block : markedShape(block, above))),
+      above,
+    );
+    if (fixed !== xml) zip.file(name, fixed);
   }
 
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/slides\/slide\d+\.xml$/.test(one))) {
@@ -68,7 +107,7 @@ export async function preparePptx(zip: JSZip): Promise<void> {
       return capitals(next, from?.caps ?? false);
     });
     const capped = emptyLines(outlines(changed.replace(SHAPE, (block) => (placeholder(block) ? block : capitals(block, false)))));
-    const shaped = capped.replace(PICTURE, (block) => {
+    const shaped = shadowed(capped, layout).replace(PICTURE, (block) => {
       const own = geometryOf(block);
       const ph = placeholder(block);
       const geometry = own ?? (ph ? inherited(ph, layout)?.geometry : null) ?? null;
@@ -79,7 +118,8 @@ export async function preparePptx(zip: JSZip): Promise<void> {
       if (preset === "ellipse" || preset === "roundRect") return own ? block : withSpPr(block, geometry);
       return pictureAsShape(block, geometry);
     });
-    if (shaped !== original) zip.file(name, shaped);
+    const marked = shaped.replace(SHAPE, (block) => markedShape(block, layout)).replace(/<a:txBody>[\s\S]*?<\/a:txBody>/g, (cell) => markParagraphs(cell, [usual]));
+    if (marked !== original) zip.file(name, marked);
   }
 }
 
@@ -92,9 +132,17 @@ interface Placeholder {
   caps: boolean;
   /** Its own outline (<a:prstGeom> or <a:custGeom>), when it has one. */
   geometry: string | null;
+  /** Its own effects (`a:effectLst`), when it says them. */
+  effects: string | null;
+  /** Its text's looks by level (<a:lstStyle>), then those of the one it takes after. */
+  styles: string[];
 }
 interface Placeholders {
   shapes: Placeholder[];
+  /** A master's styles for each kind of text. */
+  text?: Record<"title" | "body" | "other", string | null>;
+  /** A master's theme's shadows. */
+  effects?: PptxEffects;
   master?: Placeholders | null;
 }
 
@@ -115,6 +163,25 @@ export function outlines(xml: string): string {
     const color = /\/>\s*$/.test(fill[1]!) ? fill[1]!.replace(/<a:(\w+Clr)\b([^>]*?)\s*\/>\s*$/, '<a:$1$2><a:alpha val="1"/></a:$1>') : fill[1]!.replace(/<a:(\w+Clr)\b([^>]*)>/, '<a:$1$2><a:alpha val="1"/>');
     return rest.replace(/<a:noFill\s*\/>/, `<a:solidFill>${color}</a:solidFill>`).replace("\u0000", ln[0]);
   });
+}
+
+/**
+ * A shape whose words are centred in it as one block (`anchorCtr`), whatever their own alignment: a single line of
+ * them is centred itself. Several lines, or one that wraps, keep their alignment: a block as wide as the shape.
+ */
+export function centredBlock(shape: string): string {
+  const body = /<a:bodyPr\b[^>]*>/.exec(shape)?.[0] ?? "";
+  if (!/\banchorCtr="(?:1|true)"/.test(body) || /\bvert="(?!horz")/.test(body)) return shape;
+  const paragraphs = shape.match(/<a:p>[\s\S]*?<\/a:p>/g) ?? [];
+  if (paragraphs.length !== 1 || /<a:br\b/.test(paragraphs[0]!)) return shape;
+  if (!/\bwrap="none"/.test(body)) {
+    const letters = [...paragraphs[0]!.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(([, words]) => unescapeText(words!)).join("").length;
+    const size = Math.max(0, ...[...paragraphs[0]!.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(([, sz]) => Number(sz) / 100)) || 18;
+    const width = Number(/<a:ext\b[^>]*\bcx="(\d+)"/.exec(shape)?.[1] ?? 0) / 12700;
+    // A letter is about half as wide as it's high.
+    if (letters * size * 0.55 > width - 15) return shape;
+  }
+  return shape.replace(/<a:p>(?:\s*<a:pPr\b([^>]*?)(\/?)>)?/, (_, look: string | undefined, end: string | undefined) => `<a:p><a:pPr${(look ?? "").replace(/\s*\balgn="\w+"/, "")} algn="ctr"${look === undefined ? "/" : end}>`);
 }
 
 /** Empty lines given a space as big as the words that would be typed there. */
@@ -158,13 +225,16 @@ function placeholder(block: string): Placeholder | null {
   if (!ph) return null;
   const attrs = ph[1] ?? "";
   const xfrm = /<p:spPr\b[^>]*>[\s\S]*?(<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>))/.exec(block)?.[1] ?? null;
-  const level = /<a:lvl1pPr\b[^>]*>[\s\S]*?<\/a:lvl1pPr>/.exec(/<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "")?.[0] ?? "";
-  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level), geometry: geometryOf(block) };
+  const styles = /<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "";
+  const level = levelStyle(styles, 0) ?? "";
+  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level), geometry: geometryOf(block), effects: effectList(SP_PR.exec(block)?.[1] ?? ""), styles: styles ? [styles] : [] };
 }
 
 const PICTURE = /<p:pic\b[^>]*>[\s\S]*?<\/p:pic>/g;
 const GEOMETRY = /<a:(prstGeom|custGeom)\b[^>]*?(?:\/>|>[\s\S]*?<\/a:\1>)/;
 const SP_PR = /<p:spPr\b[^>]*?(?:\/>|>([\s\S]*?)<\/p:spPr>)/;
+
+const RECTANGLE = '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
 
 /** A shape's or picture's own outline. */
 const geometryOf = (block: string) => GEOMETRY.exec(SP_PR.exec(block)?.[1] ?? "")?.[0] ?? null;
@@ -199,7 +269,7 @@ function inherited(own: Placeholder, layout: Placeholders): Placeholder | null {
   const fromLayout = (own.idx ? layout.shapes.find((one) => one.idx === own.idx) : undefined) ?? layout.shapes.find((one) => kind(one.type) === kind(own.type));
   const fromMaster = layout.master?.shapes.find((one) => kind(one.type) === kind((fromLayout ?? own).type));
   if (!fromLayout) return fromMaster ?? null;
-  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null, geometry: fromLayout.geometry ?? fromMaster?.geometry ?? null };
+  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null, geometry: fromLayout.geometry ?? fromMaster?.geometry ?? null, effects: fromLayout.effects ?? fromMaster?.effects ?? null, styles: [...fromLayout.styles, ...(fromMaster?.styles ?? [])] };
 }
 
 /** No words, and no picture filling it. */
