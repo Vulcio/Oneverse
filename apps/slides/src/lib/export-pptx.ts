@@ -1,4 +1,4 @@
-import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckSlide } from "@oneverse/core";
+import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { filteredPictureData } from "@oneverse/screen/lib/picture-filter";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type PptxGenJS from "pptxgenjs";
@@ -199,13 +199,48 @@ function replaceFill(xml: string, from: number, end: string, fill: string): stri
   return xml.slice(0, open) + fill + xml.slice(close);
 }
 
+const NUMBERING_KINDS: Record<string, string> = { "1": "arabic", a: "alphaLc", A: "alphaUc", i: "romanLc", I: "romanUc" };
+
+/** What a paragraph says of its place, its bullet or numbering and its tabs (issue #845), as PowerPoint writes it: `a:pPr`'s attributes, and what goes in it after its spacing. */
+export function paragraphXml(paragraph: DeckParagraph, size: number, brandColors: Record<string, string>, emu: (units: number) => number): { attributes: string; inside: string } {
+  const level = paragraph.level ?? 0;
+  const room = paragraph.list && paragraph.indent === undefined ? 1.2 * size : 0;
+  const attributes = `marL="${emu(paragraph.indent ?? room * (level + 1))}" indent="${emu(paragraph.firstLine ?? -room)}"${level ? ` lvl="${level}"` : ""}${paragraph.tabEvery ? ` defTabSz="${emu(paragraph.tabEvery)}"` : ""}`;
+  const color = hex(deckColor(paragraph.marker?.color, brandColors));
+  const numbering = paragraph.numbering ?? "1.";
+  const around = numbering.startsWith("(") ? "ParenBoth" : numbering.endsWith(")") ? "ParenR" : numbering.endsWith(".") ? "Period" : "Plain";
+  const kind = `${NUMBERING_KINDS[/[1aAiI]/.exec(numbering)![0]]}${around}`;
+  const sign = paragraph.list === "number" ? `<a:buFont typeface="+mj-lt"/><a:buAutoNum type="${kind}"${paragraph.start ? ` startAt="${paragraph.start}"` : ""}/>` : `<a:buFont typeface="Arial"/><a:buChar char="${escapeXml(paragraph.marker?.char ?? "•")}"/>`;
+  const look = `${color ? `<a:buClr><a:srgbClr val="${color}"/></a:buClr>` : ""}<a:buSzPct val="${Math.round((paragraph.marker?.size ?? 1) * 100000)}"/>`;
+  const tabs = paragraph.tabs?.length ? `<a:tabLst>${paragraph.tabs.map((tab) => `<a:tab pos="${emu(tab.at)}" algn="${tab.align === "right" ? "r" : tab.align === "center" ? "ctr" : "l"}"/>`).join("")}</a:tabLst>` : "";
+  return { attributes, inside: `${paragraph.list ? `${look}${sign}` : "<a:buNone/>"}${tabs}` };
+}
+
+const escapeXml = (text: string) => text.replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]!);
+
+/** The paragraphs marked in the file pptxgenjs wrote (U+E0F0, its number, U+E0F1 before its words) given their own `paragraphXml`. */
+function withParagraphs(xml: string, paragraphs: ReturnType<typeof paragraphXml>[]): string {
+  return xml.replace(/<a:p>(?:(?!<\/a:p>)[\s\S])*<\/a:p>/g, (written) => {
+    const mark = /\ue0f0(\d+)\ue0f1/.exec(written);
+    const own = mark && paragraphs[Number(mark[1])];
+    if (!own) return written;
+    const plain = written.replace(mark[0], "");
+    const pPr = /<a:pPr\b([^>]*?)(?:\/>|>([\s\S]*?)<\/a:pPr>)/.exec(plain);
+    const align = /\balgn="\w+"/.exec(pPr?.[1] ?? "")?.[0] ?? "";
+    const spacing = (pPr?.[2]?.match(/<a:(lnSpc|spcBef|spcAft)>[\s\S]*?<\/a:\1>/g) ?? []).join("");
+    const made = `<a:pPr ${align} ${own.attributes}>${spacing}${own.inside}</a:pPr>`;
+    return pPr ? plain.replace(pPr[0], () => made) : plain.replace("<a:p>", () => `<a:p>${made}`);
+  });
+}
+
 /**
- * Gradients put into the file pptxgenjs wrote, which draws only solid fills:
- * an element's by the name it was given (`oneverse-gradient-N`), a slide's
- * background by the slide.
+ * What pptxgenjs can't write put into its file. Gradients, as it draws only
+ * solid fills: an element's by the name it was given (`oneverse-gradient-N`),
+ * a slide's background by the slide. Lists' and tabs' own looks, by the mark
+ * before their words.
  */
-function withGradients(file: Uint8Array, elements: string[], backgrounds: Map<number, string>): Uint8Array {
-  if (!elements.length && !backgrounds.size) return file;
+function withLooks(file: Uint8Array, elements: string[], backgrounds: Map<number, string>, paragraphs: ReturnType<typeof paragraphXml>[]): Uint8Array {
+  if (!elements.length && !backgrounds.size && !paragraphs.length) return file;
   const files = unzipSync(file);
   for (const name of Object.keys(files)) {
     const slide = name.match(/^ppt\/slides\/slide(\d+)\.xml$/);
@@ -221,7 +256,7 @@ function withGradients(file: Uint8Array, elements: string[], backgrounds: Map<nu
       const shapeProps = xml.indexOf("<p:spPr>", at);
       if (shapeProps >= 0 && elements[index]) xml = replaceFill(xml, shapeProps, "<a:ln", elements[index]);
     }
-    files[name] = strToU8(xml);
+    files[name] = strToU8(withParagraphs(xml, paragraphs));
   }
   return zipSync(files);
 }
@@ -281,6 +316,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   if (deck.theme?.fonts.heading) pres.theme = { headFontFace: deck.theme.fonts.heading, bodyFontFace: deck.theme.fonts.body ?? deck.theme.fonts.heading };
   let leftOut = 0;
   const gradients: string[] = [];
+  const paragraphLooks: ReturnType<typeof paragraphXml>[] = [];
   const backgroundGradients = new Map<number, string>();
   /** A name that has the element's gradient put in once the file is written. */
   const gradientName = (gradient: DeckGradient | undefined) => {
@@ -316,19 +352,22 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
       const last = index === paragraphs.length - 1;
       const paragraphLook: PptxGenJS.TextPropsOptions = {
         align: paragraph.align,
-        bullet: paragraph.list === "bullet" ? { indent: points(element.size) } : paragraph.list === "number" ? { type: "number", indent: points(element.size) } : false,
-        indentLevel: paragraph.level,
+        bullet: false,
         lineSpacingMultiple: paragraph.lineHeight ?? element.lineHeight,
         paraSpaceBefore: paragraph.spaceBefore && index > 0 ? points(paragraph.spaceBefore) : undefined,
         paraSpaceAfter: paragraph.spaceAfter ? points(paragraph.spaceAfter) : undefined,
       };
-      const runs = paragraph.runs.length ? paragraph.runs : [{ text: "" }];
+      const own = !!(paragraph.list || paragraph.indent || paragraph.firstLine || paragraph.tabs || paragraph.tabEvery) && paragraph.runs.some((run) => run.text);
+      if (own) paragraphLooks.push(paragraphXml(paragraph, element.size, brandColors, (units) => Math.round(inches(units) * 914400)));
+      const runs: DeckTextRun[] = paragraph.runs.length ? paragraph.runs.map((run, at) => (own && at === 0 ? { ...run, text: `\ue0f0${paragraphLooks.length - 1}\ue0f1${run.text}` } : run)) : [{ text: "" }];
       return runs.map((run, at) => {
         const letterSpacing = run.letterSpacing ?? element.letterSpacing;
         const options: PptxGenJS.TextPropsOptions = {
           ...(at === 0 ? paragraphLook : {}),
           bold: run.bold ?? element.bold,
           italic: run.italic,
+          superscript: run.script === "super" || undefined,
+          subscript: run.script === "sub" || undefined,
           underline: run.underline ? { style: "sng" } : undefined,
           color: color(run.color) ?? color(element.color),
           fontSize: points(run.size ?? element.size),
@@ -488,7 +527,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
   }
 
   const written = new Uint8Array((await pres.write({ outputType: "arraybuffer", compression: true })) as ArrayBuffer);
-  const file = withGradients(written, gradients, backgroundGradients);
+  const file = withLooks(written, gradients, backgroundGradients, paragraphLooks);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([file as BlobPart], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }));
   link.download = `${deckFileName(input.name)}.pptx`;

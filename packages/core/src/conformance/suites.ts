@@ -34,7 +34,7 @@ import { cuesFromChords, downbeatShift, recordingBars, recordingChordSymbol, rec
 import { clickGrid, shiftRecordingBeat } from "../recording/click-grid.js";
 import { applyLiveOp, cueItem, cueTarget, liveSessionAt, mayCue, mayPresent, mayRoute } from "../live/index.js";
 import { formatTimer, orderScreenSets, pickDaySet, timerColors, lyricSlides, lyricSlideLines, screenChordLabel, screenAutoTextSize, screenSectionKind, screenTextEffects, screenShowsChart, screenWidgetShows, screenSectionText, ScreenSectionStyleSchema, slideAtPosition, sungAtPosition, textSlides, passageSlides, slideKey, normalizeScreenCode, screenCodeFromQr, composeScreenTheme, filterScreenTemplates, placeScreenWidget, readScreenEffects, readScreenTemplate, readScreenTimer, resolveScreenTheme, screenBaseColor, splitScreenTheme, screenWidgetLayer, SCREEN_LAYOUT_PRESETS, SCREEN_THEME_TEMPLATES, ScreenWidgetSchema, screenQrPayload, screenSlideCount, screenThemeContrast, sectionEnergy, readIsf, readIsfValues, readScreenReport, screenTier, shaderControlValue, advanceShaderClock, reactionLevel } from "../screens/index.js";
-import { deckColor, deckFileIds, deckSlideLines, deckSlideName, deckSlides, readDeckDocument } from "../slides/index.js";
+import { deckColor, deckFileIds, deckListMarkers, deckSlideLines, deckSlideName, deckSlides, readDeckDocument, type DeckParagraph } from "../slides/index.js";
 import { rankSongbookHits, songbookReferences } from "../songbook-references/index.js";
 import { readCatalogLinks } from "../songbook-catalog-format/index.js";
 import { findBibleBook } from "../scriptures/books.js";
@@ -4058,6 +4058,27 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "its own name", args: [{ id: "sld_a", name: " Welcome ", words: "Hello" }, "Slide 1"] },
           { name: "its first words", args: [{ id: "sld_a", words: "Coffee after the service" }, "Slide 1"] },
           { name: "nothing to read", args: [{ id: "sld_a" }, "Slide 3"] },
+        ],
+      },
+      deckListMarkers: {
+        about: "What a list shows before each paragraph (issue #845): its bullet (• unless it has its own) or its number, null for none. Numbers run on through deeper and empty items (which show none), and start again after anything else or where the numbering or the number it starts at changes.",
+        params: ["paragraphs"],
+        run: (paragraphs: DeckParagraph[]) => deckListMarkers(paragraphs),
+        cases: [
+          {
+            name: "numbers through deeper and empty items, then again after plain words",
+            args: [
+              [
+                { runs: [{ text: "One" }], list: "number", start: 4 },
+                { runs: [{ text: "Under it" }], list: "number", level: 1, numbering: "a)" },
+                { runs: [{ text: "" }], list: "number", start: 4 },
+                { runs: [{ text: "Two" }], list: "number", start: 4 },
+                { runs: [{ text: "Words" }] },
+                { runs: [{ text: "Three" }], list: "number", numbering: "(I)", start: 9 },
+              ],
+            ],
+          },
+          { name: "bullets, one of its own", args: [[{ runs: [{ text: "One" }], list: "bullet" }, { runs: [{ text: "Two" }], list: "bullet", marker: { char: "–", color: "#ff0000" } }]] },
         ],
       },
       deckColor: {

@@ -107,9 +107,13 @@ operator's console (`deckGoTos()`); screens draw nothing for it. It may name a h
 deck no longer has does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).
 
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
-  `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
+  `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in, and `script`: `super` or `sub`, raised or lowered at two thirds of the size); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
-  bullet). The box sets what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight` (1.2, about PowerPoint's
+  bullet). A list item may have a bullet of its own (`marker`: `char`, `color`, and `size` as a share of the words'; a number takes its colour and size), a
+  `numbering` (`1.`, `a)`, `(I)`…) and the number its list `start`s at: what each shows is `deckListMarkers()`'s to say, never a client's own count. `indent`
+  is where a paragraph's words start and `firstLine` how far its first line starts from there (a list's sign hangs in a negative one); without
+  them a list takes our own, by level. `tabs` are where its tabs stop (`at`, and `align` when the words after end there or are centred on it), then every
+  `tabEvery` (144); `deckTabStop()` says which comes next. All are in the deck's units, from the box's left edge. The box sets what runs don't: `font`, `size` (48), `color` (#ffffff), `lineHeight` (1.2, about PowerPoint's
   single spacing), `valign`, `fill`, and `nowrap` for lines that run on past its edge. This is our own small model,
   close to PowerPoint's runs, so an import keeps its looks without carrying an editor's format. A box may be `bold` and
   set a `letterSpacing` for all its words, and carry a `placeholder`: what goes in it, shown faded in the editor while

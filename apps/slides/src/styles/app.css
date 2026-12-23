@@ -37,27 +37,21 @@
 /* Typing on a slide (issue #648): the words as screens draw them, a list's markers as DeckSlideView's. */
 .deck-text-editor .ProseMirror {
   outline: none;
-  counter-reset: deck-number;
 }
 .deck-text-editor .ProseMirror > p:first-child {
   margin-top: 0 !important;
 }
-.deck-text-editor p:not([data-list="number"]) {
-  counter-reset: deck-number;
-}
-.deck-text-editor p[data-list="number"] {
-  counter-increment: deck-number;
-}
-.deck-text-editor p[data-list]::before {
+.deck-text-editor p[data-marker]::before {
+  content: attr(data-marker);
   display: inline-block;
-  width: var(--deck-marker, 1.2em);
+  min-width: var(--deck-marker, 1.2em);
   text-indent: 0;
-}
-.deck-text-editor p[data-list="bullet"]::before {
-  content: "•";
-}
-.deck-text-editor p[data-list="number"]::before {
-  content: counter(deck-number) ".";
+  text-align: left;
+  color: var(--marker-color, inherit);
+  font-size: var(--marker-fontSize, inherit);
+  font-weight: var(--marker-fontWeight, inherit);
+  font-style: var(--marker-fontStyle, inherit);
+  line-height: var(--marker-lineHeight, inherit);
 }
 
 /* An empty box of a page template's (issue #680): what goes in it, faded, until something is typed. */

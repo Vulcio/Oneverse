@@ -1,4 +1,5 @@
 import type JSZip from "jszip";
+import { levelStyle, markParagraphs } from "./pptx-lists.js";
 import { motionOf, type PptxMotion } from "./pptx-motion.js";
 
 /**
@@ -22,6 +23,8 @@ import { motionOf, type PptxMotion } from "./pptx-motion.js";
  *   pptxtojson takes from the box's usual words: given a no-break space.
  * - a chart's categories written on several levels are given as one
  *   (chartCategories), or pptxtojson reads none.
+ * - every paragraph is marked with its indents, its bullet or numbering and its
+ *   tabs (`markParagraphs`), which pptxtojson leaves out.
  * Everything else is left as it is. The package (`openPptx`) is changed in place.
  */
 export async function preparePptx(zip: JSZip): Promise<void> {
@@ -33,7 +36,8 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     if (known) return known;
     const xml = (await read(name)) ?? "";
     const master = name.includes("slideLayout") ? await placeholdersOf(relTarget(await read(relsOf(name)), "slideMaster", name)) : null;
-    const found: Placeholders = { shapes: shapes(xml).flatMap((block) => placeholder(block) ?? []), master };
+    const styles = (kind: string) => new RegExp(`<p:${kind}Style>[\\s\\S]*?</p:${kind}Style>`).exec(xml)?.[0] ?? null;
+    const found: Placeholders = { shapes: shapes(xml).flatMap((block) => placeholder(block) ?? []), master, ...(name.includes("slideMaster") ? { text: { title: styles("title"), body: styles("body"), other: styles("other") } } : {}) };
     layouts.set(name, found);
     return found;
   };
@@ -44,10 +48,23 @@ export async function preparePptx(zip: JSZip): Promise<void> {
     if (xml && fixed !== xml) zip.file(name, fixed!);
   }
 
+  const usual = /<p:defaultTextStyle>[\s\S]*?<\/p:defaultTextStyle>/.exec((await read("ppt/presentation.xml")) ?? "")?.[0] ?? null;
+  /** A shape's words, marked, with the styles above its own: its placeholder's in its layout and master, its master's for its kind of text, the presentation's. */
+  const markedShape = (block: string, layout: Placeholders) => {
+    const own = placeholder(block);
+    const text = (layout.master ?? layout).text;
+    const kind = !own || !["title", "ctrTitle", "subTitle", "obj", "body"].includes(own.type) ? text?.other : /title$/i.test(own.type) && own.type !== "subTitle" ? text?.title : text?.body;
+    const above = [...(own ? (inherited(own, layout)?.styles ?? []) : []), kind, usual];
+    return block.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, (body) => markParagraphs(body, above));
+  };
+
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/(slideMasters\/slideMaster|slideLayouts\/slideLayout)\d+\.xml$/.test(one))) {
     const xml = await read(name);
-    const fixed = xml && unpaintedLines(xml, name.includes("slideMaster"));
-    if (xml && fixed !== xml) zip.file(name, fixed!);
+    if (!xml) continue;
+    const above = await placeholdersOf(name);
+    // The shapes it draws on its slides; its placeholders' words are only prompts.
+    const fixed = unpaintedLines(xml, name.includes("slideMaster")).replace(SHAPE, (block) => (placeholder(block) ? block : markedShape(block, above)));
+    if (fixed !== xml) zip.file(name, fixed);
   }
 
   for (const name of Object.keys(zip.files).filter((one) => /^ppt\/slides\/slide\d+\.xml$/.test(one))) {
@@ -79,7 +96,8 @@ export async function preparePptx(zip: JSZip): Promise<void> {
       if (preset === "ellipse" || preset === "roundRect") return own ? block : withSpPr(block, geometry);
       return pictureAsShape(block, geometry);
     });
-    if (shaped !== original) zip.file(name, shaped);
+    const marked = shaped.replace(SHAPE, (block) => markedShape(block, layout)).replace(/<a:txBody>[\s\S]*?<\/a:txBody>/g, (cell) => markParagraphs(cell, [usual]));
+    if (marked !== original) zip.file(name, marked);
   }
 }
 
@@ -92,9 +110,13 @@ interface Placeholder {
   caps: boolean;
   /** Its own outline (<a:prstGeom> or <a:custGeom>), when it has one. */
   geometry: string | null;
+  /** Its text's looks by level (<a:lstStyle>), then those of the one it takes after. */
+  styles: string[];
 }
 interface Placeholders {
   shapes: Placeholder[];
+  /** A master's styles for each kind of text. */
+  text?: Record<"title" | "body" | "other", string | null>;
   master?: Placeholders | null;
 }
 
@@ -158,8 +180,9 @@ function placeholder(block: string): Placeholder | null {
   if (!ph) return null;
   const attrs = ph[1] ?? "";
   const xfrm = /<p:spPr\b[^>]*>[\s\S]*?(<a:xfrm\b[^>]*?(?:\/>|>[\s\S]*?<\/a:xfrm>))/.exec(block)?.[1] ?? null;
-  const level = /<a:lvl1pPr\b[^>]*>[\s\S]*?<\/a:lvl1pPr>/.exec(/<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "")?.[0] ?? "";
-  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level), geometry: geometryOf(block) };
+  const styles = /<a:lstStyle>[\s\S]*?<\/a:lstStyle>/.exec(block)?.[0] ?? "";
+  const level = levelStyle(styles, 0) ?? "";
+  return { type: /\btype="([^"]+)"/.exec(attrs)?.[1] ?? "body", idx: /\bidx="([^"]+)"/.exec(attrs)?.[1] ?? null, xfrm, caps: /<a:defRPr\b[^>]*\bcap="all"/.test(level), geometry: geometryOf(block), styles: styles ? [styles] : [] };
 }
 
 const PICTURE = /<p:pic\b[^>]*>[\s\S]*?<\/p:pic>/g;
@@ -199,7 +222,7 @@ function inherited(own: Placeholder, layout: Placeholders): Placeholder | null {
   const fromLayout = (own.idx ? layout.shapes.find((one) => one.idx === own.idx) : undefined) ?? layout.shapes.find((one) => kind(one.type) === kind(own.type));
   const fromMaster = layout.master?.shapes.find((one) => kind(one.type) === kind((fromLayout ?? own).type));
   if (!fromLayout) return fromMaster ?? null;
-  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null, geometry: fromLayout.geometry ?? fromMaster?.geometry ?? null };
+  return { ...fromLayout, xfrm: fromLayout.xfrm ?? fromMaster?.xfrm ?? null, geometry: fromLayout.geometry ?? fromMaster?.geometry ?? null, styles: [...fromLayout.styles, ...(fromMaster?.styles ?? [])] };
 }
 
 /** No words, and no picture filling it. */

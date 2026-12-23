@@ -100,9 +100,9 @@ describe("a text box's words in the editor and back (#648)", () => {
   it("writes the editor's document: paragraphs with their look, runs as marked text, breaks", () => {
     const doc = deckTextDoc(paragraphs);
     expect(doc.content?.[0]).toMatchObject({ type: "paragraph", attrs: { align: "center", lineHeight: 1.1, list: null } });
-    expect(doc.content?.[0]?.content?.[0]).toEqual({ type: "text", text: "Welcome ", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#ffcc00", size: null, font: null, letterSpacing: null, outline: null } }] });
+    expect(doc.content?.[0]?.content?.[0]).toEqual({ type: "text", text: "Welcome ", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#ffcc00", size: null, font: null, letterSpacing: null, outline: null, script: null } }] });
     expect(doc.content?.[1]?.content?.map((node) => node.type)).toEqual(["text", "hardBreak", "text"]);
-    expect(deckTextDoc([]).content).toEqual([{ type: "paragraph", attrs: { align: null, list: null, level: null, lineHeight: null, spaceBefore: null, spaceAfter: null } }]);
+    expect(deckTextDoc([]).content).toEqual([{ type: "paragraph", attrs: { align: null, list: null, level: null, lineHeight: null, spaceBefore: null, spaceAfter: null, marker: null, numbering: null, start: null, indent: null, firstLine: null, tabs: null, tabEvery: null } }]);
   });
   it("joins text the editor split with the same look", () => {
     expect(deckTextParagraphs({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "bold" }] }, { type: "text", text: "b", marks: [{ type: "bold" }] }] }] })).toEqual([{ runs: [{ text: "ab", bold: true }] }]);

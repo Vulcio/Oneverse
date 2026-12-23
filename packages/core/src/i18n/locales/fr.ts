@@ -4843,6 +4843,7 @@ const fr: typeof en = {
     underline: "Souligné",
     bullets: "Puces",
     numbers: "Numéros",
+    list: { bullet: "Puce", numbering: "Numérotation", start: "Commence à", bulletColor: "Couleur de la puce", numberColor: "Couleur du numéro" },
     alignJustify: "Justifié",
     valign: "Position verticale",
     valignTop: "En haut",

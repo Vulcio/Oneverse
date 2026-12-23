@@ -204,7 +204,8 @@ export function paragraphXml(look: PptParagraphLook, context: PptTextContext, ta
     const char = look.numbered ? `<a:buAutoNum type="${NUMBERS[look.numbered.scheme] ?? "arabicPeriod"}" startAt="${Math.max(1, Math.min(32767, look.numbered.start))}"/>` : `<a:buChar char="${escapeXml(String.fromCharCode(look.bulletChar ?? 0x2022)) || "•"}"/>`;
     bullet = `${color}${size}${font}${char}`;
   }
-  return `<${tag} marL="${emu(left)}" indent="${emu(indent)}" algn="${ALIGN[look.align ?? 0] ?? "l"}"${look.rightToLeft ? ' rtl="1"' : ""}${level && tag === "a:pPr" ? ` lvl="${level}"` : ""}>${spacing("lnSpc", look.lineSpacing || undefined)}${spacing("spcBef", look.before)}${spacing("spcAft", look.after)}${bullet}${inside}</${tag}>`;
+  const tabs = look.tabs?.length ? `<a:tabLst>${look.tabs.slice(0, 32).map(({ at, kind }) => `<a:tab pos="${emu(at)}" algn="${["l", "ctr", "r", "dec"][kind] ?? "l"}"/>`).join("")}</a:tabLst>` : "";
+  return `<${tag} marL="${emu(left)}" indent="${emu(indent)}" algn="${ALIGN[look.align ?? 0] ?? "l"}"${look.tabEvery ? ` defTabSz="${emu(look.tabEvery)}"` : ""}${look.rightToLeft ? ' rtl="1"' : ""}${level && tag === "a:pPr" ? ` lvl="${level}"` : ""}>${spacing("lnSpc", look.lineSpacing || undefined)}${spacing("spcBef", look.before)}${spacing("spcAft", look.after)}${bullet}${tabs}${inside}</${tag}>`;
 }
 
 /** A run's look (`a:rPr`, `a:defRPr`, `a:endParaRPr`). */

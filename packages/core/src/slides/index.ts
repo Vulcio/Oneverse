@@ -11,6 +11,7 @@ import { HTML_DECK_LIMITS } from "./html.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./text-doc.js";
+export * from "./lists.js";
 export * from "./edit.js";
 export * from "./passages.js";
 export * from "./from-text.js";
@@ -109,8 +110,14 @@ export const DeckTextRunSchema = z.strictObject({
   letterSpacing: z.number().min(-100).max(200).optional(),
   /** Words drawn as their outline in this colour, hollow inside (PowerPoint's outlined text with no fill). */
   outline: DeckColorSchema.optional(),
+  /** Small and raised, or lowered: the th of 5th, the 2 of H2O. */
+  script: z.enum(["super", "sub"]).optional(),
 });
 export type DeckTextRun = z.infer<typeof DeckTextRunSchema>;
+
+/** How a list's numbers are written; the 1, a or i is the number. */
+export const DECK_NUMBERINGS = ["1.", "1)", "(1)", "1", "a.", "a)", "(a)", "A.", "A)", "(A)", "i.", "i)", "(i)", "I.", "I)", "(I)"] as const;
+export type DeckNumbering = (typeof DECK_NUMBERINGS)[number];
 
 export const DeckParagraphSchema = z.strictObject({
   runs: z.array(DeckTextRunSchema).max(DECK_LIMITS.runs),
@@ -118,6 +125,18 @@ export const DeckParagraphSchema = z.strictObject({
   /** A list's item, and how deep (0 the first level). */
   list: z.enum(["bullet", "number"]).optional(),
   level: z.number().int().min(0).max(8).optional(),
+  /** Its bullet (a • when left out) or number: the bullet's sign, its colour and its size against the words it's before (theirs when left out). */
+  marker: z.strictObject({ char: z.string().min(1).max(8).optional(), color: DeckColorSchema.optional(), size: z.number().min(0.25).max(4).optional() }).optional(),
+  /** How a numbered list's numbers are written ("1." when left out), and the first one; the items of a list say the same (`deckListMarkers`). */
+  numbering: z.enum(DECK_NUMBERINGS).optional(),
+  start: z.number().int().min(1).max(32767).optional(),
+  /** Where its lines start, in canvas units from the box's left; left out, 0, or for a list's item the room its marker and level take. */
+  indent: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
+  /** Where its first line starts from there: under 0, before the others (a list's marker takes that room). */
+  firstLine: z.number().min(-DECK_LIMITS.canvas).max(DECK_LIMITS.canvas).optional(),
+  /** Where its tabs stop, in canvas units from the box's left, in order, then every `tabEvery`; left out, every eight spaces. */
+  tabs: z.array(z.strictObject({ at: z.number().min(0).max(DECK_LIMITS.canvas), align: z.enum(["center", "right"]).optional() })).max(32).optional(),
+  tabEvery: z.number().min(1).max(DECK_LIMITS.canvas).optional(),
   /** Its lines' height, times the size; left out, the text box's. */
   lineHeight: z.number().min(0.5).max(4).optional(),
   /** Room above and below it, in canvas units (none above a box's first paragraph). */

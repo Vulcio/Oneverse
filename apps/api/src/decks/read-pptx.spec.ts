@@ -98,13 +98,11 @@ describe("PowerPoint slides into a deck's (#647)", () => {
   });
 
   it("starts words set in from their box's left where PowerPoint does", () => {
-    const line = (style: string) => `<p style="${style}">${span("font-size: 10pt;", "Words")}</p>`;
-    const drawn = (content: string) => slideFromPptx({ ...slides[0]!, elements: [shape({ content })] } as unknown as PptxSlide, place, files, { name: "Notices.pptx", page: 1 }).elements.find((element) => element.kind === "text")!;
-    const plain = drawn(line("margin-left: 0pt;"));
-    const inset = drawn(line("margin-left: 20pt;text-indent: 0pt;") + line("margin-left: 30pt;text-indent: 0pt;"));
-    expect(inset.x - plain.x).toBe(Math.round(20 * place.scale));
-    expect(plain.w - inset.w).toBe(inset.x - plain.x);
-    expect(drawn(line("margin-left: 20pt;text-indent: -20pt;")).x).toBe(plain.x);
+    const line = (settings: object) => `<p>${span("font-size: 10pt;", `\ue0f0${JSON.stringify({ list: null, level: 0, indent: 0, firstLine: 0, ...settings })}\ue0f1\ue0f2Words`)}</p>`;
+    expect(paragraphsFromHtml(line({ indent: 254000, firstLine: -127000 }) + line({}), 2)).toEqual([
+      { runs: [{ text: "Words", size: 20 }], indent: 40, firstLine: -20 },
+      { runs: [{ text: "Words", size: 20 }] },
+    ]);
   });
 
   it("reads colours and HTML as PowerPoint wrote them", () => {

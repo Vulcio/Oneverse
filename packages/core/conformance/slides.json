@@ -842,6 +842,114 @@
         }
       ]
     },
+    "deckListMarkers": {
+      "about": "What a list shows before each paragraph (issue #845): its bullet (• unless it has its own) or its number, null for none. Numbers run on through deeper and empty items (which show none), and start again after anything else or where the numbering or the number it starts at changes.",
+      "params": [
+        "paragraphs"
+      ],
+      "cases": [
+        {
+          "name": "numbers through deeper and empty items, then again after plain words",
+          "args": [
+            [
+              {
+                "runs": [
+                  {
+                    "text": "One"
+                  }
+                ],
+                "list": "number",
+                "start": 4
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Under it"
+                  }
+                ],
+                "list": "number",
+                "level": 1,
+                "numbering": "a)"
+              },
+              {
+                "runs": [
+                  {
+                    "text": ""
+                  }
+                ],
+                "list": "number",
+                "start": 4
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Two"
+                  }
+                ],
+                "list": "number",
+                "start": 4
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Words"
+                  }
+                ]
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Three"
+                  }
+                ],
+                "list": "number",
+                "numbering": "(I)",
+                "start": 9
+              }
+            ]
+          ],
+          "expected": [
+            "4.",
+            "a)",
+            null,
+            "5.",
+            null,
+            "(IX)"
+          ]
+        },
+        {
+          "name": "bullets, one of its own",
+          "args": [
+            [
+              {
+                "runs": [
+                  {
+                    "text": "One"
+                  }
+                ],
+                "list": "bullet"
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Two"
+                  }
+                ],
+                "list": "bullet",
+                "marker": {
+                  "char": "–",
+                  "color": "#ff0000"
+                }
+              }
+            ]
+          ],
+          "expected": [
+            "•",
+            "–"
+          ]
+        }
+      ]
+    },
     "deckColor": {
       "about": "A colour as a screen draws it: as written, a brand's by its id, null for a brand colour the brand doesn't have or none.",
       "params": [

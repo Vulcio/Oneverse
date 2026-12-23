@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckPlaces, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckSlideName, deckGradientCss, deckMorphPairs, deckPlaces, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -494,31 +494,66 @@ function transformOf(element: DeckElement): string | undefined {
 
 const dashOf = (dash: "dash" | "dot" | undefined, width: number) => (dash === "dash" ? `${width * 4} ${width * 3}` : dash === "dot" ? `0 ${width * 2}` : undefined);
 
-/** A text box's paragraphs: a list's items numbered within their run of the same list and level. */
+/** A text box's paragraphs, each list item after its bullet or number (`deckListMarkers`). */
 function Paragraphs({ paragraphs, size, look }: { paragraphs: DeckParagraph[]; size: number; look: DeckLook }) {
-  const numbers: number[] = [];
+  const markers = deckListMarkers(paragraphs);
   return (
     <>
       {paragraphs.map((paragraph, index) => {
-        const level = paragraph.level ?? 0;
-        const previous = paragraphs[index - 1];
-        numbers[index] = paragraph.list === "number" ? (previous?.list === "number" && (previous.level ?? 0) === level ? numbers[index - 1]! + 1 : 1) : 0;
-        // An empty item shows no bullet, as in PowerPoint.
-        const empty = !paragraph.runs.some((run) => run.text.trim());
-        const marker = empty ? null : paragraph.list === "bullet" ? "•" : paragraph.list === "number" ? `${numbers[index]}.` : null;
+        const marker = markers[index];
         return (
           <p key={index} style={deckParagraphStyle(paragraph, index === 0, !!marker, size)}>
-            {marker ? <span style={{ display: "inline-block", width: "var(--deck-marker)", textIndent: 0 }}>{marker}</span> : null}
-            {paragraph.runs.map((run, at) => (
-              <span key={at} style={deckRunStyle(run, look)}>
-                {run.text}
+            {marker ? (
+              <span style={{ display: "inline-block", minWidth: "var(--deck-marker)", textIndent: 0, textAlign: "left" }}>
+                <span style={deckMarkerStyle(paragraph, size, look)}>{marker}</span>
               </span>
-            ))}
+            ) : null}
+            <Runs paragraph={paragraph} look={look} />
           </p>
         );
       })}
     </>
   );
+}
+
+/** A paragraph's words. Tabs that stop where the paragraph says are placed once its words are laid out. */
+function Runs({ paragraph, look }: { paragraph: DeckParagraph; look: DeckLook }) {
+  const end = useRef<HTMLSpanElement>(null);
+  const loaded = useFontsLoaded();
+  const placed = !!(paragraph.tabs?.length || paragraph.tabEvery) && paragraph.runs.some((run) => run.text.includes("\t"));
+  useLayoutEffect(() => {
+    if (placed && end.current) placeTabs(end.current, paragraph);
+  }, [placed, paragraph, look, loaded]);
+  return (
+    <>
+      {paragraph.runs.map((run, at) => (
+        <span key={at} style={deckRunStyle(run, look)}>
+          {placed ? run.text.split("\t").flatMap((words, part) => (part ? [<span key={part} data-tab="" style={{ display: "inline-block" }} />, words] : [words])) : run.text}
+        </span>
+      ))}
+      {placed ? <span ref={end} /> : null}
+    </>
+  );
+}
+
+/** How wide a tab starting `at` is, with `words` as wide as what comes after it. */
+export function deckTabWidth(paragraph: DeckParagraph, at: number, words: number): number {
+  const stop = deckTabStop(paragraph, at);
+  return Math.max(0, stop.at - at - (stop.align === "right" ? words : stop.align === "center" ? words / 2 : 0));
+}
+
+/** Gives a paragraph's tabs their widths, first to last: up to the next place they stop, or what the words after them leave of it for a stop those end at or are centred on. */
+function placeTabs(end: HTMLElement, paragraph: DeckParagraph) {
+  const tabs = [...end.parentElement!.querySelectorAll<HTMLElement>("[data-tab]")];
+  for (const tab of tabs) tab.style.width = "0px";
+  tabs.forEach((tab, index) => {
+    const at = tab.offsetLeft;
+    const next = tabs[index + 1] ?? end;
+    // An empty tab stands on its line's baseline, which what's on the same line reaches down to.
+    const baseline = tab.offsetTop + tab.offsetHeight;
+    const words = next.offsetTop <= baseline + 1 && next.offsetTop + next.offsetHeight >= baseline - 1 ? next.offsetLeft - at : 0;
+    tab.style.width = `${deckTabWidth(paragraph, at, words)}px`;
+  });
 }
 
 /**
@@ -696,18 +731,20 @@ const paragraphSize = (paragraph: Pick<DeckParagraph, "runs">, box: number) => {
 /** A paragraph's look, in a box whose words are `size`: its spacing, alignment and room for a list's marker. */
 export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, marked: boolean, size: number): CSSProperties {
   const own = paragraphSize(paragraph, size);
+  const indent = paragraph.indent ?? (paragraph.firstLine !== undefined ? 0 : undefined);
   // The room for a marker is the box's, whatever the paragraph's own size, so the points of a list line up.
   const room = (ems: number) => `${Math.round(((ems * size) / own) * 1000) / 1000}em`;
   return {
     ...(own < size ? { fontSize: own } : {}),
-    ...({ "--deck-marker": room(1.2) } as CSSProperties),
+    ...({ "--deck-marker": `${indent === undefined ? 1.2 * size : Math.max(0, -(paragraph.firstLine ?? 0))}px` } as CSSProperties),
     margin: 0,
     marginTop: first ? undefined : paragraph.spaceBefore,
     marginBottom: paragraph.spaceAfter,
     lineHeight: paragraph.lineHeight,
     textAlign: paragraph.align ?? "left",
-    paddingLeft: paragraph.list ? room(1.2 + (paragraph.level ?? 0) * 1.2) : undefined,
-    textIndent: marked ? room(-1.2) : undefined,
+    paddingLeft: indent ?? (paragraph.list ? room(1.2 + (paragraph.level ?? 0) * 1.2) : undefined),
+    textIndent: indent !== undefined ? paragraph.firstLine : marked ? room(-1.2) : undefined,
+    tabSize: paragraph.tabEvery ? `${paragraph.tabEvery}px` : undefined,
     minHeight: "1em",
     // Moved as a whole to where PowerPoint puts the first line, without changing the room they take.
     position: "relative",
@@ -719,6 +756,23 @@ export function deckParagraphStyle(paragraph: DeckParagraph, first: boolean, mar
   };
 }
 
+/** A list's bullet or number: its first words' colour, size and weight, unless it has its own. */
+export function deckMarkerStyle(paragraph: DeckParagraph, size: number, look: DeckLook): CSSProperties {
+  const first = paragraph.runs.find((run) => run.text.trim());
+  const own = (first?.size ?? size) * (paragraph.marker?.size ?? 1);
+  return {
+    color: deckColor(paragraph.marker?.color ?? first?.color, look.brandColors) ?? undefined,
+    fontSize: own === paragraphSize(paragraph, size) ? undefined : own,
+    fontWeight: first?.bold ? 700 : undefined,
+    fontStyle: first?.italic ? "italic" : undefined,
+    // A big bullet doesn't push its line down.
+    lineHeight: own > paragraphSize(paragraph, size) ? 0 : undefined,
+  };
+}
+
+/** How big raised and lowered words are, against the others: PowerPoint's two thirds. */
+const SCRIPT_SIZE = 2 / 3;
+
 /** A run's look: what it says over its box's. */
 export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CSSProperties {
   return {
@@ -729,7 +783,8 @@ export function deckRunStyle(run: Omit<DeckTextRun, "text">, look: DeckLook): CS
     color: run.outline ? "transparent" : (deckColor(run.color, look.brandColors) ?? undefined),
     // PowerPoint's outline is 0.75 pt wide by default: 1.5 canvas units on a 1920-wide slide.
     WebkitTextStroke: run.outline ? `1.5px ${deckColor(run.outline, look.brandColors) ?? "#000000"}` : undefined,
-    fontSize: run.size,
+    fontSize: run.script ? (run.size ? run.size * SCRIPT_SIZE : `${SCRIPT_SIZE}em`) : run.size,
+    ...(run.script ? { verticalAlign: run.script, lineHeight: 0 } : {}),
     fontFamily: run.font ? fontOf(run.font, look) : undefined,
     letterSpacing: run.letterSpacing,
   };
