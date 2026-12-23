@@ -270,6 +270,9 @@ importers:
       '@tanstack/react-start':
         specifier: ^1.170.1
         version: 1.170.1(@types/react@19.3.4)(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@5.9.3)(yaml@2.9.1))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(rollup@4.63.2)
+      '@tanstack/react-table':
+        specifier: ^8.21.3
+        version: 8.21.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       i18next:
         specifier: ^26.7.2
         version: 26.7.2(typescript@5.9.3)

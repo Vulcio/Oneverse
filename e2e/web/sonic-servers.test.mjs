@@ -3,7 +3,7 @@
 // stand-in is on localhost); the card isn't on a team's page before; its admin connects the team's server there and
 // tests it; on a team song's Audio tab, separating names the team's server. Screenshots go to e2e/.artifacts.
 import { chromium } from "playwright";
-import { API, SP, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, SP, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeDemucs, toneWav } from "../lib/fake-demucs.mjs";
 
 let page;
@@ -42,7 +42,7 @@ try {
 
   await step("Admin: no server of its own, teams and organisations allowed theirs, on private addresses too", async () => {
     page = adminPage;
-    await page.goto(`${WEB}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/stem-separation`);
     await page.getByText("Optional: teams and organisations").waitFor();
     await page.getByTestId("stem-own-list").getByText("Connected", { exact: true }).waitFor();
     await page.getByTestId("stem-own-servers").check();
@@ -79,7 +79,7 @@ try {
 
   await step("Admin lists it, whose it is", async () => {
     page = adminPage;
-    await page.goto(`${WEB}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/stem-separation`);
     await page.getByTestId("stem-own-list").getByText(team.name).waitFor();
   });
 

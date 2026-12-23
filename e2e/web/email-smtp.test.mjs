@@ -5,7 +5,7 @@
 // test's error; the password is never sent back; reverted, mail is only logged
 // again.
 import { chromium } from "playwright";
-import { API, ORIGIN, WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, ORIGIN, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeSmtp } from "../lib/fake-smtp.mjs";
 
 const { received, port, server } = await startFakeSmtp();
@@ -36,7 +36,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Auth: an SMTP server saved, and the test email goes through it", async () => {
-    await page.goto(`${WEB}/admin/auth`);
+    await page.goto(`${ONEVERSE}/admin/auth`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("email-provider").selectOption("smtp");
     await page.getByTestId("smtp-host").fill("127.0.0.1");

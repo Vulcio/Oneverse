@@ -82,7 +82,7 @@ const openActions = async (user, item) => {
 await step("admin sees the users table with status and storage", async () => {
   await signInUi(adminPage, admin.email);
   await adminPage.waitForURL("**/library");
-  await adminPage.goto(`${WEB}/admin/users`);
+  await adminPage.goto(`${ONEVERSE}/admin/users`);
   await adminPage.waitForLoadState("networkidle");
   await rowFor(owner).getByText("Verified").filter({ visible: true }).waitFor();
   await rowFor(owner).getByText("0 B / 50.0 MB").waitFor();
@@ -180,7 +180,7 @@ await step("admin deletes a user together with their content", async () => {
 });
 
 await step("admin sets and resets the default storage limit", async () => {
-  await adminPage.goto(`${WEB}/admin/storage`);
+  await adminPage.goto(`${ONEVERSE}/admin/storage`);
   await adminPage.waitForLoadState("networkidle");
   await adminPage.getByLabel("Default limit per user (MB)").fill("60");
   const card = adminPage.locator('[data-slot="card"]').filter({ hasText: "Storage limits" });

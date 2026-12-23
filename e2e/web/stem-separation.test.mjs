@@ -6,7 +6,7 @@
 // the finer ones in their place; a recording made into it listed apart;
 // separated again as 6 parts, replacing the first stems.
 import { chromium } from "playwright";
-import { API, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { FAKE_DEMUCS_KEY, FAKE_DEMUCS_URL, startFakeDemucs, toneWav } from "../lib/fake-demucs.mjs";
 
 let page;
@@ -37,7 +37,7 @@ try {
 
   await step("Admin > Stem separation: the server saved, its connection tested", async () => {
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/stem-separation`);
+    await page.goto(`${ONEVERSE}/admin/stem-separation`);
     await page.getByRole("heading", { name: "Stem separation" }).waitFor();
     await page.getByTestId("stem-source").getByText("Nothing configured").waitFor();
     await page.getByLabel("API address").fill(FAKE_DEMUCS_URL);
@@ -50,7 +50,7 @@ try {
   });
 
   await step("Admin > Users: the Stem separation role given to them (issue #160)", async () => {
-    await page.goto(`${WEB}/admin/users`);
+    await page.goto(`${ONEVERSE}/admin/users`);
     await page.getByPlaceholder("Search by name or email…").fill(singer.email);
     const row = page.getByRole("row").filter({ hasText: singer.email });
     await row.getByRole("button", { name: /Stems page singer/ }).click();

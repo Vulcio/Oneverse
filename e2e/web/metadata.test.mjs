@@ -8,7 +8,7 @@
 // and in it the Apple Music API's key (issue #87) and Spotify's app.
 import { chromium } from "playwright";
 import { generateKeyPairSync } from "node:crypto";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { FAKE_PROVIDERS_URL, appleMusicKey, spotifyApp, startFakeProviders } from "../lib/fake-providers.mjs";
 
 const fake = await startFakeProviders();
@@ -93,7 +93,7 @@ await step("adding a song: the search runs by itself, Use all", async () => {
 });
 
 await step("the admin's providers: reordered, one off, reverted", async () => {
-  await page.goto(`${WEB}/admin/metadata`);
+  await page.goto(`${ONEVERSE}/admin/metadata`);
   const card = page.getByTestId("metadata-providers");
   await card.getByText("Currently using: the defaults").waitFor();
   await card.getByRole("button", { name: "Move Deezer up" }).click();

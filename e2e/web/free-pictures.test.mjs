@@ -4,7 +4,7 @@
 // filling the slide behind everything; no page errors. Against the suites'
 // stand-ins (lib/fake-providers.mjs).
 import { chromium } from "playwright";
-import { SLIDES, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, SLIDES, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { freePictures, startFakeProviders } from "../lib/fake-providers.mjs";
 
 let page;
@@ -29,7 +29,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Free pictures: no key yet, the Pexels key saved and tested", async () => {
-    await page.goto(`${WEB}/admin/free-pictures`);
+    await page.goto(`${ONEVERSE}/admin/free-pictures`);
     await page.waitForLoadState("networkidle");
     await page.getByTestId("free-pictures-pexels-source").getByText("no API key").waitFor();
     await page.getByTestId("setup-pexels").waitFor();

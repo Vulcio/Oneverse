@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
+import { appAddresses } from "#/lib/apps";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 
@@ -12,6 +13,8 @@ export const Route = createFileRoute("/_protected/admin/catalogs")({
 function AdminCatalogsPage() {
   const { t } = useTranslation();
   const catalogs = Route.useLoaderData();
+  // A catalogue is written in Songverse, where its songs are.
+  const { songverse } = appAddresses();
 
   return (
     <div className="flex flex-col gap-6">
@@ -20,7 +23,7 @@ function AdminCatalogsPage() {
           <h1 className="text-2xl font-semibold">{t("nav.adminCatalogs")}</h1>
           <p className="text-sm text-muted-foreground">{t("songbookCatalog.description")}</p>
         </div>
-        <Button render={<Link to="/songbook-catalogs/new" />}>{t("songbookCatalog.createCatalog")}</Button>
+        <Button render={<a href={`${songverse}/songbook-catalogs/new`} />}>{t("songbookCatalog.createCatalog")}</Button>
       </div>
 
       <Card>
@@ -31,9 +34,8 @@ function AdminCatalogsPage() {
             <ul className="flex flex-col divide-y">
               {catalogs.map((catalog) => (
                 <li key={catalog.id}>
-                  <Link
-                    to="/songbook-catalogs/$catalogId"
-                    params={{ catalogId: catalog.id }}
+                  <a
+                    href={`${songverse}/songbook-catalogs/${catalog.id}`}
                     className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 hover:text-primary"
                   >
                     <div>
@@ -48,7 +50,7 @@ function AdminCatalogsPage() {
                         {t("songbookCatalog.licensed")}
                       </span>
                     ) : null}
-                  </Link>
+                  </a>
                 </li>
               ))}
             </ul>

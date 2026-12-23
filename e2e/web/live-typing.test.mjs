@@ -2,7 +2,7 @@
 // shows in the other's as it's typed, with their caret; undo takes back one's own typing only; one save is everyone's; text
 // mode only reads while others are there; a save from elsewhere starts everyone over; off, each editor works alone as before.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, tag, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -19,14 +19,14 @@ await api(admin, "DELETE", "/admin/collaboration");
 
 const browser = await chromium.launch();
 const errors = [];
-const open = async (who, path = `/library/${song.id}?tab=editor`) => {
+const open = async (who, address = `${WEB}/library/${song.id}?tab=editor`) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await context.newPage();
   p.on("pageerror", (error) => errors.push(error.message));
   await signIn(p, who);
   await p.evaluate(() => localStorage.setItem("songverse.mode", "edit"));
-  await p.goto(`${WEB}${path}`);
-  if (path.includes("tab=editor")) await p.locator(".ProseMirror").waitFor();
+  await p.goto(address);
+  if (address.includes("tab=editor")) await p.locator(".ProseMirror").waitFor();
   return p;
 };
 const prose = (p) => p.locator(".ProseMirror");
@@ -57,7 +57,7 @@ const typeAtEndOf = async (p, text, words) => {
 };
 
 try {
-  const adminPage = await open(admin, "/admin/collaboration");
+  const adminPage = await open(admin, `${ONEVERSE}/admin/collaboration`);
   page = adminPage;
   await step("Admin > Collaboration turns live co-editing on", async () => {
     const box = adminPage.getByTestId("collaboration-liveCoEditing");

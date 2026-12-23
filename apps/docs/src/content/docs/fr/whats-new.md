@@ -13,13 +13,14 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Se repérer
 
-- La colonne garde ses noms en regroupant : **Bibliothèque** (les Recueils dans son panneau), **Déroulés**, **Mon calendrier**, **Communauté** (Équipes, Organisations, Personnes), **Outils** (Métronome, Accordeur, Bible), **Écrans** (l'Opérateur) et **Administration** (la Relecture). Épinglez ce dont vous vous servez le plus à côté de son groupe, depuis son panneau ; avec une souris, s'arrêter sur un élément de la colonne montre son panneau. Les listes de chants s'appellent maintenant des **déroulés**. L'**Aide** est dans le menu de votre compte (voir [Se repérer](/fr/getting-started/#se-repérer)).
+- La colonne garde ses noms en regroupant : **Bibliothèque** (les Recueils dans son panneau), **Déroulés**, **Mon calendrier**, **Communauté** (Équipes, Organisations, Personnes), **Outils** (Métronome, Accordeur, Bible), **Écrans** (l'Opérateur), puis **Relecture** et **Administration** pour qui les a. Épinglez ce dont vous vous servez le plus à côté de son groupe, depuis son panneau ; avec une souris, s'arrêter sur un élément de la colonne montre son panneau. Les listes de chants s'appellent maintenant des **déroulés**. L'**Aide** est dans le menu de votre compte (voir [Se repérer](/fr/getting-started/#se-repérer)).
 - Une seule barre latérale sur chaque page : une colonne qui nomme chaque partie de Songverse - les sections, Mon calendrier, les outils, l'Aide, la Relecture et l'Administration - et à côté un panneau qui liste ce que contient la section où vous êtes, sur un niveau, avec un bouton retour qui dit où il mène. Sur téléphone, le menu contient les deux ; quand ses noms ne tiennent pas, la colonne ne montre que ses icônes, et elle ne défile jamais. Le bouton pour changer d'application est maintenant le logo de Songverse, avec une petite flèche dans son coin (voir [Se repérer](/fr/getting-started/#se-repérer)).
 
 ### Paramètres
 
 - Une seule page **Paramètres**, la même dans toutes les applications : **Compte** et **Notifications** pour toutes, puis ceux de chaque application (**Songverse**, **Oneverse Plan**). Votre nom en deux parties, le clair ou le sombre gardé sur votre compte, un mot de passe que vous pouvez changer, et des notifications par sections, à activer d'un coup ou une par une (voir [Votre compte](/fr/account/)).
 - Les **Sauvegardes** sont dans vos paramètres Oneverse, puisqu'elles contiennent vos présentations et vos quiz autant que vos chants (voir [Sauvegardes](/fr/backups/)).
+- L'**administration** passe de Songverse à Oneverse, un seul endroit pour tout le serveur, ses pages regroupées. Ouvrez-la depuis n'importe quelle application, sous **Changer d'application** (voir [Administrateurs globaux](/fr/admin/#administrateurs-globaux)).
 
 ### Annonces
 

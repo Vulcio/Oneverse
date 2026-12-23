@@ -89,12 +89,18 @@ and `AuthSettings` models):
   requests served by another without a restart.
 - Partial-update ("PATCH-like") save semantics: a field left `undefined`
   keeps its current value, an empty string clears it.
-- A matching Admin page (`apps/web/src/routes/_protected/admin/*.tsx`)
+- A matching Admin page (`apps/oneverse/src/routes/_protected/admin/*.tsx`)
   with a "Currently using: database / env / nothing configured" line, and
   a "Revert to environment variables" action (with a confirm step) beside
   "Save configuration". These pages always call the NestJS API via
-  `apiClient` (see `packages/core/src/api-client/index.ts`) - the web app
+  `apiClient` (see `packages/core/src/api-client/index.ts`) - a web app
   has no direct database access at all (see below).
+
+Admin is Oneverse's (issue #850), one for every app: a new page goes in one
+of the groups of `apps/oneverse/src/components/admin-shell.tsx` (people, the
+server, content several apps share, or one app's own), never in an app. The
+apps open it from their app switcher (`AppSwitcher`'s `admin`), and
+Songverse's old `/admin/…` addresses redirect there.
 
 Both `StorageSettings` and `AuthSettings` are managed through
 `AdminController`/`AdminService` in `apps/api` (`GET/PUT/DELETE

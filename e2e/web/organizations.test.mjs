@@ -3,7 +3,7 @@
 // the team's page, and invites someone by link, who lands on its page; a
 // global admin sees it in Admin > Organisations and changes the mode there.
 import { chromium } from "playwright";
-import { PLANIVERSE, WEB, api, finish, sidebarGo, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, PLANIVERSE, WEB, api, finish, sidebarGo, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -59,7 +59,7 @@ try {
   await step("Admin > Organisations: listed, and the mode changed and reverted", async () => {
     await page.context().clearCookies();
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/organizations`);
+    await page.goto(`${ONEVERSE}/admin/organizations`);
     await page.getByTestId("admin-organizations").getByText(name).waitFor();
     // Where Planiverse is deployed (issue #241).
     await page.getByTestId("planiverse-address").getByText(PLANIVERSE).waitFor();

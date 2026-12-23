@@ -10,7 +10,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { apiClient } from "#/lib/api-client";
-import { docsPageUrl } from "#/lib/docs";
+import { docsPageUrl } from "@oneverse/app/docs";
 import { FieldError } from "@oneverse/ui/components/field";
 
 export const Route = createFileRoute("/_protected/admin/plugins")({

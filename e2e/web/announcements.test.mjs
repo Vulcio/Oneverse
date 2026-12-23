@@ -5,7 +5,7 @@
 // admin writes theirs on its page. Nothing here goes to everyone: other
 // suites share the database.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -28,7 +28,7 @@ try {
 
   await step("Admin > Announcements: written in English and French, seen as the bell will show it, sent to an organisation", async () => {
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/announcements`);
+    await page.goto(`${ONEVERSE}/admin/announcements`);
     await page.getByTestId("announcement-new").click();
     await page.getByTestId("announcement-title-en").fill(title);
     await page.getByTestId("announcement-body-en").fill("Pinch to zoom charts.");

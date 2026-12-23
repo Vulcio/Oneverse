@@ -1,13 +1,14 @@
 import type { AppKey, AppLink } from "@oneverse/core";
 import { useRouterState } from "@tanstack/react-router";
-import { CalendarDays, Check, ChevronDown, House, LayoutGrid, Monitor, Music, Presentation, type LucideIcon } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, House, LayoutGrid, Monitor, Music, Presentation, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
 import { appHref, loadApps } from "../apps";
+import { oneverseUrl } from "../public-env";
 
 /** Each app's icon and colour (issue #552): the hub's tiles and the switcher's. */
 export const APP_LOOKS: Record<AppKey, { icon: LucideIcon; tint: string }> = {
@@ -50,16 +51,21 @@ export function useApps(api: { listMyApps(): Promise<AppLink[]> }): AppLink[] | 
  * As the app's logo (`logo`, issue #668): the app's own tile, with a small
  * chevron on its corner saying it opens; with nowhere else to go, `alone`
  * in its place (the logo, as a link home).
+ *
+ * For a global admin (`admin`), Admin too, under the apps: it's Oneverse's,
+ * the same from every app (issue #850).
  */
 export function AppSwitcher({
   current,
   api,
+  admin = false,
   className,
   logo,
   alone = null,
 }: {
   current: AppKey;
   api: { listMyApps(): Promise<AppLink[]> };
+  admin?: boolean;
   className?: string;
   logo?: boolean;
   alone?: ReactNode;
@@ -69,7 +75,7 @@ export function AppSwitcher({
   const apps = useApps(api);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Hidden only once the API said there's nowhere else to go.
-  if (apps && apps.filter((one) => one.app !== current).length === 0) return alone;
+  if (!admin && apps && apps.filter((one) => one.app !== current).length === 0) return alone;
   const { icon: Logo, tint: logoTint } = APP_LOOKS[current];
   return (
     <DropdownMenu>
@@ -117,6 +123,17 @@ export function AppSwitcher({
             </DropdownMenuLinkItem>
           );
         })}
+        {admin ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLinkItem href={`${oneverseUrl()}/admin`} className="gap-3 py-2" data-testid="app-switcher-admin">
+              <span className="flex size-7 items-center justify-center rounded-md bg-muted [&_svg]:size-4">
+                <ShieldCheck />
+              </span>
+              <span className="flex-1">{t("nav.admin")}</span>
+            </DropdownMenuLinkItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

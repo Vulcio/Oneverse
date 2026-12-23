@@ -1,5 +1,5 @@
 import { addressLine, formatPhone, type AdminOrganizationRequest, type OrganizationMode } from "@oneverse/core";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
@@ -9,6 +9,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { apiClient } from "#/lib/api-client";
+import { planningHost } from "#/lib/apps";
 import { forgetMyOrganizations } from "@oneverse/planning/organizations";
 import { FieldError } from "@oneverse/ui/components/field";
 
@@ -283,9 +284,9 @@ function AdminOrganizationsPage() {
               {summary.organizations.map((organization) => (
                 <li key={organization.id} className="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0 last:pb-0" data-organization={organization.id}>
                   <div className="min-w-0">
-                    <Link to="/organizations/$organizationId" params={{ organizationId: organization.id }} className="text-sm font-medium hover:text-primary">
+                    <a href={planningHost().links.organization(organization.id)} className="text-sm font-medium hover:text-primary">
                       {organization.name}
-                    </Link>
+                    </a>
                     <p className="text-xs text-muted-foreground">
                       {t("organizations.teamCount", { count: organization.teamCount })} · {t("organizations.members", { count: organization.memberCount })} ·{" "}
                       {t("organizations.adminAdmins", { names: organization.admins.map((admin) => admin.displayName).join(", ") || "-" })}

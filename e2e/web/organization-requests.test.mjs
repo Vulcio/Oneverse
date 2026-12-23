@@ -4,7 +4,7 @@
 // Organisations, and its new admin finds its setup checklist on its page,
 // ticked as they go, and puts it away.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -61,7 +61,7 @@ try {
   await step("a global admin sees it, what it looks like and the note, and approves it", async () => {
     await page.context().clearCookies();
     await signIn(page, admin);
-    await page.goto(`${WEB}/admin/organizations`);
+    await page.goto(`${ONEVERSE}/admin/organizations`);
     const request = page.locator("[data-request]").filter({ hasText: "Alice Le Gall" });
     await request.getByText("We're the chapel by the harbour").waitFor();
     await request.getByTestId("request-looks-like").getByText(name).waitFor();

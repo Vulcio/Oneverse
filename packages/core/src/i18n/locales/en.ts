@@ -1784,7 +1784,6 @@ const en = {
     screens: "Screens",
     operator: "Operator",
     documentation: "Documentation",
-    adminDashboard: "Dashboard",
     metronome: "Metronome",
     offlineStorage: "Offline storage",
     platform: "Platform",
@@ -2157,6 +2156,8 @@ const en = {
   },
   admin: {
     title: "Admin",
+    page: "Page",
+    groups: { people: "People", server: "Server", content: "Shared content", songverse: "Songverse", slides: "Slides" },
     description: "Operational tools for global admins.",
     serverPageDescription: "The version running, the background jobs, and the database's maintenance tasks.",
     serverAndApi: "Server & API",

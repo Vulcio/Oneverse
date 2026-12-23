@@ -1,6 +1,4 @@
-// The user documentation (apps/docs), published at docs.oneverse.top in
-// English (at the root) and French (under /fr/).
-const DOCS_URL = "https://docs.oneverse.top";
+import { DOCS_URL } from "@oneverse/app/docs";
 
 // The docs page for each part of the app, by the path it starts with.
 const PAGES: [RegExp, string][] = [
@@ -31,9 +29,8 @@ const PAGES: [RegExp, string][] = [
   // A date's page (issue #575).
   [/^\/events\//, "teams"],
   [/^\/series\//, "teams"],
-  // Admin > Plugins (issue #157): the Song provider plugin's page.
-  [/^\/admin\/plugins/, "song-providers"],
-  [/^\/(admin|review)/, "admin"],
+  // Admin is Oneverse's (issue #850), with a Help link of its own.
+  [/^\/review/, "admin"],
   [/^\/dashboard/, "account"],
   [/^\/notifications/, "account"],
   [/^\/settings/, "account"],
@@ -60,10 +57,4 @@ export function docsUrl(pathname: string, language: string, view?: string): stri
   const page = PAGES.find(([pattern]) => pattern.test(pathname))?.[1];
   const locale = language.startsWith("fr") ? "/fr" : "";
   return `${DOCS_URL}${locale}/${page ? `${page}/` : ""}${view ? `?view=${view}` : ""}`;
-}
-
-/** A named docs page (`sonic`, `sonic#docker`), in their language. */
-export function docsPageUrl(page: string, language: string): string {
-  const [slug, anchor] = page.split("#");
-  return `${DOCS_URL}${language.startsWith("fr") ? "/fr" : ""}/${slug}/${anchor ? `#${anchor}` : ""}`;
 }

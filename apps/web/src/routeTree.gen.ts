@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as ScreenRouteImport } from './routes/screen'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
-import { Route as ProtectedAdminRouteImport } from './routes/_protected/admin'
 import { Route as ProtectedBibleRouteImport } from './routes/_protected/bible'
 import { Route as ProtectedCalendarRouteImport } from './routes/_protected/calendar'
 import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dashboard'
@@ -26,6 +25,7 @@ import { Route as ProtectedQuickSelectionRouteImport } from './routes/_protected
 import { Route as ProtectedReviewRouteImport } from './routes/_protected/review'
 import { Route as ProtectedScreensRouteImport } from './routes/_protected/screens'
 import { Route as ProtectedTunerRouteImport } from './routes/_protected/tuner'
+import { Route as AdminSplatRouteImport } from './routes/admin.$'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignOutRouteImport } from './routes/auth.sign-out'
@@ -37,29 +37,6 @@ import { Route as RegistrationTokenRouteImport } from './routes/registration.$to
 import { Route as SetInviteTokenRouteImport } from './routes/set-invite.$token'
 import { Route as SpeakerTokenRouteImport } from './routes/speaker.$token'
 import { Route as TransferTokenRouteImport } from './routes/transfer.$token'
-import { Route as ProtectedAdminIndexRouteImport } from './routes/_protected/admin/index'
-import { Route as ProtectedAdminAgentsRouteImport } from './routes/_protected/admin/agents'
-import { Route as ProtectedAdminAnnouncementsRouteImport } from './routes/_protected/admin/announcements'
-import { Route as ProtectedAdminAuthRouteImport } from './routes/_protected/admin/auth'
-import { Route as ProtectedAdminBackupsRouteImport } from './routes/_protected/admin/backups'
-import { Route as ProtectedAdminBiblesRouteImport } from './routes/_protected/admin/bibles'
-import { Route as ProtectedAdminCatalogsRouteImport } from './routes/_protected/admin/catalogs'
-import { Route as ProtectedAdminCollaborationRouteImport } from './routes/_protected/admin/collaboration'
-import { Route as ProtectedAdminErrorReportingRouteImport } from './routes/_protected/admin/error-reporting'
-import { Route as ProtectedAdminFeaturesRouteImport } from './routes/_protected/admin/features'
-import { Route as ProtectedAdminFreePicturesRouteImport } from './routes/_protected/admin/free-pictures'
-import { Route as ProtectedAdminInstrumentsRouteImport } from './routes/_protected/admin/instruments'
-import { Route as ProtectedAdminMetadataRouteImport } from './routes/_protected/admin/metadata'
-import { Route as ProtectedAdminNotificationsRouteImport } from './routes/_protected/admin/notifications'
-import { Route as ProtectedAdminOrganizationsRouteImport } from './routes/_protected/admin/organizations'
-import { Route as ProtectedAdminPluginsRouteImport } from './routes/_protected/admin/plugins'
-import { Route as ProtectedAdminRolesRouteImport } from './routes/_protected/admin/roles'
-import { Route as ProtectedAdminSecurityRouteImport } from './routes/_protected/admin/security'
-import { Route as ProtectedAdminServerRouteImport } from './routes/_protected/admin/server'
-import { Route as ProtectedAdminStemSeparationRouteImport } from './routes/_protected/admin/stem-separation'
-import { Route as ProtectedAdminStorageRouteImport } from './routes/_protected/admin/storage'
-import { Route as ProtectedAdminTeamsRouteImport } from './routes/_protected/admin/teams'
-import { Route as ProtectedAdminUsersRouteImport } from './routes/_protected/admin/users'
 import { Route as ProtectedBrandsBrandIdRouteImport } from './routes/_protected/brands.$brandId'
 import { Route as ProtectedLibraryIndexRouteImport } from './routes/_protected/library/index'
 import { Route as ProtectedLibrarySongVersionIdRouteImport } from './routes/_protected/library/$songVersionId'
@@ -116,11 +93,6 @@ const ScreenRoute = ScreenRouteImport.update({
 const ProtectedAccountRoute = ProtectedAccountRouteImport.update({
   id: '/account',
   path: '/account',
-  getParentRoute: () => ProtectedRoute,
-} as any)
-const ProtectedAdminRoute = ProtectedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
   getParentRoute: () => ProtectedRoute,
 } as any)
 const ProtectedBibleRoute = ProtectedBibleRouteImport.update({
@@ -183,6 +155,11 @@ const ProtectedTunerRoute = ProtectedTunerRouteImport.update({
   path: '/tuner',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const AdminSplatRoute = AdminSplatRouteImport.update({
+  id: '/admin/$',
+  path: '/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -237,129 +214,6 @@ const TransferTokenRoute = TransferTokenRouteImport.update({
   id: '/transfer/$token',
   path: '/transfer/$token',
   getParentRoute: () => rootRouteImport,
-} as any)
-const ProtectedAdminIndexRoute = ProtectedAdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminAgentsRoute = ProtectedAdminAgentsRouteImport.update({
-  id: '/agents',
-  path: '/agents',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminAnnouncementsRoute =
-  ProtectedAdminAnnouncementsRouteImport.update({
-    id: '/announcements',
-    path: '/announcements',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminAuthRoute = ProtectedAdminAuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminBackupsRoute = ProtectedAdminBackupsRouteImport.update({
-  id: '/backups',
-  path: '/backups',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminBiblesRoute = ProtectedAdminBiblesRouteImport.update({
-  id: '/bibles',
-  path: '/bibles',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminCatalogsRoute = ProtectedAdminCatalogsRouteImport.update({
-  id: '/catalogs',
-  path: '/catalogs',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminCollaborationRoute =
-  ProtectedAdminCollaborationRouteImport.update({
-    id: '/collaboration',
-    path: '/collaboration',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminErrorReportingRoute =
-  ProtectedAdminErrorReportingRouteImport.update({
-    id: '/error-reporting',
-    path: '/error-reporting',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminFeaturesRoute = ProtectedAdminFeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminFreePicturesRoute =
-  ProtectedAdminFreePicturesRouteImport.update({
-    id: '/free-pictures',
-    path: '/free-pictures',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminInstrumentsRoute =
-  ProtectedAdminInstrumentsRouteImport.update({
-    id: '/instruments',
-    path: '/instruments',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminMetadataRoute = ProtectedAdminMetadataRouteImport.update({
-  id: '/metadata',
-  path: '/metadata',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminNotificationsRoute =
-  ProtectedAdminNotificationsRouteImport.update({
-    id: '/notifications',
-    path: '/notifications',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminOrganizationsRoute =
-  ProtectedAdminOrganizationsRouteImport.update({
-    id: '/organizations',
-    path: '/organizations',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminPluginsRoute = ProtectedAdminPluginsRouteImport.update({
-  id: '/plugins',
-  path: '/plugins',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminRolesRoute = ProtectedAdminRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminSecurityRoute = ProtectedAdminSecurityRouteImport.update({
-  id: '/security',
-  path: '/security',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminServerRoute = ProtectedAdminServerRouteImport.update({
-  id: '/server',
-  path: '/server',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminStemSeparationRoute =
-  ProtectedAdminStemSeparationRouteImport.update({
-    id: '/stem-separation',
-    path: '/stem-separation',
-    getParentRoute: () => ProtectedAdminRoute,
-  } as any)
-const ProtectedAdminStorageRoute = ProtectedAdminStorageRouteImport.update({
-  id: '/storage',
-  path: '/storage',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminTeamsRoute = ProtectedAdminTeamsRouteImport.update({
-  id: '/teams',
-  path: '/teams',
-  getParentRoute: () => ProtectedAdminRoute,
-} as any)
-const ProtectedAdminUsersRoute = ProtectedAdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => ProtectedAdminRoute,
 } as any)
 const ProtectedBrandsBrandIdRoute = ProtectedBrandsBrandIdRouteImport.update({
   id: '/brands/$brandId',
@@ -576,7 +430,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/screen': typeof ScreenRoute
   '/account': typeof ProtectedAccountRoute
-  '/admin': typeof ProtectedAdminRouteWithChildren
   '/bible': typeof ProtectedBibleRoute
   '/calendar': typeof ProtectedCalendarRoute
   '/dashboard': typeof ProtectedDashboardRoute
@@ -589,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/review': typeof ProtectedReviewRouteWithChildren
   '/screens': typeof ProtectedScreensRoute
   '/tuner': typeof ProtectedTunerRoute
+  '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
@@ -600,28 +454,6 @@ export interface FileRoutesByFullPath {
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
-  '/admin/agents': typeof ProtectedAdminAgentsRoute
-  '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
-  '/admin/auth': typeof ProtectedAdminAuthRoute
-  '/admin/backups': typeof ProtectedAdminBackupsRoute
-  '/admin/bibles': typeof ProtectedAdminBiblesRoute
-  '/admin/catalogs': typeof ProtectedAdminCatalogsRoute
-  '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
-  '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
-  '/admin/features': typeof ProtectedAdminFeaturesRoute
-  '/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
-  '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
-  '/admin/metadata': typeof ProtectedAdminMetadataRoute
-  '/admin/notifications': typeof ProtectedAdminNotificationsRoute
-  '/admin/organizations': typeof ProtectedAdminOrganizationsRoute
-  '/admin/plugins': typeof ProtectedAdminPluginsRoute
-  '/admin/roles': typeof ProtectedAdminRolesRoute
-  '/admin/security': typeof ProtectedAdminSecurityRoute
-  '/admin/server': typeof ProtectedAdminServerRoute
-  '/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
-  '/admin/storage': typeof ProtectedAdminStorageRoute
-  '/admin/teams': typeof ProtectedAdminTeamsRoute
-  '/admin/users': typeof ProtectedAdminUsersRoute
   '/brands/$brandId': typeof ProtectedBrandsBrandIdRoute
   '/library/$songVersionId': typeof ProtectedLibrarySongVersionIdRoute
   '/library/artists': typeof ProtectedLibraryArtistsRoute
@@ -643,7 +475,6 @@ export interface FileRoutesByFullPath {
   '/songbooks/new': typeof ProtectedSongbooksNewRoute
   '/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/teams/new': typeof ProtectedTeamsNewRoute
-  '/admin/': typeof ProtectedAdminIndexRoute
   '/library/': typeof ProtectedLibraryIndexRoute
   '/organizations/': typeof ProtectedOrganizationsIndexRoute
   '/review/': typeof ProtectedReviewIndexRoute
@@ -677,6 +508,7 @@ export interface FileRoutesByTo {
   '/quick-selection': typeof ProtectedQuickSelectionRoute
   '/screens': typeof ProtectedScreensRoute
   '/tuner': typeof ProtectedTunerRoute
+  '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
@@ -688,28 +520,6 @@ export interface FileRoutesByTo {
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
-  '/admin/agents': typeof ProtectedAdminAgentsRoute
-  '/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
-  '/admin/auth': typeof ProtectedAdminAuthRoute
-  '/admin/backups': typeof ProtectedAdminBackupsRoute
-  '/admin/bibles': typeof ProtectedAdminBiblesRoute
-  '/admin/catalogs': typeof ProtectedAdminCatalogsRoute
-  '/admin/collaboration': typeof ProtectedAdminCollaborationRoute
-  '/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
-  '/admin/features': typeof ProtectedAdminFeaturesRoute
-  '/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
-  '/admin/instruments': typeof ProtectedAdminInstrumentsRoute
-  '/admin/metadata': typeof ProtectedAdminMetadataRoute
-  '/admin/notifications': typeof ProtectedAdminNotificationsRoute
-  '/admin/organizations': typeof ProtectedAdminOrganizationsRoute
-  '/admin/plugins': typeof ProtectedAdminPluginsRoute
-  '/admin/roles': typeof ProtectedAdminRolesRoute
-  '/admin/security': typeof ProtectedAdminSecurityRoute
-  '/admin/server': typeof ProtectedAdminServerRoute
-  '/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
-  '/admin/storage': typeof ProtectedAdminStorageRoute
-  '/admin/teams': typeof ProtectedAdminTeamsRoute
-  '/admin/users': typeof ProtectedAdminUsersRoute
   '/brands/$brandId': typeof ProtectedBrandsBrandIdRoute
   '/library/$songVersionId': typeof ProtectedLibrarySongVersionIdRoute
   '/library/artists': typeof ProtectedLibraryArtistsRoute
@@ -731,7 +541,6 @@ export interface FileRoutesByTo {
   '/songbooks/new': typeof ProtectedSongbooksNewRoute
   '/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/teams/new': typeof ProtectedTeamsNewRoute
-  '/admin': typeof ProtectedAdminIndexRoute
   '/library': typeof ProtectedLibraryIndexRoute
   '/organizations': typeof ProtectedOrganizationsIndexRoute
   '/review': typeof ProtectedReviewIndexRoute
@@ -756,7 +565,6 @@ export interface FileRoutesById {
   '/_protected': typeof ProtectedRouteWithChildren
   '/screen': typeof ScreenRoute
   '/_protected/account': typeof ProtectedAccountRoute
-  '/_protected/admin': typeof ProtectedAdminRouteWithChildren
   '/_protected/bible': typeof ProtectedBibleRoute
   '/_protected/calendar': typeof ProtectedCalendarRoute
   '/_protected/dashboard': typeof ProtectedDashboardRoute
@@ -769,6 +577,7 @@ export interface FileRoutesById {
   '/_protected/review': typeof ProtectedReviewRouteWithChildren
   '/_protected/screens': typeof ProtectedScreensRoute
   '/_protected/tuner': typeof ProtectedTunerRoute
+  '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
@@ -780,28 +589,6 @@ export interface FileRoutesById {
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/speaker/$token': typeof SpeakerTokenRoute
   '/transfer/$token': typeof TransferTokenRoute
-  '/_protected/admin/agents': typeof ProtectedAdminAgentsRoute
-  '/_protected/admin/announcements': typeof ProtectedAdminAnnouncementsRoute
-  '/_protected/admin/auth': typeof ProtectedAdminAuthRoute
-  '/_protected/admin/backups': typeof ProtectedAdminBackupsRoute
-  '/_protected/admin/bibles': typeof ProtectedAdminBiblesRoute
-  '/_protected/admin/catalogs': typeof ProtectedAdminCatalogsRoute
-  '/_protected/admin/collaboration': typeof ProtectedAdminCollaborationRoute
-  '/_protected/admin/error-reporting': typeof ProtectedAdminErrorReportingRoute
-  '/_protected/admin/features': typeof ProtectedAdminFeaturesRoute
-  '/_protected/admin/free-pictures': typeof ProtectedAdminFreePicturesRoute
-  '/_protected/admin/instruments': typeof ProtectedAdminInstrumentsRoute
-  '/_protected/admin/metadata': typeof ProtectedAdminMetadataRoute
-  '/_protected/admin/notifications': typeof ProtectedAdminNotificationsRoute
-  '/_protected/admin/organizations': typeof ProtectedAdminOrganizationsRoute
-  '/_protected/admin/plugins': typeof ProtectedAdminPluginsRoute
-  '/_protected/admin/roles': typeof ProtectedAdminRolesRoute
-  '/_protected/admin/security': typeof ProtectedAdminSecurityRoute
-  '/_protected/admin/server': typeof ProtectedAdminServerRoute
-  '/_protected/admin/stem-separation': typeof ProtectedAdminStemSeparationRoute
-  '/_protected/admin/storage': typeof ProtectedAdminStorageRoute
-  '/_protected/admin/teams': typeof ProtectedAdminTeamsRoute
-  '/_protected/admin/users': typeof ProtectedAdminUsersRoute
   '/_protected/brands/$brandId': typeof ProtectedBrandsBrandIdRoute
   '/_protected/library/$songVersionId': typeof ProtectedLibrarySongVersionIdRoute
   '/_protected/library/artists': typeof ProtectedLibraryArtistsRoute
@@ -823,7 +610,6 @@ export interface FileRoutesById {
   '/_protected/songbooks/new': typeof ProtectedSongbooksNewRoute
   '/_protected/teams/$teamId': typeof ProtectedTeamsTeamIdRoute
   '/_protected/teams/new': typeof ProtectedTeamsNewRoute
-  '/_protected/admin/': typeof ProtectedAdminIndexRoute
   '/_protected/library/': typeof ProtectedLibraryIndexRoute
   '/_protected/organizations/': typeof ProtectedOrganizationsIndexRoute
   '/_protected/review/': typeof ProtectedReviewIndexRoute
@@ -848,7 +634,6 @@ export interface FileRouteTypes {
     | '/'
     | '/screen'
     | '/account'
-    | '/admin'
     | '/bible'
     | '/calendar'
     | '/dashboard'
@@ -861,6 +646,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/screens'
     | '/tuner'
+    | '/admin/$'
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
@@ -872,28 +658,6 @@ export interface FileRouteTypes {
     | '/set-invite/$token'
     | '/speaker/$token'
     | '/transfer/$token'
-    | '/admin/agents'
-    | '/admin/announcements'
-    | '/admin/auth'
-    | '/admin/backups'
-    | '/admin/bibles'
-    | '/admin/catalogs'
-    | '/admin/collaboration'
-    | '/admin/error-reporting'
-    | '/admin/features'
-    | '/admin/free-pictures'
-    | '/admin/instruments'
-    | '/admin/metadata'
-    | '/admin/notifications'
-    | '/admin/organizations'
-    | '/admin/plugins'
-    | '/admin/roles'
-    | '/admin/security'
-    | '/admin/server'
-    | '/admin/stem-separation'
-    | '/admin/storage'
-    | '/admin/teams'
-    | '/admin/users'
     | '/brands/$brandId'
     | '/library/$songVersionId'
     | '/library/artists'
@@ -915,7 +679,6 @@ export interface FileRouteTypes {
     | '/songbooks/new'
     | '/teams/$teamId'
     | '/teams/new'
-    | '/admin/'
     | '/library/'
     | '/organizations/'
     | '/review/'
@@ -949,6 +712,7 @@ export interface FileRouteTypes {
     | '/quick-selection'
     | '/screens'
     | '/tuner'
+    | '/admin/$'
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
@@ -960,28 +724,6 @@ export interface FileRouteTypes {
     | '/set-invite/$token'
     | '/speaker/$token'
     | '/transfer/$token'
-    | '/admin/agents'
-    | '/admin/announcements'
-    | '/admin/auth'
-    | '/admin/backups'
-    | '/admin/bibles'
-    | '/admin/catalogs'
-    | '/admin/collaboration'
-    | '/admin/error-reporting'
-    | '/admin/features'
-    | '/admin/free-pictures'
-    | '/admin/instruments'
-    | '/admin/metadata'
-    | '/admin/notifications'
-    | '/admin/organizations'
-    | '/admin/plugins'
-    | '/admin/roles'
-    | '/admin/security'
-    | '/admin/server'
-    | '/admin/stem-separation'
-    | '/admin/storage'
-    | '/admin/teams'
-    | '/admin/users'
     | '/brands/$brandId'
     | '/library/$songVersionId'
     | '/library/artists'
@@ -1003,7 +745,6 @@ export interface FileRouteTypes {
     | '/songbooks/new'
     | '/teams/$teamId'
     | '/teams/new'
-    | '/admin'
     | '/library'
     | '/organizations'
     | '/review'
@@ -1027,7 +768,6 @@ export interface FileRouteTypes {
     | '/_protected'
     | '/screen'
     | '/_protected/account'
-    | '/_protected/admin'
     | '/_protected/bible'
     | '/_protected/calendar'
     | '/_protected/dashboard'
@@ -1040,6 +780,7 @@ export interface FileRouteTypes {
     | '/_protected/review'
     | '/_protected/screens'
     | '/_protected/tuner'
+    | '/admin/$'
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/sign-out'
@@ -1051,28 +792,6 @@ export interface FileRouteTypes {
     | '/set-invite/$token'
     | '/speaker/$token'
     | '/transfer/$token'
-    | '/_protected/admin/agents'
-    | '/_protected/admin/announcements'
-    | '/_protected/admin/auth'
-    | '/_protected/admin/backups'
-    | '/_protected/admin/bibles'
-    | '/_protected/admin/catalogs'
-    | '/_protected/admin/collaboration'
-    | '/_protected/admin/error-reporting'
-    | '/_protected/admin/features'
-    | '/_protected/admin/free-pictures'
-    | '/_protected/admin/instruments'
-    | '/_protected/admin/metadata'
-    | '/_protected/admin/notifications'
-    | '/_protected/admin/organizations'
-    | '/_protected/admin/plugins'
-    | '/_protected/admin/roles'
-    | '/_protected/admin/security'
-    | '/_protected/admin/server'
-    | '/_protected/admin/stem-separation'
-    | '/_protected/admin/storage'
-    | '/_protected/admin/teams'
-    | '/_protected/admin/users'
     | '/_protected/brands/$brandId'
     | '/_protected/library/$songVersionId'
     | '/_protected/library/artists'
@@ -1094,7 +813,6 @@ export interface FileRouteTypes {
     | '/_protected/songbooks/new'
     | '/_protected/teams/$teamId'
     | '/_protected/teams/new'
-    | '/_protected/admin/'
     | '/_protected/library/'
     | '/_protected/organizations/'
     | '/_protected/review/'
@@ -1118,6 +836,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ProtectedRoute: typeof ProtectedRouteWithChildren
   ScreenRoute: typeof ScreenRoute
+  AdminSplatRoute: typeof AdminSplatRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignInRoute: typeof AuthSignInRoute
   AuthSignOutRoute: typeof AuthSignOutRoute
@@ -1159,13 +878,6 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof ProtectedAccountRouteImport
-      parentRoute: typeof ProtectedRoute
-    }
-    '/_protected/admin': {
-      id: '/_protected/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof ProtectedAdminRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/_protected/bible': {
@@ -1252,6 +964,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedTunerRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/admin/$': {
+      id: '/admin/$'
+      path: '/admin/$'
+      fullPath: '/admin/$'
+      preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -1328,167 +1047,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/transfer/$token'
       preLoaderRoute: typeof TransferTokenRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_protected/admin/': {
-      id: '/_protected/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof ProtectedAdminIndexRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/agents': {
-      id: '/_protected/admin/agents'
-      path: '/agents'
-      fullPath: '/admin/agents'
-      preLoaderRoute: typeof ProtectedAdminAgentsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/announcements': {
-      id: '/_protected/admin/announcements'
-      path: '/announcements'
-      fullPath: '/admin/announcements'
-      preLoaderRoute: typeof ProtectedAdminAnnouncementsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/auth': {
-      id: '/_protected/admin/auth'
-      path: '/auth'
-      fullPath: '/admin/auth'
-      preLoaderRoute: typeof ProtectedAdminAuthRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/backups': {
-      id: '/_protected/admin/backups'
-      path: '/backups'
-      fullPath: '/admin/backups'
-      preLoaderRoute: typeof ProtectedAdminBackupsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/bibles': {
-      id: '/_protected/admin/bibles'
-      path: '/bibles'
-      fullPath: '/admin/bibles'
-      preLoaderRoute: typeof ProtectedAdminBiblesRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/catalogs': {
-      id: '/_protected/admin/catalogs'
-      path: '/catalogs'
-      fullPath: '/admin/catalogs'
-      preLoaderRoute: typeof ProtectedAdminCatalogsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/collaboration': {
-      id: '/_protected/admin/collaboration'
-      path: '/collaboration'
-      fullPath: '/admin/collaboration'
-      preLoaderRoute: typeof ProtectedAdminCollaborationRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/error-reporting': {
-      id: '/_protected/admin/error-reporting'
-      path: '/error-reporting'
-      fullPath: '/admin/error-reporting'
-      preLoaderRoute: typeof ProtectedAdminErrorReportingRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/features': {
-      id: '/_protected/admin/features'
-      path: '/features'
-      fullPath: '/admin/features'
-      preLoaderRoute: typeof ProtectedAdminFeaturesRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/free-pictures': {
-      id: '/_protected/admin/free-pictures'
-      path: '/free-pictures'
-      fullPath: '/admin/free-pictures'
-      preLoaderRoute: typeof ProtectedAdminFreePicturesRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/instruments': {
-      id: '/_protected/admin/instruments'
-      path: '/instruments'
-      fullPath: '/admin/instruments'
-      preLoaderRoute: typeof ProtectedAdminInstrumentsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/metadata': {
-      id: '/_protected/admin/metadata'
-      path: '/metadata'
-      fullPath: '/admin/metadata'
-      preLoaderRoute: typeof ProtectedAdminMetadataRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/notifications': {
-      id: '/_protected/admin/notifications'
-      path: '/notifications'
-      fullPath: '/admin/notifications'
-      preLoaderRoute: typeof ProtectedAdminNotificationsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/organizations': {
-      id: '/_protected/admin/organizations'
-      path: '/organizations'
-      fullPath: '/admin/organizations'
-      preLoaderRoute: typeof ProtectedAdminOrganizationsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/plugins': {
-      id: '/_protected/admin/plugins'
-      path: '/plugins'
-      fullPath: '/admin/plugins'
-      preLoaderRoute: typeof ProtectedAdminPluginsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/roles': {
-      id: '/_protected/admin/roles'
-      path: '/roles'
-      fullPath: '/admin/roles'
-      preLoaderRoute: typeof ProtectedAdminRolesRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/security': {
-      id: '/_protected/admin/security'
-      path: '/security'
-      fullPath: '/admin/security'
-      preLoaderRoute: typeof ProtectedAdminSecurityRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/server': {
-      id: '/_protected/admin/server'
-      path: '/server'
-      fullPath: '/admin/server'
-      preLoaderRoute: typeof ProtectedAdminServerRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/stem-separation': {
-      id: '/_protected/admin/stem-separation'
-      path: '/stem-separation'
-      fullPath: '/admin/stem-separation'
-      preLoaderRoute: typeof ProtectedAdminStemSeparationRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/storage': {
-      id: '/_protected/admin/storage'
-      path: '/storage'
-      fullPath: '/admin/storage'
-      preLoaderRoute: typeof ProtectedAdminStorageRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/teams': {
-      id: '/_protected/admin/teams'
-      path: '/teams'
-      fullPath: '/admin/teams'
-      preLoaderRoute: typeof ProtectedAdminTeamsRouteImport
-      parentRoute: typeof ProtectedAdminRoute
-    }
-    '/_protected/admin/users': {
-      id: '/_protected/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof ProtectedAdminUsersRouteImport
-      parentRoute: typeof ProtectedAdminRoute
     }
     '/_protected/brands/$brandId': {
       id: '/_protected/brands/$brandId'
@@ -1759,62 +1317,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface ProtectedAdminRouteChildren {
-  ProtectedAdminAgentsRoute: typeof ProtectedAdminAgentsRoute
-  ProtectedAdminAnnouncementsRoute: typeof ProtectedAdminAnnouncementsRoute
-  ProtectedAdminAuthRoute: typeof ProtectedAdminAuthRoute
-  ProtectedAdminBackupsRoute: typeof ProtectedAdminBackupsRoute
-  ProtectedAdminBiblesRoute: typeof ProtectedAdminBiblesRoute
-  ProtectedAdminCatalogsRoute: typeof ProtectedAdminCatalogsRoute
-  ProtectedAdminCollaborationRoute: typeof ProtectedAdminCollaborationRoute
-  ProtectedAdminErrorReportingRoute: typeof ProtectedAdminErrorReportingRoute
-  ProtectedAdminFeaturesRoute: typeof ProtectedAdminFeaturesRoute
-  ProtectedAdminFreePicturesRoute: typeof ProtectedAdminFreePicturesRoute
-  ProtectedAdminInstrumentsRoute: typeof ProtectedAdminInstrumentsRoute
-  ProtectedAdminMetadataRoute: typeof ProtectedAdminMetadataRoute
-  ProtectedAdminNotificationsRoute: typeof ProtectedAdminNotificationsRoute
-  ProtectedAdminOrganizationsRoute: typeof ProtectedAdminOrganizationsRoute
-  ProtectedAdminPluginsRoute: typeof ProtectedAdminPluginsRoute
-  ProtectedAdminRolesRoute: typeof ProtectedAdminRolesRoute
-  ProtectedAdminSecurityRoute: typeof ProtectedAdminSecurityRoute
-  ProtectedAdminServerRoute: typeof ProtectedAdminServerRoute
-  ProtectedAdminStemSeparationRoute: typeof ProtectedAdminStemSeparationRoute
-  ProtectedAdminStorageRoute: typeof ProtectedAdminStorageRoute
-  ProtectedAdminTeamsRoute: typeof ProtectedAdminTeamsRoute
-  ProtectedAdminUsersRoute: typeof ProtectedAdminUsersRoute
-  ProtectedAdminIndexRoute: typeof ProtectedAdminIndexRoute
-}
-
-const ProtectedAdminRouteChildren: ProtectedAdminRouteChildren = {
-  ProtectedAdminAgentsRoute: ProtectedAdminAgentsRoute,
-  ProtectedAdminAnnouncementsRoute: ProtectedAdminAnnouncementsRoute,
-  ProtectedAdminAuthRoute: ProtectedAdminAuthRoute,
-  ProtectedAdminBackupsRoute: ProtectedAdminBackupsRoute,
-  ProtectedAdminBiblesRoute: ProtectedAdminBiblesRoute,
-  ProtectedAdminCatalogsRoute: ProtectedAdminCatalogsRoute,
-  ProtectedAdminCollaborationRoute: ProtectedAdminCollaborationRoute,
-  ProtectedAdminErrorReportingRoute: ProtectedAdminErrorReportingRoute,
-  ProtectedAdminFeaturesRoute: ProtectedAdminFeaturesRoute,
-  ProtectedAdminFreePicturesRoute: ProtectedAdminFreePicturesRoute,
-  ProtectedAdminInstrumentsRoute: ProtectedAdminInstrumentsRoute,
-  ProtectedAdminMetadataRoute: ProtectedAdminMetadataRoute,
-  ProtectedAdminNotificationsRoute: ProtectedAdminNotificationsRoute,
-  ProtectedAdminOrganizationsRoute: ProtectedAdminOrganizationsRoute,
-  ProtectedAdminPluginsRoute: ProtectedAdminPluginsRoute,
-  ProtectedAdminRolesRoute: ProtectedAdminRolesRoute,
-  ProtectedAdminSecurityRoute: ProtectedAdminSecurityRoute,
-  ProtectedAdminServerRoute: ProtectedAdminServerRoute,
-  ProtectedAdminStemSeparationRoute: ProtectedAdminStemSeparationRoute,
-  ProtectedAdminStorageRoute: ProtectedAdminStorageRoute,
-  ProtectedAdminTeamsRoute: ProtectedAdminTeamsRoute,
-  ProtectedAdminUsersRoute: ProtectedAdminUsersRoute,
-  ProtectedAdminIndexRoute: ProtectedAdminIndexRoute,
-}
-
-const ProtectedAdminRouteWithChildren = ProtectedAdminRoute._addFileChildren(
-  ProtectedAdminRouteChildren,
-)
-
 interface ProtectedReviewRouteChildren {
   ProtectedReviewSubmissionIdRoute: typeof ProtectedReviewSubmissionIdRoute
   ProtectedReviewIndexRoute: typeof ProtectedReviewIndexRoute
@@ -1834,7 +1336,6 @@ const ProtectedReviewRouteWithChildren = ProtectedReviewRoute._addFileChildren(
 
 interface ProtectedRouteChildren {
   ProtectedAccountRoute: typeof ProtectedAccountRoute
-  ProtectedAdminRoute: typeof ProtectedAdminRouteWithChildren
   ProtectedBibleRoute: typeof ProtectedBibleRoute
   ProtectedCalendarRoute: typeof ProtectedCalendarRoute
   ProtectedDashboardRoute: typeof ProtectedDashboardRoute
@@ -1886,7 +1387,6 @@ interface ProtectedRouteChildren {
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedAccountRoute: ProtectedAccountRoute,
-  ProtectedAdminRoute: ProtectedAdminRouteWithChildren,
   ProtectedBibleRoute: ProtectedBibleRoute,
   ProtectedCalendarRoute: ProtectedCalendarRoute,
   ProtectedDashboardRoute: ProtectedDashboardRoute,
@@ -1950,6 +1450,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ProtectedRoute: ProtectedRouteWithChildren,
   ScreenRoute: ScreenRoute,
+  AdminSplatRoute: AdminSplatRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignInRoute: AuthSignInRoute,
   AuthSignOutRoute: AuthSignOutRoute,

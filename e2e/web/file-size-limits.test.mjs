@@ -2,7 +2,7 @@
 // reset; the song's Files tab saying the limit, and refusing a file over its
 // type's before sending it.
 import { chromium } from "playwright";
-import { WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -18,7 +18,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Storage: the PDF limit set to 1 MB, the others kept", async () => {
-    await page.goto(`${WEB}/admin/storage`);
+    await page.goto(`${ONEVERSE}/admin/storage`);
     const card = page.getByTestId("file-size-limits");
     await card.getByText("Built-in: 50 MB").waitFor();
     await page.getByLabel("PDF (MB)").fill("1");
@@ -44,7 +44,7 @@ try {
   });
 
   await step("reset to the built-in limit", async () => {
-    await page.goto(`${WEB}/admin/storage`);
+    await page.goto(`${ONEVERSE}/admin/storage`);
     const card = page.getByTestId("file-size-limits");
     // One at a time: the second once the first is saved.
     const resets = card.getByRole("button", { name: "Reset" });

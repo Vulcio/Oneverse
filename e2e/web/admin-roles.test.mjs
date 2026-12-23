@@ -3,7 +3,7 @@
 // Teams page, its pool growing; a member of the team then reviewing (the
 // Review link); the teams' default storage limit on Admin > Storage.
 import { chromium } from "playwright";
-import { WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, call, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -20,7 +20,7 @@ try {
   await signIn(page, admin);
 
   await step("Admin > Roles: the built-in roles, and a storage tier created", async () => {
-    await page.goto(`${WEB}/admin/roles`);
+    await page.goto(`${ONEVERSE}/admin/roles`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("heading", { name: "Roles" }).waitFor();
     await page.getByTestId("role-Reviewer").getByText("Built-in").waitFor();
@@ -33,7 +33,7 @@ try {
   });
 
   await step("Admin > Teams: the Reviewer role and the tier given to a team, its pool grown", async () => {
-    await page.goto(`${WEB}/admin/teams`);
+    await page.goto(`${ONEVERSE}/admin/teams`);
     await page.waitForLoadState("networkidle");
     await page.getByPlaceholder("Search teams…").fill(team.name);
     const row = page.getByRole("row").filter({ hasText: team.name });
@@ -48,7 +48,7 @@ try {
   });
 
   await step("Admin > Users: the member's roles, from the team", async () => {
-    await page.goto(`${WEB}/admin/users`);
+    await page.goto(`${ONEVERSE}/admin/users`);
     await page.waitForLoadState("networkidle");
     await page.getByPlaceholder("Search by name or email…").fill(member.email);
     const row = page.getByRole("row").filter({ hasText: member.email });
@@ -56,7 +56,7 @@ try {
   });
 
   await step("Admin > Storage: the teams' default limit", async () => {
-    await page.goto(`${WEB}/admin/storage`);
+    await page.goto(`${ONEVERSE}/admin/storage`);
     await page.getByLabel("Default limit for a team's pool (MB)").waitFor();
     await page.context().clearCookies();
   });

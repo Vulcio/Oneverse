@@ -1783,7 +1783,6 @@ const fr: typeof en = {
     screens: "Écrans",
     operator: "Opérateur",
     documentation: "Documentation",
-    adminDashboard: "Tableau de bord",
     metronome: "Métronome",
     offlineStorage: "Stockage hors ligne",
     platform: "Plateforme",
@@ -2156,6 +2155,8 @@ const fr: typeof en = {
   },
   admin: {
     title: "Administration",
+    page: "Page",
+    groups: { people: "Personnes", server: "Serveur", content: "Contenu partagé", songverse: "Songverse", slides: "Slides" },
     description: "Outils opérationnels pour les administrateurs globaux.",
     serverPageDescription: "La version en service, les tâches de fond et la maintenance de la base de données.",
     serverAndApi: "Serveur et API",

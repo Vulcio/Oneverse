@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { SP, STORAGE_DIR, WEB, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, SP, STORAGE_DIR, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -23,7 +23,7 @@ await signIn(page, admin);
 const card = page.getByTestId("unused-files");
 
 await step("looking shows what nothing uses, and deletes nothing", async () => {
-  await page.goto(`${WEB}/admin/storage`);
+  await page.goto(`${ONEVERSE}/admin/storage`);
   await page.waitForLoadState("networkidle");
   await card.getByRole("button", { name: /^Look/ }).click();
   await card.getByTestId("unused-files-largest").getByText(key).waitFor();

@@ -9,7 +9,7 @@
 // Deezer has the song too, and taking a chart opens Auto detect's review of
 // their details combined, the link saved with the song. Fits a phone.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeProviders } from "../lib/fake-providers.mjs";
 import { FAKE_SONG_PROVIDER_KEY, startFakeSongProvider } from "../lib/fake-song-provider.mjs";
 
@@ -42,7 +42,7 @@ try {
   const form = () => card().getByTestId("song-provider-add");
 
   await step("Admin > Plugins: the Song provider plugin, off", async () => {
-    await page.goto(`${WEB}/admin/plugins`);
+    await page.goto(`${ONEVERSE}/admin/plugins`);
     await page.waitForLoadState("networkidle");
     await card().getByText("Built in", { exact: true }).waitFor();
     if (await card().getByTestId("plugin-enabled").isChecked()) throw new Error("on by default");

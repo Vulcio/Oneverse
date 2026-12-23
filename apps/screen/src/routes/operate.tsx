@@ -29,7 +29,7 @@ function OperateLayout() {
   return (
     <I18nextProvider i18n={i18n}>
       <div className="min-h-screen bg-background text-foreground">
-        <Header name={session.displayName} />
+        <Header name={session.displayName} admin={session.isGlobalAdmin} />
         <main className="mx-auto max-w-6xl px-4 py-6">
           <Outlet />
         </main>
@@ -38,7 +38,7 @@ function OperateLayout() {
   );
 }
 
-function Header({ name }: { name: string }) {
+function Header({ name, admin }: { name: string; admin: boolean }) {
   const { t } = useTranslation();
   return (
     <header className="border-b">
@@ -48,7 +48,7 @@ function Header({ name }: { name: string }) {
           {t("screens.operator.pickTitle")}
         </Link>
         {/* The other apps right beside its name, as in every app (issue #552). */}
-        <AppSwitcher current="screen" api={apiClient} className="-ml-2" />
+        <AppSwitcher current="screen" api={apiClient} admin={admin} className="-ml-2" />
         <span className="flex-1" />
         <span className="truncate text-sm text-muted-foreground">{name}</span>
         <Button

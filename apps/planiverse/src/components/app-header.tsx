@@ -22,7 +22,7 @@ export function AppHeader({ session }: { session: AppSession }) {
           <Link to="/calendar" className="flex items-center gap-2 font-semibold" aria-label="Oneverse Plan">
             <PlaniverseBrand compact />
           </Link>
-          <AppSwitcher current="plan" api={apiClient} />
+          <AppSwitcher current="plan" api={apiClient} admin={session.isGlobalAdmin} />
         </div>
         <nav className="flex flex-1 items-center gap-1">
           <Link to="/calendar" className={tab} activeProps={{ className: "bg-accent text-accent-foreground" }} data-testid="nav-calendar" aria-label={t("nav.calendar")}>

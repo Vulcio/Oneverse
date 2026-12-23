@@ -67,7 +67,7 @@ Oneverse is what's yours - your dates, answers, teams and account; [Oneverse Pla
 
 ## Switching apps
 
-Every app has the same **Switch app** button at the top: in Songverse, it's Songverse's logo at the top of the sidebar, with a small arrow on its corner. It opens a list of Oneverse's home, Oneverse Plan, Songverse and Screen's console: the apps you have on its home (above), the one you're in marked. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
+Every app has the same **Switch app** button at the top: in Songverse, it's Songverse's logo at the top of the sidebar, with a small arrow on its corner. It opens a list of Oneverse's home, Oneverse Plan, Songverse and Screen's console: the apps you have on its home (above), the one you're in marked. Each opens at the same place when it has one: a team, an organisation, a date or the calendar between Plan and Songverse; a set between Songverse and Screen (its console for that set). Otherwise it opens at the app's home. The server's admins have **Admin** under them. The **Tab** key reaches it like any button, and in Songverse, **Ctrl K** (**⌘ K** on a Mac) finds the other apps by their names too: type **plan**.
 
 ## Finding your way around
 
@@ -79,7 +79,7 @@ The sidebar on the left is the same on every page. Down its left side, a rail na
 - **Community** - your **Teams**, the bands and groups you're part of (see [Teams](/teams/)), the **Organisations** on a server that has them, and **People**, those you share songs with (see [People](/people/)).
 - **Tools** - the **Metronome** (see [Metronome](/metronome/)), the **Tuner** (see [Tuner](/tuner/)) and the **Bible** when your team has it (see [Bible](/bible/)).
 - **Screens** - your screens, and the **Operator** view (see [Screens](/screens/)).
-- At the bottom, for admins, **Admin**, with **Review** in it (reviewers who aren't admins have **Review** instead; see [For admins](/admin/)), then your picture.
+- At the bottom, for reviewers, **Review**, and for the server's admins, **Admin**, which opens in Oneverse (see [For admins](/admin/)), then your picture.
 
 What you use most can go on the rail too: in a group's panel, the pin beside **Songbooks**, **Teams**, **Organisations**, **People**, the **Metronome**, the **Tuner**, the **Bible** or the **Operator** puts it on the rail, under its group. Tap the pin again to take it off, or right-click it on the rail (hold it on a touch screen) and choose **Unpin from the rail**. Pins are kept on the device, so a laptop can carry more than a phone.
 

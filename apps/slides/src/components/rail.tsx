@@ -58,7 +58,7 @@ export function Rail({ session, items }: { session: AppSession; items: RailItem[
   return (
     <nav className="flex h-full w-[4.75rem] shrink-0 flex-col border-r bg-muted/40 max-sm:w-14" aria-label={t("nav.rail")} data-testid="slides-rail">
       <div className="flex shrink-0 justify-center pt-3 pb-2">
-        <AppSwitcher current="slides" api={apiClient} logo alone={logo} />
+        <AppSwitcher current="slides" api={apiClient} admin={session.isGlobalAdmin} logo alone={logo} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1">
         {top.map((item) => (

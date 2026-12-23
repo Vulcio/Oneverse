@@ -7,7 +7,7 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
-import { RoleEditor } from "#/components/role-editor";
+import { RoleEditor } from "@oneverse/app/components/role-editor";
 import { apiClient } from "#/lib/api-client";
 import { useRoleSummary } from "./-roles-dialog";
 import { FieldError } from "@oneverse/ui/components/field";

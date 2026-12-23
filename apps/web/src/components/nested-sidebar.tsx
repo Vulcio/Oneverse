@@ -1,4 +1,5 @@
 import { APP_LOOKS, AppSwitcher } from "@oneverse/app/components/app-switcher";
+import { oneverseUrl } from "@oneverse/app/public-env";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -6,16 +7,8 @@ import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMat
 import { keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
-  ArchiveRestore,
-  AudioWaveform,
-  BadgeCheck,
-  Bell,
-  BookMarked,
-  Bot,
-  Images,
   BookOpen,
   BookText,
-  Bug,
   Building2,
   CalendarDays,
   Check,
@@ -24,22 +17,14 @@ import {
   ClipboardCheck,
   ClipboardList,
   Contact,
-  Database,
-  Disc3,
-  FileStack,
-  FlaskConical,
   Gauge,
   GripVertical,
-  Guitar,
   HandHelping,
-  Handshake,
   HeartHandshake,
-  KeyRound,
   LayoutDashboard,
   ListChecks,
   ListFilter,
   ListMusic,
-  Megaphone,
   Metronome,
   MicVocal,
   Monitor,
@@ -49,14 +34,11 @@ import {
   Pin,
   PinOff,
   Plus,
-  Puzzle,
   Quote,
-  Server,
   ShieldCheck,
   SlidersHorizontal,
   Star,
   Trash2,
-  Users,
   UsersRound,
   Waypoints,
   Wrench,
@@ -68,7 +50,6 @@ import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { useLibraryCounts, useSongRequestCount } from "#/lib/sidebar-counts";
 import { useQuickSelection } from "#/lib/quick-selection";
-import { AdminVersion } from "#/components/admin-version";
 import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
@@ -93,7 +74,7 @@ import { filtersOf, parseLibrarySearch } from "#/routes/_protected/library/-libr
 import { useMyOrganizations } from "@oneverse/planning/organizations";
 import { cn } from "@oneverse/ui/lib/utils";
 
-type Section = "library" | "sets" | "songbooks" | "community" | "teams" | "people" | "tools" | "screens" | "review" | "admin";
+type Section = "library" | "sets" | "songbooks" | "community" | "teams" | "people" | "tools" | "screens" | "review";
 
 /** The section a page belongs to, if any (the dashboard, My calendar, offline storage and account pages don't). */
 const SECTION_PATHS: [string, Section][] = [
@@ -108,7 +89,6 @@ const SECTION_PATHS: [string, Section][] = [
   ["/bible", "tools"],
   ["/screens", "screens"],
   ["/review", "review"],
-  ["/admin", "admin"],
 ];
 const sectionOf = (pathname: string): Section | null => SECTION_PATHS.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1] ?? null;
 
@@ -144,7 +124,7 @@ interface RailEntry {
 
 /** One item of the rail (issue #672): a group of the app, opening its panel, its page, or both. */
 interface RailGroup {
-  id: "library" | "sets" | "calendar" | "community" | "tools" | "screens" | "review" | "admin";
+  id: "library" | "sets" | "calendar" | "community" | "tools" | "screens" | "review";
   label: string;
   icon: ReactNode;
   panel?: Section;
@@ -156,8 +136,8 @@ interface RailGroup {
 /**
  * The rail's groups (issue #672): Library (Songbooks in it), Sets, My
  * calendar, Community (Teams, Organisations, People), Tools (Metronome,
- * Tuner, Bible), Screens (Operator) and Admin (Review) - few enough to keep
- * their names on a phone. Their entries can be pinned beside them.
+ * Tuner, Bible), Screens (Operator) and Review - few enough to keep their
+ * names on a phone. Their entries can be pinned beside them.
  */
 function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: string, fromSongbook: string | undefined): RailGroup[] {
   const { t } = useTranslation();
@@ -217,8 +197,7 @@ function useRailGroups(session: AppSession, teams: TeamSummary[], pathname: stri
       ],
     },
   ];
-  if (session.isGlobalAdmin) groups.push({ id: "admin", label: t("nav.admin"), icon: <ShieldCheck />, panel: "admin", link: { to: "/admin" }, entries: [] });
-  else if (canReview) groups.push({ id: "review", label: t("nav.review"), icon: <ClipboardCheck />, panel: "review", link: { to: "/review" }, entries: [] });
+  if (canReview) groups.push({ id: "review", label: t("nav.review"), icon: <ClipboardCheck />, panel: "review", link: { to: "/review" }, entries: [] });
   return groups;
 }
 
@@ -292,7 +271,7 @@ export function NestedSidebar({
   };
   const content = (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown}>
-      <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} canReview={session.isGlobalAdmin || session.isReviewer} />
+      <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} />
       {setDrop.dialog}
     </section>
   );
@@ -353,7 +332,6 @@ function useSectionTitles(): Record<Section, string> {
     tools: t("nav.tools"),
     screens: t("nav.screens"),
     review: t("nav.review"),
-    admin: t("nav.admin"),
   };
 }
 
@@ -555,17 +533,19 @@ function Rail({
     <nav className="flex h-full w-[4.75rem] shrink-0 flex-col border-r rail-compact:w-12" aria-label={t("nav.rail")} data-testid="sidebar-rail" data-rail-compact={compact || undefined}>
       {/* The other apps (issue #552): the app's logo opens them (issue #668). */}
       <div className="flex shrink-0 justify-center pt-3 pb-2 rail-compact:pt-2 rail-compact:pb-1">
-        <AppSwitcher current="songverse" api={apiClient} logo alone={logo} className="rail-compact:size-9" />
+        <AppSwitcher current="songverse" api={apiClient} admin={session.isGlobalAdmin} logo alone={logo} className="rail-compact:size-9" />
       </div>
       <div ref={items} className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-hidden px-1 rail-compact:gap-0" data-testid="sidebar-rail-items">
         {groups.map((group) => (
           <Fragment key={group.id}>
-            {/* Admin (or Review) apart, at the bottom. */}
-            {group.id === "admin" || group.id === "review" ? <div className="mt-auto" /> : null}
+            {/* Review apart, at the bottom, then Admin. */}
+            {group.id === "review" ? <div className="mt-auto" /> : null}
             {groupItem(group)}
             {pinnedEntries(group).map((entry) => entryItem(group, entry))}
           </Fragment>
         ))}
+        {/* Oneverse's, for every app (issue #850). A global admin reviews too, so it sits under Review. */}
+        {session.isGlobalAdmin ? <RailItem label={t("nav.admin")} icon={<ShieldCheck />} active={false} element={<a href={`${oneverseUrl()}/admin`} data-testid="rail-admin" />} iconsOnly={iconsOnly} /> : null}
       </div>
       {/* One's account, always in sight at the foot, clear of a phone's home bar and rounded corners. */}
       <div className="flex shrink-0 justify-center border-t pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rail-compact:pt-1.5 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -629,7 +609,6 @@ function SectionPanel({
   groups,
   phone,
   onPick,
-  canReview,
 }: {
   panel: Section;
   title: string;
@@ -642,7 +621,6 @@ function SectionPanel({
   groups: RailGroup[];
   phone: boolean;
   onPick: (section: Section) => void;
-  canReview: boolean;
 }) {
   const { t } = useTranslation();
   const back = useBackTo(groups, panel, onPick);
@@ -656,40 +634,6 @@ function SectionPanel({
     {panel === "people" ? <PeoplePanel title={title} back={back} /> : null}
     {(panel === "community" || panel === "tools" || panel === "screens") && group ? <GroupPanel title={title} group={group} phone={phone} onPick={onPick} /> : null}
     {panel === "review" ? <LinksPanel title={title} pathname={pathname} links={[{ to: "/review", label: t("nav.review"), icon: <ClipboardCheck /> }]} /> : null}
-    {panel === "admin" ? (
-      <LinksPanel
-        title={title}
-        pathname={pathname}
-        links={[
-          { to: "/admin", label: t("nav.adminDashboard"), icon: <LayoutDashboard /> },
-          // Review, for admins, in Admin (issue #672).
-          ...(canReview ? [{ to: "/review" as const, label: t("nav.review"), icon: <ClipboardCheck /> }] : []),
-          { to: "/admin/users", label: t("nav.adminUsers"), icon: <Users /> },
-          { to: "/admin/teams", label: t("nav.adminTeams"), icon: <UsersRound /> },
-          { to: "/admin/organizations", label: t("nav.adminOrganizations"), icon: <Building2 /> },
-          { to: "/admin/roles", label: t("nav.adminRoles"), icon: <BadgeCheck /> },
-          { to: "/admin/instruments", label: t("nav.adminInstruments"), icon: <Guitar /> },
-          { to: "/admin/auth", label: t("nav.adminAuth"), icon: <KeyRound /> },
-          { to: "/admin/security", label: t("nav.adminSecurity"), icon: <ShieldCheck /> },
-          { to: "/admin/notifications", label: t("nav.adminNotifications"), icon: <Bell /> },
-          { to: "/admin/announcements", label: t("nav.adminAnnouncements"), icon: <Megaphone /> },
-          { to: "/admin/collaboration", label: t("nav.adminCollaboration"), icon: <Handshake /> },
-          { to: "/admin/features", label: t("nav.adminFeatures"), icon: <FlaskConical /> },
-          { to: "/admin/error-reporting", label: t("nav.adminErrorReporting"), icon: <Bug /> },
-          { to: "/admin/agents", label: t("nav.adminAgents"), icon: <Bot /> },
-          { to: "/admin/storage", label: t("nav.adminStorage"), icon: <Database /> },
-          { to: "/admin/server", label: t("nav.adminServer"), icon: <Server /> },
-          { to: "/admin/backups", label: t("nav.adminBackups"), icon: <ArchiveRestore /> },
-          { to: "/admin/stem-separation", label: t("nav.adminStemSeparation"), icon: <AudioWaveform /> },
-          { to: "/admin/catalogs", label: t("nav.adminCatalogs"), icon: <FileStack /> },
-          { to: "/admin/metadata", label: t("nav.adminMetadata"), icon: <Disc3 /> },
-          { to: "/admin/bibles", label: t("nav.adminBibles"), icon: <BookMarked /> },
-          { to: "/admin/free-pictures", label: t("nav.adminFreePictures"), icon: <Images /> },
-          { to: "/admin/plugins", label: t("nav.adminPlugins"), icon: <Puzzle /> },
-        ]}
-        footer={<AdminVersion className="mt-auto" />}
-      />
-    ) : null}
     </>
   );
 }
@@ -1657,14 +1601,13 @@ function PeoplePanel({ title, back }: { title: string; back?: { to: string; onBa
   );
 }
 
-function LinksPanel({ title, pathname, links, footer }: { title: string; pathname: string; footer?: ReactNode; links: { to: LinkProps["to"] & string; label: string; icon: ReactNode }[] }) {
+function LinksPanel({ title, pathname, links }: { title: string; pathname: string; links: { to: LinkProps["to"] & string; label: string; icon: ReactNode }[] }) {
   return (
     <>
       <PanelHeader title={title} />
       <nav className="flex min-h-0 flex-col gap-1 overflow-y-auto p-2">
         {links.map((link) => {
-          // Admin's own page only on itself; the others with what's under them.
-          const active = link.to === "/admin" ? pathname === "/admin" || pathname === "/admin/" : pathname.startsWith(link.to);
+          const active = pathname.startsWith(link.to);
           return (
             <Link
               key={link.to}
@@ -1679,7 +1622,6 @@ function LinksPanel({ title, pathname, links, footer }: { title: string; pathnam
           );
         })}
       </nav>
-      {footer}
     </>
   );
 }

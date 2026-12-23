@@ -1,7 +1,7 @@
 // Admin > Security (issue #113): the rate limits and the API docs' access,
 // each saying where it comes from; saved, then reverted to the environment.
 import { chromium } from "playwright";
-import { WEB, api, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, api, finish, signIn, sql, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -13,7 +13,7 @@ page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 await signIn(page, admin);
 
 await step("the page: each setting, where it comes from", async () => {
-  await page.goto(`${WEB}/admin/security`);
+  await page.goto(`${ONEVERSE}/admin/security`);
   // Often the part's first page: filled and saved once it has hydrated.
   await page.waitForLoadState("networkidle");
   await page.getByRole("heading", { name: "Security" }).waitFor();
