@@ -1,4 +1,4 @@
-import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -7,7 +7,7 @@ import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 import { DeckScale, FilteredMedia } from "./filtered-media.js";
-import { DeckGoToHere, DeckHtml, DeckStepHere } from "./deck-html.js";
+import { DeckGoToHere, DeckHtml, DeckPressHere, DeckStepHere, NO_PRESSES, UNPRESSED } from "./deck-html.js";
 
 /** What a deck's slides are drawn with (issue #646): its files' addresses, and the brand its colours and fonts may name. */
 export interface DeckLook {
@@ -79,6 +79,8 @@ export function DeckSlideView({
   children?: ReactNode;
 }) {
   const goTo = useContext(DeckGoToHere);
+  const pressing = useContext(DeckPressHere);
+  const pressed = pressing.lists[slide.id] ?? NO_PRESSES;
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   // A Quiz slide's step is its quiz's (issue #649), not its animations'.
@@ -119,8 +121,8 @@ export function DeckSlideView({
     observer.observe(element);
     return () => observer.disconnect();
   }, [width, height]);
-  useDeckBuild(canvas, build, step, deck.size, animate, wait);
-  useDeckLoops(canvas, slide.id, build, step, deck.size, animate, phase === "out", wait);
+  useDeckBuild(canvas, build, step, deck.size, animate, wait, pressed);
+  useDeckLoops(canvas, slide.id, build, step, deck.size, animate, phase === "out", wait, pressed);
   useDeckTransition(box, phase, transition);
   // A Morph: each element's place here and on the other slide (null: only on this one).
   const morphing = transition?.effect === "morph" && !!morphWith && (phase === "in" || phase === "out");
@@ -248,6 +250,7 @@ export function DeckSlideView({
           </CanvasWorld>
           {around && spread && !slide.overview ? <Around layer="on" deck={deck} slides={around.on} seen={spread} from={slide.id} look={given} ground={slide.background} /> : null}
           {goTo && deck.slides && phase !== "out" ? [...deckGoTos({ slides: deck.slides }, slide)].map(([elementId, slideId]) => <GoTo key={elementId} element={slide.elements.find((element) => element.id === elementId)!} label={deckSlideName(deck.slides!.find((one) => one.id === slideId)!, "")} onPress={() => goTo(slideId)} />) : null}
+          {pressing.onPress && build && phase !== "out" ? <Presses slide={slide} build={build} step={step ?? 0} pressed={pressed} onPress={pressing.onPress} /> : null}
           {children}
         </div>
       </div>
@@ -307,7 +310,9 @@ function StillSlide({ deck, slide, look, ground }: { deck: Deck; slide: DeckSlid
   return (
     <DeckPlaysOnline.Provider value={false}>
       <DeckGoToHere.Provider value={null}>
+        <DeckPressHere.Provider value={UNPRESSED}>
         <DeckSlideView deck={{ size: deck.size, fonts: deck.fonts }} slide={slide} look={look} step={deckSlideFace(slide)} bare={JSON.stringify(slide.background) === JSON.stringify(ground)} />
+        </DeckPressHere.Provider>
       </DeckGoToHere.Provider>
     </DeckPlaysOnline.Provider>
   );
@@ -404,6 +409,35 @@ function GoTo({ element, label, onPress }: { element: DeckElement; label: string
       data-testid="deck-go-to"
     />
   );
+}
+
+/** What starts an animation when it's pressed (issue #832), where it is by now; nothing to press while it isn't there, or opens a slide. */
+function Presses({ slide, build, step, pressed, onPress }: { slide: DeckSlide; build: DeckBuild; step: number; pressed: readonly DeckPress[]; onPress: (on: string, step: number) => void }) {
+  const states = deckBuildStates(build, step, true, pressed);
+  return deckPressables(build).map((on) => {
+    const elements = deckAnimationElements(slide, on).filter((element) => states.get(element.id)?.shown !== false && !element.goTo);
+    if (elements.length === 0) return null;
+    const { dx, dy } = states.get(elements[0]!.id) ?? { dx: 0, dy: 0 };
+    const [left, top] = [Math.min(...elements.map((one) => one.x)), Math.min(...elements.map((one) => one.y))];
+    const [right, bottom] = [Math.max(...elements.map((one) => one.x + one.w)), Math.max(...elements.map((one) => one.y + one.h))];
+    const words = elements.flatMap((element) => (element.kind === "text" ? element.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.text)) : [])).join(" ");
+    const name = words.trim().slice(0, 80) || deckElementName(elements[0]!);
+    return (
+      <button
+        key={on}
+        type="button"
+        aria-label={name}
+        title={name}
+        onClick={(event) => {
+          event.stopPropagation();
+          onPress(on, step);
+        }}
+        style={{ position: "absolute", left: left + dx, top: top + dy, width: right - left, height: bottom - top, transform: elements.length === 1 ? transformOf(elements[0]!) : undefined, background: "transparent", border: 0, padding: 0, cursor: "pointer" }}
+        data-testid="deck-press"
+        data-press={on}
+      />
+    );
+  });
 }
 
 /**

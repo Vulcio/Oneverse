@@ -591,7 +591,7 @@ const fr: typeof en = {
     },
     operator: {
       links: {
-        live: "La diapositive à l'écran : appuyez sur ce qui mène à une autre diapositive, et les écrans y vont.",
+        live: "La diapositive à l'écran : appuyez sur ce qui mène à une autre diapositive ou démarre une animation, et les écrans suivent.",
         canvas: "Tout le canevas : appuyez sur une diapositive ou un thème, et les écrans y volent.",
         showCanvas: "Canevas",
       },
@@ -4692,6 +4692,7 @@ const fr: typeof en = {
       depth: { title: "Profondeur", label: "Quand la vue passe", far: "Loin", level: "Avec la diapo", near: "Près", hint: "Avec la transition Canevas, ce qui est près passe plus vite que la diapositive et ce qui est loin moins vite ; chacun se pose à sa place quand la vue arrive." },
       start: "Démarre",
       starts: { click: "Au clic", with: "Avec la précédente", after: "Après la précédente" },
+      press: { label: "Un clic sur", anywhere: "N'importe où : c'est l'étape suivante", hint: "La personne qui présente appuie dessus quand elle veut. Chaque appui joue l'animation suivante qui l'attend, puis de nouveau la première." },
       byParagraph: "Un paragraphe à la fois",
       across: "En largeur",
       down: "En hauteur",

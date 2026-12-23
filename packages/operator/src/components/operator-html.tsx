@@ -1,5 +1,5 @@
 import { HTML_DECK_LIMITS, htmlActsFollow, type DeckSlide, type HtmlAct, type SetItemDeck, type SyncPresenting } from "@oneverse/core";
-import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl, type DeckPressing } from "@oneverse/screen/components/deck-html";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { MousePointerClick } from "lucide-react";
 import { useMemo, useRef } from "react";
@@ -73,10 +73,31 @@ export function HtmlPanel({
   );
 }
 
-/** A slide on the screens with something on it that goes to another slide (issue #768): pressed here, that slide is presented. */
-export function LinksPanel({ deck, slide, step, words, onSlide }: { deck: SetItemDeck; slide: DeckSlide; step: number; /** What it says above, for whoever may present. */ words?: string; onSlide: ((slideId: string) => void) | null }) {
+/**
+ * A slide on the screens with something on it to press: what goes to another
+ * slide (issue #768), which is presented, and what starts animations (issue
+ * #832), played on the screens.
+ */
+export function LinksPanel({ deck, slide, step, words, presenting, onSlide, onPresent }: { deck: SetItemDeck; slide: DeckSlide; step: number; /** What it says above, for whoever may present. */ words?: string; presenting?: SyncPresenting | null; onSlide: ((slideId: string) => void) | null; onPresent?: ((presenting: SyncPresenting) => void) | null }) {
   const { t } = useTranslation();
   const { width, height } = deck.document.size;
+  const { lists, press } = useDeckPresses(slide.id, presenting?.pressed);
+  const latest = useRef({ presenting, onPresent });
+  latest.current = { presenting, onPresent };
+  const pressable = !!onPresent && !!presenting;
+  const pressing = useMemo<DeckPressing>(
+    () => ({
+      lists,
+      onPress: pressable
+        ? (on, step) => {
+            const list = press(on, step);
+            const { presenting, onPresent } = latest.current;
+            if (list && presenting && onPresent) onPresent({ ...presenting, pressed: { slide: slide.id, list: [...list] } });
+          }
+        : null,
+    }),
+    [lists, press, pressable, slide.id],
+  );
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-3" data-testid="operator-links">
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -85,7 +106,9 @@ export function LinksPanel({ deck, slide, step, words, onSlide }: { deck: SetIte
       </p>
       <div className="relative w-full overflow-hidden rounded-md bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
         <DeckGoToHere.Provider value={onSlide}>
+          <DeckPressHere.Provider value={pressing}>
           <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes }} step={step} />
+          </DeckPressHere.Provider>
         </DeckGoToHere.Provider>
       </div>
     </section>

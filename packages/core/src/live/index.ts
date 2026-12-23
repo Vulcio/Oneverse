@@ -2,6 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { STEM_SPEED_MAX, STEM_SPEED_MIN } from "../stems/index.js";
 import { PLAYBACK_SOURCES } from "../playback/index.js";
+import { DECK_PRESSES_MAX, DeckPressSchema } from "../slides/animations.js";
 import { HTML_DECK_LIMITS, HtmlActSchema } from "../slides/html.js";
 import type { SyncPresenting, SyncSession } from "../sync/index.js";
 import { cueTarget, type CueItem } from "./cue.js";
@@ -72,6 +73,7 @@ export const SyncPresentingSchema = z.object({
   black: z.boolean(),
   slideKey: z.string().max(32).optional(),
   acts: z.array(HtmlActSchema).max(HTML_DECK_LIMITS.acts).optional(),
+  pressed: z.object({ slide: id, list: z.array(DeckPressSchema).max(DECK_PRESSES_MAX) }).optional(),
 });
 
 /** The leader's metronome: its timeline, and its settings as the metronome reads them (the rest kept as sent). */
@@ -219,8 +221,8 @@ export function mayRoute(session: LiveSessionState | null, actor: LiveActor): bo
 /** Whether two "this item, slide N" say the same: the same slide, black or not, of the same words (issue #247). */
 export function samePresenting(a: SyncPresenting | null, b: SyncPresenting | null): boolean {
   if (!a || !b) return a === b;
-  // What the presenter did on an HTML presentation's page (issue #768) counts too.
-  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []);
+  // What the presenter did on an HTML presentation's page (issue #768), or pressed on a slide (issue #832), counts too.
+  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []) && JSON.stringify(a.pressed ?? null) === JSON.stringify(b.pressed ?? null);
 }
 
 const refuse = (code: LiveRefusal, message: string): LiveResult => ({ ok: false, code, message });

@@ -55,6 +55,7 @@ const animation = z.strictObject({
   effect: z.string().max(20).describe(Object.entries(DECK_EFFECTS).map(([kind, effects]) => `${kind}: ${list(effects)}`).join("; ")),
   kind: z.enum(Object.keys(DECK_EFFECTS) as [string, ...string[]]).optional().describe("Only needed for an effect in several kinds; left out, the first"),
   start: z.enum(["click", "with", "after"]).optional().describe("On the next click (left out), with the animation before it, or after it"),
+  press: z.string().min(1).max(120).optional().describe("The element or group the presenter presses to play it (and what follows with or after it), in place of the next click. Several on the same one: each press plays the next, then the first again; an entrance then an exit opens and closes something"),
   delay: z.number().optional().describe("Seconds"),
   duration: z.number().optional().describe("Seconds; a loop's is one round"),
   direction: z.enum(["left", "right", "up", "down"]).optional().describe("fly, float, wipe: where it comes from, or goes"),

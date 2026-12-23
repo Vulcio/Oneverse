@@ -1,5 +1,5 @@
-import { HTML_DECK_FRAME_PATH, htmlActsFollow, htmlDeckSource, type DeckElement, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage } from "@oneverse/core";
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { DECK_PRESSES_MAX, HTML_DECK_FRAME_PATH, htmlActsFollow, htmlDeckSource, type DeckElement, type DeckPress, type HtmlAct, type HtmlDeckCommand, type HtmlDeckMessage, type SyncPresenting } from "@oneverse/core";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /**
  * How a slide's HTML presentation (issue #768) is held: on a screen, what the
@@ -16,6 +16,55 @@ export interface DeckHtmlControl {
 }
 
 export const DeckHtmlHere = createContext<DeckHtmlControl>({});
+/** What's been pressed on the deck's slides (issue #832), by slide, and pressing something on the one shown: null when it can't be pressed here. */
+export interface DeckPressing {
+  lists: Readonly<Record<string, readonly DeckPress[]>>;
+  onPress: ((on: string, step: number) => void) | null;
+}
+export const UNPRESSED: DeckPressing = { lists: {}, onPress: null };
+export const DeckPressHere = createContext<DeckPressing>(UNPRESSED);
+
+export const NO_PRESSES: readonly DeckPress[] = [];
+
+/**
+ * What was pressed on the slide shown, for it and the one it replaces to be
+ * drawn by: started afresh each time a slide comes. `heard` is what the
+ * presenter pressed elsewhere; `press` adds one from here and says them all.
+ */
+export function useDeckPresses(slideId: string | undefined, heard?: { slide: string; list: readonly DeckPress[] }): { lists: DeckPressing["lists"]; press: (on: string, step: number) => readonly DeckPress[] | null } {
+  const [, again] = useState(0);
+  const kept = useRef<{ slideId?: string; lists: Record<string, readonly DeckPress[]>; heard: string }>({ lists: {}, heard: "" });
+  const now = kept.current;
+  if (now.slideId !== slideId) {
+    now.lists = { ...(now.slideId ? { [now.slideId]: now.lists[now.slideId] ?? NO_PRESSES } : {}), ...(slideId ? { [slideId]: NO_PRESSES } : {}) };
+    now.slideId = slideId;
+    now.heard = "";
+  }
+  const key = heard && heard.slide === slideId ? JSON.stringify(heard.list) : "";
+  if (slideId && key && key !== now.heard) {
+    now.heard = key;
+    // An answer to an earlier press than the last made here says nothing new.
+    const mine = now.lists[slideId]!;
+    if (JSON.stringify(mine.slice(0, heard!.list.length)) !== key) now.lists = { ...now.lists, [slideId]: heard!.list };
+  }
+  const press = useCallback((on: string, step: number) => {
+    const { slideId, lists } = kept.current;
+    if (!slideId || (lists[slideId]?.length ?? 0) >= DECK_PRESSES_MAX) return null;
+    const list = [...(lists[slideId] ?? NO_PRESSES), { on, step }];
+    kept.current.lists = { ...lists, [slideId]: list };
+    again((n) => n + 1);
+    return list;
+  }, []);
+  return { lists: now.lists, press };
+}
+
+/** A screen's slides as the presenter pressed them (issue #832): what's presented says it, for the slide it's on. */
+export function DeckPressesHeard({ slideId, presenting, children }: { slideId: string | undefined; presenting: Pick<SyncPresenting, "pressed"> | null | undefined; children: ReactNode }) {
+  const { lists } = useDeckPresses(slideId, presenting?.pressed);
+  const pressing = useMemo(() => ({ lists, onPress: null }), [lists]);
+  return <DeckPressHere.Provider value={pressing}>{children}</DeckPressHere.Provider>;
+}
+
 /** Where a slide's elements that go to another slide (issue #768) are pressed: under the presenter's hand, told the slide's id. Not on screens or in the editor. */
 export const DeckGoToHere = createContext<((slideId: string) => void) | null>(null);
 /** The step its slide shows: an HTML presentation's page. */

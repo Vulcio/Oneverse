@@ -24,11 +24,12 @@ import {
   type DeckTransition,
 } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clock, Equal, GripVertical, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clock, Equal, GripVertical, MousePointerClick, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { CANVAS_SECONDS } from "./canvas-editor";
@@ -73,6 +74,9 @@ function targetName(slide: DeckSlide, target: string, kind: (key: string) => str
   if (elements.length === 0) return "";
   return elements.length > 1 ? `${kind("group")} · ${layerName(elements[0]!, kind)}` : layerName(elements[0]!, kind);
 }
+
+/** What on a slide can be pressed to start an animation: its groups, and what's in none; what already does something else when pressed left out. */
+const pressable = (slide: DeckSlide): string[] => [...new Set(slide.elements.filter((element) => !element.goTo && element.kind !== "html").map((element) => element.group ?? element.id))];
 
 /** The chosen element's or group's id, as an animation targets it; null when the choice is anything else. */
 export function animationTarget(slide: DeckSlide, selection: string[]): string | null {
@@ -325,7 +329,7 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
 /** The click each animation plays on, "1–3" for one a paragraph at a time. */
 function clicksOf(build: ReturnType<typeof deckSlideBuild>): Map<string, string> {
   const steps = new Map<string, number[]>();
-  for (const one of build.scheduled) steps.set(one.animation.id, [...(steps.get(one.animation.id) ?? []), one.step]);
+  for (const one of build.scheduled) if (!one.press) steps.set(one.animation.id, [...(steps.get(one.animation.id) ?? []), one.step]);
   return new Map([...steps].map(([id, all]) => [id, Math.min(...all) === Math.max(...all) ? String(all[0]) : `${Math.min(...all)}–${Math.max(...all)}`]));
 }
 
@@ -335,6 +339,12 @@ function StartBadge({ animation, step }: { animation: DeckAnimation; step: strin
     return (
       <span className="grid size-5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5" title={t("slidesApp.animate.kinds.loop")}>
         <Repeat />
+      </span>
+    );
+  if (animation.start === "click" && animation.press)
+    return (
+      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground [&_svg]:size-3" title={t("slidesApp.animate.press.label")} data-testid="animation-pressed">
+        <MousePointerClick />
       </span>
     );
   if (animation.start === "click") return <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">{step}</span>;
@@ -572,7 +582,21 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
             />
           ) : null}
           {animation.effect === "count" ? <Seconds label={t("slidesApp.animate.countFrom")} value={animation.amount ?? 0} max={3600} disabled={!editable} onChange={(from) => change((current) => clean({ ...current, amount: from || undefined }), `count-${animation.id}`)} testId="animation-count-from" /> : null}
-          <Segments options={(["click", "with", "after"] as const).map((id) => ({ id, label: t(`slidesApp.animate.starts.${id}`) }))} value={animation.start} label={t("slidesApp.animate.start")} disabled={!editable} onChange={(start) => change((current) => ({ ...current, start }))} testId="animation-start" />
+          <Segments options={(["click", "with", "after"] as const).map((id) => ({ id, label: t(`slidesApp.animate.starts.${id}`) }))} value={animation.start} label={t("slidesApp.animate.start")} disabled={!editable} onChange={(start) => change((current) => clean({ ...current, start, press: start === "click" ? current.press : undefined }))} testId="animation-start" />
+          {animation.start === "click" ? (
+            <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              {t("slidesApp.animate.press.label")}
+              <NativeSelect value={animation.press ?? ""} disabled={!editable} onChange={(event) => change((current) => clean({ ...current, press: event.target.value || undefined }))} data-testid="animation-press">
+                <option value="">{t("slidesApp.animate.press.anywhere")}</option>
+                {pressable(slide).map((id) => (
+                  <option key={id} value={id}>
+                    {targetName(slide, id, kind)}
+                  </option>
+                ))}
+              </NativeSelect>
+              {animation.press ? t("slidesApp.animate.press.hint") : null}
+            </label>
+          ) : null}
           {advanced ? (
             <div className="flex gap-2">
               <Seconds label={t("slidesApp.animate.delay")} value={animation.delay} max={60} disabled={!editable} onChange={(delay) => change((current) => ({ ...current, delay }), `delay-${animation.id}`)} testId="animation-delay" />
@@ -659,7 +683,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
 export function animationBadges(slide: DeckSlide): { id: string; x: number; y: number; label: string }[] {
   const build = deckSlideBuild(slide);
   const steps = new Map<string, Set<number>>();
-  for (const one of build.scheduled.filter((each) => each.animation.kind !== "loop")) for (const element of one.elements.slice(0, 1)) steps.set(element, (steps.get(element) ?? new Set()).add(one.step));
+  for (const one of build.scheduled.filter((each) => each.animation.kind !== "loop" && !each.press)) for (const element of one.elements.slice(0, 1)) steps.set(element, (steps.get(element) ?? new Set()).add(one.step));
   return [...steps].flatMap(([id, set]) => {
     const element = slide.elements.find((one) => one.id === id);
     return element ? [{ id, x: element.x, y: element.y, label: [...set].join(" · ") }] : [];

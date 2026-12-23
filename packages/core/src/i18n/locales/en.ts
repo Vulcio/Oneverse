@@ -592,7 +592,7 @@ const en = {
     },
     operator: {
       links: {
-        live: "The slide on the screens: press what goes to another slide, and the screens go there.",
+        live: "The slide on the screens: press what goes to another slide or starts an animation, and the screens follow.",
         canvas: "The whole canvas: press a slide or a topic, and the screens fly there.",
         showCanvas: "Canvas",
       },
@@ -4691,6 +4691,7 @@ const en = {
       depth: { title: "Depth", label: "As the view flies past", far: "Far", level: "With the slide", near: "Near", hint: "With the Canvas transition, what's near goes by faster than the slide and what's far slower; each settles in its place as the view arrives." },
       start: "Starts",
       starts: { click: "On click", with: "With previous", after: "After previous" },
+      press: { label: "A click on", anywhere: "Anything: it's the next step", hint: "Whoever presents presses it whenever they like. Each press plays the next animation that waits for it, then the first again." },
       byParagraph: "A paragraph at a time",
       across: "Across",
       down: "Down",

@@ -4,6 +4,7 @@ import { beatsPerMinute, type MetronomeSettings } from "../metronome/index.js";
 import type { PlaybackSource } from "../playback/index.js";
 import type { LiveCommandOp, LiveSessionState } from "../live/index.js";
 import type { LiveHandback } from "../live/engine.js";
+import type { DeckPress } from "../slides/animations.js";
 import type { HtmlAct } from "../slides/html.js";
 
 /**
@@ -95,6 +96,12 @@ export interface SyncPresenting {
    * since it came up, in order, so the screens do the same. Left out: nothing.
    */
   acts?: HtmlAct[];
+  /**
+   * What was pressed on a presentation's slide while it's shown (issue #832),
+   * in order: the screens play what that starts. Left out, as when the slide
+   * goes to its next step: what a screen already played stays.
+   */
+  pressed?: { slide: string; list: DeckPress[] };
 }
 
 /** A screen as it's told what it is (issue #186). */

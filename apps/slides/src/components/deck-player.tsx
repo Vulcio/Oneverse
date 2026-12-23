@@ -9,7 +9,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { CanvasOverview } from "#/components/canvas-overview";
 import { useQuizRuns } from "#/components/quiz-runs";
 import { apiClient } from "#/lib/api-client";
-import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
 
 /** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
 function pressKey(key: string) {
@@ -92,6 +92,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
     const to = placeRef.current.cut.findIndex((one) => one.deck?.slideId === slideId);
     if (to >= 0) setIndex(to);
   }, []);
+  // Something on it that starts an animation (issue #832).
+  const { lists, press } = useDeckPresses(current?.id);
+  const pressing = useMemo(() => ({ lists, onPress: press }), [lists, press]);
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
   const go = useCallback((to: number | null) => {
     setBlack(false);
@@ -212,7 +215,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
       {current && !black ? (
         <DeckHtmlHere.Provider value={htmlControl}>
           <DeckGoToHere.Provider value={goToSlide}>
+            <DeckPressHere.Provider value={pressing}>
             {overview ? <CanvasOverview document={document} look={look} slideId={current.id} step={at?.deck?.step ?? 0} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
+            </DeckPressHere.Provider>
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}

@@ -123,6 +123,12 @@ lined up as one in the editor; screens draw them as any others, and they sit tog
 by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `deckFitSlides()` draws the layout again and
 moves each slot's element to its new place, keeping its words, picture and look.
 
+An animation on a click may name what's pressed to play it instead of the next step (`press`, an `el_` or `grp_` id, issue
+#832): it's out of the steps, with what starts with or after it, up to the next click. Several waiting for the same thing
+take turns, a press each, then from the first again. What was pressed, and at which step, goes with what's presented
+(`SyncPresenting.pressed`) as long as the slide is shown; `deckBuildStates()` says what it leaves shown, `deckPressPlayed()`
+what the last press plays.
+
 An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
 operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the
 deck no longer has does nothing. A slide made from an HTML presentation's page has `source.kind` `html` (`deckSlidesFromHtml()`).

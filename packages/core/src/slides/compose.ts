@@ -46,6 +46,8 @@ export interface DeckAnimationDraft {
   on: string;
   effect: string;
   kind?: string;
+  /** What's pressed to play it, named the same way, in place of the next click. */
+  press?: string;
   [field: string]: unknown;
 }
 
@@ -202,15 +204,19 @@ function background(value: unknown, where: string): DeckBackground {
 /** Its animations from their drafts, in order; a loop with no start goes right after what brings its target in. */
 function animated(slide: DeckSlide, drafts: DeckAnimationDraft[], where: string): DeckSlide {
   let next: DeckSlide = { ...slide, animations: [] };
-  drafts.forEach(({ on, effect, kind, ...fields }, index) => {
+  drafts.forEach(({ on, effect, kind, press, ...fields }, index) => {
     const at = `${where}, animation ${index + 1} (${effect} on "${on}")`;
     const targets = findAll(slide, on);
     if (!targets.length) return fail(at, `nothing on the slide has this name. There's ${known(slide)}`);
     const kinds = (Object.keys(DECK_EFFECTS) as DeckAnimationKind[]).filter((one) => (DECK_EFFECTS[one] as readonly string[]).includes(effect));
     if (!kinds.length || (kind && !kinds.includes(kind as DeckAnimationKind))) return fail(at, `effects are ${Object.entries(DECK_EFFECTS).map(([one, effects]) => `${one}: ${effects.join(", ")}`).join("; ")}`);
-    const plain = deckNewAnimation(targets.length > 1 ? targets[0]!.group! : targets[0]!.id, (kind as DeckAnimationKind | undefined) ?? kinds[0]!, effect as DeckEffect);
-    const animation: DeckAnimation = read(DeckAnimationSchema, { ...plain, ...fields }, at);
-    next = animation.kind === "loop" && fields.start === undefined ? deckAddAnimation(next, animation) : { ...next, animations: [...next.animations!, animation] };
+    const idOf = (found: DeckElement[]) => (found.length > 1 ? found[0]!.group! : found[0]!.id);
+    const pressed = press ? findAll(slide, press) : [];
+    if (press && !pressed.length) return fail(at, `nothing on the slide to press is called "${press}". There's ${known(slide)}`);
+    if (press && fields.start !== undefined && fields.start !== "click") return fail(at, "press goes with start click: what follows a pressed one, with or after it, plays with it");
+    const plain = deckNewAnimation(idOf(targets), (kind as DeckAnimationKind | undefined) ?? kinds[0]!, effect as DeckEffect);
+    const animation: DeckAnimation = read(DeckAnimationSchema, { ...plain, ...(press ? { start: "click", press: idOf(pressed) } : {}), ...fields }, at);
+    next = animation.kind === "loop" && fields.start === undefined && !press ? deckAddAnimation(next, animation) : { ...next, animations: [...next.animations!, animation] };
   });
   if (!next.animations?.length) delete next.animations;
   return next;
@@ -389,9 +395,12 @@ export function deckSlideDraft(slide: DeckSlide, deck: Pick<DeckDocument, "slide
     }),
     ...(slide.animations?.length
       ? {
-          animations: slide.animations.map(({ target, ...animation }) => {
-            const element = slide.elements.find((one) => one.id === target);
-            return { on: element ? nameOf(element) : deckGroupName(target), ...without(animation, "id") };
+          animations: slide.animations.map(({ target, press, ...animation }) => {
+            const named = (id: string) => {
+              const element = slide.elements.find((one) => one.id === id);
+              return element ? nameOf(element) : deckGroupName(id);
+            };
+            return { on: named(target), ...without(animation, "id"), ...(press ? { press: named(press) } : {}) };
           }),
         }
       : {}),

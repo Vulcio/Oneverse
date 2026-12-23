@@ -68,7 +68,7 @@ export function deckWithFreshIds(document: DeckDocument): DeckDocument {
       id: ids.get(slide.id)!,
       elements: elements(slide),
       ...(slide.section ? { section: fresh(slide.section, ID_PREFIXES.deckSection) } : {}),
-      ...(slide.animations ? { animations: slide.animations.map((animation) => ({ ...animation, id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target })) } : {}),
+      ...(slide.animations ? { animations: slide.animations.map((animation) => ({ ...animation, id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target, ...(animation.press ? { press: ids.get(animation.press) ?? animation.press } : {}) })) } : {}),
     })),
     ...(document.sections ? { sections: document.sections.map((section) => ({ ...section, id: fresh(section.id, ID_PREFIXES.deckSection) })) } : {}),
     ...(document.layouts ? { layouts: document.layouts.map((layout): DeckLayout => ({ ...layout, id: generateId(ID_PREFIXES.deckLayout), elements: elements(layout) })) } : {}),

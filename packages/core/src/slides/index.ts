@@ -591,7 +591,7 @@ export function copyDeckSlide(slide: DeckSlide): DeckSlide {
   // Its elements name the ones they copy, so a Morph pairs them; its animations follow their new ids (issue #652); a group keeps its id, which is only the slide's.
   // Its place on the map stays the one it copies': the copy is on the path (issue #831).
   delete copy.place;
-  if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target }));
+  if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target, ...(animation.press ? { press: ids.get(animation.press) ?? animation.press } : {}) }));
   return copy;
 }
 

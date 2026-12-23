@@ -75,6 +75,8 @@ export const DeckAnimationSchema = z
     kind: z.enum(Object.keys(DECK_EFFECTS) as [DeckAnimationKind, ...DeckAnimationKind[]]),
     effect: z.enum(ALL_EFFECTS),
     start: DeckAnimationStartSchema.default("click"),
+    /** On a click, of this element or group rather than the next one (issue #832): what's after it, up to the next click, goes with it. */
+    press: targetId.optional(),
     delay: z.number().min(0).max(60).default(0),
     duration: z.number().min(0).max(60).default(0.5),
     /** Fly, float and wipe: where it comes from (entrance) or goes (exit). Left out: fly from below, float up, wipe from the left. */
@@ -101,7 +103,10 @@ export interface DeckScheduledAnimation {
   elements: string[];
   /** The paragraph it moves, of a text box animated by paragraph. */
   paragraph?: number;
+  /** Its step; Infinity for one that waits for something on the slide to be pressed. */
   step: number;
+  /** What it waits for a press of, and which of its presses plays it, from 0 (issue #832). */
+  press?: { on: string; turn: number };
   at: number;
   end: number;
   /** Its target's box in canvas units (its element's, or its group's): what it turns and grows about, and flies in and out of. */
@@ -113,6 +118,12 @@ export interface DeckBuild {
   steps: number;
   scheduled: DeckScheduledAnimation[];
 }
+
+/** Something pressed on a slide, at one of its steps (issue #832). */
+export const DeckPressSchema = z.object({ on: targetId, step: z.number().int().min(0).max(9_999) });
+export type DeckPress = z.infer<typeof DeckPressSchema>;
+/** The most presses of a slide kept while it's shown. */
+export const DECK_PRESSES_MAX = 200;
 
 /** An element's box, turned or not: what its animations measure it by. */
 function boxOf(elements: readonly Pick<DeckElement, "x" | "y" | "w" | "h">[]) {
@@ -134,12 +145,16 @@ export function deckAnimationElements(slide: Pick<DeckSlide, "elements">, target
  * after its own delay. A loop holds nothing up: what follows it is timed from
  * the animation before it. A text box by paragraph is one animation a paragraph
  * (its empty ones skipped), the others clicks of their own when it starts on
- * one, else each after the one before.
+ * one, else each after the one before. One that waits for a press of something
+ * on the slide is out of the steps, and what follows it is with it, until the
+ * next click.
  */
 export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">): DeckBuild {
   const scheduled: DeckScheduledAnimation[] = [];
   let step = 0;
   let previous = { at: 0, end: 0 };
+  let press: DeckScheduledAnimation["press"];
+  const turns = new Map<string, number>();
   for (const animation of slide.animations ?? []) {
     const elements = deckAnimationElements(slide, animation.target);
     if (elements.length === 0) continue;
@@ -150,14 +165,23 @@ export function deckSlideBuild(slide: Pick<DeckSlide, "elements" | "animations">
         ? only.paragraphs.flatMap((paragraph, index) => (paragraph.runs.some((run) => run.text.trim()) ? [index] : []))
         : [undefined];
     paragraphs.forEach((paragraph, index) => {
-      const start = index === 0 ? animation.start : animation.start === "click" ? "click" : "after";
+      const on = animation.start === "click" && animation.press && deckAnimationElements(slide, animation.press).length ? animation.press : undefined;
+      // Its paragraphs are one press's.
+      const start = index === 0 ? animation.start : animation.start === "click" && !on ? "click" : "after";
       if (start === "click") {
-        step += 1;
+        if (on) {
+          press = { on, turn: turns.get(on) ?? 0 };
+          turns.set(on, press.turn + 1);
+        } else {
+          press = undefined;
+          step += 1;
+        }
         previous = { at: 0, end: 0 };
       }
       const at = (start === "with" ? previous.at : start === "after" ? previous.end : 0) + animation.delay;
-      const one: DeckScheduledAnimation = { animation, elements: elements.map((element) => element.id), step, at, end: at + animation.duration, box };
+      const one: DeckScheduledAnimation = { animation, elements: elements.map((element) => element.id), step: press ? Infinity : step, at, end: at + animation.duration, box };
       if (paragraph !== undefined) one.paragraph = paragraph;
+      if (press) one.press = press;
       scheduled.push(one);
       if (animation.kind !== "loop") previous = { at, end: one.end };
     });
@@ -204,30 +228,72 @@ export function deckAnimationApplied(state: DeckElementState, scheduled: Pick<De
  * Every animated element's state at a step: before it plays (`played`
  * false: what a screen shows as the step starts) or after. An element that
  * comes in is hidden until it does; one that goes out, gone after. An element
- * no animation moves isn't in it: drawn as it is.
+ * no animation moves isn't in it: drawn as it is. `pressed` is what was
+ * pressed on it by then, in order.
  */
-export function deckBuildStates(build: DeckBuild, step: number, played: boolean): Map<string, DeckElementState> {
+export function deckBuildStates(build: DeckBuild, step: number, played: boolean, pressed: readonly DeckPress[] = []): Map<string, DeckElementState> {
+  return replayed(build, step, played, pressed).states;
+}
+
+/** What the last press of a slide plays, and how its elements are as it starts; pressed again after its last turn, it starts over from the first. */
+export function deckPressPlayed(build: DeckBuild, step: number, pressed: readonly DeckPress[]): { plays: DeckScheduledAnimation[]; states: Map<string, DeckElementState> } {
+  return replayed(build, step, true, pressed, true);
+}
+
+/** What's on the slide to press, by its element's or group's id. */
+export const deckPressables = (build: DeckBuild): string[] => [...new Set(build.scheduled.flatMap((one) => (one.press ? [one.press.on] : [])))];
+
+/** How many of each thing's presses had been by a step: `turn` plays once it's been pressed more times than it. */
+export function deckPressCounts(pressed: readonly DeckPress[], step: number): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const one of pressed) if (one.step <= step) counts.set(one.on, (counts.get(one.on) ?? 0) + 1);
+  return counts;
+}
+
+function replayed(build: DeckBuild, step: number, played: boolean, pressed: readonly DeckPress[], holdLast = false): { plays: DeckScheduledAnimation[]; states: Map<string, DeckElementState> } {
   const states = new Map<string, DeckElementState>();
   const keysOf = (one: DeckScheduledAnimation) => one.elements.map((element) => deckStateKey(element, one.paragraph));
   // A loop changes nothing for good: it moves what's there, on top of its state.
   const scheduled = build.scheduled.filter((one) => one.animation.kind !== "loop");
   // As the slide arrives: what comes in first isn't there yet.
   for (const one of scheduled) for (const key of keysOf(one)) if (!states.has(key)) states.set(key, { ...STILL, shown: one.animation.kind !== "entrance" });
-  for (const one of scheduled) {
-    if (one.step > step || (one.step === step && !played)) continue;
+  const apply = (one: DeckScheduledAnimation) => {
     for (const key of keysOf(one)) states.set(key, deckAnimationApplied(states.get(key)!, one));
+  };
+  // Pressed after the slide went back to an earlier step: not yet.
+  const presses = pressed.filter((one) => one.step <= step);
+  const counts = new Map<string, number>();
+  const first = new Map<string, Map<string, DeckElementState>>();
+  let plays: DeckScheduledAnimation[] = [];
+  let at = 0;
+  const press = ({ on }: DeckPress, last: boolean) => {
+    const own = build.scheduled.filter((one) => one.press?.on === on);
+    if (!own.length) return;
+    const count = counts.get(on) ?? 0;
+    counts.set(on, count + 1);
+    const turn = count % (own.at(-1)!.press!.turn + 1);
+    if (count === 0) first.set(on, new Map(states));
+    // From the first again: where they were, so nothing goes farther and farther.
+    else if (turn === 0) for (const one of own) for (const key of one.animation.kind === "loop" ? [] : keysOf(one)) states.set(key, { ...first.get(on)!.get(key)!, shown: states.get(key)!.shown });
+    const run = own.filter((one) => one.press!.turn === turn);
+    if (last) plays = run;
+    if (!last || !holdLast) for (const one of run) if (one.animation.kind !== "loop") apply(one);
+  };
+  for (let now = 0; now <= step; now++) {
+    if (now < step || played) for (const one of scheduled) if (one.step === now) apply(one);
+    for (; at < presses.length && presses[at]!.step <= now; at++) press(presses[at]!, at === presses.length - 1);
   }
-  return states;
+  return { plays, states };
 }
 
 /**
  * The step a slide shows when it's drawn once and still (issue #844: a
  * thumbnail, a printed page): the one with the most on it, the last of them.
- * Undefined, to draw it as made, when nothing on it leaves: every step's
- * elements fit together then.
+ * Undefined, to draw it as made, when nothing on it leaves or waits to be
+ * pressed: every step's elements fit together then.
  */
 export function deckSlideFace(slide: Pick<DeckSlide, "elements" | "animations" | "quiz">): number | undefined {
-  if (slide.quiz || !slide.animations?.some((animation) => animation.kind === "exit")) return undefined;
+  if (slide.quiz || !slide.animations?.some((animation) => animation.kind === "exit" || animation.press)) return undefined;
   const build = deckSlideBuild(slide);
   let face = { step: 0, shown: -1 };
   for (let step = 0; step < build.steps; step++) {
@@ -316,11 +382,18 @@ export function deckMoveAnimation<T extends Pick<DeckSlide, "animations">>(slide
   return { ...slide, animations: at < 0 ? [...rest, moving] : [...rest.slice(0, at), moving, ...rest.slice(at)] };
 }
 
-/** A slide without the animations of elements and groups it no longer has (one deleted, a group taken apart). */
+/** A slide without the animations of elements and groups it no longer has (one deleted, a group taken apart); what waited for a press of one is on a click again. */
 export function deckTidyAnimations<T extends Pick<DeckSlide, "animations" | "elements">>(slide: T): T {
   if (!slide.animations) return slide;
-  const kept = slide.animations.filter((animation) => deckAnimationElements(slide, animation.target).length > 0);
-  if (kept.length === slide.animations.length) return slide;
+  const kept = slide.animations
+    .filter((animation) => deckAnimationElements(slide, animation.target).length > 0)
+    .map((animation) => {
+      if (!animation.press || deckAnimationElements(slide, animation.press).length > 0) return animation;
+      const rest = { ...animation };
+      delete rest.press;
+      return rest;
+    });
+  if (kept.length === slide.animations.length && kept.every((animation, index) => animation === slide.animations![index])) return slide;
   const next = { ...slide, animations: kept };
   if (kept.length === 0) delete (next as { animations?: unknown }).animations;
   return next;

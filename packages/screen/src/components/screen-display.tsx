@@ -6,7 +6,7 @@ import { renderSVG } from "uqr";
 import { ScreenMenu } from "./screen-menu";
 import { ScreenSetPicker } from "./screen-set-picker";
 import { ScreenStage } from "./screen-stage";
-import { DeckHtmlHere } from "./deck-html";
+import { DeckHtmlHere, DeckPressesHeard } from "./deck-html";
 import { stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
 import { setlistTitle } from "../lib/set-items";
 import { useStageShowing } from "../lib/stage-showing";
@@ -217,6 +217,7 @@ function Showing({
       {...press}
     >
       <DeckHtmlHere.Provider value={htmlControl}>
+      <DeckPressesHeard slideId={song?.slides[presenting?.slide ?? 0]?.deck?.slideId} presenting={presenting}>
       <ScreenStage
         className="size-full"
         theme={look}
@@ -230,6 +231,7 @@ function Showing({
         position={position}
         videoInput
       />
+      </DeckPressesHeard>
       </DeckHtmlHere.Provider>
       {showPicker ? <ScreenSetPicker onClose={set ? () => setPicking(false) : undefined} /> : null}
       {menu && !showPicker ? (
