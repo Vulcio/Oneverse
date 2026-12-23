@@ -1,7 +1,7 @@
 import { deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
+import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
@@ -120,6 +120,7 @@ export function DeckSlideView({
     return () => observer.disconnect();
   }, [width, height]);
   useDeckBuild(canvas, build, step, deck.size, animate, wait);
+  useDeckLoops(canvas, slide.id, build, step, deck.size, animate, phase === "out");
   useDeckTransition(box, phase, transition);
   // A Morph: each element's place here and on the other slide (null: only on this one).
   const morphing = transition?.effect === "morph" && !!morphWith && (phase === "in" || phase === "out");
@@ -150,7 +151,8 @@ export function DeckSlideView({
     const whole = { ...deck, slides: deck.slides };
     return { on: deckSlidesOn(whole, slide, spread), ...(places && phase === "in" ? deckPassed(whole, morphWith!, slide, spread) : { beside: [], under: [] }) };
   }, [spread, places, slide.id]);
-  useDeckCanvas(canvas, phase, transition, places, deck.size);
+  const depths = useMemo(() => new Map(slide.elements.flatMap((element) => (element.depth ? [[element.id, element.depth] as const] : []))), [slide.elements]);
+  useDeckCanvas(canvas, phase, transition, places, deck.size, depths);
   const file = (id: string | undefined) => (id ? look.files.find((one) => one.id === id) : undefined);
   // A YouTube video plays on a slide that's shown and playing its step, not in the editor, a thumbnail or a preview.
   const plays = useContext(DeckPlaysOnline) && animate && !look.placeholders && phase !== "out";
@@ -205,7 +207,7 @@ export function DeckSlideView({
               {slide.overview ? <Overview deck={{ ...deck, slides: deck.slides! }} slide={slide} seen={spread} look={given} ground={color(slide.background.color, "#000000")!} background={(cover) => ({ css: [deckGradientCss(cover.gradient, look.brandColors), color(cover.color, "#000000")].filter(Boolean).join(", "), media: backdropOf({ ...slide, background: cover }) })} brandFont={look.brandFonts?.heading} goTo={phase !== "out" ? goTo : null} /> : null}
             </>
           ) : null}
-          <CanvasWorld flying={!!places}>
+          <CanvasWorld flying={!!places && depths.size === 0}>
           {slide.elements.map((element) => {
             const drawn = (
               <>
@@ -217,12 +219,20 @@ export function DeckSlideView({
             );
             // An animated element in a box the size of what its animations move (issue #652), the slide placed back around it.
             const at = animated.get(element.id);
-            const placed = at ? (
+            const own = at ? (
               <div key={element.id} data-anim={element.id} style={{ position: "absolute", left: at.x, top: at.y, width: at.w, height: at.h }}>
-                <div style={{ position: "absolute", left: -at.x, top: -at.y, width, height }}>{drawn}</div>
+                <div data-loop="" style={{ position: "absolute", left: -at.x, top: -at.y, width, height, transformOrigin: "0 0" }}>{drawn}</div>
               </div>
             ) : (
               <Fragment key={element.id}>{drawn}</Fragment>
+            );
+            // One nearer or farther than its slide (issue #862), in a box a flight moves; there when still too, so a video on it goes on.
+            const placed = element.depth ? (
+              <div key={element.id} data-depth={element.id} style={{ position: "absolute", inset: 0 }}>
+                {own}
+              </div>
+            ) : (
+              own
             );
             // In a Morph, each element in a box of the slide's size that useDeckMorph moves.
             return plan ? (
@@ -256,7 +266,7 @@ function Shadow({ element, look, children }: { element: DeckElement; look: DeckL
   );
 }
 
-/** A slide's elements: moved all together while the view flies over the deck's canvas (issue #831), cut to the slide as they are when it's still. */
+/** A slide's elements: moved all together while the view flies over the deck's canvas (issue #831), cut to the slide as they are when it's still (`flying`; not when some are at a depth of their own, on their way back to it). */
 function CanvasWorld({ flying, children }: { flying: boolean; children: ReactNode }) {
   // The same box still or flying, so a video on the slide isn't started again when the flight ends.
   return (

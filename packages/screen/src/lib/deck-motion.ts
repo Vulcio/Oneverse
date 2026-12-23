@@ -1,4 +1,4 @@
-import { deckAnimationApplied, deckBuildStates, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
+import { deckAnimationApplied, deckBuildStates, deckCanBounce, deckCountText, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
@@ -11,6 +11,17 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const canAnimate = () => typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
+
+/**
+ * An arrival that goes a little past its place and settles (issue #862): a
+ * spring as an easing. A browser without `linear()` (a TV's older one) goes
+ * past once and comes back.
+ */
+const SPRING = `linear(${Array.from({ length: 31 }, (_, index) => {
+  const t = index / 30;
+  return t === 1 ? 1 : Math.round((1 - Math.exp(-7.5 * t) * Math.cos(3.3 * Math.PI * t)) * 1000) / 1000;
+}).join(", ")})`;
+const bouncy = () => (typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)") ? SPRING : "cubic-bezier(0.3, 1.5, 0.5, 1)");
 
 /** A state as a keyframe: shown or not, moved, grown and turned. */
 function frame(state: DeckElementState, extra: { opacity?: number; dx?: number; dy?: number; scale?: number; rotate?: number; clip?: string } = {}): Keyframe {
@@ -82,10 +93,13 @@ export function deckAnimationKeyframes(one: DeckScheduledAnimation, before: Deck
       default:
         from = hidden({});
     }
+    // Faded in by the time it's there, so only its move goes past its place.
+    if (animation.bounce && deckCanBounce(animation)) easing = bouncy();
     // An exit is the same, played backwards: it ends gone (faded, off the slide, wiped or shrunk away).
     return { frames: entering ? [from, to] : [to, from], easing };
   }
-  if (animation.kind === "path") return { frames: [frame(before, { dx: animation.from?.[0] ?? 0, dy: animation.from?.[1] ?? 0 }), frame(after)], easing: "ease-in-out" };
+  if (animation.kind === "path") return { frames: [frame(before, { dx: animation.from?.[0] ?? 0, dy: animation.from?.[1] ?? 0 }), frame(after)], easing: animation.bounce ? bouncy() : "ease-in-out" };
+  if (animation.effect === "confetti") return { frames: [frame(before), frame(before)], easing: "linear" };
   if (animation.effect === "pulse") return { frames: [frame(before), frame(before, { scale: 1.1 }), frame(before)], easing: "ease-in-out" };
   if (animation.effect === "teeter") return { frames: [0, 6, -6, 6, -6, 0].map((rotate) => frame(before, { rotate })), easing: "ease-in-out" };
   if (animation.effect === "spin") return { frames: [frame(before), frame(before, { rotate: animation.amount ?? 360 })], easing: "ease-in-out" };
@@ -125,6 +139,7 @@ export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckB
     if (!root || !build || step === undefined || !canAnimate()) return;
     const playing = animate && !reduced() && (before === undefined ? step === 0 : step === before + 1);
     const running: Animation[] = [];
+    const stops: (() => void)[] = [];
     const states = deckBuildStates(build, step, !playing);
     // What's there as the step starts (or ends), held until something moves it.
     for (const [key, state] of states) for (const node of nodesOf(root, key)) running.push(node.animate([frame(state)], { duration: 0, fill: "forwards" }));
@@ -138,13 +153,146 @@ export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckB
           if (!state) continue;
           const { frames, easing } = deckAnimationKeyframes(one, state, size);
           // Forwards only: an animation waiting for its turn leaves the one before it (or the hold) showing.
-          for (const node of nodesOf(root, key)) running.push(node.animate(frames, { delay: offset + one.at * 1000, duration: Math.max(1, one.animation.duration * 1000), easing, fill: "forwards" }));
+          for (const node of nodesOf(root, key)) {
+            const playing = node.animate(frames, { delay: offset + one.at * 1000, duration: Math.max(1, one.animation.duration * 1000), easing, fill: "forwards" });
+            running.push(playing);
+            if (one.animation.effect === "count") stops.push(countUp(node, playing, one.animation));
+          }
           states.set(key, deckAnimationApplied(state, one));
         }
+        if (one.animation.effect === "confetti") running.push(...throwConfetti(root, one, size, offset, stops));
       }
     }
-    return () => running.forEach((animation) => animation.cancel());
+    return () => {
+      running.forEach((animation) => animation.cancel());
+      stops.forEach((stop) => stop());
+    };
   }, [build, step, animate, wait]);
+}
+
+/** Its numbers counting while an animation plays (issue #862), in the words as drawn; what's written is back when it ends or stops. */
+function countUp(node: HTMLElement, playing: Animation, { duration, amount }: DeckScheduledAnimation["animation"]): () => void {
+  const texts: { node: Text; written: string }[] = [];
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) if (/\d/.test(walk.currentNode.nodeValue ?? "")) texts.push({ node: walk.currentNode as Text, written: walk.currentNode.nodeValue! });
+  let frame = 0;
+  const show = (t: number) => {
+    for (const text of texts) {
+      const now = deckCountText(text.written, t, amount);
+      if (text.node.nodeValue !== now) text.node.nodeValue = now;
+    }
+  };
+  const tick = () => {
+    const delay = Number(playing.effect?.getTiming().delay ?? 0);
+    const t = Math.min(1, Math.max(0, (Number(playing.currentTime ?? 0) - delay) / Math.max(1, duration * 1000)));
+    // Quick at first, then slower and slower up to the number.
+    show(1 - (1 - t) ** 3);
+    if (t < 1) frame = requestAnimationFrame(tick);
+  };
+  node.style.fontVariantNumeric = "tabular-nums";
+  tick();
+  return () => {
+    cancelAnimationFrame(frame);
+    node.style.fontVariantNumeric = "";
+    show(1);
+  };
+}
+
+const CONFETTI = { pieces: 70, colors: ["#e3b04b", "#7fb7a3", "#d9785f", "#6f93c4", "#efe3c8", "#a487b8"] } as const;
+
+/** Paper thrown up from an element, falling over the slide (issue #862): the same throw on every screen. */
+function throwConfetti(root: HTMLElement, one: DeckScheduledAnimation, size: { width: number; height: number }, offset: number, stops: (() => void)[]): Animation[] {
+  const layer = document.createElement("div");
+  layer.dataset.confetti = "";
+  layer.style.cssText = "position: absolute; inset: 0; overflow: hidden; pointer-events: none";
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const from = { x: one.box.x + one.box.w / 2, y: one.box.y + one.box.h / 2 };
+  const unit = size.height / 100;
+  const FRAMES = 12;
+  const running = Array.from({ length: CONFETTI.pieces }, (_, index) => {
+    const piece = document.createElement("i");
+    const wide = (1 + random()) * unit;
+    piece.style.cssText = `position: absolute; left: ${from.x}px; top: ${from.y}px; width: ${wide}px; height: ${wide * (0.4 + random() * 0.5)}px; border-radius: ${index % 3 === 0 ? "50%" : "1px"}; background: ${CONFETTI.colors[index % CONFETTI.colors.length]}; opacity: 0`;
+    layer.append(piece);
+    // Up and out, slowed by the air, then down to below the slide.
+    const across = (random() - 0.5) * size.width * 1.1;
+    const up = (0.35 + random() * 0.55) * size.height;
+    const fall = size.height - from.y + up + 10 * unit;
+    const [spin, flips, sway] = [(random() - 0.5) * 900, 2 + random() * 5, random() * 6];
+    const top = 0.18 + random() * 0.08;
+    const frames = Array.from({ length: FRAMES + 1 }, (_, step): Keyframe => {
+      const t = step / FRAMES;
+      const y = t < top ? -up * (1 - (1 - t / top) ** 2) : -up + fall * ((t - top) / (1 - top)) ** 1.35;
+      const x = across * (1 - (1 - t) ** 3) + Math.sin(sway + t * 9) * 2.5 * unit * t;
+      return { offset: t, transform: `translate(${round(x)}px, ${round(y)}px) rotate(${round(spin * t)}deg) scaleY(${round(Math.cos(flips * Math.PI * t))})`, opacity: t > 0.9 ? (1 - t) * 10 : 1 };
+    });
+    return piece.animate(frames, { delay: offset + one.at * 1000 + random() * 160, duration: Math.max(1, one.animation.duration * 1000 * (0.8 + random() * 0.2)), easing: "linear", fill: "none" });
+  });
+  root.append(layer);
+  stops.push(() => layer.remove());
+  void Promise.allSettled(running.map((animation) => animation.finished)).then(() => layer.remove());
+  return running;
+}
+
+/** One round of a loop as transforms about its target's middle, starting and ending at rest; `far` is how far it goes. */
+export function deckLoopKeyframes({ animation, box }: Pick<DeckScheduledAnimation, "animation" | "box">, size: { height: number }): Keyframe[] {
+  const far = animation.amount ?? 1;
+  const reach = far * size.height * 0.014;
+  // About its own middle, whatever box it's drawn in.
+  const [x, y] = [box.x + box.w / 2, box.y + box.h / 2];
+  const about = (inner: string) => `translate(${round(x)}px, ${round(y)}px) ${inner} translate(${round(-x)}px, ${round(-y)}px)`;
+  const wave = (frames: number, at: (angle: number) => string) => Array.from({ length: frames + 1 }, (_, index) => ({ offset: index / frames, transform: at((index / frames) * 2 * Math.PI) }));
+  switch (animation.effect) {
+    case "drift":
+      // A slow wander: across once while it goes down and up twice.
+      return wave(24, (a) => about(`translate(${round(Math.sin(a) * reach * 2.4)}px, ${round(Math.sin(2 * a) * reach * 0.9)}px) rotate(${round(Math.sin(a) * far)}deg)`));
+    case "pulse":
+      return wave(12, (a) => about(`scale(${round(1 + ((1 - Math.cos(a)) / 2) * 0.06 * far, 4)})`));
+    case "sway":
+      return wave(16, (a) => about(`rotate(${round(Math.sin(a) * 2.5 * far)}deg)`));
+    case "spin":
+      return [0, 1].map((offset) => ({ offset, transform: about(`rotate(${offset * 360 * (far < 0 ? -1 : 1)}deg)`) }));
+    default:
+      return wave(16, (a) => about(`translate(0px, ${round(-Math.sin(a) * reach)}px) rotate(${round(Math.sin(a + 0.8) * 0.6 * far - Math.sin(0.8) * 0.6 * far)}deg)`));
+  }
+}
+
+/** When each loop began, by its slide and itself: a slide drawn again to go out (or for its next step) goes on from where it was. */
+const loopsBegan = new Map<string, number>();
+
+/**
+ * What keeps moving while a slide is shown (issue #862), from its step on, on
+ * top of what its other animations do (`data-loop`, inside `data-anim`). Two
+ * loops never go quite at the same pace, so a slide of them isn't in step.
+ * Still with reduced motion, and wherever nothing plays (`animate` false).
+ */
+export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: string, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, leaving: boolean) {
+  const mine = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    const root = canvas.current;
+    if (!root || !build || step === undefined || !(animate || leaving) || !canAnimate() || reduced()) return;
+    const running: Animation[] = [];
+    build.scheduled.forEach((one, index) => {
+      if (one.animation.kind !== "loop" || one.step > step) return;
+      const key = `${slideId} ${one.animation.id}`;
+      const now = Number(document.timeline.currentTime ?? 0);
+      const began = leaving || mine.current.has(key) ? loopsBegan.get(key) : undefined;
+      const start = began ?? now + (one.step === step ? one.at * 1000 : 0);
+      loopsBegan.set(key, start);
+      mine.current.add(key);
+      const frames = deckLoopKeyframes(one, size);
+      const duration = Math.max(200, one.animation.duration * 1000 * (one.animation.effect === "spin" ? 1 : 1 + ((index * 5) % 7) * 0.04));
+      for (const element of one.elements) {
+        const node = root.querySelector<HTMLElement>(`[data-anim="${element}"] > [data-loop]`);
+        if (!node) continue;
+        const loop = node.animate(frames, { duration, iterations: Infinity, easing: "linear", composite: "add" });
+        loop.startTime = start;
+        running.push(loop);
+      }
+    });
+    return () => running.forEach((animation) => animation.cancel());
+  }, [build, step, animate, leaving]);
 }
 
 /** A slide's own transition (issue #652), on its whole box: the one coming in, and the one it replaces going out. */
@@ -227,7 +375,7 @@ const FLIGHT_FRAMES = 40;
  * still, the old one's light fading into the new one's (`data-canvas-ground`).
  * With reduced motion, or nothing to animate with, a cut.
  */
-export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in" | "out" | "still" | undefined, transition: DeckTransition | null | undefined, places: { from: DeckPlace; to: DeckPlace } | null, size: { width: number; height: number }) {
+export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in" | "out" | "still" | undefined, transition: DeckTransition | null | undefined, places: { from: DeckPlace; to: DeckPlace } | null, size: { width: number; height: number }, depths?: ReadonlyMap<string, number>) {
   useLayoutEffect(() => {
     const node = canvas.current;
     if (!node || !places || (phase !== "in" && phase !== "out")) return;
@@ -244,21 +392,44 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
     }
     const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "linear", fill: "both" };
     const running: Animation[] = [];
-    const frames = deckCanvasKeyframes(places, phase, size);
+    const frames = deckCanvasKeyframes(places, phase, size, transition.flight);
     // The slide the view comes to a detail of is gone when it's there: the detail fills the screen.
     const under = frames.map((frame) => ({ ...frame, opacity: Math.min(Number(frame.opacity), Math.max(0, (0.9 - Number(frame.offset)) / 0.3)) }));
     for (const world of worlds) running.push(world.animate(world.dataset.canvasAround === "under" ? under : frames, timing));
+    // What's nearer or farther than its slide goes by faster or slower (issue #862).
+    for (const [element, depth] of depths ?? []) {
+      const near = worlds[0]?.querySelector<HTMLElement>(`[data-depth="${element}"]`);
+      if (near) running.push(near.animate(deckDepthKeyframes(places, phase, size, depth, transition.flight), timing));
+    }
     if (ground) running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: ground.style.opacity || 1, offset: 0.15 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], timing));
     return () => running.forEach((animation) => animation.cancel());
   }, [phase, places]);
 }
 
 /** A slide's keyframes in a flight: where the view sees it, the one going gone as the view arrives, the one coming there soon after it leaves. */
-export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }): Keyframe[] {
+export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, flight?: DeckTransition["flight"]): Keyframe[] {
   return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {
     const offset = index / FLIGHT_FRAMES;
     const opacity = Math.min(1, Math.max(0, phase === "in" ? (offset - 0.1) / 0.3 : (0.9 - offset) / 0.3));
-    return { offset, opacity, transform: deckSeenFrom(deckFlight(from, to, size, offset), phase === "in" ? to : from, size) };
+    return { offset, opacity, transform: deckSeenFrom(deckFlight(from, to, size, offset, flight), phase === "in" ? to : from, size) };
+  });
+}
+
+/** How far an element at a depth of 1 is from its place, for each slide's width the view is from it; and the most, in slides' widths. */
+const DEPTH = { share: 0.22, most: 0.45 } as const;
+
+/** An element at its own depth in a flight (issue #862), in its slide's units: away from its place as far as the view is, the nearer the more, and in it when the view is. */
+export function deckDepthKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, depth: number, flight?: DeckTransition["flight"]): Keyframe[] {
+  const place = phase === "in" ? to : from;
+  const angle = (-place.turn * Math.PI) / 180;
+  return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {
+    const offset = index / FLIGHT_FRAMES;
+    const view = deckFlight(from, to, size, offset, flight);
+    const [dx, dy] = [((place.x - view.x) * size.width) / place.scale, ((place.y - view.y) * size.height) / place.scale];
+    const far = Math.hypot(dx, dy);
+    // Easing off to the most it goes, so a long flight doesn't throw it out of sight.
+    const share = far > 0 ? (depth * DEPTH.most * size.width * Math.tanh((far * DEPTH.share) / (DEPTH.most * size.width))) / far : 0;
+    return { offset, transform: `translate(${round((dx * Math.cos(angle) - dy * Math.sin(angle)) * share)}px, ${round((dx * Math.sin(angle) + dy * Math.cos(angle)) * share)}px)` };
   });
 }
 

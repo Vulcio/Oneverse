@@ -189,6 +189,8 @@ const placed = {
   opacity: z.number().min(0).max(1).optional(),
   /** Thrown behind it (issue #846). */
   shadow: DeckShadowSchema.optional(),
+  /** How near it is as the view flies over the canvas (issue #862): above 0 it goes by faster than its slide, below 0 slower, as things nearer or farther do; it's in its place once the view is there. */
+  depth: z.number().min(-1).max(1).optional(),
   /** Mirrored across (h), upside down (v) or both, before it's turned. */
   flip: z.enum(["h", "v", "hv"]).optional(),
   /** Elements with the same group are chosen, moved and lined up as one (issue #648). */

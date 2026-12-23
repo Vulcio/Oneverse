@@ -12,11 +12,13 @@ interface Effect {
   spid?: string;
   paragraph?: number;
   body?: string;
+  /** More attributes on the effect itself. */
+  attrs?: string;
 }
 const target = (one: Effect) => `<p:tgtEl><p:spTgt spid="${one.spid ?? "4"}">${one.paragraph === undefined ? "" : `<p:txEl><p:pRg st="${one.paragraph}" end="${one.paragraph}"/></p:txEl>`}</p:spTgt></p:tgtEl>`;
 const behaviour = (one: Effect, inner: string) => inner.replaceAll("TARGET", target(one));
 const effect = (one: Effect, index: number) =>
-  `<p:par><p:cTn id="${10 + index}" presetID="${one.id}" presetClass="${one.cls}" presetSubtype="${one.sub ?? 0}" fill="hold" nodeType="${one.node ?? "clickEffect"}"><p:stCondLst><p:cond delay="${one.delay ?? 0}"/></p:stCondLst><p:childTnLst>${behaviour(one, one.body ?? '<p:set><p:cBhvr><p:cTn dur="1"/>TARGET</p:cBhvr></p:set>')}</p:childTnLst></p:cTn></p:par>`;
+  `<p:par><p:cTn id="${10 + index}" presetID="${one.id}" presetClass="${one.cls}" presetSubtype="${one.sub ?? 0}"${one.attrs ? ` ${one.attrs}` : ""} fill="hold" nodeType="${one.node ?? "clickEffect"}"><p:stCondLst><p:cond delay="${one.delay ?? 0}"/></p:stCondLst><p:childTnLst>${behaviour(one, one.body ?? '<p:set><p:cBhvr><p:cTn dur="1"/>TARGET</p:cBhvr></p:set>')}</p:childTnLst></p:cTn></p:par>`;
 const timing = (effects: Effect[], extra = "") =>
   `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${effects
     .map((one, index) => `<p:par><p:cTn id="${100 + index}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>${effect(one, index)}</p:childTnLst></p:cTn></p:par>`)
@@ -160,6 +162,24 @@ describe("a PowerPoint slide's animations (issue #652)", () => {
       ["emphasis", "pulse", 0.5, null, null],
       ["emphasis", "teeter", 0.2, null, null],
       ["path", "line", 2, null, [0.25, -0.1]],
+    ]);
+  });
+
+  it("keeps going what repeats until the slide ends, and bounces what has a bounce end (issue #862)", () => {
+    const spin = (by: number) => `<p:animRot by="${by}"><p:cBhvr><p:cTn dur="4000"/>TARGET</p:cBhvr></p:animRot>`;
+    const read = effects([
+      { id: 8, cls: "emph", attrs: 'repeatCount="indefinite"', body: spin(21600000) },
+      { id: 8, cls: "emph", attrs: 'repeatCount="indefinite"', body: spin(-21600000) },
+      { id: 8, cls: "emph", attrs: 'repeatCount="3000"', body: spin(21600000) },
+      { id: 32, cls: "emph", attrs: 'repeatCount="indefinite"', body: spin(120000) },
+      { id: 2, cls: "entr", sub: 8, attrs: 'p14:presetBounceEnd="40000"', body: FLY },
+    ]);
+    expect(read.effects.map(({ kind, effect, duration, amount, bounce }) => [kind, effect, duration, amount ?? null, bounce ?? false])).toEqual([
+      ["loop", "spin", 4, null, false],
+      ["loop", "spin", 4, -1, false],
+      ["emphasis", "spin", 4, null, false],
+      ["loop", "sway", 4, null, false],
+      ["entrance", "fly", 0.5, null, true],
     ]);
   });
 

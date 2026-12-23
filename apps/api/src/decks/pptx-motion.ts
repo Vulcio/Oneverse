@@ -81,6 +81,7 @@ export interface PptxEffect {
   duration: number;
   direction?: DeckDirection;
   amount?: number;
+  bounce?: boolean;
   /** A motion path's end, and its start when it isn't where the shape is, as shares of the slide's width and height. */
   to?: [number, number];
   from?: [number, number];
@@ -215,7 +216,8 @@ function effectsOf(root: XmlNode): { effects: PptxEffect[]; skipped: number } {
         effects.push({ ...effect, start: how, delay: seconds(at) });
         return;
       }
-      const before = timed[index - 1]!;
+      // What plays on and on holds nothing up (issue #862): the one before it is what this one's timed from.
+      const before = timed.slice(0, index).filter((one) => one.effect.kind !== "loop").at(-1) ?? { at: 0, effect: { duration: Infinity } };
       const end = before.at + before.effect.duration * 1000;
       effects.push(at >= end ? { ...effect, start: "after", delay: seconds(at - end) } : { ...effect, start: "with", delay: seconds(at - before.at) });
     });
@@ -227,6 +229,18 @@ const seconds = (value: number) => Math.min(60, Math.round(value / 10) / 100);
 
 /** One effect, or null when nothing of ours is close to it. */
 function effectOf(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
+  const read = readEffect(node, kind);
+  if (!read) return null;
+  // Repeated until the slide ends (or the next click): ours that keep going (issue #862).
+  const loop = node.attrs.repeatCount === "indefinite" && kind === "emphasis" ? LOOPS[read.effect] : undefined;
+  if (loop) return { ...read, kind: "loop", effect: loop, amount: loop === "spin" && (read.amount ?? 1) < 0 ? -1 : undefined };
+  // Its "Bounce end", on what flies in or along a path.
+  const bounce = Object.entries(node.attrs).some(([name, value]) => name.endsWith(":presetBounceEnd") && Number(value) > 0);
+  return bounce && (kind === "entrance" || kind === "path") ? { ...read, bounce } : read;
+}
+const LOOPS: Partial<Record<DeckEffect, DeckEffect>> = { pulse: "pulse", spin: "spin", teeter: "sway" };
+
+function readEffect(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
   const behaviours = child(node, "p:childTnLst")?.children ?? [];
   const spTgt = first(node, "p:spTgt");
   if (!spTgt?.attrs.spid) return null;
@@ -391,6 +405,7 @@ export function withMotion(slide: DeckSlide, motion: PptxMotion | undefined, sha
       duration: effect.duration,
       ...(effect.direction ? { direction: effect.direction } : {}),
       ...(effect.amount !== undefined ? { amount: effect.amount } : {}),
+      ...(effect.bounce ? { bounce: true } : {}),
       ...(effect.to ? { to: [Math.round(effect.to[0] * size.width), Math.round(effect.to[1] * size.height)] } : {}),
       ...(effect.from ? { from: [Math.round(effect.from[0] * size.width), Math.round(effect.from[1] * size.height)] } : {}),
       ...(byParagraph ? { byParagraph } : {}),
