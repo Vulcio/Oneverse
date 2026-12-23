@@ -62,7 +62,7 @@ export class AttachmentsService {
       this.prisma.client.attachment.findMany({ where: { songVersionId: { in: songVersionIds }, askedTeamId: { not: null } }, select: { askedTeamId: true }, distinct: ["askedTeamId"] }),
     ]);
     const setRows = forSets.flatMap((row) => (row.multitrackSetlist ? [row.multitrackSetlist] : []));
-    const access = setRows.length > 0 ? await this.sets.accessAll(viewer as AuthenticatedLike, setRows) : new Map();
+    const access = setRows.length > 0 ? await this.sets.accessAll(viewer, setRows) : new Map();
     const setIds = setRows.filter((set) => { const right = access.get(set.id); return !!right?.canView && !right.isGuest; }).map((set) => set.id);
     const askedTeams = asked.flatMap((row) => (row.askedTeamId ? [row.askedTeamId] : []));
     const adminTeamIds = [];
@@ -455,7 +455,7 @@ export class AttachmentsService {
     if (visibility === "SET") {
       if (!file.multitrackSetlistId) throw new BadRequestException("Only a recording for a set can be for everyone in it: record it for the set first");
       const set = await this.prisma.client.setlist.findUnique({ where: { id: file.multitrackSetlistId }, select: { id: true, ownerUserId: true, ownerTeamId: true } });
-      const right = set ? await this.sets.access(viewer as AuthenticatedLike, set) : null;
+      const right = set ? await this.sets.access(viewer, set) : null;
       if (!right?.canView || right.isGuest) throw new ForbiddenException("Only the people of a set can give it a recording");
       return { visibility, visibleToTeamId: null, askedTeamId: null };
     }
@@ -587,9 +587,6 @@ function recordingData(change: RecordingChange): Omit<Prisma.AttachmentUnchecked
   }
   return data as Omit<Prisma.AttachmentUncheckedCreateInput, "songVersionId" | "type" | "filename" | "mimeType" | "storageKey">;
 }
-
-/** What setlist-access needs of a viewer: an AuthenticatedUser's id and admin flag. */
-type AuthenticatedLike = Parameters<SetlistAccessService["accessAll"]>[0];
 
 function present(row: AttachmentRow, viewer: Viewer, canEditSong: boolean, scope: FileScope = { teamIds: [] }) {
   const mine = row.uploadedByUserId === viewer.id;

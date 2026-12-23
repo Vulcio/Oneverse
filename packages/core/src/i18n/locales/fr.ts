@@ -4914,6 +4914,8 @@ const fr: typeof en = {
     cropHint: "Faites glisser l'image pour la déplacer dans son cadre, et les poignées pour en montrer plus ou moins. Entrée ou Échap pour terminer.",
     more: "Plus",
     readOnly: "Vous pouvez voir cette présentation ; seuls ses propriétaires peuvent la modifier.",
+    sharedForSet: "Partagée pour un déroulé",
+    sharedForSetHint: "Elle est à quelqu'un d'autre : vous la modifiez parce qu'elle est partagée dans un déroulé que vous pouvez modifier.",
     notFound: "Cette présentation n'existe pas, ou ne vous est pas partagée.",
     undo: "Annuler",
     redo: "Rétablir",
@@ -5682,6 +5684,14 @@ const fr: typeof en = {
       move: "Déplacer vers {{team}}",
       moveHint: "Il devient un chant de l'équipe : ses administrateurs, dont vous, le modifient. Vous ne pourrez pas l'annuler vous-même.",
       cancel: "Annuler",
+    },
+    // One's own presentation in a team's set (issue #898).
+    deckAccess: {
+      title: "Qui peut modifier {{name}} ?",
+      description: "C'est votre présentation personnelle. Quiconque peut ouvrir ce déroulé l'y voit ; choisissez qui peut modifier ses diapositives.",
+      share: "La partager pour ce déroulé",
+      shareHint: "Elle reste à vous. Qui peut modifier ce déroulé peut aussi modifier ses diapositives, tant qu'elle est dans le déroulé.",
+      moveHint: "Elle devient celle de l'équipe : ses membres la voient dans Oneverse Slides, et ses administrateurs, dont vous, la modifient.",
     },
     dragToReorder: "Faire glisser pour déplacer {{title}}",
     version: "Traduction",

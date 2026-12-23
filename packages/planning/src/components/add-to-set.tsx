@@ -104,6 +104,8 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const [recent, setRecent] = useState<FoundSong[]>([]);
   // One's own song going into a team's set: shared with the team or moved to it first (issue #331).
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
+  // One's own presentation there: shared with who changes the set, or moved to the team (issue #898).
+  const [askingDeck, setAskingDeck] = useState<{ id: string; name: string; canMove: boolean } | null>(null);
   const [requesting, setRequesting] = useState(false);
   const limits = set.songRequests;
   const requestsLeft = limits?.limit == null ? null : Math.max(0, limits.limit - limits.count);
@@ -159,8 +161,10 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
     try {
       done(await api.addSetlistItem(set.id, { ...item, ...into }), name);
       setAsking(null);
+      setAskingDeck(null);
     } catch (err) {
       if (item.songVersionId && err instanceof ApiError && err.code === "SONG_NOT_SHARED") setAsking({ id: item.songVersionId, title: name });
+      else if (item.deckId && err instanceof ApiError && err.code === "DECK_NOT_SHARED") setAskingDeck({ id: item.deckId, name, canMove: err.details?.canMove === true });
       else setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -421,7 +425,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
             </NativeSelect>
           </label>
         ) : null}
-        {error && !asking ? <FieldError>{error}</FieldError> : null}
+        {error && !asking && !askingDeck ? <FieldError>{error}</FieldError> : null}
         {/* A song that isn't there is asked for (issue #621). */}
         {limits && filter !== "text" && shows("songs") && words && !passage && !missing ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -463,6 +467,18 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
         error={asking ? error : null}
         onChoose={(teamAccess) => asking && void add({ songVersionId: asking.id, teamAccess }, asking.title)}
         onCancel={() => (setAsking(null), setError(null))}
+      />
+      <TeamAccessDialog
+        testId="set-deck-access"
+        song={askingDeck?.name ?? null}
+        team={set.teamName ?? ""}
+        words={{ title: t("sets.deckAccess.title", { name: askingDeck?.name ?? "" }), share: t("sets.deckAccess.share"), shareHint: t("sets.deckAccess.shareHint"), moveHint: t("sets.deckAccess.moveHint") }}
+        description={t("sets.deckAccess.description")}
+        busy={busy}
+        error={askingDeck ? error : null}
+        canMove={!!askingDeck?.canMove}
+        onChoose={(teamAccess) => askingDeck && void add({ deckId: askingDeck.id, teamAccess }, askingDeck.name)}
+        onCancel={() => (setAskingDeck(null), setError(null))}
       />
       {requesting ? (
         <RequestSongDialog set={set} {...into} title={words} left={requestsLeft} onBack={() => setRequesting(false)} onClose={() => setRequesting(false)} onAdded={(changed) => done(changed, words)} />

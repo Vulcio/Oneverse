@@ -181,7 +181,7 @@ export class McpWriteTools {
     tool(
       "add_to_set",
       "Add to a set",
-      `Adds a song (in a key of your choice), slides of text${decks ? ", a slide deck" : ""} or a Bible passage to a set the person may edit, at the end or after one of its items. One of songId, text${decks ? ", deckId" : ""} or passage. A personal song in a team's set needs teamAccess: ask the person whether to share it with the team or move it there.`,
+      `Adds a song (in a key of your choice), slides of text${decks ? ", a slide deck" : ""} or a Bible passage to a set the person may edit, at the end or after one of its items. One of songId, text${decks ? ", deckId" : ""} or passage. A personal song${decks ? " or slide deck" : ""} in a team's set needs teamAccess: ask the person whether to share it with the team or move it there.`,
       z.strictObject({
         setId: id("The set's id"),
         songId: id("A song, from search_songs").optional(),
@@ -192,7 +192,7 @@ export class McpWriteTools {
         ...(decks ? { deckId: id("A slide deck, from list_decks").optional() } : {}),
         afterItemId: id("Right after this item of the set; left out, at the end").optional(),
         segmentId: id("Or: at the end of this segment of the set (get_set's segments)").optional(),
-        teamAccess: z.enum(["share", "move"]).optional().describe("For one of the person's own songs in a team's set: share it with the team, or move it to the team"),
+        teamAccess: z.enum(["share", "move"]).optional().describe(`For one of the person's own songs in a team's set: share it with the team, or move it to the team${decks ? ". For one of their own slide decks: share lets those who change the set change its slides" : ""}`),
       }),
       async (args) => {
         if (args.key !== undefined && args.transposeSteps !== undefined) throw new BadRequestException("Give key or transposeSteps, not both.");

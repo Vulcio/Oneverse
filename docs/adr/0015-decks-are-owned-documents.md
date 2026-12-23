@@ -9,7 +9,8 @@ made once and shown many times, by several teams. Three choices follow from that
   Decks are not Songverse content, so making one doesn't need Songverse turned on (no `SongverseGuard`).
 - **A set holds a deck by reference** (`SetlistItem.deckId`, the `DECK` kind), never a copy: a change made in
   Oneverse Slides is on the screens at the next slide. Whoever can open the set sees the decks in it; adding one
-  needs to see it.
+  needs to see it. One's own put in a team's set is shared with those who change that set, while it's in it
+  (`SetlistItem.sharedByUserId`), or moved to the team (#898).
 - **Our own format, drawn by the screens' own renderer.** A deck is a DeckDocument v1
   ([deck-document-v1.md](../deck-document-v1.md)), in canvas units, and `DeckSlideView` in `@oneverse/screen` draws
   it the same in the editor, on a TV, in Pulse and on the operator's tiles. PowerPoint, PDF and later formats are

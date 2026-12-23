@@ -23,6 +23,7 @@ import { deckPackageName, writeDeckPackage } from "./deck-package.js";
 import { isValidAddress } from "../common/utils/signed-address.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { announceSetChanged } from "../setlists/set-announce.js";
+import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { importingWhere, isImporting, lockDeck, isUntouched, recordSlidesMade, saveDeckDocument, takeItsPlace, type SlidesMade, type DeckImportJob } from "./deck-history.js";
 import { fontFileType } from "./font-file.js";
 import { FreePicturesService } from "./free-pictures.service.js";
@@ -78,7 +79,8 @@ type DeckCard = { size: DeckDocument["size"]; slides: number; first: DeckSlide |
  * Decks of slides (Oneverse Slides, issue #646): made, changed and kept in
  * their history here, their pictures and videos stored with them, and a PDF
  * made into slides by the Worker (DecksProcessor). Who sees and changes one
- * is AccessPolicyService's (decksVisibleTo, canSeeDeck, canEdit).
+ * is AccessPolicyService's (decksVisibleTo, canSeeDeck, canEdit), and one's
+ * own shared in a team's set (issue #898) is changed by who changes the set.
  */
 @Injectable()
 export class DecksService {
@@ -93,6 +95,7 @@ export class DecksService {
     private readonly freePictures: FreePicturesService,
     private readonly bibles: BiblesService,
     private readonly quizzes: QuizzesService,
+    private readonly sets: SetlistAccessService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -134,7 +137,8 @@ export class DecksService {
     let deck = await this.visible(user, deckId);
     // Its import ended since: read again, with the slides it brought in.
     if (isImporting(deck.importing) && !isImporting(await this.importingNow(deckId, deck.importing))) deck = await this.visible(user, deckId);
-    return present(deck, await this.access.canEdit(user, deck));
+    const owns = await this.access.canEdit(user, deck);
+    return present(deck, owns || (await this.sets.editsSharedDeck(user, deck)), owns);
   }
 
   /**
@@ -166,7 +170,8 @@ export class DecksService {
    * don't undo each other's work; the one saved before is kept in its history.
    */
   async update(user: AuthenticatedUser, deckId: string, data: UpdateDeckRequest) {
-    await this.changeable(user, deckId);
+    if (data.archived === undefined) await this.changeable(user, deckId);
+    else await this.owned(user, deckId);
     if (data.document) {
       // Parsed by the request's schema already: only what it can't say is checked here.
       const document = checked(data.document as DeckDocument);
@@ -232,7 +237,7 @@ export class DecksService {
 
   /** Another owner (issue #867): a team or an organisation they run, or themselves. Its files count there from now on. */
   async move(user: AuthenticatedUser, deckId: string, to: MoveDeckRequest) {
-    const deck = await this.changeable(user, deckId);
+    const deck = await this.owned(user, deckId);
     const owner = await this.ownerFor(user, to);
     if (owner.ownerTeamId !== deck.ownerTeamId) await this.assertCanStore(user, { ownerTeamId: owner.ownerTeamId ?? null }, deck.files.reduce((sum, file) => sum + file.sizeBytes, 0));
     await this.prisma.client.deck.update({ where: { id: deckId }, data: { ...owner, updatedAt: deck.updatedAt } });
@@ -240,7 +245,7 @@ export class DecksService {
   }
 
   async remove(user: AuthenticatedUser, deckId: string): Promise<void> {
-    await this.changeable(user, deckId);
+    await this.owned(user, deckId);
     const files = await this.prisma.client.deckFile.findMany({ where: { deckId }, select: { storageKey: true } });
     // Its history and files cascade, and the sets' items showing it.
     await this.prisma.client.deck.delete({ where: { id: deckId } });
@@ -258,7 +263,7 @@ export class DecksService {
     if (!userId || !isValidAddress("deck-download", `${deckId}.${userId}`, expires, signature)) throw new ForbiddenException("This address has expired");
     const viewer = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, isGlobalAdmin: true } });
     const deck = viewer && (await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT }));
-    if (!deck || !(await this.access.canSeeDeck(viewer, deck))) throw new NotFoundException("Presentation not found");
+    if (!deck || !(await this.sees(viewer, deck))) throw new NotFoundException("Presentation not found");
     res.set({
       "Content-Type": "application/octet-stream",
       "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(deckPackageName(deck.name))}`,
@@ -660,11 +665,23 @@ export class DecksService {
 
   private async visible(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: DECK_SELECT });
-    if (!deck || !(await this.access.canSeeDeck(user, deck))) throw new NotFoundException("Presentation not found");
+    if (!deck || !(await this.sees(user, deck))) throw new NotFoundException("Presentation not found");
     return deck;
   }
 
+  private async sees(user: Viewer, deck: DeckRow): Promise<boolean> {
+    return (await this.access.canSeeDeck(user, deck)) || (await this.sets.editsSharedDeck(user, deck));
+  }
+
+  /** Its slides, name and files: whoever owns or runs it, and who changes a set it's shared in (issue #898). */
   private async changeable(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
+    const deck = await this.visible(user, deckId);
+    if (!(await this.sets.editsSharedDeck(user, deck))) await this.access.assertCanEdit(user, deck, "presentation");
+    return deck;
+  }
+
+  /** Deleting it, putting it away or giving it away: never by who it's only shared with. */
+  private async owned(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.visible(user, deckId);
     await this.access.assertCanEdit(user, deck, "presentation");
     return deck;
@@ -737,7 +754,7 @@ function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
   };
 }
 
-function present(deck: DeckRow, canEdit: boolean) {
+function present(deck: DeckRow, canEdit: boolean, canManage = canEdit) {
   return {
     id: deck.id,
     name: deck.name,
@@ -747,6 +764,7 @@ function present(deck: DeckRow, canEdit: boolean) {
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
+    canManage,
     archivedAt: deck.archivedAt?.toISOString() ?? null,
     createdAt: deck.createdAt.toISOString(),
     updatedAt: deck.updatedAt.toISOString(),
