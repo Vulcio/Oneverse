@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -57,10 +58,11 @@ function Command({ className, resetOn, onKeyDown, children, ...props }: CommandP
   const selects = useRef(new Map<string, CommandSelect>());
   const items = useCallback(() => Array.from(root.current?.querySelectorAll<HTMLElement>(ITEMS) ?? []), []);
 
+  // Before the rows are painted (layout effects): Enter pressed as they appear picks the one shown (issue #878).
   // A new search: its first result.
-  useEffect(() => setActive(items()[0]?.id ?? null), [resetOn, items]);
+  useLayoutEffect(() => setActive(items()[0]?.id ?? null), [resetOn, items]);
   // The item picked went away (or there was none yet): the first one.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const now = items();
     if (!now.some((item) => item.id === active)) {
       const first = now[0]?.id ?? null;
@@ -222,7 +224,7 @@ function CommandItem({ className, onSelect, disabled, id: givenId, onClick, onMo
   const id = givenId ?? ownId;
   const select = useRef(onSelect);
   select.current = onSelect;
-  useEffect(() => (disabled ? undefined : register(id, (event) => select.current?.(event))), [id, disabled, register]);
+  useLayoutEffect(() => (disabled ? undefined : register(id, (event) => select.current?.(event))), [id, disabled, register]);
   const selected = !disabled && active === id;
   return (
     <div
