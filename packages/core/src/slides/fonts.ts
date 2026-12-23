@@ -38,6 +38,7 @@ export const DECK_STAND_IN_FAMILIES = {
   questrial: '"Questrial"',
   "fira-sans": '"Fira Sans"',
   archivo: '"Archivo Variable", "Archivo"',
+  "comic-relief": '"Comic Relief"',
   jost: '"Jost Variable", "Jost"',
 } as const;
 export type DeckStandIn = keyof typeof DECK_STAND_IN_FAMILIES;
@@ -126,7 +127,8 @@ const STAND_INS: Record<string, DeckFontSource> = {
   "segoe ui": "open-sans",
   tahoma: "noto-sans",
   verdana: "noto-sans",
-  "trebuchet ms": "fira-sans",
+  trebuchet: "fira-sans",
+  "arial black": "archivo",
   "gill sans": "lato",
   avenir: "nunito-sans",
   "avenir next": "nunito-sans",
@@ -136,9 +138,11 @@ const STAND_INS: Record<string, DeckFontSource> = {
   "arial narrow": "roboto-condensed",
   bodoni: "bodoni-moda",
   garamond: "garamond",
-  "book antiqua": "garamond",
-  palatino: "garamond",
-  "palatino linotype": "garamond",
+  "book antiqua": "gelasio",
+  palatino: "gelasio",
+  "palatino linotype": "gelasio",
+  "bookman old style": "gelasio",
+  "century schoolbook": "gelasio",
   baskerville: "baskerville",
   "baskerville old face": "baskerville",
   didot: "bodoni-moda",
@@ -156,7 +160,9 @@ const STAND_INS: Record<string, DeckFontSource> = {
   constantia: "caladea",
   "brush script mt": "dancing",
   "segoe script": "caveat",
-  "comic sans ms": "caveat",
+  "comic sans": "comic-relief",
+  "comic sans ms": "comic-relief",
+  "comic relief": "comic-relief",
 };
 
 /** Words in a font's name that say its weight or width rather than its family, and what they mean. */
@@ -204,6 +210,11 @@ export function deckFont(name: string): DeckFont {
   let condensed = false;
   // Weight and width words come after the family: take them off the end.
   while (words.length > 1) {
+    // A family of its own, much wider than Arial.
+    if (words.join(" ") === "arial black") {
+      weight = 900;
+      break;
+    }
     const last = words[words.length - 1]!;
     const pair = words.length > 2 ? `${words[words.length - 2]} ${last}` : "";
     const both = pair ? WEIGHTS.find(([pattern]) => pattern.test(pair)) : undefined;
@@ -229,9 +240,10 @@ export function deckFont(name: string): DeckFont {
   const standIn = condensed && !NARROW_STAND_INS.has(found) ? (SERIF_STAND_INS.has(found) ? "noto-serif" : "roboto-condensed") : found;
   const families = DECK_STAND_IN_FAMILIES[standIn as DeckStandIn] ?? SCREEN_FONT_FAMILIES[standIn as ScreenFont];
   const drawnWith = /^"([^"]+)"/.exec(families)?.[1]?.replace(/ Variable$/, "") ?? "Inter";
+  const widths = condensed ? `${family} narrow` : (SAME_LETTERS[family] ?? family);
   const match: DeckFontMatch = drawnWith.toLowerCase() === family ? "itself" : SAME_WIDTHS.has(family) && !condensed ? "widths" : "look-alike";
   return {
-    css: `"${written}", ${families}, ${SCREEN_FONT_FAMILIES.sans}`,
+    css: `"${written}", ${widths in DECK_FONT_WIDTHS ? `"${deckWidthFamily(widths)}", ` : ""}${families}, ${SCREEN_FONT_FAMILIES.sans}`,
     standIn,
     drawnWith,
     match,
@@ -244,7 +256,30 @@ export function deckFont(name: string): DeckFont {
 }
 
 /** Fonts whose stand-in is made to the same widths, so words wrap where they did. */
-const SAME_WIDTHS = new Set(["calibri", "cambria", "arial", "helvetica", "liberation sans", "times new roman", "times", "liberation serif", "courier new", "courier", "georgia"]);
+const SAME_WIDTHS = new Set(["calibri", "cambria", "arial", "helvetica", "liberation sans", "times new roman", "times", "liberation serif", "courier new", "courier", "georgia", "comic sans", "comic sans ms"]);
+
+/**
+ * How wide a stand-in is drawn, against its own width, to take the room of the font it stands in for (issue #863):
+ * regular and bold, from the two fonts' own letter widths weighed by how often a text uses each letter. The name is
+ * the font's, as `deckFont` reads it. A screen makes a family of each (`deckWidthFamily`), the stand-in's files
+ * drawn at that size.
+ */
+export const DECK_FONT_WIDTHS: Record<string, { regular: number; bold: number }> = {
+  verdana: { regular: 1.082, bold: 1.137 },
+  tahoma: { regular: 0.946, bold: 1.012 },
+  trebuchet: { regular: 0.995, bold: 1.036 },
+  "arial black": { regular: 1.048, bold: 1.048 },
+  "arial narrow": { regular: 0.922, bold: 0.976 },
+  palatino: { regular: 1.002, bold: 0.886 },
+  "century gothic": { regular: 1.098, bold: 1.098 },
+  "bookman old style": { regular: 1.112, bold: 1.02 },
+  "century schoolbook": { regular: 1.048, bold: 1.01 },
+};
+/** The same letters under another name. */
+const SAME_LETTERS: Record<string, string> = { "book antiqua": "palatino", "palatino linotype": "palatino" };
+
+/** The family a screen makes of a stand-in drawn as wide as the font it stands in for. */
+export const deckWidthFamily = (font: string) => `Oneverse ${font}`;
 
 const STAND_IN_KIND: Record<DeckStandIn, DeckFontKind> = {
   carlito: "sans",
@@ -270,6 +305,7 @@ const STAND_IN_KIND: Record<DeckStandIn, DeckFontKind> = {
   questrial: "sans",
   "fira-sans": "sans",
   archivo: "sans",
+  "comic-relief": "script",
   jost: "sans",
 };
 
@@ -460,12 +496,13 @@ export interface DeckFontMetrics {
  * PDFs, a font with a large line gap (Poppins) sat 4% of its size too low without it; one with none (Inter) moves
  * by a fraction of a pixel.
  */
-export function deckFirstLineLift({ size, runSize, lineHeight, box, run }: { size: number; runSize: number; lineHeight: number; box: DeckFontMetrics; run: DeckFontMetrics }): number {
-  const above = (metrics: DeckFontMetrics, at: number) => at * (lineHeight / 2 + (metrics.ascent - metrics.descent) / 2);
-  const browser = Math.max(above(box, size), above(run, runSize));
+export function deckFirstLineLift({ size, runSize, lineHeight, lineExact, box, run }: { size: number; runSize: number; lineHeight: number; lineExact?: number; box: DeckFontMetrics; run: DeckFontMetrics }): number {
+  const above = (metrics: DeckFontMetrics, at: number) => (lineExact ?? at * lineHeight) / 2 + (at * (metrics.ascent - metrics.descent)) / 2;
+  // Lines of an exact height are the paragraph's own: its words take no room in them.
+  const browser = lineExact === undefined ? Math.max(above(box, size), above(run, runSize)) : above(box, size);
   const whole = run.ascent + run.descent + run.gap;
   if (!(whole > 0)) return 0;
-  const powerPoint = runSize * lineHeight * ((run.ascent + run.gap) / whole);
+  const powerPoint = (lineExact ?? runSize * lineHeight) * ((run.ascent + run.gap) / whole);
   const lift = powerPoint - browser;
   return Number.isFinite(lift) ? Math.round(lift * 10) / 10 : 0;
 }

@@ -29,7 +29,7 @@ import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { DECK_FILE_LIMITS, DECK_PDF_PAGES, IMPORT_TYPES, ODP_TYPE, PPT_TYPE, PPTX_TYPE, pptxMediaType } from "./deck-files.js";
 import { type BroughtFile, DeckPackageUnreadable, readDeckPackage } from "./deck-package.js";
 import { importingWhere, isImporting, lockDeck, recordSlidesMade, saveDeckDocument, type DeckImportJob } from "./deck-history.js";
-import { pptxMedia, pptxPictures, pptxPlacement, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
+import { pptxMedia, pptxPictures, pptxPlacement, PPTX_READING, slideFromPptx, type PptxLeftOut } from "./read-pptx.js";
 import { renderPdfPages } from "./render-pdf.js";
 import { keepUploads } from "../storage/keep-uploads.js";
 
@@ -242,7 +242,7 @@ export class DecksProcessor extends WorkerHost {
     const sectionNames = await pptxSections(zip).catch(() => []);
     // Its slide layouts read as slides after its own (issue #720), to become the deck's layouts.
     const design = await withLayoutSlides(zip).catch(() => ({ slides: Number.MAX_SAFE_INTEGER, layouts: [] as PptxLayout[] }));
-    const read = await parsePptx(await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), { imageMode: "base64", videoMode: "none", audioMode: "none" });
+    const read = await parsePptx(await zip.generateAsync({ type: "arraybuffer", compression: "STORE" }), PPTX_READING);
     const sectionOf = (index: number): string | undefined => {
       const name = sectionNames[index]?.slice(0, DECK_LIMITS.name);
       if (!name) return undefined;

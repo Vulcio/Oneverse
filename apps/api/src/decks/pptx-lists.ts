@@ -12,6 +12,8 @@ import { DECK_NUMBERINGS, type DeckNumbering, type DeckParagraph } from "@onever
 
 /** A mark: U+E0F0, the settings, U+E0F1, the bullet's sign, U+E0F2. The words after it may be in the same run. */
 export const PARAGRAPH_MARK = /^\ue0f0([^\ue0f1]*)\ue0f1([^\ue0f2]*)\ue0f2/;
+/** A line break, as words with its own size and font: pptxtojson says neither for one (issue #863). */
+export const LINE_BREAK = "\ue0f3";
 const EMU_PER_POINT = 12700;
 
 interface Marked {
@@ -59,7 +61,7 @@ function first<T>(looks: string[], say: (look: string) => T | undefined): T | un
  */
 export function markParagraphs(body: string, above: (string | null | undefined)[]): string {
   const own = element(body, "lstStyle");
-  return body.replace(/<a:p>(?:(?!<\/a:p>)[\s\S])*<\/a:p>/g, (paragraph) => {
+  const marked = body.replace(/<a:p>(?:(?!<\/a:p>)[\s\S])*<\/a:p>/g, (paragraph) => {
     // One with no words has nothing to draw before them.
     if (!/<a:t>[^<]*\S/.test(paragraph)) return paragraph;
     const pPr = /^<a:p>\s*(<a:pPr\b[^>]*?(?:\/>|>[\s\S]*?<\/a:pPr>))/.exec(paragraph)?.[1] ?? "";
@@ -99,6 +101,7 @@ export function markParagraphs(body: string, above: (string | null | undefined)[
     const run = `<a:r><a:rPr${size ? ` sz="${size}"` : ""}>${look}</a:rPr><a:t>\ue0f0${JSON.stringify(marked).replace(/&/g, "&amp;")}\ue0f1${sign}\ue0f2</a:t></a:r>`;
     return pPr ? paragraph.replace(pPr, () => `${pPr}${run}`) : paragraph.replace("<a:p>", () => `<a:p>${run}`);
   });
+  return marked.replace(/<a:br>\s*(<a:rPr\b[^>]*?(?:\/>|>[\s\S]*?<\/a:rPr>))\s*<\/a:br>/g, (_, look: string) => `<a:r>${look}<a:t>${LINE_BREAK}</a:t></a:r>`);
 }
 
 /** A mark read back: its settings, its bullet's sign (as Unicode's own, when it was a sign font's) and that sign's colour. */

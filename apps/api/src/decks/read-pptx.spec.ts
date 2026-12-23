@@ -53,7 +53,7 @@ describe("PowerPoint slides into a deck's (#647)", () => {
     expect(slide.source).toEqual({ kind: "pptx", name: "Notices.pptx", page: 1 });
     const [title, sub] = slide.elements;
     // Its inner margins (7.2pt, 3.6pt) taken off its box; 54pt is 108 canvas units at twice the size.
-    expect(title).toMatchObject({ kind: "text", x: 158, y: 151, w: 1555, h: 202, size: 108, color: "#ffffff", valign: "middle", paragraphs: [{ align: "center", runs: [{ text: "Welcome home", bold: true, font: "Georgia" }] }] });
+    expect(title).toMatchObject({ kind: "text", x: 158, y: 151, w: 1555, h: 202, size: 108, color: "#ffffff", font: "Georgia", valign: "middle", paragraphs: [{ align: "center", runs: [{ text: "Welcome home", bold: true }] }] });
     expect(sub).toMatchObject({ kind: "text", size: 56, color: "#ffcc00", paragraphs: [{ runs: [{ text: "Coffee & " }, { text: "cake", italic: true, color: "#ffffff" }] }] });
   });
 
@@ -111,6 +111,15 @@ describe("PowerPoint slides into a deck's (#647)", () => {
     expect(hex("rgba(0,0,0,0)")).toBeUndefined();
     expect(hex("#11223300")).toBeUndefined();
     expect(htmlText("<p>One<br>two</p><p>three</p>")).toBe("One\ntwo\nthree");
+  });
+
+  it("keeps each line's own height (#863): a break as big as the words before it, an empty line its own size, spacing in points exact", () => {
+    const line = (points: number, words: string) => span(`font-size: ${points}pt;`, words);
+    // What preparePptx makes of a line break, with its look.
+    const lines = paragraphsFromHtml(`<p style="line-height: 46.25pt;">${line(40, "Big")}${line(12, "\ue0f3")}${line(12, "\ue0f3")}${line(20, "small")}</p>`, 2);
+    expect(lines).toEqual([{ runs: [{ text: "Big\n", size: 80 }, { text: "\n", size: 24 }, { text: "small", size: 40 }], lineExact: 92.5 }]);
+    // One pptxtojson left as it is, and what it fills a last empty line with: like the words before.
+    expect(paragraphsFromHtml(`<p>${line(40, "Big")}<br>&nbsp;</p>`, 1)[0]!.runs).toEqual([{ text: expect.stringMatching(/^Big\n.$/), size: 40 }]);
     expect(paragraphsFromHtml('<ol><li>a</li><ul><li>b</li></ul></ol>', 1)).toEqual([
       { runs: [{ text: "a" }], list: "number" },
       { runs: [{ text: "b" }], list: "bullet", level: 1 },
@@ -206,7 +215,7 @@ describe("PowerPoint slides into a deck's (#647)", () => {
     expect(alphaOf("#11223380")).toBe(0.5);
     expect(alphaOf("rgba(0, 0, 0, 0.25)")).toBe(0.25);
     expect(alphaOf("#112233")).toBe(1);
-    expect(paragraphsFromHtml(`<p style="line-height: 0.9;margin-top: 10pt;margin-bottom: 5pt;">${span("font-size: 20pt;letter-spacing: 3pt;", "Wide")}</p>`, 2)).toEqual([
+    expect(paragraphsFromHtml(`<p style="line-height: 1.08;margin-top: 10pt;margin-bottom: 5pt;">${span("font-size: 20pt;letter-spacing: 3pt;", "Wide")}</p>`, 2)).toEqual([
       { runs: [{ text: "Wide", size: 40, letterSpacing: 6 }], lineHeight: 1.08, spaceBefore: 20, spaceAfter: 10 },
     ]);
     // A list item's looks are on the paragraph in it.

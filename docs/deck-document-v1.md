@@ -129,7 +129,7 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
 - **`shadow`**, on any element: `color`, `alpha`, how soft (`blur`) and how far it falls across (`x`) and down (`y`) the slide, in the deck's units; it
   doesn't turn with the element. It's thrown by what's drawn: the letters of a text with no `fill`, a picture's own outline (`deckShadowCss()`).
 - **text**: `paragraphs` of `runs`. A run is words with one look (`bold`, `italic`, `underline`, `color`, `size`,
-  `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in, and `script`: `super` or `sub`, raised or lowered at two thirds of the size); a paragraph has `align`, its own `lineHeight`, `spaceBefore` and `spaceAfter` (none
+  `font`, `link`, `letterSpacing`, and `outline`: a colour the words are drawn hollow in, and `script`: `super` or `sub`, raised or lowered at two thirds of the size); a paragraph has `align`, its own `lineHeight` (times the size of the largest words on each line) or `lineExact` (every line that high, in the deck's units, whatever its words' size), `spaceBefore` and `spaceAfter` (none
   above a box's first paragraph), and may be a list item (`list`: bullet or number, `level`; an empty item shows no
   bullet). A list item may have a bullet of its own (`marker`: `char`, `color`, and `size` as a share of the words'; a number takes its colour and size), a
   `numbering` (`1.`, `a)`, `(I)`…) and the number its list `start`s at: what each shows is `deckListMarkers()`'s to say, never a client's own count. `indent`
@@ -187,9 +187,12 @@ A family name is kept as written ("Calibri", "Lato Light"), and `deckFont()` in 
 first, so a device that has the font uses it, then a free font bundled with the app (never fetched from Google). That's
 the same family when it's free (Lato, Montserrat, Roboto), a font made to the same widths when there is one (Carlito
 for Calibri, Caladea for Cambria, Arimo for Arial and Helvetica, Tinos for Times New Roman, Cousine for Courier New,
-Gelasio for Georgia), else the nearest look-alike (Nunito Sans for Avenir, Jost for Futura), else what the name hints
+Gelasio for Georgia, Comic Relief for Comic Sans MS), else the nearest look-alike (Nunito Sans for Avenir, Jost for Futura), else what the name hints
 at, else Inter. Weight and width words in the name are read ("Light" is 300, "Condensed" narrows a stand-in that can).
-`useDeckFonts()` in `@oneverse/screen` loads a slide's stand-ins when it's shown.
+`useDeckFonts()` in `@oneverse/screen` loads a slide's stand-ins when it's shown. A look-alike whose font we've measured
+(`DECK_FONT_WIDTHS`: Verdana, Tahoma, Arial Narrow, Palatino…) is drawn as wide as that font, so words wrap where they did: the
+CSS names a family of its own (`deckWidthFamily()`) before the look-alike, made of its faces with `size-adjust`; a client
+that can't do that draws the look-alike as it is.
 
 A deck may carry fonts of its own (issue #718: a PowerPoint's embedded fonts): `fonts` lists each face (the family as
 its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`, TrueType or OpenType).

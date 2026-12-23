@@ -6,7 +6,7 @@ import { pptxFromOdp } from "./odp-package.js";
 import { PptUnreadable } from "./ppt-container.js";
 import { motionOf } from "./pptx-motion.js";
 import { preparePptx } from "./pptx-prepare.js";
-import { slideFromPptx } from "./read-pptx.js";
+import { PPTX_READING, slideFromPptx } from "./read-pptx.js";
 
 const NAMESPACES = Object.entries({ office: "office", style: "style", text: "text", table: "table", draw: "drawing", presentation: "presentation", smil: "smil-compatible", fo: "xsl-fo-compatible", svg: "svg-compatible", anim: "animation", chart: "chart" })
   .map(([prefix, name]) => `xmlns:${prefix}="urn:oasis:names:tc:opendocument:xmlns:${name}:1.0"`)
@@ -43,7 +43,7 @@ const at = (x: number, y: number, w: number, h: number) => `svg:x="${x}cm" svg:y
 const read = async (parts: Parts) => {
   const zip = await pptxFromOdp(await odp(parts));
   await preparePptx(zip);
-  const { slides } = await parse(await zip.generateAsync({ type: "arraybuffer" }), { imageMode: "base64", videoMode: "none", audioMode: "none" });
+  const { slides } = await parse(await zip.generateAsync({ type: "arraybuffer" }), PPTX_READING);
   return { zip, slides: slides.map((one) => slideFromPptx(one, { scale: 1, x: 0, y: 0 }, (url) => url.slice(0, 20), { name: "Notices", page: 1 })) };
 };
 /** The points in this many centimetres, as places are rounded to. */
@@ -69,8 +69,8 @@ describe("an OpenDocument presentation (.odp, issue #837)", () => {
     // A place for words left empty isn't shown.
     expect(one!.elements).toHaveLength(2);
     const [title, list] = one!.elements.filter((element) => element.kind === "text");
-    expect(title).toMatchObject({ x: cm(1), y: cm(1), w: cm(20), size: 44, color: "#ffcc00" });
-    expect(title!.paragraphs[0]).toMatchObject({ align: "center", runs: [{ text: "Welcome  ", font: "Lato" }, { text: "home", bold: true, color: "#ff0000", size: 22 }] });
+    expect(title).toMatchObject({ x: cm(1), y: cm(1), w: cm(20), size: 44, color: "#ffcc00", font: "Lato" });
+    expect(title!.paragraphs[0]).toMatchObject({ align: "center", runs: [{ text: "Welcome  " }, { text: "home", bold: true, color: "#ff0000", size: 22 }] });
     // Words of no colour take the one that shows on the background.
     expect(list!.color).toBe("#ffffff");
     expect(list!.paragraphs.map(({ list: kind, level, start, runs }) => [kind, level ?? 0, start, runs[0]!.text])).toEqual([

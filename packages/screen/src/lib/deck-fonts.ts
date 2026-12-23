@@ -1,4 +1,4 @@
-import { deckFont, SCREEN_FONTS, type DeckEmbeddedFont, type DeckFileView, type DeckFontSource, type DeckSlide, type DeckStandIn, type ScreenFont } from "@oneverse/core";
+import { DECK_FONT_WIDTHS, deckFont, deckWidthFamily, SCREEN_FONTS, type DeckEmbeddedFont, type DeckFileView, type DeckFontSource, type DeckSlide, type DeckStandIn, type ScreenFont } from "@oneverse/core";
 import { useEffect } from "react";
 import { loadScreenFont } from "./screen-fonts.js";
 
@@ -40,23 +40,60 @@ const LOADERS: Record<DeckStandIn, (() => Promise<unknown>)[]> = {
   questrial: [() => import("@fontsource/questrial/400.css")],
   "fira-sans": [() => import("@fontsource/fira-sans/300.css"), () => import("@fontsource/fira-sans/400.css"), () => import("@fontsource/fira-sans/600.css"), () => import("@fontsource/fira-sans/700.css"), () => import("@fontsource/fira-sans/400-italic.css")],
   archivo: [() => import("@fontsource-variable/archivo/wght.css"), () => import("@fontsource-variable/archivo/wght-italic.css")],
+  "comic-relief": [() => import("@fontsource/comic-relief/400.css"), () => import("@fontsource/comic-relief/700.css")],
   jost: [() => import("@fontsource-variable/jost/wght.css"), () => import("@fontsource-variable/jost/wght-italic.css")],
 };
 
 const loaded = new Map<DeckStandIn, Promise<void>>();
 
-/** A stand-in's files, loaded once; a screen font through the screens' own loader. */
+/** A stand-in's files, loaded once, a screen font through the screens' own loader; and the families as wide as the fonts it stands in for. */
 export function loadDeckFont(font: DeckFontSource): Promise<void> {
-  if ((SCREEN_FONTS as readonly string[]).includes(font)) return loadScreenFont(font as ScreenFont);
+  if ((SCREEN_FONTS as readonly string[]).includes(font)) return loadScreenFont(font as ScreenFont).then(() => addWidths(font));
   let done = loaded.get(font as DeckStandIn);
   if (!done) {
     done = Promise.all((LOADERS[font as DeckStandIn] ?? []).map((load) => load())).then(
-      () => undefined,
+      () => addWidths(font),
       () => undefined,
     );
     loaded.set(font as DeckStandIn, done);
   }
   return done;
+}
+
+const widened = new Set<string>();
+
+/**
+ * The fonts a stand-in is drawn wider or narrower for (issue #863, `DECK_FONT_WIDTHS`), each a family of its own
+ * made of the stand-in's faces beside them, so its files are read from where they are and only when it's used.
+ */
+function addWidths(standIn: DeckFontSource): void {
+  if (typeof document === "undefined") return;
+  for (const [font, { regular, bold }] of Object.entries(DECK_FONT_WIDTHS)) {
+    const family = deckWidthFamily(font);
+    const read = deckFont(font);
+    if (read.standIn !== standIn || widened.has(family)) continue;
+    for (const sheet of document.styleSheets) {
+      let faces: CSSFontFaceRule[];
+      try {
+        faces = [...sheet.cssRules].filter((rule): rule is CSSFontFaceRule => rule instanceof CSSFontFaceRule);
+      } catch {
+        // Another site's stylesheet can't be read.
+        continue;
+      }
+      for (const face of faces) {
+        const name = face.style.getPropertyValue("font-family").replace(/["']/g, "");
+        if (name.replace(/ Variable$/, "") !== read.drawnWith) continue;
+        const [from = 400, to = from] = (face.style.getPropertyValue("font-weight") || "400").split(" ").map((weight) => (weight === "bold" ? 700 : Number(weight) || 400));
+        // A variable font is its regular's width up to semi-bold, its bold's from there.
+        for (const [low, high, width] of [[from, Math.min(to, 549), regular], [Math.max(from, 550), to, bold]] as const) {
+          if (low > high) continue;
+          const own = [...face.style].filter((property) => !["font-family", "font-weight", "size-adjust"].includes(property)).map((property) => `${property}:${face.style.getPropertyValue(property)};`);
+          sheet.insertRule(`@font-face{font-family:"${family}";font-weight:${low === high ? low : `${low} ${high}`};size-adjust:${Math.round(width * 1000) / 10}%;${own.join("")}}`, sheet.cssRules.length);
+          widened.add(family);
+        }
+      }
+    }
+  }
 }
 
 /** The stand-ins a slide's fonts need: its text boxes' and their runs'. */

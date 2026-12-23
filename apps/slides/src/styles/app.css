@@ -41,6 +41,10 @@
 .deck-text-editor .ProseMirror > p:first-child {
   margin-top: 0 !important;
 }
+/* Lines of an exact height (issue #863) are the paragraph's: its words add nothing to them. */
+.deck-text-editor p[data-line-exact] span {
+  line-height: 0;
+}
 .deck-text-editor p[data-marker]::before {
   content: attr(data-marker);
   display: inline-block;

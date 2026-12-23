@@ -169,8 +169,10 @@ export const DeckParagraphSchema = z.strictObject({
   /** Where its tabs stop, in canvas units from the box's left, in order, then every `tabEvery`; left out, every eight spaces. */
   tabs: z.array(z.strictObject({ at: z.number().min(0).max(DECK_LIMITS.canvas), align: z.enum(["center", "right"]).optional() })).max(32).optional(),
   tabEvery: z.number().min(1).max(DECK_LIMITS.canvas).optional(),
-  /** Its lines' height, times the size; left out, the text box's. */
+  /** Its lines' height, times the size of the largest words on each; left out, the text box's. */
   lineHeight: z.number().min(0.5).max(4).optional(),
+  /** Its lines' height in canvas units, whatever their words' size (PowerPoint's "Exactly"); before `lineHeight`. */
+  lineExact: z.number().min(1).max(2000).optional(),
   /** Room above and below it, in canvas units (none above a box's first paragraph). */
   spaceBefore: z.number().min(0).max(1000).optional(),
   spaceAfter: z.number().min(0).max(1000).optional(),

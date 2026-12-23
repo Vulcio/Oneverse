@@ -36,7 +36,7 @@ describe("lists (issue #845)", () => {
   });
 
   it("is kept by the text editor", () => {
-    const paragraph = number("a", { marker: { color: "#ff0000", size: 0.8 }, numbering: "A)", start: 3, indent: 60, firstLine: -30, tabs: [{ at: 400, align: "center" }], tabEvery: 100 });
+    const paragraph = number("a", { marker: { color: "#ff0000", size: 0.8 }, numbering: "A)", start: 3, lineExact: 50, indent: 60, firstLine: -30, tabs: [{ at: 400, align: "center" }], tabEvery: 100 });
     paragraph.runs.push({ text: "th", script: "super" });
     expect(deckTextParagraphs(deckTextDoc([paragraph]))).toEqual([paragraph]);
   });
