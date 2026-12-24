@@ -72,6 +72,8 @@ export class UserDeletionService {
       // A songbook they'd shared with the new owner is now theirs (issue #211).
       await tx.songbookShare.deleteMany({ where: { userId: toUserId, songbook: byOwner } });
       await tx.songbook.updateMany({ where: byOwner, data: toOwner });
+      // One they'd shared with the new owner is now theirs (issue #921).
+      await tx.deckShare.deleteMany({ where: { userId: toUserId, deck: byOwner } });
       // Their decks of slides (issue #646), and the files they added to anyone's.
       await tx.deck.updateMany({ where: byOwner, data: toOwner });
       await tx.deckFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });

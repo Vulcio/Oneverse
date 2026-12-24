@@ -11,7 +11,7 @@ C'est votre compte Oneverse, comme dans chaque application : Oneverse Slides vou
 
 ## Vos présentations
 
-**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée ; un cadenas y marque celles qui sont à vous, que vous seul·e pouvez ouvrir. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe ou une organisation. **Rechercher une présentation** les trouve par leur nom.
+**Présentations** liste celles que vous pouvez ouvrir : les vôtres, celles de vos équipes et de vos organisations, et celles qu'on partage avec vous. Chaque carte montre la première diapositive, à qui elle est, le nombre de diapositives et quand elle a été modifiée ; un cadenas y marque celles qui sont à vous, que vous seul·e pouvez ouvrir, et un petit groupe de personnes celles qui sont partagées, par vous ou avec vous. Sur le rail, **Récentes** met les dernières modifiées d'abord et **Partagées** ne montre que celles de vos équipes et organisations et celles que d'autres partagent avec vous. À côté, le panneau les restreint selon à qui elles sont : **À moi**, ou une équipe, une organisation ou une personne. **Rechercher une présentation** les trouve par leur nom.
 
 Pour regarder une présentation sans ouvrir l'éditeur, appuyez sur le bouton **Aperçu** (un œil) qui vient sur sa carte avec la souris, choisissez **Aperçu** dans son menu, ou appuyez sur la barre d'espace sur sa carte. Ses diapositives s'affichent comme sur les écrans, animations comprises : parcourez-les avec **Précédent** et **Suivant**, les flèches du clavier ou un clic sur la diapositive, ou allez à l'une d'elles par les vignettes en dessous. **Lire** la montre en plein écran, et **Modifier** ouvre l'éditeur. Appuyer sur la carte d'une présentation que vous ne pouvez pas modifier ouvre son aperçu ; **Ouvrir** y est pour le reste.
 
@@ -22,12 +22,12 @@ Un clic droit sur la carte d'une présentation (un appui long sur un écran tact
 - **Renommer** ;
 - **Dupliquer** en fait une copie, avec ses images, vidéos et sons. La copie d'une présentation d'une équipe ou d'une organisation est aussi à elle si vous pouvez la modifier, sinon à vous. Une diapositive de quiz affiche le même quiz ;
 - **Télécharger en fichier Oneverse** (voir [L'envoyer](/fr/slides/#lenvoyer)) ;
-- **Lien public…** permet à chacun de la voir sans compte (voir [Un lien public](/fr/slides/#un-lien-public)). Un petit lien à côté de son nom dit qu'elle en a un ;
+- **Partager…** l'ouvre à des personnes, des équipes ou des organisations par leur nom, en lecture ou en modification (voir [Partager une présentation](/fr/slides/#partager-une-présentation)), ou à chacun par un lien (voir [Un lien public](/fr/slides/#un-lien-public)). Un petit lien à côté de son nom dit qu'elle en a un ;
 - **Déplacer vers…** la donne à une équipe ou une organisation que vous administrez, ou vous la rend (**À moi**). Les déroulés qui l'affichent la gardent, pour ceux qui peuvent la voir, et un quiz qu'elle affiche reste à qui il était ;
 - **Archiver** la retire des listes, et de ce qui peut s'ajouter à un déroulé, sans la supprimer. **Archivées**, sur le rail, montre celles qui le sont ; **Désarchiver** en remet une avec les autres. Les déroulés qui l'affichent l'affichent toujours ;
 - **Supprimer**, après confirmation : les déroulés qui l'affichent la perdent.
 
-Ce qui la modifie n'y est que si vous pouvez la modifier.
+Ce qui la modifie n'y est que si vous pouvez la modifier. Une présentation seulement partagée avec vous a **Renommer** si vous pouvez la modifier, et **Retirer de mes présentations** si elle est partagée avec vous par votre nom.
 
 Pour en traiter plusieurs, cochez leurs cases (en haut à gauche d'une carte quand vous la pointez), ou maintenez Ctrl (⌘ sur Mac) et cliquez dessus ; Maj et un clic prennent toutes celles jusque-là, et Ctrl A toutes celles affichées. Le haut de la page propose alors **Déplacer vers…**, **Archiver** et **Supprimer** pour toutes, comme un clic droit sur l'une d'elles. **Annuler** ou Échap abandonne la sélection.
 
@@ -374,20 +374,34 @@ Dans le menu **…** de la présentation, en haut :
 - **Télécharger en PowerPoint** l'enregistre en .pptx, à ouvrir, modifier ou présenter dans PowerPoint, Keynote ou Google Slides : ses textes, formes, images, vidéos et sons comme les siens (encore modifiables là-bas), ses ombres (sauf celle d'une vidéo), ses notes, ses sections, ses diapositives masquées toujours masquées. Les passages bibliques partent comme les mots qu'ils affichent, et les vidéos YouTube comme vidéos en ligne ; une image avec un [filtre](/fr/slides/#filtres) part telle qu'on la voit, et une vidéo sans son filtre. Les transitions et animations n'y sont pas, ni les [vues d'ensemble](/fr/slides/#les-thèmes-et-la-vue-densemble), donc une forme qu'une animation retire reste sur sa diapositive ; les parties d'une diapositive de quiz et les comptes à rebours non plus, et un message dit combien ont été laissés de côté. Les polices venues avec un PowerPoint importé n'y sont pas remises : l'ordinateur qui l'ouvre doit les avoir.
 - **Imprimer ou enregistrer en PDF** ouvre la fenêtre d'impression du navigateur avec une page par diapositive affichée (les masquées laissées de côté), à la taille et au format de la diapositive ; choisissez-y **Enregistrer au format PDF** pour un PDF. Les diapositives sont imprimées telles que faites, chaque élément animé visible ; une diapositive dont un élément disparaît est imprimée au clic où il y en a le plus, pour que ce qui se relaie au même endroit ne s'imprime pas l'un sur l'autre. La liste des diapositives et [le canevas](/fr/slides/#le-canevas) vu en entier montrent une diapositive de la même façon.
 
+## Partager une présentation
+
+Pour ouvrir une présentation à quelqu'un sans envoyer de lien : **Partager…**, dans son menu **…**, dans l'éditeur ou sur sa carte. Choisissez avec qui : une de vos [personnes](/fr/people/) ou quelqu'un d'une de vos équipes, une équipe ou une organisation dont vous faites partie. Prenez **Peut lire** ou **Peut modifier**, puis **Partager**. Elle apparaît dans leurs présentations, marquée **Partagée avec vous**, et une personne est prévenue.
+
+- **Peut lire** : on l'ouvre, avec ses notes, ses diapositives masquées, son historique et ses quiz, on la lit en plein écran, on la télécharge ou on la duplique. Une copie est à qui la fait.
+- **Peut modifier** : on change aussi ses diapositives et son nom. On ne peut pas la supprimer, l'archiver, la déplacer, la partager ni lui donner un lien public.
+- Le partage avec une équipe vaut pour ses membres, actuels et futurs : qui quitte l'équipe ne l'a plus. Une organisation ne fait que la voir.
+
+Une présentation partagée avec vous ne s'ajoute pas à un déroulé : pour cela, son propriétaire l'ajoute au déroulé, ou la donne à l'équipe. Qui veut sa propre version la duplique.
+
+Changez ce que quelqu'un peut faire dans la même liste, ou arrêtez de partager avec la croix à côté de son nom. Une personne avec qui elle est partagée par son nom peut aussi l'ôter de sa liste, avec **Retirer de mes présentations** dans le menu de sa carte. Archivée, une présentation quitte les listes de ceux avec qui elle est partagée, jusqu'à ce qu'elle soit désarchivée.
+
+Seuls la personne à qui est la présentation, ou les administrateurs de l'équipe ou de l'organisation à qui elle appartient, peuvent la partager.
+
 ## Un lien public
 
-Pour montrer une présentation à des personnes qui n'ont pas de compte Oneverse, donnez-lui un lien public : **Lien public…**, dans son menu **…**, dans l'éditeur ou sur sa carte. Choisissez combien de temps **Il fonctionne** - **Jusqu'à ce que vous le désactiviez**, **Pendant 1 jour**, **Pendant 1 semaine**, **Pendant 30 jours** ou **Jusqu'au jour de votre choix** - puis **Créer le lien**, et **Copier le lien** ou, si votre appareil le propose, **Partager…**.
+Pour montrer une présentation à des personnes qui n'ont pas de compte Oneverse, donnez-lui un lien public : **Partager…**, dans son menu **…**, dans l'éditeur ou sur sa carte, puis **Lien public**. Choisissez combien de temps **Il fonctionne** - **Jusqu'à ce que vous le désactiviez**, **Pendant 1 jour**, **Pendant 1 semaine**, **Pendant 30 jours** ou **Jusqu'au jour de votre choix** - puis **Créer le lien**, et **Copier le lien** ou, si votre appareil le propose, **Partager…**.
 
 Qui l'ouvre voit les diapositives, avec leurs animations, et les parcourt avec les flèches, les boutons ou un appui sur la diapositive ; **Plein écran** (ou la touche F) les montre comme le fait **Lire**. Personne ne peut modifier ni télécharger la présentation par ce lien. Chacun la voit telle qu'elle est quand il ouvre la page, donc vos changements suivants aussi. Il ne donne jamais vos notes, à qui elle est, ni les diapositives masquées qu'aucun bouton n'ouvre. Une diapositive de quiz montre ses questions, leurs bonnes réponses et des résultats d'exemple, sans que personne participe, et un passage biblique ne s'affiche que si sa Bible peut être montrée sur les écrans.
 
 Une présentation qui montre une [présentation HTML](/fr/slides/#présentations-html), ou des démos qui en viennent, envoie ce fichier entier au navigateur : quelqu'un qui s'y connaît pourrait y lire toutes ses pages, même celles qu'aucune diapositive ne montre.
 
-Toute personne qui reçoit le lien peut l'ouvrir : envoyez-le comme vous enverriez la présentation. Il est demandé aux moteurs de recherche de ne pas le référencer. Pour l'arrêter, rouvrez **Lien public…** :
+Toute personne qui reçoit le lien peut l'ouvrir : envoyez-le comme vous enverriez la présentation. Il est demandé aux moteurs de recherche de ne pas le référencer. Pour l'arrêter, rouvrez **Partager…** :
 
 - un autre choix sous **Il fonctionne** change quand il s'arrête, et son adresse reste la même. Un lien arrêté peut être rouvert ainsi ;
 - **Le désactiver** l'arrête aussitôt et définitivement : un nouveau lien aura une autre adresse. Ce que quelqu'un a déjà à l'écran y reste jusqu'à ce qu'il le ferme.
 
-Seuls la personne à qui est la présentation, ou les administrateurs de l'équipe ou de l'organisation à qui elle appartient, peuvent le faire ; pas ceux avec qui elle est seulement partagée dans un déroulé.
+Seuls la personne à qui est la présentation, ou les administrateurs de l'équipe ou de l'organisation à qui elle appartient, peuvent le faire ; pas ceux avec qui elle est seulement partagée, par leur nom ou dans un déroulé.
 
 ## Sur les écrans
 

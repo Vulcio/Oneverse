@@ -18,6 +18,11 @@ export interface ShareTarget {
   id: string;
 }
 
+/** The one of a share's columns that says who it's with. */
+export function shareTargetColumn(to: ShareTarget): { userId: string } | { teamId: string } | { organizationId: string } {
+  return to.kind === "user" ? { userId: to.id } : to.kind === "team" ? { teamId: to.id } : { organizationId: to.id };
+}
+
 /**
  * People (issue #77): the people a user is connected to, so they can share
  * songs with each other. A request goes to an email address; its owner
@@ -195,10 +200,12 @@ export class PeopleService {
         ],
       },
     });
-    await this.prisma.client.setlistShare.deleteMany({ where: { OR: [{ sharedById: user.id, userId: otherId }, { sharedById: otherId, userId: user.id }] } });
+    const between = { OR: [{ sharedById: user.id, userId: otherId }, { sharedById: otherId, userId: user.id }] };
+    await this.prisma.client.setlistShare.deleteMany({ where: between });
+    await this.prisma.client.deckShare.deleteMany({ where: between });
   }
 
-  /** Who `user` shares a set with by name (issue #921): their people, and their teammates without asking first. */
+  /** Who `user` shares a set or a presentation with by name (issue #921): their people, and their teammates without asking first. */
   async toShareWith(user: AuthenticatedUser) {
     return this.prisma.client.user.findMany({
       where: { ...this.reachableBy(user.id), NOT: { id: user.id }, deletedAt: null, bannedAt: null },

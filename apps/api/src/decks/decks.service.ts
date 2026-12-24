@@ -51,13 +51,19 @@ const DECK_SELECT = {
   setMedia: true,
   createdAt: true,
   updatedAt: true,
+  ownerUser: { select: { displayName: true } },
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
+  _count: { select: { shares: true } },
   files: { select: DECK_FILE_SELECT, orderBy: { createdAt: "asc" } },
 } as const satisfies Prisma.DeckSelect;
 /** An import's job, named after the file it reads. */
 const importJobId = (fileId: string) => `import-${fileId}`;
 type DeckRow = Prisma.DeckGetPayload<{ select: typeof DECK_SELECT }>;
+
+/** How a deck reaches someone it isn't otherwise theirs to see, by name (issue #921): `own` when it's with them, rather than a team or an organisation of theirs. */
+type DeckShared = { canEdit: boolean; own: boolean };
+const SHARE_SELECT = { deckId: true, canEdit: true, userId: true } as const;
 
 /** A deck in a list: everything but its document, of which only deckCards() is read. */
 const SUMMARY_SELECT = {
@@ -72,6 +78,8 @@ const SUMMARY_SELECT = {
   archivedAt: true,
   updatedAt: true,
   link: { select: { expiresAt: true } },
+  ownerUser: { select: { displayName: true } },
+  _count: { select: { shares: true } },
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
 } as const satisfies Prisma.DeckSelect;
@@ -85,6 +93,8 @@ type DeckCard = { size: DeckDocument["size"]; slides: number; first: DeckSlide |
  * made into slides by the Worker (DecksProcessor). Who sees and changes one
  * is AccessPolicyService's (decksVisibleTo, canSeeDeck, canEdit), and one's
  * own shared in a team's set (issue #898) is changed by who changes the set.
+ * One shared by name (issue #921) is seen, and changed when it's to edit, by
+ * who it's shared with - here alone: not in a set, in Media or among quizzes.
  */
 @Injectable()
 export class DecksService {
@@ -105,13 +115,25 @@ export class DecksService {
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
-  /** The decks they see, newest change first: their own, their teams' and their organisations' (or only one owner's); the archived ones only when asked for, on their own. */
+  /** The decks they see, newest change first: their own, their teams', their organisations' and those shared with them by name (or only one owner's); the archived ones only when asked for, on their own. */
   async list(user: AuthenticatedUser, query: DecksQuery) {
-    const visible = await this.access.decksVisibleTo(user);
+    const [visible, sharesTo] = await Promise.all([this.access.decksVisibleTo(user), this.access.deckSharesTo(user)]);
+    // Put away is its owner's doing: one shared with them just isn't there meanwhile.
+    const open: Prisma.DeckWhereInput = query.archived ? visible : { OR: [visible, { shares: { some: sharesTo } }] };
     const only: Prisma.DeckWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
-    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only, { setMedia: { equals: Prisma.DbNull } }, { archivedAt: query.archived ? { not: null } : null }] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
-    const [canEdit, cards] = await Promise.all([this.access.editChecker(user), this.cards(decks.map((deck) => deck.id))]);
-    return decks.map((deck) => summary(deck, cards.get(deck.id)!, canEdit(deck)));
+    const decks = await this.prisma.client.deck.findMany({ where: { AND: [open, only, { setMedia: { equals: Prisma.DbNull } }, { archivedAt: query.archived ? { not: null } : null }] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
+    const ids = decks.map((deck) => deck.id);
+    const [canManage, cards, shares, seen] = await Promise.all([
+      this.access.editChecker(user),
+      this.cards(ids),
+      this.prisma.client.deckShare.findMany({ where: { deckId: { in: ids }, ...sharesTo }, select: SHARE_SELECT }),
+      this.prisma.client.deck.findMany({ where: { AND: [visible, { id: { in: ids } }] }, select: { id: true } }),
+    ]);
+    const theirs = new Set(seen.map((deck) => deck.id));
+    return decks.map((deck) => {
+      const shared = asShared(shares.filter((share) => share.deckId === deck.id));
+      return summary(deck, cards.get(deck.id)!, { viewerId: user.id, canEdit: canManage(deck) || !!shared?.canEdit, canManage: canManage(deck), shared: theirs.has(deck.id) ? null : shared });
+    });
   }
 
   /**
@@ -135,7 +157,9 @@ export class DecksService {
   async get(user: AuthenticatedUser, deckId: string): Promise<DeckDetail> {
     const detail = await this.saved(user, deckId);
     const quizIds = deckQuizIds(detail.document);
-    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), ...(quizIds.length > 0 && { quizzes: await this.quizzes.forDeck(user, quizIds) }) };
+    // Shared with them by name (issue #921), its quizzes are too, as a set shows them: whoever put one there could see it.
+    const quizzes = () => (detail.sharedWithYou ? this.quizzes.inSet(quizIds) : this.quizzes.forDeck(user, quizIds));
+    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), ...(quizIds.length > 0 && { quizzes: await quizzes() }) };
   }
 
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */
@@ -143,8 +167,8 @@ export class DecksService {
     let deck = await this.visible(user, deckId);
     // Its import ended since: read again, with the slides it brought in.
     if (isImporting(deck.importing) && !isImporting(await this.importingNow(deckId, deck.importing))) deck = await this.visible(user, deckId);
-    const owns = await this.access.canEdit(user, deck);
-    return present(deck, owns || (await this.sets.editsSharedDeck(user, deck)), owns);
+    const [canManage, theirs, shared] = await Promise.all([this.access.canEdit(user, deck), this.access.canSeeDeck(user, deck), this.sharedWith(user, deckId)]);
+    return present(deck, { viewerId: user.id, canEdit: canManage || (await this.changes(user, deck, shared)), canManage, shared: theirs ? null : shared });
   }
 
   /**
@@ -167,7 +191,7 @@ export class DecksService {
     if (data.document) await this.assertSeenQuizzes(user, null, document);
     const brandId = data.brandId ? await this.usableBrand(user, data.brandId) : await this.defaultBrand(owner);
     const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId }, select: DECK_SELECT });
-    return present(deck, true);
+    return present(deck, { viewerId: user.id, canEdit: true, canManage: true, shared: null });
   }
 
   /**
@@ -238,7 +262,7 @@ export class DecksService {
       for (const { id: fileId, ...file } of files) ids.set(fileId, (await tx.deckFile.create({ data: { ...file, deckId: id, uploadedByUserId: user.id }, select: { id: true } })).id);
       return tx.deck.update({ where: { id }, data: { document: { ...renameDeckFiles(document, (one) => ids.get(one)), revision: 0 } as unknown as Prisma.InputJsonValue }, select: DECK_SELECT });
     });
-    return present(made, true);
+    return present(made, { viewerId: user.id, canEdit: true, canManage: true, shared: null });
   }
 
   /** Another owner (issue #867): a team or an organisation they run, or themselves. Its files count there from now on. */
@@ -246,7 +270,9 @@ export class DecksService {
     const deck = await this.owned(user, deckId);
     const owner = await this.ownerFor(user, to);
     if (owner.ownerTeamId !== deck.ownerTeamId) await this.assertCanStore(user, { ownerTeamId: owner.ownerTeamId ?? null }, deck.files.reduce((sum, file) => sum + file.sizeBytes, 0));
-    await this.prisma.client.deck.update({ where: { id: deckId }, data: { ...owner, updatedAt: deck.updatedAt } });
+    // Shared with its new owner: it's theirs now (issue #921).
+    const moot = owner.ownerTeamId ? { teamId: owner.ownerTeamId } : owner.ownerOrganizationId ? { organizationId: owner.ownerOrganizationId } : { userId: user.id };
+    await this.prisma.client.$transaction([this.prisma.client.deckShare.deleteMany({ where: { deckId, ...moot } }), this.prisma.client.deck.update({ where: { id: deckId }, data: { ...owner, updatedAt: deck.updatedAt } })]);
     return this.saved(user, deckId);
   }
 
@@ -688,13 +714,23 @@ export class DecksService {
   private async sees(user: Viewer, deck: DeckRow): Promise<boolean> {
     // A set's own photos or video (issue #906) aren't a presentation: seen and changed through their set.
     if (deck.setMedia) return false;
-    return (await this.access.canSeeDeck(user, deck)) || (await this.sets.editsSharedDeck(user, deck));
+    return (await this.access.canSeeDeck(user, deck)) || !!(await this.sharedWith(user, deck.id)) || (await this.sets.editsSharedDeck(user, deck));
   }
 
-  /** Its slides, name and files: whoever owns or runs it, and who changes a set it's shared in (issue #898). */
+  /** How it's shared with them by name (issue #921): to edit, when one of the shares that reach them says so. */
+  private async sharedWith(user: Viewer, deckId: string): Promise<DeckShared | null> {
+    return asShared(await this.prisma.client.deckShare.findMany({ where: { deckId, ...(await this.access.deckSharesTo(user)) }, select: SHARE_SELECT }));
+  }
+
+  /** Changes it without it being theirs: shared with them to edit, or in a set they change (issue #898). */
+  private async changes(user: Viewer, deck: DeckRow, shared: DeckShared | null): Promise<boolean> {
+    return !!shared?.canEdit || (await this.sets.editsSharedDeck(user, deck));
+  }
+
+  /** Its slides, name and files: whoever owns or runs it, and who it's shared with to change. */
   private async changeable(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.visible(user, deckId);
-    if (!(await this.sets.editsSharedDeck(user, deck))) await this.access.assertCanEdit(user, deck, "presentation");
+    if (!(await this.changes(user, deck, await this.sharedWith(user, deckId)))) await this.access.assertCanEdit(user, deck, "presentation");
     return deck;
   }
 
@@ -734,21 +770,41 @@ function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDo
   return renameDeckFiles(document, (id) => (files.has(id) ? id : null));
 }
 
-function owner(deck: Pick<DeckSummaryRow, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId" | "ownerTeam" | "ownerOrganization">) {
+function asShared(shares: { canEdit: boolean; userId: string | null }[]): DeckShared | null {
+  return shares.length === 0 ? null : { canEdit: shares.some((share) => share.canEdit), own: shares.some((share) => share.userId !== null) };
+}
+
+/** What a deck is to who reads it. */
+interface DeckRights {
+  viewerId: string;
+  canEdit: boolean;
+  /** Deletes it, gives it away, shares it. */
+  canManage: boolean;
+  /** Theirs to see only because it's shared with them by name (issue #921). */
+  shared: DeckShared | null;
+}
+
+function owner(deck: Pick<DeckSummaryRow, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId" | "ownerUser" | "ownerTeam" | "ownerOrganization" | "_count">, { viewerId, canEdit, canManage, shared }: DeckRights) {
   return {
     ownerScope: deck.ownerScope as "USER" | "TEAM" | "ORGANIZATION",
     ownerUserId: deck.ownerUserId,
     ownerTeamId: deck.ownerTeamId,
     ownerOrganizationId: deck.ownerOrganizationId,
-    ownerName: deck.ownerTeam?.name ?? deck.ownerOrganization?.name ?? null,
+    ownerName: deck.ownerTeam?.name ?? deck.ownerOrganization?.name ?? (deck.ownerUserId === viewerId ? null : (deck.ownerUser?.displayName ?? null)),
+    canEdit,
+    canManage,
+    sharedWithYou: !!shared,
+    canLeave: !!shared?.own,
+    // Who manages it is told it's shared.
+    isShared: canManage && deck._count.shares > 0,
   };
 }
 
-function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
+function summary(deck: DeckSummaryRow, card: DeckCard, rights: DeckRights) {
   return {
     id: deck.id,
     name: deck.name,
-    ...owner(deck),
+    ...owner(deck, rights),
     size: card.size,
     slides: card.slides,
     // Its first slide shown, for a deck's card: drawn by the client like any slide, with the files it shows.
@@ -756,24 +812,21 @@ function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
     firstSlideFiles: presentDeckFiles(card.files),
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
-    canEdit,
     archivedAt: deck.archivedAt?.toISOString() ?? null,
     hasLink: !!deck.link && linkWorks(deck.link),
     updatedAt: deck.updatedAt.toISOString(),
   };
 }
 
-function present(deck: DeckRow, canEdit: boolean, canManage = canEdit) {
+function present(deck: DeckRow, rights: DeckRights) {
   return {
     id: deck.id,
     name: deck.name,
-    ...owner(deck),
+    ...owner(deck, rights),
     document: readDeckDocument(deck.document),
     files: presentDeckFiles(deck.files),
     brand: presentDeckBrand(deck.brand),
     importing: (deck.importing as DeckImporting | null) ?? null,
-    canEdit,
-    canManage,
     archivedAt: deck.archivedAt?.toISOString() ?? null,
     createdAt: deck.createdAt.toISOString(),
     updatedAt: deck.updatedAt.toISOString(),

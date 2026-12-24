@@ -886,8 +886,17 @@ interface DeckOwner {
   ownerUserId: string | null;
   ownerTeamId: string | null;
   ownerOrganizationId: string | null;
-  /** Its team's or organisation's name; null for one's own. */
+  /** Its team's or organisation's name, or someone else's when it's theirs (issue #921); null for one's own. */
   ownerName: string | null;
+  canEdit: boolean;
+  /** Deletes it, puts it away, gives it away or shares it: false for who changes it because it's shared with them, or in a set they change (issue #898). Left out by an older server: as canEdit. */
+  canManage?: boolean;
+  /** One's to open only because it's shared by name (issue #921) with one, or a team or an organisation of one's. Left out by an older server. */
+  sharedWithYou?: boolean;
+  /** …with oneself: one may leave it. */
+  canLeave?: boolean;
+  /** Shared by name with someone, for who manages it. */
+  isShared?: boolean;
 }
 
 /** A deck in a list: its first slide shown (and the files that slide shows) for its card. */
@@ -902,7 +911,6 @@ export interface DeckSummary extends DeckOwner {
   importing: DeckImporting | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
   passages?: DeckPassages;
-  canEdit: boolean;
   /** When it was put away (issue #867); null when it wasn't. */
   archivedAt: string | null;
   /** Anyone with its public link can view it now (issue #905). Left out by an older server. */
@@ -990,9 +998,6 @@ export interface DeckDetail extends DeckOwner {
   passages?: DeckPassages;
   /** Its Quiz slides' quizzes (issue #649), by id: when it's opened, not with a save's answer. */
   quizzes?: DeckQuizzes;
-  canEdit: boolean;
-  /** Deletes it, puts it away or gives it away: false for who changes it because it's shared in a set they change (issue #898). Left out by an older server: as canEdit. */
-  canManage?: boolean;
   createdAt: string;
   updatedAt: string;
 }
