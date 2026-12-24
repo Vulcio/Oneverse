@@ -123,7 +123,7 @@ function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 leading-snug">
             <span className="min-w-0 truncate">{deck.name}</span>
-            {deck.ownerScope === "USER" ? <PrivateMark label={t("slidesApp.private")} className="shrink-0 text-muted-foreground" /> : null}
+            {deck.ownerScope === "USER" && !deck.ownerName && !deck.isShared ? <PrivateMark label={t("slidesApp.private")} className="shrink-0 text-muted-foreground" /> : null}
           </DialogTitle>
           <DialogDescription>{[deck.ownerName ?? t("slidesApp.mine"), t("slidesApp.slides", { count: document.slides.length })].join(" · ")}</DialogDescription>
         </DialogHeader>

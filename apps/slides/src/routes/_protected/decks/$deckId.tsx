@@ -1,7 +1,7 @@
 import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckElementFromMedia, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, type DeckWidgetKind, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders, type MediaItem } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Library, Link2, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Timer, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Library, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Share2, Square, Stamp, Timer, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -16,7 +16,7 @@ import { toast } from "@oneverse/ui/components/toast";
 import { DeckPrint } from "#/components/deck-print";
 import { downloadDeckAsPptx } from "#/lib/export-pptx";
 import { DeleteDecksDialog } from "#/components/deck-actions";
-import { DeckLinkDialog } from "#/components/deck-link-dialog";
+import { DeckShareDialog } from "#/components/deck-share-dialog";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
@@ -122,7 +122,7 @@ function DeckPage() {
   const [youtubeFor, setYouTubeFor] = useState<string | true | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
-  const [linking, setLinking] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [removing, setRemoving] = useState(false);
   // What can be undone and redone (issue #648): whole documents, a drag or a field's typing as one step.
   const past = useRef<Undoable[]>([]);
@@ -1016,7 +1016,7 @@ function DeckPage() {
         <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Input key={deck.name} defaultValue={deck.name} disabled={!editable} onBlur={(event) => void rename(event.target.value)} onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()} className="h-8 w-auto max-w-xs min-w-24 flex-1 basis-40 border-transparent font-medium shadow-none hover:border-input focus-visible:border-input" aria-label={t("slidesApp.name")} data-testid="deck-name" />
           {deck.ownerName ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden">{deck.ownerName}</span> : null}
-          {editable && deck.canManage === false ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden" title={t("slidesApp.sharedForSetHint")} data-testid="deck-shared">{t("slidesApp.sharedForSet")}</span> : null}
+          {deck.sharedWithYou ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden" data-testid="deck-shared">{t("slidesApp.share.withYou")}</span> : editable && deck.canManage === false && deck.ownerScope === "USER" ? <span className="truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-lg:hidden" title={t("slidesApp.sharedForSetHint")} data-testid="deck-shared">{t("slidesApp.sharedForSet")}</span> : null}
           <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="deck-saved" data-state={saves.state}>
             {editable ? (
               saves.state === "saving" ? (
@@ -1119,12 +1119,12 @@ function DeckPage() {
                     {t("slidesApp.export.pdf")}
                   </DropdownMenuItem>
                   {deck.canManage === false ? null : (
-                    <DropdownMenuItem onClick={() => setLinking(true)} data-testid="deck-link">
-                      <Link2 />
-                      {t("slidesApp.link.menu")}
+                    <DropdownMenuItem onClick={() => setSharing(true)} data-testid="deck-share">
+                      <Share2 />
+                      {t("slidesApp.share.menu")}
                     </DropdownMenuItem>
                   )}
-                  {/* Someone else's, shared in a set (issue #898): theirs to delete. */}
+                  {/* Someone else's, shared with them (issue #921) or in a set (issue #898): theirs to delete. */}
                   {deck.canManage === false ? null : (
                     <>
                       <DropdownMenuSeparator />
@@ -1136,7 +1136,7 @@ function DeckPage() {
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {linking ? <DeckLinkDialog deck={deck} onClose={() => setLinking(false)} /> : null}
+              {sharing ? <DeckShareDialog deck={deck} onClose={() => setSharing(false)} /> : null}
               <DeleteDecksDialog
                 decks={deleting ? [deck] : null}
                 busy={removing}

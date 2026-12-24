@@ -1,7 +1,8 @@
 import type { CreateDeckRequest, DeckLinkRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
 import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
 import type { SetItemPassage } from "../../screens/index.js";
-import type { EndpointContext } from "./context.js";
+import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
+import { shareTargetPath, type EndpointContext } from "./context.js";
 
 /** Decks of slides (Oneverse Slides, issue #646). */
 export function decksEndpoints({ request }: EndpointContext) {
@@ -29,6 +30,12 @@ export function decksEndpoints({ request }: EndpointContext) {
     /** Its public link (issue #905), for who manages it: whether there's one, turned on (or its last day changed), turned off for good. */
     getDeckLink: (deckId: string) => request<{ link: DeckLink | null }>(`/decks/${encodeURIComponent(deckId)}/link`),
     saveDeckLink: (deckId: string, data: DeckLinkRequest) => request<{ link: DeckLink }>(`/decks/${encodeURIComponent(deckId)}/link`, { method: "PUT", body: JSON.stringify(data) }),
+    /** Who it's shared with by name (issue #921), for who manages it. */
+    getDeckShares: (deckId: string) => request<ShareByName[]>(`/decks/${encodeURIComponent(deckId)}/shares`),
+    shareDeck: (deckId: string, to: ShareTarget, canEdit: boolean) => request<ShareByName[]>(`/decks/${encodeURIComponent(deckId)}/shares/${shareTargetPath(to)}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
+    unshareDeck: (deckId: string, to: ShareTarget) => request<ShareByName[]>(`/decks/${encodeURIComponent(deckId)}/shares/${shareTargetPath(to)}`, { method: "DELETE" }),
+    /** Gives back one shared with oneself. */
+    leaveDeck: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/leave`, { method: "POST" }),
     removeDeckLink: (deckId: string) => request<void>(`/decks/${encodeURIComponent(deckId)}/link`, { method: "DELETE" }),
     /** What a public link shows, without signing in; 404 once it's turned off or past its last day. */
     getPublicDeck: (token: string) => request<PublicDeck>(`/public/decks/${encodeURIComponent(token)}`),
