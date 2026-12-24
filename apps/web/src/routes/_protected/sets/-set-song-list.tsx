@@ -96,6 +96,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
       key={item.id}
       place={place}
       setlistId={set.id}
+      teamId={set.teamId}
       item={item}
       ownership={ownership}
       index={index}
@@ -252,10 +253,12 @@ function SongRow({
   onRemove,
   onAnswered,
   teamName,
+  teamId,
 }: {
   /** Among the rows, segments counted. */
   place: number;
   setlistId: string;
+  teamId: string | null;
   item: SetlistItem;
   ownership: OwnershipActions;
   index: number;
@@ -403,7 +406,7 @@ function SongRow({
       {passage && editingPassage ? (
         <PassageItemDialog open={editingPassage} onOpenChange={setEditingPassage} passage={passage} onSave={async (changed, screenTemplate) => onChange({ passage: changed, screenTemplate })} />
       ) : null}
-      {media && editingMedia ? <SetMediaDialog open={editingMedia} onOpenChange={setEditingMedia} set={{ id: setlistId }} item={item} onSaved={onAnswered} /> : null}
+      {media && editingMedia ? <SetMediaDialog open={editingMedia} onOpenChange={setEditingMedia} set={{ id: setlistId, teamId, teamName }} item={item} onSaved={onAnswered} /> : null}
       {text && editingText ? <TextItemDialog open={editingText} onOpenChange={setEditingText} text={text} onSave={async (changed) => onChange({ text: changed })} /> : null}
       {item.songbookReferences.length > 0 ? (
         <span className="text-xs text-muted-foreground" data-testid="set-song-references">

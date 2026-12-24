@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@onev
 import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 import { attachmentTypeFor } from "./attachment-types";
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { setMode, useMode } from "#/lib/mode";

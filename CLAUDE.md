@@ -218,6 +218,12 @@ decks: `Deck` (owned by a person, team or organisation, ADR 0015) holds a DeckDo
 with `DeckSlideView` (`@oneverse/screen`), the same in the editor. A PDF becomes slides on the Worker (`decks`
 queue). A new kind of set item also goes in the `SetlistItem_kind_fields` CHECK constraint.
 
+Media (issue #910, ADR 0019, `apps/api/src/media/`, Oneverse's `/media`) holds only what someone chose to keep. A use of
+it - a set's item, later a slide - has a file row of its own on the same stored object, and "Used in" is found by that
+object: a new place that shows pictures, videos or sounds offers `MediaPicker` (`@oneverse/planning`), copies the
+`use`, and is looked for in `MediaService.uses()` and `usedAmong()`. An uploaded picture or video goes through
+`MediaLimitsService.fit()`, which makes it as large as its organisation or the server says.
+
 ## The player screen
 
 What a screen shows - `ScreenStage`, its widgets, backgrounds and effects, and the chart it draws

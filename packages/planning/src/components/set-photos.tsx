@@ -10,7 +10,7 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { usePlanning } from "../host";
 import { PHOTO_ACCEPT, photoFile } from "../photo-file";
 import { PhotoCropper } from "./photo-cropper";
-import { Check, DropZone, Field, FitField, MediaForm, messageOf, movedTo, NameField, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
+import { Check, DropZone, Field, FitField, KeepField, MediaForm, messageOf, movedTo, NameField, useFromMedia, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
 
 /** How long a photo stays, to pick from (seconds). */
 const PHOTO_SECONDS = [3, 5, 8, 10, 15, 20, 30, 60];
@@ -40,6 +40,13 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
   const [cropping, setCropping] = useState<string | null>(null);
   /** Files being read, a HEIC made a JPEG: how many are left. */
   const [reading, setReading] = useState(0);
+  const [keep, setKeep] = useState(false);
+  const fromMedia = useFromMedia({
+    set,
+    kind: "picture",
+    multiple: true,
+    onPick: (items) => setPhotos((now) => [...(now ?? []), ...items.map((one) => ({ key: crypto.randomUUID(), mediaId: one.id, name: one.name, url: one.url ?? "", use: { ...(one.use?.crop && { crop: one.use.crop }), ...(one.use?.focus && { focus: one.use.focus }) } }))]),
+  });
   const dragged = useRef<string | null>(null);
   const addresses = useRef<string[]>([]);
   useEffect(() => () => addresses.current.forEach((url) => URL.revokeObjectURL(url)), []);
@@ -103,17 +110,19 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
       fit,
       style,
       photos: Object.fromEntries(all.flatMap((photo) => (slideOf(photo) && (photo.use.crop || photo.use.focus) ? [[slideOf(photo)!, photo.use]] : []))),
-    }));
+    }), keep);
     if (failed.length && itemId) setPhotos([...(await read(itemId)), ...failed]);
   };
 
   const cropped = all.find((photo) => photo.key === cropping);
+  if (fromMedia.picker) return fromMedia.picker;
   if (cropped) return <PhotoCropper url={cropped.url} name={cropped.name} use={cropped.use} onChange={(use) => setPhotos((now) => (now ?? []).map((one) => (one.key === cropped.key ? { ...one, use } : one)))} onDone={() => setCropping(null)} />;
 
   const choices = [...PHOTO_SECONDS, ...(seconds && !PHOTO_SECONDS.includes(seconds) ? [seconds] : [])].sort((a, b) => a - b);
   return (
     <MediaForm busy={!!sending} disabled={!all.length || reading > 0 || all.length > SET_PHOTOS_MAX || wrongTotal} editing={!!item} error={error} onSubmit={() => void submit()} status={status}>
       <DropZone accept={PHOTO_ACCEPT} multiple label={t("sets.media.choosePhotos")} hint={t("sets.media.photoKinds")} onFiles={(files) => void add(files)} testId="set-media-photos" />
+      {fromMedia.button}
       {reading > 0 ? (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" />
@@ -209,6 +218,7 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
         </p>
       ) : null}
       {each ? <Check checked={loop} onChange={setLoop} label={t("sets.media.loopPhotos")} testId="set-media-loop" /> : null}
+      {all.some((photo) => !photo.mediaId) ? <KeepField set={set} checked={keep} onChange={setKeep} /> : null}
     </MediaForm>
   );
 }

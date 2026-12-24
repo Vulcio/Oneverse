@@ -13,6 +13,7 @@ Oneverse keeps your songs and presentations safe on its server, and its admins b
 - your arrangements, your songbooks and your sets (their text and passage items too: a passage is its reference, never the Bible's text);
 - your [presentations](/slides/), with the pictures, videos, sounds, fonts and [HTML presentations](/slides/#html-presentations) their slides show (a presentation in a set comes back in it; an organisation's presentation isn't in a person's or a team's archive, nor a presentation's [brand kit](/brands/): imported, its colours and fonts are the defaults until you pick one);
 - your [quizzes](/slides/#quizzes-and-polls), with the pictures, sounds and videos their questions show (a presentation's or a set's come back in it; the times they were played and people's answers stay out);
+- what's in your [Media](/media/), but not what's in its bin;
 - the notes you wrote for yourself, and the notes on your songbooks and sets;
 - each song as ChordPro as well, to read anywhere.
 
