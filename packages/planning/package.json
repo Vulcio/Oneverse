@@ -21,11 +21,11 @@
     "libheif-js": "1.23.7",
     "lucide-react": "^1.95.0",
     "react-day-picker": "^9.14.0",
-    "react-i18next": "^17.1.13"
+    "react-i18next": "^18.0.4"
   },
   "peerDependencies": {
     "@tanstack/react-router": "^1.170.46",
-    "i18next": "^26.4.2",
+    "i18next": "^27.2.16",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -34,7 +34,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "i18next": "^26.7.2",
+    "i18next": "^27.2.16",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2"

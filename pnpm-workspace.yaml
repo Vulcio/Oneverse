@@ -2,13 +2,18 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
-onlyBuiltDependencies:
-  - "@prisma/client"
-  - "@prisma/engines"
-  - prisma
-  - esbuild
-  - "@nestjs/core"
-  - msgpackr-extract
+# Whose install scripts run; a new one stops the install until it's decided here.
+# No for two that need none: Scarf's counts installs for its author, and
+# tesseract.js's asks for donations.
+allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  "@nestjs/core": true
+  msgpackr-extract: true
+  "@scarf/scarf": false
+  tesseract.js: false
 
 overrides:
   # (pnpm keeps these lines in alphabetical order when it installs, so each
