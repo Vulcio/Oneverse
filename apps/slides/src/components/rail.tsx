@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { AppSession } from "@oneverse/app/session";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { AppRail, type RailItem } from "@oneverse/app/components/app-rail";
@@ -8,7 +9,7 @@ import { apiClient } from "#/lib/api-client";
 /** Where the browsing rail leads (issue #690): the decks, the last changed, the shared ones, and the quizzes (issue #649) when they're open to them. */
 export type BrowseRailItem = "all" | "recent" | "shared" | "archived" | "quizzes";
 
-export function browseRailItems(t: (key: string) => string, active: BrowseRailItem | null, session: AppSession): RailItem[] {
+export function browseRailItems(t: TFunction, active: BrowseRailItem | null, session: AppSession): RailItem[] {
   const decks = (["all", "recent", "shared", "archived"] as const).map((one) => ({
     id: one,
     label: t(`slidesApp.browse.rail.${one}`),

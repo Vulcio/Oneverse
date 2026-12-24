@@ -1,8 +1,8 @@
-import type en from "./en.js";
+import type { Messages } from "../messages.js";
 
 // Keep this in sync with en.ts's key shape - TypeScript will flag a
-// mismatch since it's typed against `typeof en`.
-const fr: typeof en = {
+// mismatch since it's typed against `Messages`.
+const fr: Messages = {
   common: {
     cancel: "Annuler",
     close: "Fermer",

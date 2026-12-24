@@ -336,10 +336,11 @@ function LockedNotice({ alone }: { alone: boolean }) {
   const sync = useLive();
   const { takeScreens } = useOperatorHost();
   const screens = sync.session?.screens;
+  const name = screens?.name ?? "";
   return (
     <div className="flex items-center gap-2">
       <p className="flex-1 text-xs text-muted-foreground" data-testid="present-locked">
-        {alone ? t(screens?.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name: screens?.name }) : t("screens.operator.operatorMoves", { name: screens?.name })}
+        {alone ? t(screens?.online === false ? "screens.operator.lockedByOffline" : "screens.operator.lockedBy", { name }) : t("screens.operator.operatorMoves", { name })}
       </p>
       {/* The leader leads the music: overrules whoever runs the screens (issue #561). */}
       {sync.leading ? (

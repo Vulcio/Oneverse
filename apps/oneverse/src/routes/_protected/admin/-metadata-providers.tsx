@@ -12,6 +12,7 @@ import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { apiClient } from "#/lib/api-client";
 import { ProviderSetupGuide } from "./-setup-guide";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 type Provider = MetadataSettings["providers"][number];
 type Message = { kind: "ok" | "error"; text: string } | null;
@@ -60,7 +61,7 @@ function ProviderStatus({ provider, settings }: { provider: Provider; settings: 
             : ["ready", "success"];
   return (
     <Badge variant={variant} data-testid={`provider-${provider.key}-status`}>
-      {t(`metadataProviders.status_${status}`)}
+      {groupText(t, "metadataProviders", `status_${status}`)}
     </Badge>
   );
 }

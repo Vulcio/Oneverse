@@ -9,6 +9,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { songCredit } from "@oneverse/core";
 import { columnPrefsStore } from "#/lib/column-prefs";
 import { QuickSelectToggle } from "#/components/quick-selection";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 function tagLabel(tags: SongVersionSummary["tags"], locale: LocaleValue): string {
   if (tags.length === 0) return "—";
@@ -162,7 +163,7 @@ const HIDDEN_AT_FIRST: LibraryColumn[] = ["language", "publicationState", "updat
 export const { useColumnPrefs } = columnPrefsStore<LibraryColumn>("songverse.library.columns", LIBRARY_COLUMNS, HIDDEN_AT_FIRST);
 
 /** Their names in the Columns menu. */
-export const LIBRARY_COLUMN_LABELS: Record<LibraryColumn, string> = {
+export const LIBRARY_COLUMN_LABELS: Record<LibraryColumn, TextKey> = {
   artist: "library.columnArtist",
   language: "library.columnLanguage",
   publicationState: "library.columnStatus",

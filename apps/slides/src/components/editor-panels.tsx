@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The right panel's two modes (issue #690): the brand's styles and a few choices, or every value. Kept per person, on the device. */
 export type PanelMode = "simple" | "advanced";
@@ -69,7 +70,7 @@ export function LayersPanel({ slide, selection, editable, onSelect, onChange }: 
   const { t } = useTranslation();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
-  const kind = (key: string) => t(`slidesApp.kind.${key}`);
+  const kind = (key: string) => groupText(t, "slidesApp.kind", key);
   // The stack, top first: an element on its own, or a group's elements together where its top one is.
   const rows: { key: string; group?: string; elements: DeckElement[] }[] = [];
   for (const element of [...slide.elements].reverse()) {

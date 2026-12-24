@@ -12,6 +12,7 @@ import { usePlanning } from "../host";
 import { useInstrumentLabel } from "../instruments";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** A part's name (issue #235, phase 7): its instrument or role in the reader's language, or the team's own name for it. */
 export function usePartLabel(customInstruments: readonly CustomInstrument[], groups?: readonly { id: string; name: string }[], teams?: readonly { id: string; name: string }[]): (part: EventPart) => string {
@@ -26,7 +27,7 @@ export function usePartLabel(customInstruments: readonly CustomInstrument[], gro
       return team ? t("eventTeams.leadsPlace", { team }) : t("eventTeams.leading");
     }
     // Host and Speaker (issues #520, #523) are named with the roles; an event's role by its high-level name (issue #549: Music).
-    if (isEventOnlyPart(part.part) || (TECH_ROLES as readonly string[]).includes(part.part)) return i18n.exists(`roles.eventRole.${part.part}`) ? t(`roles.eventRole.${part.part}`) : t(`roles.techRole.${part.part}`);
+    if (isEventOnlyPart(part.part) || (TECH_ROLES as readonly string[]).includes(part.part)) return i18n.exists(`roles.eventRole.${part.part}`) ? groupText(t, "roles.eventRole", part.part) : groupText(t, "roles.techRole", part.part);
     return instrumentLabel(part.part);
   };
   return (part) => {

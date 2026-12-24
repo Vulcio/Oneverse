@@ -64,7 +64,7 @@ export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaForm
     setError(null);
     const files = all.filter((entry) => entry.file);
     const failed = new Map<T, string>();
-    const problem = () => (failed.size ? t("sets.media.someFailed", { names: [...failed.keys()].map((entry) => entry.name).join(", "), reason: [...failed.values()][0] }) : undefined);
+    const problem = () => (failed.size ? t("sets.media.someFailed", { names: [...failed.keys()].map((entry) => entry.name).join(", "), reason: [...failed.values()][0] ?? "" }) : undefined);
     setSending({ done: 0, of: files.length });
     try {
       const itemId = item?.id ?? (await newItem(name, shown(() => undefined)));

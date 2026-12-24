@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   closestCenter,
   DndContext,
@@ -222,7 +223,7 @@ function DragHandle(props: ComponentProps<"button">) {
   );
 }
 
-function scopeLabel(song: SetlistSongRef, t: (key: string) => string): string {
+function scopeLabel(song: SetlistSongRef, t: TFunction): string {
   if (song.ownerScope === "GLOBAL") return t("sets.scopeGlobal");
   if (song.ownerScope === "TEAM") return song.teamName ?? "";
   if (song.ownerScope === "ORGANIZATION") return t("songbookSharing.organization");

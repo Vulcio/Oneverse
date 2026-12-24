@@ -121,9 +121,9 @@ function AdminBackupsPage() {
   const lastOk = summary.runs.find((run) => run.status === "ok");
   const where =
     destination.kind === "s3"
-      ? t("backups.whereBucket", { bucket: destination.bucket, prefix: destination.prefix ? `/${destination.prefix}` : "", endpoint: destination.endpoint ?? t("backups.defaultEndpoint") })
+      ? t("backups.whereBucket", { bucket: destination.bucket ?? "", prefix: destination.prefix ? `/${destination.prefix}` : "", endpoint: destination.endpoint ?? t("backups.defaultEndpoint") })
       : destination.kind === "dir"
-        ? t("backups.whereDir", { dir: destination.dir })
+        ? t("backups.whereDir", { dir: destination.dir ?? "" })
         : t("backups.whereNone");
 
   const textField = (key: "endpoint" | "region" | "bucket" | "prefix", placeholder?: string) => (

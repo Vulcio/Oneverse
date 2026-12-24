@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { formatDuration, splitNames, type SongbookSongInfo, type SongInfoField, type SongInfoRefreshView, type SongInfoValue, type UpdateSongVersionInput } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw, Table2 } from "lucide-react";
@@ -180,7 +181,7 @@ function fromSaved(song: SongbookSongInfo, column: Column, text: string): Partia
   return { [column]: column === "title" ? value || song.title : value || null };
 }
 
-function shown(field: SongInfoField, value: SongInfoValue, t: (key: string) => string): string {
+function shown(field: SongInfoField, value: SongInfoValue, t: TFunction): string {
   if (value === null || value === false) return t("songEditor.infoEmpty");
   if (field === "artwork") return value === true ? t("songEditor.infoOwnImage") : "";
   if (Array.isArray(value)) return value.join(", ");

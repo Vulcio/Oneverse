@@ -98,7 +98,7 @@ export function CheckPanel({ checks, look, slideNumbers, slideId, trial, onTrial
                       <span className="block truncate text-sm font-medium">{one.kind === "font" ? one.font : t(`slidesApp.summary.count.${one.what}`, { count: one.count })}</span>
                       <span className="block text-xs text-muted-foreground">
                         {t(one.kind === "font" ? "slidesApp.check.font" : "slidesApp.check.leftOut")}
-                        {numbers.length ? `, ${numbers.length === 1 ? t("slidesApp.check.onSlide", { n: numbers[0] }) : t("slidesApp.check.onSlides", { count: numbers.length })}` : null}
+                        {numbers.length ? `, ${numbers.length === 1 ? t("slidesApp.check.onSlide", { n: numbers[0]! }) : t("slidesApp.check.onSlides", { count: numbers.length })}` : null}
                       </span>
                     </span>
                   </button>
@@ -134,7 +134,7 @@ function OnSlides({ ids, numbers, slideId, onGoTo }: { ids: string[]; numbers: R
     <div className="flex flex-wrap items-center gap-1 text-xs" data-testid="check-slides">
       <span className="mr-0.5 text-muted-foreground">{t("slidesApp.summary.onSlides", { count: shown.length })}</span>
       {shown.map((id) => (
-        <button key={id} type="button" aria-current={id === slideId || undefined} className={cn("min-w-6 rounded border px-1.5 py-0.5 tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", id === slideId && "border-primary bg-accent text-accent-foreground")} onClick={() => onGoTo(id)} aria-label={t("slidesApp.summary.goTo", { n: numbers.get(id) })} data-testid="check-go-to">
+        <button key={id} type="button" aria-current={id === slideId || undefined} className={cn("min-w-6 rounded border px-1.5 py-0.5 tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", id === slideId && "border-primary bg-accent text-accent-foreground")} onClick={() => onGoTo(id)} aria-label={t("slidesApp.summary.goTo", { n: numbers.get(id) ?? "" })} data-testid="check-go-to">
           {numbers.get(id)}
         </button>
       ))}

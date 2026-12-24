@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { partKey, type AvailabilityAnswer, type EventPart, type MyEventAnswer } from "@oneverse/core";
 import { Check, CircleHelp, Hand, MessageSquareText, Plane, X } from "lucide-react";
 import { useState } from "react";
@@ -6,15 +7,16 @@ import { Button } from "@oneverse/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
-const CHOICES: { answer: AvailabilityAnswer; key: string; icon: typeof Check; on: string }[] = [
+const CHOICES: { answer: AvailabilityAnswer; key: TextKey; icon: typeof Check; on: string }[] = [
   { answer: "AVAILABLE", key: "teamCalendar.answerAvailable", icon: Check, on: "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-600/90" },
   { answer: "IF_NEEDED", key: "teamCalendar.answerIfNeeded", icon: CircleHelp, on: "border-amber-500 bg-amber-500 text-white hover:bg-amber-500/90" },
   { answer: "UNAVAILABLE", key: "teamCalendar.answerUnavailable", icon: X, on: "border-rose-600 bg-rose-600 text-white hover:bg-rose-600/90" },
 ];
 
 /** The words for an answer: Available, If needed, Not available, or No answer. */
-export function answerLabel(answer: AvailabilityAnswer | null, t: (key: string) => string): string {
+export function answerLabel(answer: AvailabilityAnswer | null, t: TFunction): string {
   return answer ? t(CHOICES.find((choice) => choice.answer === answer)!.key) : t("teamCalendar.noAnswer");
 }
 

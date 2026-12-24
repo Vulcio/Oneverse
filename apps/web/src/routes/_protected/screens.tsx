@@ -24,6 +24,7 @@ import { apiClient } from "#/lib/api-client";
 import { setlistTitle } from "#/lib/setlists";
 import { FieldError } from "@oneverse/ui/components/field";
 import { QrScanDialog } from "@oneverse/ui/components/qr-scan-dialog";
+import { groupText, type TextKey } from "@oneverse/ui/lib/texts";
 
 /** Screens' tabs (issue #267): the screens, the templates they pick from (with their parts and widgets, issue #431), the brands they use (issue #279). */
 const TABS = ["screens", "templates", "brands"] as const;
@@ -323,7 +324,7 @@ function ThemeSelect({ id, value, themes, onChange, kind }: { id: string; value:
           (one) => one.template,
         ).map((one) => (
           <option key={one.id} value={`t:${one.id}`}>
-            {t(`screens.templates.${one.id}.name`)}
+            {groupText(t, "screens.templates", `${one.id}.name`)}
           </option>
         ))}
       </optgroup>
@@ -383,7 +384,7 @@ function SetSelect({ id, sets, value, onChange, allowNone = false }: { id: strin
 }
 
 /** The code the screen shows, the set it's to show and how: confirmed, the screen shows it at once. */
-const LASTS_LABELS: Record<ScreenPairingLength, string> = { "12h": "screens.lasts12h", "1d": "screens.lasts1d", "1w": "screens.lasts1w", unlimited: "screens.lastsUnlimited" };
+const LASTS_LABELS: Record<ScreenPairingLength, TextKey> = { "12h": "screens.lasts12h", "1d": "screens.lasts1d", "1w": "screens.lasts1w", unlimited: "screens.lastsUnlimited" };
 
 /** How long a pairing lasts (issue #284): a guest speaker's laptop, a rented venue, or until it's disconnected. */
 function LastsSelect({ id, value, onChange, placeholder, testId }: { id: string; value: string; onChange: (value: ScreenPairingLength) => void; placeholder?: string; testId: string }) {
@@ -458,7 +459,7 @@ function PairForm({
   const [code, setCode] = useState(initialCode ? formatScreenCode(normalizeScreenCode(initialCode) ?? initialCode) : "");
   // A set from Live, else the owner's set of the day (issue #274).
   const [set, setSet] = useState(setlistId && sets.some((one) => one.id === setlistId) ? setlistId : DAY_SET);
-  const [name, setName] = useState(t("screens.defaultName"));
+  const [name, setName] = useState<string>(t("screens.defaultName"));
   const [lasts, setLasts] = useState<ScreenPairingLength>("unlimited");
   // What it's for (issue #402): the templates it starts with, for songs and for passages.
   const [role, setRole] = useState<ScreenRole>(initialRole);
@@ -608,7 +609,7 @@ function ScreenTile({ screen, sets, themes, owners, onChanged }: { screen: Scree
 
   const saved = screen.themeId ? themes.find((one) => one.id === screen.themeId) : undefined;
   const look = screenLook(screen, saved);
-  const lookName = saved?.name ?? (screen.themeTemplate ? t(`screens.templates.${screen.themeTemplate}.name`) : t("screens.themeDefault"));
+  const lookName = saved?.name ?? (screen.themeTemplate ? groupText(t, "screens.templates", `${screen.themeTemplate}.name`) : t("screens.themeDefault"));
   const OwnerIcon = OWNER_ICONS[screen.owner.kind];
 
   return (
@@ -1045,7 +1046,7 @@ function ScreenDevice({ report }: { report: NonNullable<ScreenSummary["report"]>
         t(`screens.device.drawers.${drawing.drawer}`),
         drawing.fps !== null ? t("screens.device.fps", { fps: Math.round(drawing.fps), worst: Math.round(drawing.worstMs ?? 0) }) : null,
         drawing.scale !== null && drawing.scale < 1 ? t("screens.device.scale", { percent: Math.round(drawing.scale * 100) }) : null,
-        drawing.quality !== null && drawing.quality < 2 ? t(`screens.device.quality.${drawing.quality}`) : null,
+        drawing.quality !== null && drawing.quality < 2 ? groupText(t, "screens.device.quality", drawing.quality) : null,
         drawing.effects ? t("screens.device.effectsOn") : null,
       ]
         .filter(Boolean)

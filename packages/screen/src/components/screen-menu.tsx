@@ -6,6 +6,7 @@ import { fetchScreenThemes, pairScreenAgain, pickScreenTheme, screenProfiles, sh
 import { useRemoteList } from "../lib/screen-remote";
 import { VIDEO_INPUT_KEY } from "./screen-stage";
 import { cn } from "@oneverse/ui/lib/utils";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 const entry = "flex w-full items-center gap-[2vmin] rounded-[1.2vmin] px-[2.5vmin] py-[1.6vmin] text-left text-[3.2vmin] outline-none hover:bg-white/15 focus:bg-white focus:text-black disabled:opacity-50";
 
@@ -72,12 +73,12 @@ export function ScreenMenu({ daySet, video = false, onChooseSet, onClose }: { da
     ? ""
     : themes.themeId
       ? (themes.themes.find((one) => one.id === themes.themeId)?.name ?? "")
-      : t(`screens.templates.${themes.themeTemplate ?? "classic"}.name`);
+      : groupText(t, "screens.templates", `${themes.themeTemplate ?? "classic"}.name`);
   // Its template for passages, and for decks: one of its own, else the same as songs.
   const scripture = { id: themes?.scriptureThemeId ?? null, builtIn: themes?.scriptureThemeTemplate ?? null };
   const slides = { id: themes?.slidesThemeId ?? null, builtIn: themes?.slidesThemeTemplate ?? null };
   const nameOf = (own: { id: string | null; builtIn: string | null }) =>
-    !themes ? "" : own.id ? (themes.themes.find((one) => one.id === own.id)?.name ?? "") : own.builtIn ? t(`screens.templates.${own.builtIn}.name`) : t("screens.menu.sameAsSongs");
+    !themes ? "" : own.id ? (themes.themes.find((one) => one.id === own.id)?.name ?? "") : own.builtIn ? groupText(t, "screens.templates", `${own.builtIn}.name`) : t("screens.menu.sameAsSongs");
   const scriptureName = nameOf(scripture);
   const slidesName = nameOf(slides);
   const other = kind === "slides" ? slides : scripture;
@@ -219,7 +220,7 @@ export function ScreenMenu({ daySet, video = false, onChooseSet, onClose }: { da
               </button>
               {kind !== "songs" ? themeRow("same", t("screens.menu.sameAsSongs"), !!themes && !other.id && !other.builtIn, { themeId: null, themeTemplate: null }) : null}
               {heading(t("screens.menu.builtIn"))}
-              {builtIns.map((one) => themeRow(one.id, t(`screens.templates.${one.id}.name`), isCurrent({ themeId: null, themeTemplate: one.id }), { themeId: null, themeTemplate: one.id }))}
+              {builtIns.map((one) => themeRow(one.id, groupText(t, "screens.templates", `${one.id}.name`), isCurrent({ themeId: null, themeTemplate: one.id }), { themeId: null, themeTemplate: one.id }))}
               {saved.length > 0 ? (
                 <>
                   {heading(t("screens.menu.saved"))}

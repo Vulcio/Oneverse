@@ -1,6 +1,6 @@
 {
   "extends": "@oneverse/tsconfig/react-library.json",
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "../../packages/ui/src/i18next.d.ts"],
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",

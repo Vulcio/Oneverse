@@ -8376,6 +8376,6 @@ const en = {
     adminRegistrationHint: "For apps without a metadata document (some command-line and older apps). They name themselves without proof, so never while only some hosts are allowed.",
     adminRegistrationOffWithHosts: "Off while only some hosts are allowed.",
   },
-};
+} as const;
 
 export default en;

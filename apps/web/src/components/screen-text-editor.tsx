@@ -38,6 +38,7 @@ import { Choices, Field, Group, NumberProp, Prop, Tiles } from "#/components/scr
 import { ColorInput } from "@oneverse/ui/components/color-input";
 import { Slider } from "@oneverse/ui/components/slider";
 import { settingsShown } from "#/lib/screen-settings-shown";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /*
  * A content theme's words (issue #395): how they're shown (Display), how
@@ -373,7 +374,7 @@ function TextControls({
           <NativeSelect className={cn("h-8 min-w-0 flex-1 text-xs", inherited("weight"))} value={shown.weight} onChange={(event) => onChange({ weight: Number(event.target.value) })} aria-label={t("screens.editor.weight")} data-testid="theme-weight">
             {WEIGHTS.map((weight) => (
               <option key={weight} value={weight}>
-                {t(`screens.editor.weights.${weight}`)}
+                {groupText(t, "screens.editor.weights", weight)}
               </option>
             ))}
           </NativeSelect>

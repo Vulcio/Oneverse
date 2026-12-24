@@ -8,6 +8,7 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { apiClient } from "#/lib/api-client";
 import { downloadBlob } from "#/lib/download";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 const PREVIEW_DEBOUNCE_MS = 500;
 const LIST_LIMIT = 50;
@@ -214,7 +215,7 @@ function Preview({ result, replaceBlocked }: { result: SongbookCatalogImportResu
     t("songbookCatalog.willKeep", { count: result.unchanged }),
     ...(result.deleted > 0 ? [t("songbookCatalog.willDelete", { count: result.deleted })] : []),
   ];
-  const fieldName = (key: string) => t(`songbookCatalog.fields.${key}`);
+  const fieldName = (key: string) => groupText(t, "songbookCatalog.fields", key);
 
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3" data-testid="catalog-import-preview">

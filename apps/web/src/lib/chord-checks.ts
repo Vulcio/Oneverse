@@ -2,6 +2,7 @@ import { checkChartChords, type ChartChordChecks, type ChordCheck, type SectionV
 import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /**
  * Chords that seem out of place (issue #356), in the song editor: worked
@@ -57,7 +58,7 @@ export function explainChordCheck(t: TFunction, check: ChordCheck): string {
   } else {
     parts.push(
       t("chordChecks.unlikeOthers", {
-        section: t(`chart.sections.${reason.sectionType}`),
+        section: groupText(t, "chart.sections", reason.sectionType),
         count: reason.others,
         usual: reason.usual,
         chord: raw,

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
 import { cn } from "@oneverse/ui/lib/utils";
 import { resumeTuner, startTuner, stopTuner, TUNER_DISPLAYS, updateTunerSettings, type TunerDisplay, type TunerReading, type TunerSettings, type TunerStatus } from "#/lib/tuner-engine";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The Tuner page's parts (issue #3): what's tuned, the readout, the displays, the strings, Start, and the settings. */
 
@@ -30,17 +31,17 @@ const DOT_TONE: Record<TunerTone, string> = { inTune: "bg-emerald-500", far: "bg
 export function TunerTarget({ instrument, tuning, a4 }: { instrument: TunerInstrument; tuning: TunerTuning | null; a4: number }) {
   const { t } = useTranslation();
   // A tuning of the player's own ("custom:...") isn't a name to look up.
-  const tuningName = (id: string) => (id.startsWith("custom:") ? t("tuner.tunings.custom") : t(`tuner.tunings.${id}`));
+  const tuningName = (id: string) => (id.startsWith("custom:") ? t("tuner.tunings.custom") : groupText(t, "tuner.tunings", id));
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Select value={instrument.id} onValueChange={(value) => value && updateTunerSettings({ instrument: value as string, tuning: null })}>
         <SelectTrigger className="w-auto min-w-36" aria-label={t("tuner.instrument")} data-testid="tuner-instrument">
-          <SelectValue>{(value: string) => t(`tuner.instruments.${value}`)}</SelectValue>
+          <SelectValue>{(value: string) => groupText(t, "tuner.instruments", value)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {TUNER_INSTRUMENTS.map((item) => (
             <SelectItem key={item.id} value={item.id}>
-              {t(`tuner.instruments.${item.id}`)}
+              {groupText(t, "tuner.instruments", item.id)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -262,7 +263,7 @@ export function TunerSettingsCard({ settings }: { settings: TunerSettings }) {
                 {settings.temperament !== "equal" ? (
                   <Select value={String(settings.tonic)} onValueChange={(value) => value !== null && updateTunerSettings({ tonic: Number(value) })}>
                     <SelectTrigger className="w-auto min-w-24" aria-label={t("tuner.key")} data-testid="tuner-key">
-                      <SelectValue>{(value: string) => t("tuner.inKey", { key: KEY_NAMES[Number(value)] })}</SelectValue>
+                      <SelectValue>{(value: string) => t("tuner.inKey", { key: KEY_NAMES[Number(value)] ?? "" })}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {KEY_NAMES.map((name, tonic) => (

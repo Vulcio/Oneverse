@@ -80,6 +80,7 @@ const StructuredEditor = lazy(() => import("./structured/structured-editor").the
 import { downloadBlob } from "#/lib/download";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 
 type EditProps = {
@@ -1042,7 +1043,7 @@ export function SongEditor(props: (CreateProps | EditProps) & { tags: Tag[]; tab
       {detailClash ? (
         <DetailClash
           by={detailClash.by}
-          fields={Object.keys(detailClash.theirs).map((field) => t(`songEditor.fields.${field === "tagIds" ? "tags" : field}`))}
+          fields={Object.keys(detailClash.theirs).map((field) => groupText(t, "songEditor.fields", field === "tagIds" ? "tags" : field))}
           onKeepMine={() => setDetailClash(null)}
           onUseTheirs={() => {
             setForm((current) => ({ ...current, ...detailClash.theirs }));

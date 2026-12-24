@@ -30,6 +30,7 @@ import { partDocument, ScreenThemeEditor, TagPicker, type ThemeDraft } from "#/c
 import { ScreenThemePreview } from "#/components/screen-theme-preview";
 import { apiClient } from "#/lib/api-client";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The templates, then each kind of part, then the widgets a template places (a tab of Screens before issue #431). */
 const VIEWS = ["templates", "content", "background", "effects", "widgets"] as const;
@@ -103,7 +104,7 @@ export function TemplatesTab({
   );
   const newTemplate = (from: (typeof SCREEN_TEMPLATES)[number] | null): ThemeDraft => ({
     kind: "template",
-    name: from ? t(`screens.templates.${from.id}.name`) : t("screens.newTemplateName"),
+    name: from ? groupText(t, "screens.templates", `${from.id}.name`) : t("screens.newTemplateName"),
     tags: from?.template.tags ?? [],
     versesPerSlide: from?.template.versesPerSlide ?? 1,
     passages: from?.template.passages,
@@ -218,8 +219,8 @@ export function TemplatesTab({
                     <Tags tags={template.tags} />
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{t(`screens.templates.${template.id}.name`)}</p>
-                        <p className="text-xs text-muted-foreground">{t(`screens.templates.${template.id}.description`)}</p>
+                        <p className="text-sm font-medium">{groupText(t, "screens.templates", `${template.id}.name`)}</p>
+                        <p className="text-xs text-muted-foreground">{groupText(t, "screens.templates", `${template.id}.description`)}</p>
                       </div>
                       <UseOn screens={screens} template={{ builtIn: template.id }} madeFor={template.template.madeFor} onChanged={changed} />
                       <Button size="sm" variant="outline" onClick={() => setDraft(newTemplate(template))} data-testid="customize-theme">
@@ -341,8 +342,8 @@ function PartsList({ kind, parts, onOpen, onChanged }: { kind: ScreenPartKind; p
             <li key={one.id} className="flex flex-col gap-2" data-testid={`builtin-part-${one.id}`}>
               <ScreenThemePreview theme={partPreview(kind, one.part)} />
               <div className="flex items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-sm font-medium">{t(`screens.parts.builtIn.${kind}.${one.id}`)}</p>
-                <Button size="sm" variant="outline" onClick={() => onOpen({ kind, name: t("screens.parts.copyOf", { name: t(`screens.parts.builtIn.${kind}.${one.id}`) }), document: one.part })} data-testid="customize-part">
+                <p className="min-w-0 flex-1 truncate text-sm font-medium">{groupText(t, `screens.parts.builtIn.${kind}`, one.id)}</p>
+                <Button size="sm" variant="outline" onClick={() => onOpen({ kind, name: t("screens.parts.copyOf", { name: groupText(t, `screens.parts.builtIn.${kind}`, one.id) }), document: one.part })} data-testid="customize-part">
                   <Copy />
                   {t("screens.customize")}
                 </Button>

@@ -109,7 +109,7 @@ export function useSamplePassage(versesPerSlide = 1, passages?: PassageLayout): 
   const layout = JSON.stringify(passages ?? null);
   return useMemo(() => {
     const book = t("screens.samplePassage.book");
-    const verses = [16, 17, 18].map((number) => ({ number, text: t(`screens.samplePassage.v${number}`) }));
+    const verses = ([16, 17, 18] as const).map((number) => ({ number, text: t(`screens.samplePassage.v${number}`) }));
     const cut = (JSON.parse(layout) as PassageLayout | null) ?? undefined;
     const slides = passageSlides({ bookName: book, chapters: [{ book: 43, chapter: 3, verses }], projection: true, template: { id: null, builtIn: null, name: null, versesPerSlide, passages: cut } });
     return { key: `sample-passage-${versesPerSlide}-${layout}`, title: `${book} 3:16-18`, slides, attribution: t("screens.samplePassage.credit") };

@@ -22,7 +22,7 @@ export function RecentPlaysLine({ plays, className }: { plays: RecentPlays | nul
   return (
     <span
       className={cn("inline-flex items-center gap-1 text-xs", over ? "font-medium text-warning" : "text-muted-foreground", className)}
-      title={over ? t("recentPlays.overLimit", { count: plays.limit, weeks: plays.weeks }) : undefined}
+      title={over ? t("recentPlays.overLimit", { count: plays.limit ?? 0, weeks: plays.weeks }) : undefined}
       data-testid="recent-plays"
       data-over={over ? "true" : undefined}
     >

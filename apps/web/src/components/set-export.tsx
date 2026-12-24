@@ -33,6 +33,7 @@ import { renderPlayerChart } from "#/components/player-chart";
 import { downloadBlob } from "#/lib/download";
 import { collectSetExport, type ExportItem } from "#/lib/set-export/collect";
 import { setOwnerLabel, setItemTitle, setlistTitle } from "#/lib/setlists";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 // The choices kept on the device, so the next export starts the same way (issue #34).
 const contentStore = deviceChoice<SetExportContent>("songverse.setExport.content", "chart", ["chart", "words", "files"]);
@@ -184,7 +185,7 @@ function sourceLabel(source: SetExportSource, files: Attachment[], t: TFunction)
     if (!file) return source;
     return [file.instrument?.trim() || null, file.filename].filter(Boolean).join(" · ");
   }
-  return t(`setExport.source${source[0]!.toUpperCase()}${source.slice(1)}`);
+  return groupText(t, "setExport", `source${source[0]!.toUpperCase()}${source.slice(1)}`);
 }
 
 const sameSources = (a: SetExportSource[], b: SetExportSource[]) => a.length === b.length && a.every((source, index) => source === b[index]);
@@ -289,8 +290,8 @@ function PdfExport({ set, items }: { set: SetlistDetail; items: ExportItem[] }) 
   }
 
   const contents: SetExportContent[] = ["chart", "words", "files"];
-  const contentLabel = (value: SetExportContent) => t(`setExport.content${value[0]!.toUpperCase()}${value.slice(1)}`);
-  const notationLabel = (value: ChordNotationValue) => t(`dashboard.notation${value[0]}${value.slice(1).toLowerCase()}`);
+  const contentLabel = (value: SetExportContent) => groupText(t, "setExport", `content${value[0]!.toUpperCase()}${value.slice(1)}`);
+  const notationLabel = (value: ChordNotationValue) => groupText(t, "dashboard", `notation${value[0]}${value.slice(1).toLowerCase()}`);
   const pagesSummary = [paper === "a4" ? t("setExport.paperA4") : t("setExport.paperLetter"), notation ? notationLabel(notation) : null, runningOrder ? t("setExport.pagesRunningOrder") : null, newPage ? t("setExport.pagesNewPage") : null]
     .filter(Boolean)
     .join(" · ");

@@ -5,6 +5,7 @@ import { ColorInput } from "@oneverse/ui/components/color-input";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Slider } from "@oneverse/ui/components/slider";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 const SPEC_ORDER: string[] = Object.keys(SHADER_CONTROLS);
 const hex = (rgba: number[]) => `#${rgba.slice(0, 3).map((one) => Math.round(one * 255).toString(16).padStart(2, "0")).join("")}`;
@@ -29,7 +30,7 @@ export function ShaderControls({ inputs, values: saved, onChange, ownLabel, test
     <>
       {shown.map(({ input }) => {
         const value = values[input.name]!;
-        const label = input.standard ? t(`screens.editor.shaderControlNames.${input.name}`) : ownLabel(input);
+        const label = input.standard ? groupText(t, "screens.editor.shaderControlNames", input.name) : ownLabel(input);
         return (
           <div key={input.name} className="flex flex-col gap-0.5" data-testid={testId} data-name={input.name}>
             <span className="text-xs">{input.type === "point2D" ? t("screens.editor.shaderPoint", { label }) : label}</span>

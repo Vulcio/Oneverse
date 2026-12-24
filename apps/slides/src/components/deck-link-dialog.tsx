@@ -131,7 +131,7 @@ export function DeckLinkDialog({ deck, onChanged, onClose }: { deck: { id: strin
             {link ? (
               <>
                 <p className="text-sm text-muted-foreground" role="status" data-testid="deck-link-state">
-                  {ended ? t("slidesApp.link.ended", { when }) : when ? t("slidesApp.link.worksUntil", { when }) : t("slidesApp.link.works")}
+                  {ended ? t("slidesApp.link.ended", { when: when ?? "" }) : when ? t("slidesApp.link.worksUntil", { when }) : t("slidesApp.link.works")}
                 </p>
                 <div className="flex flex-col items-start gap-1.5 border-t pt-3" data-testid="deck-link-off">
                   <ConfirmButton

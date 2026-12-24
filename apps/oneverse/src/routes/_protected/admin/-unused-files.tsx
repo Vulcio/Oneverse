@@ -59,7 +59,7 @@ export function UnusedFilesCard({ initial }: { initial: UnusedFilesReport | null
             {report.state === "deleted" ? <p>{t("admin.unusedFilesDeleted", { count: report.deletedFiles, size: formatBytes(report.deletedBytes) })}</p> : null}
             {report.state === "ready" && report.otherStorage ? <p>{t("admin.unusedFilesOtherStorage")}</p> : null}
             {report.state === "ready" && !report.otherStorage && report.files === 0 ? <p>{t("admin.unusedFilesNone", checked!)}</p> : null}
-            {found ? <p className="font-medium">{t("admin.unusedFilesFound", { files: found.files, size: formatBytes(found.bytes), ...checked })}</p> : null}
+            {found ? <p className="font-medium">{t("admin.unusedFilesFound", { files: found.files, size: formatBytes(found.bytes), ...checked! })}</p> : null}
             {found?.oldest && found.newest ? <p>{t("admin.unusedFilesDates", { oldest: day(found.oldest), newest: day(found.newest) })}</p> : null}
             {working ? null : <p className="text-xs text-muted-foreground">{t("admin.unusedFilesLookedAt", { date: new Date(report.askedAt).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" }) })}</p>}
           </div>

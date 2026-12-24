@@ -21,6 +21,7 @@ import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Empty } from "@oneverse/ui/components/empty";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /**
  * The song's history (issue #71): each save, newest first, with who and
@@ -312,10 +313,10 @@ function FieldChange({ field, before, after }: { field: string; before: string; 
   );
 }
 
-function fieldLabel(field: string, t: (key: string) => string): string {
+function fieldLabel(field: string, t: TFunction): string {
   if (field === "durationSeconds") return t("songEditor.fields.duration");
   if (field === "copyrightYear" || field === "publisher") return t(`history.fields.${field}`);
-  return t(`songEditor.fields.${field}`);
+  return groupText(t, "songEditor.fields", field);
 }
 
 /** The chart's lines, as the editor's text shows them. */

@@ -62,7 +62,7 @@ export function ArchivesCard({ api, owner }: { api: ApiClient; owner: ArchiveOwn
   const when = (iso: string) => new Date(iso).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const counts = (summary: Record<string, number>) =>
     KINDS.filter((kind) => summary[kind])
-      .map((kind) => t(`archives.count.${kind}`, { count: summary[kind] }))
+      .map((kind) => t(`archives.count.${kind}`, { count: summary[kind] ?? 0 }))
       .join(", ") || t("archives.empty");
 
   return (

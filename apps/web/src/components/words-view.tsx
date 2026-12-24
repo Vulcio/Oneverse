@@ -7,6 +7,7 @@ import { useFollowMusic } from "#/lib/follow-music";
 import { keepInView } from "#/lib/follow-view";
 import { useRegisterWordsView } from "#/lib/words-view";
 import { cn } from "@oneverse/ui/lib/utils";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 type WordsSettings = EffectiveDisplaySettings["words"];
 
@@ -129,7 +130,7 @@ export function WordsView({
 }) {
   const { t } = useTranslation();
   useRegisterWordsView();
-  const typeName = (type: string) => t(`chart.sections.${type}`);
+  const typeName = (type: string) => groupText(t, "chart.sections", type);
   const model = useMemo(() => wordsModel(chart, document, settings.repeats, typeName), [chart, document, settings.repeats, t]);
   const bars = useMemo(() => chartBars(chart, document), [chart, document]);
   const places = useMemo(() => barBeatPlaces(chart, bars), [chart, bars]);

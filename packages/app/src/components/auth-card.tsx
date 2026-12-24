@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/component
 import { PasswordInput } from "./password-input";
 import { GoogleLogo } from "./provider-logos";
 import { OrganizationSignupStep, newOrganizationSignupDraft } from "./organization-signup-step";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 type View = "auth" | "forgot-password" | "forgot-password-sent" | "signup-check-email";
 
@@ -70,7 +71,7 @@ export function useAuthErrorText() {
 /** A social sign-on's button: its own logo and wording. Another provider is another entry (and the API's, Admin > Auth). */
 interface SocialProvider {
   id: "google";
-  label: string;
+  label: TextKey;
   Logo: typeof GoogleLogo;
 }
 const SOCIAL_PROVIDERS: SocialProvider[] = [{ id: "google", label: "auth.continueWithGoogle", Logo: GoogleLogo }];

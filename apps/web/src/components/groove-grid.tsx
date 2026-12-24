@@ -3,6 +3,7 @@ import { Drum } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useGrooveOptions } from "#/lib/metronome-engine";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The compact line's three rows: what keeps the time, the backbeat, the kick. */
 const LINE: { label: string; drums: GrooveDrum[] }[] = [
@@ -32,7 +33,7 @@ export function GrooveGrid({ grooves, bars, beat, current, nextPass }: { grooves
   const nextBar = nextPass === null ? -1 : firstOf(nextPass);
   const nextGroove = nextBar >= 0 ? (grooves[nextBar] ?? null) : null;
   if (!groove && !nextGroove) return null;
-  const nameOf = (one: GrooveBar) => `${t(`grooves.styles.${one.style.id}`)} · ${t(`grooves.variants.${one.variant}`)}`;
+  const nameOf = (one: GrooveBar) => `${groupText(t, "grooves.styles", one.style.id)} · ${t(`grooves.variants.${one.variant}`)}`;
 
   const stepsPerBeat = groove ? groove.style.steps / groove.style.timeSignature.numerator : 1;
   const lit = (step: number) => !!beat && !beat.countIn && beat.bar === barIndex && Math.floor(step / stepsPerBeat) === beat.beat;

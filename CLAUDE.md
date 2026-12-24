@@ -169,6 +169,11 @@ in, invite links' `JoinPage` with `openInviteLink`), and the account's own
 cards (`account-cards`: name and picture, email, passkeys, language). An app
 keeps its routes; a change to signing in or the account goes there, once.
 
+Texts are checked with the types (issue #915, `packages/ui/src/i18next.d.ts`, in every app's
+`tsconfig.json`): `t()` takes only a key of the locale files, with the `{{values}}` its English words
+hold. A list or prop naming a text is a `TextKey`; a text by an id only known at run time is
+`groupText(t, "chart.sections", id)` (`@oneverse/ui/lib/texts`); a helper given `t` takes a `TFunction`.
+
 Every app has the same tinted sidebar (issue #855): `AppRail` (`packages/app/src/components/app-rail.tsx`), inside
 `AppFrame` (rail, top bar, phone menu, the page at full width) in Oneverse, Plan and Screen's console, beside its own
 panels in Slides; Songverse's `NestedSidebar` draws its own rail with the same classes. An app's two colours are

@@ -18,6 +18,7 @@ import { browseRailItems, Rail } from "#/components/rail";
 import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
 import { apiClient } from "#/lib/api-client";
 import { useDocumentSaver, type DocumentSaving } from "#/lib/use-document-saver";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 /** A quiz's questions (issue #649), edited and saved as they change, beside a preview of its Quiz slide. */
 export const Route = createFileRoute("/_protected/quizzes/$quizId")({
@@ -384,7 +385,7 @@ function QuestionCard({
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: QUIZ_CHOICE_COLORS[at % QUIZ_CHOICE_COLORS.length] }} aria-hidden>
                 {QUIZ_CHOICE_LETTERS[at]}
               </span>
-              <Input value={choice.text} disabled={!editable || question.kind === "truefalse"} onChange={(event) => onChange((current) => ({ ...current, choices: current.choices.map((one) => (one.id === choice.id ? { ...one, text: event.target.value.slice(0, QUIZ_LIMITS.choice) } : one)) }))} aria-label={t("slidesApp.quizzes.choice", { letter: QUIZ_CHOICE_LETTERS[at] })} className="h-8 flex-1 bg-background" data-testid="choice-text" />
+              <Input value={choice.text} disabled={!editable || question.kind === "truefalse"} onChange={(event) => onChange((current) => ({ ...current, choices: current.choices.map((one) => (one.id === choice.id ? { ...one, text: event.target.value.slice(0, QUIZ_LIMITS.choice) } : one)) }))} aria-label={t("slidesApp.quizzes.choice", { letter: QUIZ_CHOICE_LETTERS[at] ?? "" })} className="h-8 flex-1 bg-background" data-testid="choice-text" />
               <Button variant={choice.correct ? "default" : "outline"} size="icon" className="size-8 shrink-0" disabled={!editable} aria-pressed={!!choice.correct} onClick={() => setRight(choice.id, !choice.correct)} aria-label={t("slidesApp.quizzes.right")} title={t("slidesApp.quizzes.right")} data-testid="choice-right">
                 <Check />
               </Button>
@@ -578,7 +579,7 @@ type Slider = NonNullable<QuizQuestion["slider"]>;
 function SliderFields({ slider, editable, onChange }: { slider: Slider; editable: boolean; onChange: (slider: Slider) => void }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const field = (key: "min" | "max" | "step" | "answer" | "margin", label: string) => (
+  const field = (key: "min" | "max" | "step" | "answer" | "margin", label: TextKey) => (
     <label className="flex flex-col gap-1 text-xs">
       <span className="font-medium">{t(label)}</span>
       <Input
