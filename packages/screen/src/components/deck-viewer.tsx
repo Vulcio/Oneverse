@@ -5,7 +5,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl } from "./deck-html.js";
 import type { DeckLook } from "./deck-slide.js";
+import { DeckLiveHere } from "./deck-widget.js";
 import { PlayedSlide } from "./played-slide.js";
+import { useSlideStarts } from "../lib/slide-starts.js";
 
 export interface DeckViewing {
   document: DeckDocument;
@@ -82,13 +84,18 @@ export function DeckViewerStage({ viewing, look, maxHeight, testId }: { viewing:
   const pressing = useMemo(() => ({ lists, onPress: press }), [lists, press]);
   const { document, slide } = viewing;
   const { width, height } = document.size;
+  // What its widgets count from (issue #911).
+  const slideStarts = useSlideStarts(slide?.id ?? null);
+  const live = useMemo(() => ({ slideStarts }), [slideStarts]);
   return (
     <div className="relative mx-auto w-full overflow-hidden rounded-md border bg-black select-none" style={{ aspectRatio: `${width} / ${height}`, maxWidth: `calc(${maxHeight} * ${width / height})` }} onClick={() => viewing.go(viewing.next)} data-testid={testId} data-slide-id={slide?.id}>
       {slide ? (
         <DeckHtmlHere.Provider value={viewing.control}>
           <DeckGoToHere.Provider value={viewing.goToSlide}>
             <DeckPressHere.Provider value={pressing}>
-              <PlayedSlide document={document} slide={slide} step={viewing.step} look={look} />
+              <DeckLiveHere.Provider value={live}>
+                <PlayedSlide document={document} slide={slide} step={viewing.step} look={look} />
+              </DeckLiveHere.Provider>
             </DeckPressHere.Provider>
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>

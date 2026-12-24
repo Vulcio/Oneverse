@@ -113,3 +113,17 @@ the pages people open most: how long each takes, and how many database queries a
 database time (with `pg_stat_statements` in `shared_preload_libraries`). Each page has a budget;
 `BUDGET=1` fails when one is over it. It isn't a suite: run it on a local stack before and after a
 change to how songs are read, not in CI, since it leaves the database full.
+
+## Imported PowerPoints beside the originals
+
+`node e2e/powerpoint/compare.mjs <folder> --save` (issue #923) imports every `.pptx`, `.ppt` and `.odp` of
+a folder with the API's own code, draws the slides as screens do, and scores each against a picture of
+the original: the share of its pixels that are off. `--save` keeps that; run it again without after a
+change to the import, and it says which files came closer and which went further, with the slides side
+by side in the folder's `.compare/report.html`. Add a part of a name to run only some files. It fails when a file
+that opened before no longer does.
+
+The original is the PDF of the same name beside the file, exported from PowerPoint itself; without one,
+LibreOffice draws it, and gets some things wrong of its own: look at the pictures before believing a
+score. It needs LibreOffice (`soffice`) and poppler (`pdftoppm`), but no running stack. It isn't a suite,
+and the samples are other people's files: keep them out of the repository.

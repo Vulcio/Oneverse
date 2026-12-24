@@ -78,7 +78,7 @@ At the top:
   **Fonts**, which lists the presentation's fonts that screens draw with another, to try others in their place, as after an import;
   and **Delete the presentation**, after asking: sets that show it lose it.
 
-At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, something **From Media**, one of the **Free pictures**, a **Bible passage** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
+At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, something **From Media**, one of the **Free pictures**, a **Bible passage**, one of the **Widgets** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
 
 Under the slide, **Notes** are for the presenter and the stage screen, never on the audience's.
 
@@ -190,6 +190,21 @@ It plays in YouTube's own player, as YouTube's terms ask: on screens and in **Pl
 ### Sounds
 
 **Sound**, in the toolbar under the slide, adds a sound (MP3, AAC, WAV, Ogg or FLAC, up to 100 MB) to the slide: it's heard while the slide shows on the screens and in **Play**, from the start, and never seen there. In the editor it's a speaker in the slide's corner, to move or delete like anything else; chosen, **Loop** on the right plays it over and over. A PowerPoint's sounds come in the same way.
+
+### Widgets
+
+**Widgets**, in the toolbar under the slide, puts something on the slide that keeps itself up to date, drawn as the [screens' widgets](/screens/#widgets) are:
+
+- **Clock** and **Analog clock** - the time;
+- **Date** - today's date, written the way you like, with the time under it if you want;
+- **Countdown** - the time left. **Time from** says how it counts: **A set time, from when the slide comes up** (going through the slide's animations doesn't start it again, coming back to the slide does), **Until a time of day**, or **The operator's timer**, which shows a [timer](/screens/#timers-and-messages) started from Live or the operator's console. At zero it stays at 0:00, or keeps counting; it can turn amber in the last minute and red at the end;
+- **Count up** - the time since the slide came up, or the operator's timer;
+- **QR code** - a web address, an event, a contact card or the Wi-Fi, for people to scan. Until it holds something, a sample shows in the editor and nothing on the screens;
+- **Next item** - what comes next in the set the presentation is in.
+
+A widget moves, resizes and turns like a text box, and can be [animated](/slides/#animations-and-transitions). Chosen, the right side has what it shows, a few words to go with it, and its font, size, colour, alignment and fill. **Text as big as fits** makes its text fill its box; without it, it keeps the size you give.
+
+Widgets run on the screens, in **Play** and on a [public link](/slides/#a-public-link). In **Play** and on a public link there's no set and no operator, so **Next item** shows nothing and the operator's timer has no time. Each screen counts a set time from when the slide came up on it: a screen reloaded in the middle starts again from the full time. When everyone must see the same time, use **Until a time of day** or **The operator's timer**. A Quiz slide's own countdown is separate (see [Quizzes and polls](/slides/#quizzes-and-polls)).
 
 ### Bible passages
 
@@ -371,8 +386,8 @@ To show it on the room's screens, with a stage screen and several people moving 
 In the presentation's **…** menu, at the top:
 
 - **Download as a Oneverse file** saves it whole, as a .oneverse file: to keep a copy, or give it to someone on another server, who opens it in Slides with **Import a presentation**. It holds everything its slides show and the quizzes you can open. Its [brand kit](/brands/) stays here: where the presentation is opened without it, its colours and built-in fonts are written into the slides. Bible passages keep their reference, and are read there from the same Bible if that server has it. If you can see a presentation but not change it, the same download is a button at the top;
-- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
-- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
+- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; [widgets](/slides/#widgets) go as they are at that moment and no longer change, a countdown as its full time, and an analog clock and those that need a set or an operator are left out; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
+- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. [Widgets](/slides/#widgets) are printed as they are at that moment, a countdown as its full time. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
 
 ## Sharing a presentation
 

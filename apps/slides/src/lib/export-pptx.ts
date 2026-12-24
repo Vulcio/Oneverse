@@ -1,5 +1,6 @@
 import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { filteredPictureData } from "@oneverse/screen/lib/picture-filter";
+import { deckWidgetStill } from "@oneverse/screen/lib/widget-still";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type PptxGenJS from "pptxgenjs";
 
@@ -19,6 +20,8 @@ const UNITS_PER_POINT = UNITS_PER_INCH / 72;
 const KEPT_PICTURES = new Set(["image/png", "image/jpeg", "image/gif", "image/svg+xml"]);
 
 export interface DeckExportInput {
+  /** What a clock or a date is written in. */
+  language: string;
   name: string;
   document: DeckDocument;
   files: DeckFileView[];
@@ -556,6 +559,30 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
             break;
           }
           page.addMedia({ ...box, type: "audio", data: sound, extn: file.filename.split(".").pop()?.toLowerCase() || "mp3" });
+          break;
+        }
+        case "widget": {
+          // As it is now (issue #911): PowerPoint has nothing that counts down or tells the time as a screen does.
+          const still = deckWidgetStill(element, new Date(), input.language);
+          if (!still) {
+            leftOut++;
+            break;
+          }
+          if ("picture" in still) {
+            const side = Math.min(box.w, box.h);
+            page.addImage({ ...box, x: box.x + (box.w - side) / 2, y: box.y + (box.h - side) / 2, w: side, h: side, data: still.picture, transparency, altText: element.options.label, objectName: lookName(element) });
+            break;
+          }
+          const words = { color: color(element.color), fontFace: brandFont(element.font), bold: true };
+          const label = element.options.label ? [{ text: element.options.label, options: { ...words, fontSize: points(element.h * 0.16), breakLine: true } }] : [];
+          page.addText([...label, { text: still.text, options: { ...words, fontSize: points(still.size) } }], {
+            ...box,
+            margin: 0,
+            align: element.align,
+            valign: "middle",
+            fill: element.fill ? { color: color(element.fill), transparency } : undefined,
+            objectName: lookName(element),
+          });
           break;
         }
         default:

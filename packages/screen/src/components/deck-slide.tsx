@@ -5,6 +5,7 @@ import { deckAnimatedBoxes, deckMoves, useDeckBuild, useDeckCanvas, useDeckLoops
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
+import { DeckWidgetElement } from "./deck-widget.js";
 import { DeckQuizElement, QuizHere, useQuizShown } from "./deck-quiz.js";
 import { DeckScale, FilteredMedia } from "./filtered-media.js";
 import { DeckPointingHere, placeIn, PointedAt, usePressShown } from "./deck-pointing.js";
@@ -548,6 +549,7 @@ function Element({ element, look, file, slideId, plays, moves, grow }: { /** Wha
     if (!look.placeholders) return null;
     return <Holder element={element} place={place} color={color} />;
   }
+  if (element.kind === "widget") return <DeckWidgetElement element={element} slideId={slideId} place={place} text={{ fontFamily: fontOf(element.font, look), ...faceOf(element.font) }} color={color} sample={!!look.placeholders} />;
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown" || element.kind === "media")
     return <DeckQuizElement element={element} place={grow ? { ...place, ...grow } : place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} plays={plays} />;

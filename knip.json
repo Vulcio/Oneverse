@@ -5,7 +5,8 @@
     "openssl",
     "ffmpeg",
     "ffprobe",
-    "psql"
+    "psql",
+    "pdftoppm"
   ],
   "ignoreDependencies": [
     "vite",
@@ -36,6 +37,12 @@
         "public/sw.js"
       ]
     },
+    "apps/slides": {
+      "entry": [
+        "src/compare/main.tsx",
+        "vite.compare.config.ts"
+      ]
+    },
     "apps/planiverse": {
       "entry": [
         "public/sw.js"
@@ -50,7 +57,7 @@
       "entry": [
         "affected.mjs",
         "purge-users.mjs",
-        "{api,web,docs,perf,walkthrough}/**/*.mjs"
+        "{api,web,docs,perf,powerpoint,walkthrough}/**/*.mjs"
       ]
     }
   },
