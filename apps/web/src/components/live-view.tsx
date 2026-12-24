@@ -1,3 +1,4 @@
+import { useWakeLock } from "@oneverse/screen/lib/wake-lock";
 import { lyricSlideLines, lyricSlides, prettyChord, barSeconds, chartBars, chartSeconds, type ControlsPositionValue, type LiveControlValue, degreeChords, transposeChord, transposeKey, structureOf, type DiagramPlayer, type EffectiveDisplaySettings, type RenderedChart, type SetTransitionView, type SongDocumentV2, type SetlistItemText, type SetItemPassage, type SetItemDeck } from "@oneverse/core";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
@@ -1048,35 +1049,6 @@ function FloatingButton({
       {children}
     </button>
   );
-}
-
-/** Keeps the screen on while the page is shown (where the browser can). */
-function useWakeLock() {
-  useEffect(() => {
-    if (!("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let active = true;
-    const request = () => {
-      if (document.visibilityState !== "visible") return;
-      navigator.wakeLock
-        .request("screen")
-        .then((sentinel) => {
-          if (active) lock = sentinel;
-          else void sentinel.release();
-        })
-        .catch(() => {
-          // Refused (battery saver, no permission): the screen may sleep.
-        });
-    };
-    request();
-    // The browser drops the lock when the page is hidden; take it again on return.
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", request);
-      void lock?.release();
-    };
-  }, []);
 }
 
 function useFullScreen() {

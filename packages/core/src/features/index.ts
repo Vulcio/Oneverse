@@ -17,6 +17,8 @@ export const FEATURES = {
   gridView: { audience: "admins" },
   /** The backing band (issue #741): a pad and a bass playing a song's chords with the metronome in Practice - for admins while it's built. */
   backingBand: { audience: "admins" },
+  /** Following a set on phones (issue #818): a link and a QR code for a meeting without a screen - sharing it; whoever has the link follows. */
+  phones: { audience: "admins" },
 } as const satisfies Record<string, { audience: FeatureAudience }>;
 
 export type FeatureKey = keyof typeof FEATURES;

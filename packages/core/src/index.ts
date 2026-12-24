@@ -85,6 +85,7 @@ export * from "./backing/index.js";
 export * from "./tuner/index.js";
 export * from "./sync/index.js";
 export * from "./sync/pointing.js";
+export * from "./phones/index.js";
 export * from "./live/index.js";
 export * from "./live/engine.js";
 export * from "./live/pass.js";

@@ -273,6 +273,10 @@ _Avoid_: display, output (as a term), receiver
 What a screen is used for, and so the look it starts with: Audience, Stage, Stream or Band.
 _Avoid_: screen role, screen kind
 
+**Share to phones** ("Partager sur les téléphones" in French):
+Letting people follow what a set presents on their own phone, by a link or a QR code, without an account (issue #818; `SetPhoneLink`, the screen app's `/m/<code>`). A phone that follows isn't a screen.
+_Avoid_: phone screen, cast, second screen
+
 **Pairing**:
 One link between a screen and a person, team or organisation, made with the code the screen shows; a screen can hold several and shows one at a time, switched on the screen or by showing a set on another (Show on a screen).
 _Avoid_: profile (for this)

@@ -1,7 +1,7 @@
 import type { TeamMember, TeamPosition } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { OperatorConsole } from "@oneverse/operator/components/operator-console";
@@ -9,7 +9,7 @@ import { OperatorProvider } from "@oneverse/operator/host";
 import { apiClient } from "#/lib/api-client";
 import { setMode } from "#/lib/mode";
 import { markCurrent, markPlayed } from "#/lib/set-progress";
-import { songverseOperatorHost } from "#/lib/operator-host";
+import { songverseOperatorHost, usePhoneSharing } from "#/lib/operator-host";
 import { disableSync, enableSync, syncState, useSync } from "#/lib/sync-client";
 import { setlistTitle } from "#/lib/setlists";
 
@@ -50,7 +50,8 @@ function OperatorPage() {
       if (!wasOn) disableSync();
     };
   }, [setlistId]);
-  const host = songverseOperatorHost(setlistId);
+  const phones = usePhoneSharing(setlistId);
+  const host = useMemo(() => ({ ...songverseOperatorHost(setlistId), phones }), [setlistId, phones]);
   const presenting = sync.session?.presenting ?? null;
   // The item looked at: the one picked in the sidebar, else the one on the screens.
   const itemId = (picked && copy.songs.some((one) => one.item.id === picked) ? picked : null) ?? presenting?.itemId ?? sync.session?.itemId ?? copy.songs[0]?.item.id ?? null;

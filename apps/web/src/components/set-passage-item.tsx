@@ -1,5 +1,4 @@
-import type { BiblePassage, PassageChapter, SetItemPassage, SetlistItemPassageRef, SetlistItemScreenTemplate, YouVersionPassage } from "@oneverse/core";
-import { passageCredit } from "@oneverse/screen/lib/set-items";
+import { passageCredit, type BiblePassage, type PassageChapter, type SetItemPassage, type SetlistItemPassageRef, type SetlistItemScreenTemplate, type YouVersionPassage } from "@oneverse/core";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";

@@ -20,6 +20,7 @@ const NAMES: Record<FeatureKey, { name: TextKey; hint: TextKey }> = {
   quizzes: { name: "admin.featureQuizzes", hint: "admin.featureQuizzesHint" },
   setExport: { name: "admin.featureSetExport", hint: "admin.featureSetExportHint" },
   gridView: { name: "admin.featureGridView", hint: "admin.featureGridViewHint" },
+  phones: { name: "admin.featurePhones", hint: "admin.featurePhonesHint" },
   backingBand: { name: "admin.featureBackingBand", hint: "admin.featureBackingBandHint" },
 };
 

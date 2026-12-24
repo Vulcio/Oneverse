@@ -1,10 +1,10 @@
-import { chartBars, composeBuiltInTemplate, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { chartBars, composeBuiltInTemplate, passageCredit, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
 import type { StageLive } from "../components/screen-widgets";
 import { useSlideStarts } from "./slide-starts";
-import { passageCredit, setItemTitle, setItemView, setlistTitle } from "./set-items";
+import { setItemTitle, setItemView, setlistTitle } from "./set-items";
 
 type Credits = Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
 

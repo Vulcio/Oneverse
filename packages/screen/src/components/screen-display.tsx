@@ -11,6 +11,7 @@ import { DeckPointingHere } from "./deck-pointing";
 import { screenPointing, stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
 import { setlistTitle } from "../lib/set-items";
 import { useStageShowing } from "../lib/stage-showing";
+import { useWakeLock } from "../lib/wake-lock";
 
 /**
  * A big screen (issues #186, #305): whatever drives it - a TV's browser, a
@@ -298,25 +299,4 @@ function useLongPress(onLongPress: () => void) {
     onPointerCancel: cancel,
     onPointerLeave: cancel,
   };
-}
-
-/** Keeps the screen on while it's shown. */
-function useWakeLock() {
-  useEffect(() => {
-    if (!("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    const request = () => {
-      if (document.visibilityState === "visible")
-        navigator.wakeLock
-          .request("screen")
-          .then((sentinel) => (lock = sentinel))
-          .catch(() => undefined);
-    };
-    request();
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      document.removeEventListener("visibilitychange", request);
-      void lock?.release();
-    };
-  }, []);
 }
