@@ -39,9 +39,30 @@ Open one to see it larger, with its size, its length and who added it. There you
 - see where it's **Used in**, and open those sets, presentations and quizzes;
 - **Download** it.
 
+## Collections
+
+A collection keeps photos, or sounds, together in an order, ready to put in a set at once: the photos of the camp as a gallery, the music before the service as a playlist.
+
+Press **New collection**, name it, and choose **Photos** or **Sounds**. Then **Add photos** (or **Add sounds**) picks from the same Media. A new file goes in Media first, with **Add media**.
+
+- Drag to change the order, or use the arrows under each one. The cross takes one out of the collection, and it stays in Media.
+- The same photo can be in several collections.
+- **As a gallery** chooses the style, how long each photo stays and whether it starts again; **As a playlist**, whether it starts again and shows the track's name. Each set starts with this and can change it.
+- **Add to a set** puts it in one of your sets to come. You can also pick it [from the set](#using-it-in-a-set).
+- **Delete the collection** removes only the collection: what it held stays in Media and in the sets.
+
+A team's or an organisation's admins make its collections, and all its members can use them. They're listed at the left, and above the rest of Media.
+
+### When a collection changes
+
+A set never changes by itself. When something was added to a collection, taken out of it or moved since you put it in a set, the set's item says so, in Songverse and when you edit the item:
+
+- **Update** adds what's new, takes out what was taken out, and follows the new order if it changed. Crops, times and names you chose in the set are kept, and so are photos you added there yourself.
+- **Leave as it is** changes nothing, and you aren't asked again until the collection changes again.
+
 ## Using it in a set
 
-In **Add to the set**, choose **Photos**, **Video** or **Audio**, then **From Media**. Photos and sounds can be picked several at a time: they're numbered in the order you pick them. Then set the rest as usual (see [Photos, videos and audio](/sets/#photos-videos-and-audio)).
+In **Add to the set**, choose **Photos**, **Video** or **Audio**, then **From Media**. Photos and sounds can be picked several at a time: they're numbered in the order you pick them. For a new item, your [collections](#collections) are offered above: pick one, then **Add the collection**, and all of it goes in the set at once. Then set the rest as usual (see [Photos, videos and audio](/sets/#photos-videos-and-audio)).
 
 The set has its own use of the file: crop it there, or rename it, and nothing changes in Media or in other sets.
 

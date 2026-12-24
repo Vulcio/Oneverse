@@ -39,9 +39,30 @@ Ouvrez-en un pour le voir en plus grand, avec sa taille, sa durée et qui l'a aj
 - voir où il est **Utilisé dans**, et ouvrir ces déroulés, présentations et quiz ;
 - le **Télécharger**.
 
+## Collections
+
+Une collection garde des photos, ou des sons, ensemble et dans l'ordre, prêts à mettre d'un coup dans un déroulé : les photos du camp en galerie, la musique d'avant le culte en playlist.
+
+Appuyez sur **Nouvelle collection**, donnez-lui un nom, et choisissez **Photos** ou **Sons**. Puis **Ajouter des photos** (ou **Ajouter des sons**) choisit dans la même médiathèque. Un nouveau fichier va d'abord dans la médiathèque, avec **Ajouter des médias**.
+
+- Glissez pour changer l'ordre, ou prenez les flèches sous chaque fichier. La croix retire un fichier de la collection, et il reste dans la médiathèque.
+- La même photo peut être dans plusieurs collections.
+- **En galerie** choisit le style, le temps de chaque photo et si elle recommence ; **En playlist**, si elle recommence et montre le nom du morceau. Chaque déroulé part de là et peut le changer.
+- **Ajouter à un déroulé** la met dans un de vos déroulés à venir. Vous pouvez aussi la choisir [depuis le déroulé](#sen-servir-dans-un-déroulé).
+- **Supprimer la collection** ne supprime que la collection : son contenu reste dans la médiathèque et dans les déroulés.
+
+Les admins d'une équipe ou d'une organisation font ses collections, et tous ses membres peuvent s'en servir. Elles sont à gauche, et au-dessus du reste de la médiathèque.
+
+### Quand une collection change
+
+Un déroulé ne change jamais tout seul. Quand un fichier a été ajouté à une collection, retiré ou déplacé depuis que vous l'avez mise dans un déroulé, l'élément du déroulé le dit, dans Songverse et quand vous modifiez l'élément :
+
+- **Mettre à jour** ajoute ce qui est nouveau, retire ce qui a été retiré, et suit le nouvel ordre s'il a changé. Les recadrages, les temps et les noms choisis dans le déroulé sont gardés, comme les photos que vous y avez ajoutées vous-même.
+- **Laisser tel quel** ne change rien, et on ne vous le redemande pas avant que la collection change encore.
+
 ## S'en servir dans un déroulé
 
-Dans **Ajouter au déroulé**, choisissez **Photos**, **Vidéo** ou **Audio**, puis **Depuis la médiathèque**. Les photos et les sons se choisissent à plusieurs : ils sont numérotés dans l'ordre où vous les prenez. Réglez ensuite le reste comme d'habitude (voir [Photos, vidéos et audio](/fr/sets/#photos-vidéos-et-audio)).
+Dans **Ajouter au déroulé**, choisissez **Photos**, **Vidéo** ou **Audio**, puis **Depuis la médiathèque**. Les photos et les sons se choisissent à plusieurs : ils sont numérotés dans l'ordre où vous les prenez. Pour un nouvel élément, vos [collections](#collections) sont proposées au-dessus : choisissez-en une, puis **Ajouter la collection**, et tout son contenu va d'un coup dans le déroulé. Réglez ensuite le reste comme d'habitude (voir [Photos, vidéos et audio](/fr/sets/#photos-vidéos-et-audio)).
 
 Le déroulé a sa propre utilisation du fichier : recadrez-le ou renommez-le là, et rien ne change dans la médiathèque ni dans les autres déroulés.
 

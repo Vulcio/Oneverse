@@ -18,3 +18,10 @@ first, then in Oneverse Slides, quizzes and screens.
   original isn't kept: Media is for screens, not an archive of photographs. Videos are never converted, so one that's
   too large is refused.
 - **Deleting puts it in a bin for 30 days**, as songs are, and says first which sets still to come show it.
+
+Collections (photos or sounds kept in order, to put in a set at once) follow the same two rules:
+
+- **A collection holds one kind**, photos or sounds, because that's what a set's item is: a gallery or a playlist.
+- **A set that took one is offered what changed, never changed by it.** The item remembers its collection and the
+  stored files it had then; what differs since is said to whoever changes the set, who takes it or leaves it. What was
+  prepared for Sunday doesn't change unseen on Saturday.

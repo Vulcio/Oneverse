@@ -9,6 +9,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { cn } from "@oneverse/ui/lib/utils";
+import { addCollectionToSet, newSetMediaItem } from "../collection-to-set";
 import { usePlanning } from "../host";
 import { MediaPicker } from "./media-picker";
 
@@ -29,11 +30,7 @@ export const messageOf = (err: unknown) => (err instanceof Error ? err.message :
 /** Makes a new item for `shown`, its files still to send: its id. */
 export function useNewItem({ set, segmentId }: Pick<SetMediaFormProps, "set" | "segmentId">) {
   const { api } = usePlanning();
-  return async (name: string, shown: SetMediaInput) => {
-    const before = new Set((await api.getSetlist(set.id)).items.map((item) => item.id));
-    const changed = await api.addSetlistItem(set.id, { media: { name, shown }, ...(segmentId && { segmentId }) });
-    return changed.items.find((item) => !before.has(item.id) && item.deck?.media)!.id;
-  };
+  return (name: string, shown: SetMediaInput) => newSetMediaItem(api, set.id, { name, shown }, segmentId);
 }
 
 /** A photo or a track of the list: one the item has (`slideId`), one to send (`file`), or one of Media's (`mediaId`, issue #910). */
@@ -125,7 +122,7 @@ export function KeepField({ set, checked, onChange }: { set: SetMediaFormProps["
 }
 
 /** Picking from Media, in place of the form; `null` when it isn't being done. */
-export function useFromMedia({ set, kind, multiple, onPick }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void }) {
+export function useFromMedia({ set, kind, multiple, onPick, collections, segmentId, onSaved }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** The collections offered too, each put in the set at once as a new item: `onSaved` is then told. */ collections?: "photos" | "audio" } & Partial<Pick<SetMediaFormProps, "segmentId" | "onSaved">>) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
@@ -134,7 +131,7 @@ export function useFromMedia({ set, kind, multiple, onPick }: { set: SetMediaFor
     setPicking(false);
   };
   return {
-    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} /> : null,
+    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} collections={collections} onCollection={async (collection) => onSaved?.(await addCollectionToSet(api, set.id, collection, segmentId), collection.name)} /> : null,
     button: (
       <Button type="button" variant="outline" className="self-start" onClick={() => setPicking(true)} data-testid="set-media-from">
         <Images />

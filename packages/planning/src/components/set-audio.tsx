@@ -48,6 +48,7 @@ export function AudioForm({ set, item, segmentId, onSaved }: SetMediaFormProps) 
     set,
     kind: "sound",
     multiple: true,
+    ...(!item && !tracks?.length && { collections: "audio", segmentId, onSaved }),
     onPick: (items) => setTracks((now) => [...(now ?? []), ...items.map((one) => ({ key: crypto.randomUUID(), mediaId: one.id, name: one.name, seconds: one.seconds, url: one.url ?? "", start: one.use?.start ? deckVideoTime(one.use.start, exact) : "", end: one.use?.end ? deckVideoTime(one.use.end, exact) : "" }))]),
   });
   const addresses = useRef<string[]>([]);

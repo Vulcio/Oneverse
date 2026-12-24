@@ -302,6 +302,10 @@ const quizSet = await api(maker, "POST", "/setlists", { name: `Quiz set ${stamp}
 await api(maker, "POST", `/setlists/${quizSet.id}/items`, { deckId: quizDeck.id });
 await api(maker, "POST", `/setlists/${quizSet.id}/items`, { quizId: quiz.id });
 
+// Media's collections (issue #910), on the same picture.
+const inMedia = await post("/media", png, "image/png", "Ark.png");
+const gathered = await api(maker, "POST", "/media/collections", { name: "The ark", shown: { kind: "photos", seconds: 6, style: "zoom" }, mediaIds: [inMedia.id] });
+
 const quizArchive = await waitFor(maker, await api(maker, "POST", "/archives", { scope: "user" }));
 check("the archive counts the quiz", quizArchive.status === "DONE" && quizArchive.summary.quizzes === 1 && quizArchive.summary.decks === 1 && quizArchive.summary.files === 2, JSON.stringify(quizArchive));
 const quizBytes = (await download(quizArchive.downloadPath)).bytes;
@@ -321,10 +325,13 @@ const shownPage = deckNow.document.slides[0].elements[0];
 check("the deck shows its HTML presentation", shownPage?.kind === "html" && shownPage.pages === 2 && deckNow.files.some((file) => file.id === shownPage.file && file.kind === "html"), JSON.stringify(deckNow.document).slice(0, 400));
 check("…and their quiz, not the maker's", deckNow.document.slides[1]?.quiz?.quizId === newQuiz && deckNow.quizzes?.[newQuiz]?.name === quizName, JSON.stringify(deckNow.document.slides[1]));
 check("the set has the quiz on its own too", count("SetlistItem", `"quizId"='${newQuiz}' and kind='QUIZ'`) === 1);
+const [theirs] = await api(taker, "GET", "/media/collections");
+check("their Media has the collection, with their own picture in it", theirs?.name === "The ark" && theirs.id !== gathered.id && theirs.shown.style === "zoom" && theirs.count === 1 && theirs.first[0].name === "Ark" && theirs.first[0].id !== inMedia.id, JSON.stringify(theirs));
 r = await call(taker, "PATCH", `/decks/${newDeck}`, { document: deckNow.document });
 check("the deck saves as any other", r.status === 200, JSON.stringify(r.body).slice(0, 300));
 const tookBack = await importZip(maker, "user", quizBytes);
 check("back into the maker's own: all already there", tookBack.status === "DONE" && tookBack.summary.kept.quizzes === 1 && tookBack.summary.kept.decks === 1 && tookBack.summary.kept.sets === 1 && tookBack.summary.created.quizzes === 0 && tookBack.summary.created.files === 0, JSON.stringify(tookBack.summary));
+check("…the collection too, not made twice", (await api(maker, "GET", "/media/collections")).length === 1);
 
 // A deck naming someone else's quiz: anyone its set is shown to would see the quiz, right answers too.
 const quizThief = await user("Archives quiz thief");

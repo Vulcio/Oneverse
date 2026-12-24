@@ -1,4 +1,4 @@
-import type { ApiClient, MediaItem, MediaLibrary } from "@oneverse/core";
+import type { ApiClient, MediaCollection, MediaItem, MediaLibrary } from "@oneverse/core";
 import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
 import { mediaPlace, placeQuery, useMedia } from "../use-media";
+import { CollectionCover, useCollectionSize } from "./collection-cover";
 import { MediaThumb } from "./media-thumb";
 
 const KINDS = [
@@ -19,14 +20,16 @@ const KINDS = [
 ] as const;
 
 /** Something taken from Media (issue #910), in place of the form that asked for it, or in a dialog: one, or several numbered in the order they're picked. */
-export function MediaPicker({ api, kind, files, teamId, organizationId, multiple, onPick, onBack }: { api: ApiClient; /** Left out, all of them, and a menu to choose. */ kind?: "picture" | "video" | "sound"; /** Only files: no YouTube videos. */ files?: boolean; /** Whose Media is looked in first. */ teamId?: string | null; organizationId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** Back to the form; left out in a dialog, which has its own title. */ onBack?: () => void }) {
+export function MediaPicker({ api, kind, files, teamId, organizationId, multiple, onPick, onBack, only: onlyThere = false, collections, onCollection }: { api: ApiClient; /** Left out, all of them, and a menu to choose. */ kind?: "picture" | "video" | "sound"; /** Only files: no YouTube videos. */ files?: boolean; /** Whose Media is looked in first. */ teamId?: string | null; organizationId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** Back to the form; left out in a dialog, which has its own title. */ onBack?: () => void; /** Only that team's or organisation's Media, or one's own: no menu to look elsewhere. */ only?: boolean; /** The collections offered above, of this kind, taken whole. */ collections?: MediaCollection["shown"]["kind"]; onCollection?: (collection: MediaCollection) => Promise<void> }) {
   const { t } = useTranslation();
   const [libraries, setLibraries] = useState<MediaLibrary[]>([]);
-  const [place, setPlace] = useState("all");
+  const here = teamId ? `team:${teamId}` : organizationId ? `organization:${organizationId}` : "me";
+  const [place, setPlace] = useState(onlyThere ? here : "all");
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<(typeof KINDS)[number][0]>("");
   const [chosen, setChosen] = useState<MediaItem[]>([]);
   useEffect(() => {
+    if (onlyThere) return;
     let live = true;
     // Whose isn't asked when that can't be read: everything is offered.
     api.listMediaLibraries().then((all) => {
@@ -38,11 +41,42 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
     return () => {
       live = false;
     };
-  }, [api, teamId, organizationId]);
+  }, [api, teamId, organizationId, onlyThere]);
+  const [offered, setOffered] = useState<MediaCollection[]>([]);
+  /** The collection about to be taken whole, in place of what's picked one by one. */
+  const [whole, setWhole] = useState<MediaCollection | null>(null);
+  const [taking, setTaking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const size = useCollectionSize();
+  useEffect(() => {
+    setWhole(null);
+    if (!collections) return;
+    let live = true;
+    api.listMediaCollections({ ...placeQuery(place), kind: collections }).then(
+      (found) => live && setOffered(found.filter((one) => one.count > 0)),
+      () => live && setOffered([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, place, collections]);
+  const named = offered.filter((one) => one.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const take = async () => {
+    if (!whole || !onCollection) return;
+    setTaking(true);
+    setFailed(null);
+    try {
+      await onCollection(whole);
+    } catch (err) {
+      setFailed(err instanceof Error ? err.message : String(err));
+      setTaking(false);
+    }
+  };
   const { items, error, hasMore, adding, more } = useMedia(api, { ...placeQuery(place), kind: kind ?? (only || undefined), files, q });
 
   const pick = (item: MediaItem) => {
     if (!multiple) return onPick([item]);
+    setWhole(null);
     setChosen((now) => (now.some((one) => one.id === item.id) ? now.filter((one) => one.id !== item.id) : [...now, item]));
   };
   return (
@@ -56,14 +90,16 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <NativeSelect className="min-w-0 flex-1 basis-40 text-sm" aria-label={t("media.picker.from")} value={place} onChange={(event) => setPlace(event.target.value)} data-testid="media-picker-place">
-          <option value="all">{t("media.everyone")}</option>
-          {libraries.map((one) => (
-            <option key={mediaPlace(one)} value={mediaPlace(one)}>
-              {one.name ?? t("media.mine")}
-            </option>
-          ))}
-        </NativeSelect>
+        {onlyThere ? null : (
+          <NativeSelect className="min-w-0 flex-1 basis-40 text-sm" aria-label={t("media.picker.from")} value={place} onChange={(event) => setPlace(event.target.value)} data-testid="media-picker-place">
+            <option value="all">{t("media.everyone")}</option>
+            {libraries.map((one) => (
+              <option key={mediaPlace(one)} value={mediaPlace(one)}>
+                {one.name ?? t("media.mine")}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
         {kind ? null : (
           <NativeSelect className="min-w-0 flex-1 basis-28 text-sm" aria-label={t("media.picker.kind")} value={only} onChange={(event) => setOnly(event.target.value as typeof only)} data-testid="media-picker-kind">
             {KINDS.map(([one, label]) => (
@@ -90,6 +126,32 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
         </div>
       </div>
       {error ? <FieldError>{error}</FieldError> : null}
+      {named.length && collections ? (
+        <section className="flex flex-col gap-2">
+          <h4 className="text-sm font-medium text-muted-foreground">{t("media.collections.title")}</h4>
+          <ul className="grid max-h-[30vh] grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto p-1">
+            {named.map((one) => (
+              <li key={one.id}>
+                <button
+                  type="button"
+                  aria-pressed={whole?.id === one.id}
+                  className="group flex w-full cursor-pointer flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    setChosen([]);
+                    setWhole((now) => (now?.id === one.id ? null : one));
+                  }}
+                  data-testid="media-picker-collection"
+                  data-name={one.name}
+                >
+                  <CollectionCover collection={one} className={cn("group-hover:opacity-90", whole?.id === one.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
+                  <span className="w-full truncate text-sm">{one.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h4 className="text-sm font-medium text-muted-foreground">{t(collections === "photos" ? "media.pictures" : "media.sounds")}</h4>
+        </section>
+      ) : null}
       {items === null ? (
         error ? null : <Spinner className="mx-auto size-5" />
       ) : items.length === 0 ? (
@@ -126,7 +188,18 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
           {t("media.more")}
         </Button>
       ) : null}
-      {multiple ? (
+      {failed ? <FieldError>{failed}</FieldError> : null}
+      {whole ? (
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="min-w-0 text-sm text-muted-foreground">
+            {whole.name} · {size(whole)}
+          </p>
+          <Button type="button" disabled={taking} onClick={() => void take()} data-testid="media-picker-take">
+            {taking ? <Spinner /> : null}
+            {t("media.collections.take")}
+          </Button>
+        </div>
+      ) : multiple ? (
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="text-sm text-muted-foreground">
             {chosen.length ? t("media.picker.chosen", { count: chosen.length }) : t("media.picker.none")}

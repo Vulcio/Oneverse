@@ -10,6 +10,7 @@ import { usePlanning } from "../host";
 import { VIDEO_ACCEPT, videoFile, videoLength } from "../video-file";
 import { AudioForm } from "./set-audio";
 import { Check, DropZone, Field, FitField, KeepField, MediaForm, messageOf, NameField, Trimmer, useFromMedia, useKeepInMedia, useNewItem, type SetMediaFormProps, type SetMediaKind } from "./set-media-fields";
+import { CollectionChangesNotice, useCollectionChanges } from "./set-collection-changes";
 import { PhotosForm } from "./set-photos";
 
 export type { SetMediaKind } from "./set-media-fields";
@@ -37,6 +38,7 @@ export function SetMediaForm(props: SetMediaFormProps) {
 export function SetMediaDialog({ open, onOpenChange, ...form }: Omit<SetMediaFormProps, "kind"> & { item: SetlistItem; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   const kind = form.item.deck?.media?.kind;
+  const changes = useCollectionChanges(form.set.id, form.item.id, open && !!kind);
   if (!kind) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -45,6 +47,18 @@ export function SetMediaDialog({ open, onOpenChange, ...form }: Omit<SetMediaFor
           <DialogTitle>{t(WORDS[kind].title)}</DialogTitle>
           <DialogDescription>{t(WORDS[kind].hint)}</DialogDescription>
         </DialogHeader>
+        {/* Taken here, the form would show what it was. */}
+        {changes ? (
+          <CollectionChangesNotice
+            setId={form.set.id}
+            itemId={form.item.id}
+            changes={changes}
+            onChanged={(set) => {
+              form.onSaved(set, form.item.deck!.name);
+              onOpenChange(false);
+            }}
+          />
+        ) : null}
         <SetMediaForm
           {...form}
           kind={kind}
