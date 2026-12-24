@@ -1,4 +1,5 @@
 import type { MediaKind, MediaUse } from "../../requests/media.js";
+import type { CollectionShown } from "../../slides/set-media.js";
 
 /** Whose something in Media is (issue #910). */
 export interface MediaOwner {
@@ -56,6 +57,40 @@ export interface MediaUses {
 
 export interface MediaDetail extends MediaItem {
   uses: MediaUses;
+}
+
+/** Photos or sounds of Media kept together in order, to put in a set at once (issue #910). */
+export interface MediaCollection {
+  id: string;
+  name: string;
+  owner: MediaOwner;
+  /** What a set starts with, and what it holds: `kind`. */
+  shown: CollectionShown;
+  count: number;
+  /** How long its sounds play in all; null for photos, or when one's length isn't known. */
+  seconds: number | null;
+  /** The first few, to see what it is. */
+  first: MediaItem[];
+  /** How many sets it was put in, theirs to open or not. */
+  sets: number;
+  /** Whether they may change and delete it. */
+  canEdit: boolean;
+}
+
+export interface MediaCollectionDetail extends MediaCollection {
+  items: MediaItem[];
+  uses: Pick<MediaUses, "sets" | "others">;
+}
+
+/** What changed in the collection a set's item was made from, since; null when nothing did, or it isn't theirs to see. */
+export interface MediaCollectionChanges {
+  id: string;
+  name: string;
+  added: MediaItem[];
+  /** The slides of what was taken out of it, still in the set. */
+  removed: string[];
+  /** Its order changed. */
+  reordered: boolean;
 }
 
 /** What images and videos are kept as, for an owner or the server. */

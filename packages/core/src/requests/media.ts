@@ -1,6 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { MediaCropSchema, MediaFocusSchema, mediaPart } from "../slides/media-use.js";
+import { CollectionShownSchema } from "../slides/set-media.js";
 import { optional, queryBoolean, queryInt, queryText, requiredText } from "./fields.js";
 
 /** What Media holds (issue #910). A YouTube video is a link, never a file here. */
@@ -77,11 +78,47 @@ export const UpdateMediaSchema = z.strictObject({
 });
 export type UpdateMediaRequest = z.input<typeof UpdateMediaSchema>;
 
-/** Media put in a set's own photos, video or audio item. */
-export const AddSetMediaFromMediaSchema = z.strictObject({
-  mediaIds: z.array(z.string().min(1).max(40)).min(1).max(TAKEN_MAX).describe("In the order they go in, last; a video takes the place of the one there was"),
+const mediaIds = z.array(z.string().min(1).max(40)).max(TAKEN_MAX);
+
+export const MediaCollectionsQuerySchema = z.strictObject({
+  ...owner,
+  all: optional(queryBoolean()).describe("Every one you see: yours, your teams' and your organisations'"),
+  kind: optional(z.enum(["photos", "audio"])),
 });
+export type MediaCollectionsQuery = z.input<typeof MediaCollectionsQuerySchema>;
+
+export const CreateMediaCollectionSchema = z.strictObject({
+  ...owner,
+  name: requiredText(120),
+  shown: CollectionShownSchema.describe("What it holds, photos or audio, and how a set shows or plays them unless it's changed there"),
+  mediaIds: optional(mediaIds).describe("What it starts with, in order: photos or sounds of the same owner's Media"),
+});
+export type CreateMediaCollectionRequest = z.input<typeof CreateMediaCollectionSchema>;
+
+/** Changed by who else may be changing it too: what's added and taken out is said, not all that's left. */
+export const UpdateMediaCollectionSchema = z.strictObject({
+  name: optional(requiredText(120)),
+  shown: optional(CollectionShownSchema).describe("All of it, of the kind it is"),
+  add: optional(mediaIds).describe("Added last, in this order; one that's there already stays where it is"),
+  remove: optional(mediaIds).describe("Taken out of the collection; they stay in Media"),
+  order: optional(mediaIds).describe("The order it's now in; one left out goes last"),
+});
+export type UpdateMediaCollectionRequest = z.input<typeof UpdateMediaCollectionSchema>;
+
+/** Media put in a set's own photos, video or audio item. */
+export const AddSetMediaFromMediaSchema = z
+  .strictObject({
+    mediaIds: optional(mediaIds.min(1)).describe("In the order they go in, last; a video takes the place of the one there was"),
+    collectionId: optional(z.string().min(1).max(40)).describe("Or all of a collection, for an item with nothing in it yet: it's then told when the collection changes"),
+  })
+  .refine((asked) => !asked.mediaIds !== !asked.collectionId, "Give mediaIds or collectionId");
 export type AddSetMediaFromMediaRequest = z.input<typeof AddSetMediaFromMediaSchema>;
+
+/** What to do with what changed in a collection since a set's item took it. */
+export const FollowMediaCollectionSchema = z.strictObject({
+  take: z.boolean().describe("true: the item gets what was added and loses what was taken out; false: it's left as it is, and not asked again until the collection changes again"),
+});
+export type FollowMediaCollectionRequest = z.input<typeof FollowMediaCollectionSchema>;
 
 /** Media put in a presentation's or a quiz's files, to show on a slide or a question. */
 export const FileFromMediaSchema = z.strictObject({

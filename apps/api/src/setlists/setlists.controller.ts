@@ -15,6 +15,7 @@ import {
   SetlistOfflineQueryDto,
   UpdateSetlistDto,
   AddSetMediaFromMediaDto,
+  FollowMediaCollectionDto,
   KeepSetMediaDto,
   SetMediaUploadQueryDto,
   UpdateSetlistItemDto,
@@ -191,9 +192,22 @@ export class SetlistsController {
 
   @Post(":setlistId/items/:itemId/media/from-media")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Puts photos, tracks or a video from Media in an item of the set's own", description: "For an item added with `media` (issue #910): what the user sees in Media, in this order, last - a video in the place of the one there was. Each is shown as it usually is (its crop and point of interest, where it starts and stops), and stays in the set whatever happens to it in Media." })
-  addMediaFromMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() { mediaIds }: AddSetMediaFromMediaDto) {
-    return this.setlists.addMediaFromMedia(user, setlistId, itemId, mediaIds);
+  @ApiOperation({ summary: "Puts photos, tracks or a video from Media in an item of the set's own", description: "For an item added with `media` (issue #910): what the user sees in Media, in this order, last - a video in the place of the one there was. Each is shown as it usually is (its crop and point of interest, where it starts and stops), and stays in the set whatever happens to it in Media. Or all of a collection, in an item with nothing in it yet." })
+  addMediaFromMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() asked: AddSetMediaFromMediaDto) {
+    return this.setlists.addMediaFromMedia(user, setlistId, itemId, asked);
+  }
+
+  @Get(":setlistId/items/:itemId/media/collection")
+  @ApiOperation({ summary: "What changed in the collection an item was made from", description: "Since it was put in, updated or left as it is (issue #910): what was added, the item's slides of what was taken out, and whether its order changed. `changes` is null when nothing did, when the item wasn't made from one, or when the user doesn't see it." })
+  mediaCollectionChanges(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string) {
+    return this.setlists.mediaCollectionChanges(user, setlistId, itemId);
+  }
+
+  @Post(":setlistId/items/:itemId/media/collection")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Takes what changed in an item's collection, or leaves it", description: "`take`: what was added goes in, what was taken out goes, and the crops, parts and names chosen in the set stay. Else the item stays as it is, and nothing more is said until the collection changes again." })
+  followMediaCollection(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() { take }: FollowMediaCollectionDto) {
+    return this.setlists.followMediaCollection(user, setlistId, itemId, take);
   }
 
   @Post(":setlistId/items/:itemId/media/keep")
