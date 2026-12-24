@@ -371,7 +371,10 @@ export function useScreenDisplay(): ScreenDisplayState {
     };
 
     // Disconnected, or its pairing ended (issue #284): another profile, or a new code.
+    // Said twice, by the sync and by a set read again meanwhile: once only, or the other profile would be forgotten too.
     const forget = () => {
+      if (stopped) return;
+      stopped = true;
       void forgetKept(kept);
       setToken(forgetShown());
     };
