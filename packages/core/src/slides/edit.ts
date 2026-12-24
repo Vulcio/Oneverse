@@ -1,5 +1,5 @@
 import { generateId, ID_PREFIXES } from "../ids/index.js";
-import type { DeckElement } from "./index.js";
+import { deckPartOver, type DeckElement } from "./index.js";
 
 /**
  * The slide editor's geometry (issue #648): moving, resizing and turning
@@ -178,7 +178,8 @@ export function deckCopies(elements: DeckElement[], offset = 0): DeckElement[] {
   // Copies of a group make a group of their own.
   const groups = new Map<string, string>();
   const groupOf = (group: string) => groups.get(group) ?? groups.set(group, generateId(ID_PREFIXES.slideGroup)).get(group)!;
-  return elements.map((element) => ({ ...structuredClone(element), id: generateId(ID_PREFIXES.slideElement), x: element.x + offset, y: element.y + offset, ...(element.group ? { group: groupOf(element.group) } : {}) }));
+  const ids = new Map(elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
+  return elements.map((element) => ({ ...deckPartOver(structuredClone(element), ids), id: ids.get(element.id)!, x: element.x + offset, y: element.y + offset, ...(element.group ? { group: groupOf(element.group) } : {}) }));
 }
 
 /** What's moved as one: an element alone, or its whole group. */

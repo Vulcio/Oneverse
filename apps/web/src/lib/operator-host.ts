@@ -1,5 +1,5 @@
 import type { OperatorHost, OperatorLive, ScreenBorrowing } from "@oneverse/operator/host";
-import { holdScreens, leadSync, presentScreens, sendStage, takeScreens, useSync } from "#/lib/sync-client";
+import { holdScreens, leadSync, presentScreens, sendStage, takeScreens, useSync, pointScreens } from "#/lib/sync-client";
 import { useSidePanelRoom } from "#/lib/side-panel";
 import { apiClient } from "#/lib/api-client";
 
@@ -27,6 +27,7 @@ export function songverseOperatorHost(setId: string): OperatorHost {
       },
       present: presentScreens,
       hold: holdScreens,
+      point: pointScreens,
       takeScreens,
       sendStage,
       lead: leadSync,

@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { HttpException, Logger } from "@nestjs/common";
-import { appendDeck, deckQuizIds, deckWithoutBrand, renameDeckFiles, type DeckDocument, DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, DeckSlideSchema, generateId, ID_PREFIXES, type DeckElement, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { appendDeck, deckFontsWith, deckQuizIds, deckWithoutBrand, renameDeckFiles, type DeckDocument, DECK_DEFAULT_SIZE, DECK_LIMITS, DeckElementSchema, DeckLayoutSchema, DeckSlideSchema, generateId, ID_PREFIXES, type DeckElement, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import { parse as parsePptx } from "pptxtojson/dist/index.js";
@@ -124,9 +124,7 @@ export class DecksProcessor extends WorkerHost {
         const size = now.slides.length === 0 && made.page ? made.page : now.size;
         const slides = [...now.slides, ...made.slides].slice(0, DECK_LIMITS.slides);
         // Its fonts beside the deck's: a face the deck has already keeps the one it has.
-        const faceKey = (face: DeckEmbeddedFont) => `${face.family.toLowerCase()}|${face.weight}|${face.italic}`;
-        const had = new Set((now.fonts ?? []).map(faceKey));
-        const fonts = [...(now.fonts ?? []), ...made.fonts.filter((face) => !had.has(faceKey(face)))].slice(0, DECK_LIMITS.fonts);
+        const fonts = deckFontsWith(now.fonts ?? [], made.fonts);
         const sections = [...(now.sections ?? []), ...made.sections.filter((section) => slides.some((slide) => slide.section === section.id))];
         // Its design beside the deck's: the layouts after the deck's own, the theme only where it has none.
         const layouts = [...(now.layouts ?? []), ...made.layouts].slice(0, DECK_LIMITS.layouts);

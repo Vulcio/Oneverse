@@ -13,7 +13,7 @@ import {
   type SyncClientMessage,
   type SyncMember,
   type SyncServerMessage,
-  type SyncPresenting,
+  type SyncPointed, type SyncPresenting,
   type SyncSession,
   type SyncStage,
   type SyncStageCommand,
@@ -639,6 +639,11 @@ export function presentScreens(presenting: SyncPresenting | null) {
 /** The set's own moves (issue #895) held where they are, or let go on: from anyone who may present. */
 export function holdScreens(on: boolean) {
   if (state.canPresent) commands.submit({ kind: "hold", on }, serverSession?.epoch);
+}
+
+/** Pointing at the slide on the screens (issue #890): passed on as it happens, lost when there's no connection. */
+export function pointScreens(pointed: SyncPointed) {
+  if (state.canPresent && state.status === "on") send({ type: "point", ...pointed });
 }
 
 /**

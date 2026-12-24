@@ -54,7 +54,7 @@ is dropped (`deckTidySections()`). They're only for the people making and presen
 
 A slide's `transition` (issue #652) is how it comes in over the one before: `fade`, `push`, `wipe`, `cover`,
 `uncover`, `zoom`, `dissolve` (small squares at random) or `none` (a cut), from a `direction` (`left`, `right`, `up`, `down`; the right when left out), over
-`duration` seconds. Left out, the screen's template decides, as for a song.
+`duration` seconds. The slide's animations start once it's over, or with it when `overlap` is `true` (issue #884). Left out, the screen's template decides, as for a song.
 
 `morph` (PowerPoint's Morph) moves each element the slide shares with the one before from its old box to its new one
 (moved, turned, resized, the two looks cross-fading) while the rest fades. `deckMorphPairs()` in core pairs them, in
@@ -68,7 +68,8 @@ slide's optional `place` is where it is there: `{ "x": 1.35, "y": 0, "scale": 1,
 slides (1 is a slide's width across, a slide's height down), how big it is and how far it's turned, in degrees. Left
 out, it's on a path in the slides' order, four to a row, there and back (`deckPlaces()`). A copied slide has no place.
 The backgrounds stay still and blend; reduced motion makes it a cut. The transition's optional `flight` (issue #862) is how
-it flies: `direct`, `glide` (left out), `high` or `swoop`, each backing off and leaning its own amount (`deckFlight()`). An
+it flies: `direct`, `glide` (left out), `high` or `swoop`, each backing off and leaning its own amount (`deckFlight()`); `curve` (0.3 to 3) and `lean`
+(degrees) replace them (issue #889). An
 element's optional `depth`, -1 to 1, makes it go by faster (nearer) or slower (farther) than its slide on the way, in its
 place when the view is.
 
@@ -121,6 +122,22 @@ Every element has an `el_` id, `x`, `y`, `w`, `h` (canvas units), and optionally
 lined up as one in the editor; screens draw them as any others, and they sit together in the stack. An element made
 by a layout has a `slot` ("title", "picture-2"): when the deck changes size, `deckFitSlides()` draws the layout again and
 moves each slot's element to its new place, keeping its words, picture and look.
+
+An animation on a click may name what's pressed to play it instead of the next step (`press`, an `el_` or `grp_` id, issue
+#832): it's out of the steps, with what starts with or after it, up to the next click. Several waiting for the same thing
+take turns, a press each, then from the first again. What was pressed, and at which step, goes with what's presented
+(`SyncPresenting.pressed`), kept by the session as long as one of the slide's steps is shown; `deckBuildStates()` says what it leaves shown, `deckPressPlayed()`
+what the last press plays.
+
+An **html** element (issue #768) is an `.html` file of the deck's (kind `html`) run walled off (`htmlDeckSource()`). It's its
+slide, its `pages` the slide's steps named by their `titles`; with `box: true` (issue #832) it's a piece of its slide, of any
+size, whose pages are its own and which draws no ground. What whoever presents does in it (`HtmlAct`) goes in
+`SyncPresenting.pressed` too, as a press of the element with its `act`, and every screen does it again; a field typed further
+or a slider slid on replaces its last act (`htmlActsSince()`). It's heard only on screens and in Play.
+With a `part` (issue #897) it's only what works on one `page` of its file: the elements at `paths` in the page, the rest
+hidden, the page laid out `view` big and its box `at` put where the element is. It does the page's own "next" as its slide's
+steps go. `over` names the slide's elements that draw the same, still: they're hidden once it works, and are what's seen where
+it doesn't run (the editor, a thumbnail, a printed page, an app without the frame).
 
 An element with a `goTo` (a slide's `sld_` id) goes to that slide when whoever presents presses it, in Play or on the
 operator's console (`deckGoTos()`); screens draw nothing for it. It may name a hidden slide ("On the screens" below); one the
@@ -195,7 +212,11 @@ CSS names a family of its own (`deckWidthFamily()`) before the look-alike, made 
 that can't do that draws the look-alike as it is.
 
 A deck may carry fonts of its own (issue #718: a PowerPoint's embedded fonts): `fonts` lists each face (the family as
-its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`, TrueType or OpenType).
+its text names it, its `weight` and `italic`) with the deck's file holding it (kind `font`: TrueType, OpenType, WOFF
+or WOFF2). A variable font also says the heaviest it goes to (`weightTo`), and one of several files a family's letters
+are in, the letters it's for (`range`, CSS's `unicode-range`); both came with the fonts written into an HTML
+presentation (issue #882), sent as a deck's file of kind `font` and refused for the same embedding rights as below
+(`apps/api/src/decks/font-file.ts`). A weight in a run's name ("Host Grotesk Black") is drawn with the family's face.
 `useDeckEmbeddedFonts()` hands each to the browser as a FontFace of that family, so a run naming it is drawn with it
 before the device's own font or any stand-in. On import, each face is taken out of its Embedded OpenType
 (`apps/api/src/decks/pptx-fonts.ts`; MicroType Express, how PowerPoint packs them, unpacked by `mtx-decompressor`,

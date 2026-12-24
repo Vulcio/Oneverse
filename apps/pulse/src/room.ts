@@ -126,6 +126,9 @@ export class Room {
         return this.command(device, actor, message.id, message.epoch, message.op);
       case "present":
         return this.command(device, actor, `present-${randomUUID()}`, undefined, { kind: "present", presenting: message.presenting, basedOn: message.basedOn });
+      case "point":
+        // Its own screen doesn't draw what's pointed at yet (issue #890).
+        return;
       default:
         return this.send(device, { type: "error", code: "bad-request", message: "Not on Pulse yet" });
     }

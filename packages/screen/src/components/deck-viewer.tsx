@@ -3,7 +3,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "./deck-html.js";
+import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl } from "./deck-html.js";
 import type { DeckLook } from "./deck-slide.js";
 import { PlayedSlide } from "./played-slide.js";
 
@@ -78,6 +78,8 @@ export function useDeckViewing(document: DeckDocument, quizzes?: DeckLook["quizz
 
 /** The slide shown, a press moving on; never taller than `maxHeight`, for what's around it to fit. */
 export function DeckViewerStage({ viewing, look, maxHeight, testId }: { viewing: DeckViewing; look: DeckLook; maxHeight: string; testId: string }) {
+  const { lists, press } = useDeckPresses(viewing.slide?.id);
+  const pressing = useMemo(() => ({ lists, onPress: press }), [lists, press]);
   const { document, slide } = viewing;
   const { width, height } = document.size;
   return (
@@ -85,7 +87,9 @@ export function DeckViewerStage({ viewing, look, maxHeight, testId }: { viewing:
       {slide ? (
         <DeckHtmlHere.Provider value={viewing.control}>
           <DeckGoToHere.Provider value={viewing.goToSlide}>
-            <PlayedSlide document={document} slide={slide} step={viewing.step} look={look} />
+            <DeckPressHere.Provider value={pressing}>
+              <PlayedSlide document={document} slide={slide} step={viewing.step} look={look} />
+            </DeckPressHere.Provider>
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}

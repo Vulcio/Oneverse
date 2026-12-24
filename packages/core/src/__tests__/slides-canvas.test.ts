@@ -35,7 +35,7 @@ describe("a deck's canvas (issue #831)", () => {
     expect(deckFlight(at(0, 0), at(10, 0), size, 0.5).scale).toBeGreaterThan(3);
     expect(deckFlight(at(0, 0), at(10, 0), size, 0.5).x).toBeCloseTo(5);
     // Each way of flying backs off and leans its own amount (issue #862).
-    const [direct, glide, high, swoop] = (["direct", "glide", "high", "swoop"] as const).map((style) => deckFlight(at(0, 0), at(3, 0), size, 0.5, style));
+    const [direct, glide, high, swoop] = (["direct", "glide", "high", "swoop"] as const).map((style) => deckFlight(at(0, 0), at(3, 0), size, 0.5, { flight: style }));
     expect(direct!.scale).toBeLessThan(glide!.scale);
     expect(high!.scale).toBeGreaterThan(swoop!.scale);
     expect([direct!.turn, swoop!.turn]).toEqual([0, 14]);

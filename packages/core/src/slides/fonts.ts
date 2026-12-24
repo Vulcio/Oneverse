@@ -160,6 +160,9 @@ const STAND_INS: Record<string, DeckFontSource> = {
   constantia: "caladea",
   "brush script mt": "dancing",
   "segoe script": "caveat",
+  "segoe print": "comic-relief",
+  "bradley hand": "caveat",
+  chalkboard: "comic-relief",
   "comic sans": "comic-relief",
   "comic sans ms": "comic-relief",
   "comic relief": "comic-relief",
@@ -242,8 +245,10 @@ export function deckFont(name: string): DeckFont {
   const drawnWith = /^"([^"]+)"/.exec(families)?.[1]?.replace(/ Variable$/, "") ?? "Inter";
   const widths = condensed ? `${family} narrow` : (SAME_LETTERS[family] ?? family);
   const match: DeckFontMatch = drawnWith.toLowerCase() === family ? "itself" : SAME_WIDTHS.has(family) && !condensed ? "widths" : "look-alike";
+  // A family whose weights are one font (issue #882: one the deck carries) is asked for by its own name too.
+  const plain = weight !== undefined && !condensed ? deckFontFamily(written).family : written;
   return {
-    css: `"${written}", ${widths in DECK_FONT_WIDTHS ? `"${deckWidthFamily(widths)}", ` : ""}${families}, ${SCREEN_FONT_FAMILIES.sans}`,
+    css: `"${written}", ${plain !== written ? `"${plain}", ` : ""}${widths in DECK_FONT_WIDTHS ? `"${deckWidthFamily(widths)}", ` : ""}${families}, ${SCREEN_FONT_FAMILIES.sans}`,
     standIn,
     drawnWith,
     match,

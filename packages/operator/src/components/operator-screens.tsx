@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@oneverse/ui/lib/utils";
 import { ScreenStage } from "@oneverse/screen/components/screen-stage";
 import { DeckPlaysOnline } from "@oneverse/screen/components/deck-slide";
-import { DeckHtmlHere } from "@oneverse/screen/components/deck-html";
+import { DeckHtmlHere, DeckPressesHeard } from "@oneverse/screen/components/deck-html";
 import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useStageShowing } from "@oneverse/screen/lib/stage-showing";
 import { useLive, useOperatorHost } from "../host";
@@ -184,7 +184,7 @@ function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGive
         <div className={cn("relative overflow-hidden rounded-md bg-black ring-1 ring-border [container-type:size]", !screen.connected && "opacity-50")} style={{ aspectRatio: "16/9" }}>
           {screen.connected ? (
             <DeckPlaysOnline.Provider value={false}>
-              <DeckHtmlHere.Provider value={htmlControl}><ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} /></DeckHtmlHere.Provider>
+              <DeckHtmlHere.Provider value={htmlControl}><DeckPressesHeard slideId={showing.song?.slides[presenting?.slide ?? 0]?.deck?.slideId} presenting={presenting}><ScreenStage className="absolute inset-0" theme={showing.look} song={showing.presented ? showing.song : null} slide={presenting?.slide ?? 0} line={presenting?.line} black={!!presenting?.black && look?.blackOut !== false} idle={idle} assets={looks?.assets ?? []} live={showing.live} /></DeckPressesHeard></DeckHtmlHere.Provider>
             </DeckPlaysOnline.Provider>
           ) : (
             <div className="flex size-full items-center justify-center text-neutral-500" data-testid="operator-screen-missing">

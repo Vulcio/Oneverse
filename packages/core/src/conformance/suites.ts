@@ -403,6 +403,7 @@ const LIVE_LOCKED = { ...LIVE_SESSION, screens: { id: "u_o", name: "Olu", device
 /** A slide that goes on to the next by itself at 6000 (issue #895), and held since 2000. */
 const LIVE_AUTO = { ...LIVE_SESSION, auto: { itemId: "item_1", slide: 2, since: 0, slideSince: 1000, at: 6000, to: { itemId: "item_1", slide: 3, black: false } } };
 const LIVE_HELD = { ...LIVE_SESSION, auto: { ...LIVE_AUTO.auto, at: null, pausedAt: 2000, held: true } };
+const LIVE_PRESSED = { ...LIVE_SESSION, presenting: { itemId: "item_1", slide: 2, black: false, pressed: { slide: "sld_a", from: 2, to: 3, list: [{ on: "el_button", step: 0 }, { on: "el_piece", step: 0, act: { kind: "input", path: "#key", value: "4" } }] } } };
 const LIVE_CUER = { ...LIVE_SINGER, canCue: true };
 const LIVE_ROUTER = { ...LIVE_SINGER, canRoute: true };
 /** A set of three items as a cue sees it: a song of three sections, a text of one, a passage whose words aren't known. */
@@ -3657,6 +3658,8 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "the leader starts from the top: nothing played", args: [{ ...LIVE_SESSION, played: ["item_1"] }, LIVE_EDITOR, { kind: "tempo", played: [] }, 1000] },
           { name: "someone else can't mark songs played for everyone", args: [LIVE_SESSION, LIVE_SINGER, { kind: "tempo", played: ["item_1"] }, 1000] },
           { name: "taking over the lead keeps the songs played", args: [{ ...LIVE_SESSION, played: ["item_1"] }, { ...LIVE_EDITOR, userId: "u_b", name: "Bea", device: "i:2" }, { kind: "lead" }, 1000] },
+          { name: "a presentation's next step: what was pressed on the slide is kept", args: [LIVE_PRESSED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 3, black: false } }, 1000] },
+          { name: "a slide past its steps: what was pressed goes", args: [LIVE_PRESSED, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 4, black: false } }, 1000] },
           { name: "Next pressed twice from the same slide: the second is stale", args: [LIVE_SESSION, LIVE_OPERATOR, { kind: "present", presenting: { itemId: "item_1", slide: 3, black: false }, basedOn: 3 }, 1000] },
           { name: "a presenter moves the screens", args: [LIVE_SESSION, LIVE_PRESENTER, { kind: "present", presenting: { itemId: "item_1", slide: 3, black: false }, basedOn: 4 }, 1000] },
           { name: "the same slide again is no change", args: [LIVE_SESSION, LIVE_PRESENTER, { kind: "present", presenting: { itemId: "item_1", slide: 2, black: false } }, 1000] },
