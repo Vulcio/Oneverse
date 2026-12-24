@@ -1,4 +1,5 @@
 import { degreeChords, SET_TRANSITIONS, transitionDegrees, transitionProgressions, type TransitionForm, type ChordDiagramsValue, type ChordNotationValue, type DiagramPlayer, type SetTransitionValue, type SetTransitionView } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { ArrowDown, ArrowRight, ArrowRightLeft, ChevronLeft, ChevronRight, ChevronsDown, Music, Square, Zap, type LucideIcon } from "lucide-react";
 import { useMemo, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,7 +68,7 @@ export function TransitionPicker({ kind, onChange, className }: { kind: SetTrans
 }
 
 /** In Live, before the end of the song: what comes next - "Segue: no pause", "Key change: G → A · 72 → 96 BPM · Pad under the prayer". */
-export function transitionText(view: SetTransitionView, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function transitionText(view: SetTransitionView, t: TFunction): string {
   const parts: string[] = [t(`sets.transitionsLive.${view.kind}`)];
   if (view.kind === "TRANSITION" || view.kind === "SEGUE") {
     if (view.fromKey && view.toKey && view.fromKey !== view.toKey) parts.push(t("sets.keyChange", { from: view.fromKey, to: view.toKey }));

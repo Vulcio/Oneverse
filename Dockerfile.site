@@ -6,7 +6,7 @@
 # the root as context, since the install needs the workspace's lockfile.
 FROM node:26-slim AS build
 # Pinned for the same reason as Dockerfile.songverse.
-RUN npm install -g pnpm@10.33.0
+RUN npm install -g pnpm@12.30.1
 WORKDIR /repo
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY apps/site/package.json apps/site/

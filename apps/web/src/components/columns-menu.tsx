@@ -37,7 +37,7 @@ export function ColumnsMenu<Id extends string>({
         <p className="px-2 pt-1 pb-2 text-xs text-muted-foreground">{t("library.columnsHint")}</p>
         <ul className="flex flex-col" data-testid={`${testId}-list`}>
           {prefs.columns.map((column, index) => {
-            const label = t(labels[column.id]);
+            const label = t(labels[column.id] as string);
             return (
               <li key={column.id} className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-accent" data-column={column.id}>
                 <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">

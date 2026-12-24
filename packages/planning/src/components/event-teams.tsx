@@ -1,4 +1,5 @@
 import { EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, EVENT_TEAM_DEFAULTS, INSTRUMENTS, leadingWaits, partKey, type CustomInstrument, type EventPart, type EventTeam, type TeamPosition } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { ChevronDown, ChevronUp, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -138,7 +139,7 @@ export function useTeamSummary(partLabel: (part: EventPart) => string, showEdits
 }
 
 /** The people a team needs, in words: "5–8 people", "5+ people", "up to 8 people"; empty when neither is said. */
-export function peopleText(team: Pick<EventTeam, "peopleMin" | "peopleMax">, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function peopleText(team: Pick<EventTeam, "peopleMin" | "peopleMax">, t: TFunction): string {
   const min = team.peopleMin ?? 0;
   if (team.peopleMax !== null && min > 0 && min !== team.peopleMax) return t("eventTeams.peopleRange", { min, max: team.peopleMax });
   if (team.peopleMax !== null && min === team.peopleMax) return t("eventTeams.peopleCount", { count: min });

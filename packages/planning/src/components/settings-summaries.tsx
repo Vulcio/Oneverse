@@ -1,4 +1,5 @@
 import { addDays, localDate, type AwayDays } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -30,7 +31,7 @@ export function NotificationsSummaryCard({ href }: { href: string }) {
 }
 
 /** One's days away, as words: "Away 24 Dec to 2 Jan". */
-export function awayWords(range: AwayDays, t: (key: string, values?: Record<string, string>) => string, locale: string): string {
+export function awayWords(range: AwayDays, t: TFunction, locale: string): string {
   const from = formatSetDate(range.from, locale);
   return range.from === range.to ? t("settings.awayDay", { from }) : t("settings.awayRange", { from, to: formatSetDate(range.to, locale) });
 }

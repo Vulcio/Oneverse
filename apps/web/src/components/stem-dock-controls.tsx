@@ -1,4 +1,5 @@
 import { formatDuration, multitracksOf, type CueSection } from "@oneverse/core";
+import type { TFunction } from "i18next";
 import { Layers, Metronome, Minus, Pause, Play, Plus, Repeat, SkipBack, SkipForward, Square, type LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -153,7 +154,7 @@ export function StemTime({ position, duration, section }: { position: number; du
 }
 
 /** What the files are doing, when it's worth a word: downloading, the muted parts joining, a failure. Null otherwise. */
-export function stemStatus(engine: StemState, active: boolean, loading: boolean, speedChosen: boolean, t: (key: string, options?: Record<string, unknown>) => string) {
+export function stemStatus(engine: StemState, active: boolean, loading: boolean, speedChosen: boolean, t: TFunction) {
   if (loading) {
     return (
       <p className="text-xs text-muted-foreground" role="status">
