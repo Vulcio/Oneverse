@@ -17,7 +17,7 @@ function useMovesOn(item: SetlistItem): string | null {
   const { t } = useTranslation();
   const next = item.autoNext ?? null;
   const said = [
-    item.deck?.timed && item.autoplay !== false ? t("sets.movesOn.autoplay") : null,
+    item.deck?.timed && !item.deck.media && item.autoplay !== false ? t("sets.movesOn.autoplay") : null,
     next?.when === "finished" ? t("sets.movesOn.nextFinished") : next ? t("sets.movesOn.nextAfter", { time: formatTimer(next.seconds) }) : null,
   ].filter(Boolean);
   return said.length ? said.join(" · ") : null;
@@ -65,7 +65,8 @@ export function ItemMovesOn({ item, title, canEdit, onChange, className }: { ite
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-80 flex-col gap-3" data-testid="set-item-moves-on-panel">
         <p className="text-sm font-medium">{t("sets.movesOn.title")}</p>
-        {item.deck ? (
+        {/* Photos and a video say when they move on themselves. */}
+        {item.deck && !item.deck.media ? (
           <div className="flex flex-col gap-1">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" checked={!!item.deck.timed && item.autoplay !== false} disabled={!item.deck.timed} onChange={(event) => onChange({ autoplay: event.target.checked })} data-testid="set-item-autoplay" />
@@ -87,7 +88,7 @@ export function ItemMovesOn({ item, title, canEdit, onChange, className }: { ite
               </option>
             ))}
           </NativeSelect>
-          {next?.when === "finished" ? <p className="text-xs text-muted-foreground">{t(finishes ? "sets.movesOn.finishedHint" : "sets.movesOn.cantFinish")}</p> : null}
+          {next?.when === "finished" ? <p className="text-xs text-muted-foreground">{t(finishes ? "sets.movesOn.finishedHint" : item.deck?.media ? "sets.movesOn.mediaCantFinish" : "sets.movesOn.cantFinish")}</p> : null}
         </div>
       </PopoverContent>
     </Popover>

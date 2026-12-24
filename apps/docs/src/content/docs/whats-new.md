@@ -30,6 +30,7 @@ What changed in each version, newest first. When your server is updated, its adm
 ### Sets and planning
 
 - Segments in a set: headings such as Welcome, Announcements, Worship or Message, each with what's in it, moved together. An event type can keep its usual ones, so each new date's set starts with them, and a segment can belong to another team, which prepares that part alone (see [Segments](/sets/#segments)).
+- Photos and videos straight into a set, without making a presentation: several photos make a gallery, iPhone photos (HEIC) included, and a video is a file or a YouTube link (see [Photos and videos](/sets/#photos-and-videos)).
 - A set that moves on by itself: a presentation plays by its slides' times, an item starts the next one after a time or once it's finished, and a segment can repeat until someone moves on - the notices before the service, say. Whoever runs the screens sees the countdown, with **Hold** and **Go now** (see [Moving on by itself](/sets/#moving-on-by-itself)).
 - Your own presentation in a team's set: share it, so that whoever can change the set can change its slides too, or move it to the team (see [Presentations](/sets/#presentations)).
 - **Show on a screen**, on a set's page and in Live, puts the set on a screen you've already paired, with one tap. A screen paired by several people switches to yours, asking first if someone is presenting on it. The day's set on your own screen now includes your teams' sets (see [Show on a screen](/screens/#show-on-a-screen)).

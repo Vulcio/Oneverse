@@ -5,7 +5,7 @@ import type { ArrangementDocumentV2 } from "../../schemas/arrangement-document-v
 import type { SectionInstance, SectionV2, SongDocumentV2 } from "../../schemas/song-document-v2.js";
 import type { SetItemPassage } from "../../screens/index.js";
 import type { SetSegment } from "../../sets/segments.js";
-import type { SetItemDeck, SetItemQuiz } from "../../slides/index.js";
+import type { SetItemDeck, SetItemQuiz, SetMedia } from "../../slides/index.js";
 import type { ChartViewSettings } from "./charts.js";
 import type { MemberEventAnswer } from "./events.js";
 
@@ -119,7 +119,7 @@ export interface SetlistItem {
   /** A song asked for (issue #621): what, and who asked; null or left out for any other kind. */
   request?: SetlistItemRequestView | null;
   /** A deck of slides (issue #646): its name and how many slides; null or left out for any other kind. */
-  deck?: { id: string; name: string; slides: number; /** Some of its slides move on by themselves (issue #895): autoplay has something to turn off. */ timed?: boolean } | null;
+  deck?: { id: string; name: string; slides: number; /** Some of its slides move on by themselves (issue #895): autoplay has something to turn off. */ timed?: boolean; /** The set's own photos or video (issue #906), and what's chosen for them; left out for a presentation. */ media?: SetMedia } | null;
   /** A quiz on its own (issue #709): its name and how many questions; null or left out for any other kind. */
   quiz?: { id: string; name: string; questions: number } | null;
   position: number;

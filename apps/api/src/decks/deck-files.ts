@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { DECK_FILE_EXTENSION, HTML_DECK_LIMITS, ISF_MAX_SOURCE, type DeckFileKind } from "@oneverse/core";
 import { isOldOffice } from "./ppt-container.js";
 import { isValidAddress, signAddress } from "../common/utils/signed-address.js";
@@ -143,3 +144,14 @@ export function presentDeckFiles(files: { id: string; kind: string; storageKey: 
 
 /** The files a slide shows (not the file it was made from): its pictures, videos, sounds, fonts and filters, what a set and a card carry. */
 export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", "html", "shader"];
+
+/** A picture's size in pixels; null when its file doesn't say. Refused when it can't be read. */
+export async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const { width, height } = await sharp(buffer).metadata();
+    return width && height ? { width, height } : null;
+  } catch {
+    throw new BadRequestException("This picture can't be read");
+  }
+}

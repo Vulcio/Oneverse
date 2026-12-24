@@ -1,7 +1,7 @@
 import { HttpException } from "@nestjs/common";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { transposeKey } from "@oneverse/core";
+import { transposeKey, type SetlistItem } from "@oneverse/core";
 import { songverseUrl } from "../common/utils/web-apps.js";
 import type { SetlistsService } from "../setlists/setlists.service.js";
 import { compact } from "./compact.js";
@@ -76,7 +76,7 @@ export function setAnswer(set: SetDetail): Record<string, unknown> {
     segments: set.segments.length > 0 ? set.segments : undefined,
     items: set.items.map((item) => {
       // Songs and the other kinds of item carry different fields.
-      const one = item as Partial<Record<string, unknown>> & { song?: { id: string; title: string; key: string | null } | null; arrangement?: { name: string } | null; transposeSteps?: number };
+      const one = item as Partial<Record<string, unknown>> & { deck?: SetlistItem["deck"]; song?: { id: string; title: string; key: string | null } | null; arrangement?: { name: string } | null; transposeSteps?: number };
       return {
         id: item.id,
         kind: item.kind,
@@ -89,7 +89,8 @@ export function setAnswer(set: SetDetail): Record<string, unknown> {
         notes: one.notes,
         text: one.text,
         passage: one.passage,
-        deck: one.deck,
+        // Its own photos or video (issue #906) aren't a presentation get_deck opens.
+        ...(one.deck?.media ? { media: { name: one.deck.name, ...(one.deck.media.kind === "photos" && { photos: one.deck.slides }), ...one.deck.media } } : { deck: one.deck }),
         timer: one.timer,
         autoplay: one.autoplay,
         autoNext: one.autoNext ?? undefined,

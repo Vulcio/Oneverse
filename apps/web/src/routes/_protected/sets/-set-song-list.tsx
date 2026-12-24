@@ -24,6 +24,7 @@ import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
 import { ItemMovesOn } from "@oneverse/planning/components/item-moves-on";
 import { SegmentHeading, setInOrder } from "@oneverse/planning/components/set-segments";
+import { SET_MEDIA_ICONS, SetMediaDialog } from "@oneverse/planning/components/set-media";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
 import { SongRequestLine } from "#/components/set-song-request";
@@ -311,6 +312,9 @@ function SongRow({
   // A Bible passage (issue #301): its reference, opened to change.
   const passage = item.passage ?? null;
   const [editingPassage, setEditingPassage] = useState(false);
+  const [editingMedia, setEditingMedia] = useState(false);
+  const media = item.deck?.media;
+  const DeckIcon = media ? SET_MEDIA_ICONS[media.kind] : Presentation;
 
   // Its own arrangement for this set, opened to change.
   async function customize() {
@@ -376,13 +380,18 @@ function SongRow({
           ) : null}
         </span>
       ) : item.deck ? (
-        // A deck of slides (issue #646): its name, and how many slides.
+        // A deck of slides (issue #646): its name, and how many slides; or the set's own photos or video (#906).
         <span className="flex items-center gap-1.5" data-testid="set-deck-row">
-          <Presentation className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <DeckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <Link to={toLink} params={{ setlistId, itemId: item.id }} className="font-medium hover:underline">
             {title}
           </Link>
-          <span className="text-xs text-muted-foreground tabular-nums">{t("sets.deck.slides", { count: item.deck.slides })}</span>
+          {media?.kind === "video" ? null : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t(media ? "sets.media.photos" : "sets.deck.slides", { count: item.deck.slides })}</span>}
+          {media && canEdit ? (
+            <Button variant="ghost" size="icon" className="size-7" aria-label={t("sets.media.edit", { title })} onClick={() => setEditingMedia(true)} data-testid="set-media-edit">
+              <Pencil />
+            </Button>
+          ) : null}
         </span>
       ) : item.quiz ? (
         // A quiz on its own (issue #709): its name, and how many questions.
@@ -418,6 +427,7 @@ function SongRow({
       {passage && editingPassage ? (
         <PassageItemDialog open={editingPassage} onOpenChange={setEditingPassage} passage={passage} onSave={async (changed, screenTemplate) => onChange({ passage: changed, screenTemplate })} />
       ) : null}
+      {media && editingMedia ? <SetMediaDialog open={editingMedia} onOpenChange={setEditingMedia} set={{ id: setlistId }} item={item} onSaved={onAnswered} /> : null}
       {text && editingText ? <TextItemDialog open={editingText} onOpenChange={setEditingText} text={text} onSave={async (changed) => onChange({ text: changed })} /> : null}
       {item.songbookReferences.length > 0 ? (
         <span className="text-xs text-muted-foreground" data-testid="set-song-references">
@@ -623,7 +633,7 @@ function SongRow({
           <td className="max-w-36 py-2 pr-2">{versionCell(true)}</td>
           <td className="py-2 pr-2">
             {/* Beside it until there's something to say: a row no taller for it. */}
-            <div className={cn("flex", item.autoNext || (item.deck?.timed && item.autoplay !== false) ? "flex-col items-start" : "items-center")}>
+            <div className={cn("flex", item.autoNext || (item.deck?.timed && !media && item.autoplay !== false) ? "flex-col items-start" : "items-center")}>
               {thenCell(true)}
               {movesOn}
             </div>

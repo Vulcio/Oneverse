@@ -1,6 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { DECK_FILE_LIMITS } from "../decks/deck-files.js";
+import { UploadInterceptor } from "../uploads/upload.interceptor.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import {
   AddSetlistItemDto,
@@ -166,9 +169,21 @@ export class SetlistsController {
 
   @Post(":setlistId/items/:itemId/slides")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Turns a text item into slides", description: "A deck made from its text, a slide a paragraph (the set's team's when you may make one for it, else yours); the item then shows the deck, where it was." })
+  @ApiOperation({ summary: "Turns a text item, photos or a video into slides", description: "A deck made from its text, a slide a paragraph (the set's team's when you may make one for it, else yours); the item then shows the deck, where it was. Photos or a video of the set's own (issue #906) become a presentation as they are." })
   turnIntoSlides(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string) {
     return this.setlists.turnIntoSlides(user, setlistId, itemId);
+  }
+
+  @Post(":setlistId/items/:itemId/media")
+  @UseInterceptors(UploadInterceptor("file", {
+    limit: DECK_FILE_LIMITS.video,
+    allowed: { service: SetlistsService, check: (sets, { user, params }, bytes) => sets.assertCanAddMedia(user, String(params.setlistId), String(params.itemId), bytes) },
+  }))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Adds a photo, or a video's file, to an item of the set's own", description: "For an item added with `media` (issue #906). A photo goes last: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB, 100 photos at most. A video takes the place of the one there was: MP4, MOV or WebM, up to 300 MB; it isn't converted, so it plays where the screen's browser can play what's in it." })
+  addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @UploadedFile() file: UploadedDiskFile | undefined) {
+    if (!file) throw new BadRequestException("A file is required");
+    return this.setlists.addMedia(user, setlistId, itemId, file);
   }
 
   @Delete(":setlistId/items/:itemId")

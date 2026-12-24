@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { generateId, ID_PREFIXES } from "../ids/index.js";
 import { DECK_LIMITS } from "./limits.js";
+import type { SetMedia } from "./set-media.js";
 import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
 import type { DeckPassages } from "./passages.js";
@@ -29,6 +30,7 @@ export * from "./compose.js";
 export * from "./check.js";
 export { deckTextSize } from "./text-size.js";
 export * from "./youtube.js";
+export * from "./set-media.js";
 export * from "./html.js";
 export { DECK_LIMITS };
 export * from "./html-read.js";
@@ -264,6 +266,9 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     fit: z.enum(["cover", "contain", "fill"]).default("cover"),
     loop: z.boolean().default(false),
     muted: z.boolean().default(true),
+    /** Where it starts and stops, in seconds from its beginning (issue #906). */
+    start: z.number().int().min(0).max(86400).optional(),
+    end: z.number().int().min(1).max(86400).optional(),
     filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
@@ -951,6 +956,8 @@ export interface SetItemDeck {
   name: string;
   document: DeckDocument;
   files: DeckFileView[];
+  /** The set's own photos or video (issue #906), and what's chosen for them: nothing to open in Oneverse Slides. Left out for a presentation. */
+  media?: SetMedia;
   /** Its brand kit; older servers leave it out. */
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`, where their Bibles allow; older servers leave it out. */

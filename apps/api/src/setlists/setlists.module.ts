@@ -6,6 +6,7 @@ import { SetlistAccessService } from "./setlist-access.service.js";
 import { SetlistSharingService } from "./setlist-sharing.service.js";
 import { SetlistsController } from "./setlists.controller.js";
 import { SetlistsService } from "./setlists.service.js";
+import { SetMediaService } from "./set-media.service.js";
 import { SongRequests } from "./song-requests.js";
 import { SongRequestLibraryService } from "./song-request-library.service.js";
 import { SongRequestsController } from "./song-requests.controller.js";
@@ -17,6 +18,7 @@ import { OperatorPresetsController } from "./operator-presets.controller.js";
 import { OperatorPresetsService } from "./operator-presets.service.js";
 import { NotesService } from "../notes/notes.service.js";
 import { ScripturesModule } from "../scriptures/scriptures.module.js";
+import { StorageModule } from "../storage/storage.module.js";
 import { DecksModule } from "../decks/decks.module.js";
 import { QuizzesModule } from "../quizzes/quizzes.module.js";
 import { TeamEventsModule } from "../team-events/team-events.module.js";
@@ -24,10 +26,10 @@ import { SetAvailabilityService } from "./set-availability.service.js";
 import { SetEditRequestsService } from "./set-edit-requests.service.js";
 
 @Module({
-  imports: [ArrangementsModule, ScripturesModule, TeamEventsModule, DecksModule, QuizzesModule],
+  imports: [StorageModule, ArrangementsModule, ScripturesModule, TeamEventsModule, DecksModule, QuizzesModule],
   controllers: [SetlistsController, SetInvitesController, OwnershipRequestsController, SongTeamsController, QuickSelectionController, OperatorPresetsController, SongRequestsController],
   // Notes (issue #256) live with sets: who sees a set's notes is the set's to say, and its offline copy carries them.
-  providers: [SetlistAccessService, SetAvailabilityService, SetEditRequestsService, OperatorPresetsService, SetlistsService, SongRequests, SongRequestLibraryService, QuickSelectionService, SetlistSharingService, SongOwnershipService, NotesService],
+  providers: [SetlistAccessService, SetAvailabilityService, SetEditRequestsService, OperatorPresetsService, SetlistsService, SetMediaService, SongRequests, SongRequestLibraryService, QuickSelectionService, SetlistSharingService, SongOwnershipService, NotesService],
   exports: [SetlistsService, SetlistAccessService, NotesService],
 })
 export class SetlistsModule {}

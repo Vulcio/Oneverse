@@ -332,7 +332,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
 const isOneOf = <T extends string>(kinds: readonly T[], kind: string): kind is T => (kinds as readonly string[]).includes(kind);
 
 type FileRow = { id: string; kind: string; storageKey: string; mimeType: string; filename: string; sizeBytes: number; width: number | null; height: number | null };
-type ShownRow = { id: string; ownerTeamId: string | null; name: string; document: Prisma.JsonValue; files: FileRow[] };
+type ShownRow = { id: string; ownerTeamId: string | null; name: string; document: Prisma.JsonValue; setMedia?: Prisma.JsonValue; files: FileRow[] };
 
 /** A deck's or a quiz's files its document shows, as the archive names them. */
 function shownFiles<T extends string>(files: FileRow[], shown: readonly string[], kinds: readonly T[]) {
@@ -347,7 +347,7 @@ function shownFiles<T extends string>(files: FileRow[], shown: readonly string[]
 export function archivedDeck(deck: ShownRow): ArchiveDeck | null {
   try {
     const files = shownFiles(deck.files, deckFileIds(readDeckDocument(deck.document)), ARCHIVE_DECK_FILE_KINDS);
-    return { id: deck.id, teamId: deck.ownerTeamId, name: deck.name, document: deck.document, files };
+    return { id: deck.id, teamId: deck.ownerTeamId, name: deck.name, document: deck.document, ...(deck.setMedia && { setMedia: deck.setMedia }), files };
   } catch {
     return null;
   }

@@ -142,6 +142,10 @@ Stems recorded or uploaded together for one song, played in the stem player.
 An ordered list of items prepared for one occasion, owned by a person or a team. In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order
 
+**Set media** (a set's own photos or video):
+An item of a set holding photos (a gallery) or one video, a file or YouTube's, put there without making a presentation (issue #906; `Deck.setMedia`, a deck of the set's own, deleted with its item and not listed in Oneverse Slides). In the UI, "Photos" and "Video".
+_Avoid_: media item, slideshow
+
 **Segment**:
 A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. One may repeat (`SetSegment.repeats`): after its last item, back to its first, until someone moves on. "Segment" in French too.
 _Avoid_: section (a song's or a presentation's), part (a place on an event)

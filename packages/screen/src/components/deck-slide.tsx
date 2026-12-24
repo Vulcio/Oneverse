@@ -480,7 +480,7 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
             </clipPath>
           </svg>
         ) : null}
-        <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+        <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted || !plays} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
       </div>
     );
   }
@@ -500,7 +500,7 @@ function Element({ element, look, file, plays, grow }: { element: DeckElement; l
   if (element.kind === "picture" || element.kind === "video") {
     const media = file(element.file);
     return media ? (
-      <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} />
+      <Media url={media.url} video={element.kind === "video"} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted || !plays} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} style={element.kind === "picture" && (element.round || element.radius) ? { ...place, borderRadius: element.round ? "50%" : element.radius } : place} />
     ) : null;
   }
   if (element.kind === "youtube") return <YouTube element={element} place={place} plays={plays} />;
@@ -776,7 +776,11 @@ interface MediaProps {
   video: boolean;
   fit: "cover" | "contain" | "fill";
   loop: boolean;
+  /** Silent: as its slide says, and anywhere but where people watch (a preview, the editor), so it's heard once. */
   muted: boolean;
+  /** Where a video starts and stops, in seconds (issue #906). */
+  start?: number;
+  end?: number;
   style: CSSProperties;
   /** Loaded so its frames can be read, for a filter. */
   readable?: boolean;
@@ -792,10 +796,61 @@ function FilterableMedia({ filter, files, box, crop, ...media }: MediaProps & { 
   );
 }
 
-function Media({ url, video, fit, loop, muted, style, readable }: MediaProps) {
-  const css: CSSProperties = { ...style, objectFit: fit, display: "block" };
+function Media({ url, video, fit, loop, muted, start, end, style, readable }: MediaProps) {
+  const css: CSSProperties = { ...style, objectFit: fit, display: "block", width: style.width ?? "100%", height: style.height ?? "100%" };
   // Read by a filter, a video is asked for as its server lets other sites read it; if it doesn't, it plays plain.
-  return video ? <video key={readable ? "readable" : "plain"} crossOrigin={readable ? "anonymous" : undefined} src={url} style={{ ...css, width: css.width ?? "100%", height: css.height ?? "100%" }} autoPlay loop={loop} muted={muted} playsInline /> : <img src={url} style={{ ...css, width: style.width ?? "100%", height: style.height ?? "100%" }} alt="" draggable={false} />;
+  return video ? <Film key={readable ? "readable" : "plain"} readable={readable} url={url} loop={loop} muted={muted} start={start} end={end} style={css} /> : <img src={url} style={css} alt="" draggable={false} />;
+}
+
+/** A video file, or the part of it from `start` to `end` (issue #906), playing as soon as it's there. */
+function Film({ url, loop, muted, start = 0, end, style, readable }: Pick<MediaProps, "url" | "loop" | "muted" | "start" | "end" | "style" | "readable">) {
+  const ref = useRef<HTMLVideoElement>(null);
+  // Only part of it: the browser's own loop would go back to its very beginning.
+  const part = !!start || !!end;
+  const again = (film: HTMLVideoElement) => {
+    film.currentTime = start;
+    void film.play().catch(() => undefined);
+  };
+  // A browser plays no sound until someone has clicked the page: without it until then, rather than not at all.
+  useEffect(() => {
+    const film = ref.current;
+    if (!film || muted) return;
+    let live = true;
+    const heard = () => (film.muted = false);
+    film.play().catch((error: unknown) => {
+      if (!live || !(error instanceof DOMException) || error.name !== "NotAllowedError") return;
+      film.muted = true;
+      void film.play().catch(() => undefined);
+      for (const name of ["pointerup", "keydown"]) window.addEventListener(name, heard, { once: true });
+    });
+    return () => {
+      live = false;
+      for (const name of ["pointerup", "keydown"]) window.removeEventListener(name, heard);
+    };
+  }, [url, muted]);
+  return (
+    <video
+      ref={ref}
+      crossOrigin={readable ? "anonymous" : undefined}
+      src={url}
+      style={style}
+      autoPlay
+      loop={loop && !part}
+      muted={muted}
+      playsInline
+      onLoadedMetadata={start ? (event) => (event.currentTarget.currentTime = start) : undefined}
+      onTimeUpdate={
+        end
+          ? ({ currentTarget: film }) => {
+              if (film.currentTime < end) return;
+              if (loop) again(film);
+              else film.pause();
+            }
+          : undefined
+      }
+      onEnded={part && loop ? (event) => again(event.currentTarget) : undefined}
+    />
+  );
 }
 
 /** A text box's own look, as screens draw it (and the slide editor while its words are typed). */

@@ -143,7 +143,7 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
   `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
-  `loop` and `muted`. Either may have a `filter` (issue #327), as may a slide's `background`: `builtIn`, one of core's
+  `loop`, `muted`, and where it starts and stops in seconds (`start`, `end`, issue #906). Either may have a `filter` (issue #327), as may a slide's `background`: `builtIn`, one of core's
   `PICTURE_FILTERS`, or `file`, a shader of the deck's (a `DeckFile` of kind `shader`), and `values`, its controls'
   (those left out are the shader's own). A filter that isn't known, or can't be drawn, leaves the picture as it is.
   See [the shader spec](screen-shader-spec.md#filters).
