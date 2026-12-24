@@ -125,6 +125,7 @@ try {
     await dialog.getByTestId("set-media-lasts").getByText("73.3 seconds").waitFor();
     await dialog.getByTestId("set-media-style").selectOption("canvas");
     await dialog.locator('[data-name="yellow"]').getByTestId("set-media-crop").click();
+    await dialog.getByTestId("photo-crop-part").waitFor();
     const area = await dialog.getByTestId("photo-cropper-area").boundingBox();
     // `grab`: where on it, away from the point of interest in its middle.
     const dragTo = async (testId, x, y, grab = 0.5) => {

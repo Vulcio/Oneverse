@@ -116,6 +116,8 @@ export function PhotoCropper({ url, name, use, onChange, onDone }: { url: string
           {t("sets.media.shape")}
           <NativeSelect
             value={shape}
+            // Its size says what a shape cuts: not before the photo is loaded.
+            disabled={!size}
             onChange={(event) => {
               const next = event.target.value as Shape | "";
               setShape(next);
