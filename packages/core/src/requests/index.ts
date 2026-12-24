@@ -30,5 +30,6 @@ export * from "./registrations.js";
 export * from "./series.js";
 export * from "./song-requests.js";
 export * from "./decks.js";
+export * from "./media.js";
 export * from "./quizzes.js";
 export * from "./agents.js";

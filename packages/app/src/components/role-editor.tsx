@@ -7,6 +7,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** What a role allows, all optional: the server's roles have every field, a team's or an organisation's some. */
 export type EditableRole = { name: string; description: string } & Partial<
@@ -74,7 +75,7 @@ export function RoleEditor({ kind, role, onClose, onSubmit }: { kind: RoleEditor
   }
 
   // An organisation's or a team's own role says where it counts.
-  const hint = (key: string) => (server ? t(`admin.${key}Hint`) : t(`ownRoles.${key}Hint`, { defaultValue: t(`admin.${key}Hint`) }));
+  const hint = (key: string) => (server ? groupText(t, "admin", `${key}Hint`) : groupText(t, "ownRoles", `${key}Hint`, { defaultValue: groupText(t, "admin", `${key}Hint`) }));
   const check = (checked: boolean, onChange: (value: boolean) => void, label: string, hintText: string, testId: string) => (
     <label className="flex items-start gap-3">
       <input type="checkbox" className="mt-1 size-4" checked={checked} onChange={(event) => onChange(event.target.checked)} data-testid={testId} />

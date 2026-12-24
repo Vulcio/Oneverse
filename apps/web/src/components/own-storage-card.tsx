@@ -94,7 +94,7 @@ export function OwnStorageCard({ organizationId }: { organizationId: string }) {
       <CardContent className="flex flex-col gap-3">
         {summary.configured ? (
           <div className="flex flex-col gap-1 text-sm" data-testid="own-storage-status" data-state={summary.state ?? ""} data-reachable={summary.reachable ? "true" : "false"}>
-            <p>{leaving ? t("organizations.ownStorage.leaving") : t("organizations.ownStorage.inUse", { bucket: summary.bucket })}</p>
+            <p>{leaving ? t("organizations.ownStorage.leaving") : t("organizations.ownStorage.inUse", { bucket: summary.bucket ?? "" })}</p>
             <p className="text-muted-foreground">
               <span data-testid="own-storage-files">{t("organizations.ownStorage.files", { count: summary.files })}</span>
               {summary.moving ? <span> · {t("organizations.ownStorage.moving", { count: summary.moving })}</span> : null}

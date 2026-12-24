@@ -27,6 +27,7 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 import { QrFields } from "@oneverse/screen/components/qr-fields";
 import { Choices } from "#/components/screen-editor-fields";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 export type Grid = NonNullable<ScreenTheme["grid"]>;
 
@@ -133,7 +134,7 @@ export function LayoutSettings({
               }}
               data-testid={`theme-layout-${preset.id}`}
             >
-              {t(`screens.editor.layouts.${preset.id}`)}
+              {groupText(t, "screens.editor.layouts", preset.id)}
             </Button>
           ))}
         </div>
@@ -193,7 +194,7 @@ export function LayoutSettings({
                 {t(`screens.widgetKinds.${one.kind}.name`)}
                 {one.kind === "text" && one.options.text ? <span className="font-normal text-muted-foreground"> · {one.options.text}</span> : null}
                 {SCREEN_WIDGETS_FOR[one.kind] && madeFor.some((kind) => kind !== SCREEN_WIDGETS_FOR[one.kind]) ? (
-                  <span className="font-normal text-muted-foreground"> · {t(`screens.editor.widgetOnlyFor.${SCREEN_WIDGETS_FOR[one.kind]}`)}</span>
+                  <span className="font-normal text-muted-foreground"> · {t(`screens.editor.widgetOnlyFor.${SCREEN_WIDGETS_FOR[one.kind]!}`)}</span>
                 ) : null}
               </button>
               <Button type="button" size="icon" variant="ghost" className="size-6" disabled={i === grid.widgets.length - 1} onClick={() => move(one.id, 1)} aria-label={t("screens.editor.bringForward")}>

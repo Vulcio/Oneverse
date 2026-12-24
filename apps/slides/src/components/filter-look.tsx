@@ -7,6 +7,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { Upload } from "lucide-react";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The deck's files, and what adds a filter of one's own to them. */
 export const FilterFiles = createContext<{ files: DeckFileView[]; onUpload: (file: File) => Promise<DeckFileView | null> }>({ files: [], onUpload: async () => null });
@@ -31,7 +32,7 @@ export function FilterLook({ filter, picture, video, onChange }: { filter: DeckF
   const url = picture ? files.find((file) => file.id === picture)?.url : undefined;
   const choices: { key: string; name: string; filter: DeckFilter | undefined }[] = [
     { key: "none", name: t("slidesApp.filters.none"), filter: undefined },
-    ...PICTURE_FILTERS.map(({ id }) => ({ key: id, name: t(`slidesApp.filters.names.${id}`), filter: { builtIn: id, values: {} } })),
+    ...PICTURE_FILTERS.map(({ id }) => ({ key: id, name: groupText(t, "slidesApp.filters.names", id), filter: { builtIn: id, values: {} } })),
     ...files.filter((file) => file.kind === "shader").map((file) => ({ key: file.id, name: file.filename.replace(/\.[^.]+$/, ""), filter: { file: file.id, values: {} } })),
   ];
   const chosen = filter?.builtIn ?? filter?.file ?? "none";

@@ -190,12 +190,12 @@ export function ArrangementEditor({
                 onClick={() =>
                   void run(
                     () => apiClient.updateArrangement(detail.id, { isTeamDefault: !detail.isTeamDefault, updatedAt: detail.updatedAt }),
-                    detail.isTeamDefault ? t("arrangements.noLongerUsual") : t("arrangements.nowUsual", { team: detail.teamName }),
+                    detail.isTeamDefault ? t("arrangements.noLongerUsual") : t("arrangements.nowUsual", { team: detail.teamName ?? "" }),
                   )
                 }
               >
                 <Star />
-                {detail.isTeamDefault ? t("arrangements.unmarkUsual") : t("arrangements.markUsual", { team: detail.teamName })}
+                {detail.isTeamDefault ? t("arrangements.unmarkUsual") : t("arrangements.markUsual", { team: detail.teamName ?? "" })}
               </Button>
             ) : null}
             <Button

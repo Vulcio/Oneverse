@@ -82,7 +82,7 @@ export function WidgetGallery({ defaults, teams, onChanged }: { defaults: Screen
                   {mine || teamOnes.length > 0 ? (
                     <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                       <Palette className="size-3.5" aria-hidden />
-                      {[mine ? t("screens.widgetDefaults.yours") : null, ...teamOnes.map((one) => t("screens.widgetDefaults.team", { team: one.teamName }))].filter(Boolean).join(" · ")}
+                      {[mine ? t("screens.widgetDefaults.yours") : null, ...teamOnes.map((one) => t("screens.widgetDefaults.team", { team: one.teamName ?? "" }))].filter(Boolean).join(" · ")}
                     </p>
                   ) : null}
                 </div>
@@ -168,7 +168,7 @@ function WidgetDefaultEditor({ kind, defaults, teams, onClose, onSaved }: { kind
             {owner ? (
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Users className="size-3.5" aria-hidden />
-                {t("screens.widgetDefaults.forTeam", { team: teams.find((team) => team.id === owner)?.name })}
+                {t("screens.widgetDefaults.forTeam", { team: teams.find((team) => team.id === owner)?.name ?? "" })}
               </p>
             ) : null}
           </div>

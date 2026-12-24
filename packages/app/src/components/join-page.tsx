@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@onev
 import type { JoinPageContext } from "../join";
 import { AuthPage } from "./auth-page";
 import { LocaleProvider } from "./locale-provider";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 const FAILED = { team: "auth.joinTeamFailed", organization: "organizations.joinFailed" } as const;
 
@@ -14,7 +15,7 @@ const FAILED = { team: "auth.joinTeamFailed", organization: "organizations.joinF
  * Songverse's dashboard, Planiverse's calendar). Signed out, the link went
  * to sign in or up first (openInviteLink).
  */
-export function JoinPage({ kind, brand, context, home }: { kind: "team" | "organization"; brand: ReactNode; context: JoinPageContext; home: { href: string; label: string } }) {
+export function JoinPage({ kind, brand, context, home }: { kind: "team" | "organization"; brand: ReactNode; context: JoinPageContext; home: { href: string; label: TextKey } }) {
   return (
     <LocaleProvider locale={context.locale}>
       <JoinContent kind={kind} brand={brand} context={context} home={home} />
@@ -22,7 +23,7 @@ export function JoinPage({ kind, brand, context, home }: { kind: "team" | "organ
   );
 }
 
-function JoinContent({ kind, brand, context, home }: { kind: "team" | "organization"; brand: ReactNode; context: JoinPageContext; home: { href: string; label: string } }) {
+function JoinContent({ kind, brand, context, home }: { kind: "team" | "organization"; brand: ReactNode; context: JoinPageContext; home: { href: string; label: TextKey } }) {
   const { t } = useTranslation();
   return (
     <AuthPage brand={brand}>

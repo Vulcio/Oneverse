@@ -13,6 +13,7 @@ Oneverse garde vos chants et vos présentations en sécurité sur son serveur, e
 - vos arrangements, vos recueils et vos déroulés (leurs textes et passages aussi : un passage est sa référence, jamais le texte de la Bible) ;
 - vos [présentations](/fr/slides/), avec les images, vidéos, sons, polices et [présentations HTML](/fr/slides/#présentations-html) que montrent leurs diapositives (une présentation dans un déroulé y revient ; celle d'une organisation n'est pas dans l'archive d'une personne ou d'une équipe, ni la [marque](/fr/brands/) d'une présentation : importée, ses couleurs et polices sont celles par défaut jusqu'à ce que vous en choisissiez une) ;
 - vos [quiz](/fr/slides/#quiz-et-sondages), avec les images, sons et vidéos que montrent leurs questions (ceux d'une présentation ou d'un déroulé y reviennent ; les parties jouées et les réponses des participants n'y sont pas) ;
+- ce qui est dans votre [médiathèque](/fr/media/), mais pas dans sa corbeille ;
 - les notes que vous avez écrites pour vous, et les notes sur vos recueils et vos déroulés ;
 - chaque chant en ChordPro aussi, lisible partout.
 

@@ -61,7 +61,7 @@ Le rail change quand une présentation est ouverte : chaque élément ouvre son 
 - **Diapositives** : celles de la présentation, dans leurs sections (voir [Sections](/fr/slides/#sections)) ;
 - **Calques** : ce qu'il y a sur la diapositive choisie, le dessus d'abord (voir [Calques](/fr/slides/#calques)) ;
 - **Mises en page** : celles à partir desquelles ajouter une diapositive (voir [Mises en page](/fr/slides/#mises-en-page)) ;
-- **Médias** : les images de la présentation, pour en remettre une sur la diapositive, une **Image depuis un fichier** et les **Images libres** ;
+- **Médias** : les images de la présentation, pour en remettre une sur la diapositive, une **Image depuis un fichier**, un fichier pris [**Depuis la médiathèque**](/fr/slides/#depuis-la-médiathèque) et les **Images libres** ;
 - **Bible** : un passage biblique (voir [Passages bibliques](/fr/slides/#passages-bibliques)) ;
 - **Marque** : la marque de la présentation (voir [La marque](/fr/slides/#la-marque)) ;
 - **Retour**, pour revenir à la liste.
@@ -78,7 +78,7 @@ En haut :
   **Polices**, qui liste les polices de la présentation que les écrans dessinent avec une autre, pour en essayer d'autres à leur place, comme après un import ;
   et **Supprimer la présentation**, après confirmation : les déroulés qui l'affichent la perdent.
 
-Au pied de la diapositive, la barre d'outils a ce qu'on peut y mettre : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, l'une des **Images libres**, un **Passage biblique**, l'un des **Widgets** ou **Un logo de la marque** (voir plus bas), au milieu, et choisi ; et **Diapositive**, pour en ajouter une : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, une **Image depuis un fichier** qui la remplit, ou l'une des mises en page (voir [Mises en page](/fr/slides/#mises-en-page)). Une nouvelle diapositive va après celle choisie, dans sa section.
+Au pied de la diapositive, la barre d'outils a ce qu'on peut y mettre : du **Texte**, un **Rectangle**, une **Ellipse**, une **Ligne**, une **Flèche**, une **Image**, un fichier pris **Depuis la médiathèque**, l'une des **Images libres**, un **Passage biblique**, l'un des **Widgets** ou **Un logo de la marque** (voir plus bas), au milieu, et choisi ; et **Diapositive**, pour en ajouter une : une **Diapositive vide**, une **Diapositive de titre** avec une zone de texte au milieu, une **Image depuis un fichier** qui la remplit, ou l'une des mises en page (voir [Mises en page](/fr/slides/#mises-en-page)). Une nouvelle diapositive va après celle choisie, dans sa section.
 
 Sous la diapositive, les **Notes** sont pour l'intervenant et l'écran de scène ; jamais sur celui du public.
 
@@ -111,7 +111,7 @@ Une présentation peut être découpée en sections, comme un culte : l'accueil,
 
 **Diapositive**, dans la barre d'outils, et **Mises en page**, sur le rail, montrent des mises en page pour les diapositives les plus courantes, par groupe : **Essentiels** (titre, début de partie, titre et texte, deux colonnes), **Images** (image et texte, image pleine, vidéo pleine, grille d'images, citation), **Chiffres et plans** (grand chiffre, trois points, frise, programme), **Rassemblements** (bienvenue, annonce, orateur, Écriture), **Offrande et fin** (offrande, compte à rebours, contact, merci), **Étapes** (processus, escalier, cycle, feuille de route, entonnoir, étapes numérotées, avant et après, pas à pas), **Formes** et **Bandes**. Chacune est dessinée comme elle sera ajoutée : à la taille de la présentation, et aux couleurs et polices de sa marque quand elle en a une (marine, or et Montserrat sinon).
 
-Une mise en page est faite des zones de texte et des formes de la diapositive : tout peut y être changé, déplacé ou supprimé. Ses zones vides disent ce qu'elles attendent, estompé ; écrivez par-dessus. Ses emplacements pour une image ou une vidéo montrent le signe d'une image ou d'un film : choisissez-en une par un double clic, ou avec **Choisir une image** (**Choisir une vidéo**) ou **Images libres** à droite, et elle remplit l'emplacement, découpée à sa forme (un cercle, une arche). Une zone ou un emplacement vide n'apparaît ni à la lecture ni sur les écrans. **Pas à pas** ajoute une diapositive pour chacune de ses quatre étapes, la barre du haut allumée jusqu'à elle. L'horloge du compte à rebours est du texte pour l'instant : écrivez l'heure.
+Une mise en page est faite des zones de texte et des formes de la diapositive : tout peut y être changé, déplacé ou supprimé. Ses zones vides disent ce qu'elles attendent, estompé ; écrivez par-dessus. Ses emplacements pour une image ou une vidéo montrent le signe d'une image ou d'un film : choisissez-en une par un double clic, ou avec **Choisir une image** (**Choisir une vidéo**), **Depuis la médiathèque** ou **Images libres** à droite, et elle remplit l'emplacement, découpée à sa forme (un cercle, une arche). Une zone ou un emplacement vide n'apparaît ni à la lecture ni sur les écrans. **Pas à pas** ajoute une diapositive pour chacune de ses quatre étapes, la barre du haut allumée jusqu'à elle. L'horloge du compte à rebours est du texte pour l'instant : écrivez l'heure.
 
 ### Sur la diapositive
 
@@ -168,6 +168,12 @@ Un filtre sur une vidéo est redessiné pour chacune de ses images, ce qui deman
 **Images libres**, dans la barre d'outils sous la diapositive ou dans **Médias**, cherche des photos de Pexels et Pixabay libres d'utilisation. Elle apparaît dès que l'administrateur du serveur leur a donné une clé (Administration > **Images libres**). Écrivez ce que vous cherchez puis **Chercher** ; choisissez d'où quand les deux sont configurés, et une **Forme** (**Large** par défaut, **Haute**, **Carrée** pour Pexels, ou **Toutes formes**) ; **Plus d'images** affiche les suivantes. Cliquez sur l'une pour la mettre sur la diapositive, ou cochez d'abord **Remplir la diapositive (derrière tout)** pour en faire le fond. Elle est gardée avec la présentation : elle s'affiche hors ligne et sur tous les écrans.
 
 Son auteur est affiché en petit dans son coin en bas à droite, comme les fournisseurs le demandent : son **Crédit**, à droite quand elle est choisie, peut être reformulé ou vidé.
+
+### Depuis la médiathèque
+
+**Depuis la médiathèque**, dans la barre d'outils sous la diapositive ou dans **Médias** sur le rail, prend une photo, une vidéo, un son ou une vidéo YouTube que vous, votre équipe ou votre organisation avez gardés dans la [médiathèque](/fr/media/). Choisissez de qui, filtrez ou cherchez, et cliquez. Il se place au milieu de la diapositive, un son dans son coin ; cochez d'abord **Remplir la diapositive** pour mettre plutôt une photo ou une vidéo derrière tout, la vidéo passant alors sans son, en boucle. Quand l'emplacement d'une mise en page est choisi, **Depuis la médiathèque**, à droite, remplit cet emplacement.
+
+Il commence avec sa présentation habituelle : son recadrage et son point d'intérêt, ou son début et sa fin. Changez-le sur la diapositive comme vous voulez, rien ne change dans la médiathèque. Et s'il est supprimé de la médiathèque, la présentation le garde.
 
 ### Images qui zooment lentement
 
@@ -288,7 +294,7 @@ Un **Nuage de mots** demande des mots : chaque téléphone en envoie jusqu'à tr
 
 **Ajouter une diapositive** ajoute une diapositive entre les questions, pour raconter l'histoire du quiz : un titre et un texte dessous, avec une image ou une vidéo si vous voulez. Elle ne demande rien et n'est pas numérotée parmi les questions ; les téléphones affichent son titre et invitent à regarder l'écran.
 
-Sous **Image, son ou vidéo**, une question peut montrer une **Image**, faire entendre un **Son** ou passer une **Vidéo** (JPEG, PNG, WebP, AVIF ou GIF jusqu'à 20 Mo ; MP3, M4A, AAC, OGG, WAV, WebM ou FLAC jusqu'à 50 Mo ; MP4 ou WebM jusqu'à 300 Mo). Une image ou une vidéo s'affiche **Entière** ou **Remplit sa place**. **Remplacer** met un autre fichier à sa place et **Retirer** l'enlève de la question. Sur la diapositive, il prend la place entre la question et les réponses ; un son ou une vidéo se lance pendant que la question est posée, et s'arrête avec ses résultats. Une question sans fichier laisse cette place à ses réponses. Les fichiers comptent dans le stockage du propriétaire du quiz : celui de l'équipe, ou le vôtre.
+Sous **Image, son ou vidéo**, une question peut montrer une **Image**, faire entendre un **Son** ou passer une **Vidéo** (JPEG, PNG, WebP, AVIF ou GIF jusqu'à 20 Mo ; MP3, M4A, AAC, OGG, WAV, WebM ou FLAC jusqu'à 50 Mo ; MP4 ou WebM jusqu'à 300 Mo). Une image ou une vidéo s'affiche **Entière** ou **Remplit sa place**. **Depuis la médiathèque** en prend un que vous avez gardé (voir [Médiathèque](/fr/media/)), sauf une vidéo YouTube, qu'une question ne peut pas montrer. **Remplacer** met un autre fichier à sa place et **Retirer** l'enlève de la question. Sur la diapositive, il prend la place entre la question et les réponses ; un son ou une vidéo se lance pendant que la question est posée, et s'arrête avec ses résultats. Une question sans fichier laisse cette place à ses réponses. Les fichiers comptent dans le stockage du propriétaire du quiz : celui de l'équipe, ou le vôtre.
 
 **Résultats sur les écrans** dit quand les résultats s'affichent : **Après chaque question**, **À la fin seulement** ou **Jamais**. **Aperçu**, à côté des questions, montre la question en cours telle que sa diapositive l'affichera, posée ou avec ses **Résultats** : une barre par réponse, les bonnes cochées et les autres estompées. Tant que personne n'a répondu, ce sont des résultats d'exemple.
 

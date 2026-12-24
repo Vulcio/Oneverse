@@ -19,8 +19,8 @@ const IDENTIFIER_TYPES = new Set(["CCLI", "ISWC", "ISRC", "MUSICBRAINZ_WORK", "M
 /** What was made, kept and left out (the first hundred reasons, and how many). */
 export class Summary {
   readonly result: ArchiveImportSummary = {
-    created: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0, notes: 0, files: 0, teams: 0 },
-    kept: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0 },
+    created: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0, media: 0, notes: 0, files: 0, teams: 0 },
+    kept: { songs: 0, arrangements: 0, songbooks: 0, sets: 0, decks: 0, quizzes: 0, media: 0 },
     leftOut: [],
     leftOutCount: 0,
   };

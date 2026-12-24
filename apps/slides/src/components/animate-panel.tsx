@@ -35,6 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components
 import { cn } from "@oneverse/ui/lib/utils";
 import { CANVAS_SECONDS } from "./canvas-editor";
 import { layerName } from "./editor-panels";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /**
  * The Animate tab (issue #652, beside Design as in Figma Slides): the
@@ -411,7 +412,7 @@ function OrderSection({ slide, editable, onChange, onSelect, onPreview }: { slid
               <StartBadge animation={animation} step={stepOf.get(animation.id)} />
               <button type="button" className="flex min-w-0 flex-1 flex-col rounded px-1 text-left hover:bg-muted" onClick={() => onSelect(deckAnimationElements(slide, animation.target).map((element) => element.id))} data-testid="animation-row-choose">
                 <span className="truncate text-xs font-medium">{targetName(slide, animation.target, t)}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{t(`slidesApp.animate.effects.${animation.kind}.${animation.effect}`)}</span>
+                <span className="truncate text-[11px] text-muted-foreground">{groupText(t, `slidesApp.animate.effects.${animation.kind}`, animation.effect)}</span>
               </button>
               {editable ? (
                 <Button size="icon" className="size-7" variant="ghost" aria-label={t("slidesApp.animate.remove")} onClick={() => onChange((current) => deckRemoveAnimation(current, animation.id))} data-testid="animation-row-remove">
@@ -482,7 +483,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
                       {effectsOf(kindOf).map((effect) => (
                         <Chip
                           key={effect}
-                          label={t(`slidesApp.animate.effects.${kindOf}.${effect}`)}
+                          label={groupText(t, `slidesApp.animate.effects.${kindOf}`, effect)}
                           on={false}
                           onClick={() => add(kindOf, effect)}
                           onPoint={(pointing) => preview(pointing ? deckNewAnimation(target, kindOf, effect) : null)}
@@ -508,7 +509,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
                   <StartBadge animation={one} step={stepOf.get(one.id)} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-xs font-medium">{t(`slidesApp.animate.kinds.${one.kind}`)}</span>
-                    <span className="truncate text-[11px] text-muted-foreground">{t(`slidesApp.animate.effects.${one.kind}.${one.effect}`)}</span>
+                    <span className="truncate text-[11px] text-muted-foreground">{groupText(t, `slidesApp.animate.effects.${one.kind}`, one.effect)}</span>
                   </span>
                 </button>
               </li>
@@ -537,7 +538,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
             {effectsOf(animation.kind).map((effect) => (
               <Chip
                 key={effect}
-                label={t(`slidesApp.animate.effects.${animation.kind}.${effect}`)}
+                label={groupText(t, `slidesApp.animate.effects.${animation.kind}`, effect)}
                 on={animation.effect === effect}
                 disabled={!editable}
                 onClick={() => {

@@ -169,6 +169,11 @@ in, invite links' `JoinPage` with `openInviteLink`), and the account's own
 cards (`account-cards`: name and picture, email, passkeys, language). An app
 keeps its routes; a change to signing in or the account goes there, once.
 
+Texts are checked with the types (issue #915, `packages/ui/src/i18next.d.ts`, in every app's
+`tsconfig.json`): `t()` takes only a key of the locale files, with the `{{values}}` its English words
+hold. A list or prop naming a text is a `TextKey`; a text by an id only known at run time is
+`groupText(t, "chart.sections", id)` (`@oneverse/ui/lib/texts`); a helper given `t` takes a `TFunction`.
+
 Every app has the same tinted sidebar (issue #855): `AppRail` (`packages/app/src/components/app-rail.tsx`), inside
 `AppFrame` (rail, top bar, phone menu, the page at full width) in Oneverse, Plan and Screen's console, beside its own
 panels in Slides; Songverse's `NestedSidebar` draws its own rail with the same classes. An app's two colours are
@@ -212,6 +217,12 @@ decks: `Deck` (owned by a person, team or organisation, ADR 0015) holds a DeckDo
 `DECK_CHANGED`) with its history. A set holds a deck by reference (`SetlistItem.deckId`); a screen draws its slides
 with `DeckSlideView` (`@oneverse/screen`), the same in the editor. A PDF becomes slides on the Worker (`decks`
 queue). A new kind of set item also goes in the `SetlistItem_kind_fields` CHECK constraint.
+
+Media (issue #910, ADR 0019, `apps/api/src/media/`, Oneverse's `/media`) holds only what someone chose to keep. A use of
+it - a set's item, a slide, a quiz's question - has a file row of its own on the same stored object, and "Used in" is found by that
+object: a new place that shows pictures, videos or sounds offers `MediaPicker` (`@oneverse/planning`), copies the
+`use`, and is looked for in `MediaService.uses()` and `usedAmong()`. On a slide, `deckElementFromMedia()` (core) places it. An uploaded picture or video goes through
+`MediaLimitsService.fit()`, which makes it as large as its organisation or the server says.
 
 ## The player screen
 

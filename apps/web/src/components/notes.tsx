@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   NOTE_PRESETS,
   notePasses,
@@ -483,7 +484,7 @@ function NotesSheet({
 }
 
 /** Where a note is saved, in words ("Morning Band", "Just me"). */
-function placeLabel(note: Pick<SongNote, "place" | "placeName" | "placeId">, t: (key: string) => string): string {
+function placeLabel(note: Pick<SongNote, "place" | "placeName" | "placeId">, t: TFunction): string {
   if (note.place === "ME") return note.placeId ? t("songNotes.places.ME_SET") : t("songNotes.places.ME");
   if (note.place === "SONG") return t("songNotes.places.SONG");
   return note.placeName ?? "";

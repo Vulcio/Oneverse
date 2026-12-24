@@ -75,6 +75,7 @@ import { noteColorValue } from "#/components/notes";
 import { useMarginCrowded } from "#/components/notes-overlay";
 import { cn } from "@oneverse/ui/lib/utils";
 import { setFollowMusic, useFollowMusic } from "#/lib/follow-music";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 const SECTIONS = ["grid", "words", "drums", "look", "text", "chords", "metronome", "instrument", "layout", "notes", "controls", "tracks"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -139,7 +140,7 @@ export function DisplayPanel({
   const shown = (one: Section) => wide || section === one;
   // The page makes room for the column rather than going under it.
   useSidePanelRoom(open && wide);
-  const modeName = t(`mode.${mode.toLowerCase()}`);
+  const modeName = groupText(t, "mode", mode.toLowerCase());
   const change = (next: Parameters<typeof changeDisplaySettings>[1]) => changeDisplaySettings(mode, next);
 
   function pick(next: Section) {

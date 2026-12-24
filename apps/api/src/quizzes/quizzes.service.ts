@@ -4,9 +4,11 @@ import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { sendFile } from "../files/send-file.js";
+import { MediaService } from "../media/media.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { MediaLimitsService } from "../storage/media-limits.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
-import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
 import type { Request, Response } from "express";
 import { isValidQuizFileSignature, presentQuizFiles, QUIZ_FILE_LIMITS, QUIZ_FILE_SELECT, quizFileType } from "./quiz-files.js";
@@ -41,6 +43,8 @@ export class QuizzesService {
     private readonly access: AccessPolicyService,
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
+    private readonly limits: MediaLimitsService,
+    private readonly media: MediaService,
   ) {}
 
   /** The quizzes they see, newest change first: their own, their teams' and their organisations' (or one owner's). */
@@ -161,14 +165,26 @@ export class QuizzesService {
     const type = quizFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "audio" ? "A sound is an MP3, M4A, AAC, OGG, WAV, WebM or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
-    await this.quota.assertCanStoreOn(user.id, quiz, file.size);
-    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
-    const stored = await this.storage.putUpload(file, type);
+    // As its team or organisation keeps them (issue #910).
+    const { file: kept, width, height } = await this.limits.fit(quiz, kind === "audio" ? "sound" : kind, file);
+    await this.quota.assertCanStoreOn(user.id, quiz, kept.size);
+    const stored = await this.storage.putUpload(kept, type);
     const created = await this.prisma.client.quizFile.create({
-      data: { quizId, kind, storageKey: stored.hash, mimeType: type, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      data: { quizId, kind, storageKey: stored.hash, mimeType: type, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: user.id },
       select: QUIZ_FILE_SELECT,
     });
     return presentQuizFiles([created])[0]!;
+  }
+
+  /** Something of Media (issue #910) for its questions: a file of its own on the same stored object. */
+  async addFromMedia(user: AuthenticatedUser, quizId: string, mediaId: string): Promise<QuizFileView> {
+    const quiz = await this.changeable(user, quizId);
+    const file = await this.media.asFile(user, quiz, mediaId);
+    const kind: QuizMediaKind = file.kind === "sound" ? "audio" : file.kind;
+    if (file.sizeBytes > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
+    // Picked again: the one it has.
+    const there = await this.prisma.client.quizFile.findFirst({ where: { quizId, kind, storageKey: file.storageKey }, select: QUIZ_FILE_SELECT });
+    return presentQuizFiles([there ?? (await this.prisma.client.quizFile.create({ data: { quizId, ...file, kind }, select: QUIZ_FILE_SELECT }))])[0]!;
   }
 
   /** Refused while a question shows it. */
@@ -239,16 +255,6 @@ function owner(quiz: Pick<QuizRow, "ownerScope" | "ownerUserId" | "ownerTeamId" 
     ownerOrganizationId: quiz.ownerOrganizationId,
     ownerName: quiz.ownerTeam?.name ?? quiz.ownerOrganization?.name ?? null,
   };
-}
-
-async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
-  try {
-    const { default: sharp } = await import("sharp");
-    const { width, height } = await sharp(buffer).metadata();
-    return width && height ? { width, height } : null;
-  } catch {
-    throw new BadRequestException("This picture can't be read");
-  }
 }
 
 function summary(quiz: Omit<QuizRow, "files">, canEdit: boolean): QuizSummary {

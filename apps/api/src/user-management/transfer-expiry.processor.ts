@@ -5,13 +5,14 @@ import type { Queue } from "bullmq";
 import { ContentTransfersService } from "./content-transfers.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { purgeMediaBin } from "../media/media-files.js";
 import { purgeExpiredBin } from "../song-versions/song-bin.service.js";
 
 export const USER_MAINTENANCE_QUEUE = "user-maintenance";
 const PURGE_SCHEDULER_ID = "purge-expired-transfers";
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Hourly: deletes accounts whose transfer link expired unclaimed, with their content, and songs in the bin for 30 days (issue #340). */
+/** Hourly: deletes accounts whose transfer link expired unclaimed, with their content, and songs (issue #340) and Media (issue #910) in their bins for 30 days. */
 @Processor(USER_MAINTENANCE_QUEUE, JOB_WORKER_OPTIONS)
 export class TransferExpiryProcessor extends WorkerHost {
   private readonly logger = new Logger(TransferExpiryProcessor.name);
@@ -29,6 +30,8 @@ export class TransferExpiryProcessor extends WorkerHost {
     if (purged > 0) this.logger.log(`Purged ${purged} expired content transfer(s)`);
     const binned = await purgeExpiredBin(this.prisma, this.storage);
     if (binned > 0) this.logger.log(`Deleted for good ${binned} song(s) from the bin`);
+    const media = await purgeMediaBin(this.prisma, this.storage);
+    if (media > 0) this.logger.log(`Deleted for good ${media} file(s) from Media's bin`);
   }
 }
 

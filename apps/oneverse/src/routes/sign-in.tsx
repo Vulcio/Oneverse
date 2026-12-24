@@ -13,13 +13,13 @@ import { OneverseBrand } from "#/components/brand";
 import { apiClient } from "#/lib/api-client";
 
 /** What brought them here, said above the card: an invitation, an invite link, a set's link. */
-const PROMPTS: Record<SignupPassKind, string> = {
+const PROMPTS = {
   signup: "auth.invitePrompt",
   team: "auth.joinTeamPrompt",
   organization: "organizations.joinPrompt",
   set: "sets.joinSignInPrompt",
   request: "organizations.signup.prompt",
-};
+} as const satisfies Record<SignupPassKind, string>;
 
 function passOf(value: unknown): { kind: SignupPassKind; token: string } | undefined {
   if (typeof value !== "string") return undefined;

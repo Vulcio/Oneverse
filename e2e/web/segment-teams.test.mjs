@@ -73,6 +73,7 @@ try {
     check("one segment to add to, none to change", (await page.getByTestId("set-segment-add").count()) === 1 && (await page.getByTestId("set-segment-more").count()) === 0 && (await page.getByTestId("set-segment-new").count()) === 0);
     const handles = await page.getByTestId("set-song-list").getByRole("button", { name: /^Drag to reorder/ }).evaluateAll((all) => all.map((one) => one.getAttribute("aria-label").replace("Drag to reorder ", "")));
     check("only what's in it is moved", handles.join() === "Lunch,Camp", handles.join());
+    check("a row that can't be moved is only a row", (await page.locator('[data-testid="set-song-list"] > tbody[role], [data-testid="set-song-list"] > tbody[aria-disabled]').count()) === 0);
     await row("News").getByTestId("set-segment-add").click();
     const panel = page.getByTestId("set-add-panel");
     check("nowhere else to put it", (await panel.getByTestId("set-add-segment").locator("option").allInnerTexts()).join() === "News");
@@ -84,7 +85,7 @@ try {
   });
 
   await step("with the keyboard, a screen reader hears where it can't go", async () => {
-    const said = () => page.locator('[id^="DndLiveRegion"]').allInnerTexts().then((all) => all.join(" ").trim());
+    const said = () => page.locator('[id^="dnd-kit-announcement"]').allInnerTexts().then((all) => all.join(" ").trim());
     await page.goto(`${WEB}/sets/${set.id}`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Drag to reorder Lunch" }).focus();

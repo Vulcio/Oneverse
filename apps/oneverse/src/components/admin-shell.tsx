@@ -7,8 +7,9 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { AdminVersion } from "#/components/admin-version";
 import { appAddresses } from "#/lib/apps";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
-type AdminPage = { to: LinkProps["to"] & string; label: string; icon: LucideIcon };
+type AdminPage = { to: LinkProps["to"] & string; label: TextKey; icon: LucideIcon };
 
 /** Admin's pages (issue #850), by what they're about: who's here, the server for every app, then each app's own. */
 const GROUPS: { id: "people" | "server" | "content" | "songverse" | "slides"; pages: AdminPage[] }[] = [

@@ -68,6 +68,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 type Part = Exclude<keyof ScreenTheme, "$schema" | "shows" | "grid" | "masks" | "effects">;
 
@@ -411,7 +412,7 @@ export function ScreenThemeEditor({
   /** The name of a template's part, as its row in the rail says it. */
   function partName(slot: ScreenPartKind, ref: ScreenPartRef | null): string {
     if (!ref) return t("screens.parts.noEffects");
-    if ("builtIn" in ref) return t(`screens.parts.builtIn.${slot}.${ref.builtIn}`);
+    if ("builtIn" in ref) return groupText(t, `screens.parts.builtIn.${slot}`, ref.builtIn);
     return parts.find((one) => one.id === ref.id)?.name ?? "";
   }
 
@@ -763,7 +764,7 @@ export function ScreenThemeEditor({
                   <optgroup label={t("screens.builtIn")}>
                     {SCREEN_TEMPLATES.map((one) => (
                       <option key={one.id} value={`b:${one.id}`}>
-                        {t(`screens.templates.${one.id}.name`)}
+                        {groupText(t, "screens.templates", `${one.id}.name`)}
                       </option>
                     ))}
                   </optgroup>
@@ -930,7 +931,7 @@ function PartPicker({ slot, value, parts, onPick }: { slot: ScreenPartKind; valu
           <optgroup label={t("screens.parts.builtInTitle")}>
             {builtIns.map((one) => (
               <option key={one.id} value={`b:${one.id}`}>
-                {t(`screens.parts.builtIn.${slot}.${one.id}`)}
+                {groupText(t, `screens.parts.builtIn.${slot}`, one.id)}
               </option>
             ))}
           </optgroup>
@@ -1328,7 +1329,7 @@ function ShaderSettings({
                   builtIn === one.id ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {t(`screens.editor.shaders.${one.id}`)}
+                {groupText(t, "screens.editor.shaders", one.id)}
               </button>
             ))}
           </div>

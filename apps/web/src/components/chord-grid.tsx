@@ -827,7 +827,7 @@ export function ChordGrid({
       if (!move.ok) return { tone: "bad", text: problemOf(move) };
       if (move.by === 0) return { tone: "live", text: t("chordGrid.staysHere") };
       if (mode === "ripple") {
-        const parts = [move.moved.length > 0 ? t("chordGrid.rippleMoves", { count: move.moved.length }) : t("chordGrid.rippleNone")];
+        const parts: string[] = [move.moved.length > 0 ? t("chordGrid.rippleMoves", { count: move.moved.length }) : t("chordGrid.rippleNone")];
         if (move.bars > 0) parts.push(t("chordGrid.barsGained", { count: move.bars }));
         if (move.bars < 0) parts.push(t("chordGrid.barsLost", { count: -move.bars }));
         return { tone: "live", text: parts.join(" ") };

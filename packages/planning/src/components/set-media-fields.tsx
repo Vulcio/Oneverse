@@ -1,5 +1,5 @@
-import type { SetlistDetail, SetlistItem, SetMediaInput } from "@oneverse/core";
-import { Scissors } from "lucide-react";
+import type { MediaItem, SetlistDetail, SetlistItem, SetMediaInput } from "@oneverse/core";
+import { Images, Scissors } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -10,11 +10,12 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { cn } from "@oneverse/ui/lib/utils";
 import { usePlanning } from "../host";
+import { MediaPicker } from "./media-picker";
 
 export type SetMediaKind = "photos" | "video" | "audio";
 
 export interface SetMediaFormProps {
-  set: Pick<SetlistDetail, "id">;
+  set: Pick<SetlistDetail, "id" | "teamId" | "teamName">;
   kind: SetMediaKind;
   /** The item to change; left out, a new one, in `segmentId`. */
   item?: SetlistItem;
@@ -35,11 +36,12 @@ export function useNewItem({ set, segmentId }: Pick<SetMediaFormProps, "set" | "
   };
 }
 
-/** A photo or a track of the list: one the item has (`slideId`), or one to send (`file`). */
+/** A photo or a track of the list: one the item has (`slideId`), one to send (`file`), or one of Media's (`mediaId`, issue #910). */
 export interface MediaEntry {
   key: string;
   slideId?: string;
   file?: File;
+  mediaId?: string;
   name: string;
   /** A track's length, when this browser could read it. */
   seconds?: number | null;
@@ -48,7 +50,7 @@ export interface MediaEntry {
 /**
  * Saves a list of photos or tracks: the new ones sent one after the other,
  * so they're added in this order, then all of them put in the list's order
- * and shown as chosen. `had`: the slides the item had when it was read.
+ * and shown as chosen; those that aren't from Media also kept there with `keep`. `had`: the slides the item had when it was read.
  */
 export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaFormProps, "kind">) {
   const { api } = usePlanning();
@@ -56,22 +58,24 @@ export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaForm
   const newItem = useNewItem({ set, segmentId });
   const [sending, setSending] = useState<{ done: number; of: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const keepInMedia = useKeepInMedia(set);
   const had = useRef<string[]>([]);
   const slidesOf = async (itemId: string) => ((await api.getSetlistSong(set.id, itemId)).deck?.document.slides ?? []).map((slide) => slide.id);
 
   /** `shown`: what's chosen, given each entry's slide (none before it's sent). Answers what couldn't be sent. */
-  const save = async <T extends MediaEntry>(all: T[], name: string, shown: (slideOf: (entry: T) => string | undefined) => SetMediaInput): Promise<T[]> => {
+  const save = async <T extends MediaEntry>(all: T[], name: string, shown: (slideOf: (entry: T) => string | undefined) => SetMediaInput, keep = false): Promise<T[]> => {
     setError(null);
-    const files = all.filter((entry) => entry.file);
+    const files = all.filter((entry) => entry.file || entry.mediaId);
     const failed = new Map<T, string>();
-    const problem = () => (failed.size ? t("sets.media.someFailed", { names: [...failed.keys()].map((entry) => entry.name).join(", "), reason: [...failed.values()][0] }) : undefined);
+    const problem = () => (failed.size ? t("sets.media.someFailed", { names: [...failed.keys()].map((entry) => entry.name).join(", "), reason: [...failed.values()][0] ?? "" }) : undefined);
     setSending({ done: 0, of: files.length });
     try {
       const itemId = item?.id ?? (await newItem(name, shown(() => undefined)));
       for (const [index, entry] of files.entries()) {
         setSending({ done: index, of: files.length });
         try {
-          await api.uploadSetMedia(set.id, itemId, entry.file!, entry.file!.name, entry.seconds);
+          if (entry.file) await api.uploadSetMedia(set.id, itemId, entry.file, entry.file.name, entry.seconds);
+          else await api.addSetMediaFromMedia(set.id, itemId, { mediaIds: [entry.mediaId!] });
         } catch (err) {
           failed.set(entry, messageOf(err));
         }
@@ -89,7 +93,8 @@ export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaForm
       const changed = await api.updateSetlistItem(set.id, itemId, { media: { name, shown: shown(slideOf), order, removed: had.current.filter((id) => !order.includes(id)) } });
       had.current = order;
       if (failed.size) setError(problem()!);
-      onSaved(changed, name, problem());
+      const notKept = keep ? await keepInMedia(itemId, all.flatMap((entry) => (entry.mediaId ? [] : (slideOf(entry) ?? [])))) : undefined;
+      onSaved(changed, name, problem() ?? notKept);
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -98,6 +103,45 @@ export function useSaveList({ set, item, segmentId, onSaved }: Omit<SetMediaForm
     return [...failed.keys()];
   };
   return { save, had, sending, error, setError, status: sending?.of ? t("sets.media.sending", { done: sending.done + 1, count: sending.of }) : null };
+}
+
+/** Keeps what a saved item shows in Media (issue #910): what went wrong, the item being in the set all the same. */
+export function useKeepInMedia(set: Pick<SetlistDetail, "id">) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  return (itemId: string, slides?: string[]): Promise<string | undefined> =>
+    slides?.length === 0
+      ? Promise.resolve(undefined)
+      : api.keepSetMedia(set.id, itemId, { slides }).then(
+          () => undefined,
+          (err: unknown) => t("media.keep.failed", { reason: messageOf(err) }),
+        );
+}
+
+/** Kept in Media only when it's asked for: a team's set, in the team's; else in its owner's. */
+export function KeepField({ set, checked, onChange }: { set: SetMediaFormProps["set"]; checked: boolean; onChange: (checked: boolean) => void }) {
+  const { t } = useTranslation();
+  return <Check checked={checked} onChange={onChange} label={set.teamName ? t("media.keep.inTeam", { team: set.teamName }) : t("media.keep.inMine")} testId="set-media-keep" />;
+}
+
+/** Picking from Media, in place of the form; `null` when it isn't being done. */
+export function useFromMedia({ set, kind, multiple, onPick }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void }) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const [picking, setPicking] = useState(false);
+  const pick = (items: MediaItem[]) => {
+    onPick(items);
+    setPicking(false);
+  };
+  return {
+    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} /> : null,
+    button: (
+      <Button type="button" variant="outline" className="self-start" onClick={() => setPicking(true)} data-testid="set-media-from">
+        <Images />
+        {t("media.picker.button")}
+      </Button>
+    ),
+  };
 }
 
 /** `list` with the one at `key` moved to `to`; as it was when it can't go there. */

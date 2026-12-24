@@ -56,6 +56,7 @@ Ses administrateurs peuvent aussi :
 - créer des **liens d'invitation** : avec un rôle, une expiration et un nombre d'utilisations, comme ceux d'une équipe (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)). Qui en ouvre un rejoint l'organisation, après s'être connecté ou avoir créé un compte - même sur un serveur où seules les personnes invitées peuvent s'inscrire ;
 - connecter son propre serveur Songverse Sonic dans **Séparation en pistes**, quand ce Songverse le permet : les chants de ses équipes y sont séparés en pistes, sauf si une équipe connecte le sien (voir [Votre propre serveur de séparation](/fr/sonic/)) ;
 - garder les fichiers des chants de ses équipes dans son propre bucket sous **Stockage propre**, quand ce Songverse le permet (voir [Son propre stockage](/fr/organizations/#son-propre-stockage)) ;
+- choisir sous **Images et vidéos** comment sont gardées celles que ses équipes ajoutent, dans la [médiathèque](/fr/media/), les déroulés et les présentations : en Full HD, en 4K ou à la taille envoyée, avec l'image et la vidéo les plus lourdes acceptées. Sans choix, celui du serveur s'applique ;
 - **Supprimer l'organisation** : ses équipes restent, à part entière (pas tant qu'elle utilise son propre stockage : arrêtez-le d'abord).
 
 **Quitter l'organisation** vous retire d'elle et de ses équipes ; son seul administrateur nomme d'abord quelqu'un d'autre administrateur.

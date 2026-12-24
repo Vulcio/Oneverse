@@ -9,6 +9,7 @@ import { setsEndpoints } from "./endpoints/sets.js";
 import { screensEndpoints } from "./endpoints/screens.js";
 import { songRequestsEndpoints } from "./endpoints/song-requests.js";
 import { decksEndpoints } from "./endpoints/decks.js";
+import { mediaEndpoints } from "./endpoints/media.js";
 import { quizzesEndpoints } from "./endpoints/quizzes.js";
 import type { EndpointContext } from "./endpoints/context.js";
 import { ApiError } from "./error.js";
@@ -21,6 +22,7 @@ export * from "./types/bibles.js";
 export * from "./types/charts.js";
 export * from "./types/events.js";
 export * from "./types/files.js";
+export * from "./types/media.js";
 export * from "./types/notes.js";
 export * from "./types/notifications.js";
 export * from "./types/offline.js";
@@ -113,6 +115,7 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
     ...screensEndpoints(endpoints),
     ...songRequestsEndpoints(endpoints),
     ...decksEndpoints(endpoints),
+    ...mediaEndpoints(endpoints),
     ...quizzesEndpoints(endpoints),
   };
 }

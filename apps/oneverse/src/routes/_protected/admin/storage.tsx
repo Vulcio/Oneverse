@@ -1,8 +1,9 @@
-import { ATTACHMENT_TYPES, MAX_FILE_SIZE_LIMIT_MB, type FileSizeLimits, type SaveFileSizeLimitsRequest, type StorageLimits } from "@oneverse/core";
+import { ATTACHMENT_TYPES, MAX_FILE_SIZE_LIMIT_MB, MEDIA_DEFAULT_SIDE, MEDIA_MOST_MB, type FileSizeLimits, type SaveFileSizeLimitsRequest, type StorageLimits } from "@oneverse/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
+import { MediaLimitsCard } from "@oneverse/planning/components/media-limits-card";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -193,6 +194,15 @@ function AdminStoragePage() {
 
       <StorageLimitsCard limits={limits} />
       <FileSizeLimitsCard limits={fileSizes} />
+      <MediaLimitsCard
+        server
+        said={limits}
+        usual={{ side: MEDIA_DEFAULT_SIDE, picture: MEDIA_MOST_MB.picture, video: MEDIA_MOST_MB.video }}
+        onSave={async (said) => {
+          await apiClient.adminSaveStorageLimits(said);
+          await router.invalidate();
+        }}
+      />
       <UnusedFilesCard initial={unused} />
 
       <Card>

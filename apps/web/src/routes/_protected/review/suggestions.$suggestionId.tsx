@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { ApiError } from "@oneverse/core";
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
@@ -13,6 +14,7 @@ import { Textarea } from "@oneverse/ui/components/textarea";
 import { apiClient } from "#/lib/api-client";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 export const Route = createFileRoute("/_protected/review/suggestions/$suggestionId")({
   // Not theirs to see (or gone): home, as the review queue sends who isn't a reviewer.
@@ -148,11 +150,11 @@ function ReviewSuggestion() {
 }
 
 /** "chart", "details.title", "defaults.key", "credits" as the song page names them. */
-function partLabel(part: string, t: (key: string) => string): string {
+function partLabel(part: string, t: TFunction): string {
   if (part === "chart") return t("history.headings.chart");
   if (part === "credits") return t("history.headings.credits");
   const field = part.slice(part.indexOf(".") + 1);
   if (field === "durationSeconds") return t("songEditor.fields.duration");
   if (field === "copyrightYear" || field === "publisher") return t(`history.fields.${field}`);
-  return t(`songEditor.fields.${field}`);
+  return groupText(t, "songEditor.fields", field);
 }

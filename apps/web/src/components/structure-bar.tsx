@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { foldRepeatedPasses, passSelector } from "@oneverse/screen/components/song-chart";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /**
  * The pass being sung: the last one whose top has scrolled past the upper
@@ -144,7 +145,7 @@ export function StructureBar({ steps, chart, current, onPick, music, className }
   const passes = useMemo(() => new Map((chart?.passes ?? []).map((pass) => [pass.id, pass])), [chart]);
   const names = chips.map(({ step }) => {
     const pass = passes.get(step.passId);
-    const typeName = (type: string) => t(`chart.sections.${type}`);
+    const typeName = (type: string) => groupText(t, "chart.sections", type);
     return (pass && passName(pass, pass.section, pass.section.number, typeName)) || `${typeName(step.type)}${step.number ? ` ${step.number}` : ""}`;
   });
   const times = (chip: StructureChip) => (chip.passIds.length > 1 ? `×${chip.passIds.length}` : "");

@@ -34,6 +34,7 @@ import { playPiano, strum } from "#/lib/chord-sound";
 import { KeyboardDiagram } from "#/components/keyboard-diagram";
 import { ButtonGroup } from "@oneverse/ui/components/button-group";
 import { cn } from "@oneverse/ui/lib/utils";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 /**
  * Chord diagrams beside a chart (issue #207): off unless the player chose an
@@ -235,7 +236,7 @@ function shownName(chord: string, notation: ChordNotationValue) {
   return prettyChord(notation === "SOLFEGE" ? formatChord(chord, "solfege") : chord);
 }
 
-const STRIP_TITLE: Record<Instrument, string> = { guitar: "chords.guitar", ukulele: "chords.ukulele", piano: "chords.piano" };
+const STRIP_TITLE: Record<Instrument, TextKey> = { guitar: "chords.guitar", ukulele: "chords.ukulele", piano: "chords.piano" };
 
 /**
  * The song's chords, each once, in the order they first come, as small

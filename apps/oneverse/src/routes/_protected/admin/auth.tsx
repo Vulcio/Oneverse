@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/_protected/admin/auth")({
   component: AdminAuthPage,
 });
 
-function sourceLabel(t: (key: string) => string, source: "database" | "env" | "none"): string {
+function sourceLabel(t: TFunction, source: "database" | "env" | "none"): string {
   return source === "database"
     ? t("admin.authSourceDatabase")
     : source === "env"

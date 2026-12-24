@@ -143,7 +143,10 @@ export function AudienceSelect({
 /** Who sees a file, for someone who can't change it. */
 export function audienceText(attachment: Attachment, t: TFunction, locale: string): string {
   const by = attachment.uploadedBy?.displayName;
-  if (attachment.visibility === "TEAM") return t(by ? "fileVisibility.sharedByWithTeam" : "fileVisibility.sharedWithTeam", { name: by, team: attachment.visibleToTeam?.name ?? "" });
+  if (attachment.visibility === "TEAM") {
+    const team = attachment.visibleToTeam?.name ?? "";
+    return by ? t("fileVisibility.sharedByWithTeam", { name: by, team }) : t("fileVisibility.sharedWithTeam", { team });
+  }
   if (attachment.visibility === "PRIVATE") return t("fileVisibility.privateOf", { name: by ?? "" });
   if (attachment.visibility === "SHARED") return by ? t("fileVisibility.sharedByWithPeople", { name: by }) : t("fileVisibility.sharedWithPeople");
   if (attachment.visibility === "SET") return t("fileVisibility.sharedByWithSet", { name: by ?? "", set: attachment.multitrackSetlist ? setlistTitle(attachment.multitrackSetlist, t, locale) : "" });
@@ -468,7 +471,7 @@ export function MultitrackBox({
       {/* Separated (issues #63, #175): with which models, and whether its finer version is in. */}
       {separation ? (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="multitrack-separation">
-          {separationModels(separation) ? t("separation.models", { models: separationModels(separation) }) : null}
+          {separationModels(separation) ? t("separation.models", { models: separationModels(separation) ?? "" }) : null}
           {separation.hqDone ? <HighQuality /> : separation.hqRequested && separation.status === "FAST_READY" ? <span>{t("separation.finerComing")}</span> : null}
         </p>
       ) : null}

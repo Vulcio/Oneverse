@@ -8,6 +8,10 @@ export interface StorageLimits {
   defaultTeamLimitMb: number;
   teamIsBuiltIn: boolean;
   builtInTeamDefaultMb: number;
+  /** What images and videos are kept as where no organisation says (issue #910); null: the built-in ones. */
+  mediaMaxSide: number | null;
+  mediaMaxPictureMb: number | null;
+  mediaMaxVideoMb: number | null;
 }
 
 /** An archive of what someone, a team or an organisation owns (issue #351): made, or imported. */
@@ -30,8 +34,8 @@ export interface ContentArchive {
 
 /** What an archive's import did. */
 export interface ArchiveImportSummary {
-  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "notes" | "files" | "teams", number>;
-  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes", number>;
+  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "notes" | "files" | "teams", number> & { /** Left out in an answer from before Media (issue #910). */ media?: number };
+  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes", number> & { media?: number };
   leftOut: string[];
   leftOutCount: number;
 }

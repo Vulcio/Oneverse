@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 const DOCS = "https://docs.oneverse.top";
 
@@ -60,10 +61,10 @@ export function OrganizationSetupCard({ setup, onPage, onDismiss }: { setup: Org
               {step.done ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-label={t("organizations.setup.done")} /> : <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />}
               <div className="min-w-0">
                 <p className="text-sm font-medium">
-                  {t(`organizations.setup.${step.key}`)}
+                  {groupText(t, "organizations.setup", step.key)}
                   {step.optional ? <span className="font-normal text-muted-foreground"> · {t("organizations.setup.optional")}</span> : null}
                 </p>
-                <p className="text-xs text-muted-foreground">{t(`organizations.setup.${step.key}Hint`)}</p>
+                <p className="text-xs text-muted-foreground">{groupText(t, "organizations.setup", `${step.key}Hint`)}</p>
                 {step.extra}
                 <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
                   {step.anchor ? (

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import en from "../i18n/locales/en.js";
 import fr from "../i18n/locales/fr.js";
@@ -18,21 +16,17 @@ describe("locales", () => {
     expect([...french].filter((key) => !english.has(key))).toEqual([]);
   });
 
-  it("has every message the apps ask for by its whole key", () => {
-    const root = join(import.meta.dirname, "../../../..");
-    const sources = ["apps", "packages"].flatMap((kind) => readdirSync(join(root, kind)).map((name) => join(root, kind, name, "src")));
-    const files = sources.flatMap((dir) => {
-      try {
-        return readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".tsx")).map((file) => join(dir, file));
-      } catch {
-        return []; // A package without a src.
-      }
+  // The types check what's given to a text against its English words (packages/ui/src/i18next.d.ts), not the French.
+  it("French names only values its English text is given", () => {
+    const values = (text: unknown) => new Set([...String(text).matchAll(/\{\{\s*([\w.]+)/g)].map((match) => match[1]!));
+    const texts = (messages: object, prefix = ""): [string, unknown][] =>
+      Object.entries(messages).flatMap(([key, value]) => (value && typeof value === "object" ? texts(value, `${prefix}${key}.`) : [[`${prefix}${key}`, value] as [string, unknown]]));
+    const english = new Map(texts(en));
+    const unknown = texts(fr).flatMap(([key, text]) => {
+      // A plural is always given its count, whether or not its English words say it.
+      const given = values(english.get(key)).union(new Set(/_(one|other)$/.test(key) ? ["count"] : []));
+      return [...values(text).difference(given)].map((name) => `${key}: {{${name}}}`);
     });
-    expect(files.length).toBeGreaterThan(100);
-    const known = new Set(keys(en));
-    const missing = files.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/\bt\("(\w+(?:\.[\w-]+)+)"/g)].map((match) => match[1]!).filter((key) => !known.has(key) && !known.has(`${key}_other`)).map((key) => `${key} (${file.slice(root.length + 1)})`),
-    );
-    expect(missing).toEqual([]);
+    expect(unknown).toEqual([]);
   });
 });

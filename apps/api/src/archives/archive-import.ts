@@ -6,7 +6,8 @@ import type { Readable } from "node:stream";
 import type { z } from "zod";
 import type { AccessPolicyService } from "../access/access-policy.service.js";
 import { joinTeamOrganization } from "../organizations/organizations.service.js";
-import { DECK_FILE_LIMITS } from "../decks/deck-files.js";
+import { DECK_FILE_LIMITS, deckFileType } from "../decks/deck-files.js";
+import { readMediaUse } from "../media/media-files.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { QUIZ_FILE_LIMITS, quizFileType } from "../quizzes/quiz-files.js";
 import { capabilitiesOf } from "../roles/capabilities.js";
@@ -112,6 +113,7 @@ export async function readArchiveContent(
     notes: part(ARCHIVE_FILES.notes, ArchiveContentSchemas.notes, []),
     decks: part(ARCHIVE_FILES.decks, ArchiveContentSchemas.decks, []),
     quizzes: part(ARCHIVE_FILES.quizzes, ArchiveContentSchemas.quizzes, []),
+    media: part(ARCHIVE_FILES.media, ArchiveContentSchemas.media, []),
   };
 }
 
@@ -174,6 +176,7 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
       await importSongbooks(run);
       await importQuizzes(run);
       await importDecks(run);
+      await importMedia(run);
       await importSets(run);
       await pointMultitracksAtSets(run);
       await importNotes(run);
@@ -229,6 +232,10 @@ async function checkStorage(deps: ImportDeps, content: ArchiveContent, teamMap: 
   for (const one of [...content.decks, ...content.quizzes]) {
     const key = teamMap.ownerOf(one.teamId).ownerTeamId ?? "me";
     for (const file of one.files) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
+  }
+  for (const { teamId, file } of content.media) {
+    const key = teamMap.ownerOf(teamId).ownerTeamId ?? "me";
+    if (file) bytesByOwner.set(key, (bytesByOwner.get(key) ?? 0) + bytesOf(file));
   }
   for (const [key, bytes] of bytesByOwner) {
     if (key === "me") await deps.quota.assertCanStore(importerId, bytes);
@@ -710,6 +717,42 @@ async function importDecks(run: ImportRun) {
     await tx.deck.update({ where: { id: made.id }, data: { document: renameDeckFiles(document, (id) => ids.get(id)) as object } });
     run.deckIds.set(deck.id, made.id);
     summary.result.created.decks += 1;
+  }
+}
+
+/** What's kept in Media (issue #910): the same file, or YouTube video, its new owner has there already is kept as it is. */
+async function importMedia(run: ImportRun) {
+  const { tx, summary } = run;
+  for (const { teamId, kind, name, use, youtube, file, seconds } of run.content.media) {
+    const owner = run.teamMap.ownerOf(teamId);
+    const type = file && kind !== "youtube" ? deckFileType(kind, file.mimeType) : null;
+    const size = file && run.present.get(file.sha256);
+    if (kind === "youtube" ? !youtube : !type || size === undefined || size > type.limit) {
+      summary.leave(`"${name}" of Media: ${file && size === undefined ? "not in the archive" : "it can't be read"}`);
+      continue;
+    }
+    const what = kind === "youtube" ? { youtubeId: youtube! } : { storageKey: file!.sha256 };
+    const of = { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId };
+    if (await tx.mediaFile.count({ where: { ...of, ...what, deletedAt: null } })) {
+      summary.result.kept.media += 1;
+      continue;
+    }
+    const usual = readMediaUse(use);
+    await tx.mediaFile.create({
+      data: {
+        ...of,
+        ...what,
+        kind,
+        name: name.slice(0, 120),
+        ...(usual && { use: usual }),
+        ...(type && { mimeType: type.mimeType, filename: file!.filename.slice(0, 200), sizeBytes: size!, width: file!.width ?? null, height: file!.height ?? null }),
+        seconds: seconds ?? null,
+        uploadedByUserId: run.importerId,
+        ...(kind === "youtube" && { previewedAt: new Date() }),
+      },
+    });
+    summary.result.created.media += 1;
+    if (file) summary.result.created.files += 1;
   }
 }
 

@@ -1,11 +1,7 @@
 import { AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { oneverseUrl } from "@oneverse/app/public-env";
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
-import { canEditSetItem, keptSetDetail, keptSongbook, moveSetRow, onlineOrKept, setRows, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
-import { setInOrder } from "@oneverse/planning/components/set-segments";
+import { canEditSetItem, keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
 import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -45,8 +41,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { bibleTurnedOn } from "#/lib/bible";
-import { useReorderSpeech } from "#/lib/reorder-speech";
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
+import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
@@ -769,7 +765,7 @@ function PanelEntry({
   /** The song playing in Live (issue #199): marked, beyond the page you're on. */
   now?: string | null;
   /** Dragged to another place (issue #199): the list item's ref and style, and the handle. */
-  sortable?: { ref: (node: HTMLElement | null) => void; style: CSSProperties; handle: ReactNode; dragging: boolean };
+  sortable?: { ref: (node: HTMLElement | null) => void; handle: ReactNode; dragging: boolean };
   /** On its right, beside the link (issue #199): a set song's details and transition. */
   trailing?: ReactNode;
   children: (className: string, content: ReactNode) => ReactNode;
@@ -831,7 +827,7 @@ function PanelEntry({
     );
   if (!sortable && !trailing) return <li>{link}</li>;
   return (
-    <li ref={sortable?.ref} style={sortable?.style} className={cn("flex items-stretch bg-sidebar", sortable?.dragging && "relative z-10 shadow-md")} data-testid="sidebar-set-song">
+    <li ref={sortable?.ref} className={cn("flex items-stretch bg-sidebar", sortable?.dragging && "relative z-10 shadow-md")} data-testid="sidebar-set-song">
       {link}
       {trailing ? <div className={cn("flex shrink-0 items-center gap-1 border-b pr-1 pl-0.5", active && "bg-sidebar-accent")}>{trailing}</div> : null}
       {sortable?.handle}
@@ -1185,8 +1181,6 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
   const { progress, shared: playedShared } = useShownSetProgress(setId);
   const [set, setSet] = useState<SetlistDetail | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const accessibility = useReorderSpeech(set);
   // The operator's view (issue #277): a song opens its slides there, and the one on the screens is the one playing.
   const operating = pathname === `/sets/${setId}/operate`;
   const looked = useRouterState({ select: (s) => (operating ? ((s.location.search as { item?: string }).item ?? null) : null) });
@@ -1213,15 +1207,12 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
   }
 
   // Moved by its handle (issue #199): shown at once, saved, and Live's previous and next follow.
-  async function onDragEnd({ active, over }: DragEndEvent) {
-    if (!set || !over || active.id === over.id) return;
+  async function reorder(moved: SetlistDetail, ids: string[]) {
     const before = set;
-    const moved = setInOrder(set, moveSetRow(setRows(set), String(active.id), String(over.id)));
-    if (!moved) return;
-    setSet(moved.set);
+    setSet(moved);
     setReorderError(null);
     try {
-      await apiClient.reorderSetlistItems(set.id, moved.ids);
+      await apiClient.reorderSetlistItems(moved.id, ids);
       await router.invalidate();
     } catch (error) {
       setSet(before);
@@ -1312,14 +1303,14 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
       {failed ? (
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : set ? (
-        // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
-        <DndContext id="sidebar-set-songs" sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void onDragEnd(event)} accessibility={accessibility}>
-          <SortableContext items={setRows(set).map((row) => row.id)} strategy={verticalListSortingStrategy}>
+        <ReorderRows id="sidebar-set-songs" set={set} onReorder={(moved, ids) => void reorder(moved, ids)}>
+          {(rows) => (
             <PanelList empty={t("sets.emptySet")}>
-              {setRows(set).map((row) => row.kind === "segment" ? <SetSegmentEntry key={row.id} segment={row.segment} /> : (
+              {rows.map(({ row, index: place }) => row.kind === "segment" ? <SetSegmentEntry key={row.id} place={place} segment={row.segment} /> : (
                 // Its place in the whole set, whatever its segment (issue #887).
                 <SetSongEntry
                   key={row.id}
+                  place={place}
                   set={set}
                   item={row.item}
                   index={set.items.indexOf(row.item)}
@@ -1332,18 +1323,18 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
                 />
               ))}
             </PanelList>
-          </SortableContext>
-        </DndContext>
+          )}
+        </ReorderRows>
       ) : null}
     </>
   );
 }
 
 /** A segment's heading (issue #887): items are dropped around it; it's renamed and moved on the set's page. */
-function SetSegmentEntry({ segment }: { segment: SetSegment }) {
-  const { setNodeRef, transform, transition } = useSortable({ id: segment.id, disabled: { draggable: true } });
+function SetSegmentEntry({ place, segment }: { place: number; segment: SetSegment }) {
+  const { ref } = useReorderRow({ id: segment.id, index: place, movable: false });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className="truncate px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground first:pt-1.5" data-testid="sidebar-set-segment">
+    <li ref={ref} className="truncate px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground first:pt-1.5" data-testid="sidebar-set-segment">
       {segment.name}
     </li>
   );
@@ -1354,6 +1345,7 @@ const DETAIL_WIDTHS: Record<Exclude<SetListDetailValue, "TRANSITION">, string> =
 
 /** A song of the set in the sidebar: in Live, the one playing marked, the ones played quieter; moved by its handle by who can change the set. */
 function SetSongEntry({
+  place,
   set,
   item,
   index,
@@ -1364,6 +1356,8 @@ function SetSongEntry({
   details,
   onTransition,
 }: {
+  /** Among the rows, segments counted. */
+  place: number;
   set: SetlistDetail;
   item: SetlistDetail["items"][number];
   index: number;
@@ -1380,7 +1374,7 @@ function SetSongEntry({
   // Moved here in Live (issue #199); elsewhere the set's page has its own list to reorder.
   const editable = canEditSetItem(set, item);
   const movable = editable && mode === "live";
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable, attributes: { roleDescription: t("sets.reorder.role") } });
+  const { ref, handle, dragging } = useReorderRow({ id: item.id, index: place, movable });
   const song = item.song;
   const title = setItemTitle(item, t);
   const baseKey = song?.key && item.arrangement ? (transposeKey(song.key, item.arrangement.transposeSteps) ?? song.key) : (song?.key ?? null);
@@ -1417,15 +1411,12 @@ function SetSongEntry({
       sortable={
         movable
           ? {
-              ref: setNodeRef,
-              style: { transform: CSS.Translate.toString(transform), transition },
-              dragging: isDragging,
+              ref,
+              dragging,
               handle: (
                 <button
                   type="button"
-                  ref={setActivatorNodeRef}
-                  {...attributes}
-                  {...listeners}
+                  {...handle}
                   className="flex w-7 shrink-0 cursor-grab touch-none items-center justify-center border-b text-muted-foreground hover:bg-sidebar-accent hover:text-foreground active:cursor-grabbing"
                   aria-label={t("sets.dragToReorder", { title })}
                   data-testid="sidebar-drag-handle"

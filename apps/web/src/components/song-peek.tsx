@@ -17,6 +17,7 @@ import { RecordingListen, YouTubeListen, type ListenSource } from "#/components/
 import { apiClient } from "#/lib/api-client";
 import { setFavorite, useIsFavorite } from "#/lib/favorites";
 import { wholeRecordingOf } from "#/lib/stem-files";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** A song as a shelf has it: enough for its cover and name while the rest is fetched. */
 export type PeekSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "writtenBy" | "imageUrl" | "private" | "isFavorite" | "tags" | "songbookReferences" | "versionName">>;
@@ -150,7 +151,7 @@ export function SongPeek({ songs, index, onIndexChange, onClose, from, onFavorit
     defaults?.tempo ? t("library.peek.bpm", { tempo: Math.round(defaults.tempo) }) : null,
     defaults?.timeSignature ? `${defaults.timeSignature.numerator}/${defaults.timeSignature.denominator}` : null,
   ].filter((fact) => fact !== null);
-  const passage = detail ? chorusOf(detail, (type) => t(`chart.sections.${type}`)) : null;
+  const passage = detail ? chorusOf(detail, (type) => groupText(t, "chart.sections", type)) : null;
   const tags = detail?.tags ?? song?.tags ?? [];
   const references = detail?.songbookReferences ?? song?.songbookReferences ?? [];
   const artists = (song?.artists ?? []).map((artist) => artist.source).filter((name): name is string => !!name);

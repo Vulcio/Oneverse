@@ -8,7 +8,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { AUDIO_ACCEPT, audioFile, audioLength } from "../audio-file";
 import { usePlanning } from "../host";
-import { Check, DropZone, Field, MediaForm, messageOf, movedTo, NameField, Trimmer, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
+import { Check, DropZone, Field, KeepField, MediaForm, messageOf, movedTo, NameField, Trimmer, useFromMedia, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
 
 /** `seconds`: its file's whole length; `start` and `end`, the part of it played, as typed. */
 interface Track extends MediaEntry {
@@ -43,6 +43,13 @@ export function AudioForm({ set, item, segmentId, onSaved }: SetMediaFormProps) 
   const [reading, setReading] = useState(0);
   /** The track whose part is being picked. */
   const [trimming, setTrimming] = useState<string | null>(null);
+  const [keep, setKeep] = useState(false);
+  const fromMedia = useFromMedia({
+    set,
+    kind: "sound",
+    multiple: true,
+    onPick: (items) => setTracks((now) => [...(now ?? []), ...items.map((one) => ({ key: crypto.randomUUID(), mediaId: one.id, name: one.name, seconds: one.seconds, url: one.url ?? "", start: one.use?.start ? deckVideoTime(one.use.start, exact) : "", end: one.use?.end ? deckVideoTime(one.use.end, exact) : "" }))]),
+  });
   const addresses = useRef<string[]>([]);
   useEffect(() => () => addresses.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const itemId = item?.id;
@@ -100,13 +107,15 @@ export function AudioForm({ set, item, segmentId, onSaved }: SetMediaFormProps) 
       loop,
       title,
       tracks: Object.fromEntries(all.flatMap((track) => (slideOf(track) ? [[slideOf(track)!, { ...(track.name.trim() && { name: track.name.trim() }), ...partOf(track), ...(track.seconds && { duration: track.seconds }) }]] : []))),
-    }));
+    }), keep);
     if (failed.length && itemId) setTracks([...(await read(itemId)), ...failed]);
   };
 
+  if (fromMedia.picker) return fromMedia.picker;
   return (
     <MediaForm busy={!!sending} disabled={!all.length || reading > 0 || all.length > SET_TRACKS_MAX || wrong} editing={!!item} error={error} onSubmit={() => void submit()} status={status}>
       <DropZone accept={AUDIO_ACCEPT} multiple label={t("sets.media.chooseAudio")} hint={t("sets.media.audioKinds")} onFiles={(files) => void add(files)} testId="set-media-audio" />
+      {fromMedia.button}
       {reading > 0 ? <Spinner className="size-4" /> : null}
       {all.length > SET_TRACKS_MAX ? <FieldError>{t("sets.media.tooManyTracks", { count: SET_TRACKS_MAX })}</FieldError> : null}
       {all.length > 0 ? (
@@ -155,6 +164,7 @@ export function AudioForm({ set, item, segmentId, onSaved }: SetMediaFormProps) 
       <NameField value={name} onChange={setName} placeholder={unnamed} />
       <Check checked={loop} onChange={setLoop} label={t("sets.media.loopAudio")} testId="set-media-loop" />
       <Check checked={title} onChange={setTitle} label={t("sets.media.showTitle")} testId="set-media-title" />
+      {all.some((track) => !track.mediaId) ? <KeepField set={set} checked={keep} onChange={setKeep} /> : null}
     </MediaForm>
   );
 }

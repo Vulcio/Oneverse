@@ -11,6 +11,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { stopGroovePreview, toggleGroovePreview, useGroovePreview } from "#/lib/groove-preview";
 import { ToolButton } from "./block-tools";
 import { sectionNumberIn } from "./document";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** A section's groove, as the document keeps it (issue #105). */
 interface SectionGrooveAttr {
@@ -131,11 +132,11 @@ export function GrooveButton({ editor, disabled, timeSignature, tempo }: { edito
                   <option value="">{t("grooves.noGroove")}</option>
                   {styles.map((one) => (
                     <option key={one.id} value={one.id}>
-                      {t(`grooves.styles.${one.id}`)}
+                      {groupText(t, "grooves.styles", one.id)}
                     </option>
                   ))}
                 </NativeSelect>
-                {style ? <span className="text-xs font-normal text-muted-foreground">{t(`grooves.about.${style.id}`)}</span> : null}
+                {style ? <span className="text-xs font-normal text-muted-foreground">{groupText(t, "grooves.about", style.id)}</span> : null}
               </label>
               {style ? (
                 <ul className="flex flex-col divide-y rounded-lg border">
@@ -203,7 +204,7 @@ export function GrooveButton({ editor, disabled, timeSignature, tempo }: { edito
 export function SectionGrooveTag({ groove }: { groove: SectionGrooveAttr | null | undefined }) {
   const { t } = useTranslation();
   if (!groove || !grooveStyle(groove.styleId)) return null;
-  const variant = (GROOVE_VARIANTS as readonly string[]).includes(groove.variant) ? t(`grooves.variants.${groove.variant}`) : groove.variant;
+  const variant = (GROOVE_VARIANTS as readonly string[]).includes(groove.variant) ? groupText(t, "grooves.variants", groove.variant) : groove.variant;
   return (
     <button
       type="button"

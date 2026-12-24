@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, DuplicateDeckSchema, MoveDeckSchema, UpdateDeckSchema } from "@oneverse/core";
+import { CreateDeckSchema, DeckBrandLogoSchema, DeckPassageSchema, DeckFileQuerySchema, DecksQuerySchema, DuplicateDeckSchema, FileFromMediaSchema, MoveDeckSchema, UpdateDeckSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
@@ -18,6 +18,7 @@ class UpdateDeckDto extends zodDto(UpdateDeckSchema) {}
 class DuplicateDeckDto extends zodDto(DuplicateDeckSchema) {}
 class MoveDeckDto extends zodDto(MoveDeckSchema) {}
 class DecksQueryDto extends zodDto(DecksQuerySchema) {}
+class FileFromMediaDto extends zodDto(FileFromMediaSchema) {}
 class DeckFileQueryDto extends zodDto(DeckFileQuerySchema) {}
 class DeckBrandLogoDto extends zodDto(DeckBrandLogoSchema) {}
 class DeckPassageDto extends zodDto(DeckPassageSchema) {}
@@ -131,6 +132,12 @@ export class DecksController {
   addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.addFile(user, deckId, query.kind, file);
+  }
+
+  @Post(":deckId/files/from-media")
+  @ApiOperation({ summary: "Adds something of Media to a deck's files", description: "A photo, a video or a sound you see in Media (issue #910), to show on its slides. Stored once: the same file as Media's, which can then change or go without changing the deck. A YouTube video has no file: put its ID in a `youtube` element." })
+  addFromMedia(@Param("deckId") deckId: string, @Body() dto: FileFromMediaDto, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFromMedia"]> {
+    return this.decks.addFromMedia(user, deckId, dto.mediaId);
   }
 
   @Post(":deckId/files/brand-logo")

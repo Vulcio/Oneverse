@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { chordRowLabel, prettyChord, chordRowShowsShapes, layoutChordLine, type ChartCell, type ChordRow as ChordRowSettings, type SecondChordRow, renderChart, type RenderedChart, type RenderedChord, type ChordFamily, type RenderedLine, type RenderedPass, type SectionInstance, type SectionV2, type NoteAnchor, passName } from "@oneverse/core";
 import { AlertTriangle } from "lucide-react";
 import { Fragment, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -7,7 +8,7 @@ import type { ChartChorusAgainValue, ChartCurrentValue, ChartLookValue, ChartSec
 import { cn } from "@oneverse/ui/lib/utils";
 
 /** A pass's heading, by the one rule (issue #344, passName()): its own label, else its section's name - "Chorus", "Verse 2"; null for a kind that has none. */
-export function passLabel(pass: RenderedPass, t: (key: string) => string): string | null {
+export function passLabel(pass: RenderedPass, t: TFunction): string | null {
   return passName(pass, pass.section, pass.section.number, (type) => t(`chart.sections.${type}`));
 }
 

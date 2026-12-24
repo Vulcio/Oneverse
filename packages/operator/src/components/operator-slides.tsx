@@ -30,6 +30,7 @@ import type { OperatorItem } from "./operator-rundown";
 import { useAutoHere } from "../lib/auto-here";
 import { HtmlPanel, LinksPanel } from "./operator-html";
 import { ProgressOutline } from "./progress-outline";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The slides' lettering (issue #358): the app's, a serif, a monospace, or a narrow one that fits more words to a tile. */
 const FONT_FAMILY: Record<OperatorDisplay["font"], string> = {
@@ -658,7 +659,7 @@ export function DisplayMenu() {
       <NativeSelect compact value={String(display[key])} onChange={(event) => changeOperatorDisplay({ [key]: event.target.value } as Partial<OperatorDisplay>)} data-testid={`operator-display-${key}`}>
         {values.map((value) => (
           <option key={String(value)} value={String(value)}>
-            {t(`screens.operator.display.${key as string}Options.${String(value)}`)}
+            {groupText(t, "screens.operator.display", `${key}Options.${String(value)}`)}
           </option>
         ))}
       </NativeSelect>

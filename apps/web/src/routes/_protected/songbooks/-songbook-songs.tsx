@@ -14,6 +14,7 @@ import { SongCover } from "#/components/library-home";
 import { songCredit } from "@oneverse/core";
 import { columnPrefsStore, tableColumns, type ColumnPrefs } from "#/lib/column-prefs";
 import { songDragProps } from "#/lib/song-drag";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 /** A songbook's entry, with its song as the Library lists it when that came (not offline, not one the viewer can't see). */
 export interface SongbookRow {
@@ -28,7 +29,7 @@ type SongbookColumn = (typeof SONGBOOK_COLUMNS)[number];
 const HIDDEN_AT_FIRST: SongbookColumn[] = ["timeSignature", "duration", "tags", "language", "ccli", "updatedAt", "createdAt"];
 const { useColumnPrefs } = columnPrefsStore<SongbookColumn>("songverse.songbook.columns", SONGBOOK_COLUMNS, HIDDEN_AT_FIRST);
 
-const LABELS: Record<SongbookColumn, string> = {
+const LABELS: Record<SongbookColumn, TextKey> = {
   section: "songbooks.columnSection",
   artist: "library.columnArtist",
   key: "songbooks.columnKey",

@@ -6,13 +6,14 @@ import { Button } from "@oneverse/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { SlideThumb } from "./slide-thumb";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** A template's slides in the deck's look and size, its placeholders in the app's language. */
 export function useTemplateSlides(size: DeckDocument["size"], brand: DeckBrandView | null) {
   const { t } = useTranslation();
   return useMemo(() => {
     const look = deckTemplateLook(brand);
-    const words = (key: string, values?: Record<string, string | number>) => t(`slidesApp.templates.words.${key}`, values ?? {});
+    const words = (key: string, values?: Record<string, string | number>) => groupText(t, "slidesApp.templates.words", key, values);
     return (id: string) => deckTemplateSlides(id, { size, look, words });
   }, [size, brand, t]);
 }
@@ -100,7 +101,7 @@ export function TemplateChooser({ size, brand, layouts = [], files = [], onAdd, 
             <button key={template.id} type="button" className="group flex flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => pick(() => onAdd(make(template.id)))} data-testid={`template-${template.id}`}>
               <SlideThumb size={size} slide={template.preview} files={[]} brand={brand} className="w-full transition-shadow group-hover:ring-2 group-hover:ring-primary" />
               <span className="text-xs font-medium">
-                {t(`slidesApp.templates.names.${template.id}`)}
+                {groupText(t, "slidesApp.templates.names", template.id)}
                 {template.slides > 1 ? <span className="font-normal text-muted-foreground"> · {t("slidesApp.templates.slides", { count: template.slides })}</span> : null}
               </span>
             </button>

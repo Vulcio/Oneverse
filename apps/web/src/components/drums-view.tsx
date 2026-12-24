@@ -7,6 +7,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { GrooveGrid } from "#/components/groove-grid";
 import { songGrooves } from "#/lib/song-groove";
 import { useBeatLevels, useRegisterDrumsView, useRequestPageBeat, useSongBeat, type PageBeatSource } from "#/lib/song-beat";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** Behind the Drums view the beat is the whole page: never so faint it can't be read from behind a kit. */
 const DRUMS_BRIGHTNESS = 0.55;
@@ -42,7 +43,7 @@ export function DrumsView({ songId, chart, document, settings, live = false }: {
   const backdrop = useMemo<PageBeatSource>(() => ({ songId, chart, document, brightness, lightUp: settings.metronome.lightUp, idle: DRUMS_IDLE, always: true }), [songId, chart, document, brightness, settings.metronome.lightUp]);
   useRequestPageBeat(backdrop);
   const words = settings.drums.words ? drumsWordsAt(chart, bars, beat?.bar ?? null, current) : null;
-  const typeName = (type: string) => t(`chart.sections.${type}`);
+  const typeName = (type: string) => groupText(t, "chart.sections", type);
   const nameOf = (index: number) => {
     const pass = chart.passes[index];
     const one = sections[index];
@@ -102,7 +103,7 @@ export function DrumsView({ songId, chart, document, settings, live = false }: {
                 data-testid="drums-section"
               >
                 <span className={cn("leading-none font-extrabold", many ? "text-lg sm:text-xl" : "text-xl sm:text-2xl")}>
-                  {t(`live.short.${one.type}`)}
+                  {groupText(t, "live.short", one.type)}
                   {one.number ?? ""}
                 </span>
                 <span className={cn("text-xs font-semibold", isCurrent ? "opacity-70" : "text-muted-foreground")}>{isCurrent && beat && !beat.countIn ? `${beat.barInPass}/${one.bars}` : one.bars > 0 ? t("drums.barsShort", { count: one.bars }) : "–"}</span>

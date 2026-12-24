@@ -6,7 +6,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { FieldError } from "@oneverse/ui/components/field";
 
-const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "quizzes", "notes", "files"] as const;
+const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "quizzes", "media", "notes", "files"] as const;
 
 function megabytes(bytes: number | null): string {
   if (!bytes) return "";
@@ -62,7 +62,7 @@ export function ArchivesCard({ api, owner }: { api: ApiClient; owner: ArchiveOwn
   const when = (iso: string) => new Date(iso).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const counts = (summary: Record<string, number>) =>
     KINDS.filter((kind) => summary[kind])
-      .map((kind) => t(`archives.count.${kind}`, { count: summary[kind] }))
+      .map((kind) => t(`archives.count.${kind}`, { count: summary[kind] ?? 0 }))
       .join(", ") || t("archives.empty");
 
   return (

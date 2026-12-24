@@ -1,12 +1,13 @@
 import { textBoxText, type Brand, type DeckBrandView, type DeckElement, type DeckFileView, type DeckSlide } from "@oneverse/core";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
-import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Minus, Shapes, Square, Timer, Type } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Library, Minus, Shapes, Square, Timer, Type } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** The right panel's two modes (issue #690): the brand's styles and a few choices, or every value. Kept per person, on the device. */
 export type PanelMode = "simple" | "advanced";
@@ -57,7 +58,7 @@ const KIND_ICONS: Record<string, ReactNode> = { text: <Type />, rect: <Square />
 
 /** A layer's name: a text's first words, else what it is. */
 export function layerName(element: DeckElement, t: TFunction): string {
-  const kind = (key: string) => t(`slidesApp.kind.${key}`);
+  const kind = (key: string) => groupText(t, "slidesApp.kind", key);
   if (element.kind === "text") return textBoxText(element.paragraphs).split("\n").find((line) => line.trim())?.slice(0, 40) || element.placeholder || kind("text");
   if (element.kind === "passage") return element.reference;
   if (element.kind === "widget") return element.options.label || t(`screens.widgetKinds.${element.widget}.name`);
@@ -178,9 +179,9 @@ export function LayersPanel({ slide, selection, editable, onSelect, onChange }: 
 
 /**
  * The deck's pictures and videos (issue #690), to put on the slide again;
- * a new one from a file, or a free one found.
+ * a new one from a file, something of Media, or a free one found.
  */
-export function MediaPanel({ files, onPlace, onUpload, onFree }: { files: DeckFileView[]; onPlace: (file: DeckFileView) => void; onUpload: () => void; onFree: (() => void) | null }) {
+export function MediaPanel({ files, onPlace, onUpload, onMedia, onFree }: { files: DeckFileView[]; onPlace: (file: DeckFileView) => void; onUpload: () => void; /** Opens Media (issue #910). */ onMedia: () => void; onFree: (() => void) | null }) {
   const { t } = useTranslation();
   const pictures = files.filter((file) => file.kind === "picture");
   return (
@@ -189,6 +190,10 @@ export function MediaPanel({ files, onPlace, onUpload, onFree }: { files: DeckFi
         <Button size="sm" variant="outline" onClick={onUpload} data-testid="media-upload">
           <ImagePlus />
           {t("slidesApp.media.upload")}
+        </Button>
+        <Button size="sm" variant="outline" onClick={onMedia} data-testid="media-from-library">
+          <Library />
+          {t("media.picker.button")}
         </Button>
         {onFree ? (
           <Button size="sm" variant="outline" onClick={onFree} data-testid="media-free">

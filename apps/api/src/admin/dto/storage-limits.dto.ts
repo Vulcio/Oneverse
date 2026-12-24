@@ -20,6 +20,15 @@ export class StorageLimitsResponseDto {
 
   @ApiProperty()
   builtInTeamDefaultMb!: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: "The longest side images are kept at where no organisation says (issue #910), in pixels; 0 as uploaded, null the built-in one" })
+  mediaMaxSide!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  mediaMaxPictureMb!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  mediaMaxVideoMb!: number | null;
 }
 
 /** Null resets to the built-in default. */

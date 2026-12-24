@@ -51,9 +51,9 @@ export function BackgroundJobsCard() {
     const notLookedUp = Number(result?.failed ?? 0) > 0 ? ` ${t("jobs.notLookedUp", { count: Number(result?.failed) })}` : "";
     switch (job.name) {
       case "artwork-backfill":
-        return t("artwork.backfilled", result ?? { tried: 0, found: 0 }) + notLookedUp;
+        return t("artwork.backfilled", { tried: 0, found: 0, ...result }) + notLookedUp;
       case "artist-backfill":
-        return t("artistSettings.backfilled", result ?? { tried: 0, found: 0 }) + notLookedUp;
+        return t("artistSettings.backfilled", { tried: 0, found: 0, ...result }) + notLookedUp;
       case "repeats-backfill":
         return t("jobs.repeatsDone", { songs: 0, same: 0, transposed: 0, chords: 0, lines: 0, linked: 0, ...result });
       case "artwork": {

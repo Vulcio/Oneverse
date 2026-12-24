@@ -11,6 +11,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { FilterLook } from "#/components/filter-look";
 import { WidgetOptions } from "#/components/widget-options";
 import { listItemAt, NO_LIST, setListLook, setTextStyle, textLookAt } from "#/components/deck-text-editor";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 type TextBox = Extract<DeckElement, { kind: "text" }>;
 type Shape = Extract<DeckElement, { kind: "shape" }>;
@@ -248,7 +249,7 @@ function ShadowLook({ elements, onChange }: { elements: DeckElement[]; onChange:
       <NativeSelect compact value={chosen} onChange={(event) => set(event.target.value === "none" ? undefined : event.target.value === "own" ? shadow : made(event.target.value as keyof typeof DECK_SHADOWS))} aria-label={t("slidesApp.shadow.title")} data-testid="element-shadow">
         {["none", ...names, ...(chosen === "own" ? ["own"] : [])].map((name) => (
           <option key={name} value={name}>
-            {t(`slidesApp.shadow.${name}`)}
+            {groupText(t, "slidesApp.shadow", name)}
           </option>
         ))}
       </NativeSelect>

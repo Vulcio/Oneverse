@@ -12,6 +12,7 @@ import { Label } from "@oneverse/ui/components/label";
 import { apiClient } from "#/lib/api-client";
 import { docsPageUrl } from "@oneverse/app/docs";
 import { FieldError } from "@oneverse/ui/components/field";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 export const Route = createFileRoute("/_protected/admin/plugins")({
   loader: () => apiClient.adminGetPlugins(),
@@ -80,7 +81,7 @@ function PluginCard({ plugin, encryptionKey }: { plugin: PluginSummary; encrypti
         <div className="flex flex-wrap gap-1.5" aria-label={t("plugins.provides")}>
           {plugin.provides.map((hook) => (
             <Badge key={hook} variant="outline">
-              {t(`plugins.hooks.${hook}`)}
+              {groupText(t, "plugins.hooks", hook)}
             </Badge>
           ))}
         </div>

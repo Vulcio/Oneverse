@@ -52,6 +52,16 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 /** Sounds every browser plays: MP3, AAC (M4A), WAV, Ogg, Opus in WebM, FLAC. */
 const SOUND_TYPES = new Set(["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/ogg", "audio/webm", "audio/flac"]);
 
+/** An iPhone's .mov is the same box format as an MP4, and plays as one where its codec does; the names a system may give an M4A, a WAV or an MP3. */
+const SAME_AS: Record<string, string> = { "video/quicktime": "video/mp4", "video/x-m4v": "video/mp4", "audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-flac": "audio/flac" };
+/** What a set's items and Media take, said when a file isn't one. */
+export const MEDIA_TAKES = { picture: "A photo is a JPEG, PNG, WebP, AVIF or GIF file", video: "A video is an MP4, MOV or WebM file", sound: "A track is an MP3, AAC (M4A), WAV, Ogg or FLAC file" } as const;
+
+/** deckFileType() for a file straight from a phone or a camera, by the names their systems give the same formats. */
+export function mediaFileType(kind: "picture" | "video" | "sound", mimeType: string): { mimeType: string; limit: number } | null {
+  return deckFileType(kind, SAME_AS[mimeType] ?? mimeType);
+}
+
 /** What an upload is, for a deck: a picture, a video or a sound by its type; null when it isn't one. Never shown as anything else (send-file.ts). */
 export function deckFileType(kind: "picture" | "video" | "sound", mimeType: string): { mimeType: string; limit: number } | null {
   const type = mimeType.split(";")[0]!.trim().toLowerCase();

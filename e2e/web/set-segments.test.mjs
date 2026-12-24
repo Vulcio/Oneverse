@@ -86,7 +86,7 @@ try {
   });
 
   await step("with the keyboard, a screen reader hears the segment's name and its place", async () => {
-    const said = () => page.locator('[id^="DndLiveRegion"]').allInnerTexts().then((all) => all.join(" ").trim());
+    const said = () => page.locator('[id^="dnd-kit-announcement"]').allInnerTexts().then((all) => all.join(" ").trim());
     await page.getByRole("button", { name: "Drag to reorder Coffee" }).focus();
     for (const [key, words] of [["Space", "Coffee picked up, 4 of 4"], ["ArrowUp", "Coffee, now 3 of 4"], ["Escape", "Coffee left where it was, 4 of 4"]]) {
       await page.keyboard.press(key);

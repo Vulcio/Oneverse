@@ -1,7 +1,7 @@
-import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, mergeQuizDocuments, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizIsScored, quizQuestionIsScored, quizStep, quizStepOf, quizSteps, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
+import { ApiError, changeQuizQuestionKind, deckQuizSlide, deckTemplateLook, generateId, ID_PREFIXES, mergeQuizDocuments, newQuizQuestion, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, QUIZ_LIMITS, QUIZ_QUESTION_KINDS, QUIZ_TIMES, quizAsks, quizIsScored, quizQuestionIsScored, quizStep, quizStepOf, quizSteps, type MediaItem, type QuizZone, type QuizDetail, type QuizDocument, type QuizFileView, type QuizMediaKind, type QuizQuestion, type QuizQuestionKind } from "@oneverse/core";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, Film, GalleryHorizontal, ImagePlus, Music, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, Film, GalleryHorizontal, ImagePlus, Library, Music, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -14,10 +14,12 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { toast } from "@oneverse/ui/components/toast";
 import { cn } from "@oneverse/ui/lib/utils";
+import { MediaDialog } from "#/components/media-dialog";
 import { browseRailItems, Rail } from "#/components/rail";
 import { NotSaved, SaveDialogs } from "#/components/save-dialogs";
 import { apiClient } from "#/lib/api-client";
 import { useDocumentSaver, type DocumentSaving } from "#/lib/use-document-saver";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 /** A quiz's questions (issue #649), edited and saved as they change, beside a preview of its Quiz slide. */
 export const Route = createFileRoute("/_protected/quizzes/$quizId")({
@@ -190,7 +192,7 @@ function QuizEditor() {
                     words={words}
                     quizId={quizId}
                     files={quiz.files}
-                    onFile={(file) => setQuiz((current) => (current ? { ...current, files: [...current.files, file] } : current))}
+                    onFile={(file) => setQuiz((current) => (current ? { ...current, files: [...current.files.filter((one) => one.id !== file.id), file] } : current))}
                     onFocus={() => setFocused(index)}
                     onChange={(edit) => changeQuestion(question.id, edit)}
                     onMove={(by) => {
@@ -384,7 +386,7 @@ function QuestionCard({
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: QUIZ_CHOICE_COLORS[at % QUIZ_CHOICE_COLORS.length] }} aria-hidden>
                 {QUIZ_CHOICE_LETTERS[at]}
               </span>
-              <Input value={choice.text} disabled={!editable || question.kind === "truefalse"} onChange={(event) => onChange((current) => ({ ...current, choices: current.choices.map((one) => (one.id === choice.id ? { ...one, text: event.target.value.slice(0, QUIZ_LIMITS.choice) } : one)) }))} aria-label={t("slidesApp.quizzes.choice", { letter: QUIZ_CHOICE_LETTERS[at] })} className="h-8 flex-1 bg-background" data-testid="choice-text" />
+              <Input value={choice.text} disabled={!editable || question.kind === "truefalse"} onChange={(event) => onChange((current) => ({ ...current, choices: current.choices.map((one) => (one.id === choice.id ? { ...one, text: event.target.value.slice(0, QUIZ_LIMITS.choice) } : one)) }))} aria-label={t("slidesApp.quizzes.choice", { letter: QUIZ_CHOICE_LETTERS[at] ?? "" })} className="h-8 flex-1 bg-background" data-testid="choice-text" />
               <Button variant={choice.correct ? "default" : "outline"} size="icon" className="size-8 shrink-0" disabled={!editable} aria-pressed={!!choice.correct} onClick={() => setRight(choice.id, !choice.correct)} aria-label={t("slidesApp.quizzes.right")} title={t("slidesApp.quizzes.right")} data-testid="choice-right">
                 <Check />
               </Button>
@@ -472,6 +474,29 @@ function QuestionMedia({ question, editable, quizId, files, onFile, onChange, ki
       setBusy(false);
     }
   };
+  const [fromMedia, setFromMedia] = useState(false);
+  const take = async (item: MediaItem) => {
+    setBusy(true);
+    try {
+      const added = await apiClient.addQuizFileFromMedia(quizId, item.id);
+      onFile(added);
+      onChange((current) => ({ ...current, media: { file: added.id, kind: added.kind, fit: current.media?.fit ?? "contain" } }));
+    } catch (err) {
+      toast.error(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // A YouTube video can't be asked about: a question shows files.
+  const library = (
+    <>
+      <Button variant={media && file ? "ghost" : "outline"} size="sm" disabled={busy} onClick={() => setFromMedia(true)} data-testid="question-media-from">
+        <Library />
+        {t("media.picker.button")}
+      </Button>
+      {fromMedia ? <MediaDialog kind={kinds ? "picture" : undefined} files onPick={(item) => void take(item)} onClose={() => setFromMedia(false)} /> : null}
+    </>
+  );
   const picker = <input ref={input} type="file" accept={MEDIA_ACCEPT[kind]} className="sr-only" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void upload(chosen); }} data-testid="question-media-file" data-kind={kind} />;
   if (!media || !file) {
     if (!editable) return null;
@@ -492,6 +517,7 @@ function QuestionMedia({ question, editable, quizId, files, onFile, onChange, ki
             {t(label)}
           </Button>
         ))}
+        {library}
         {busy ? <Spinner label={t("slidesApp.quizzes.uploading")} /> : null}
         {picker}
       </div>
@@ -516,6 +542,7 @@ function QuestionMedia({ question, editable, quizId, files, onFile, onChange, ki
             {busy ? <Spinner /> : null}
             {t("slidesApp.quizzes.replaceMedia")}
           </Button>
+          {library}
           <Button variant="ghost" size="sm" onClick={() => onChange((current) => (({ media: _gone, ...rest }) => rest)(current))} data-testid="question-media-remove">
             {t("slidesApp.quizzes.removeMedia")}
           </Button>
@@ -578,7 +605,7 @@ type Slider = NonNullable<QuizQuestion["slider"]>;
 function SliderFields({ slider, editable, onChange }: { slider: Slider; editable: boolean; onChange: (slider: Slider) => void }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const field = (key: "min" | "max" | "step" | "answer" | "margin", label: string) => (
+  const field = (key: "min" | "max" | "step" | "answer" | "margin", label: TextKey) => (
     <label className="flex flex-col gap-1 text-xs">
       <span className="font-medium">{t(label)}</span>
       <Input

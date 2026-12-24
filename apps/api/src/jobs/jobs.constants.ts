@@ -37,6 +37,8 @@ export const CHART_READING_QUEUE = "chart-reading";
 export const UNUSED_FILES_QUEUE = "unused-files";
 /** PDFs made into decks' slides (Oneverse Slides, issue #646). */
 export const DECKS_QUEUE = "decks";
+/** Small pictures of what's in Media, and its sounds' shapes (issue #910). */
+export const MEDIA_QUEUE = "media";
 
 /**
  * A short hash of this process's SETTINGS_ENCRYPTION_KEY, or null without

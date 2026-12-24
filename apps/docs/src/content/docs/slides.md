@@ -61,7 +61,7 @@ The rail changes while a presentation is open: each item opens its panel beside 
 - **Slides**: the presentation's slides, in their sections (see [Sections](/slides/#sections));
 - **Layers**: what's on the chosen slide, the top first (see [Layers](/slides/#layers));
 - **Layouts**: the layouts to add a slide from (see [Layouts](/slides/#layouts));
-- **Media**: the presentation's pictures, to put one on the slide again, a **Picture from a file**, and the **Free pictures**;
+- **Media**: the presentation's pictures, to put one on the slide again, a **Picture from a file**, something [**From Media**](/slides/#from-media), and the **Free pictures**;
 - **Bible**: a Bible passage (see [Bible passages](/slides/#bible-passages));
 - **Brand**: the presentation's brand kit (see [The brand kit](/slides/#the-brand-kit));
 - **Back**, to the list.
@@ -78,7 +78,7 @@ At the top:
   **Fonts**, which lists the presentation's fonts that screens draw with another, to try others in their place, as after an import;
   and **Delete the presentation**, after asking: sets that show it lose it.
 
-At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, one of the **Free pictures**, a **Bible passage**, one of the **Widgets** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
+At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, something **From Media**, one of the **Free pictures**, a **Bible passage**, one of the **Widgets** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
 
 Under the slide, **Notes** are for the presenter and the stage screen, never on the audience's.
 
@@ -111,7 +111,7 @@ A presentation can be cut into sections, as a service is: a welcome, the songs, 
 
 **Slide**, in the toolbar, and **Layouts**, on the rail, show layouts for the slides people make most, by group: **Basics** (title, section break, title and text, two columns), **Pictures** (picture and words, full picture, full video, picture grid, quote), **Facts and plans** (big number, three points, timeline, agenda), **Gatherings** (welcome, announcement, speaker, Scripture), **Giving and closing** (giving, countdown, contact, thank you), **Steps** (process, staircase, cycle, roadmap, funnel, numbered steps, before and after, step by step), **Shapes** and **Strips**. Each is drawn as it will be added: in the presentation's size, and in its brand kit's colours and fonts when it has one (navy, gold and Montserrat when it hasn't).
 
-A layout is made of the slide's own text boxes and shapes, so everything on it can be changed, moved or deleted. Its empty boxes say what goes in them, faded; type over them. Its places for a picture or a video show a picture's or a film's mark: choose one with a double click, or **Choose a picture** (**Choose a video**) or **Free pictures** on the right, and it fills the place, cut to its shape (a circle, an arch). An empty box or place isn't shown when the presentation plays or on the screens. **Step by step** adds a slide for each of its four steps, the bar at the top lit up to it. The countdown's clock is words for now: type the time.
+A layout is made of the slide's own text boxes and shapes, so everything on it can be changed, moved or deleted. Its empty boxes say what goes in them, faded; type over them. Its places for a picture or a video show a picture's or a film's mark: choose one with a double click, or **Choose a picture** (**Choose a video**), **From Media** or **Free pictures** on the right, and it fills the place, cut to its shape (a circle, an arch). An empty box or place isn't shown when the presentation plays or on the screens. **Step by step** adds a slide for each of its four steps, the bar at the top lit up to it. The countdown's clock is words for now: type the time.
 
 ### On the slide
 
@@ -168,6 +168,12 @@ A filter on a video is drawn again for each of its frames, which asks more of th
 **Free pictures**, in the toolbar under the slide or in **Media**, searches photos from Pexels and Pixabay that are free to use. It's there once the server's admin has given them a key (Admin > **Free pictures**). Write what you're looking for and **Search**; choose where from when both are set up, and a **Shape** (**Wide** by default, **Tall**, **Square** for Pexels, or **Any shape**); **More pictures** shows the next ones. Click one to put it on the slide, or tick **Fill the slide (behind everything)** first to make it the slide's background. It's kept with the presentation, so it shows offline and on every screen.
 
 Who took it is shown small in its bottom right corner, as the providers ask: its **Credit**, on the right when it's chosen, can be reworded or emptied.
+
+### From Media
+
+**From Media**, in the toolbar under the slide or in **Media** on the rail, picks a photo, a video, a sound or a YouTube video you, your team or your organisation kept in [Media](/media/). Choose whose, filter or search, and click one. It goes in the middle of the slide, a sound in its corner; tick **Fill the slide** first to put a photo or a video behind everything instead, the video then playing without sound, over and over. With a layout's place chosen, **From Media** on the right fills that place.
+
+It starts as it's usually shown there: its crop and point of interest, or where it starts and stops. Change it on the slide as you like, nothing changes in Media. And if it's deleted from Media, the presentation keeps it.
 
 ### Pictures that zoom slowly
 
@@ -287,6 +293,8 @@ A **Puzzle** asks to put tiles in order: write them in their right order, two to
 A **Word cloud** asks for words: each phone sends up to three, a word or a short phrase each, and the screen draws them as they come, the most sent the biggest. The same word with other capitals, accents or spaces counts once. **Show words** says when they reach the screen: **As they come**, **With the results** (the cloud waits for the results step, so the console can hide a word first), or **Once I show them** (each word waits until it's shown from the console). A **Rating** asks for a number: pick its **Scale**, 1 to 5 or 1 to 10, and if you like the words at its ends (**Word at 1**, **Word at the top**). Phones tap a number; with the results, the screen shows the average and how many gave each number. Neither is scored.
 
 **Add a slide** adds a slide between the questions, to tell the quiz's story: a title and words under it, with a picture or a video if you like. It asks nothing and isn't numbered among the questions; the phones show its title and say to look at the screen.
+
+Under **Picture, sound or video**, a question can show a **Picture**, or play a **Sound** or a **Video** (JPEG, PNG, WebP, AVIF or GIF up to 20 MB; MP3, M4A, AAC, OGG, WAV, WebM or FLAC up to 50 MB; MP4 or WebM up to 300 MB). **From Media** takes one you kept (see [Media](/media/)), but not a YouTube video, which a question can't show. **Replace** puts another file in its place and **Remove** takes it off the question. On the slide it's between the question and its answers; a sound or a video plays while the question is asked, and stops with its results.
 
 **Results on the screens** says when the results show: **After each question**, **At the end only** or **Never**. **Preview**, beside the questions, shows the question you're editing as its slide will look, asked or with its **Results**: a bar for each answer, the right ones ticked and the others faded. Until people answer, the results are samples.
 

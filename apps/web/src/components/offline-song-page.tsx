@@ -9,7 +9,7 @@ import { chartDisplayProps, displayModeOf, useDiagramPlayer, useDisplaySettings 
 import { ChartWithDiagrams } from "#/components/chord-diagrams";
 import { useChartNotes } from "#/components/notes";
 import { useSongNotes } from "#/lib/notes";
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { useSongPlayback } from "#/components/song-playback";
 import { songPlaybackStore } from "#/lib/playback";
 import { fileLoader } from "#/lib/song-files";

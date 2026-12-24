@@ -17,6 +17,7 @@ import { DEFAULT_START, useOpenToTeams } from "./team-calendar";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, teamPartBody, type EventTeamInfo, type TeamOnEvent } from "./event-teams";
 import { DurationField } from "./duration-field";
 import { UsualSegmentsField } from "./set-segments";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /**
  * Whose event types: a team's own, or (issue #528) an organisation's, which
@@ -77,7 +78,7 @@ export function EventTypesDialog({
   const [error, setError] = useState<string | null>(null);
   // The suggestions the team hasn't added yet (by name), sets-only ones left out for a group that only plans.
   const suggestions = EVENT_TYPE_SUGGESTIONS.filter((one) => makesSets || !one.withSet)
-    .map((suggestion) => ({ suggestion, name: t(`teamCalendar.typeSuggestion.${suggestion.key}`) }))
+    .map((suggestion) => ({ suggestion, name: groupText(t, "teamCalendar.typeSuggestion", suggestion.key) }))
     .filter(({ name }) => !types.some((type) => type.name.toLowerCase() === name.toLowerCase()));
 
   const run = async (work: () => Promise<unknown>) => {

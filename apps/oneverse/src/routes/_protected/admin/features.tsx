@@ -8,13 +8,14 @@ import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { FieldError } from "@oneverse/ui/components/field";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { apiClient } from "#/lib/api-client";
+import type { TextKey } from "@oneverse/ui/lib/texts";
 
 export const Route = createFileRoute("/_protected/admin/features")({
   loader: () => apiClient.adminGetFeatureSettings(),
   component: AdminFeaturesPage,
 });
 
-const NAMES: Record<FeatureKey, { name: string; hint: string }> = {
+const NAMES: Record<FeatureKey, { name: TextKey; hint: TextKey }> = {
   slides: { name: "admin.featureSlides", hint: "admin.featureSlidesHint" },
   quizzes: { name: "admin.featureQuizzes", hint: "admin.featureQuizzesHint" },
   setExport: { name: "admin.featureSetExport", hint: "admin.featureSetExportHint" },

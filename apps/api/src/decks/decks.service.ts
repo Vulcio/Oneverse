@@ -15,6 +15,7 @@ import { fetchProviderImage, ProviderImageError } from "../images/provider-image
 import { isJobGoing } from "../jobs/job-going.js";
 import { DECKS_QUEUE } from "../jobs/jobs.constants.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { MediaLimitsService } from "../storage/media-limits.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
@@ -29,6 +30,7 @@ import { fontFileType } from "./font-file.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
+import { MediaService } from "../media/media.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
 
 /** A file in storage a deck's slides are made from. */
@@ -93,11 +95,13 @@ export class DecksService {
     private readonly access: AccessPolicyService,
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
+    private readonly limits: MediaLimitsService,
     private readonly brands: BrandsService,
     private readonly freePictures: FreePicturesService,
     private readonly bibles: BiblesService,
     private readonly quizzes: QuizzesService,
     private readonly sets: SetlistAccessService,
+    private readonly media: MediaService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -332,11 +336,12 @@ export class DecksService {
     const type = deckFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "sound" ? "A sound is an MP3, AAC, WAV, Ogg or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
-    await this.assertCanStore(user, deck, file.size);
-    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
-    const stored = await this.storage.putUpload(file, type.mimeType);
+    // As its team or organisation keeps them (issue #910).
+    const { file: kept, width, height } = await this.limits.fit(deck, kind, file);
+    await this.assertCanStore(user, deck, kept.size);
+    const stored = await this.storage.putUpload(kept, type.mimeType);
     const created = await this.prisma.client.deckFile.create({
-      data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: user.id },
       select: DECK_FILE_SELECT,
     });
     return presentDeckFiles([created])[0]!;
@@ -436,6 +441,15 @@ export class DecksService {
       select: DECK_FILE_SELECT,
     });
     return { file: presentDeckFiles([created])[0]!, credit: this.freePictures.credit(picture) };
+  }
+
+  /** Something of Media (issue #910) to show on its slides: a file of its own on the same stored object, so what's done in Media afterwards doesn't change it. */
+  async addFromMedia(user: AuthenticatedUser, deckId: string, mediaId: string) {
+    const deck = await this.changeable(user, deckId);
+    const file = await this.media.asFile(user, deck, mediaId);
+    // Picked again: the one it has.
+    const there = await this.prisma.client.deckFile.findFirst({ where: { deckId, kind: file.kind, storageKey: file.storageKey }, select: DECK_FILE_SELECT });
+    return presentDeckFiles([there ?? (await this.prisma.client.deckFile.create({ data: { deckId, ...file }, select: DECK_FILE_SELECT }))])[0]!;
   }
 
   /** Refused while a slide shows it: take it off the slides first. */

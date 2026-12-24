@@ -1,9 +1,11 @@
+import type { TFunction } from "i18next";
 import { SCREEN_TEMPLATES, screenTemplateFor, type ScreenThemeSummary, type SetItemTemplate, type SetlistItemScreenTemplate } from "@oneverse/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { apiClient } from "#/lib/api-client";
+import { groupText } from "@oneverse/ui/lib/texts";
 
 /** A template as the select keeps it: "b:<id>" a built-in one, "s:<id>" a saved one, "" the screen's own. */
 function valueOf(template: SetlistItemScreenTemplate | null): string {
@@ -24,8 +26,8 @@ export function templateRef(template: SetItemTemplate | null | undefined): Setli
 }
 
 /** A passage's template's name: a saved one's, or a built-in one's in the reader's language. */
-export function templateName(template: SetItemTemplate, t: (key: string) => string): string {
-  return template.name ?? t(`screens.templates.${template.builtIn}.name`);
+export function templateName(template: SetItemTemplate, t: TFunction): string {
+  return template.name ?? groupText(t, "screens.templates", `${template.builtIn}.name`);
 }
 
 /**
@@ -45,7 +47,7 @@ export function PassageTemplateSelect({ id, value, onChange }: { id: string; val
   }, []);
 
   const options = [
-    ...SCREEN_TEMPLATES.map((one) => ({ value: `b:${one.id}`, name: t(`screens.templates.${one.id}.name`), scripture: screenTemplateFor(one.template, "scripture"), verses: one.template.versesPerSlide })),
+    ...SCREEN_TEMPLATES.map((one) => ({ value: `b:${one.id}`, name: groupText(t, "screens.templates", `${one.id}.name`), scripture: screenTemplateFor(one.template, "scripture"), verses: one.template.versesPerSlide })),
     ...(saved ?? []).map((one) => ({ value: `s:${one.id}`, name: one.teamName ? `${one.name} (${one.teamName})` : one.name, scripture: screenTemplateFor(one.template, "scripture"), verses: one.template.versesPerSlide })),
   ];
   const scripture = options.filter((one) => one.scripture);

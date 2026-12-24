@@ -74,7 +74,7 @@ await step("set a custom key (shows the resulting key)", async () => {
 });
 
 // What a screen reader is told while something is reordered.
-const said = () => page.locator('[id^="DndLiveRegion"]').allInnerTexts().then((all) => all.join(" ").trim());
+const said = () => page.locator('[id^="dnd-kit-announcement"]').allInnerTexts().then((all) => all.join(" ").trim());
 
 await step("reorder with the keyboard, its title and place said", async () => {
   const handle = page.getByRole("button", { name: `Drag to reorder Holy Holy ${tag}` });
@@ -110,6 +110,43 @@ await step("reorder by dragging with the mouse", async () => {
   await page.waitForLoadState("networkidle");
   const titles = await rowTitles();
   if (!titles[2]?.startsWith(`Amazing Grace ${tag}`)) throw new Error(`order after reload: ${titles.join(" | ")}`);
+});
+
+await step("reorder with a finger, without holding it still first", async () => {
+  const want = (await rowTitles())[1];
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+  const phone = await context.newPage();
+  try {
+    await signIn(phone, leader);
+    await phone.goto(page.url());
+    await phone.waitForLoadState("networkidle");
+    const songs = phone.getByTestId("set-song-row");
+    const from = await songs.nth(1).getByRole("button", { name: /^Drag to reorder/ }).boundingBox();
+    const to = await songs.nth(0).boundingBox();
+    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+    const cdp = await context.newCDPSession(phone);
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at === null ? [] : [{ x, y: at }] });
+    await touch("touchStart", y);
+    for (let i = 1; i <= 10; i++) await touch("touchMove", y + (to.y + to.height / 2 - y) * (i / 10));
+    await phone.waitForTimeout(200);
+    await touch("touchEnd", null);
+    await phone.waitForLoadState("networkidle");
+    await phone.waitForTimeout(500);
+  } finally {
+    await context.close();
+  }
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const [first] = await rowTitles();
+  if (first !== want) throw new Error(`first after a drag by finger: ${first}, not ${want}`);
+  // Back as it was, for the steps after.
+  const handle = page.getByTestId("set-song-row").nth(1).getByRole("button", { name: /^Drag to reorder/ });
+  await handle.focus();
+  for (const key of ["Space", "ArrowUp", "Space"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(250);
+  }
+  await page.waitForLoadState("networkidle");
 });
 
 await step("in Live, the sidebar's list says the title and place too, and Escape leaves it where it was", async () => {
