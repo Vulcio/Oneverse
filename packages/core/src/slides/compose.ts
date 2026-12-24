@@ -146,7 +146,7 @@ function element(draft: DeckElementDraft, before: DeckElement | undefined, where
   const { name, text, group, goTo, shadow, align, ...given } = draft;
   const fields: Record<string, unknown> = without(given, "id", "under");
   const kind = was?.kind ?? draft.kind ?? (draft.file ? "picture" : text !== undefined ? "text" : draft.shape ? "shape" : undefined);
-  if (!kind) return fail(where, "say its kind: text, shape, button, picture, video, sound, youtube or passage");
+  if (!kind) return fail(where, "say its kind: text, shape, button, picture, video, sound, youtube, passage or widget");
   if (was && draft.kind && draft.kind !== was.kind) return fail(where, `it's a ${was.kind}: take it off (remove) to put a ${draft.kind} there`);
   const next: Record<string, unknown> = { ...was, ...fields, kind, id: was?.id ?? generateId(ID_PREFIXES.slideElement) };
   if (name) next.morph = name;

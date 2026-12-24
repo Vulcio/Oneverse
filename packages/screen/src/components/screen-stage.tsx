@@ -15,6 +15,7 @@ import { useFollowMusic } from "../lib/screen-follow";
 import { useScreenFonts } from "../lib/screen-fonts";
 import { cn } from "@oneverse/ui/lib/utils";
 import { DeckSlideView } from "./deck-slide";
+import { DeckLiveHere } from "./deck-widget";
 
 export type { StageSong } from "./screen-text";
 
@@ -224,6 +225,7 @@ export function ScreenStage({
 
   return (
     <StageSide.Provider value={side}>
+    <DeckLiveHere.Provider value={live}>
     <div
       ref={stageRef}
       className={cn("sv-stage", className)}
@@ -285,6 +287,7 @@ export function ScreenStage({
       ) : null}
       <div className="sv-black" data-on={black && (!grid || grid.black === "all") ? "" : undefined} data-testid="screen-black" />
     </div>
+    </DeckLiveHere.Provider>
     </StageSide.Provider>
   );
 }

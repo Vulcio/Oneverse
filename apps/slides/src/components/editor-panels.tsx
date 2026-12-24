@@ -1,6 +1,7 @@
 import { textBoxText, type Brand, type DeckBrandView, type DeckElement, type DeckFileView, type DeckSlide } from "@oneverse/core";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
-import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Minus, Shapes, Square, Type } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Minus, Shapes, Square, Timer, Type } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -52,12 +53,14 @@ export function PanelModeSwitch() {
   );
 }
 
-const KIND_ICONS: Record<string, ReactNode> = { text: <Type />, rect: <Square />, ellipse: <Circle />, line: <Minus />, path: <Shapes />, picture: <ImagePlus />, video: <Film />, passage: <BookOpen /> };
+const KIND_ICONS: Record<string, ReactNode> = { text: <Type />, rect: <Square />, ellipse: <Circle />, line: <Minus />, path: <Shapes />, picture: <ImagePlus />, video: <Film />, passage: <BookOpen />, widget: <Timer /> };
 
 /** A layer's name: a text's first words, else what it is. */
-export function layerName(element: DeckElement, kind: (key: string) => string): string {
+export function layerName(element: DeckElement, t: TFunction): string {
+  const kind = (key: string) => t(`slidesApp.kind.${key}`);
   if (element.kind === "text") return textBoxText(element.paragraphs).split("\n").find((line) => line.trim())?.slice(0, 40) || element.placeholder || kind("text");
   if (element.kind === "passage") return element.reference;
+  if (element.kind === "widget") return element.options.label || t(`screens.widgetKinds.${element.widget}.name`);
   return kind(element.kind === "shape" ? (element.holds ?? element.shape) : element.kind);
 }
 
@@ -69,7 +72,6 @@ export function LayersPanel({ slide, selection, editable, onSelect, onChange }: 
   const { t } = useTranslation();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
-  const kind = (key: string) => t(`slidesApp.kind.${key}`);
   // The stack, top first: an element on its own, or a group's elements together where its top one is.
   const rows: { key: string; group?: string; elements: DeckElement[] }[] = [];
   for (const element of [...slide.elements].reverse()) {
@@ -127,7 +129,7 @@ export function LayersPanel({ slide, selection, editable, onSelect, onChange }: 
       data-element-id={element.id}
     >
       {KIND_ICONS[element.kind === "shape" ? (element.holds ?? element.shape) : element.kind] ?? <Square />}
-      <span className="min-w-0 flex-1 truncate">{layerName(element, kind)}</span>
+      <span className="min-w-0 flex-1 truncate">{layerName(element, t)}</span>
     </button>
   );
   return (

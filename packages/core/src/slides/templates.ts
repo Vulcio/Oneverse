@@ -1033,6 +1033,8 @@ function scaledElement(element: DeckElement, from: { width: number; height: numb
       return { ...element, ...place, size: round(element.size * scale) };
     case "shape":
       return { ...element, ...place, ...(element.strokeWidth !== undefined ? { strokeWidth: round(element.strokeWidth * scale) } : {}), ...(element.radius !== undefined ? { radius: round(element.radius * scale) } : {}) };
+    case "widget":
+      return { ...element, ...place, ...(element.size !== undefined ? { size: round(element.size * scale) } : {}), ...(element.radius !== undefined ? { radius: round(element.radius * scale) } : {}) };
     case "picture":
       return { ...element, ...place, ...(element.radius !== undefined ? { radius: round(element.radius * scale) } : {}) };
     default:

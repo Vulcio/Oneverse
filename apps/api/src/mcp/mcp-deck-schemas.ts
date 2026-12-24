@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DECK_CANVAS_LAYOUTS, DECK_EFFECTS, DECK_FLIGHTS, DECK_LIGHTS, DECK_SHADOWS } from "@oneverse/core";
+import { DECK_CANVAS_LAYOUTS, DECK_EFFECTS, DECK_FLIGHTS, DECK_LIGHTS, DECK_SHADOWS, DECK_WIDGETS, DeckWidgetOptionsSchema } from "@oneverse/core";
 
 /**
  * What the deck tools take of a slide (issue #860): documented for an agent,
@@ -13,7 +13,7 @@ const element = z
   .looseObject({
     name: z.string().trim().min(1).max(120).optional().describe("Its name on the slide, like title or card: animations, groups and later changes use it; the same name on two slides pairs them for a morph"),
     id: z.string().max(60).optional().describe("Changing one: its id, when its name isn't enough"),
-    kind: z.enum(["text", "shape", "button", "picture", "video", "sound", "youtube", "passage"]).optional().describe("What a new one is. button: a filled rounded shape with text centred on it"),
+    kind: z.enum(["text", "shape", "button", "picture", "video", "sound", "youtube", "passage", "widget"]).optional().describe("What a new one is. button: a filled rounded shape with text centred on it"),
     x: z.number().optional().describe("Its left edge, from the slide's left"),
     y: z.number().optional().describe("Its top edge"),
     w: z.number().optional(),
@@ -40,6 +40,8 @@ const element = z
     video: z.string().optional().describe("youtube: the video's id"),
     bible: z.unknown().optional().describe("passage: {bibleId} or {youversionId}, from list_bibles"),
     reference: z.string().optional().describe('passage: "John 3:16-17"'),
+    widget: z.enum(DECK_WIDGETS).optional().describe("widget: something that keeps itself up to date, or a code to scan. next-item is what's next in the set the presentation is in"),
+    options: DeckWidgetOptionsSchema.optional().describe('widget: {label: "We start in", source: "until", until: "10:30"} for a countdown to an hour, {duration: 300} for one that starts as its slide comes up, {qr: {kind: "url", url}} for a QR code'),
     rotate: z.number().optional().describe("Degrees, clockwise"),
     opacity: z.number().optional().describe("0 to 1"),
     shadow: z.union([z.enum(Object.keys(DECK_SHADOWS) as [string, ...string[]]), z.looseObject({}), z.null()]).optional().describe("One ready made, or {color, alpha, blur, x, y}"),
