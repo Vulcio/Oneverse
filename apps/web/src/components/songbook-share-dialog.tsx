@@ -1,4 +1,4 @@
-import type { OrganizationSummary, OrganizationTeam, PeopleOverview, SongbookShare, TeamSummary } from "@oneverse/core";
+import type { OrganizationSummary, OrganizationTeam, PeopleOverview, ShareByName, TeamSummary } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { Building2, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -45,7 +45,7 @@ export function SongbookShareDialog({
   onGiven: () => void;
 }) {
   const { t } = useTranslation();
-  const [shares, setShares] = useState<SongbookShare[] | null>(null);
+  const [shares, setShares] = useState<ShareByName[] | null>(null);
   const [people, setPeople] = useState<PeopleOverview["people"]>([]);
   const [teams, setTeams] = useState<TeamSummary[]>([]);
   const [who, setWho] = useState("");
@@ -86,7 +86,7 @@ export function SongbookShareDialog({
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   }, [open, songbookId, organization?.id, editorKey]);
 
-  async function run(action: () => Promise<SongbookShare[] | void>) {
+  async function run(action: () => Promise<ShareByName[] | void>) {
     setBusy(true);
     setError(null);
     try {
@@ -101,7 +101,7 @@ export function SongbookShareDialog({
 
   // "user:<id>", "team:<id>" or "org:<id>", for one select.
   const targetOf = (value: string) => (value.startsWith("team:") ? { teamId: value.slice(5) } : value.startsWith("org:") ? { organizationId: value.slice(4) } : { userId: value.slice(5) });
-  const keyOf = (share: SongbookShare) => (share.organization ? `org:${share.organization.id}` : share.team ? `team:${share.team.id}` : `user:${share.user!.id}`);
+  const keyOf = (share: ShareByName) => (share.organization ? `org:${share.organization.id}` : share.team ? `team:${share.team.id}` : `user:${share.user!.id}`);
   const taken = new Set((shares ?? []).map(keyOf));
   const availablePeople = people.filter((person) => !taken.has(`user:${person.id}`));
   const availableTeams = teams.filter((team) => !taken.has(`team:${team.id}`));

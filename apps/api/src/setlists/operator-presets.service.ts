@@ -22,13 +22,14 @@ export class OperatorPresetsService {
 
   async get(user: AuthenticatedUser, setlistId: string): Promise<OperatorPresets> {
     const { set, access } = await this.access.findViewable(user, setlistId);
-    const canEdit = access.canEdit || (await this.runsScreens(user, set.ownerTeamId));
+    // Its owner's own list, for all their sets: not changed by who a set is shared with (issue #921).
+    const canEdit = (access.canEdit && !access.byShare) || (await this.runsScreens(user, set.ownerTeamId));
     return this.read(set, canEdit);
   }
 
   async save(user: AuthenticatedUser, setlistId: string, data: OperatorPresetsRequest): Promise<OperatorPresets> {
     const { set, access } = await this.access.findViewable(user, setlistId);
-    if (!access.canEdit && !(await this.runsScreens(user, set.ownerTeamId))) throw new ForbiddenException("Only someone who can edit the set, or runs its screens, changes what the operator keeps at hand");
+    if ((!access.canEdit || access.byShare) && !(await this.runsScreens(user, set.ownerTeamId))) throw new ForbiddenException("Only someone who can edit the set, or runs its screens, changes what the operator keeps at hand");
     const now = await this.read(set, true);
     // Each left out keeps what's saved; null goes back to the built-in list.
     const next = {

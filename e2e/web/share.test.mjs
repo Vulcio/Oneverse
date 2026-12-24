@@ -37,7 +37,7 @@ let inviteUrl;
 await step("owner creates a share link", async () => {
   await ownerPage.goto(`${WEB}/sets/${set.id}`);
   await ownerPage.waitForLoadState("networkidle");
-  await ownerPage.getByText("Sharing is off.").waitFor();
+  await ownerPage.getByText("There's no link.").waitFor();
   await ownerPage.getByRole("button", { name: "Create a share link" }).click();
   const input = ownerPage.getByRole("textbox", { name: "Share" });
   await input.waitFor();
@@ -67,7 +67,7 @@ await step("guest signs in, opens the set and lands on it as a guest", async () 
   await guestPage.getByRole("button", { name: "Open set" }).click();
   await guestPage.waitForURL(`**/sets/${set.id}`);
   await guestPage.waitForLoadState("networkidle");
-  await guestPage.getByText("Guest", { exact: true }).first().waitFor();
+  await guestPage.getByText("Shared with you", { exact: true }).first().waitFor();
   await guestPage.getByText(/Olivia Owner shared this set with you/).waitFor();
   if ((await guestPage.getByRole("button", { name: "Save" }).count()) > 0) throw new Error("guest sees the details form");
   if ((await guestPage.getByTestId("set-add").count()) > 0) throw new Error("guest can add songs");

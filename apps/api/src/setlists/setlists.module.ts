@@ -17,6 +17,7 @@ import { SongTeamsController } from "./song-teams.controller.js";
 import { OperatorPresetsController } from "./operator-presets.controller.js";
 import { OperatorPresetsService } from "./operator-presets.service.js";
 import { NotesService } from "../notes/notes.service.js";
+import { PeopleModule } from "../people/people.module.js";
 import { ScripturesModule } from "../scriptures/scriptures.module.js";
 import { StorageModule } from "../storage/storage.module.js";
 import { MediaModule } from "../media/media.module.js";
@@ -27,7 +28,7 @@ import { SetAvailabilityService } from "./set-availability.service.js";
 import { SetEditRequestsService } from "./set-edit-requests.service.js";
 
 @Module({
-  imports: [StorageModule, ArrangementsModule, ScripturesModule, TeamEventsModule, DecksModule, MediaModule, QuizzesModule],
+  imports: [StorageModule, PeopleModule, ArrangementsModule, ScripturesModule, TeamEventsModule, DecksModule, MediaModule, QuizzesModule],
   controllers: [SetlistsController, SetInvitesController, OwnershipRequestsController, SongTeamsController, QuickSelectionController, OperatorPresetsController, SongRequestsController],
   // Notes (issue #256) live with sets: who sees a set's notes is the set's to say, and its offline copy carries them.
   providers: [SetlistAccessService, SetAvailabilityService, SetEditRequestsService, OperatorPresetsService, SetlistsService, SetMediaService, SongRequests, SongRequestLibraryService, QuickSelectionService, SetlistSharingService, SongOwnershipService, NotesService],

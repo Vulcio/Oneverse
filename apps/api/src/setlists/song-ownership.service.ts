@@ -145,7 +145,7 @@ export class SongOwnershipService {
   }
 
   async request(user: AuthenticatedUser, setlistId: string, itemId: string): Promise<void> {
-    const set = await this.sets.findEditable(user, setlistId);
+    const set = await this.sets.findShareable(user, setlistId);
     if (!set.ownerTeamId) throw new BadRequestException("Only a team set's songs can be handed to its team");
     const item = await this.prisma.client.setlistItem.findUnique({
       where: { id: itemId },
