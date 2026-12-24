@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { readXml } from "./office-xml.js";
 import { PptFile } from "./ppt-records.js";
 import { newerParts, newerTimingXml } from "./ppt-timing.js";
 import { motionOf } from "./pptx-motion.js";
@@ -36,7 +37,7 @@ const click = (...effects: Buffer[]) => node([], wait(-1), node([], wait(0), ...
 const slide = (...clicks: Buffer[]) => record(0x1388, 0, [record(0x138a, 0, [record(0xfba, 0, Buffer.from("___PPT10", "utf16le")), record(0x138b, 0, Buffer.concat([record(0x2eeb, 0, ints(0, 0)), node([[20, 9]], node([[20, 4]], ...clicks))]))])]);
 
 const file = Object.assign(Object.create(PptFile.prototype), { count: 0 }) as PptFile;
-const motion = (tags: Buffer, starts = new Map([[5, [0]], [6, [0]]])) => motionOf(`<p:sld>${newerTimingXml(file, newerParts(file, file.records(tags), "___PPT10"), starts)}</p:sld>`);
+const motion = (tags: Buffer, starts = new Map([[5, [0]], [6, [0]]])) => motionOf(readXml(`<p:sld>${newerTimingXml(file, newerParts(file, file.records(tags), "___PPT10"), starts)}</p:sld>`));
 
 describe("animations made in PowerPoint 2002 and 2003 (issue #847)", () => {
   const appears = (shape: number, letters?: [number, number]) => does(0xf131, shape, 1, [], letters);

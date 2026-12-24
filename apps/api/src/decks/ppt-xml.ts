@@ -171,11 +171,14 @@ export function xfrmXml(place: PptPlace, tag = "a:xfrm", inside = ""): string {
   return `<${tag}${attributes}><a:off x="${emu(place.x)}" y="${emu(place.y)}"/><a:ext cx="${emu(place.w)}" cy="${emu(place.h)}"/>${inside}</${tag}>`;
 }
 
+/** An arc, brackets and braces: only lines, unless they say they're filled. */
+const OPEN = new Set([19, 85, 86, 87, 88]);
+
 /** A shape's place, outline, fill and line. */
 export function shapeXml(shape: PptShape, look: PptLook, place: PptPlace, picture: (number: number) => string | null): string {
   const { xml, upsideDown } = geometryXml(shape.type, shape.options, place.w, place.h);
   const line = isLine(shape.type);
-  return `<p:spPr>${xfrmXml(upsideDown ? { ...place, flipV: !place.flipV } : place)}${xml}${line ? "<a:noFill/>" : fillXml(look, picture)}${lineXml(look)}${shadowXml(look)}</p:spPr>`;
+  return `<p:spPr>${xfrmXml(upsideDown ? { ...place, flipV: !place.flipV } : place)}${xml}${line ? "<a:noFill/>" : fillXml(look, picture, !OPEN.has(shape.type))}${lineXml(look)}${shadowXml(look)}</p:spPr>`;
 }
 
 /** How a shape's words sit in it. */
