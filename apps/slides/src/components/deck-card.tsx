@@ -1,6 +1,6 @@
 import type { DeckSummary } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, Eye, FolderInput, Link2, Pencil, Presentation, SquareCheck, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, Eye, FolderInput, Link2, LogOut, Pencil, Presentation, Share2, SquareCheck, Trash2, UsersRound } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkIt
 import { PrivateMark } from "@oneverse/ui/components/private-mark";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
-import type { DeckActions } from "#/components/deck-actions";
+import { manages, type DeckActions } from "#/components/deck-actions";
 import { SlideThumb } from "#/components/slide-thumb";
 
 /** How a card is part of a selection: `any` once one is selected, `with` the others selected when it is too. */
@@ -38,7 +38,10 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
       return onPreview();
     }
     if (!(selecting.any || held)) return;
+    // Theirs only to change (issue #921): held keys open it as any link, and it isn't one to select.
+    if (!manages(deck) && held) return;
     event.preventDefault();
+    if (!manages(deck)) return;
     selecting.toggle(event.shiftKey);
   };
   const onSpace = (event: KeyboardEvent) => {
@@ -66,17 +69,17 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
         {t("slidesApp.deckMenu.openTab")}
       </DropdownMenuLinkItem>
       <DropdownMenuSeparator />
+      {manages(deck) ? (
+        <DropdownMenuItem onClick={() => selecting.toggle(false)} data-testid="deck-menu-select">
+          <SquareCheck className="size-4" />
+          {t("slidesApp.deckMenu.select")}
+        </DropdownMenuItem>
+      ) : null}
       {deck.canEdit ? (
-        <>
-          <DropdownMenuItem onClick={() => selecting.toggle(false)} data-testid="deck-menu-select">
-            <SquareCheck className="size-4" />
-            {t("slidesApp.deckMenu.select")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => actions.rename(deck)} data-testid="deck-menu-rename">
-            <Pencil className="size-4" />
-            {t("slidesApp.deckMenu.rename")}
-          </DropdownMenuItem>
-        </>
+        <DropdownMenuItem onClick={() => actions.rename(deck)} data-testid="deck-menu-rename">
+          <Pencil className="size-4" />
+          {t("slidesApp.deckMenu.rename")}
+        </DropdownMenuItem>
       ) : null}
       <DropdownMenuItem onClick={() => actions.duplicate(deck)} data-testid="deck-menu-duplicate">
         <Copy className="size-4" />
@@ -86,14 +89,18 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
         <Download className="size-4" />
         {t("slidesApp.export.oneverse")}
       </DropdownMenuItem>
-      {deck.canEdit ? (
-        <DropdownMenuItem onClick={() => actions.link(deck)} data-testid="deck-menu-link">
-          <Link2 className="size-4" />
-          {t("slidesApp.link.menu")}
+      {deck.canLeave ? (
+        <DropdownMenuItem onClick={() => actions.leave(deck)} data-testid="deck-menu-leave">
+          <LogOut className="size-4" />
+          {t("slidesApp.share.leave")}
         </DropdownMenuItem>
       ) : null}
-      {deck.canEdit ? (
+      {manages(deck) ? (
         <>
+          <DropdownMenuItem onClick={() => actions.share(deck)} data-testid="deck-menu-share">
+            <Share2 className="size-4" />
+            {t("slidesApp.share.menu")}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <SharedItems decks={[deck]} archived={!!deck.archivedAt} actions={actions} />
         </>
@@ -107,13 +114,19 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
           <Link to="/decks/$deckId" params={{ deckId: deck.id }} onClick={onPress} onKeyDown={onSpace} className="group flex flex-col gap-2 select-none" data-testid="deck-card">
             <span className="relative block">
               <SlideThumb size={deck.size} slide={deck.firstSlide} files={deck.firstSlideFiles} brand={deck.brand} className={cn("transition-colors group-hover:border-primary", selecting.selected && "border-primary ring-2 ring-primary")} />
-              {deck.ownerScope === "USER" ? <PrivateMark label={t("slidesApp.private")} className="absolute top-1.5 right-1.5 rounded-full bg-black/55 p-1 text-white" /> : null}
+              {deck.sharedWithYou || deck.isShared ? (
+                <span role="img" aria-label={t(deck.sharedWithYou ? "slidesApp.share.withYou" : "slidesApp.share.on")} title={t(deck.sharedWithYou ? "slidesApp.share.withYou" : "slidesApp.share.on")} className="absolute top-1.5 right-1.5 rounded-full bg-black/55 p-1 text-white" data-testid="deck-card-shared">
+                  <UsersRound className="size-3.5" />
+                </span>
+              ) : deck.ownerScope === "USER" ? (
+                <PrivateMark label={t("slidesApp.private")} className="absolute top-1.5 right-1.5 rounded-full bg-black/55 p-1 text-white" />
+              ) : null}
               <ImportState importing={deck.importing} />
             </span>
             <span className="flex flex-col pr-10">
               <span className="flex items-center gap-1.5">
                 <span className="truncate font-medium">{deck.name}</span>
-                {deck.canEdit && deck.hasLink ? (
+                {manages(deck) && deck.hasLink ? (
                   <span role="img" aria-label={t("slidesApp.link.on")} title={t("slidesApp.link.on")} data-testid="deck-card-link">
                     <Link2 className="size-3.5 text-muted-foreground" />
                   </span>
@@ -124,7 +137,7 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
               </span>
             </span>
           </Link>
-          {deck.canEdit ? (
+          {manages(deck) ? (
             <label className={cn("absolute top-0 left-0 flex p-2 transition-opacity", selecting.any ? "" : "opacity-0 group-hover/card:opacity-100 focus-within:opacity-100")}>
               <input type="checkbox" checked={selecting.selected} onChange={(event) => selecting.toggle((event.nativeEvent as unknown as globalThis.MouseEvent).shiftKey)} className="size-5 accent-primary" aria-label={t("slidesApp.deckMenu.selectOne", { name: deck.name })} data-testid="deck-select" />
             </label>

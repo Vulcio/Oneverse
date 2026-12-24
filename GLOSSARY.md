@@ -139,7 +139,7 @@ Stems recorded or uploaded together for one song, played in the stem player.
 ## Sets and events
 
 **Share** ("partage" in French):
-Who something is open to besides those who own it, by name: a person, a team or an organisation, to view or to edit (issue #921 for sets: `SetlistShare`). An organisation views only. Whoever it reaches never deletes it, gives it away or shares it on.
+Who something is open to besides those who own it, by name: a person, a team or an organisation, to view or to edit (issue #921: `SetlistShare` for a set, `DeckShare` for a presentation). An organisation views only. Whoever it reaches never deletes it, gives it away or shares it on.
 _Avoid_: guest (someone who joined a set by its share link), invite
 
 **Set**:
@@ -282,7 +282,7 @@ A saved, reusable setting for one side of a template: the words, the background 
 _Avoid_: part, content theme, background theme
 
 **Widget**:
-Something a template shows besides the words: a clock, a logo, a title, a timer.
+Something a template or a slide shows that keeps itself up to date or stands beside the words: a clock, a logo, a title, a timer.
 
 **Brand**:
 A team's or organisation's logos, colours, fonts and links, for templates and widgets to use.

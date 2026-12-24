@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { renderSVG } from "uqr";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
+import { formatScreenDate } from "../lib/screen-date.js";
 import { DeckPlaysOnline, DeckSlideView } from "./deck-slide";
 import type { StageSong } from "./screen-text";
 
@@ -20,6 +21,8 @@ export interface StageLive {
   /** The song on screen: its title, key and tempo, for the Song widget. */
   details?: { title: string; key: string | null; tempo: number | null } | null;
   itemStartedAt?: number | null;
+  /** When the presentation's slides on screen came up, by their ids (issue #911): a widget on one counts from then. */
+  slideStarts?: Record<string, number>;
   operator?: SyncTimer | null;
   /** All the operator's timers (issue #358): a widget picks one by its name. */
   timers?: SyncNamedTimer[];
@@ -125,7 +128,8 @@ function fit(widget: ScreenWidget, chars: number, lines = 1, most = 70): string 
   return `min(${most / lines}cqh, ${140 / Math.max(4, chars)}cqw)`;
 }
 
-function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { widget: ScreenWidget; theme: ScreenTheme; slides: ScreenSlide[] | null; index: number; live: StageLive; now: number | null; words: ReactNode; deck: StageSong["deck"] }) {
+/** What a widget shows, filling its box (a size container): in a template's cell, or on a presentation's slide (issue #911). */
+export function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { widget: ScreenWidget; theme: { text: Pick<ScreenTheme["text"], "weight" | "upperCase"> }; slides: ScreenSlide[] | null; index: number; live: StageLive; now: number | null; words: ReactNode; deck: StageSong["deck"] }) {
   const { t, i18n } = useTranslation();
   const { options } = widget;
   const label = options.label.trim();
@@ -409,22 +413,6 @@ function WidgetBody({ widget, theme, slides, index, live, now, words, deck }: { 
   }
 }
 
-/** The day written as a Date widget asks (issue #289), in the screen's language. */
-function formatScreenDate(date: Date, format: ScreenWidget["options"]["dateFormat"], language: string): string {
-  switch (format) {
-    case "long":
-      return date.toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" });
-    case "medium":
-      return date.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
-    case "short":
-      return date.toLocaleDateString(language, { day: "2-digit", month: "2-digit", year: "numeric" });
-    case "iso":
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    case "weekday":
-      return date.toLocaleDateString(language, { weekday: "long" });
-  }
-}
-
 /** A QR code widget (issue #289): the code on white, as big as the cell allows, its caption under it; in a preview, a sample until it holds something. */
 function QrCode({ widget, preview, label }: { widget: ScreenWidget; preview: boolean; label: string }) {
   const own = screenQrPayload(widget.options.qr);
@@ -440,7 +428,7 @@ function QrCode({ widget, preview, label }: { widget: ScreenWidget; preview: boo
 }
 
 /** The time, ticking while something on screen shows it; null until the page runs in the browser (the server's time would differ). */
-function useNow(ticking: boolean): number | null {
+export function useNow(ticking: boolean): number | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());

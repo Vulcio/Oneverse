@@ -1315,6 +1315,10 @@
               "email": true,
               "push": true
             },
+            "DECK_SHARED": {
+              "email": true,
+              "push": true
+            },
             "SET_JOINED": {
               "email": true,
               "push": true
@@ -1673,6 +1677,10 @@
               "push": true
             },
             "SET_SHARED": {
+              "email": true,
+              "push": true
+            },
+            "DECK_SHARED": {
               "email": true,
               "push": true
             },
@@ -2042,6 +2050,10 @@
                 "push": true
               },
               "SET_SHARED": {
+                "email": true,
+                "push": true
+              },
+              "DECK_SHARED": {
                 "email": true,
                 "push": true
               },

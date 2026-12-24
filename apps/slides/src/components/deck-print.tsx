@@ -1,5 +1,6 @@
 import { deckSlideFace, type DeckDocument } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
+import { DeckLiveHere } from "@oneverse/screen/components/deck-widget";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
@@ -71,6 +72,7 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
+      <DeckLiveHere.Provider value="print">
       {slides.map((slide) => (
         <div key={slide.id} className="deck-print-page" data-testid="deck-print-page">
           {/* Drawn at the deck's own size, then shrunk to the page: what's measured on the screen holds on paper. */}
@@ -79,6 +81,7 @@ export function DeckPrint({ document: deck, look, onDone }: { document: DeckDocu
           </div>
         </div>
       ))}
+      </DeckLiveHere.Provider>
     </div>,
     globalThis.document.body,
   );

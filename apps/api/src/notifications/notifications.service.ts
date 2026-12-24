@@ -21,8 +21,8 @@ export interface DeliverJob {
 /** A batch it didn't reach everyone with is tried again for the others (issue #776): after 30 s, then 1, 2 and 4 minutes. */
 export const DELIVER_OPTIONS = { attempts: 5, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 100, removeOnFail: 100 };
 
-/** The web app a notification is about (issue #241): Planiverse's, or null for Songverse. */
-export type NotificationApp = "planiverse" | null;
+/** The web app a notification is about (issue #241): Planiverse's, Oneverse Slides' (issue #921, its `url` whole), or null for Songverse. */
+export type NotificationApp = "planiverse" | "slides" | null;
 
 /** A test push to someone's devices. */
 export interface TestPushJob {

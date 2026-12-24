@@ -9,6 +9,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { FilterLook } from "#/components/filter-look";
+import { WidgetOptions } from "#/components/widget-options";
 import { listItemAt, NO_LIST, setListLook, setTextStyle, textLookAt } from "#/components/deck-text-editor";
 import { groupText } from "@oneverse/ui/lib/texts";
 
@@ -18,6 +19,7 @@ type Picture = Extract<DeckElement, { kind: "picture" }>;
 type Passage = Extract<DeckElement, { kind: "passage" }>;
 type Video = Extract<DeckElement, { kind: "video" }>;
 type YouTube = Extract<DeckElement, { kind: "youtube" }>;
+type Widget = Extract<DeckElement, { kind: "widget" }>;
 type Sound = Extract<DeckElement, { kind: "sound" }>;
 type Html = Extract<DeckElement, { kind: "html" }>;
 type QuizPart = Extract<DeckElement, { kind: "question" | "choices" | "join" | "countdown" | "media" }>;
@@ -114,7 +116,7 @@ export function ElementPanel({
     <ThemeContext.Provider value={theme ?? null}>
     <ModeContext.Provider value={{ advanced, size: slideSize }}>
     <aside className={cn("flex min-h-0 flex-col gap-5 overflow-y-auto p-4", className)} data-testid="element-panel" data-mode={advanced ? "advanced" : "simple"}>
-      <h2 className="text-sm font-medium">{only === "html" && single?.kind === "html" && single.box ? t(single.part ? "slidesApp.htmlPiece.partName" : "slidesApp.htmlPiece.name") : single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
+      <h2 className="text-sm font-medium">{single?.kind === "widget" ? t(`screens.widgetKinds.${single.widget}.name`) : only === "html" && single?.kind === "html" && single.box ? t(single.part ? "slidesApp.htmlPiece.partName" : "slidesApp.htmlPiece.name") : single ? t(`slidesApp.kind.${single.kind === "shape" ? single.shape : single.kind}`) : t("slidesApp.chosen", { count: elements.length })}</h2>
 
       {notice}
       {fill}
@@ -126,6 +128,7 @@ export function ElementPanel({
       {only === "video" || only === "youtube" ? <VideoLook videos={elements as (Video | YouTube)[]} onChange={onChange} /> : null}
       {only === "sound" ? <SoundLook sounds={elements as Sound[]} onChange={onChange} /> : null}
       {single?.kind === "html" ? <HtmlLook html={single} onChange={onChange} /> : null}
+      {only === "widget" ? <WidgetLook widgets={elements as Widget[]} onChange={onChange} /> : null}
       {only === "passage" ? <PassageLook passages={elements as Passage[]} onChange={onChange} /> : null}
       {only === "question" || only === "choices" || only === "join" || only === "countdown" || only === "media" ? <QuizPartLook parts={elements as QuizPart[]} onChange={onChange} /> : null}
       {only === "picture" ? <PictureLook pictures={elements as Picture[]} cropping={single && cropping === single.id ? single.id : null} onCrop={single && !(single as Picture).path ? () => onCrop(single.id) : undefined} onChange={onChange} /> : null}
@@ -226,7 +229,7 @@ export function ElementPanel({
 }
 
 /** What can have a shadow: what's drawn on the slide by itself. */
-const SHADOWED: DeckElement["kind"][] = ["text", "shape", "picture", "video", "passage"];
+const SHADOWED: DeckElement["kind"][] = ["text", "shape", "picture", "video", "passage", "widget"];
 
 /** The chosen elements' shadow (issue #846): none, one ready made, or, in Advanced, its own. */
 function ShadowLook({ elements, onChange }: { elements: DeckElement[]; onChange: Change }) {
@@ -521,6 +524,56 @@ function QuizPartLook({ parts, onChange }: { parts: QuizPart[]; onChange: Change
         {first.kind !== "join" && first.kind !== "media" ? <FontField value={first.font} onChange={(value) => onPart((part) => (part.kind !== "join" && part.kind !== "media" ? { ...part, font: value ?? undefined } : part))} /> : null}
       </div>
     </Group>
+  );
+}
+
+/** A widget (issue #911): what it shows, when one is chosen, and its look. */
+function WidgetLook({ widgets, onChange }: { widgets: Widget[]; onChange: Change }) {
+  const { t } = useTranslation();
+  const { advanced } = useContext(ModeContext);
+  const first = widgets[0]!;
+  const onWidget = (edit: (widget: Widget) => Widget, field?: string) => onChange((element) => (element.kind === "widget" ? clean(edit(element)) : element), field);
+  const drawn = widgets.every((widget) => widget.widget === "qr-code" || widget.widget === "analog-clock");
+  return (
+    <>
+      {widgets.length === 1 ? (
+        <Group title={t("slidesApp.widgets.shows")}>
+          <WidgetOptions widget={first} onChange={(change, field) => onWidget((widget) => ({ ...widget, options: clean({ ...widget.options, ...change }) }), field)} />
+        </Group>
+      ) : null}
+      <Group title={t("slidesApp.textLook")}>
+        <div className="grid grid-cols-2 gap-2">
+          <ColorField label={t("slidesApp.textColor")} value={first.color} onChange={(value) => onWidget((widget) => ({ ...widget, color: value ?? widget.color }), "color")} testId="widget-color" />
+          <ColorField label={t("slidesApp.fill")} value={first.fill} optional onChange={(value) => onWidget((widget) => ({ ...widget, fill: value ?? undefined }), "fill")} testId="widget-fill" />
+          <FontField value={first.font} onChange={(value) => onWidget((widget) => ({ ...widget, font: value ?? undefined }))} />
+          {advanced && !drawn ? (
+            <>
+              <label className="col-span-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={first.size === undefined} onChange={(event) => onWidget((widget) => ({ ...widget, size: event.target.checked ? undefined : Math.max(8, Math.round(widget.h * 0.4)) }))} data-testid="widget-fits" />
+                {t("slidesApp.widgets.fits")}
+              </label>
+              {first.size !== undefined ? <NumberField label={t("slidesApp.textSize")} value={first.size} min={8} max={1000} onChange={(value) => onWidget((widget) => ({ ...widget, size: value }), "size")} testId="widget-size" /> : null}
+            </>
+          ) : null}
+          {advanced && first.fill ? <NumberField label={t("slidesApp.radius")} value={first.radius ?? 0} min={0} max={500} onChange={(value) => onWidget((widget) => ({ ...widget, radius: value || undefined }), "radius")} testId="widget-radius" /> : null}
+        </div>
+        {drawn ? null : (
+          <div className="flex gap-1">
+            {(
+              [
+                ["left", AlignLeft, "slidesApp.alignLeft"],
+                ["center", AlignCenter, "slidesApp.alignCenter"],
+                ["right", AlignRight, "slidesApp.alignRight"],
+              ] as const
+            ).map(([align, Icon, label]) => (
+              <IconButton key={align} label={t(label)} pressed={first.align === align} onClick={() => onWidget((widget) => ({ ...widget, align }))} testId={`widget-align-${align}`}>
+                <Icon />
+              </IconButton>
+            ))}
+          </div>
+        )}
+      </Group>
+    </>
   );
 }
 

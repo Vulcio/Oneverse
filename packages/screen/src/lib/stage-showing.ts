@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
 import type { StageLive } from "../components/screen-widgets";
+import { useSlideStarts } from "./slide-starts";
 import { passageCredit, setItemTitle, setItemView, setlistTitle } from "./set-items";
 
 type Credits = Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
@@ -67,6 +68,7 @@ export function useStageShowing({
   // What the template's widgets read (issue #268): the song's details, the next song, when this item came on.
   const [itemStartedAt, setItemStartedAt] = useState<number | null>(null);
   useEffect(() => setItemStartedAt(presenting?.itemId ? Date.now() : null), [presenting?.itemId]);
+  const slideStarts = useSlideStarts(song?.deck ? (song.slides[presenting?.slide ?? 0]?.deck?.slideId ?? null) : null);
   const hidden = screen.hiddenLayers;
   const live = useMemo<StageLive>(() => {
     const songs = set?.songs ?? [];
@@ -79,6 +81,7 @@ export function useStageShowing({
       item: view && at >= 0 ? { title: setItemTitle(view, t), position: at + 1, count: songs.length } : null,
       nextItem: at >= 0 && songs[at + 1] ? { title: setItemTitle(songs[at + 1]!, t) } : null,
       itemStartedAt,
+      slideStarts,
       // The media operator's (issue #269).
       operator: stage?.timer ?? null,
       timers: stageTimers(stage),
@@ -89,6 +92,6 @@ export function useStageShowing({
       message: stage?.message?.text ?? null,
       offset,
     };
-  }, [set, view, song, itemStartedAt, stage, presenting, screen.id, hidden, offset, slideCounts, t, i18n.language]);
+  }, [set, view, song, itemStartedAt, slideStarts, stage, presenting, screen.id, hidden, offset, slideCounts, t, i18n.language]);
   return { look, song, live, presented: !!presenting && !!view };
 }

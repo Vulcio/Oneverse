@@ -11,7 +11,7 @@ It's your Oneverse account, as in every app: Oneverse Slides sends you to Onever
 
 ## Your presentations
 
-**Presentations** lists the presentations you can open: your own, your teams' and your organisations'. Each card shows the presentation's first slide, whose it is, how many slides it has and when it was last changed; a lock on it marks one of your own, that only you can open. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' presentations. Beside it, the panel narrows them to whose they are: **Mine**, or one team or organisation. **Search presentations** finds them by name.
+**Presentations** lists the presentations you can open: your own, your teams' and your organisations', and those shared with you. Each card shows the presentation's first slide, whose it is, how many slides it has and when it was last changed; a lock on it marks one of your own, that only you can open, and a small group of people one that's shared, by you or with you. On the rail, **Recent** puts the last changed first and **Shared** shows only your teams' and organisations' presentations and those others share with you. Beside it, the panel narrows them to whose they are: **Mine**, or one team, organisation or person. **Search presentations** finds them by name.
 
 To look at a presentation without opening the editor, press the **Preview** button (an eye) that comes over its card with the mouse, choose **Preview** in its menu, or press the space bar on its card. Its slides show as the screens show them, animations included: go through them with **Previous** and **Next**, the arrow keys or a click on the slide, or jump to one from the thumbnails under it. **Play** shows it full screen, and **Edit** opens the editor. Pressing the card of a presentation you can't change opens its preview; **Open** is there for the rest.
 
@@ -22,12 +22,12 @@ Right-click a presentation's card (press and hold it on a touch screen), or pres
 - **Rename**;
 - **Duplicate** makes a copy, with its pictures, videos and sounds. A copy of a team's or an organisation's presentation belongs to it too if you may change it, else to you. A quiz slide shows the same quiz;
 - **Download as a Oneverse file** (see [Sending it out](/slides/#sending-it-out));
-- **Public link…** lets anyone view it without an account (see [A public link](/slides/#a-public-link)). A small link beside its name says it has one;
+- **Share…** opens it to people, teams or organisations by name, to view or to edit (see [Sharing a presentation](/slides/#sharing-a-presentation)), or to anyone by a link (see [A public link](/slides/#a-public-link)). A small link beside its name says it has one;
 - **Move to…** gives it to a team or an organisation you're an admin of, or back to you (**Mine**). Sets showing it keep it, for those who can see it, and a quiz it shows stays whose it was;
 - **Archive** takes it off the lists, and out of what can be added to a set, without deleting it. **Archived**, on the rail, shows the archived ones; **Bring back** puts one with the others again. Sets that show it still do;
 - **Delete**, after asking: sets that show it lose it.
 
-What changes it is there only if you may change it.
+What changes it is there only if you may change it. One that's only shared with you has **Rename** if you may edit it, and **Remove from my presentations** if it's shared with you by name.
 
 To do it to several, tick their boxes (at the top left of a card when you point at it), or hold Ctrl (⌘ on a Mac) and click them; hold Shift and click to take all those up to there, and Ctrl A takes every one shown. The top then has **Move to…**, **Archive** and **Delete** for all of them, as does a right click on one of them. **Cancel** or Escape lets go.
 
@@ -78,7 +78,7 @@ At the top:
   **Fonts**, which lists the presentation's fonts that screens draw with another, to try others in their place, as after an import;
   and **Delete the presentation**, after asking: sets that show it lose it.
 
-At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, something **From Media**, one of the **Free pictures**, a **Bible passage** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
+At the foot of the slide, the toolbar has what can be put on it: **Text**, a **Rectangle**, an **Ellipse**, a **Line**, an **Arrow**, a **Picture**, something **From Media**, one of the **Free pictures**, a **Bible passage**, one of the **Widgets** or **A logo of the brand** (see below), in its middle and chosen; and **Slide**, to add one: a **Blank slide**, a **Title slide** with a text box across the middle, a **Picture from a file** filling it, or one of the layouts (see [Layouts](/slides/#layouts)). A new slide goes after the one chosen, in its section.
 
 Under the slide, **Notes** are for the presenter and the stage screen, never on the audience's.
 
@@ -190,6 +190,21 @@ It plays in YouTube's own player, as YouTube's terms ask: on screens and in **Pl
 ### Sounds
 
 **Sound**, in the toolbar under the slide, adds a sound (MP3, AAC, WAV, Ogg or FLAC, up to 100 MB) to the slide: it's heard while the slide shows on the screens and in **Play**, from the start, and never seen there. In the editor it's a speaker in the slide's corner, to move or delete like anything else; chosen, **Loop** on the right plays it over and over. A PowerPoint's sounds come in the same way.
+
+### Widgets
+
+**Widgets**, in the toolbar under the slide, puts something on the slide that keeps itself up to date, drawn as the [screens' widgets](/screens/#widgets) are:
+
+- **Clock** and **Analog clock** - the time;
+- **Date** - today's date, written the way you like, with the time under it if you want;
+- **Countdown** - the time left. **Time from** says how it counts: **A set time, from when the slide comes up** (going through the slide's animations doesn't start it again, coming back to the slide does), **Until a time of day**, or **The operator's timer**, which shows a [timer](/screens/#timers-and-messages) started from Live or the operator's console. At zero it stays at 0:00, or keeps counting; it can turn amber in the last minute and red at the end;
+- **Count up** - the time since the slide came up, or the operator's timer;
+- **QR code** - a web address, an event, a contact card or the Wi-Fi, for people to scan. Until it holds something, a sample shows in the editor and nothing on the screens;
+- **Next item** - what comes next in the set the presentation is in.
+
+A widget moves, resizes and turns like a text box, and can be [animated](/slides/#animations-and-transitions). Chosen, the right side has what it shows, a few words to go with it, and its font, size, colour, alignment and fill. **Text as big as fits** makes its text fill its box; without it, it keeps the size you give.
+
+Widgets run on the screens, in **Play** and on a [public link](/slides/#a-public-link). In **Play** and on a public link there's no set and no operator, so **Next item** shows nothing and the operator's timer has no time. Each screen counts a set time from when the slide came up on it: a screen reloaded in the middle starts again from the full time. When everyone must see the same time, use **Until a time of day** or **The operator's timer**. A Quiz slide's own countdown is separate (see [Quizzes and polls](/slides/#quizzes-and-polls)).
 
 ### Bible passages
 
@@ -371,23 +386,37 @@ To show it on the room's screens, with a stage screen and several people moving 
 In the presentation's **…** menu, at the top:
 
 - **Download as a Oneverse file** saves it whole, as a .oneverse file: to keep a copy, or give it to someone on another server, who opens it in Slides with **Import a presentation**. It holds everything its slides show and the quizzes you can open. Its [brand kit](/brands/) stays here: where the presentation is opened without it, its colours and built-in fonts are written into the slides. Bible passages keep their reference, and are read there from the same Bible if that server has it. If you can see a presentation but not change it, the same download is a button at the top;
-- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
-- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
+- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; [widgets](/slides/#widgets) go as they are at that moment and no longer change, a countdown as its full time, and an analog clock and those that need a set or an operator are left out; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
+- **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. [Widgets](/slides/#widgets) are printed as they are at that moment, a countdown as its full time. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
+
+## Sharing a presentation
+
+To open a presentation to someone without sending a link: **Share…**, in its **…** menu, in the editor or on its card. Choose who: one of your [people](/people/) or someone in one of your teams, a team you're in, or an organisation you're in. Pick **Can view** or **Can edit**, then **Share**. It shows in their presentations, marked **Shared with you**, and a person is told.
+
+- **Can view**: they open it, with its notes, hidden slides, history and quizzes, play it, and download or duplicate it. A copy is theirs.
+- **Can edit**: they also change its slides and its name. They can't delete it, archive it, move it, share it or give it a public link.
+- A team's share is for its members, now and later: someone who leaves the team no longer has it. An organisation only views.
+
+One that's shared with you can't be added to a set: for that, its owner adds it to the set, or gives it to the team. Whoever wants their own version duplicates it.
+
+Change what someone can do from the same list, or stop sharing with the cross beside their name. Someone it's shared with by name can also take it off their list, with **Remove from my presentations** in its card's menu. Archived, a presentation leaves the lists of those it's shared with until it's brought back.
+
+Only the presentation's owner, or the admins of the team or organisation it belongs to, can share it.
 
 ## A public link
 
-To show a presentation to people who don't have a Oneverse account, give it a public link: **Public link…**, in its **…** menu, in the editor or on its card. Choose how long **It works** - **Until you turn it off**, **For 1 day**, **For 1 week**, **For 30 days**, or **Until a day you choose** - then **Create the link**, and **Copy the link** or, where your device offers it, **Share…**.
+To show a presentation to people who don't have a Oneverse account, give it a public link: **Share…**, in its **…** menu, in the editor or on its card, then **Public link**. Choose how long **It works** - **Until you turn it off**, **For 1 day**, **For 1 week**, **For 30 days**, or **Until a day you choose** - then **Create the link**, and **Copy the link** or, where your device offers it, **Share…**.
 
 Whoever opens it sees the slides, with their animations, and goes through them with the arrow keys, the buttons or a press on the slide; **Full screen** (or the F key) shows them as **Play** does. They can't change or download the presentation. They see it as it is when they open the page, so your later changes show too. They never get your notes, whose it is, or the hidden slides no button opens. A quiz slide shows its questions, their right answers and sample results, without anyone joining, and a Bible passage shows only if its Bible may be shown on screens.
 
 A presentation that shows an [HTML presentation](/slides/#html-presentations), or demos kept from one, sends that whole file to the browser: someone who knows how could read all its pages there, even those no slide shows.
 
-Anyone who gets the link can open it, so send it as you would the presentation itself. Search engines are asked not to list it. To stop it, open **Public link…** again:
+Anyone who gets the link can open it, so send it as you would the presentation itself. Search engines are asked not to list it. To stop it, open **Share…** again:
 
 - another choice under **It works** changes when it ends, and its address stays the same. One that has ended can be opened again that way;
 - **Turn it off** stops it at once and for good: a new link will have another address. What someone has on their screen stays there until they close it.
 
-Only the presentation's owner, or the admins of the team or organisation it belongs to, can do this; not those it's only shared with in a set.
+Only the presentation's owner, or the admins of the team or organisation it belongs to, can do this; not those it's only shared with, by name or in a set.
 
 ## On the screens
 

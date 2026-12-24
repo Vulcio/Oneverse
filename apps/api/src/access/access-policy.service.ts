@@ -208,8 +208,8 @@ export class AccessPolicyService {
     return { canEdit: true, grantedToOrganizationId: null, ...this.grantTo(userId, await this.adminTeamIds(userId)) };
   }
 
-  /** A SongbookShare to the user, one of their teams, or one of their organisations (issue #620, to view). */
-  private shareTo(userId: string, teamIds: string[]): Prisma.SongbookShareWhereInput {
+  /** A SongbookShare or a DeckShare to the user, one of their teams, or one of their organisations (issue #620, to view). */
+  private shareTo(userId: string, teamIds: string[]): Prisma.SongbookShareWhereInput & Prisma.DeckShareWhereInput {
     return { OR: [{ userId }, ...(teamIds.length > 0 ? [{ teamId: { in: teamIds } }] : []), { organization: this.memberOf(userId) }] };
   }
 
@@ -559,6 +559,11 @@ export class AccessPolicyService {
 
   async canSeeDeck(viewer: Viewer, deck: OwnedRecord): Promise<boolean> {
     return deck.ownerScope !== "GLOBAL" && (await this.ownsOrBelongsTo(viewer, deck));
+  }
+
+  /** The shares by name (issue #921) a deck reaches `viewer` by: with them, one of their teams or organisations. */
+  async deckSharesTo(viewer: Viewer): Promise<Prisma.DeckShareWhereInput> {
+    return this.shareTo(viewer.id, await this.teamIds(viewer.id));
   }
 
   /** Quizzes and polls (issue #649) `viewer` sees: as decks are, their own, their teams' and their organisations'. */

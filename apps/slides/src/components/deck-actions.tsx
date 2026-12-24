@@ -7,7 +7,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
-import { DeckLinkDialog } from "#/components/deck-link-dialog";
+import { DeckShareDialog } from "#/components/deck-share-dialog";
 import { apiClient } from "#/lib/api-client";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -30,15 +30,20 @@ export function ownerRequest(owner: string): MoveDeckRequest {
   return scope === "team" ? { teamId: id } : scope === "organization" ? { organizationId: id } : {};
 }
 
-/** Whose a deck is, as the list's filters name it: mine, team:<id> or organization:<id>. */
-export const ownerKey = (deck: DeckSummary) => (deck.ownerScope === "TEAM" ? `team:${deck.ownerTeamId}` : deck.ownerScope === "ORGANIZATION" ? `organization:${deck.ownerOrganizationId}` : "mine");
+/** Whose a deck is, as the list's filters name it: mine, team:<id>, organization:<id>, or user:<id> for someone else's shared with one (issue #921). */
+export const ownerKey = (deck: DeckSummary) => (deck.ownerScope === "TEAM" ? `team:${deck.ownerTeamId}` : deck.ownerScope === "ORGANIZATION" ? `organization:${deck.ownerOrganizationId}` : deck.ownerName ? `user:${deck.ownerUserId}` : "mine");
+
+/** Whether it's theirs to share, give away, put away or delete, rather than only to change. */
+export const manages = (deck: Pick<DeckSummary, "canEdit" | "canManage">) => deck.canManage ?? deck.canEdit;
 
 export interface DeckActions {
   rename: (deck: DeckSummary) => void;
   duplicate: (deck: DeckSummary) => void;
   download: (deck: DeckSummary) => void;
-  /** Its public link (issue #905). */
-  link: (deck: DeckSummary) => void;
+  /** Who it's shared with (issue #921), and its public link (issue #905). */
+  share: (deck: DeckSummary) => void;
+  /** Gives back one shared with them. */
+  leave: (deck: DeckSummary) => void;
   /** Those done to several at once. */
   move: (decks: DeckSummary[]) => void;
   archive: (decks: DeckSummary[], archived: boolean) => void;
@@ -53,7 +58,7 @@ export interface DeckActions {
  */
 export function useDeckActions(changed: () => void): { actions: DeckActions; dialogs: ReactNode; busy: boolean } {
   const { t } = useTranslation();
-  const [asking, setAsking] = useState<{ what: "rename" | "move" | "remove" | "link"; decks: DeckSummary[] } | null>(null);
+  const [asking, setAsking] = useState<{ what: "rename" | "move" | "remove" | "share" | "leave"; decks: DeckSummary[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const each = async (decks: DeckSummary[], run: (deck: DeckSummary) => Promise<unknown>): Promise<DeckSummary[]> => {
     setBusy(true);
@@ -92,7 +97,8 @@ export function useDeckActions(changed: () => void): { actions: DeckActions; dia
             link.click();
           })
           .catch((err: unknown) => toast.error(message(err))),
-      link: (deck) => setAsking({ what: "link", decks: [deck] }),
+      share: (deck) => setAsking({ what: "share", decks: [deck] }),
+      leave: (deck) => setAsking({ what: "leave", decks: [deck] }),
       move: (chosen) => setAsking({ what: "move", decks: chosen }),
       archive: (chosen, archived) => void archive(chosen, archived),
       remove: (chosen) => setAsking({ what: "remove", decks: chosen }),
@@ -100,7 +106,8 @@ export function useDeckActions(changed: () => void): { actions: DeckActions; dia
     dialogs: (
       <>
         <RenameDialog deck={asking?.what === "rename" ? decks[0]! : null} busy={busy} onClose={close} onRename={async (deck, name) => void ((await each([deck], () => apiClient.updateDeck(deck.id, { name }))).length && close())} />
-        {asking?.what === "link" ? <DeckLinkDialog deck={decks[0]!} onChanged={changed} onClose={close} /> : null}
+        {asking?.what === "share" ? <DeckShareDialog deck={decks[0]!} onChanged={changed} onClose={close} /> : null}
+        <LeaveDialog deck={asking?.what === "leave" ? decks[0]! : null} busy={busy} onClose={close} onLeave={async (deck) => void ((await each([deck], () => apiClient.leaveDeck(deck.id))).length && close())} />
         <MoveDialog decks={asking?.what === "move" ? decks : null} busy={busy} onClose={close} onMove={async (owner) => void ((await each(decks, (deck) => apiClient.moveDeck(deck.id, ownerRequest(owner)))).length && close())} />
         <DeleteDecksDialog decks={asking?.what === "remove" ? decks : null} busy={busy} onClose={close} onDelete={async () => void ((await each(decks, (deck) => apiClient.deleteDeck(deck.id))).length && close())} />
       </>
@@ -166,6 +173,22 @@ function MoveDialog({ decks, busy, onClose, onMove }: { decks: DeckSummary[] | n
           )}
           <Buttons busy={busy || !choices} onClose={onClose} label={t("slidesApp.deckMenu.moveSave")} testId="deck-move-save" />
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Asks before giving back a presentation shared with them (null: closed): only its owner can share it again. */
+function LeaveDialog({ deck, busy, onClose, onLeave }: { deck: DeckSummary | null; busy: boolean; onClose: () => void; onLeave: (deck: DeckSummary) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open={deck !== null} onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent className="sm:max-w-md" data-testid="deck-leave-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("slidesApp.share.leaveTitle", { name: deck?.name ?? "" })}</DialogTitle>
+          <DialogDescription>{t("slidesApp.share.leaveConfirm")}</DialogDescription>
+        </DialogHeader>
+        <Buttons busy={busy} onClose={onClose} onConfirm={() => deck && onLeave(deck)} label={t("slidesApp.share.leave")} testId="deck-leave-confirm" />
       </DialogContent>
     </Dialog>
   );
