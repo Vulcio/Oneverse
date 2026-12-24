@@ -35,7 +35,7 @@ const until = async (read, want) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 };
-const kept = async () => (await api(leader, "GET", `/media/collections?teamId=${team.id}&kind=photos`))[0];
+const kept = async () => (await api(leader, "GET", `/media/collections?teamId=${team.id}&has=photos`))[0];
 const held = async () => (await api(leader, "GET", `/media/collections/${(await kept()).id}`)).items.map((item) => item.name).join();
 const items = async () => (await api(leader, "GET", `/setlists/${set.id}`)).items;
 const slides = async (index) => (await api(leader, "GET", `/setlists/${set.id}/items/${(await items())[index].id}/song`)).deck;
@@ -59,29 +59,33 @@ try {
     await page.getByTestId("collection-empty").waitFor();
   });
 
-  await step("photos of the team's Media go in it, in the order they're picked", async () => {
+  await step("photos and a sound of the team's Media go in it, in the order they're picked, each with its kind", async () => {
     await page.getByTestId("collection-add").click();
     const dialog = page.getByTestId("collection-add-dialog");
     if (await dialog.getByTestId("media-picker-place").count()) throw new Error("other places offered");
-    if (await dialog.locator('[data-testid="media-picker-item"][data-name="Pad"]').count()) throw new Error("a sound offered");
-    for (const name of ["Lake", "Arrival", "Cross"]) await dialog.locator(`[data-testid="media-picker-item"][data-name="${name}"]`).click();
+    for (const name of ["Lake", "Pad", "Arrival", "Cross"]) await dialog.locator(`[data-testid="media-picker-item"][data-name="${name}"]`).click();
     await dialog.getByTestId("media-picker-add").click();
-    await until(order, "Lake,Arrival,Cross");
+    await until(order, "Lake,Arrival,Cross,Pad");
+    if ((await page.getByTestId("collection-sounds").getByTestId("collection-item").count()) !== 1) throw new Error("the sound isn't with the sounds");
   });
 
   await step("put in order with the buttons, and by dragging", async () => {
     await named("collection-item", "Arrival").getByTestId("collection-earlier").click();
-    await until(held, "Arrival,Lake,Cross");
+    await until(held, "Arrival,Lake,Cross,Pad");
     await named("collection-item", "Cross").dragTo(named("collection-item", "Arrival"));
-    await until(held, "Cross,Arrival,Lake");
-    await until(order, "Cross,Arrival,Lake");
+    await until(held, "Cross,Arrival,Lake,Pad");
+    await until(order, "Cross,Arrival,Lake,Pad");
   });
 
   await step("how sets show it at first", async () => {
     await page.getByTestId("set-media-style").selectOption("canvas");
     await page.getByTestId("set-media-seconds").selectOption("5");
-    await page.getByTestId("collection-save-look").click();
-    await until(async () => (await kept()).shown.style, "canvas");
+    await page.getByTestId("collection-gallery").getByTestId("collection-save-look").click();
+    await until(async () => (await kept()).shown.photos.style, "canvas");
+    await page.getByTestId("collection-audio-loop").click();
+    await page.getByTestId("collection-playlist").getByTestId("collection-save-look").click();
+    await until(async () => (await kept()).shown.audio.loop, true);
+    if ((await kept()).shown.photos.style !== "canvas") throw new Error("the gallery's look was lost");
     await page.getByTestId("collection-save-look").waitFor({ state: "detached" });
     await shot("collection");
   });
@@ -91,7 +95,7 @@ try {
     await named("collection-card", "Camp 2026").getByText("3 photos").waitFor();
     await named("collection-link", "Camp 2026").waitFor();
     await shot("media");
-    await page.getByTestId("media-kind-sound").click();
+    await page.getByTestId("media-kind-video").click();
     await named("collection-card", "Camp 2026").waitFor({ state: "detached" });
     await page.getByTestId("media-kind-all").click();
     await page.getByTestId("media-search").fill("camp");
@@ -135,12 +139,20 @@ try {
     if ((await slides(0)).document.slides.length !== 3) throw new Error("the set changed");
   });
 
-  await step("from the collection, to a set to come; it says where it's used", async () => {
+  await step("from the collection, to a set to come, each part as an item; it says where it's used", async () => {
+    const film = await api(leader, "POST", "/media/youtube", { teamId: team.id, youtube: "dQw4w9WgXcQ", name: "Film" });
+    await api(leader, "PATCH", `/media/collections/${(await kept()).id}`, { add: [film.id] });
     await page.goto(`${ONEVERSE}/media?of=team:${team.id}&collection=${(await kept()).id}`);
     await page.getByTestId("collection-to-set").click();
+    await page.getByTestId("collection-take-photos").waitFor();
+    await shot("to-set");
     await page.getByTestId("collection-set").filter({ hasText: `Youth evening ${stamp}` }).click();
     await page.getByTestId("collection-set-added").waitFor();
-    if ((await items()).length !== 2) throw new Error("not in the set");
+    // Its photos, its video, then its sounds.
+    if ((await items()).length !== 4) throw new Error("not in the set");
+    if ((await slides(2)).media.youtube !== "dQw4w9WgXcQ") throw new Error("the video isn't there");
+    const sounds = await slides(3);
+    if (sounds.media.kind !== "audio" || !sounds.media.loop || sounds.document.slides.length !== 1) throw new Error(JSON.stringify(sounds.media));
     await page.keyboard.press("Escape");
     await page.getByTestId("media-use-set").getByText(`Youth evening ${stamp}`).waitFor();
   });
@@ -152,7 +164,7 @@ try {
     await signIn(seen, member);
     await seen.goto(`${ONEVERSE}/media?of=team:${team.id}`);
     await seen.locator('[data-testid="collection-card"]').click();
-    await seen.getByTestId("collection-items").waitFor();
+    await seen.getByTestId("collection-photos").waitFor();
     if (process.env.SHOTS) await seen.screenshot({ path: `${process.env.SHOTS}/phone.png` });
     if (await seen.getByTestId("collection-add").or(seen.getByTestId("collection-take-out")).count()) throw new Error("can change it");
     if (await seen.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error("wider than the phone");

@@ -1,9 +1,9 @@
-import type { CollectionShown, MediaCollectionDetail, MediaItem, MediaLibrary, SetlistSummary, UpdateMediaCollectionRequest } from "@oneverse/core";
-import { ArrowLeft, ChevronLeft, ChevronRight, ListPlus, Pencil, Plus, X } from "lucide-react";
+import { COLLECTION_PARTS, type CollectionPart, type CollectionShown, type MediaCollectionDetail, type MediaItem, type MediaLibrary, type SetlistSummary, type UpdateMediaCollectionRequest } from "@oneverse/core";
+import { ArrowLeft, ChevronLeft, ChevronRight, Folder, ListPlus, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { addCollectionToSet } from "@oneverse/planning/collection-to-set";
-import { COLLECTION_ICONS, useCollectionSize } from "@oneverse/planning/components/collection-cover";
+import { COLLECTION_PART_LIST, useCollectionSize } from "@oneverse/planning/components/collection-cover";
 import { useGalleryLook } from "@oneverse/planning/components/gallery-look";
 import { MediaPicker } from "@oneverse/planning/components/media-picker";
 import { MediaThumb } from "@oneverse/planning/components/media-thumb";
@@ -21,23 +21,23 @@ import { apiClient } from "#/lib/api-client";
 import { Part, UsedIn, useSetLabel } from "./-media-detail";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const KINDS = [
-  ["photos", "media.pictures"],
-  ["audio", "media.sounds"],
-] as const;
+/** What each part is in a set. */
+const PART_HINTS = { photos: "media.collections.photosAre", videos: "media.collections.videosAre", sounds: "media.collections.soundsAre" } as const satisfies Record<CollectionPart, string>;
+const PART_NAMES = { photos: "media.pictures", videos: "media.videos", sounds: "media.sounds" } as const satisfies Record<CollectionPart, string>;
+/** Its photos, then its videos, then its sounds, each in the collection's order: that's how sets take them. */
+const inParts = (items: readonly MediaItem[]) => COLLECTION_PART_LIST.flatMap((part) => items.filter((item) => COLLECTION_PARTS[item.kind] === part));
 
-/** A new collection (issue #910), of photos or of sounds, in one's own Media, a team's or an organisation's. */
+/** A new collection (issue #910), in one's own Media, a team's or an organisation's. */
 export function NewCollectionDialog({ library, onClose, onMade }: { library: MediaLibrary; onClose: () => void; onMade: (collection: MediaCollectionDetail) => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<CollectionShown["kind"]>("photos");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const create = async () => {
     setBusy(true);
     setError(null);
     try {
-      onMade(await apiClient.createMediaCollection({ ...placeQuery(mediaPlace(library)), name: name.trim(), shown: kind === "photos" ? { kind, seconds: 8 } : { kind } }));
+      onMade(await apiClient.createMediaCollection({ ...placeQuery(mediaPlace(library)), name: name.trim() }));
     } catch (err) {
       setError(t("media.failed", { reason: reason(err) }));
       setBusy(false);
@@ -60,20 +60,6 @@ export function NewCollectionDialog({ library, onClose, onMade }: { library: Med
           <Field label={t("media.detail.name")}>
             <Input autoFocus value={name} maxLength={120} onChange={(event) => setName(event.target.value)} data-testid="collection-new-name" />
           </Field>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm">{t("media.collections.holds")}</legend>
-            <div className="flex gap-2">
-              {KINDS.map(([one, label]) => {
-                const Icon = COLLECTION_ICONS[one];
-                return (
-                  <Button key={one} type="button" size="sm" variant={kind === one ? "default" : "outline"} className="rounded-full" aria-pressed={kind === one} onClick={() => setKind(one)} data-testid={`collection-new-${one}`}>
-                    <Icon />
-                    {t(label)}
-                  </Button>
-                );
-              })}
-            </div>
-          </fieldset>
           {error ? <FieldError>{error}</FieldError> : null}
           <Button type="submit" className="self-end" disabled={busy || !name.trim()} data-testid="collection-create">
             {t("media.collections.create")}
@@ -105,7 +91,7 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
       (found) => {
         if (!live.current) return;
         setCollection(found);
-        setItems(found.items);
+        setItems(inParts(found.items));
       },
       (err: unknown) => live.current && setError(t("media.failed", { reason: reason(err) })),
     );
@@ -132,7 +118,7 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
       waiting.current -= 1;
       if (!live.current || !changed) return;
       setCollection(changed);
-      if (!waiting.current) setItems(changed.items);
+      if (!waiting.current) setItems(inParts(changed.items));
       onChanged();
     });
     return line.current;
@@ -146,15 +132,17 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
       </div>
     );
   const { canEdit, owner, shown } = collection;
-  const photos = shown.kind === "photos";
+  const has = (part: CollectionPart) => items.some((item) => COLLECTION_PARTS[item.kind] === part);
   const order = (next: MediaItem[]) => {
     setItems(next);
     void change({ order: next.map((item) => item.id) });
   };
-  const moved = (itemId: string, to: number) => {
+  /** In the place of another of the same part. */
+  const moved = (itemId: string, place: MediaItem | undefined) => {
     const next = [...items];
     const from = next.findIndex((item) => item.id === itemId);
-    if (from < 0 || to < 0 || to >= next.length) return next;
+    const to = next.findIndex((item) => item.id === place?.id);
+    if (from < 0 || to < 0 || COLLECTION_PARTS[next[from]!.kind] !== COLLECTION_PARTS[next[to]!.kind]) return next;
     next.splice(to, 0, ...next.splice(from, 1));
     return next;
   };
@@ -188,88 +176,97 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
               </Button>
             </form>
           )}
-          <span className="text-sm text-muted-foreground tabular-nums">{size({ ...collection, count: items.length })}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{size(collection)}</span>
           {canEdit ? (
             <Button variant="outline" className="ml-auto" onClick={() => setPicking(true)} data-testid="collection-add">
               <Plus />
-              {t(photos ? "media.collections.addPhotos" : "media.collections.addSounds")}
+              {t("media.collections.add")}
             </Button>
           ) : null}
         </div>
         {error ? <FieldError>{error}</FieldError> : null}
         {items.length === 0 ? (
           <Empty data-testid="collection-empty">
-            <EmptyMedia>{photos ? <COLLECTION_ICONS.photos /> : <COLLECTION_ICONS.audio />}</EmptyMedia>
+            <EmptyMedia><Folder /></EmptyMedia>
             <EmptyTitle>{t("media.collections.empty")}</EmptyTitle>
             {canEdit ? <EmptyDescription>{t("media.collections.emptyHint")}</EmptyDescription> : null}
           </Empty>
         ) : (
           <>
             {canEdit ? <p className="text-sm text-muted-foreground">{t("media.collections.orderHint")}</p> : null}
-            <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4" data-testid="collection-items">
-              {items.map((item, index) => (
-                <li
-                  key={item.id}
-                  className="flex min-w-0 flex-col gap-1"
-                  draggable={canEdit}
-                  onDragStart={(event) => {
-                    dragged.current = item.id;
-                    event.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragOver={(event) => {
-                    if (!dragged.current) return;
-                    event.preventDefault();
-                    if (dragged.current !== item.id) setItems(moved(dragged.current, index));
-                  }}
-                  onDragEnd={() => {
-                    dragged.current = null;
-                    order(items);
-                  }}
-                  data-testid="collection-item"
-                  data-name={item.name}
-                >
-                  <div className="relative">
-                    <MediaThumb item={item} className={canEdit ? "cursor-grab" : undefined} />
-                    <span className="absolute top-1.5 left-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-black/70 px-1.5 text-xs font-medium text-white tabular-nums">{index + 1}</span>
-                    {canEdit ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        className="absolute top-1 right-1 size-7"
-                        aria-label={t("media.collections.takeOut", { name: item.name })}
-                        onClick={() => {
-                          setItems(items.filter((one) => one.id !== item.id));
-                          void change({ remove: [item.id] });
-                        }}
-                        data-testid="collection-take-out"
-                      >
-                        <X />
-                      </Button>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center">
-                    <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
-                    {canEdit ? (
-                      <>
-                        <Button type="button" variant="ghost" size="icon" className="size-7" disabled={index === 0} aria-label={t("media.collections.earlier", { name: item.name })} onClick={() => order(moved(item.id, index - 1))} data-testid="collection-earlier">
-                          <ChevronLeft />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" className="size-7" disabled={index === items.length - 1} aria-label={t("media.collections.later", { name: item.name })} onClick={() => order(moved(item.id, index + 1))} data-testid="collection-later">
-                          <ChevronRight />
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
+            {COLLECTION_PART_LIST.filter(has).map((part) => (
+              <section key={part} className="flex flex-col gap-3" data-testid={`collection-${part}`}>
+                <h3 className="flex flex-wrap items-baseline gap-x-2 font-medium">
+                  {t(PART_NAMES[part])}
+                  <span className="text-sm font-normal text-muted-foreground">{t(PART_HINTS[part])}</span>
+                </h3>
+                <ol className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4">
+                  {items.filter((item) => COLLECTION_PARTS[item.kind] === part).map((item, index, all) => (
+                    <li
+                      key={item.id}
+                      className="flex min-w-0 flex-col gap-1"
+                      draggable={canEdit}
+                      onDragStart={(event) => {
+                        dragged.current = item.id;
+                        event.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragOver={(event) => {
+                        if (!dragged.current) return;
+                        event.preventDefault();
+                        if (dragged.current !== item.id) setItems(moved(dragged.current, item));
+                      }}
+                      onDragEnd={() => {
+                        dragged.current = null;
+                        order(items);
+                      }}
+                      data-testid="collection-item"
+                      data-name={item.name}
+                    >
+                      <div className="relative">
+                        <MediaThumb item={item} className={canEdit ? "cursor-grab" : undefined} />
+                        <span className="absolute top-1.5 left-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-black/70 px-1.5 text-xs font-medium text-white tabular-nums">{index + 1}</span>
+                        {canEdit ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="icon"
+                            className="absolute top-1 right-1 size-7"
+                            aria-label={t("media.collections.takeOut", { name: item.name })}
+                            onClick={() => {
+                              setItems(items.filter((one) => one.id !== item.id));
+                              void change({ remove: [item.id] });
+                            }}
+                            data-testid="collection-take-out"
+                          >
+                            <X />
+                          </Button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center">
+                        <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
+                        {canEdit ? (
+                          <>
+                            <Button type="button" variant="ghost" size="icon" className="size-7" disabled={index === 0} aria-label={t("media.collections.earlier", { name: item.name })} onClick={() => order(moved(item.id, all[index - 1]))} data-testid="collection-earlier">
+                              <ChevronLeft />
+                            </Button>
+                            <Button type="button" variant="ghost" size="icon" className="size-7" disabled={index === all.length - 1} aria-label={t("media.collections.later", { name: item.name })} onClick={() => order(moved(item.id, all[index + 1]))} data-testid="collection-later">
+                              <ChevronRight />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
           </>
         )}
       </div>
 
       <aside className="flex flex-col gap-5 self-start rounded-lg border p-4">
-        {canEdit ? <Look key={JSON.stringify(shown)} shown={shown} count={items.length} onSave={(next) => change({ shown: next })} /> : null}
+        {canEdit && has("photos") ? <GalleryLook key={JSON.stringify(shown.photos)} shown={shown.photos} count={collection.counts.photos} onSave={(photos) => change({ shown: { ...shown, photos } })} /> : null}
+        {canEdit && has("sounds") ? <PlaylistLook key={JSON.stringify(shown.audio)} shown={shown.audio} onSave={(audio) => change({ shown: { ...shown, audio } })} /> : null}
         <Part title={t("media.collections.usedIn")}>{collection.uses.sets.length + collection.uses.others.sets ? <UsedIn uses={{ ...collection.uses, decks: [], quizzes: [] }} /> : <p className="text-sm text-muted-foreground">{t("media.collections.notUsed")}</p>}</Part>
         <div className="flex flex-wrap gap-2">
           {sets && items.length ? (
@@ -307,13 +304,12 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
         <Dialog open onOpenChange={(open) => !open && setPicking(false)}>
           <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl" data-testid="collection-add-dialog">
             <DialogHeader>
-              <DialogTitle>{t(photos ? "media.collections.addPhotos" : "media.collections.addSounds")}</DialogTitle>
+              <DialogTitle>{t("media.collections.add")}</DialogTitle>
               <DialogDescription>{collection.name}</DialogDescription>
             </DialogHeader>
             <MediaPicker
               api={apiClient}
               only
-              kind={photos ? "picture" : "sound"}
               teamId={owner.scope === "TEAM" ? owner.id : null}
               organizationId={owner.scope === "ORGANIZATION" ? owner.id : null}
               multiple
@@ -339,34 +335,31 @@ function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** How a set shows or plays it at first. */
-function Look({ shown, count, onSave }: { shown: CollectionShown; count: number; onSave: (shown: CollectionShown) => Promise<void> }) {
-  return shown.kind === "photos" ? <GalleryLook shown={shown} count={count} onSave={onSave} /> : <PlaylistLook shown={shown} onSave={onSave} />;
-}
-
-function GalleryLook({ shown, count, onSave }: { shown: Extract<CollectionShown, { kind: "photos" }>; count: number; onSave: (shown: CollectionShown) => Promise<void> }) {
+/** How a set shows its photos at first. */
+function GalleryLook({ shown, count, onSave }: { shown: CollectionShown["photos"]; count: number; onSave: (shown: CollectionShown["photos"]) => Promise<void> }) {
   const { t } = useTranslation();
-  const { look, wrong, fields } = useGalleryLook(shown, count);
+  const { look, wrong, fields } = useGalleryLook({ kind: "photos", ...shown }, count);
   return (
-    <LookForm title={t("media.collections.asGallery")} changed={!wrong && (["seconds", "total", "loop", "fit", "style"] as const).some((key) => look[key] !== shown[key])} onSave={() => onSave(look)}>
+    <LookForm title={t("media.collections.asGallery")} testId="collection-gallery" changed={!wrong && (["seconds", "total", "loop", "fit", "style"] as const).some((key) => look[key] !== shown[key])} onSave={() => onSave({ seconds: look.seconds, total: look.total, loop: look.loop, fit: look.fit, style: look.style })}>
       {fields}
     </LookForm>
   );
 }
 
-function PlaylistLook({ shown, onSave }: { shown: Extract<CollectionShown, { kind: "audio" }>; onSave: (shown: CollectionShown) => Promise<void> }) {
+/** How it plays its sounds. */
+function PlaylistLook({ shown, onSave }: { shown: CollectionShown["audio"]; onSave: (shown: CollectionShown["audio"]) => Promise<void> }) {
   const { t } = useTranslation();
   const [loop, setLoop] = useState(shown.loop);
   const [title, setTitle] = useState(shown.title);
   return (
-    <LookForm title={t("media.collections.asPlaylist")} changed={loop !== shown.loop || title !== shown.title} onSave={() => onSave({ kind: "audio", loop, title })}>
-      <Check checked={loop} onChange={setLoop} label={t("sets.media.loopAudio")} testId="set-media-loop" />
-      <Check checked={title} onChange={setTitle} label={t("sets.media.showTitle")} testId="set-media-title" />
+    <LookForm title={t("media.collections.asPlaylist")} testId="collection-playlist" changed={loop !== shown.loop || title !== shown.title} onSave={() => onSave({ loop, title })}>
+      <Check checked={loop} onChange={setLoop} label={t("sets.media.loopAudio")} testId="collection-audio-loop" />
+      <Check checked={title} onChange={setTitle} label={t("sets.media.showTitle")} testId="collection-audio-title" />
     </LookForm>
   );
 }
 
-function LookForm({ title, changed, onSave, children }: { title: string; changed: boolean; onSave: () => Promise<void>; children: ReactNode }) {
+function LookForm({ title, testId, changed, onSave, children }: { title: string; testId: string; changed: boolean; onSave: () => Promise<void>; children: ReactNode }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   return (
@@ -378,7 +371,7 @@ function LookForm({ title, changed, onSave, children }: { title: string; changed
         setBusy(true);
         void onSave().finally(() => setBusy(false));
       }}
-      data-testid="collection-look"
+      data-testid={testId}
     >
       <Part title={title}>
         <p className="text-xs text-muted-foreground">{t("media.collections.startsWith")}</p>
@@ -393,11 +386,15 @@ function LookForm({ title, changed, onSave, children }: { title: string; changed
   );
 }
 
-/** The sets still to come they change, to put it in one. */
+/** The sets still to come they change, to put it in one: all of it, or some of its parts. */
 function AddToSetDialog({ collection, onClose, onAdded }: { collection: MediaCollectionDetail; onClose: () => void; onAdded: () => void }) {
   const { t } = useTranslation();
   const { sets } = usePlanning();
   const label = useSetLabel();
+  const size = useCollectionSize();
+  const parts = COLLECTION_PART_LIST.filter((part) => collection.counts[part]);
+  const [left, setLeft] = useState<CollectionPart[]>([]);
+  const taken = parts.filter((part) => !left.includes(part));
   const [offered, setOffered] = useState<SetlistSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<SetlistSummary | null>(null);
@@ -416,7 +413,7 @@ function AddToSetDialog({ collection, onClose, onAdded }: { collection: MediaCol
     setBusy(true);
     setError(null);
     try {
-      await addCollectionToSet(apiClient, set.id, collection);
+      await addCollectionToSet(apiClient, set.id, collection, taken);
       setDone(set);
       onAdded();
     } catch (err) {
@@ -444,16 +441,26 @@ function AddToSetDialog({ collection, onClose, onAdded }: { collection: MediaCol
         ) : offered.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("media.collections.noSets")}</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-md border">
-            {offered.map((set) => (
-              <li key={set.id}>
-                <button type="button" disabled={busy} className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50" onClick={() => void add(set)} data-testid="collection-set">
-                  <span className="min-w-0 truncate">{label(set)}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{set.teamName}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            {parts.length > 1 ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">{t("media.collections.what")}</legend>
+                {parts.map((part) => (
+                  <Check key={part} checked={!left.includes(part)} onChange={(checked) => setLeft((now) => (checked ? now.filter((one) => one !== part) : [...now, part]))} label={`${size(collection, part)} - ${t(PART_HINTS[part])}`} testId={`collection-take-${part}`} />
+                ))}
+              </fieldset>
+            ) : null}
+            <ul className="flex flex-col divide-y rounded-md border">
+              {offered.map((set) => (
+                <li key={set.id}>
+                  <button type="button" disabled={busy || !taken.length} className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50" onClick={() => void add(set)} data-testid="collection-set">
+                    <span className="min-w-0 truncate">{label(set)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{set.teamName}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {error ? <FieldError>{error}</FieldError> : null}
       </DialogContent>

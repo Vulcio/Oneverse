@@ -155,7 +155,7 @@ The photos, videos (files or YouTube's) and sounds a person, a team or an organi
 _Avoid_: media library, assets, gallery (a set's photos)
 
 **Collection**:
-Photos, or sounds, of one person's, team's or organisation's Media kept together in an order (`MediaCollection`, issue #910), with how a set shows or plays them at first: put in a set at once, as a gallery or a playlist. A photo can be in several. A set has its own use of it, and is offered what changed in the collection since, never changed by it.
+Photos, videos and sounds of one person's, team's or organisation's Media kept together (`MediaCollection`, issue #910), with how a set shows and plays them at first. Put in a set at once: its photos as a gallery, its sounds as a playlist, each video by itself. A photo can be in several. A set has its own use of it, and is offered what changed in the collection since, never changed by it.
 _Avoid_: album, folder, playlist (what one of sounds is in a set)
 
 **Segment**:

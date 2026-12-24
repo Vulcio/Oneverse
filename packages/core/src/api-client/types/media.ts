@@ -1,4 +1,4 @@
-import type { MediaKind, MediaUse } from "../../requests/media.js";
+import type { CollectionPart, MediaKind, MediaUse } from "../../requests/media.js";
 import type { CollectionShown } from "../../slides/set-media.js";
 
 /** Whose something in Media is (issue #910). */
@@ -59,17 +59,18 @@ export interface MediaDetail extends MediaItem {
   uses: MediaUses;
 }
 
-/** Photos or sounds of Media kept together in order, to put in a set at once (issue #910). */
+/** Photos, videos and sounds of Media kept together, to put in a set at once (issue #910). */
 export interface MediaCollection {
   id: string;
   name: string;
   owner: MediaOwner;
-  /** What a set starts with, and what it holds: `kind`. */
+  /** How a set shows its photos and plays its sounds at first. */
   shown: CollectionShown;
-  count: number;
-  /** How long its sounds play in all; null for photos, or when one's length isn't known. */
+  /** How many of each it holds; YouTube's are videos. */
+  counts: Record<CollectionPart, number>;
+  /** How long its sounds play in all; null without any, or when one's length isn't known. */
   seconds: number | null;
-  /** The first few, to see what it is. */
+  /** The first few, to see what it is: its sounds only when there are fewer pictures and videos. */
   first: MediaItem[];
   /** How many sets it was put in, theirs to open or not. */
   sets: number;

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { COLLECTION_MAX, CollectionShownSchema, type CollectionShown, type CreateMediaCollectionRequest, type MediaCollection, type MediaCollectionDetail, type MediaCollectionsQuery, type UpdateMediaCollectionRequest } from "@oneverse/core";
+import { COLLECTION_MAX, COLLECTION_PARTS, CollectionShownSchema, type CollectionPart, type CollectionShown, type CreateMediaCollectionRequest, type MediaCollection, type MediaCollectionDetail, type MediaCollectionsQuery, type MediaKind, type UpdateMediaCollectionRequest } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -24,17 +24,18 @@ const COLLECTION_SELECT = {
 } satisfies Prisma.MediaCollectionSelect;
 type CollectionRow = Prisma.MediaCollectionGetPayload<{ select: typeof COLLECTION_SELECT }>;
 
-/** What each kind holds, as Media calls it. */
-const HOLDS = { photos: "picture", audio: "sound" } as const satisfies Record<CollectionShown["kind"], string>;
+const PARTS = Object.keys(COLLECTION_MAX) as CollectionPart[];
+/** What Media calls what's in a part. */
+const kindsOf = (part: CollectionPart) => (Object.keys(COLLECTION_PARTS) as MediaKind[]).filter((kind) => COLLECTION_PARTS[kind] === part);
 /** How many are shown to say what a collection is. */
 const FIRST = 3;
 
-const shownOf = (row: { shown: unknown }): CollectionShown => CollectionShownSchema.safeParse(row.shown).data ?? CollectionShownSchema.parse({ kind: "photos" });
+const shownOf = (row: { shown: unknown }): CollectionShown => CollectionShownSchema.safeParse(row.shown).data ?? CollectionShownSchema.parse({});
 const NOT_THERE = () => new NotFoundException("This collection isn't in Media any more");
 
 /**
- * Media's collections (issue #910): photos, or sounds, of one owner's Media
- * in an order, with how a set shows or plays them at first. Seen as its
+ * Media's collections (issue #910): photos, videos and sounds of one owner's
+ * Media, in an order, with how a set shows and plays them at first. Seen as its
  * owner's Media is, made by its admins, changed by them and whoever made it.
  */
 @Injectable()
@@ -54,7 +55,7 @@ export class MediaCollectionsService {
       where = owner;
     }
     const [rows, edits] = await Promise.all([
-      this.prisma.client.mediaCollection.findMany({ where: { AND: [where, ...(query.kind ? [{ shown: { path: ["kind"], equals: query.kind } }] : [])] }, select: COLLECTION_SELECT, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+      this.prisma.client.mediaCollection.findMany({ where: { AND: [where, ...(query.has ? [{ items: { some: { media: { kind: { in: kindsOf(query.has) }, deletedAt: null } } } }] : [])] }, select: COLLECTION_SELECT, orderBy: [{ name: "asc" }, { id: "asc" }] }),
       this.policy.editChecker(user),
     ]);
     return rows.map((row) => present(row, row.createdByUserId === user.id || edits(row)));
@@ -69,24 +70,20 @@ export class MediaCollectionsService {
   async create(user: AuthenticatedUser, { name, shown, mediaIds, ...asked }: CreateMediaCollectionRequest): Promise<MediaCollectionDetail> {
     const owner = this.media.owner(user, asked);
     if (!(await this.policy.canEdit(user, owner))) throw new ForbiddenException(owner.ownerScope === "TEAM" ? "Only the team's admins make its collections" : "Only the organisation's admins make its collections");
-    const look = CollectionShownSchema.parse(shown);
+    const look = CollectionShownSchema.parse(shown ?? {});
     const holds = [...new Set(mediaIds ?? [])];
-    await this.assertHolds(owner, look, holds);
-    assertFits(look, holds.length);
+    assertFits(await this.kindsIn(owner, holds));
     const { id } = await this.prisma.client.mediaCollection.create({ data: { ...owner, name, shown: look, createdByUserId: user.id, items: { create: holds.map((mediaId, position) => ({ mediaId, position })) } }, select: { id: true } });
     return this.get(user, id);
   }
 
   async update(user: AuthenticatedUser, collectionId: string, { name, shown, add, remove, order }: UpdateMediaCollectionRequest): Promise<MediaCollectionDetail> {
     const row = await this.changeable(user, collectionId);
-    const was = shownOf(row);
-    const look = shown ? CollectionShownSchema.parse(shown) : was;
-    if (look.kind !== was.kind) throw new BadRequestException("A collection of photos stays one, and so does one of audio");
-    if (add?.length) await this.assertHolds(row, was, [...new Set(add)]);
+    if (add?.length) await this.kindsIn(row, [...new Set(add)]);
     await this.prisma.client.$transaction(async (tx) => {
       // Held while it changes: two people's changes both count.
       await tx.$queryRaw`SELECT id FROM "MediaCollection" WHERE id = ${collectionId} FOR UPDATE`;
-      await tx.mediaCollection.update({ where: { id: collectionId }, data: { ...(name && { name }), ...(shown && { shown: look }) } });
+      await tx.mediaCollection.update({ where: { id: collectionId }, data: { ...(name && { name }), ...(shown && { shown: CollectionShownSchema.parse(shown) }) } });
       if (!add && !remove && !order) return;
       const items = await tx.mediaCollectionItem.findMany({ where: { collectionId }, orderBy: { position: "asc" }, select: { mediaId: true, media: { select: { deletedAt: true } } } });
       const binned = new Set(items.filter((item) => item.media.deletedAt).map((item) => item.mediaId));
@@ -102,7 +99,7 @@ export class MediaCollectionsService {
         }
         next = next.map((id) => ({ id, at: at.get(id)! })).sort((a, b) => (a.at === b.at ? Number(binned.has(a.id)) - Number(binned.has(b.id)) : a.at - b.at)).map((one) => one.id);
       }
-      if (add?.length) assertFits(was, next.filter((id) => !binned.has(id)).length);
+      if (add?.length) assertFits((await tx.mediaFile.findMany({ where: { id: { in: next }, deletedAt: null }, select: { kind: true } })).map((one) => one.kind));
       await tx.mediaCollectionItem.deleteMany({ where: { collectionId } });
       await tx.mediaCollectionItem.createMany({ data: next.map((mediaId, position) => ({ collectionId, mediaId, position })) });
     });
@@ -128,11 +125,11 @@ export class MediaCollectionsService {
     });
   }
 
-  /** Refused unless all of these are its kind, in its owner's Media: whoever sees the collection sees what's in it. */
-  private async assertHolds({ ownerScope, ownerUserId, ownerTeamId, ownerOrganizationId }: Omit<MediaOwnerRow, "ownerScope"> & { ownerScope: CollectionRow["ownerScope"] }, { kind }: CollectionShown, mediaIds: string[]): Promise<void> {
+  /** What kind each of these is; refused unless all are in its owner's Media: whoever sees the collection sees what's in it. */
+  private async kindsIn({ ownerScope, ownerUserId, ownerTeamId, ownerOrganizationId }: Omit<MediaOwnerRow, "ownerScope"> & { ownerScope: CollectionRow["ownerScope"] }, mediaIds: string[]): Promise<string[]> {
     const found = await this.prisma.client.mediaFile.findMany({ where: { id: { in: mediaIds }, ownerScope, ownerUserId, ownerTeamId, ownerOrganizationId, deletedAt: null }, select: { kind: true } });
     if (found.length < mediaIds.length) throw new BadRequestException("A collection holds what's in the same Media as it");
-    if (found.some((one) => one.kind !== HOLDS[kind])) throw new BadRequestException(kind === "photos" ? "Only photos go in this collection" : "Only sounds go in this collection");
+    return found.map((one) => one.kind);
   }
 
   private async visible(user: AuthenticatedUser, collectionId: string): Promise<CollectionRow> {
@@ -152,21 +149,30 @@ export class MediaCollectionsService {
   }
 }
 
-function assertFits({ kind }: CollectionShown, count: number): void {
-  if (count > COLLECTION_MAX[kind]) throw new ConflictException(`A collection holds up to ${COLLECTION_MAX[kind]} ${kind === "photos" ? "photos" : "sounds"}`);
+function countsOf(kinds: readonly string[]): Record<CollectionPart, number> {
+  const counts = { photos: 0, videos: 0, sounds: 0 };
+  for (const kind of kinds) counts[COLLECTION_PARTS[kind as MediaKind]] += 1;
+  return counts;
+}
+
+function assertFits(kinds: readonly string[]): void {
+  const counts = countsOf(kinds);
+  const over = PARTS.find((part) => counts[part] > COLLECTION_MAX[part]);
+  if (over) throw new ConflictException(`A collection holds up to ${COLLECTION_MAX[over]} ${over}`);
 }
 
 function present(row: CollectionRow, canEdit: boolean): MediaCollection {
-  const shown = shownOf(row);
   const media = row.items.map((item) => item.media);
+  const sounds = media.filter((one) => one.kind === "sound");
+  const seen = media.filter((one) => one.kind !== "sound");
   return {
     id: row.id,
     name: row.name,
     owner: { scope: row.ownerScope as MediaCollection["owner"]["scope"], id: row.ownerTeamId ?? row.ownerOrganizationId, name: row.ownerTeam?.name ?? row.ownerOrganization?.name ?? null },
-    shown,
-    count: media.length,
-    seconds: shown.kind === "audio" ? playedFor(media) : null,
-    first: media.slice(0, FIRST).map((one) => presentMedia(one, false)),
+    shown: shownOf(row),
+    counts: countsOf(media.map((one) => one.kind)),
+    seconds: sounds.length ? playedFor(sounds) : null,
+    first: [...seen, ...sounds].slice(0, FIRST).map((one) => presentMedia(one, false)),
     sets: new Set(row.decks.flatMap((deck) => deck.setlistItems.map((item) => item.setlistId))).size,
     canEdit,
   };

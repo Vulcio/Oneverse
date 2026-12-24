@@ -304,7 +304,7 @@ await api(maker, "POST", `/setlists/${quizSet.id}/items`, { quizId: quiz.id });
 
 // Media's collections (issue #910), on the same picture.
 const inMedia = await post("/media", png, "image/png", "Ark.png");
-const gathered = await api(maker, "POST", "/media/collections", { name: "The ark", shown: { kind: "photos", seconds: 6, style: "zoom" }, mediaIds: [inMedia.id] });
+const gathered = await api(maker, "POST", "/media/collections", { name: "The ark", shown: { photos: { seconds: 6, style: "zoom" } }, mediaIds: [inMedia.id] });
 
 const quizArchive = await waitFor(maker, await api(maker, "POST", "/archives", { scope: "user" }));
 check("the archive counts the quiz", quizArchive.status === "DONE" && quizArchive.summary.quizzes === 1 && quizArchive.summary.decks === 1 && quizArchive.summary.files === 2, JSON.stringify(quizArchive));
@@ -325,8 +325,8 @@ const shownPage = deckNow.document.slides[0].elements[0];
 check("the deck shows its HTML presentation", shownPage?.kind === "html" && shownPage.pages === 2 && deckNow.files.some((file) => file.id === shownPage.file && file.kind === "html"), JSON.stringify(deckNow.document).slice(0, 400));
 check("…and their quiz, not the maker's", deckNow.document.slides[1]?.quiz?.quizId === newQuiz && deckNow.quizzes?.[newQuiz]?.name === quizName, JSON.stringify(deckNow.document.slides[1]));
 check("the set has the quiz on its own too", count("SetlistItem", `"quizId"='${newQuiz}' and kind='QUIZ'`) === 1);
-const [theirs] = await api(taker, "GET", "/media/collections");
-check("their Media has the collection, with their own picture in it", theirs?.name === "The ark" && theirs.id !== gathered.id && theirs.shown.style === "zoom" && theirs.count === 1 && theirs.first[0].name === "Ark" && theirs.first[0].id !== inMedia.id, JSON.stringify(theirs));
+const [gatheredNow] = await api(taker, "GET", "/media/collections");
+check("their Media has the collection, with their own picture in it", gatheredNow?.name === "The ark" && gatheredNow.id !== gathered.id && gatheredNow.shown.photos.style === "zoom" && gatheredNow.counts.photos === 1 && gatheredNow.first[0].name === "Ark" && gatheredNow.first[0].id !== inMedia.id, JSON.stringify(gatheredNow));
 r = await call(taker, "PATCH", `/decks/${newDeck}`, { document: deckNow.document });
 check("the deck saves as any other", r.status === 200, JSON.stringify(r.body).slice(0, 300));
 const tookBack = await importZip(maker, "user", quizBytes);

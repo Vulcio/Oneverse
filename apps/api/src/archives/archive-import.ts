@@ -1,4 +1,4 @@
-import { COLLECTION_MAX, CollectionShownSchema, DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { COLLECTION_MAX, COLLECTION_PARTS, CollectionShownSchema, DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify, type CollectionPart, type MediaKind } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -772,10 +772,11 @@ async function importCollections({ tx, content, teamMap, mediaIds, importerId }:
     if (!look) continue;
     const { ownerScope, ownerUserId, ownerTeamId } = teamMap.ownerOf(teamId);
     const of = { ownerScope, ownerUserId, ownerTeamId, name: name.slice(0, 120) };
-    const held = [...new Set(media.flatMap((one) => mediaIds.get(one) ?? []))].slice(0, COLLECTION_MAX[look.kind]);
-    // Each of its kind: a list written by hand could say anything.
-    const right = new Set((await tx.mediaFile.findMany({ where: { id: { in: held }, kind: look.kind === "photos" ? "picture" : "sound" }, select: { id: true } })).map((one) => one.id));
-    const items = held.filter((one) => right.has(one));
+    const held = [...new Set(media.flatMap((one) => mediaIds.get(one) ?? []))];
+    const kinds = new Map((await tx.mediaFile.findMany({ where: { id: { in: held } }, select: { id: true, kind: true } })).map((one) => [one.id, COLLECTION_PARTS[one.kind as MediaKind]]));
+    const room: Record<CollectionPart, number> = { ...COLLECTION_MAX };
+    // No more of each than it can hold: a list written by hand could say anything.
+    const items = held.filter((one) => kinds.has(one) && room[kinds.get(one)!]-- > 0);
     const alike = await tx.mediaCollection.findMany({ where: of, select: { items: { orderBy: { position: "asc" }, select: { mediaId: true } } } });
     if (alike.some((one) => one.items.map((item) => item.mediaId).join() === items.join())) continue;
     await tx.mediaCollection.create({ data: { ...of, shown: look, createdByUserId: importerId, items: { create: items.map((mediaId, position) => ({ mediaId, position })) } } });

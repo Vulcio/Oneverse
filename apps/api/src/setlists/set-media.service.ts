@@ -92,27 +92,31 @@ export class SetMediaService {
    */
   async addFromMedia(user: AuthenticatedUser, set: SetRow, deckId: string, { mediaIds, collectionId }: AddSetMediaFromMediaRequest): Promise<void> {
     const collection = collectionId ? await this.collections.toUse(user, collectionId) : null;
-    const rows = collection?.rows ?? (await this.media.toUse(user, mediaIds ?? []));
-    if (rows.length === 0) throw new BadRequestException("There's nothing in this collection yet");
+    const rows = !collection ? await this.media.toUse(user, mediaIds ?? []) : mediaIds ? collection.rows.filter((row) => mediaIds.includes(row.id)) : collection.rows;
+    if (rows.length === 0) throw new BadRequestException(mediaIds ? "This isn't in the collection any more" : "There's nothing in this collection yet");
     await this.assertRoom(user, set, this.media.newBytes(user, set, rows));
     await this.save(deckId, async (tx, before, media) => {
-      if (collection) {
-        if (collection.shown.kind !== media.kind) throw new BadRequestException("Photos go in photos, and audio in audio");
-        if (before.slides.length > 0) throw new ConflictException("A collection goes in an item of its own");
-        await tx.deck.update({ where: { id: deckId }, data: { mediaCollectionId: collection.id, mediaCollectionHad: keysOf(rows) } });
-      }
-      return this.withMedia(tx, user, deckId, before, media, rows);
+      if (!collection) return this.withMedia(tx, user, deckId, before, media, rows);
+      if (before.slides.length > 0) throw new ConflictException("A collection goes in an item of its own");
+      // Its videos are items by themselves, and don't follow it: only where it's used is known.
+      if ((media.kind === "video") !== !!mediaIds) throw new BadRequestException(mediaIds ? "Photos and sounds are taken all at once" : "Say which of the collection's videos: an item holds one");
+      const taken = media.kind === "video" ? rows : partOf(rows, media.kind);
+      if (taken.length === 0) throw new BadRequestException(`There are no ${media.kind === "photos" ? "photos" : "sounds"} in this collection yet`);
+      await tx.deck.update({ where: { id: deckId }, data: { mediaCollectionId: collection.id, mediaCollectionHad: media.kind === "video" ? [] : keysOf(taken) } });
+      return this.withMedia(tx, user, deckId, before, media, taken);
     });
   }
 
   /** What changed in the collection the item was made from, since it took it; null when nothing did, or they don't see it. */
   async collectionChanges(user: AuthenticatedUser, deckId: string): Promise<MediaCollectionChanges | null> {
-    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { document: true, mediaCollectionId: true, mediaCollectionHad: true, files: { select: { id: true, storageKey: true } } } });
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { document: true, setMedia: true, mediaCollectionId: true, mediaCollectionHad: true, files: { select: { id: true, storageKey: true } } } });
     const collection = deck?.mediaCollectionId ? await this.collections.seen(user, deck.mediaCollectionId) : null;
-    if (!deck || !collection) return null;
-    const { added, removed, reordered } = collectionChanges(deck.mediaCollectionHad, keysOf(collection.rows), fileSlides(readDeckDocument(deck.document), deck.files));
+    const kind = readSetMedia(deck?.setMedia)?.kind;
+    if (!deck || !collection || !kind || kind === "video") return null;
+    const rows = partOf(collection.rows, kind);
+    const { added, removed, reordered } = collectionChanges(deck.mediaCollectionHad, keysOf(rows), fileSlides(readDeckDocument(deck.document), deck.files));
     if (!added.length && !removed.length && !reordered) return null;
-    return { id: collection.id, name: collection.name, added: collection.rows.filter((row) => added.includes(row.storageKey!)).map((row) => presentMedia(row, false)), removed, reordered };
+    return { id: collection.id, name: collection.name, added: rows.filter((row) => added.includes(row.storageKey!)).map((row) => presentMedia(row, false)), removed, reordered };
   }
 
   /**
@@ -121,20 +125,22 @@ export class SetMediaService {
    * names it has here - or left, and not said again until it changes again.
    */
   async followCollection(user: AuthenticatedUser, set: SetRow, deckId: string, take: boolean): Promise<void> {
-    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { mediaCollectionId: true } });
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { mediaCollectionId: true, setMedia: true } });
+    const kind = readSetMedia(deck?.setMedia)?.kind;
     const collection = deck?.mediaCollectionId ? await this.collections.seen(user, deck.mediaCollectionId) : null;
-    if (!collection) throw new NotFoundException("The collection isn't in Media any more");
-    const now = keysOf(collection.rows);
+    if (!collection || !kind || kind === "video") throw new NotFoundException("The collection isn't in Media any more");
+    const rows = partOf(collection.rows, kind);
+    const now = keysOf(rows);
     if (!take) {
       await this.prisma.client.deck.update({ where: { id: deckId }, data: { mediaCollectionHad: now } });
       return;
     }
-    await this.assertRoom(user, set, this.media.newBytes(user, set, collection.rows));
+    await this.assertRoom(user, set, this.media.newBytes(user, set, rows));
     await this.save(deckId, async (tx, before, media) => {
       const { mediaCollectionHad: had, files } = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { mediaCollectionHad: true, files: { select: { id: true, storageKey: true } } } });
       const diff: CollectionDiff = collectionChanges(had, now, fileSlides(before, files));
       const left = arrangeSetMedia(before, { removed: diff.removed });
-      const added = collection.rows.filter((row) => diff.added.includes(row.storageKey!));
+      const added = rows.filter((row) => diff.added.includes(row.storageKey!));
       const { document, media: shown } = await this.withMedia(tx, user, deckId, left, media, added);
       const all = await tx.deckFile.findMany({ where: { deckId }, select: { id: true, storageKey: true } });
       await tx.deck.update({ where: { id: deckId }, data: { mediaCollectionHad: now } });
@@ -225,6 +231,9 @@ function assertFits({ kind }: SetMedia, count: number): void {
   if (kind === "photos" && count > SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
   if (kind === "audio" && count > SET_TRACKS_MAX) throw new ConflictException(`An item holds up to ${SET_TRACKS_MAX} tracks`);
 }
+
+/** What a gallery or a playlist takes of a collection. */
+const partOf = (rows: readonly MediaRow[], kind: "photos" | "audio") => rows.filter((row) => row.kind === SET_MEDIA_FILES[kind]);
 
 /** The stored files of photos or sounds, in their order. */
 const keysOf = (rows: readonly MediaRow[]) => rows.map((row) => row.storageKey!);

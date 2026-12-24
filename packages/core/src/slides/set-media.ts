@@ -75,11 +75,14 @@ export type SetPhotos = Extract<SetMedia, { kind: "photos" }>;
 export type SetVideo = Extract<SetMedia, { kind: "video" }>;
 export type SetAudio = Extract<SetMedia, { kind: "audio" }>;
 
-/** What a collection of Media (issue #910) is shown or played like when it's put in a set: a gallery's or a playlist's choices, each photo's and track's own being its file's in Media. */
-export const CollectionShownSchema = z.discriminatedUnion("kind", [SetPhotosSchema.omit({ photos: true }), SetAudioSchema.omit({ tracks: true })]);
+/** How a collection of Media (issue #910) is shown and played when it's put in a set: its photos as a gallery, its sounds as a playlist. Each photo's and track's own choices are its file's in Media. */
+export const CollectionShownSchema = z.strictObject({
+  photos: SetPhotosSchema.omit({ kind: true, photos: true }).prefault({ seconds: 8 }),
+  audio: SetAudioSchema.omit({ kind: true, tracks: true }).prefault({}),
+});
 export type CollectionShown = z.output<typeof CollectionShownSchema>;
-/** The most a collection of each kind holds: what a set's item does. */
-export const COLLECTION_MAX = { photos: SET_PHOTOS_MAX, audio: SET_TRACKS_MAX } as const satisfies Record<CollectionShown["kind"], number>;
+/** The most a collection holds of each: as many photos and sounds as a set's item does. */
+export const COLLECTION_MAX = { photos: SET_PHOTOS_MAX, videos: 50, sounds: SET_TRACKS_MAX } as const;
 
 /** A deck's `setMedia` as it's read: null for a presentation, or one that can't be read. */
 export function readSetMedia(value: unknown): SetMedia | null {

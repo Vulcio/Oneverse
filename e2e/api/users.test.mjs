@@ -102,6 +102,9 @@ ownerS = await signIn(owner.email);
 check("unbanned user signs in again", ownerS.status === 200, String(ownerS.status));
 
 // --- delete keeping content for transfer
+const film = await (await call(ownerS.bearer, "POST", "/media/youtube", { youtube: "dQw4w9WgXcQ", name: "Film" })).json();
+res = await call(ownerS.bearer, "POST", "/media/collections", { name: "Kept", mediaIds: [film.id] });
+check("(a collection in their Media)", res.status === 201, String(res.status));
 res = await call(adminS.bearer, "POST", `/admin/users/${owner.id}/delete`, { contentAction: "transfer", retentionDays: 7 });
 const transfer = await res.json();
 check("delete-with-transfer returns link", res.status === 201 && transfer.transferUrl?.startsWith(`${WEB}/transfer/`), `${res.status} ${transfer.transferUrl}`);
@@ -116,6 +119,8 @@ check("claimant sees preview", preview.songCount === 1 && preview.storageBytes =
 res = await call(claimantS.bearer, "POST", `/transfers/${token}/claim`);
 check("claim succeeds", res.status === 204, String(res.status));
 check("song now owned by claimant", sql(`select "ownerUserId" from "SongVersion" where id='${song.id}'`) === claimant.id);
+const gathered = await (await call(claimantS.bearer, "GET", "/media/collections")).json();
+check("their Media's collection too, with what it holds", gathered.length === 1 && gathered[0].name === "Kept" && gathered[0].counts.videos === 1 && gathered[0].canEdit === true, JSON.stringify(gathered));
 check("storage now charged to claimant", sql(`select count(*) from "Attachment" where "uploadedByUserId"='${claimant.id}'`) === "1");
 check("old account gone", sql(`select count(*) from "User" where id='${owner.id}'`) === "0");
 res = await call(claimantS.bearer, "POST", `/transfers/${token}/claim`);

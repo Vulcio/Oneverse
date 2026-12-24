@@ -10,7 +10,7 @@ class MediaCollectionsQueryDto extends zodDto(MediaCollectionsQuerySchema) {}
 class CreateMediaCollectionDto extends zodDto(CreateMediaCollectionSchema) {}
 class UpdateMediaCollectionDto extends zodDto(UpdateMediaCollectionSchema) {}
 
-/** Media's collections (issue #910): photos or sounds kept together in order, put in a set at once. */
+/** Media's collections (issue #910): photos, videos and sounds kept together, put in a set at once. */
 @ApiTags("media")
 @ApiBearerAuth()
 @Controller("media/collections")
@@ -24,7 +24,7 @@ export class MediaCollectionsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Makes a collection", description: "The user's own, or a team's or an organisation's they run: photos (100 at most) or audio (50 at most), of the same owner's Media." })
+  @ApiOperation({ summary: "Makes a collection", description: "The user's own, or a team's or an organisation's they run: photos (100 at most), videos (50) and sounds (50) of the same owner's Media." })
   create(@Body() dto: CreateMediaCollectionDto, @SignedIn() user: AuthenticatedUser): Promise<MediaCollectionDetail> {
     return this.collections.create(user, dto);
   }

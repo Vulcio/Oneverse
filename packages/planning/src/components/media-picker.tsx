@@ -1,4 +1,4 @@
-import type { ApiClient, MediaCollection, MediaItem, MediaLibrary } from "@oneverse/core";
+import type { ApiClient, CollectionPart, MediaCollection, MediaItem, MediaLibrary } from "@oneverse/core";
 import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +20,7 @@ const KINDS = [
 ] as const;
 
 /** Something taken from Media (issue #910), in place of the form that asked for it, or in a dialog: one, or several numbered in the order they're picked. */
-export function MediaPicker({ api, kind, files, teamId, organizationId, multiple, onPick, onBack, only: onlyThere = false, collections, onCollection }: { api: ApiClient; /** Left out, all of them, and a menu to choose. */ kind?: "picture" | "video" | "sound"; /** Only files: no YouTube videos. */ files?: boolean; /** Whose Media is looked in first. */ teamId?: string | null; organizationId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** Back to the form; left out in a dialog, which has its own title. */ onBack?: () => void; /** Only that team's or organisation's Media, or one's own: no menu to look elsewhere. */ only?: boolean; /** The collections offered above, of this kind, taken whole. */ collections?: MediaCollection["shown"]["kind"]; onCollection?: (collection: MediaCollection) => Promise<void> }) {
+export function MediaPicker({ api, kind, files, teamId, organizationId, multiple, onPick, onBack, only: onlyThere = false, collections, onCollection }: { api: ApiClient; /** Left out, all of them, and a menu to choose. */ kind?: "picture" | "video" | "sound"; /** Only files: no YouTube videos. */ files?: boolean; /** Whose Media is looked in first. */ teamId?: string | null; organizationId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** Back to the form; left out in a dialog, which has its own title. */ onBack?: () => void; /** Only that team's or organisation's Media, or one's own: no menu to look elsewhere. */ only?: boolean; /** The collections with some of these, offered above: all of them are taken at once. */ collections?: Exclude<CollectionPart, "videos">; onCollection?: (collection: MediaCollection) => Promise<void> }) {
   const { t } = useTranslation();
   const [libraries, setLibraries] = useState<MediaLibrary[]>([]);
   const here = teamId ? `team:${teamId}` : organizationId ? `organization:${organizationId}` : "me";
@@ -52,8 +52,8 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
     setWhole(null);
     if (!collections) return;
     let live = true;
-    api.listMediaCollections({ ...placeQuery(place), kind: collections }).then(
-      (found) => live && setOffered(found.filter((one) => one.count > 0)),
+    api.listMediaCollections({ ...placeQuery(place), has: collections }).then(
+      (found) => live && setOffered(found),
       () => live && setOffered([]),
     );
     return () => {
@@ -143,7 +143,7 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
                   data-testid="media-picker-collection"
                   data-name={one.name}
                 >
-                  <CollectionCover collection={one} className={cn("group-hover:opacity-90", whole?.id === one.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
+                  <CollectionCover collection={one} part={collections} className={cn("group-hover:opacity-90", whole?.id === one.id && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
                   <span className="w-full truncate text-sm">{one.name}</span>
                 </button>
               </li>
@@ -192,7 +192,7 @@ export function MediaPicker({ api, kind, files, teamId, organizationId, multiple
       {whole ? (
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="min-w-0 text-sm text-muted-foreground">
-            {whole.name} · {size(whole)}
+            {whole.name} · {size(whole, collections)}
           </p>
           <Button type="button" disabled={taking} onClick={() => void take()} data-testid="media-picker-take">
             {taking ? <Spinner /> : null}

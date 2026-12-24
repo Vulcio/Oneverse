@@ -222,7 +222,7 @@ Media (issue #910, ADR 0019, `apps/api/src/media/`, Oneverse's `/media`) holds o
 it - a set's item, a slide, a quiz's question - has a file row of its own on the same stored object, and "Used in" is found by that
 object: a new place that shows pictures, videos or sounds offers `MediaPicker` (`@oneverse/planning`), copies the
 `use`, and is looked for in `MediaService.uses()` and `usedAmong()`. On a slide, `deckElementFromMedia()` (core) places it. A collection
-(`MediaCollection`) is put whole in a set's item, which remembers it (`Deck.mediaCollectionId`, the files it had in `mediaCollectionHad`): what changed since is offered (`collection-changes.ts`), never imposed. An uploaded picture or video goes through
+(`MediaCollection`) holds photos, videos and sounds (`COLLECTION_PARTS`); a set takes its photos as one item, its sounds as another, each following that part, and each video by itself. The item remembers it (`Deck.mediaCollectionId`, the files it had in `mediaCollectionHad`): what changed since is offered (`collection-changes.ts`), never imposed. An uploaded picture or video goes through
 `MediaLimitsService.fit()`, which makes it as large as its organisation or the server says.
 
 ## The player screen

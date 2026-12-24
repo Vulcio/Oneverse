@@ -122,7 +122,7 @@ export function KeepField({ set, checked, onChange }: { set: SetMediaFormProps["
 }
 
 /** Picking from Media, in place of the form; `null` when it isn't being done. */
-export function useFromMedia({ set, kind, multiple, onPick, collections, segmentId, onSaved }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** The collections offered too, each put in the set at once as a new item: `onSaved` is then told. */ collections?: "photos" | "audio" } & Partial<Pick<SetMediaFormProps, "segmentId" | "onSaved">>) {
+export function useFromMedia({ set, kind, multiple, onPick, collections, segmentId, onSaved }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** The collections offered too, each put in the set at once as a new item: `onSaved` is then told. */ collections?: "photos" | "sounds" } & Partial<Pick<SetMediaFormProps, "segmentId" | "onSaved">>) {
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
@@ -131,7 +131,10 @@ export function useFromMedia({ set, kind, multiple, onPick, collections, segment
     setPicking(false);
   };
   return {
-    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} collections={collections} onCollection={async (collection) => onSaved?.(await addCollectionToSet(api, set.id, collection, segmentId), collection.name)} /> : null,
+    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} collections={collections} onCollection={async (collection) => {
+      const changed = collections && (await addCollectionToSet(api, set.id, collection, [collections], segmentId));
+      if (changed) onSaved?.(changed, collection.name);
+    }} /> : null,
     button: (
       <Button type="button" variant="outline" className="self-start" onClick={() => setPicking(true)} data-testid="set-media-from">
         <Images />

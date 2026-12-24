@@ -1,9 +1,9 @@
-import { MEDIA_BIN_DAYS, MEDIA_SORTS, type MediaCollection, type MediaItem, type MediaLibrary, type MediaQuery, type MediaSort } from "@oneverse/core";
+import { COLLECTION_PARTS, MEDIA_BIN_DAYS, MEDIA_SORTS, type MediaCollection, type MediaItem, type MediaLibrary, type MediaQuery, type MediaSort } from "@oneverse/core";
 import { createFileRoute } from "@tanstack/react-router";
-import { AudioLines, Building2, Film, FolderPlus, Image, Images, Layers, Search, Trash2, Upload, User, UsersRound, type LucideIcon } from "lucide-react";
+import { AudioLines, Building2, Film, Folder, FolderPlus, Image, Images, Layers, Search, Trash2, Upload, User, UsersRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { COLLECTION_ICONS, CollectionCover } from "@oneverse/planning/components/collection-cover";
+import { CollectionCover } from "@oneverse/planning/components/collection-cover";
 import { MediaThumb } from "@oneverse/planning/components/media-thumb";
 import { mediaPlace, placeQuery, useMedia } from "@oneverse/planning/use-media";
 import { Button } from "@oneverse/ui/components/button";
@@ -74,7 +74,7 @@ function MediaPage() {
   const isAt = (one: string) => !bin && !search.collection && one === place;
   const nameOf = (one: MediaLibrary) => one.name ?? t("media.mine");
   /** Those shown above the rest: not when it's searched for something they aren't. */
-  const shown = bin || unused || kind === "video" ? [] : collections.filter((one) => (!kind || one.shown.kind === (kind === "picture" ? "photos" : "audio")) && one.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = bin || unused ? [] : collections.filter((one) => (!kind || one.counts[COLLECTION_PARTS[kind]] > 0) && one.name.toLowerCase().includes(q.trim().toLowerCase()));
   const filtered = !!(kind || q.trim() || unused);
 
   const detail = search.item ? (
@@ -124,24 +124,21 @@ function MediaPage() {
           {bin || !collections.length ? null : (
             <>
               <h2 className="mt-5 px-3 pb-1 text-xs font-medium text-muted-foreground">{!library ? t("media.collections.title") : library.name ? t("media.collections.of", { name: library.name }) : t("media.collections.mine")}</h2>
-              {collections.map((one) => {
-                const Icon = COLLECTION_ICONS[one.shown.kind];
-                return (
-                  <button
-                    key={one.id}
-                    type="button"
-                    aria-current={one.id === search.collection ? "page" : undefined}
-                    className={cn("flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted", one.id === search.collection && "bg-muted font-medium")}
-                    onClick={() => go({ of: search.of, collection: one.id })}
-                    data-testid="collection-link"
-                    data-name={one.name}
-                  >
-                    <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{one.name}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{one.count}</span>
-                  </button>
-                );
-              })}
+              {collections.map((one) => (
+                <button
+                  key={one.id}
+                  type="button"
+                  aria-current={one.id === search.collection ? "page" : undefined}
+                  className={cn("flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted", one.id === search.collection && "bg-muted font-medium")}
+                  onClick={() => go({ of: search.of, collection: one.id })}
+                  data-testid="collection-link"
+                  data-name={one.name}
+                >
+                  <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{one.name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{one.counts.photos + one.counts.videos + one.counts.sounds}</span>
+                </button>
+              ))}
             </>
           )}
           <div className="mt-3 flex flex-col">
@@ -198,7 +195,7 @@ function MediaPage() {
                         <span className="w-full min-w-0">
                           <span className="block truncate text-sm font-medium">{one.name}</span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {[t(one.shown.kind === "photos" ? "media.collections.gallery" : "media.collections.playlist"), ...(place === "all" ? [one.owner.name ?? t("media.mine")] : []), ...(one.sets ? [t("media.collections.inSets", { count: one.sets })] : [])].join(" · ")}
+                            {[...(place === "all" ? [one.owner.name ?? t("media.mine")] : []), ...(one.sets ? [t("media.collections.inSets", { count: one.sets })] : [])].join(" · ")}
                           </span>
                         </span>
                       </button>
