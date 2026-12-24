@@ -1,17 +1,6 @@
 import type { TFunction } from "i18next";
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
 import { RecentPlaysLine } from "#/components/recent-plays";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { canEditSetItem, degreeChords, editableSegments, formatDuration, formatTimer, moveSetRow, setRows, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest } from "@oneverse/core";
+import { canEditSetItem, degreeChords, editableSegments, formatDuration, formatTimer, SET_TRANSITIONS, TRANSPOSE_STEP_OPTIONS, transposeKey, type SetlistDetail, type SetlistItem, type SetlistSongRef, type SetSegment, type FeatureKey, type UpdateSetlistItemRequest, type SetRow } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronDown, ChevronRight, GripVertical, ListChecks, Pencil, Presentation, Text as TextIcon, Timer, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
@@ -20,11 +9,11 @@ import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
 import { useMode } from "#/lib/mode";
-import { useReorderSpeech } from "#/lib/reorder-speech";
+import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
 import type { SetProgress } from "#/lib/set-progress";
 import { setItemTitle, transposeLabel } from "#/lib/setlists";
 import { ItemMovesOn } from "@oneverse/planning/components/item-moves-on";
-import { SegmentHeading, setInOrder } from "@oneverse/planning/components/set-segments";
+import { SegmentHeading } from "@oneverse/planning/components/set-segments";
 import { SET_MEDIA_ICONS, SetMediaDialog } from "@oneverse/planning/components/set-media";
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
@@ -94,29 +83,18 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
   const { items } = set;
   // Some of it at least: the columns of handles and removals are there, empty where they can't change it (issue #887).
   const canEdit = set.canEdit || editableSegments(set).length > 0;
-  const order = setRows(set);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-  const accessibility = useReorderSpeech(set);
   const { ref, wide } = useWide(TABLE_MIN_WIDTH);
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const moved = setInOrder(set, moveSetRow(order, String(active.id), String(over.id)));
-    if (moved) onReorder(moved.set, moved.ids);
-  }
 
   // The set's length: its songs' that say how long they are.
   const total = items.reduce((sum, item) => sum + (item.song?.durationSeconds ?? 0), 0);
-  const rows = order.map((row) => {
-    if (row.kind === "segment") return <SegmentRow key={row.id} editColumns={canEdit} set={set} segment={row.segment} features={features} wide={wide} onChanged={onChanged} onError={onError} />;
+  const row = ({ row, index: place }: { row: SetRow<SetlistItem>; index: number }) => {
+    if (row.kind === "segment") return <SegmentRow key={row.id} place={place} editColumns={canEdit} set={set} segment={row.segment} features={features} wide={wide} onChanged={onChanged} onError={onError} />;
     const { item } = row;
     const index = items.indexOf(item);
     return (
     <SongRow
       key={item.id}
+      place={place}
       setlistId={set.id}
       item={item}
       ownership={ownership}
@@ -133,12 +111,11 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
       teamName={teamName}
     />
     );
-  });
+  };
 
   return (
-    // A fixed id keeps dnd-kit's generated accessibility ids identical between server render and hydration.
-    <DndContext id="set-song-list" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={accessibility}>
-      <SortableContext items={order.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+    <ReorderRows id="set-song-list" set={set} onReorder={onReorder}>
+      {(rows) => (
         <div ref={ref} className="min-w-0">
           {wide ? (
             // A running order (issue #497): its columns named, each value read as text until it's pointed at or tapped.
@@ -158,7 +135,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
                   {canEdit ? <th className="w-9 pb-1.5" /> : null}
                 </tr>
               </thead>
-              {rows}
+              {rows.map(row)}
               {total > 0 ? (
                 <tfoot>
                   <tr className="text-xs text-muted-foreground">
@@ -173,7 +150,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
           ) : (
             <div className="flex flex-col gap-1">
               <ol className="flex flex-col divide-y" data-testid="set-song-list">
-                {rows}
+                {rows.map(row)}
               </ol>
               {total > 0 ? (
                 <p className="text-right text-xs text-muted-foreground tabular-nums" data-testid="set-total-length">
@@ -183,21 +160,20 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
             </div>
           )}
         </div>
-      </SortableContext>
-    </DndContext>
+      )}
+    </ReorderRows>
   );
 }
 
 /** A segment's heading among the set's rows (issue #887), moved by its handle with what's in it. */
-function SegmentRow({ set, segment, features, editColumns, wide, onChanged, onError }: { set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; editColumns: boolean; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
+function SegmentRow({ place, set, segment, features, editColumns, wide, onChanged, onError }: { place: number; set: SetlistDetail; segment: SetSegment; features?: readonly FeatureKey[]; editColumns: boolean; wide: boolean; onChanged: (set: SetlistDetail) => void; onError: (error: string | null) => void }) {
   const { t } = useTranslation();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: segment.id, disabled: !set.canEdit, attributes: { roleDescription: t("sets.reorder.role") } });
-  const style = { transform: CSS.Translate.toString(transform), transition };
-  const handle = set.canEdit ? <DragHandle ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("sets.dragToReorder", { title: segment.name })} /> : null;
+  const { ref, handle: held, dragging } = useReorderRow({ id: segment.id, index: place, movable: set.canEdit });
+  const handle = set.canEdit ? <DragHandle {...held} aria-label={t("sets.dragToReorder", { title: segment.name })} /> : null;
   const heading = <SegmentHeading set={set} segment={segment} features={features} onChanged={onChanged} onError={onError} />;
   if (wide) {
     return (
-      <tbody ref={setNodeRef} style={style} className={cn("border-b bg-card", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
+      <tbody ref={ref} className={cn("border-b bg-card", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
         <tr>
           {editColumns ? <td className="w-7 pt-4 pb-1.5">{handle}</td> : null}
           <td colSpan={editColumns ? 9 : 8} className="pt-4 pb-1.5">
@@ -208,7 +184,7 @@ function SegmentRow({ set, segment, features, editColumns, wide, onChanged, onEr
     );
   }
   return (
-    <li ref={setNodeRef} style={style} className={cn("flex items-center gap-2 bg-card pt-4 pb-1.5", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
+    <li ref={ref} className={cn("flex items-center gap-2 bg-card pt-4 pb-1.5", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-segment-row">
       {handle}
       {heading}
     </li>
@@ -261,6 +237,7 @@ function Pick({ ghost, label, value, onChange, disabled, testId, children }: { g
 }
 
 function SongRow({
+  place,
   setlistId,
   item,
   ownership,
@@ -276,6 +253,8 @@ function SongRow({
   onAnswered,
   teamName,
 }: {
+  /** Among the rows, segments counted. */
+  place: number;
   setlistId: string;
   item: SetlistItem;
   ownership: OwnershipActions;
@@ -295,11 +274,7 @@ function SongRow({
   teamName: string | null;
 }) {
   const { t } = useTranslation();
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: item.id,
-    disabled: !canEdit,
-    attributes: { roleDescription: t("sets.reorder.role") },
-  });
+  const { ref, handle: held, dragging } = useReorderRow({ id: item.id, index: place, movable: canEdit });
   const navigate = useNavigate();
   const { mode } = useMode();
   const [customizing, setCustomizing] = useState(false);
@@ -345,7 +320,7 @@ function SongRow({
   const versionLabel = item.arrangement ? (item.arrangement.setOnly ? t("sets.justThisSet") : item.arrangement.name) : t("sets.asWritten");
   const toLink = mode === "live" ? "/sets/$setlistId/live/$itemId" : "/sets/$setlistId/songs/$itemId";
 
-  const handle = canEdit ? <DragHandle ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("sets.dragToReorder", { title })} /> : null;
+  const handle = canEdit ? <DragHandle {...held} aria-label={t("sets.dragToReorder", { title })} /> : null;
 
   // Played through in Live (issue #153): a tick; the last song opened there, where Live picks up, highlighted.
   const number = (
@@ -616,12 +591,10 @@ function SongRow({
       <X />
     </Button>
   ) : null;
-  // Moved, never stretched: rows of different heights would otherwise be scaled to the one they pass over.
-  const style = { transform: CSS.Translate.toString(transform), transition };
 
   if (wide) {
     return (
-      <tbody ref={setNodeRef} style={style} className={cn("border-b bg-card last-of-type:border-b-0", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
+      <tbody ref={ref} className={cn("border-b bg-card last-of-type:border-b-0", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
         <tr className="align-top">
           {editColumns ? <td className="w-7 py-2 pr-0">{handle}</td> : null}
           <td className="w-7 py-2.5 pr-2">{number}</td>
@@ -658,7 +631,7 @@ function SongRow({
   // A phone: one line of values under the title; a tap on the arrow opens its settings.
   const summary = [song ? transposeLabel(baseKey, item.transposeSteps, t) : null, tempo ? `${Math.round(tempo)} BPM` : null, song ? versionLabel : null, length].filter(Boolean).join(" · ");
   return (
-    <li ref={setNodeRef} style={style} className={cn("flex flex-col gap-1 bg-card py-2", isDragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
+    <li ref={ref} className={cn("flex flex-col gap-1 bg-card py-2", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
       <div className="flex items-center gap-2">
         {handle}
         <span className="w-6 shrink-0">{number}</span>
