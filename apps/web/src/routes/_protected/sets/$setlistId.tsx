@@ -23,6 +23,8 @@ import { AddSegment, TheirSegments } from "@oneverse/planning/components/set-seg
 import { SetSongList } from "./-set-song-list";
 import { ShareCard } from "./-share-card";
 import { ShowOnScreenButton } from "#/components/show-on-screen";
+import { PhoneSharingButton } from "@oneverse/operator/components/phone-sharing";
+import { usePhoneSharing } from "#/lib/operator-host";
 import { SetExportButton } from "#/components/set-export";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { OfflinePinButton } from "#/components/offline-pin-button";
@@ -85,6 +87,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
   const { session, teams, offline } = Route.useRouteContext();
   const [set, setSet] = useState<SetlistDetail>(loaded);
   const [error, setError] = useState<string | null>(null);
+  const phones = usePhoneSharing(set.id);
   // Where it got to in Live (issue #153): Live picks up there.
   // Following the leader in a session: the songs they played, and only they start from the top (issue #200).
   const { progress, shared: playedShared } = useShownSetProgress(set.id);
@@ -172,6 +175,8 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
           ) : null}
           {/* On a screen paired before, with one tap (issue #786). */}
           {set.canEdit ? <ShowOnScreenButton setId={set.id} /> : null}
+          {/* No screen in the room (issue #818): on everyone's phone. */}
+          {set.canEdit && phones ? <PhoneSharingButton sharing={phones} title={setlistTitle(set, t, i18n.language)} /> : null}
           {/* The operator's view (issues #269, #358): the screens, their slides, timers and messages. */}
           {set.canEdit ? (
             <Button variant="outline" render={<Link to="/sets/$setlistId/operate" params={{ setlistId: set.id }} />} data-testid="set-operate">

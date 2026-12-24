@@ -18,7 +18,8 @@
     "@oneverse/screen": "workspace:*",
     "@oneverse/ui": "workspace:*",
     "lucide-react": "^1.95.0",
-    "react-i18next": "^18.0.4"
+    "react-i18next": "^18.0.4",
+    "uqr": "0.1.3"
   },
   "peerDependencies": {
     "i18next": "^27.2.16",

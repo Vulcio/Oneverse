@@ -13,6 +13,8 @@ import { SCREEN_CHANNEL, ScreensService } from "../screens/screens.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { NOTES_CHANNEL, NotesService } from "../notes/notes.service.js";
 import { SONG_CHANNEL, type SongSaved } from "../song-versions/song-announce.js";
+import { PHONES_CHANNEL } from "../phones/phone-channel.js";
+import { PhonesService } from "../phones/phones.service.js";
 import { QUIZ_CHANNEL, QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { NOTIFICATIONS_CHANNEL } from "../notifications/notifications.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -20,6 +22,7 @@ import { liveCoEditingEnabled } from "./collaboration-settings.js";
 import { CoEditing } from "./co-editing.js";
 import { DOC_CHANNEL } from "./doc-room.js";
 import { SET_CHANNEL } from "../setlists/set-announce.js";
+import { PhoneFollowers } from "./phone-followers.js";
 import { CHANNEL, POINT_CHANNEL, SetSessions } from "./set-sessions.js";
 import { PRESENCE_CHANNEL, SongWatch } from "./song-watch.js";
 import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js";
@@ -65,6 +68,7 @@ export class SyncServer implements OnModuleDestroy {
   };
   private readonly sets: SetSessions;
   private readonly songs: SongWatch;
+  private readonly phones: PhoneFollowers;
   private readonly coEditing: CoEditing;
   private wss: WebSocketServer | null = null;
   private subscriber: Redis | null = null;
@@ -78,9 +82,11 @@ export class SyncServer implements OnModuleDestroy {
     notes: NotesService,
     policy: AccessPolicyService,
     private readonly quizRuns: QuizRunsService,
+    phones: PhonesService,
   ) {
     this.sets = new SetSessions(this.hub, prisma, access, screens, quizRuns);
     this.songs = new SongWatch(this.hub, notes);
+    this.phones = new PhoneFollowers(this.hub, phones, (setId) => this.sets.showing(setId));
     this.coEditing = new CoEditing(this.hub, prisma, policy);
   }
 
@@ -94,7 +100,7 @@ export class SyncServer implements OnModuleDestroy {
       this.wss!.handleUpgrade(request, socket, head, (ws) => this.connected(ws));
     });
     this.subscriber = redis().duplicate();
-    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL, QUIZ_CHANNEL, POINT_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
+    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL, QUIZ_CHANNEL, POINT_CHANNEL, PHONES_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
     this.subscriber.on("message", (channel, id: string) => {
       if (channel === SCREEN_CHANNEL) void (id.startsWith("pair:") ? this.sets.screenPairAgain(id.slice(5)) : id.startsWith("show:") ? this.sets.showPairing(id.slice(5)) : this.sets.screenChanged(id));
       else if (channel === NOTES_CHANNEL) this.songs.notesChanged(id);
@@ -102,10 +108,17 @@ export class SyncServer implements OnModuleDestroy {
       else if (channel === PRESENCE_CHANNEL) void this.songs.presenceChanged(id);
       else if (channel === NOTIFICATIONS_CHANNEL) this.songs.notificationsChanged(id);
       else if (channel === DOC_CHANNEL) this.coEditing.docAnnounced(id);
-      else if (channel === SET_CHANNEL) this.sets.setChanged(id);
+      else if (channel === SET_CHANNEL) {
+        this.sets.setChanged(id);
+        this.phones.setChanged(id);
+      }
       else if (channel === QUIZ_CHANNEL) this.quizChanged(id);
       else if (channel === POINT_CHANNEL) this.sets.pointed(id);
-      else this.sets.queueBroadcast(id);
+      else if (channel === PHONES_CHANNEL) void this.phones.linkChanged(id).catch((err: unknown) => this.logger.warn(`Phones of ${id} not told: ${String(err)}`));
+      else {
+        this.sets.queueBroadcast(id);
+        void this.phones.changed(id);
+      }
     });
     this.presenceTimer = setInterval(() => void this.refreshPresence(), PRESENCE_MS);
   }
@@ -122,7 +135,7 @@ export class SyncServer implements OnModuleDestroy {
     this.connections.set(connection.id, connection);
     // A device that doesn't sign in soon is dropped.
     const signIn = setTimeout(() => {
-      if (!connection.user && !connection.screen && !connection.quizRuns?.size) socket.close(4001, "Sign in first");
+      if (!connection.user && !connection.screen && !connection.quizRuns?.size && !connection.phone) socket.close(4001, "Sign in first");
     }, 10_000);
     socket.on("message", (data) => {
       const now = Date.now();
@@ -148,6 +161,7 @@ export class SyncServer implements OnModuleDestroy {
       this.connections.delete(connection.id);
       // Dropped, not left: the screens wait for them a while.
       if (connection.setId) void this.sets.leaveSet(connection, true);
+      void this.phones.left(connection);
       if (connection.presence) void this.songs.setPresence(connection, null);
       for (const songVersionId of connection.docs.keys()) void this.coEditing.leaveDoc(connection, songVersionId);
       if (connection.screen) void this.sets.screenOnline(connection.screen.id, false, connection.otherPairings);
@@ -173,6 +187,7 @@ export class SyncServer implements OnModuleDestroy {
   /** A quiz run changed: the devices watching it are told, and, played from Live, the devices in its set (issue #709). */
   private quizChanged(announced: string) {
     const [runId, setId] = announced.split(":") as [string, string | undefined];
+    if (setId) this.phones.quizChanged(setId);
     for (const connection of this.connections.values()) if (connection.quizRuns?.has(runId) || (setId && connection.setId === setId)) this.send(connection, { type: "quiz", runId });
   }
 
@@ -194,6 +209,7 @@ export class SyncServer implements OnModuleDestroy {
     if (message.type === "report") return this.sets.report(connection, message.report);
     // A phone in a quiz run (issue #700) needs no account: it only hears that the run changed.
     if (message.type === "quiz-watch") return this.watchQuiz(connection, message.runId);
+    if (message.type === "phone-watch") return this.phones.watch(connection, message.token);
     // A Pulse (issue #320) also mirrors its set's session, takes its key and hands the session back.
     if (connection.screen?.pulse && (message.type === "mirror" || message.type === "pass" || message.type === "handback")) {
       if (message.type === "mirror") return this.sets.mirror(connection, message.room);
@@ -292,5 +308,6 @@ export class SyncServer implements OnModuleDestroy {
       await this.songs.storePresence(connection).catch(() => undefined);
       await this.coEditing.keep(connection);
     }
+    await this.phones.keep().catch((err: unknown) => this.logger.warn(`Phones not counted: ${String(err)}`));
   }
 }

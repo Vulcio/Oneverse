@@ -405,6 +405,7 @@ model User {
   addedSongLinks            SongLink[]               @relation("SongLinkAddedBy")
   ownedSetlists             Setlist[]                @relation("SetlistOwnerUser")
   guestSetlists             SetlistGuest[]
+  phoneLinks                SetPhoneLink[]
   setlistShares             SetlistShare[]           @relation("SetlistShareUser")
   setlistsShared            SetlistShare[]           @relation("SetlistShareBy")
   deckShares                DeckShare[]              @relation("DeckShareUser")
@@ -1722,9 +1723,30 @@ model Setlist {
   liveSessions      LiveSession[]
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
+  /// Followed on phones (issue #818).
+  phoneLink         SetPhoneLink?
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
+}
+
+/// A set followed on phones (issue #818): one link each. Whoever has its code
+/// sees what's shown now, without an account, until it's stopped, its Live ends
+/// or `expiresAt`; then it's deleted. The set is read as whoever shared it.
+model SetPhoneLink {
+  setlistId       String   @id
+  /// Six characters, as a quiz's: never one an open quiz has.
+  code            String   @unique
+  /// What a phone follows it with once its code opened it: long, so it can't be guessed on /sync.
+  token           String   @unique
+  createdByUserId String
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+
+  setlist   Setlist @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdByUserId])
 }
 
 // A team's event (issue #235): a one-off, or every n weeks on its first

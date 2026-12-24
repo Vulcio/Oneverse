@@ -1,4 +1,4 @@
-import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, PhoneLink, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -61,8 +61,17 @@ export interface OperatorHost {
   screenLooks?: () => Promise<SetScreenLooks>;
   /** The set's quizzes played from Live (issue #709): read, and moved or ended; left out (offline), the Quiz slides show none. */
   quizRuns?: OperatorHostQuizRuns;
+  /** The set followed on phones (issue #818): its link, turned on and stopped; left out, the console doesn't offer it. */
+  phones?: PhoneSharing;
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
   borrowing?: ScreenBorrowing;
+}
+
+/** Sharing a set to phones (issue #818). */
+export interface PhoneSharing {
+  load: () => Promise<{ link: PhoneLink | null }>;
+  start: () => Promise<{ link: PhoneLink }>;
+  stop: () => Promise<void>;
 }
 
 /** Screens put on a set for a while (issues #480, #786), and given back. */

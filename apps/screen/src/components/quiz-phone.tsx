@@ -4,7 +4,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { cn } from "@oneverse/ui/lib/utils";
 import { ArrowDown, ArrowUp, Check, Loader2, MapPin, Pause, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { apiClient } from "#/lib/api-client";
 
@@ -19,8 +19,20 @@ const tokenKey = (code: string) => `oneverse.quiz.${code}`;
  * It hears the run change on /sync (`quiz-watch`, no account needed) and reads
  * it again with its token.
  */
-export function QuizPhone({ code: typed, signedInName }: { code: string; signedInName: string | null }) {
+export function QuizPhone({ code: typed, signedInName, meeting }: { code: string; signedInName: string | null; /** On a phone following a set (issue #818), by its code: no screen to look at, so the phone says and plays it all. */ meeting?: string }) {
+  return (
+    <MeetingHere.Provider value={meeting ?? null}>
+      <QuizOnPhone code={typed} signedInName={signedInName} />
+    </MeetingHere.Provider>
+  );
+}
+
+/** The meeting's code (issue #818) when the quiz is played on its page; null beside a screen. */
+const MeetingHere = createContext<string | null>(null);
+
+function QuizOnPhone({ code: typed, signedInName }: { code: string; signedInName: string | null }) {
   const { t } = useTranslation();
+  const meeting = useContext(MeetingHere);
   const code = normalizeQuizRunCode(typed);
   const [status, setStatus] = useState<"loading" | "join" | "playing" | "missing" | "full" | "closed" | "busy" | "removed">("loading");
   const [quizName, setQuizName] = useState("");
@@ -60,13 +72,16 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
         if (back) return joined(back);
         setStatus(found.joiningClosed ? "closed" : "full");
       } catch (err) {
+        if (cancelled) return;
+        // A meeting's code (issue #818), typed where a quiz's is.
+        if (!meeting && err instanceof ApiError && err.status === 404 && (await apiClient.openPhoneLink(code).catch(() => null))) return window.location.replace(`/m/${code}`);
         if (!cancelled) setStatus(err instanceof ApiError && err.status === 429 ? "busy" : "missing");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [code, joined, signedInName]);
+  }, [code, joined, signedInName, meeting]);
 
   const join = async (name?: string) => {
     setBusy(true);
@@ -83,8 +98,8 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
     }
   };
 
-  if (status === "loading") return <Shell><Loader2 className="mx-auto size-8 animate-spin text-white/60" /></Shell>;
-  if (status === "missing") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-missing">{t("screens.quizPhone.notFound")}</p><CodeForm /></Shell>;
+  if (status === "loading") return <Shell><Loader2 className="mx-auto size-8 animate-spin text-muted-foreground" /></Shell>;
+  if (status === "missing") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-missing">{t(meeting ? "screens.quizPhone.over" : "screens.quizPhone.notFound")}</p>{meeting ? null : <CodeForm />}</Shell>;
   // Taken out by whoever runs it (issue #714).
   if (status === "removed") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-removed">{t("screens.quizPhone.removed")}</p></Shell>;
   if (status === "closed") return <Shell><p className="text-center text-lg" data-testid="quiz-phone-closed">{t("screens.quizPhone.closed")}</p></Shell>;
@@ -101,7 +116,7 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
         ) : (
           <NicknameForm busy={busy} onJoin={(name) => void join(name)} code={code} />
         )}
-        {error ? <p className="text-center text-sm text-red-300">{error}</p> : null}
+        {error ? <p className="text-center text-sm text-destructive">{error}</p> : null}
       </Shell>
     );
   }
@@ -120,6 +135,7 @@ export function QuizPhone({ code: typed, signedInName }: { code: string; signedI
 
 function NicknameForm({ busy, onJoin, code }: { busy: boolean; onJoin: (name: string) => void; code: string }) {
   const { t } = useTranslation();
+  const meeting = useContext(MeetingHere);
   const [name, setName] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -129,17 +145,17 @@ function NicknameForm({ busy, onJoin, code }: { busy: boolean; onJoin: (name: st
     <>
       <form onSubmit={submit} className="space-y-3">
         <label className="block space-y-1.5">
-          <span className="text-sm text-white/80">{t("screens.quizPhone.nickname")}</span>
+          <span className="text-sm text-foreground/80">{t("screens.quizPhone.nickname")}</span>
           <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={QUIZ_RUN_LIMITS.name} autoComplete="nickname" className="h-12 text-lg" data-testid="quiz-phone-nickname" />
-          <span className="block text-xs text-white/60">{t("screens.quizPhone.nicknameHint")}</span>
+          <span className="block text-xs text-muted-foreground">{t(meeting ? "screens.quizPhone.nicknameHintAlone" : "screens.quizPhone.nicknameHint")}</span>
         </label>
         <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={busy || !name.trim()} data-testid="quiz-phone-join">
           {t("screens.quizPhone.join")}
         </Button>
       </form>
-      <p className="text-center text-sm text-white/70">
+      <p className="text-center text-sm text-muted-foreground">
         {t("screens.quizPhone.orSignIn")}{" "}
-        <a className="underline" href={`/auth/sign-in?${new URLSearchParams({ next: `/j/${code}` })}`} data-testid="quiz-phone-sign-in">
+        <a className="underline" href={`/auth/sign-in?${new URLSearchParams({ next: meeting ? `/m/${meeting}` : `/j/${code}` })}`} data-testid="quiz-phone-sign-in">
           {t("screens.quizPhone.signIn")}
         </a>
       </p>
@@ -148,7 +164,7 @@ function NicknameForm({ busy, onJoin, code }: { busy: boolean; onJoin: (name: st
 }
 
 /** Where to type a code, for /j alone or a code that opened nothing. */
-export function CodeForm() {
+export function CodeForm({ label }: { /** What the code is; left out, the one on the screen. */ label?: string }) {
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const clean = normalizeQuizRunCode(code);
@@ -161,9 +177,9 @@ export function CodeForm() {
       }}
     >
       <label className="block space-y-1.5">
-        <span className="text-sm text-white/80">{t("screens.quizPhone.codeLabel")}</span>
+        <span className="text-sm text-foreground/80">{label ?? t("screens.quizPhone.codeLabel")}</span>
         <Input value={code} onChange={(event) => setCode(event.target.value)} autoCapitalize="characters" autoComplete="off" placeholder="ABC123" className="h-14 text-center font-mono text-2xl tracking-[0.3em] uppercase" data-testid="quiz-phone-code" />
-        <span className="block text-xs text-white/60">{t("screens.quizPhone.codeHint")}</span>
+        <span className="block text-xs text-muted-foreground">{t("screens.quizPhone.codeHint")}</span>
       </label>
       <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={clean.length !== 6} data-testid="quiz-phone-open">
         {t("screens.quizPhone.open")}
@@ -174,7 +190,7 @@ export function CodeForm() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col justify-center bg-neutral-950 px-5 py-8">
+    <main data-phone-page className="flex min-h-dvh flex-col justify-center bg-background text-foreground px-5 py-8">
       <div className="mx-auto w-full max-w-sm space-y-6">{children}</div>
     </main>
   );
@@ -250,17 +266,18 @@ function useSecondsLeft(run: QuizRunView): number | null {
 
 function Playing({ run, token, onRun, onGone }: { run: QuizRunView; token: string; onRun: (run: QuizRunView) => void; onGone: () => void }) {
   const { t } = useTranslation();
+  const meeting = useContext(MeetingHere);
   const online = useRunFollowing(run.id, token, onRun, onGone);
   const you = run.you!;
   return (
-    <main className="flex min-h-dvh flex-col bg-neutral-950" data-testid="quiz-phone" data-phase={run.phase}>
-      <header className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 text-sm">
+    <main data-phone-page className="flex min-h-dvh flex-col bg-background text-foreground" data-testid="quiz-phone" data-phase={run.phase}>
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm">
         <span className="truncate font-medium">{run.name}</span>
-        <span className="shrink-0 text-white/70" data-testid="quiz-phone-score">
+        <span className="shrink-0 text-muted-foreground" data-testid="quiz-phone-score">
           {you.name} · {you.score}
         </span>
       </header>
-      {!online ? <p className="bg-amber-500/20 px-4 py-1 text-center text-xs text-amber-200">{t("screens.quizPhone.offline")}</p> : null}
+      {!online ? <p className="bg-warning/15 px-4 py-1 text-center text-xs text-warning">{t("screens.quizPhone.offline")}</p> : null}
       <div className="flex flex-1 flex-col px-4 py-5">
         {run.phase === "podium" ? (
           <Over run={run} final />
@@ -270,7 +287,7 @@ function Playing({ run, token, onRun, onGone }: { run: QuizRunView; token: strin
           ) : (
             <Centered>
               <p className="text-2xl font-semibold" data-testid="quiz-phone-in">{t("screens.quizPhone.youreIn", { name: you.name })}</p>
-              <p className="text-white/70">{t("screens.quizPhone.waiting")}</p>
+              <p className="text-muted-foreground">{t(meeting ? "screens.quizPhone.waitingAlone" : "screens.quizPhone.waiting")}</p>
             </Centered>
           )
         ) : run.phase === "asking" ? (
@@ -291,6 +308,7 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun: (run: QuizRunView) => void }) {
   const { t } = useTranslation();
+  const meeting = useContext(MeetingHere);
   const question = run.question!;
   const left = useSecondsLeft(run);
   const [picked, setPicked] = useState<string[]>([]);
@@ -331,10 +349,10 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
   };
 
   const header = (
-    <div className="flex items-center justify-between text-sm text-white/70">
+    <div className="flex items-center justify-between text-sm text-muted-foreground">
       <span>{run.number ? t("screens.quizPhone.question", { index: run.number, total: run.of }) : null}</span>
       {left !== null ? (
-        <span className={cn("tabular-nums", left <= 5 && "text-amber-300")} data-testid="quiz-phone-left">
+        <span className={cn("tabular-nums", left <= 5 && "text-warning")} data-testid="quiz-phone-left">
           {t("screens.quizPhone.secondsLeft", { count: left })}
         </span>
       ) : null}
@@ -345,8 +363,9 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
   if (question.kind === "slide") {
     return (
       <Centered>
-        <p className="text-sm uppercase tracking-wide text-white/60" data-testid="quiz-phone-look">{t("screens.quizPhone.lookUp")}</p>
+        {meeting ? null : <p className="text-sm uppercase tracking-wide text-muted-foreground" data-testid="quiz-phone-look">{t("screens.quizPhone.lookUp")}</p>}
         <p className="text-2xl font-semibold" data-testid="quiz-phone-slide">{question.prompt}</p>
+        {meeting && question.text ? <p className="text-lg whitespace-pre-line text-foreground/80">{question.text}</p> : null}
       </Centered>
     );
   }
@@ -355,9 +374,9 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
       <div className="flex flex-1 flex-col gap-4">
         {header}
         <Centered>
-          <Check className="mx-auto size-12 text-emerald-400" />
+          <Check className="mx-auto size-12 text-success" />
           <p className="text-2xl font-semibold" data-testid="quiz-phone-sent">{t("screens.quizPhone.sent")}</p>
-          <p className="text-white/70">{t("screens.quizPhone.sentWait")}</p>
+          <p className="text-muted-foreground">{t(meeting ? "screens.quizPhone.sentWaitAlone" : "screens.quizPhone.sentWait")}</p>
         </Centered>
       </div>
     );
@@ -369,9 +388,9 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
         {header}
         <h2 className="text-xl font-semibold">{question.prompt}</h2>
         <Centered>
-          <Pause className="mx-auto size-12 rounded-full border-2 border-amber-300 p-2 text-amber-300" />
+          <Pause className="mx-auto size-12 rounded-full border-2 border-warning p-2 text-warning" />
           <p className="text-2xl font-semibold" data-testid="quiz-phone-paused">{t("screens.quizPhone.paused")}</p>
-          <p className="text-white/70">{t("screens.quizPhone.pausedWait")}</p>
+          <p className="text-muted-foreground">{t("screens.quizPhone.pausedWait")}</p>
         </Centered>
       </div>
     );
@@ -383,7 +402,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
       <h2 className="text-xl font-semibold" data-testid="quiz-phone-prompt">{question.prompt}</h2>
       {question.kind === "pin" && media?.kind === "picture" ? (
         <>
-          <p className="text-sm text-white/70">{t("screens.quizPhone.pinHint")}</p>
+          <p className="text-sm text-muted-foreground">{t("screens.quizPhone.pinHint")}</p>
           <PinPicker url={media.url} ratio={media.width && media.height ? media.width / media.height : 16 / 9} pin={pin} disabled={sending || closed} onPin={setPin} />
           <Button size="lg" className="mt-auto h-14 w-full text-lg" disabled={sending || closed || !pin} onClick={() => pin && void send([], undefined, { pin })} data-testid="quiz-phone-send">
             {t("screens.quizPhone.send")}
@@ -391,12 +410,15 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
         </>
       ) : media?.kind === "picture" ? (
         <img src={media.url} alt="" className="max-h-[30vh] w-full rounded-xl object-contain" data-testid="quiz-phone-picture" />
+      ) : media && meeting ? (
+        // No screen plays it (issue #818): the phone does, when it's asked to.
+        media.kind === "video" ? <video key={media.id} src={media.url} controls playsInline className="max-h-[40vh] w-full rounded-xl" data-testid="quiz-phone-media" /> : <audio key={media.id} src={media.url} controls className="w-full" data-testid="quiz-phone-media" />
       ) : media ? (
-        <p className="text-sm text-white/70">{t("screens.quizPhone.onScreen")}</p>
+        <p className="text-sm text-muted-foreground">{t("screens.quizPhone.onScreen")}</p>
       ) : null}
       {question.kind === "pin" ? null : question.kind === "order" ? (
         <>
-          <p className="text-sm text-white/70">{t("screens.quizPhone.orderHint")}</p>
+          <p className="text-sm text-muted-foreground">{t("screens.quizPhone.orderHint")}</p>
           <ol className="mt-auto flex flex-col gap-2" data-testid="quiz-phone-tiles">
             {order.map((id, at) => {
               const index = question.choices.findIndex((choice) => choice.id === id);
@@ -428,10 +450,10 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
         <div className="mt-auto space-y-4">
           <p className="text-center text-5xl font-bold tabular-nums" data-testid="quiz-phone-value">
             {value.toLocaleString()}
-            {question.slider.unit ? <span className="ml-2 text-2xl font-medium text-white/70">{question.slider.unit}</span> : null}
+            {question.slider.unit ? <span className="ml-2 text-2xl font-medium text-muted-foreground">{question.slider.unit}</span> : null}
           </p>
           <input type="range" min={question.slider.min} max={question.slider.max} step={question.slider.step} value={value} disabled={sending || closed} onChange={(event) => setValue(Number(event.target.value))} className="h-10 w-full accent-sky-500" aria-label={t("screens.quizPhone.sliderValue")} data-testid="quiz-phone-slider" />
-          <div className="flex justify-between text-sm text-white/60">
+          <div className="flex justify-between text-sm text-muted-foreground">
             <span>{question.slider.min.toLocaleString()}</span>
             <span>{question.slider.max.toLocaleString()}</span>
           </div>
@@ -466,7 +488,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
             ))}
           </div>
           {question.rating?.low || question.rating?.high ? (
-            <p className="flex justify-between text-sm text-white/70">
+            <p className="flex justify-between text-sm text-muted-foreground">
               <span>{question.rating.low}</span>
               <span>{question.rating.high}</span>
             </p>
@@ -487,7 +509,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
         </form>
       ) : (
         <>
-          {question.kind === "multiple" ? <p className="text-sm text-white/70">{t("screens.quizPhone.pickSeveral")}</p> : null}
+          {question.kind === "multiple" ? <p className="text-sm text-muted-foreground">{t("screens.quizPhone.pickSeveral")}</p> : null}
           <div className={cn("mt-auto grid gap-3", question.choices.length > 2 && "grid-cols-2")}>
             {question.choices.map((choice, index) => {
               const on = picked.includes(choice.id);
@@ -497,7 +519,7 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
                   type="button"
                   disabled={sending || closed}
                   onClick={() => (question.kind === "multiple" ? setPicked(on ? picked.filter((id) => id !== choice.id) : [...picked, choice.id]) : void send([choice.id]))}
-                  className={cn("flex min-h-24 flex-col items-start justify-between gap-2 rounded-2xl p-4 text-left text-white shadow transition-transform active:scale-95 disabled:opacity-50", on && "ring-4 ring-white")}
+                  className={cn("flex min-h-24 flex-col items-start justify-between gap-2 rounded-2xl p-4 text-left text-white shadow transition-transform active:scale-95 disabled:opacity-50", on && "ring-4 ring-foreground")}
                   style={{ backgroundColor: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length] }}
                   aria-pressed={question.kind === "multiple" ? on : undefined}
                   data-testid="quiz-phone-choice"
@@ -515,14 +537,15 @@ function Asking({ run, token, onRun }: { run: QuizRunView; token: string; onRun:
           ) : null}
         </>
       )}
-      {closed ? <p className="text-center text-amber-300">{t("screens.quizPhone.tooLate")}</p> : null}
-      {error ? <p className="text-center text-sm text-red-300">{error}</p> : null}
+      {closed ? <p className="text-center text-warning">{t("screens.quizPhone.tooLate")}</p> : null}
+      {error ? <p className="text-center text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }
 
 function Results({ run }: { run: QuizRunView }) {
   const { t } = useTranslation();
+  const meeting = useContext(MeetingHere);
   const answer = run.you?.answer ?? null;
   const scored = run.question!.kind !== "text" && quizQuestionIsScored(run.question!);
   const slider = run.question!.kind === "slider" ? run.question!.slider : undefined;
@@ -534,20 +557,43 @@ function Results({ run }: { run: QuizRunView }) {
         </p>
       ) : answer?.correct ? (
         <>
-          <Check className="mx-auto size-16 rounded-full bg-emerald-500 p-2" />
+          <Check className="mx-auto size-16 rounded-full bg-emerald-600 p-2 text-white" />
           <p className="text-3xl font-bold" data-testid="quiz-phone-result" data-result="right">{t("screens.quizPhone.right")}</p>
-          <p className="text-xl text-emerald-300">{t("screens.quizPhone.points", { count: answer.points })}</p>
+          <p className="text-xl text-success">{t("screens.quizPhone.points", { count: answer.points })}</p>
         </>
       ) : (
         <>
-          <X className="mx-auto size-16 rounded-full bg-red-500 p-2" />
+          <X className="mx-auto size-16 rounded-full bg-red-600 p-2 text-white" />
           <p className="text-3xl font-bold" data-testid="quiz-phone-result" data-result={answer ? "wrong" : "none"}>{answer ? t("screens.quizPhone.wrong") : t("screens.quizPhone.noAnswer")}</p>
         </>
       )}
-      {slider ? <p className="text-white/80" data-testid="quiz-phone-answer-was">{t("screens.quizPhone.answerWas", { value: `${slider.answer.toLocaleString()}${slider.unit ? ` ${slider.unit}` : ""}` })}</p> : null}
-      <p className="text-white/80">{t("screens.quizPhone.score", { count: run.you?.score ?? 0 })}</p>
+      {slider ? <p className="text-foreground/80" data-testid="quiz-phone-answer-was">{t("screens.quizPhone.answerWas", { value: `${slider.answer.toLocaleString()}${slider.unit ? ` ${slider.unit}` : ""}` })}</p> : null}
+      {meeting ? <Said run={run} /> : null}
+      <p className="text-foreground/80">{t("screens.quizPhone.score", { count: run.you?.score ?? 0 })}</p>
       <Place run={run} />
+      {meeting && run.phase === "leaderboard" ? <Standings run={run} /> : null}
     </Centered>
+  );
+}
+
+/** What everyone answered, on a phone with no screen to look at (issue #818): each choice's count, the right one marked, a Puzzle's tiles in their order, or the words given. */
+function Said({ run }: { run: QuizRunView }) {
+  const { t } = useTranslation();
+  const question = run.question!;
+  const words = run.cloud?.map((one) => one.word) ?? run.words ?? [];
+  if (words.length > 0) return <p className="text-lg text-balance" data-testid="quiz-phone-said">{[...new Set(words)].slice(0, 40).join(" · ")}</p>;
+  if (question.choices.length === 0) return null;
+  return (
+    <ul className="space-y-1 text-left" data-testid="quiz-phone-said">
+      {question.choices.map((choice, index) => (
+        <li key={choice.id} className={cn("flex items-center gap-3 rounded-lg bg-foreground/5 px-3 py-2", choice.correct && "font-semibold")}>
+          <span className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white" style={{ backgroundColor: QUIZ_CHOICE_COLORS[index % QUIZ_CHOICE_COLORS.length] }}>{question.kind === "order" ? index + 1 : QUIZ_CHOICE_LETTERS[index]}</span>
+          <span className="flex-1">{choice.text}</span>
+          {choice.correct ? <Check className="size-5 shrink-0 text-success" aria-label={t("screens.quizPhone.rightAnswer")} /> : null}
+          {run.counts ? <span className="tabular-nums text-muted-foreground">{run.counts[index]}</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -563,22 +609,29 @@ function Over({ run, final = false }: { run: QuizRunView; final?: boolean }) {
       )}
       <p className="text-xl">{t("screens.quizPhone.score", { count: run.you?.score ?? 0 })}</p>
       <Place run={run} />
-      {run.standings && run.standings.length > 0 ? (
-        <div className="pt-4 text-left">
-          <p className="mb-2 text-sm text-white/70">{t("screens.quizPhone.standings")}</p>
-          <ol className="space-y-1">
-            {run.standings.map((one, index) => (
-              <li key={index} className="flex justify-between rounded-lg bg-white/5 px-3 py-2">
-                <span>
-                  {index + 1}. {one.name}
-                </span>
-                <span className="tabular-nums">{one.score}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
+      <Standings run={run} />
     </Centered>
+  );
+}
+
+/** The best scores, their own among them or not. */
+function Standings({ run }: { run: QuizRunView }) {
+  const { t } = useTranslation();
+  if (!run.standings?.length) return null;
+  return (
+    <div className="pt-4 text-left">
+      <p className="mb-2 text-sm text-muted-foreground">{t("screens.quizPhone.standings")}</p>
+      <ol className="space-y-1">
+        {run.standings.map((one, index) => (
+          <li key={index} className="flex justify-between rounded-lg bg-foreground/5 px-3 py-2">
+            <span>
+              {index + 1}. {one.name}
+            </span>
+            <span className="tabular-nums">{one.score}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -586,7 +639,7 @@ function Over({ run, final = false }: { run: QuizRunView; final?: boolean }) {
 function Place({ run }: { run: QuizRunView }) {
   const { t } = useTranslation();
   const at = run.you?.place ?? (run.standings?.findIndex((one) => one.you) ?? -1) + 1;
-  return at > 0 ? <p className="text-white/70" data-testid="quiz-phone-place">{t("screens.quizPhone.place", { place: at })}</p> : null;
+  return at > 0 ? <p className="text-muted-foreground" data-testid="quiz-phone-place">{t("screens.quizPhone.place", { place: at })}</p> : null;
 }
 
 /** Where a Slider starts: the middle of its scale, on a step. */

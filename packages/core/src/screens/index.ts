@@ -592,6 +592,19 @@ export function setItemDeck(view: { deck?: SetItemDeck | null; quiz?: SetItemDec
   return view.deck ?? view.quiz ?? null;
 }
 
+/** "John 3:16-18 (KJV)": a passage's reference and its Bible's abbreviation, when it has one. */
+export function passageTitle(passage: Pick<SetItemPassage, "reference" | "bible">): string {
+  return passage.bible?.abbreviation ? `${passage.reference} (${passage.bible.abbreviation})` : passage.reference;
+}
+
+/**
+ * What a passage shows under its words wherever it's shown (issue #301): its
+ * Bible's copyright line, else its name - never its text unattributed.
+ */
+export function passageCredit(passage: Pick<SetItemPassage, "bible">): string | null {
+  return passage.bible ? passage.bible.copyright || passage.bible.name : null;
+}
+
 /** A set item's deck as setItemSlides cuts it: its slides, with its Quiz slides' quizzes so each question is its steps (issue #709). */
 export function setItemDeckCut(deck: Pick<SetItemDeck, "document" | "quizzes"> | null | undefined): (Pick<DeckDocument, "slides"> & { quizzes?: DeckQuizzes }) | null {
   return deck ? { slides: deck.document.slides, ...(deck.quizzes && { quizzes: deck.quizzes }) } : null;

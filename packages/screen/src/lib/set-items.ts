@@ -1,4 +1,4 @@
-import { renderChart, setItemDeck, setItemDeckCut, setItemSlides, type RenderedChart, type ScreenSlide, type SetItemPassage, type SetlistSongView, type SetlistSummary } from "@oneverse/core";
+import { passageTitle, renderChart, setItemDeck, setItemDeckCut, setItemSlides, type RenderedChart, type ScreenSlide, type SetItemPassage, type SetlistSongView, type SetlistSummary } from "@oneverse/core";
 import type { TFunction } from "i18next";
 import { formatSetDate, formatSetDay } from "@oneverse/ui/lib/dates";
 
@@ -27,19 +27,6 @@ export function setItemTitle(item: { text?: { title: string } | null; passage?: 
   if (item.text) return item.text.title || t("sets.text.untitled");
   if (item.passage) return passageTitle(item.passage);
   return item.song?.title ?? t("sets.hiddenSong");
-}
-
-/** "John 3:16-18 (KJV)": a passage's reference and its Bible's abbreviation, when it has one. */
-export function passageTitle(passage: Pick<SetItemPassage, "reference" | "bible">): string {
-  return passage.bible?.abbreviation ? `${passage.reference} (${passage.bible.abbreviation})` : passage.reference;
-}
-
-/**
- * What a passage shows under its words wherever it's shown (issue #301): its
- * Bible's copyright line, else its name - never its text unattributed.
- */
-export function passageCredit(passage: Pick<SetItemPassage, "bible">): string | null {
-  return passage.bible ? passage.bible.copyright || passage.bible.name : null;
 }
 
 /**

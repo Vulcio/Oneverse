@@ -27,3 +27,25 @@
   --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.62 0.02 250);
 }
+
+/* A phone's page (a quiz's, issue #700, or a meeting's, #818) in the dark: near black, easy on the eyes in a dim room. */
+:root.dark:has([data-phone-page]) {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.2 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.22 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.93 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(0.28 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.28 0 0);
+  --muted-foreground: oklch(0.74 0 0);
+  --accent: oklch(0.32 0 0);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.72 0.17 22);
+  --border: oklch(1 0 0 / 14%);
+  --input: oklch(1 0 0 / 20%);
+  --ring: oklch(0.65 0 0);
+}

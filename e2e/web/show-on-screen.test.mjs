@@ -124,6 +124,8 @@ try {
   await step("in Live, from the Sync panel", async () => {
     page = phone;
     await phone.goto(`${WEB}/sets/${ownSet.id}/live/${item.id}`);
+    // Connected, so the page has hydrated: a press before is lost.
+    await phone.locator('[data-testid="sync-control"][data-state-sync="on"]').first().waitFor();
     await phone.getByTestId("sync-control").first().click();
     const screens = phone.getByTestId("sync-screens");
     await phone.getByTestId("sync-screens-row").waitFor();

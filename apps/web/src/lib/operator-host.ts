@@ -1,4 +1,6 @@
-import type { OperatorHost, OperatorLive, ScreenBorrowing } from "@oneverse/operator/host";
+import type { OperatorHost, OperatorLive, PhoneSharing, ScreenBorrowing } from "@oneverse/operator/host";
+import { useRouteContext } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { holdScreens, leadSync, presentScreens, sendStage, takeScreens, useSync, pointScreens } from "#/lib/sync-client";
 import { useSidePanelRoom } from "#/lib/side-panel";
 import { apiClient } from "#/lib/api-client";
@@ -9,6 +11,13 @@ export const screenBorrowing = (setId: string, all = false): ScreenBorrowing => 
   borrow: (screenId, hours, takeOver) => apiClient.borrowScreen(screenId, { setlistId: setId, hours: hours as 1 | 3 | 6 | 12, takeOver }),
   giveBack: (screenId) => apiClient.giveBackScreen(screenId),
 });
+
+/** The set shared to phones (issue #818); undefined where that isn't open to them yet (Admin > Features). */
+export function usePhoneSharing(setId: string): PhoneSharing | undefined {
+  const { session } = useRouteContext({ from: "/_protected" });
+  const open = !!session.features?.includes("phones");
+  return useMemo(() => (open ? { load: () => apiClient.getPhoneLink(setId), start: () => apiClient.startPhoneLink(setId), stop: () => apiClient.stopPhoneLink(setId) } : undefined), [open, setId]);
+}
 
 const hosts = new Map<string, OperatorHost>();
 

@@ -1070,6 +1070,9 @@ importers:
       react-i18next:
         specifier: ^18.0.4
         version: 18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.1)(typescript@7.1.2)
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
     devDependencies:
       '@oneverse/tsconfig':
         specifier: workspace:*
