@@ -1,7 +1,7 @@
 // Media (issue #910) in the browser: files and a YouTube video added on Oneverse's Media page, searched,
 // cropped, named; picked from "Add to the set" with how they're usually shown, and what's added there
 // kept in the team's Media when it's asked for; deleting one a set to come shows says so, and the bin
-// gives it back; what images are kept as, chosen for an organisation and for the server.
+// gives it back; what images are kept as, chosen for the server.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
