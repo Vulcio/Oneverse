@@ -655,7 +655,7 @@ export class SetlistsService {
     if (dto.passage !== undefined) throw new BadRequestException("Only a passage item has a passage");
     if (dto.screenTemplate !== undefined) throw new BadRequestException("Only a passage item has a screen template");
     if (dto.autoplay !== undefined) throw new BadRequestException("Only a presentation plays by itself");
-    if (dto.media !== undefined) throw new BadRequestException("Only photos or a video of the set's own are changed here");
+    if (dto.media !== undefined) throw new BadRequestException("Only photos, a video or audio of the set's own are changed here");
     const itemSongId = item.songVersionId;
     if (dto.songVersionId !== undefined && dto.songVersionId !== itemSongId) {
       const [current, next] = await Promise.all([
@@ -739,10 +739,10 @@ export class SetlistsService {
     await this.media.assertRoom(user, set, bytes);
   }
 
-  /** A photo at the end of a photos item, or a video item's file (issue #906). */
-  async addMedia(user: AuthenticatedUser, setlistId: string, itemId: string, file: UploadedDiskFile) {
+  /** A photo or a track at the end of its item, or a video item's file (issue #906). */
+  async addMedia(user: AuthenticatedUser, setlistId: string, itemId: string, file: UploadedDiskFile, seconds?: number) {
     const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
-    await this.media.addFile(user, set, deckId, file);
+    await this.media.addFile(user, set, deckId, file, seconds);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }
@@ -751,7 +751,7 @@ export class SetlistsService {
     const part = await this.sets.findEditablePart(user, setlistId);
     const item = await this.findItem(setlistId, itemId);
     this.sets.assertIn(part, item.segmentId);
-    if (!item.deckId) throw new BadRequestException("Only photos or a video of the set's own take a file");
+    if (!item.deckId) throw new BadRequestException("Only photos, a video or audio of the set's own take a file");
     return { set: part.set, deckId: item.deckId };
   }
 
@@ -1058,14 +1058,14 @@ export class SetlistsService {
     this.sets.assertIn(part, item.segmentId);
     const text = item.kind === "TEXT" ? readItemText(item.text) : null;
     const own = item.deckId ? await this.prisma.client.deck.findFirst({ where: { id: item.deckId, setMedia: { not: Prisma.DbNull } }, select: { id: true } }) : null;
-    if (!text && !own) throw new BadRequestException("Only a text, photos or a video turn into slides");
+    if (!text && !own) throw new BadRequestException("Only a text, photos, a video or audio turn into slides");
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     if (own) {
       await this.media.becomePresentation(user, set, itemId, own.id);
       await announceSetChanged(setlistId);
       return this.findOne(user, setlistId);
     }
-    if (!text) throw new BadRequestException("Only a text, photos or a video turn into slides");
+    if (!text) throw new BadRequestException("Only a text, photos, a video or audio turn into slides");
     const name = (text.title.trim() || text.body.trim().split("\n")[0]?.trim() || "Slides").slice(0, DECK_LIMITS.name);
     const document = deckFromText(text);
     let deck: { id: string } | null = null;

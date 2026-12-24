@@ -1,12 +1,6 @@
-import { autoFollowing, autoNextOf, autoTiming, autoWaitsForTimer, countdownEndsAt, readAutoNext, readItemTimer, readSetMedia, type AutoRow, type SetlistItemTimer, type SyncAuto, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { autoFollowing, autoNextOf, autoTiming, autoWaitsForTimer, countdownEndsAt, readAutoNext, readItemTimer, readSetMedia, setMediaLoops, type AutoRow, type SetlistItemTimer, type SyncAuto, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { setItemsCut } from "./cue-items.js";
-
-/** Photos of the set's own shown over and over (issue #906). */
-const loops = (setMedia: unknown) => {
-  const media = readSetMedia(setMedia);
-  return media?.kind === "photos" && media.loop;
-};
 
 /** A set's items as its own moves need them (issue #895), in order; a song asked for (issue #621) isn't one yet. */
 async function autoRows(prisma: PrismaService, setId: string): Promise<(AutoRow & { deck: boolean })[]> {
@@ -15,7 +9,7 @@ async function autoRows(prisma: PrismaService, setId: string): Promise<(AutoRow 
     orderBy: { position: "asc" },
     select: { id: true, deckId: true, deck: { select: { setMedia: true } }, autoplay: true, autoNext: true, timer: true, segment: { select: { id: true, repeats: true } } },
   });
-  return items.map(({ deckId, deck, ...item }) => ({ ...item, deck: deckId !== null, loops: loops(deck?.setMedia), autoNext: readAutoNext(item.autoNext), timer: readItemTimer(item.timer) }));
+  return items.map(({ deckId, deck, ...item }) => ({ ...item, deck: deckId !== null, loops: setMediaLoops(readSetMedia(deck?.setMedia)), autoNext: readAutoNext(item.autoNext), timer: readItemTimer(item.timer) }));
 }
 
 /** What the set does next by itself, from what's presented; see autoTiming. `startTimer`: starts the countdown the next item waits for, as this one comes up, and gives the stage with it. */

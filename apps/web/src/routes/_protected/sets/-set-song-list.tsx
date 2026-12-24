@@ -386,7 +386,7 @@ function SongRow({
           <Link to={toLink} params={{ setlistId, itemId: item.id }} className="font-medium hover:underline">
             {title}
           </Link>
-          {media?.kind === "video" ? null : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t(media ? "sets.media.photos" : "sets.deck.slides", { count: item.deck.slides })}</span>}
+          {media?.kind === "video" ? null : <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t(media?.kind === "audio" ? "sets.media.tracks" : media ? "sets.media.photos" : "sets.deck.slides", { count: item.deck.slides })}</span>}
           {media && canEdit ? (
             <Button variant="ghost" size="icon" className="size-7" aria-label={t("sets.media.edit", { title })} onClick={() => setEditingMedia(true)} data-testid="set-media-edit">
               <Pencil />

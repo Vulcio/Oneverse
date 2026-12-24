@@ -1,7 +1,7 @@
 // "Turn into slides" (issue #648): a set's text item made into a deck, a
 // slide a paragraph with its title above - the team's when the person may
 // make one for the set's team, else theirs - and the item then shows that
-// deck in the same place. Only a text, photos or a video turn into slides, only by someone who can change
+// deck in the same place. Only a text, photos, a video or audio turn into slides, only by someone who can change
 // the set, only with Oneverse Slides open to them.
 import { api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
@@ -18,7 +18,7 @@ await api(leader, "POST", `/setlists/${set.id}/items`, { text: { title: "", body
 let r = await call(other, "POST", `/setlists/${set.id}/items/${textItem.id}/slides`);
 check("only someone who can change the set", r.status === 403 || r.status === 404, `${r.status}`);
 r = await call(leader, "POST", `/setlists/${set.id}/items/${detail.items[0].id}/slides`);
-check("a song doesn't turn into slides", r.status === 400 && /Only a text, photos or a video turn into slides/.test(String(r.body?.message)), `${r.status} ${JSON.stringify(r.body?.message)}`);
+check("a song doesn't turn into slides", r.status === 400 && /Only a text, photos, a video or audio turn into slides/.test(String(r.body?.message)), `${r.status} ${JSON.stringify(r.body?.message)}`);
 
 r = await call(leader, "POST", `/setlists/${set.id}/items/${textItem.id}/slides`);
 const turned = r.body.items?.[1];

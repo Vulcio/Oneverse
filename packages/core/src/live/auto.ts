@@ -20,7 +20,7 @@ export interface AutoItem {
   autoNext: SetAutoNext | null;
   timer: SetlistItemTimer | null;
   segment: { id: string; repeats: boolean } | null;
-  /** Photos shown over and over (issue #906): after the last slide, the first - unless the next item starts once they're finished. */
+  /** Photos or tracks over and over (issue #906): after the last slide, the first - unless the next item starts once they're finished. */
   loops?: boolean;
 }
 

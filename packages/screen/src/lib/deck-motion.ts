@@ -11,6 +11,8 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const canAnimate = () => typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
+/** Whether what moves by itself does here: not where people ask for less motion. */
+export const deckMoves = () => canAnimate() && !reduced();
 
 /**
  * An arrival that goes a little past its place and settles (issue #862): a

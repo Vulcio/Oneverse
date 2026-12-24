@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, PayloadTooLargeException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { arrangeSetPhotos, deckFileIds, readDeckDocument, readSetMedia, SET_PHOTOS_MAX, setMediaDocument, setMediaWithFile, type ChangeSetMedia, type DeckDocument, type SetMedia } from "@oneverse/core";
+import { arrangeSetMedia, deckFileIds, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type ChangeSetMedia, type DeckDocument, type SetMedia } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
@@ -11,15 +11,19 @@ import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import type { SetRow } from "./setlist-access.service.js";
 
+/** An iPhone's .mov is the same box format as an MP4, and plays as one where its codec does; the names a system may give an M4A, a WAV or an MP3. */
+const SAME_AS: Record<string, string> = { "video/quicktime": "video/mp4", "video/x-m4v": "video/mp4", "audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-flac": "audio/flac" };
+const TAKES = { picture: "A photo is a JPEG, PNG, WebP, AVIF or GIF file", video: "A video is an MP4, MOV or WebM file", sound: "A track is an MP3, AAC (M4A), WAV, Ogg or FLAC file" } as const;
+
 type Tx = Prisma.TransactionClient;
 const json = (value: DeckDocument | SetMedia) => value as unknown as Prisma.InputJsonValue;
 
-/** Whose a set's own photos and videos are: whoever the set is. */
+/** Whose a set's own photos, videos and audio are: whoever the set is. */
 export const setMediaOwner = (set: Pick<SetRow, "ownerUserId" | "ownerTeamId">) =>
   set.ownerTeamId ? ({ ownerScope: "TEAM", ownerTeamId: set.ownerTeamId, ownerUserId: null } as const) : ({ ownerScope: "USER", ownerTeamId: null, ownerUserId: set.ownerUserId } as const);
 
 /**
- * A set's own photos and videos (issue #906): an item's deck that isn't a
+ * A set's own photos, videos and audio (issues #906, #909): an item's deck that isn't a
  * presentation (`Deck.setMedia`), made, changed and removed with the item.
  * Who may is the caller's to say (SetlistsService), as for the item. It has
  * no history: a photo taken out is gone, and its file with it.
@@ -38,12 +42,12 @@ export class SetMediaService {
     return (await tx.deck.create({ data: { name, document: json(setMediaDocument(null, shown)), setMedia: json(shown), ...setMediaOwner(set) }, select: { id: true } })).id;
   }
 
-  /** Its name, how it's shown, its photos' order, photos taken out. */
+  /** Its name, how it's shown or played, its photos' or tracks' order, those taken out. */
   async change(deckId: string | null, { name, shown, order, removed }: ChangeSetMedia): Promise<void> {
     await this.save(deckId, async (_tx, document, media) => {
-      if (shown && shown.kind !== media.kind) throw new BadRequestException("Photos stay photos, and a video a video");
+      if (shown && shown.kind !== media.kind) throw new BadRequestException("Photos stay photos, a video a video, and audio audio");
       const next = shown ?? media;
-      return { name, media: next, document: setMediaDocument(arrangeSetPhotos(document, { order, removed }), next) };
+      return { name, media: next, document: arrangeSetMedia(document, { order, removed }) };
     });
   }
 
@@ -51,28 +55,28 @@ export class SetMediaService {
     await this.quota.assertCanStoreOn(user.id, set, bytes);
   }
 
-  /** A photo, last; or the video, in the place of the one there was. */
-  async addFile(user: AuthenticatedUser, set: SetRow, deckId: string, file: UploadedDiskFile): Promise<void> {
+  /** A photo or a track, last; or the video, in the place of the one there was. `seconds`: a track's length, as its sender's browser read it. */
+  async addFile(user: AuthenticatedUser, set: SetRow, deckId: string, file: UploadedDiskFile, seconds?: number): Promise<void> {
     const media = readSetMedia((await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { setMedia: true } }))?.setMedia);
     if (!media) throw notMedia();
-    const photos = media.kind === "photos";
-    // An iPhone's .mov is the same box format as an MP4, and plays as one where its codec does.
-    const type = deckFileType(photos ? "picture" : "video", file.mimetype === "video/quicktime" || file.mimetype === "video/x-m4v" ? "video/mp4" : file.mimetype);
-    if (!type) throw new BadRequestException(photos ? "A photo is a JPEG, PNG, WebP, AVIF or GIF file" : "A video is an MP4, MOV or WebM file");
+    const kind = SET_MEDIA_FILES[media.kind];
+    const type = deckFileType(kind, SAME_AS[file.mimetype] ?? file.mimetype);
+    if (!type) throw new BadRequestException(TAKES[kind]);
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
     await this.assertRoom(user, set, file.size);
-    const size = photos ? await pictureSize(await readUpload(file)) : null;
+    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
     const stored = await this.storage.putUpload(file, type.mimeType);
     const filename = file.originalname.slice(0, 200);
     await this.save(deckId, async (tx, document, now) => {
-      if (photos && document.slides.length >= SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
+      if (now.kind === "photos" && document.slides.length >= SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
+      if (now.kind === "audio" && document.slides.length >= SET_TRACKS_MAX) throw new ConflictException(`An item holds up to ${SET_TRACKS_MAX} tracks`);
       const { id } = await tx.deckFile.create({
-        data: { deckId, kind: photos ? "picture" : "video", storageKey: stored.hash, mimeType: type.mimeType, filename, sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+        data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename, sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
         select: { id: true },
       });
       // A file put in place of a YouTube video: it's the file from now on.
       const shown = now.kind === "video" ? { ...now, youtube: undefined } : now;
-      return { media: shown, document: setMediaWithFile(document, shown, { id, filename }) };
+      return { media: shown, document: setMediaWithFile(document, shown, { id, filename, seconds }) };
     });
   }
 
@@ -108,7 +112,10 @@ export class SetMediaService {
       const media = readSetMedia(deck?.setMedia);
       if (!deck || !media) throw notMedia();
       const before = readDeckDocument(deck.document);
-      const next = await edit(tx, before, media);
+      const made = await edit(tx, before, media);
+      const pictures = await tx.deckFile.findMany({ where: { deckId, kind: "picture", width: { not: null }, height: { not: null } }, select: { id: true, width: true, height: true } });
+      const shown = setMediaOf(made.media, made.document);
+      const next = { ...made, media: shown, document: setMediaDocument(made.document, shown, new Map(pictures.map(({ id, width, height }) => [id, { width: width!, height: height! }]))) };
       await tx.deck.update({ where: { id: deckId }, data: { ...(next.name && { name: next.name }), setMedia: json(next.media), document: json({ ...next.document, revision: before.revision + 1 }) } });
       const unused = { deckId, id: { notIn: deckFileIds(next.document) } };
       const files = await tx.deckFile.findMany({ where: unused, select: { storageKey: true } });
@@ -119,4 +126,4 @@ export class SetMediaService {
   }
 }
 
-const notMedia = () => new BadRequestException("Only photos or a video of the set's own are changed here");
+const notMedia = () => new BadRequestException("Only photos, a video or audio of the set's own are changed here");

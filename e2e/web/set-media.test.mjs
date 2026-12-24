@@ -1,6 +1,7 @@
 // Videos and photos straight into a set (issue #906) in the browser: Add to the set's Photos takes
 // several at once, a HEIC among them, in the order one puts them; Video takes a file or a YouTube link;
-// both changed with their pencil, on the set's page and in the Oneverse app's running order; on a paired
+// audio, a track after the other (issue #909); photos cropped, a gallery's length and style, a video's in and out points;
+// all changed with their pencil, on the set's page and in the Oneverse app's running order; on a paired
 // screen, the photos go round by themselves and the video plays its part; a gallery turned into a presentation.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -15,6 +16,8 @@ const tmp = mkdtempSync("/tmp/set-media-web-");
 writeFileSync(`${tmp}/phone.heic`, Buffer.from(HEIC, "base64"));
 for (const color of ["green", "yellow"]) execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=${color}:size=64x48`, "-frames:v", "1", `${tmp}/${color}.png`]);
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "3", `${tmp}/welcome.webm`]);
+for (const [name, frequency] of [["one", 330], ["two", 550]]) execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=${frequency}`, "-t", "2", `${tmp}/${name}.wav`]);
+writeFileSync(`${tmp}/old.aiff`, "not one we take");
 writeFileSync(`${tmp}/old.mkv`, "not one we take");
 writeFileSync(`${tmp}/broken.mp4`, "nothing plays this");
 
@@ -108,6 +111,91 @@ try {
     if (names !== "green,green,yellow" || !deck.media.loop) throw new Error(`${names} ${JSON.stringify(deck.media)}`);
   });
 
+  await step("a gallery given 2 seconds for 3 photos is said to be too short; one cropped, its point of interest set (issue #909)", async () => {
+    await row("Camp").getByTestId("set-media-edit").click();
+    const dialog = page.getByTestId("set-media-dialog");
+    await dialog.locator('[data-name="yellow"]').waitFor();
+    await dialog.getByTestId("set-media-seconds").selectOption("total");
+    await dialog.getByTestId("set-media-total").fill("soon");
+    if (await dialog.getByTestId("set-media-save").isEnabled()) throw new Error("saved without a time");
+    await dialog.getByTestId("set-media-total").fill("2");
+    await dialog.getByTestId("set-media-too-short").getByText("0:03").waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/too-short.png` });
+    await dialog.getByTestId("set-media-total").fill("3:40");
+    await dialog.getByTestId("set-media-lasts").getByText("73.3 seconds").waitFor();
+    await dialog.getByTestId("set-media-style").selectOption("canvas");
+    await dialog.locator('[data-name="yellow"]').getByTestId("set-media-crop").click();
+    const area = await dialog.getByTestId("photo-cropper-area").boundingBox();
+    // `grab`: where on it, away from the point of interest in its middle.
+    const dragTo = async (testId, x, y, grab = 0.5) => {
+      const from = await dialog.getByTestId(testId).boundingBox();
+      await page.mouse.move(from.x + from.width * grab, from.y + from.height * grab);
+      await page.mouse.down();
+      await page.mouse.move(area.x + area.width * x, area.y + area.height * y, { steps: 4 });
+      await page.mouse.up();
+    };
+    await dialog.getByTestId("photo-shape").selectOption("1:1");
+    await dragTo("photo-crop-part", 0, 0.2, 0.2);
+    await dragTo("photo-focus", 0.2, 0.25);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/crop.png` });
+    await dialog.getByTestId("photo-crop-done").click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/gallery.png` });
+    await dialog.getByTestId("set-media-save").click();
+    await dialog.waitFor({ state: "detached" });
+    const { media, document } = await slidesOf(await itemNamed("Camp"));
+    const use = media.photos?.[document.slides[2].id];
+    if (media.total !== 220 || use?.crop.l !== 0 || Math.abs(use.crop.r - 0.25) > 0.01 || Math.abs(use.focus.x - 0.2) > 0.02 || Math.abs(use.focus.y - 0.25) > 0.02) throw new Error(JSON.stringify(media));
+  });
+
+  await step("two tracks, one renamed and moved first; an AIFF refused", async () => {
+    const panel = await addToSet(page, { filter: "audio" });
+    await panel.getByTestId("set-media-audio").setInputFiles([`${tmp}/one.wav`, `${tmp}/two.wav`, `${tmp}/old.aiff`]);
+    await panel.getByTestId("set-media-error").getByText("old.aiff").waitFor();
+    await panel.locator('[data-testid="set-media-track"][data-name="two"]').getByTestId("set-media-earlier").click();
+    await panel.locator('[data-testid="set-media-track"][data-name="two"]').getByTestId("set-media-track-name").fill("Welcome");
+    // Its in and out points, typed (picked while it plays, as the video's).
+    const [second] = [panel.locator('[data-testid="set-media-track"][data-name="one"]')];
+    await second.getByTestId("set-media-trim").click();
+    await second.getByTestId("set-media-start").fill("0:00.5");
+    await second.getByTestId("set-media-end").fill("0:00.2");
+    if (await panel.getByTestId("set-media-save").isEnabled()) throw new Error("a track that ends before it starts");
+    await second.getByTestId("set-media-end").fill("0:01.5");
+    await panel.getByTestId("set-media-title").check();
+    await panel.getByTestId("set-media-name").fill("Walk-in");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audio.png` });
+    await panel.getByTestId("set-media-save").click();
+    await panel.getByTestId("set-add-status").getByText("Walk-in is in the set.").waitFor();
+    await closeAddToSet(page);
+    await row("Walk-in").getByText("2 tracks").waitFor();
+    const { document } = await slidesOf(await itemNamed("Walk-in"));
+    if (document.slides.map((slide) => `${slide.name} ${slide.seconds}`).join() !== "Welcome 2,one 1" || document.slides[1].elements[0].start !== 0.5 || document.slides[1].elements[0].end !== 1.5) throw new Error(JSON.stringify(document));
+    await row("Walk-in").getByRole("link", { name: "Walk-in" }).click();
+    await page.getByTestId("set-audio-tracks").locator("audio").nth(1).waitFor();
+    await page.goBack();
+  });
+
+  await step("the video's in and out points picked while it's watched", async () => {
+    await row("welcome").getByTestId("set-media-edit").click();
+    const dialog = page.getByTestId("set-media-dialog");
+    const film = dialog.getByTestId("set-media-trimmer").locator("video");
+    await page.waitForFunction(() => document.querySelector('[data-testid="set-media-trimmer"] video')?.readyState >= 1);
+    const go = (to) => film.evaluate((video, to) => new Promise((resolve) => ((video.onseeked = resolve), (video.currentTime = to))), to);
+    await go(2.5);
+    await dialog.getByTestId("set-media-out").click();
+    await go(1.2);
+    await dialog.getByTestId("set-media-in").click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/trim.png` });
+    await dialog.getByTestId("set-media-play-part").click();
+    await page.waitForFunction(() => {
+      const video = document.querySelector('[data-testid="set-media-trimmer"] video');
+      return video.paused && video.currentTime >= 2.5;
+    });
+    await dialog.getByTestId("set-media-save").click();
+    await dialog.waitFor({ state: "detached" });
+    const element = (await slidesOf(await itemNamed("welcome"))).document.slides[0].elements[0];
+    if (element.start !== 1.2 || element.end !== 2.5) throw new Error(JSON.stringify(element));
+  });
+
   await step("the video plays from its start in the set's page of it", async () => {
     await row("welcome").getByRole("link", { name: "welcome" }).click();
     const video = page.getByTestId("set-deck-slides").locator("video");
@@ -185,6 +273,22 @@ try {
       if (process.env.SHOTS) await tv.screenshot({ path: `${process.env.SHOTS}/tv-video.png` });
       await tv.mouse.click(600, 300);
       await tv.waitForFunction(() => document.querySelector(".sv-deck video")?.muted === false);
+      // Prints on a canvas: a slow zoom that goes on as the view leaves for the next.
+      await api(leader, "PATCH", `/setlists/${set.id}/items/${camp.id}`, { media: { shown: { kind: "photos", seconds: 3, style: "canvas" } } });
+      // The screen had it already: it's told that its set changed.
+      await present(camp.id);
+      const zoomed = () => tv.evaluate(() => [...document.querySelectorAll(".sv-deck [data-zoom]")].map((one) => new DOMMatrix(getComputedStyle(one).transform).a));
+      await tv.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector(".sv-deck [data-zoom]") ?? document.body).transform).a > 1.02);
+      const before = Math.max(...(await zoomed()));
+      if (process.env.SHOTS) await tv.screenshot({ path: `${process.env.SHOTS}/tv-canvas.png` });
+      await tv.waitForFunction(() => document.querySelectorAll('.sv-deck[data-phase="out"] [data-zoom]').length === 1);
+      if (process.env.SHOTS) await tv.screenshot({ path: `${process.env.SHOTS}/tv-canvas-flight.png` });
+      if (Math.max(...(await zoomed())) < before) throw new Error(`the zoom began again: ${await zoomed()}`);
+      // Audio: one track, then the next by itself, its name on the screen.
+      await present((await itemNamed("Walk-in")).id);
+      await tv.getByText("Welcome").waitFor();
+      await tv.waitForFunction(() => (document.querySelector(".sv-deck audio")?.currentTime ?? 0) > 0.3 && !document.querySelector(".sv-deck audio").muted);
+      await tv.locator(".sv-deck").getByText("one", { exact: true }).waitFor();
     } finally {
       desk.close();
       await tv.close();

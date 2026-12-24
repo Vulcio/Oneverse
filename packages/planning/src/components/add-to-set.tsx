@@ -97,9 +97,9 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const [error, setError] = useState<string | null>(null);
   /** What was added last, said at the bottom. */
   const [added, setAdded] = useState<{ name: string; notProjected: boolean } | null>(null);
-  const kinds: Kind[] = ["songs", "text", "bible", "photos", "video", ...(features?.includes("slides") ? (["decks"] as const) : []), ...(features?.includes("quizzes") ? (["quizzes"] as const) : [])];
+  const kinds: Kind[] = ["songs", "text", "bible", "photos", "video", "audio", ...(features?.includes("slides") ? (["decks"] as const) : []), ...(features?.includes("quizzes") ? (["quizzes"] as const) : [])];
   /** Written or chosen here, not searched for. */
-  const writes = filter === "text" || filter === "photos" || filter === "video";
+  const writes = filter === "text" || filter === "photos" || filter === "video" || filter === "audio";
   const shows = (kind: Kind) => filter === "all" || filter === kind;
 
   // Songs (issues #328, #621): the library's search, among those that can go in this set.
@@ -315,7 +315,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
     <Command resetOn={`${filter}|${query}|${verses?.query ?? ""}|${titled.length}`} className="flex-1" data-testid="set-add-panel">
       {writes ? (
         <div className="flex h-12 shrink-0 items-center justify-between border-b px-3">
-          <h2 className="font-medium">{t(filter === "text" ? "sets.text.add" : filter === "photos" ? "sets.media.addPhotos" : "sets.media.addVideo")}</h2>
+          <h2 className="font-medium">{t(filter === "text" ? "sets.text.add" : filter === "photos" ? "sets.media.addPhotos" : filter === "audio" ? "sets.media.addAudio" : "sets.media.addVideo")}</h2>
           <CloseKey />
         </div>
       ) : (
@@ -369,7 +369,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
             }}
           />
         </div>
-      ) : filter === "photos" || filter === "video" ? (
+      ) : filter === "photos" || filter === "video" || filter === "audio" ? (
         <div className="min-h-0 overflow-y-auto p-4" data-testid={`set-add-${filter}`}>
           <SetMediaForm
             key={filter}

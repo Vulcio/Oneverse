@@ -169,6 +169,10 @@ A filter on a video is drawn again for each of its frames, which asks more of th
 
 Who took it is shown small in its bottom right corner, as the providers ask: its **Credit**, on the right when it's chosen, can be reworded or emptied.
 
+### Pictures that zoom slowly
+
+With a picture chosen, **Slow zoom (Ken Burns)** on the right makes it come slowly closer while its slide is shown on the screens and in **Play**. In the editor it stays still.
+
 ### YouTube videos
 
 **YouTube video**, in the toolbar under the slide, puts a YouTube video on the slide: paste its address (from the browser, **Share** or **Embed**; a **t=** in it says where it starts) and its picture shows to check it's the right one. **Put on the slide** places it in the middle, wide, to move and resize like a picture. A layout's place for a video takes one too: **YouTube video**, on the right, under **Choose a video**.

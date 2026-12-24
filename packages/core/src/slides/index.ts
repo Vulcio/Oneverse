@@ -9,6 +9,7 @@ import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./ani
 import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 import { HTML_DECK_LIMITS, HtmlPartSchema } from "./html.js";
+import { mediaPart } from "./media-use.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./light.js";
@@ -30,6 +31,7 @@ export * from "./compose.js";
 export * from "./check.js";
 export { deckTextSize } from "./text-size.js";
 export * from "./youtube.js";
+export * from "./media-use.js";
 export * from "./set-media.js";
 export * from "./html.js";
 export { DECK_LIMITS };
@@ -257,6 +259,8 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     pathBox: pathBox.optional(),
     /** Who took it, shown on the slide (a free picture's credit, issue #648). */
     credit: z.string().max(200).optional(),
+    /** A slow zoom while its slide is shown (Ken Burns, issue #909): grown to `by` times about a point of its box (shares from its top left), over `seconds`; `out`, from there back to its own size. */
+    zoom: z.strictObject({ by: z.number().min(1).max(3), x: z.number().min(0).max(1).default(0.5), y: z.number().min(0).max(1).default(0.5), seconds: z.number().min(0.5).max(3605), out: z.literal(true).optional() }).optional(),
     filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
@@ -267,8 +271,7 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     loop: z.boolean().default(false),
     muted: z.boolean().default(true),
     /** Where it starts and stops, in seconds from its beginning (issue #906). */
-    start: z.number().int().min(0).max(86400).optional(),
-    end: z.number().int().min(1).max(86400).optional(),
+    ...mediaPart,
     filter: DeckFilterSchema.optional(),
   }),
   z.strictObject({
@@ -281,6 +284,8 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     kind: z.literal("sound"),
     file: fileId,
     loop: z.boolean().default(false),
+    /** Where it starts and stops, in seconds from its beginning (issue #909). */
+    ...mediaPart,
   }),
   z.strictObject({
     ...placed,
@@ -454,7 +459,7 @@ export const DeckSlideSchema = z.strictObject({
   quiz: z.strictObject({ quizId: z.string().min(1).max(40) }).optional(),
   /** Where it came from: a PDF's page, a picture, a video, a PowerPoint's slide (#647). */
   source: z
-    .strictObject({ kind: z.enum(["pdf", "picture", "video", "pptx", "html"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
+    .strictObject({ kind: z.enum(["pdf", "picture", "video", "sound", "pptx", "html"]), name: z.string().max(200).optional(), page: z.number().int().min(1).optional() })
     .nullable()
     .default(null),
 });

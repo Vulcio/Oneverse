@@ -20,10 +20,10 @@ const picture = (color) => {
 };
 execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-t", "1", "-metadata", `title=${stamp}`, `${tmp}/clip.webm`]);
 const clip = readFileSync(`${tmp}/clip.webm`);
-const send = async (who, itemId, bytes, type, name) => {
+const send = async (who, itemId, bytes, type, name, query = "") => {
   const form = new FormData();
   form.append("file", new Blob([bytes], { type }), name);
-  const answer = await fetch(`${API}${items}/${itemId}/media`, { method: "POST", headers: { Authorization: `Bearer ${who.bearer}` }, body: form });
+  const answer = await fetch(`${API}${items}/${itemId}/media${query}`, { method: "POST", headers: { Authorization: `Bearer ${who.bearer}` }, body: form });
   return { status: answer.status, body: await answer.json() };
 };
 const view = (itemId, who = leader) => api(who, "GET", `${items}/${itemId}/song`);
@@ -43,8 +43,25 @@ const [red, green, blue] = shown.deck.document.slides.map((slide) => slide.id);
 const deckId = shown.deck.id;
 r = await call(leader, "PATCH", `${items}/${gallery.id}`, { media: { name: "Camp 2027", shown: { kind: "photos", seconds: null, fit: "cover" }, order: [blue, red], removed: [green] } });
 shown = await view(gallery.id);
-check("reordered, renamed, one taken out", r.status === 200 && shown.deck.name === "Camp 2027" && shown.deck.document.slides.map((slide) => slide.name).join() === "blue,red" && shown.deck.document.slides.every((slide) => slide.background.fit === "cover" && slide.seconds === null), JSON.stringify([r.body.message, shown.deck]).slice(0, 400));
+check("reordered, renamed, one taken out", r.status === 200 && shown.deck.name === "Camp 2027" && shown.deck.document.slides.map((slide) => slide.name).join() === "blue,red" && shown.deck.document.slides.every((slide) => slide.elements[0].x === 0 && slide.elements[0].w === 1920 && slide.elements[0].h === 1080 && slide.seconds === null), JSON.stringify([r.body.message, shown.deck]).slice(0, 400));
 check("…its file gone with it", count("DeckFile", `"deckId"='${deckId}'`) === 2);
+// The length of the whole gallery, its style, a crop and a point of interest (issue #909).
+r = await call(leader, "PATCH", `${items}/${gallery.id}`, { media: { shown: { kind: "photos", total: 3, style: "canvas", photos: { [blue]: { crop: { l: 0.5, t: 0, r: 0, b: 0 }, focus: { x: 0.9, y: 0.5 } }, [green]: {} } } } });
+shown = await view(gallery.id);
+const print = shown.deck.document.slides[0];
+const framed = print?.elements.find((element) => element.kind === "picture");
+check("prints on a canvas, their time shared", r.status === 200 && shown.deck.document.slides.every((slide) => slide.seconds === 1.5 && slide.transition.effect === "canvas" && slide.elements.length === 2), JSON.stringify([r.body.message, shown.deck.document]).slice(0, 700));
+check("…one cropped, as wide as what's left of it, the zoom going to its point", framed?.crop?.l === 0.5 && Math.abs(framed.w / framed.h - 32 / 48) < 0.01 && framed.zoom.x === 0.8, JSON.stringify(framed));
+check("…nothing kept of a photo taken out", Object.keys(shown.deck.media.photos).join() === blue, JSON.stringify(shown.deck.media));
+check("a crop that leaves nothing is refused", (await call(leader, "PATCH", `${items}/${gallery.id}`, { media: { shown: { kind: "photos", photos: { [blue]: { crop: { l: 0.6, t: 0, r: 0.6, b: 0 } } } } } })).status === 400);
+// A phone's photo, lying on its side with a note to turn it.
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=orange:size=64x48", "-frames:v", "1", `${tmp}/turned.jpg`]);
+const jpeg = readFileSync(`${tmp}/turned.jpg`);
+const exif = Buffer.from("ffe1002245786966000049492a00080000000100120103000100000006000000000000000000".slice(0, 72), "hex");
+r = await send(leader, gallery.id, Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]), "image/jpeg", "turned.jpg");
+const turned = (await view(gallery.id)).deck;
+check("a photo turned by its phone has the size it's seen at", turned.files.some((file) => file.width === 48 && file.height === 64), JSON.stringify([r.body.message, turned.files]).slice(0, 400));
+await call(leader, "PATCH", `${items}/${gallery.id}`, { media: { removed: [turned.document.slides.at(-1).id] } });
 check("photos stay photos", (await call(leader, "PATCH", `${items}/${gallery.id}`, { media: { shown: { kind: "video" } } })).status === 400);
 check("a file that isn't a photo is refused", (await send(leader, gallery.id, Buffer.from("hello"), "text/plain", "a.txt")).status === 400);
 check("…nor a broken one", (await send(leader, gallery.id, Buffer.from("hello"), "image/png", "a.png")).status === 400);
@@ -65,6 +82,28 @@ check("a YouTube video in its place", r.status === 200 && shown.deck.document.sl
 check("…that starts nothing before its end", (await call(leader, "PATCH", `${items}/${film.id}`, { media: { shown: { kind: "video", youtube: "dQw4w9WgXcQ", start: 40, end: 12 } } })).status === 400);
 r = await send(leader, film.id, clip, "video/webm", "welcome.webm");
 check("…and a file again", one(r, film.id)?.deck.media.youtube === undefined && (await view(film.id)).deck.document.slides[0].elements[0].kind === "video", JSON.stringify(r.body).slice(0, 300));
+
+r = await call(leader, "PATCH", `${items}/${film.id}`, { media: { shown: { kind: "video", start: 0.2, end: 0.7, duration: 1 } } });
+check("…its in and out points to a tenth of a second", (await view(film.id)).deck.document.slides[0].elements[0].end === 0.7, JSON.stringify(r.body).slice(0, 300));
+
+// --- audio (issue #909)
+execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "2", "-metadata", `title=${stamp}`, `${tmp}/tone.wav`]);
+const tone = readFileSync(`${tmp}/tone.wav`);
+r = await call(leader, "POST", items, { media: { name: "Walk-in", shown: { kind: "audio", loop: true } } });
+const music = r.body.items.at(-1);
+await send(leader, music.id, tone, "audio/x-wav", "one.wav", "?seconds=2");
+r = await send(leader, music.id, tone, "audio/wav", "two.wav", "?seconds=2");
+shown = await view(music.id, member);
+const tracks = shown.deck.document.slides;
+check("tracks are its slides, each as long as it lasts", r.status === 201 && tracks.map((slide) => `${slide.name} ${slide.seconds} ${slide.elements[0].kind}`).join() === "one 2 sound,two 2 sound", JSON.stringify([r.body.message, shown.deck.document]).slice(0, 500));
+check("…and their files", (await fetch(shown.deck.files[0].url)).headers.get("content-type") === "audio/wav");
+r = await call(leader, "PATCH", `${items}/${music.id}`, { media: { shown: { kind: "audio", title: true, tracks: { [tracks[1].id]: { name: "Welcome", start: 0.5, end: 1.4, duration: 2 } } }, order: [tracks[1].id, tracks[0].id] } });
+shown = await view(music.id);
+check("renamed, moved, their names on the screen", shown.deck.document.slides.map((slide) => slide.elements.find((element) => element.kind === "text")?.paragraphs[0].runs[0].text).join() === "Welcome,one", JSON.stringify([r.body.message, shown.deck.document]).slice(0, 500));
+check("…its in and out points kept", shown.deck.document.slides[0].seconds === 1 && shown.deck.document.slides[0].elements[0].start === 0.5 && shown.deck.document.slides[0].elements[0].end === 1.4, JSON.stringify(shown.deck.document).slice(0, 400));
+check("a track that ends before it starts is refused", (await call(leader, "PATCH", `${items}/${music.id}`, { media: { shown: { kind: "audio", tracks: { [tracks[1].id]: { start: 2, end: 1 } } } } })).status === 400);
+check("a picture isn't a track", (await send(leader, music.id, picture("white"), "image/png", "w.png")).status === 400);
+check("audio stays audio", (await call(leader, "PATCH", `${items}/${music.id}`, { media: { shown: { kind: "photos" } } })).status === 400);
 
 // --- not a presentation, until it's made one
 check("they aren't in Oneverse Slides", !(await api(leader, "GET", "/decks")).some((deck) => [deckId, film.deck.id].includes(deck.id)) && (await call(leader, "GET", `/decks/${deckId}`)).status === 404);

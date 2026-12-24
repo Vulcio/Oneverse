@@ -14,6 +14,7 @@ import {
   SetArrangementDto,
   SetlistOfflineQueryDto,
   UpdateSetlistDto,
+  SetMediaUploadQueryDto,
   UpdateSetlistItemDto,
 } from "./dto/setlist.dto.js";
 import { SetChartPreferencesDto } from "../arrangements/dto/arrangement.dto.js";
@@ -169,7 +170,7 @@ export class SetlistsController {
 
   @Post(":setlistId/items/:itemId/slides")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Turns a text item, photos or a video into slides", description: "A deck made from its text, a slide a paragraph (the set's team's when you may make one for it, else yours); the item then shows the deck, where it was. Photos or a video of the set's own (issue #906) become a presentation as they are." })
+  @ApiOperation({ summary: "Turns a text item, photos, a video or audio into slides", description: "A deck made from its text, a slide a paragraph (the set's team's when you may make one for it, else yours); the item then shows the deck, where it was. Photos, a video or audio of the set's own (issue #906) become a presentation as they are." })
   turnIntoSlides(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string) {
     return this.setlists.turnIntoSlides(user, setlistId, itemId);
   }
@@ -180,10 +181,10 @@ export class SetlistsController {
     allowed: { service: SetlistsService, check: (sets, { user, params }, bytes) => sets.assertCanAddMedia(user, String(params.setlistId), String(params.itemId), bytes) },
   }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Adds a photo, or a video's file, to an item of the set's own", description: "For an item added with `media` (issue #906). A photo goes last: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB, 100 photos at most. A video takes the place of the one there was: MP4, MOV or WebM, up to 300 MB; it isn't converted, so it plays where the screen's browser can play what's in it." })
-  addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @UploadedFile() file: UploadedDiskFile | undefined) {
+  @ApiOperation({ summary: "Adds a photo, a track or a video's file to an item of the set's own", description: "For an item added with `media` (issue #906). A photo goes last: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB, 100 photos at most. A track goes last too: MP3, AAC (M4A), WAV, Ogg or FLAC, up to 100 MB, 50 tracks at most. A video takes the place of the one there was: MP4, MOV or WebM, up to 300 MB; it isn't converted, so it plays where the screen's browser can play what's in it." })
+  addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Query() { seconds }: SetMediaUploadQueryDto, @UploadedFile() file: UploadedDiskFile | undefined) {
     if (!file) throw new BadRequestException("A file is required");
-    return this.setlists.addMedia(user, setlistId, itemId, file);
+    return this.setlists.addMedia(user, setlistId, itemId, file, seconds);
   }
 
   @Delete(":setlistId/items/:itemId")

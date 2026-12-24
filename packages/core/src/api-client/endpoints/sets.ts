@@ -42,11 +42,11 @@ export function setsEndpoints({ request }: EndpointContext) {
       itemId: string,
       data: UpdateSetlistItemRequest,
     ) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}`, { method: "PATCH", body: JSON.stringify(data) }),
-    /** A photo added to a photos item, or a video item's file (issue #906). */
-    uploadSetMedia: (setlistId: string, itemId: string, file: Blob, filename: string) => {
+    /** A photo or a track added to its item, or a video item's file (issue #906); `seconds`, a track's length. */
+    uploadSetMedia: (setlistId: string, itemId: string, file: Blob, filename: string, seconds?: number | null) => {
       const form = new FormData();
       form.append("file", file, filename);
-      return request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/media`, { method: "POST", body: form });
+      return request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/media${seconds ? `?seconds=${seconds}` : ""}`, { method: "POST", body: form });
     },
     /** A text item, or photos or a video of the set's own, made into a deck of slides (issue #648): the item then shows the deck. */
     turnSetItemIntoSlides: (setlistId: string, itemId: string) => request<SetlistDetail>(`/setlists/${setlistId}/items/${itemId}/slides`, { method: "POST" }),

@@ -10,7 +10,7 @@ made once and shown many times, by several teams. Three choices follow from that
 - **A set holds a deck by reference** (`SetlistItem.deckId`, the `DECK` kind), never a copy: a change made in
   Oneverse Slides is on the screens at the next slide. Whoever can open the set sees the decks in it; adding one
   needs to see it. One's own put in a team's set is shared with those who change that set, while it's in it
-  (`SetlistItem.sharedByUserId`), or moved to the team (#898). The exception is a set's own photos or video (#906):
+  (`SetlistItem.sharedByUserId`), or moved to the team (#898). The exception is a set's own photos, video or audio (#906, #909):
   a deck with `Deck.setMedia`, made and deleted with its item, owned as the set is and never listed in Oneverse
   Slides - so everything that shows a deck shows them - until someone turns it into a presentation.
 - **Our own format, drawn by the screens' own renderer.** A deck is a DeckDocument v1

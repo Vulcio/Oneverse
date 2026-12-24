@@ -159,8 +159,9 @@ export const DECK_SHOWN_KINDS: string[] = ["picture", "video", "sound", "font", 
 export async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
   try {
     const { default: sharp } = await import("sharp");
-    const { width, height } = await sharp(buffer).metadata();
-    return width && height ? { width, height } : null;
+    // As it's seen: a phone says how its photo is turned rather than turning it.
+    const { autoOrient } = await sharp(buffer).metadata();
+    return autoOrient.width && autoOrient.height ? { width: autoOrient.width, height: autoOrient.height } : null;
   } catch {
     throw new BadRequestException("This picture can't be read");
   }

@@ -21,6 +21,23 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
   const shown = deck.document.slides.filter((slide) => !slide.hidden);
   // The set's own photos or video (issue #906) aren't in Oneverse Slides.
   const open = deck.media ? null : slidesUrl(deck.id, quiz ? "quizzes" : "decks");
+  // Audio (issue #909) has nothing to see: its tracks, to listen to.
+  if (deck.media?.kind === "audio")
+    return (
+      <ol className="flex flex-col gap-3" data-testid="set-audio-tracks">
+        {shown.map((slide, index) => {
+          const sound = slide.elements.find((element) => element.kind === "sound");
+          return (
+            <li key={slide.id} className="flex flex-col gap-1 text-sm">
+              <span>
+                {index + 1}. {deckSlideName(slide, "")}
+              </span>
+              <audio controls preload="none" src={deck.files.find((file) => file.id === sound?.file)?.url} className="w-full max-w-md" aria-label={deckSlideName(slide, "")} />
+            </li>
+          );
+        })}
+      </ol>
+    );
   return (
     <div className="flex flex-col gap-4" data-testid="set-deck-slides">
       {open ? (

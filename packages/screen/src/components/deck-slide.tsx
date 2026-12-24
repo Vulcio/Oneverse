@@ -1,7 +1,7 @@
 import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { deckAnimatedBoxes, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
+import { deckAnimatedBoxes, deckMoves, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
 import { useDeckLook } from "../lib/deck-brand.js";
 import { useDeckEmbeddedFonts, useDeckFonts } from "../lib/deck-fonts.js";
 import { fontMetrics, useFontsLoaded } from "../lib/font-metrics.js";
@@ -228,7 +228,7 @@ export function DeckSlideView({
                   {element.kind === "html" && element.part ? (
                     parts.runs(element.id) ? <DeckHtmlPart element={{ ...element, part: element.part }} url={file(element.file)?.url} place={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element), opacity: element.opacity }} slideId={slide.id} plays={plays} shown={parts.shown(element.id)} size={{ w: width, h: height }} /> : look.placeholders ? <DeckHtmlPartMark place={{ position: "absolute", left: element.x, top: element.y, width: element.w, height: element.h, transform: transformOf(element) }} /> : null
                   ) : (
-                    <Element element={element} look={look} file={file} slideId={slide.id} plays={plays} grow={grow?.id === element.id ? grow.box : null} />
+                    <Element element={element} look={look} file={file} slideId={slide.id} plays={plays} moves={look.placeholders ? "still" : phase === "out" ? "going" : animate ? "on" : "still"} grow={grow?.id === element.id ? grow.box : null} />
                   )}
                 </Shadow>
                 {element.kind === "picture" && element.credit ? <Credit element={element} /> : null}
@@ -513,7 +513,7 @@ function Credit({ element }: { element: Extract<DeckElement, { kind: "picture" }
   );
 }
 
-function Element({ element, look, file, slideId, plays, grow }: { slideId: string; element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean; /** A Quiz slide's part in another place (issue #700): its choices in the media's too, how to join while people join. */ grow?: { left?: number; top: number; width?: number; height: number } | null }) {
+function Element({ element, look, file, slideId, plays, moves, grow }: { /** What moves by itself on it: on its way, on with what it was doing as its slide goes, or as it is (the editor, a thumbnail). */ moves: "on" | "going" | "still"; slideId: string; element: DeckElement; look: DeckLook; file: (id: string | undefined) => DeckLook["files"][number] | undefined; plays: boolean; /** A Quiz slide's part in another place (issue #700): its choices in the media's too, how to join while people join. */ grow?: { left?: number; top: number; width?: number; height: number } | null }) {
   const place: CSSProperties = {
     position: "absolute",
     left: element.x,
@@ -551,8 +551,8 @@ function Element({ element, look, file, slideId, plays, grow }: { slideId: strin
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown" || element.kind === "media")
     return <DeckQuizElement element={element} place={grow ? { ...place, ...grow } : place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} plays={plays} />;
-  if ((element.kind === "picture" && (element.crop || (element.path && element.pathBox))) || ((element.kind === "picture" || element.kind === "video") && element.filter)) {
-    // Part of it shown (cropped), cut to a drawn shape, or changed by a filter: the picture placed in a box that cuts it, wider than
+  if ((element.kind === "picture" && (element.crop || element.zoom || (element.path && element.pathBox))) || ((element.kind === "picture" || element.kind === "video") && element.filter)) {
+    // Part of it shown (cropped), cut to a drawn shape, slowly zoomed, or changed by a filter: the picture placed in a box that cuts it, wider than
     // it when cropped at the sides (an app's base styles keep a picture within its box: not this one).
     const media = file(element.file);
     if (!media) return null;
@@ -570,7 +570,9 @@ function Element({ element, look, file, slideId, plays, grow }: { slideId: strin
             </clipPath>
           </svg>
         ) : null}
-        <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted || !plays} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+        <SlowZoom id={element.id} zoom={picture?.zoom} moves={moves}>
+          <FilterableMedia url={media.url} video={!picture} fit={element.fit} loop={element.kind === "video" && element.loop} muted={element.kind !== "video" || element.muted || !plays} start={element.kind === "video" ? element.start : undefined} end={element.kind === "video" ? element.end : undefined} filter={element.filter} files={look.files} box={element} crop={picture?.crop} style={{ position: "absolute", left: `${(-l / across) * 100}%`, top: `${(-t / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%`, maxWidth: "none", maxHeight: "none" }} />
+        </SlowZoom>
       </div>
     );
   }
@@ -578,7 +580,7 @@ function Element({ element, look, file, slideId, plays, grow }: { slideId: strin
     // A sound (issue #722): heard while its slide shows on a screen, never seen there; the editor shows where it is.
     const media = file(element.file);
     if (!media) return null;
-    if (plays) return <audio src={media.url} autoPlay loop={element.loop} data-element="sound" style={{ display: "none" }} />;
+    if (plays) return <Sound url={media.url} loop={element.loop} start={element.start} end={element.end} />;
     if (!look.placeholders) return null;
     const side = Math.min(element.w, element.h);
     return (
@@ -892,25 +894,17 @@ function Media({ url, video, fit, loop, muted, start, end, style, readable }: Me
   return video ? <Film key={readable ? "readable" : "plain"} readable={readable} url={url} loop={loop} muted={muted} start={start} end={end} style={css} /> : <img src={url} style={css} alt="" draggable={false} />;
 }
 
-/** A video file, or the part of it from `start` to `end` (issue #906), playing as soon as it's there. */
-function Film({ url, loop, muted, start = 0, end, style, readable }: Pick<MediaProps, "url" | "loop" | "muted" | "start" | "end" | "style" | "readable">) {
-  const ref = useRef<HTMLVideoElement>(null);
-  // Only part of it: the browser's own loop would go back to its very beginning.
-  const part = !!start || !!end;
-  const again = (film: HTMLVideoElement) => {
-    film.currentTime = start;
-    void film.play().catch(() => undefined);
-  };
-  // A browser plays no sound until someone has clicked the page: without it until then, rather than not at all.
+/** Played with its sound: a browser plays none until someone has clicked the page, so it goes on without it until then, rather than not at all. */
+function useHeard(ref: RefObject<HTMLMediaElement | null>, url: string, muted: boolean) {
   useEffect(() => {
-    const film = ref.current;
-    if (!film || muted) return;
+    const media = ref.current;
+    if (!media || muted) return;
     let live = true;
-    const heard = () => (film.muted = false);
-    film.play().catch((error: unknown) => {
+    const heard = () => (media.muted = false);
+    media.play().catch((error: unknown) => {
       if (!live || !(error instanceof DOMException) || error.name !== "NotAllowedError") return;
-      film.muted = true;
-      void film.play().catch(() => undefined);
+      media.muted = true;
+      void media.play().catch(() => undefined);
       for (const name of ["pointerup", "keydown"]) window.addEventListener(name, heard, { once: true });
     });
     return () => {
@@ -918,29 +912,67 @@ function Film({ url, loop, muted, start = 0, end, style, readable }: Pick<MediaP
       for (const name of ["pointerup", "keydown"]) window.removeEventListener(name, heard);
     };
   }, [url, muted]);
+}
+
+/** What plays only a part of a file, from `start` to `end`: the browser's own loop would go back to its very beginning. */
+function playsPart({ start = 0, end, loop }: { start?: number; end?: number; loop: boolean }) {
+  const part = !!start || !!end;
+  const again = (media: HTMLMediaElement) => {
+    media.currentTime = start;
+    void media.play().catch(() => undefined);
+  };
+  return {
+    loop: loop && !part,
+    onLoadedMetadata: start ? ({ currentTarget }: SyntheticEvent<HTMLMediaElement>) => void (currentTarget.currentTime = start) : undefined,
+    onTimeUpdate: end
+      ? ({ currentTarget: media }: SyntheticEvent<HTMLMediaElement>) => {
+          if (media.currentTime < end) return;
+          if (loop) again(media);
+          else media.pause();
+        }
+      : undefined,
+    onEnded: part && loop ? ({ currentTarget }: SyntheticEvent<HTMLMediaElement>) => again(currentTarget) : undefined,
+  };
+}
+
+/** A sound (issue #722), or a set's track (issue #909). */
+function Sound({ url, loop, start, end }: { url: string; loop: boolean; start?: number; end?: number }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useHeard(ref, url, false);
+  return <audio ref={ref} src={url} autoPlay {...playsPart({ start, end, loop })} data-element="sound" style={{ display: "none" }} />;
+}
+
+/** When each picture's slow zoom began on this page: drawn again as its slide goes, it goes on from where it was. */
+const zoomsBegan = new Map<string, number>();
+
+/** A picture's slow zoom (Ken Burns, issue #909), in the box that cuts it. Still with reduced motion. */
+function SlowZoom({ id, zoom, moves, children }: { id: string; zoom: Extract<DeckElement, { kind: "picture" }>["zoom"]; moves: "on" | "going" | "still"; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [by, seconds, out] = [zoom?.by, zoom?.seconds, !!zoom?.out];
+  useLayoutEffect(() => {
+    if (!ref.current || !by || !seconds || moves === "still" || !deckMoves()) return;
+    if (moves === "on") {
+      if (zoomsBegan.size > 500) zoomsBegan.clear();
+      zoomsBegan.set(id, performance.now());
+    }
+    const frames = [{ transform: "scale(1)" }, { transform: `scale(${by})` }];
+    const running = ref.current.animate(out ? frames.reverse() : frames, { duration: seconds * 1000, fill: "both", easing: "linear" });
+    running.currentTime = performance.now() - (zoomsBegan.get(id) ?? performance.now());
+    return () => running.cancel();
+  }, [id, by, seconds, out, moves]);
+  if (!zoom) return <>{children}</>;
   return (
-    <video
-      ref={ref}
-      crossOrigin={readable ? "anonymous" : undefined}
-      src={url}
-      style={style}
-      autoPlay
-      loop={loop && !part}
-      muted={muted}
-      playsInline
-      onLoadedMetadata={start ? (event) => (event.currentTarget.currentTime = start) : undefined}
-      onTimeUpdate={
-        end
-          ? ({ currentTarget: film }) => {
-              if (film.currentTime < end) return;
-              if (loop) again(film);
-              else film.pause();
-            }
-          : undefined
-      }
-      onEnded={part && loop ? (event) => again(event.currentTarget) : undefined}
-    />
+    <div ref={ref} data-zoom="" style={{ position: "absolute", inset: 0, transformOrigin: `${zoom.x * 100}% ${zoom.y * 100}%`, willChange: "transform" }}>
+      {children}
+    </div>
   );
+}
+
+/** A video file, or the part of it from `start` to `end` (issue #906), playing as soon as it's there. */
+function Film({ url, loop, muted, start, end, style, readable }: Pick<MediaProps, "url" | "loop" | "muted" | "start" | "end" | "style" | "readable">) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useHeard(ref, url, muted);
+  return <video ref={ref} crossOrigin={readable ? "anonymous" : undefined} src={url} style={style} autoPlay muted={muted} playsInline {...playsPart({ start, end, loop })} />;
 }
 
 /** A text box's own look, as screens draw it (and the slide editor while its words are typed). */
