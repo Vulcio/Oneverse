@@ -2,6 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { STEM_SPEED_MAX, STEM_SPEED_MIN } from "../stems/index.js";
 import { PLAYBACK_SOURCES } from "../playback/index.js";
+import { DECK_PRESSES_MAX, DeckPressSchema } from "../slides/animations.js";
 import { HTML_DECK_LIMITS, HtmlActSchema } from "../slides/html.js";
 import type { SyncPresenting, SyncSession } from "../sync/index.js";
 import { cueTarget, type CueItem } from "./cue.js";
@@ -72,6 +73,7 @@ export const SyncPresentingSchema = z.object({
   black: z.boolean(),
   slideKey: z.string().max(32).optional(),
   acts: z.array(HtmlActSchema).max(HTML_DECK_LIMITS.acts).optional(),
+  pressed: z.object({ slide: id, from: z.int().min(0).max(9_999), to: z.int().min(0).max(9_999), list: z.array(DeckPressSchema).max(DECK_PRESSES_MAX) }).optional(),
 });
 
 /** The leader's metronome: its timeline, and its settings as the metronome reads them (the rest kept as sent). */
@@ -219,8 +221,20 @@ export function mayRoute(session: LiveSessionState | null, actor: LiveActor): bo
 /** Whether two "this item, slide N" say the same: the same slide, black or not, of the same words (issue #247). */
 export function samePresenting(a: SyncPresenting | null, b: SyncPresenting | null): boolean {
   if (!a || !b) return a === b;
-  // What the presenter did on an HTML presentation's page (issue #768) counts too.
-  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []);
+  // What the presenter did on an HTML presentation's page (issue #768), or pressed on a slide (issue #832), counts too.
+  return a.itemId === b.itemId && a.slide === b.slide && a.line === b.line && a.black === b.black && a.slideKey === b.slideKey && JSON.stringify(a.acts ?? []) === JSON.stringify(b.acts ?? []) && JSON.stringify(a.pressed ?? null) === JSON.stringify(b.pressed ?? null);
+}
+
+/**
+ * What's presented next, with what was pressed on the presentation's slide
+ * (issue #832) as long as it's one of its steps, whoever moved to it and
+ * whatever they knew: come back to later, it's as if nothing had been.
+ */
+function withPressed(before: SyncPresenting | null | undefined, next: SyncPresenting | null): SyncPresenting | null {
+  if (!next) return null;
+  const { pressed: said, ...rest } = next;
+  const pressed = said ?? (before?.itemId === next.itemId ? before.pressed : undefined);
+  return pressed && pressed.from <= next.slide && next.slide <= pressed.to ? { ...rest, pressed } : rest;
 }
 
 const refuse = (code: LiveRefusal, message: string): LiveResult => ({ ok: false, code, message });
@@ -289,8 +303,9 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
         // Control locked to an operator (issues #275, #305): the leader's Live waits.
         if (lockedBy) return refuse("forbidden", `${lockedBy} runs the screens`);
         if (stale(op.basedOn)) return refuse("stale", "The screens moved on before this: here's what they show now");
-        if (!samePresenting(current.presenting ?? null, op.presenting)) {
-          next.presenting = op.presenting;
+        const presenting = withPressed(current.presenting, op.presenting);
+        if (!samePresenting(current.presenting ?? null, presenting)) {
+          next.presenting = presenting;
           next.presentingRev = (current.presentingRev ?? 0) + 1;
         }
       }
@@ -311,18 +326,20 @@ export function applyLiveOp(stored: LiveSessionState | null, actor: LiveActor, i
       if (op.control === null && current.screens?.id !== actor.userId) return unchanged(current);
       if (lockedBy) return refuse("forbidden", `${lockedBy} runs the screens`);
       return changed({ ...current, rev: current.rev + 1, screens: op.control === null ? null : { ...me, exclusive: op.control === "exclusive" } });
-    case "present":
+    case "present": {
       if (!current) return refuse("forbidden", "Nobody's leading this set yet: take the screens first");
       if (!mayPresent(current, actor)) return refuse("forbidden", lockedBy ? `${lockedBy} runs the screens` : "Take the screens first");
       if (stale(op.basedOn)) return refuse("stale", "The screens moved on before this: here's what they show now");
-      if (samePresenting(current.presenting ?? null, op.presenting)) return unchanged(current);
-      return changed({ ...current, rev: current.rev + 1, presenting: op.presenting, presentingRev: (current.presentingRev ?? 0) + 1 });
+      const presenting = withPressed(current.presenting, op.presenting);
+      if (samePresenting(current.presenting ?? null, presenting)) return unchanged(current);
+      return changed({ ...current, rev: current.rev + 1, presenting, presentingRev: (current.presentingRev ?? 0) + 1 });
+    }
     case "cue": {
       if (!current) return refuse("forbidden", "Nobody's leading this set yet");
       if (!mayCue(current, actor)) return refuse("forbidden", lockedBy ? `${lockedBy} runs the screens` : "Only someone who may present or cue moves the screens");
       if (stale(op.basedOn)) return refuse("stale", "The screens moved on before this: here's what they show now");
       if (!context.cueItems) return refuse("bad-request", "The set isn't known here");
-      const presenting = cueTarget(context.cueItems, current.presenting ?? null, op.direction, op.to);
+      const presenting = withPressed(current.presenting, cueTarget(context.cueItems, current.presenting ?? null, op.direction, op.to));
       // The end of the set, or the same slide: nowhere to go.
       if (!presenting || samePresenting(current.presenting ?? null, presenting)) return unchanged(current);
       return changed({ ...current, rev: current.rev + 1, presenting, presentingRev: (current.presentingRev ?? 0) + 1 });

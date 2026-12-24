@@ -123,11 +123,11 @@ export class DecksController {
   @RateLimit("heavy")
   @Post(":deckId/files")
   @UseInterceptors(UploadInterceptor("file", {
-    limit: ({ query }) => DECK_FILE_LIMITS[query.kind as "picture" | "video" | "sound" | "shader"] ?? DECK_FILE_LIMITS.video,
+    limit: ({ query }) => DECK_FILE_LIMITS[query.kind as "picture" | "video" | "sound" | "shader" | "font" | "html"] ?? DECK_FILE_LIMITS.video,
     allowed: { service: DecksService, check: (decks, { user, params }, bytes) => decks.assertCanAddFile(user, String(params.deckId), bytes) },
   }))
   @ApiConsumes("multipart/form-data")
-  @ApiOperation({ summary: "Adds a picture, a video, a sound or a filter to a deck", description: "`kind` picture: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB; video: MP4 or WebM, up to 300 MB; sound: MP3, AAC, WAV, Ogg or FLAC, up to 100 MB; shader: a filter for its pictures and videos, an ISF shader (.fs, up to 64 KB) with an image input named sv_image or inputImage. The document then refers to it by id." })
+  @ApiOperation({ summary: "Adds a picture, a video, a sound, a filter, a font or an HTML piece to a deck", description: "`kind` picture: JPEG, PNG, WebP, AVIF or GIF, up to 20 MB; video: MP4 or WebM, up to 300 MB; sound: MP3, AAC, WAV, Ogg or FLAC, up to 100 MB; shader: a filter for its pictures and videos, an ISF shader (.fs, up to 64 KB) with an image input named sv_image or inputImage; font: TrueType, OpenType, WOFF or WOFF2, up to 20 MB, refused when its maker doesn't allow embedding it; html: one .html file with everything it needs in it, up to 20 MB, shown walled off in a box on a slide. The document then refers to it by id." })
   addFile(@Param("deckId") deckId: string, @Query() query: DeckFileQueryDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<DecksService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.decks.addFile(user, deckId, query.kind, file);

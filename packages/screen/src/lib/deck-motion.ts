@@ -1,4 +1,4 @@
-import { deckAnimationApplied, deckBuildStates, deckCanBounce, deckCountText, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
+import { type DeckFlying, deckAnimationApplied, deckBuildStates, deckCanBounce, deckPressCounts, deckPressPlayed, deckCountText, deckFlight, deckSeenFrom, deckStateKey, type DeckBuild, type DeckElementState, type DeckPlace, type DeckPress, type DeckScheduledAnimation, type DeckTransition } from "@oneverse/core";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
@@ -129,24 +129,29 @@ function nodesOf(canvas: HTMLElement, key: string): HTMLElement[] {
  * animations playing, after `wait` ms (the slide's transition). Going back,
  * or a screen joining mid-slide, shows the step as it ends without playing it.
  */
-export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, wait: number) {
+export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, wait: number, pressed: readonly DeckPress[]) {
   // The step shown before this one; kept when only the wait changes (a transition found after the slide was first drawn).
-  const last = useRef<{ step: number | undefined; before: number | undefined; seen: boolean }>({ step: undefined, before: undefined, seen: false });
+  const last = useRef<{ step: number | undefined; before: number | undefined; seen: boolean; pressed: number; touched: boolean }>({ step: undefined, before: undefined, seen: false, pressed: 0, touched: false });
   useLayoutEffect(() => {
     const root = canvas.current;
-    if (!last.current.seen || last.current.step !== step) last.current = { step, before: last.current.step, seen: true };
+    // Something pressed on it since (issue #832): what that starts, rather than the step.
+    const tapped = last.current.seen && last.current.step === step && pressed.length === last.current.pressed + 1;
+    if (!last.current.seen || last.current.step !== step) last.current = { step, before: last.current.step, seen: true, pressed: pressed.length, touched: false };
+    else if (pressed.length !== last.current.pressed) Object.assign(last.current, { pressed: pressed.length, touched: true });
     const before = last.current.before;
     if (!root || !build || step === undefined || !canAnimate()) return;
-    const playing = animate && !reduced() && (before === undefined ? step === 0 : step === before + 1);
+    const moves = animate && !reduced();
+    const playing = moves && !last.current.touched && (before === undefined ? step === 0 : step === before + 1);
     const running: Animation[] = [];
     const stops: (() => void)[] = [];
-    const states = deckBuildStates(build, step, !playing);
+    const { plays, states } =
+      moves && tapped ? deckPressPlayed(build, step, pressed) : { plays: playing ? build.scheduled.filter((one) => one.step === step) : [], states: deckBuildStates(build, step, !playing, pressed) };
     // What's there as the step starts (or ends), held until something moves it.
     for (const [key, state] of states) for (const node of nodesOf(root, key)) running.push(node.animate([frame(state)], { duration: 0, fill: "forwards" }));
-    if (playing) {
-      const offset = before === undefined ? wait : 0;
-      for (const one of build.scheduled) {
-        if (one.step !== step) continue;
+    if (plays.length) {
+      const offset = before === undefined && !tapped ? wait : 0;
+      for (const one of plays) {
+        if (one.animation.kind === "loop") continue;
         for (const element of one.elements) {
           const key = deckStateKey(element, one.paragraph);
           const state = states.get(key);
@@ -167,7 +172,7 @@ export function useDeckBuild(canvas: RefObject<HTMLElement | null>, build: DeckB
       running.forEach((animation) => animation.cancel());
       stops.forEach((stop) => stop());
     };
-  }, [build, step, animate, wait]);
+  }, [build, step, animate, wait, pressed]);
 }
 
 /** Its numbers counting while an animation plays (issue #862), in the words as drawn; what's written is back when it ends or stops. */
@@ -266,20 +271,21 @@ const loopsBegan = new Map<string, number>();
  * top of what its other animations do (`data-loop`, inside `data-anim`).
  * Still with reduced motion, and wherever nothing plays (`animate` false).
  */
-export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: string, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, leaving: boolean, wait: number) {
+export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: string, build: DeckBuild | null, step: number | undefined, size: { width: number; height: number }, animate: boolean, leaving: boolean, wait: number, pressed: readonly DeckPress[]) {
   const mine = useRef(new Set<string>());
   const arrived = useRef(step);
   useLayoutEffect(() => {
     const root = canvas.current;
     if (!root || !build || step === undefined || !(animate || leaving) || !canAnimate() || reduced()) return;
     const running: Animation[] = [];
+    const counts = deckPressCounts(pressed, step);
     for (const one of build.scheduled) {
-      if (one.animation.kind !== "loop" || one.step > step) continue;
+      if (one.animation.kind !== "loop" || (one.press ? (counts.get(one.press.on) ?? 0) <= one.press.turn : one.step > step)) continue;
       const key = `${slideId} ${one.animation.id}`;
       const now = Number(document.timeline.currentTime ?? 0);
       const began = leaving || mine.current.has(key) ? loopsBegan.get(key) : undefined;
       // Once the slide is in, like its other animations; one still to begin is timed again (its transition found after it was first drawn).
-      const start = began !== undefined && began < now ? began : now + (arrived.current === step ? wait : 0) + (one.step === step ? one.at * 1000 : 0);
+      const start = began !== undefined && began < now ? began : now + (one.press ? one.at * 1000 : (arrived.current === step ? wait : 0) + (one.step === step ? one.at * 1000 : 0));
       loopsBegan.set(key, start);
       mine.current.add(key);
       const frames = deckLoopKeyframes(one, size);
@@ -293,7 +299,7 @@ export function useDeckLoops(canvas: RefObject<HTMLElement | null>, slideId: str
       }
     }
     return () => running.forEach((animation) => animation.cancel());
-  }, [build, step, animate, leaving, wait]);
+  }, [build, step, animate, leaving, wait, pressed]);
 }
 
 /** A slide's own transition (issue #652), on its whole box: the one coming in, and the one it replaces going out. */
@@ -393,14 +399,14 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
     }
     const timing: KeyframeAnimationOptions = { duration: transition.duration * 1000, easing: "linear", fill: "both" };
     const running: Animation[] = [];
-    const frames = deckCanvasKeyframes(places, phase, size, transition.flight);
+    const frames = deckCanvasKeyframes(places, phase, size, transition);
     // The slide the view comes to a detail of is gone when it's there: the detail fills the screen.
     const under = frames.map((frame) => ({ ...frame, opacity: Math.min(Number(frame.opacity), Math.max(0, (0.9 - Number(frame.offset)) / 0.3)) }));
     for (const world of worlds) running.push(world.animate(world.dataset.canvasAround === "under" ? under : frames, timing));
     // What's nearer or farther than its slide goes by faster or slower (issue #862).
     for (const [element, depth] of depths ?? []) {
       const near = worlds[0]?.querySelector<HTMLElement>(`[data-depth="${element}"]`);
-      if (near) running.push(near.animate(deckDepthKeyframes(places, phase, size, depth, transition.flight), timing));
+      if (near) running.push(near.animate(deckDepthKeyframes(places, phase, size, depth, transition), timing));
     }
     if (ground) running.push(ground.animate([{ opacity: ground.style.opacity || 1 }, { opacity: ground.style.opacity || 1, offset: 0.15 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }], timing));
     return () => running.forEach((animation) => animation.cancel());
@@ -408,7 +414,7 @@ export function useDeckCanvas(canvas: RefObject<HTMLElement | null>, phase: "in"
 }
 
 /** A slide's keyframes in a flight: where the view sees it, the one going gone as the view arrives, the one coming there soon after it leaves. */
-export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, flight?: DeckTransition["flight"]): Keyframe[] {
+export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, flight?: DeckFlying): Keyframe[] {
   return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {
     const offset = index / FLIGHT_FRAMES;
     const opacity = Math.min(1, Math.max(0, phase === "in" ? (offset - 0.1) / 0.3 : (0.9 - offset) / 0.3));
@@ -420,7 +426,7 @@ export function deckCanvasKeyframes({ from, to }: { from: DeckPlace; to: DeckPla
 const DEPTH = { share: 0.22, most: 0.45 } as const;
 
 /** An element at its own depth in a flight (issue #862), in its slide's units: away from its place as far as the view is, the nearer the more, and in it when the view is. */
-export function deckDepthKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, depth: number, flight?: DeckTransition["flight"]): Keyframe[] {
+export function deckDepthKeyframes({ from, to }: { from: DeckPlace; to: DeckPlace }, phase: "in" | "out", size: { width: number; height: number }, depth: number, flight?: DeckFlying): Keyframe[] {
   const place = phase === "in" ? to : from;
   const angle = (-place.turn * Math.PI) / 180;
   return Array.from({ length: FLIGHT_FRAMES + 1 }, (_, index) => {

@@ -1,4 +1,4 @@
-import type { DeckDocument, DeckSlide, DeckTransition } from "@oneverse/core";
+import { deckArrivalWait, type DeckDocument, type DeckSlide, type DeckTransition } from "@oneverse/core";
 import { useLayoutEffect, useRef, useState } from "react";
 import { DeckSlideView, type DeckLook } from "./deck-slide.js";
 
@@ -26,7 +26,7 @@ export function PlayedSlide({ document, slide, step, look }: { document: DeckDoc
   return (
     <>
       {leaving ? <DeckSlideView key={`${leaving.slide.id}-out`} deck={document} slide={leaving.slide} look={look} phase="out" step={leaving.step} transition={leaving.transition} morphWith={slide} /> : null}
-      <DeckSlideView key={slide.id} deck={document} slide={slide} look={look} phase={leaving ? "in" : "still"} step={step} animate wait={leaving ? leaving.transition.duration * 1000 : 0} transition={leaving?.transition} morphWith={leaving?.slide} />
+      <DeckSlideView key={slide.id} deck={document} slide={slide} look={look} phase={leaving ? "in" : "still"} step={step} animate wait={deckArrivalWait(leaving?.transition) * 1000} transition={leaving?.transition} morphWith={leaving?.slide} />
     </>
   );
 }

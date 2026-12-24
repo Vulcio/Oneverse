@@ -1,7 +1,7 @@
-import { ApiError, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, Link2, LayoutTemplate, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Link2, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -109,6 +109,7 @@ function DeckPage() {
   const pictureInput = useRef<HTMLInputElement>(null);
   const elementPicture = useRef<HTMLInputElement>(null);
   const elementSound = useRef<HTMLInputElement>(null);
+  const elementHtml = useRef<HTMLInputElement>(null);
   const holderInput = useRef<HTMLInputElement>(null);
   // The template's place a picture or video is being chosen for (issue #680).
   const filling = useRef<string | null>(null);
@@ -612,6 +613,20 @@ function DeckPage() {
     }
   };
 
+  /** An HTML piece (issue #832): in a box in the middle of the slide, touched live by whoever presents. */
+  const insertHtml = async (file: File) => {
+    if (!doc) return;
+    try {
+      const added = await apiClient.uploadDeckFile(deckId, "html", file, file.name);
+      const [w, h] = [Math.round(doc.size.width * 0.6), Math.round(doc.size.height * 0.6)];
+      const title = file.name.replace(/\.html?$/i, "").slice(0, HTML_DECK_LIMITS.title);
+      addElements([{ id: generateId(ID_PREFIXES.slideElement), kind: "html", box: true, file: added.id, pages: 1, titles: [title], x: Math.round((doc.size.width - w) / 2), y: Math.round((doc.size.height - h) / 2), w, h }]);
+      setDeck((current) => (current ? { ...current, files: [...current.files, added] } : current));
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
   /** One of the brand's logos: kept with the deck, put on the slide whole (issue #648). */
   const insertLogo = async (assetId: string) => {
     try {
@@ -859,6 +874,9 @@ function DeckPage() {
             <ToolButton label={t("slidesApp.kind.sound")} onClick={() => elementSound.current?.click()} testId="insert-sound">
               <Volume2 />
             </ToolButton>
+            <ToolButton label={t("slidesApp.htmlPiece.name")} onClick={() => elementHtml.current?.click()} testId="insert-html">
+              <CodeXml />
+            </ToolButton>
             <ToolButton label={t("slidesApp.passage")} onClick={() => setPassageDialog(true)} testId="insert-passage">
               <BookOpen />
             </ToolButton>
@@ -1083,6 +1101,7 @@ function DeckPage() {
               <input ref={importInput} type="file" accept={IMPORT_ACCEPT} className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} data-testid="deck-import-file" />
               <input ref={elementPicture} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertPicture(file); }} data-testid="insert-picture-file" />
               <input ref={elementSound} type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,audio/flac,.mp3,.m4a,.wav,.ogg,.flac" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertSound(file); }} data-testid="insert-sound-file" />
+              <input ref={elementHtml} type="file" accept=".html,.htm,text/html" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void insertHtml(file); }} data-testid="insert-html-file" />
               <input ref={holderInput} type="file" accept="image/*" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadForHolder(file); }} data-testid="holder-file" />
             </>
           ) : null}

@@ -7,7 +7,7 @@ import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
 import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
-import { HTML_DECK_LIMITS } from "./html.js";
+import { HTML_DECK_LIMITS, HtmlPartSchema } from "./html.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
 export * from "./light.js";
@@ -295,11 +295,17 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
      * An HTML presentation (issue #768), one `.html` file shown as it is: its
      * own scripts and buttons, walled off (`htmlDeckSource`). Its `pages` are
      * its slide's steps, named by their `titles`, found when it came in.
+     * One in a `box` (issue #832) is a piece of its slide instead, among its
+     * other elements: a demo touched by whoever presents, its pages its own,
+     * the slide showing through where it draws nothing.
      */
     kind: z.literal("html"),
     file: fileId,
     pages: z.number().int().min(1).max(HTML_DECK_LIMITS.pages),
     titles: z.array(z.string().max(HTML_DECK_LIMITS.title)).max(HTML_DECK_LIMITS.pages).default([]),
+    box: z.literal(true).optional(),
+    /** In a box, only a part of one of its pages, working (issue #897), its "next" done as the slide's steps go. */
+    part: HtmlPartSchema.optional(),
   }),
   z.strictObject({
     ...placed,
@@ -468,10 +474,21 @@ export type DeckSection = z.infer<typeof DeckSectionSchema>;
 export const DeckEmbeddedFontSchema = z.strictObject({
   family: font,
   weight: z.number().int().min(1).max(1000).default(400),
+  /** The heaviest it's drawn at, for a variable font (issue #882): one file for every weight from `weight` to it. */
+  weightTo: z.number().int().min(1).max(1000).optional(),
   italic: z.boolean().default(false),
+  /** The letters it's for, as CSS's `unicode-range`, when a family's are in several files (issue #882). */
+  range: z.string().max(2000).regex(/^[U0-9A-F?+,\s-]+$/i).optional(),
   file: fileId,
 });
 export type DeckEmbeddedFont = z.infer<typeof DeckEmbeddedFontSchema>;
+
+/** Fonts with more of them after, each face once, up to what a deck holds. */
+export function deckFontsWith(fonts: readonly DeckEmbeddedFont[], more: readonly DeckEmbeddedFont[]): DeckEmbeddedFont[] {
+  const face = (one: DeckEmbeddedFont) => `${one.family.toLowerCase()}|${one.weight}|${one.weightTo ?? one.weight}|${one.italic}|${one.range ?? ""}`;
+  const had = new Set(fonts.map(face));
+  return [...fonts, ...more.filter((one) => !had.has(face(one)))].slice(0, DECK_LIMITS.fonts);
+}
 
 /**
  * A layout of the deck's own (issue #720: a PowerPoint's slide layouts): a
@@ -562,6 +579,11 @@ export function newDeckSlide(fields: Partial<Omit<DeckSlide, "id">> = {}): DeckS
   return DeckSlideSchema.parse({ id: generateId(ID_PREFIXES.slide), ...fields });
 }
 
+/** An HTML piece's working part (issue #897), over the copies (`ids`) of what it was over. */
+export function deckPartOver<T extends DeckElement>(element: T, ids: ReadonlyMap<string, string>): T {
+  return element.kind === "html" && element.part ? { ...element, part: { ...element.part, over: element.part.over.flatMap((id) => ids.get(id) ?? []) } } : element;
+}
+
 /** A new slide from one of the deck's own layouts (issue #720): its background and elements, with fresh ids, its placeholders to fill in. */
 export function deckSlideFromLayout(layout: DeckLayout): DeckSlide {
   const groups = new Map<string, string>();
@@ -576,11 +598,11 @@ export function deckSlideFromLayout(layout: DeckLayout): DeckSlide {
 /** A copy of a slide with fresh ids for it and its elements: duplicating it in a deck, or into another. */
 export function copyDeckSlide(slide: DeckSlide): DeckSlide {
   const ids = new Map(slide.elements.map((element) => [element.id, generateId(ID_PREFIXES.slideElement)]));
-  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...structuredClone(element), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
+  const copy: DeckSlide = { ...structuredClone(slide), id: generateId(ID_PREFIXES.slide), elements: slide.elements.map((element) => ({ ...deckPartOver(structuredClone(element), ids), id: ids.get(element.id)!, morph: element.morph ?? element.id })) };
   // Its elements name the ones they copy, so a Morph pairs them; its animations follow their new ids (issue #652); a group keeps its id, which is only the slide's.
   // Its place on the map stays the one it copies': the copy is on the path (issue #831).
   delete copy.place;
-  if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target }));
+  if (slide.animations) copy.animations = slide.animations.map((animation) => ({ ...structuredClone(animation), id: generateId(ID_PREFIXES.deckAnimation), target: ids.get(animation.target) ?? animation.target, ...(animation.press ? { press: ids.get(animation.press) ?? animation.press } : {}) }));
   return copy;
 }
 
@@ -719,9 +741,9 @@ export function publicDeckDocument(document: DeckDocument): DeckDocument {
   return { ...document, slides, sections, layouts: undefined };
 }
 
-/** A slide's HTML presentation (issue #768), when it shows one. */
+/** The HTML presentation a slide is (issue #768), its pages the slide's steps; one in a box on it isn't (issue #832). */
 export function deckHtmlElement(slide: Pick<DeckSlide, "elements">): Extract<DeckElement, { kind: "html" }> | null {
-  return (slide.elements.find((element) => element.kind === "html") as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
+  return (slide.elements.find((element) => element.kind === "html" && !element.box) as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
 }
 
 /** A colour as a screen draws it: a brand's from `brandColors` (by id), else as written; an unknown brand colour is null. */

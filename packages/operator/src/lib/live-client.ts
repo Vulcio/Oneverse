@@ -184,6 +184,12 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
     hold(on) {
       if (state.canPresent) commands.submit({ kind: "hold", on }, session?.epoch);
     },
+    // On Pulse (issue #247) its screen doesn't draw it yet.
+    ...(!pass && {
+      point: (pointed) => {
+        if (state.canPresent) send({ type: "point", ...pointed });
+      },
+    }),
     takeScreens(control) {
       if (!state.canOperate) return;
       if (control === null) heldScreens = null;

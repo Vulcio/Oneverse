@@ -2,14 +2,18 @@ import { composeBuiltInTemplate, deckSlides, nextPassSlide, slidesInOrder, stepS
 import type { DeckLook } from "@oneverse/screen/components/deck-slide";
 import { PlayedSlide } from "@oneverse/screen/components/played-slide";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
-import { ChevronLeft, ChevronRight, Lock, LockOpen, Map as MapIcon, MonitorPlay, PanelRight, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, CircleDot, Eraser, Highlighter, Lock, LockOpen, Map as MapIcon, MonitorPlay, PanelRight, Pointer, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { CanvasOverview } from "#/components/canvas-overview";
 import { useQuizRuns } from "#/components/quiz-runs";
 import { apiClient } from "#/lib/api-client";
-import { DeckGoToHere, DeckHtmlHere, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
+
+import { DeckPointingHere } from "@oneverse/screen/components/deck-pointing";
+import { showPresses } from "@oneverse/screen/lib/pointing";
+import { usePointing } from "@oneverse/screen/lib/use-pointing";
 
 /** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
 function pressKey(key: string) {
@@ -18,6 +22,8 @@ function pressKey(key: string) {
 
 /** How long the controls stay after the pointer last moved. */
 const CONTROLS_MS = 2500;
+/** With the laser or the highlighter, they come only for a pointer this near the bottom (px). */
+const CONTROLS_NEAR_PX = 120;
 /** A swipe: this far across, more across than down. */
 const SWIPE_PX = 50;
 
@@ -26,7 +32,7 @@ const SWIPE_PX = 50;
  * draw it: from the chosen slide, hidden ones skipped unless something pressed opens one (issue #844), each slide's
  * animations a click at a time and its transition as it comes (issue #652).
  * Arrows, space, Page Up/Down, a click or a swipe move on; Home and End go to the first and last;
- * B blacks the screen; O shows the whole canvas (issue #831); Escape stops, back on the slide it stopped at. The
+ * B blacks the screen; L holds the laser pointer and H the highlighter (issue #890); O shows the whole canvas (issue #831); Escape stops, back on the slide it stopped at. The
  * presenter's view is the built-in Presenter screen template (issue #682):
  * the slide, the next one, its notes, the clock and the time, as a stage
  * screen shows them.
@@ -92,6 +98,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
     const to = placeRef.current.cut.findIndex((one) => one.deck?.slideId === slideId);
     if (to >= 0) setIndex(to);
   }, []);
+  // Something on it that starts an animation (issue #832).
+  const { lists, press } = useDeckPresses(current?.id);
+  const pressing = useMemo(() => ({ lists, onPress: press }), [lists, press]);
+  const { here: pointed, tool, pick, wipe } = usePointing();
+  const pressesShown = showPresses.use();
   const close = useCallback(() => onClose(current?.id ?? startSlideId), [onClose, current?.id, startSlideId]);
   const go = useCallback((to: number | null) => {
     setBlack(false);
@@ -149,6 +160,10 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
                   ? () => setBlack((on) => !on)
                   : key === "o" || key === "O"
                     ? toggleOverview
+                    : (key === "l" || key === "L" || key === "h" || key === "H") && !overview && !presenter
+                      ? () => pick(key.toLowerCase() === "l" ? "laser" : "highlighter")
+                    : key === "Escape" && tool
+                      ? () => pick(null)
                     : key === "Escape"
                       ? overview
                         ? toggleOverview
@@ -161,7 +176,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
     };
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
-  }, [go, next, previous, last, close, overview, toggleOverview]);
+  }, [go, next, previous, last, close, overview, presenter, toggleOverview, tool]);
 
   // A slide that moves on by itself (its `seconds`, PowerPoint's "After"), from its last step; not while blacked out.
   const advance = black || overview ? undefined : at?.deck?.advance;
@@ -171,7 +186,8 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
     return () => clearTimeout(timer);
   }, [advance, index, next, go]);
 
-  const moved = () => {
+  const moved = (event?: PointerEvent) => {
+    if (tool && event && event.clientY < window.innerHeight - CONTROLS_NEAR_PX) return setControls(false);
     setControls(true);
     if (hide.current) clearTimeout(hide.current);
     hide.current = setTimeout(() => setControls(false), CONTROLS_MS);
@@ -188,10 +204,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
       className="relative h-full w-full cursor-pointer select-none"
       onClick={() => {
         if (swiped.current) swiped.current = false;
-        else go(next);
+        // A tool in hand never moves the slides, beside the slide either.
+        else if (!tool) go(next);
       }}
       onPointerDown={(event) => {
-        if (event.pointerType !== "mouse") swipe.current = { x: event.clientX, y: event.clientY };
+        if (event.pointerType !== "mouse" && !tool) swipe.current = { x: event.clientX, y: event.clientY };
       }}
       onPointerUp={(event) => {
         const from = swipe.current;
@@ -212,14 +229,18 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
       {current && !black ? (
         <DeckHtmlHere.Provider value={htmlControl}>
           <DeckGoToHere.Provider value={goToSlide}>
+            <DeckPressHere.Provider value={pressing}>
+            <DeckPointingHere.Provider value={pointed}>
             {overview ? <CanvasOverview document={document} look={look} slideId={current.id} step={at?.deck?.step ?? 0} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
+            </DeckPointingHere.Provider>
+            </DeckPressHere.Provider>
           </DeckGoToHere.Provider>
         </DeckHtmlHere.Provider>
       ) : null}
     </div>
   );
   return (
-    <div ref={box} className="fixed inset-0 z-50 flex bg-black text-white" onPointerMove={moved} role="dialog" aria-modal aria-label={t("slidesApp.playing")} data-testid="deck-player" data-presenter={presenter || undefined}>
+    <div ref={box} className="fixed inset-0 z-50 flex bg-black text-white" onPointerMove={moved} onPointerDown={moved} role="dialog" aria-modal aria-label={t("slidesApp.playing")} data-testid="deck-player" data-presenter={presenter || undefined}>
       {presenter ? (
         // The Presenter template (issue #682), as a stage screen draws it; a click on it moves on too.
         <div className="relative h-full w-full cursor-pointer" onClick={() => go(next)} data-testid="deck-player-presenter" data-index={index} data-slide-id={current?.id}>
@@ -245,6 +266,24 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
         <Control label={t("slidesApp.canvas.overview")} onClick={toggleOverview} pressed={overview === "open"} testId="deck-player-overview-toggle">
           <MapIcon />
         </Control>
+        {!presenter && !overview ? (
+          <>
+            <Control label={t("screens.pointing.laser")} onClick={() => pick("laser")} pressed={tool === "laser"} testId="deck-player-laser">
+              <Pointer />
+            </Control>
+            <Control label={t("screens.pointing.highlighter")} onClick={() => pick("highlighter")} pressed={tool === "highlighter"} testId="deck-player-highlighter">
+              <Highlighter />
+            </Control>
+            {wipe ? (
+              <Control label={t("screens.pointing.wipe")} onClick={wipe} testId="deck-player-wipe">
+                <Eraser />
+              </Control>
+            ) : null}
+            <Control label={t("screens.pointing.presses")} onClick={() => showPresses.set(!pressesShown)} pressed={pressesShown} testId="deck-player-presses">
+              <CircleDot />
+            </Control>
+          </>
+        ) : null}
         {publicly ? null : (
           <Control label={presenter ? t("slidesApp.playAudience") : t("slidesApp.playPresenter")} onClick={() => setPresenter((on) => !on)} pressed={presenter} testId="deck-player-presenter-toggle">
             {presenter ? <MonitorPlay /> : <PanelRight />}

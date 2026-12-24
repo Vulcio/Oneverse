@@ -25,6 +25,7 @@ import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { announceSetChanged } from "../setlists/set-announce.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { importingWhere, isImporting, lockDeck, isUntouched, recordSlidesMade, saveDeckDocument, takeItsPlace, type SlidesMade, type DeckImportJob } from "./deck-history.js";
+import { fontFileType } from "./font-file.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
@@ -322,9 +323,11 @@ export class DecksService {
   }
 
   /** A picture, a video or a sound for its slides; the document then refers to it by id. Counts against the deck's team's pool, else the uploader's. */
-  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound" | "shader", file: UploadedDiskFile) {
+  async addFile(user: AuthenticatedUser, deckId: string, kind: "picture" | "video" | "sound" | "shader" | "font" | "html", file: UploadedDiskFile) {
     const deck = await this.changeable(user, deckId);
     if (kind === "shader") return this.addFilter(user, deck, deckId, file);
+    if (kind === "font") return this.addFont(user, deck, deckId, file);
+    if (kind === "html") return this.addHtml(user, deck, deckId, file);
     const type = deckFileType(kind, file.mimetype);
     if (!type) throw new BadRequestException(kind === "picture" ? "A picture is a JPEG, PNG, WebP, AVIF or GIF file" : kind === "sound" ? "A sound is an MP3, AAC, WAV, Ogg or FLAC file" : "A video is an MP4 or WebM file");
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
@@ -333,6 +336,34 @@ export class DecksService {
     const stored = await this.storage.putUpload(file, type.mimeType);
     const created = await this.prisma.client.deckFile.create({
       data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return presentDeckFiles([created])[0]!;
+  }
+
+  /** A font its text is drawn with (issue #882: an HTML presentation's own), if its maker lets it be. */
+  private async addFont(user: AuthenticatedUser, deck: Pick<DeckRow, "ownerTeamId">, deckId: string, file: UploadedDiskFile) {
+    if (file.size > DECK_FILE_LIMITS.font) throw new PayloadTooLargeException(`A font is up to ${DECK_FILE_LIMITS.font / 1024 / 1024} MB`);
+    const mimeType = fontFileType(await readUpload(file));
+    if (mimeType === "restricted") throw new BadRequestException("This font's maker doesn't allow it to be kept in a presentation");
+    if (mimeType === "unreadable") throw new BadRequestException("A font is a TrueType, OpenType, WOFF or WOFF2 file");
+    await this.assertCanStore(user, deck, file.size);
+    const stored = await this.storage.putUpload(file, mimeType);
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "font", storageKey: stored.hash, mimeType, filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: null, height: null, uploadedByUserId: user.id },
+      select: DECK_FILE_SELECT,
+    });
+    return presentDeckFiles([created])[0]!;
+  }
+
+  /** An HTML piece for a box on one of its slides (issue #832), kept as it is: it only ever runs walled off. */
+  private async addHtml(user: AuthenticatedUser, deck: Pick<DeckRow, "ownerTeamId">, deckId: string, file: UploadedDiskFile) {
+    if (importKind(await uploadHead(file, 4096), file.originalname) !== "html") throw new BadRequestException("An HTML piece is an .html file");
+    if (file.size > DECK_FILE_LIMITS.html) throw new PayloadTooLargeException(`This file is over ${DECK_FILE_LIMITS.html / 1024 / 1024} MB`);
+    await this.assertCanStore(user, deck, file.size);
+    const stored = await this.storage.putUpload(file, "text/html");
+    const created = await this.prisma.client.deckFile.create({
+      data: { deckId, kind: "html", storageKey: stored.hash, mimeType: "text/html", filename: file.originalname.slice(0, 200), sizeBytes: stored.sizeBytes, width: null, height: null, uploadedByUserId: user.id },
       select: DECK_FILE_SELECT,
     });
     return presentDeckFiles([created])[0]!;
