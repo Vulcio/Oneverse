@@ -22,7 +22,7 @@ try {
   await step("the editor's menu makes the link", async () => {
     await page.goto(`${SLIDES}/decks/${deck.id}`);
     await page.getByTestId("deck-more").click();
-    await page.getByTestId("deck-link").click();
+    await page.getByTestId("deck-share").click();
     await page.getByTestId("deck-link-until").selectOption("week");
     await page.getByTestId("deck-link-create").click();
     url = await page.getByTestId("deck-link-address").inputValue();
@@ -76,7 +76,7 @@ try {
     const card = page.locator("li").filter({ hasText: `Talk ${stamp}` });
     await card.getByTestId("deck-card-link").waitFor();
     await card.getByTestId("deck-card-more").click();
-    await page.getByTestId("deck-menu-link").click();
+    await page.getByTestId("deck-menu-share").click();
     await page.getByTestId("deck-link-until").selectOption("forever");
     await page.getByText("It works until you turn it off.").waitFor();
     if ((await page.getByTestId("deck-link-address").inputValue()) !== url) throw new Error("its address changed");
