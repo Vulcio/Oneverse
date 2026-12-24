@@ -1,4 +1,5 @@
 import type { ApiError } from "../error.js";
+import type { ShareTarget } from "../types/song-sharing.js";
 
 /** What every group of endpoints is built on: the client's one way to call the API, and the raw fetch for a download. */
 export interface EndpointContext {
@@ -10,3 +11,6 @@ export interface EndpointContext {
   failed: (response: Response) => Promise<ApiError>;
   fetchRetrying: (url: string, init: RequestInit) => Promise<Response>;
 }
+
+/** Where who something is shared with goes, after its `/shares/`. */
+export const shareTargetPath = (to: ShareTarget) => ("userId" in to ? `users/${to.userId}` : "teamId" in to ? `teams/${to.teamId}` : `organizations/${to.organizationId}`);

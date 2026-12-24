@@ -179,13 +179,19 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               {t("screens.operator.open")}
             </Button>
           ) : null}
-          {set.isGuest ? <LeaveSetButton setlistId={set.id} /> : null}
+          {set.isGuest && set.canLeave !== false ? <LeaveSetButton setlistId={set.id} /> : null}
         </div>
       </div>
 
       {set.isGuest ? (
         <p className="text-sm text-muted-foreground">
-          {set.teamName ? t("sets.guestReadOnlyTeam", { team: set.teamName }) : t("sets.guestReadOnly", { name: set.ownerName ?? "" })}
+          {set.canEdit
+            ? set.teamName
+              ? t("sets.guestEditsTeam", { team: set.teamName })
+              : t("sets.guestEdits", { name: set.ownerName ?? "" })
+            : set.teamName
+              ? t("sets.guestReadOnlyTeam", { team: set.teamName })
+              : t("sets.guestReadOnly", { name: set.ownerName ?? "" })}
         </p>
       ) : !set.canEdit ? (
         <div className="flex flex-col gap-2">
@@ -238,10 +244,10 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
       {set.canEdit ? (
         <div className="flex flex-col gap-6">
           {/* Who can play on the date it was made for (issue #520). */}
-          {set.fromEvent && set.teamId ? <SetAvailabilityCard setlistId={set.id} /> : null}
+          {set.fromEvent && set.teamId && set.canShare !== false ? <SetAvailabilityCard setlistId={set.id} /> : null}
           {/* Those asking to edit it (issue #578), for the people who edit it through its date. */}
-          {set.fromEvent ? <SetEditRequestsCard setlistId={set.id} /> : null}
-          <ShareCard setlistId={set.id} title={setlistTitle(set, t, i18n.language)} />
+          {set.fromEvent && set.canShare !== false ? <SetEditRequestsCard setlistId={set.id} /> : null}
+          {set.canShare !== false ? <ShareCard setlistId={set.id} ownerTeamId={set.teamId} title={setlistTitle(set, t, i18n.language)} /> : null}
           <DetailsCard
             set={set}
             teams={teams}

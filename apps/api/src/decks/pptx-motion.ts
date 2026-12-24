@@ -1,4 +1,5 @@
 import { DeckAnimationSchema, deckNewAnimation, generateId, ID_PREFIXES, type DeckAnimation, type DeckAnimationKind, type DeckDirection, type DeckEffect, type DeckElement, type DeckSlide, type DeckTransition } from "@oneverse/core";
+import { allOf, childOf, elementsOf, wordsIn, type XmlNode } from "./office-xml.js";
 
 /**
  * A PowerPoint slide's transition and animations read into ours (issue #652,
@@ -10,58 +11,8 @@ import { DeckAnimationSchema, deckNewAnimation, generateId, ID_PREFIXES, type De
  * is left out.
  */
 
-/** One XML element: its name as written (`p:cTn`), its attributes, its elements. */
-interface XmlNode {
-  name: string;
-  attrs: Record<string, string>;
-  children: XmlNode[];
-  /** The words directly in it (`<p:attrName>ppt_x</p:attrName>`). */
-  text: string;
-}
-
-/** Enough of an XML reader for a slide's parts: elements, attributes and their words; comments skipped. */
-export function readXml(xml: string): XmlNode {
-  const root: XmlNode = { name: "#root", attrs: {}, children: [], text: "" };
-  const stack = [root];
-  const tags = /<(\/)?([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/)?>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>/g;
-  let after = 0;
-  for (const match of xml.matchAll(tags)) {
-    stack.at(-1)!.text += xml.slice(after, match.index).trim();
-    after = match.index + match[0].length;
-    const [, closing, name, attributes, empty] = match;
-    if (!name) continue;
-    if (closing) {
-      let at = stack.length - 1;
-      while (at > 0 && stack[at]!.name !== name) at -= 1;
-      if (at > 0) stack.length = at;
-      continue;
-    }
-    const attrs: Record<string, string> = {};
-    for (const [, key, double, single] of (attributes ?? "").matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[key!] = double ?? single ?? "";
-    const node: XmlNode = { name, attrs, children: [], text: "" };
-    stack.at(-1)!.children.push(node);
-    if (!empty) stack.push(node);
-  }
-  return root;
-}
-
 const local = (node: XmlNode) => node.name.slice(node.name.indexOf(":") + 1);
-function first(node: XmlNode, name: string): XmlNode | undefined {
-  for (const one of node.children) {
-    if (one.name === name) return one;
-    const found = first(one, name);
-    if (found) return found;
-  }
-  return undefined;
-}
-function all(node: XmlNode, name: string, into: XmlNode[] = []): XmlNode[] {
-  for (const one of node.children) {
-    if (one.name === name) into.push(one);
-    all(one, name, into);
-  }
-  return into;
-}
-const child = (node: XmlNode | undefined, name: string) => node?.children.find((one) => one.name === name);
+const first = (node: XmlNode, name: string): XmlNode | undefined => allOf(node, name)[0];
 const ms = (value: string | undefined) => (value && /^\d+$/.test(value) ? Number(value) : 0);
 
 /** What an effect moves: a shape by its id on the slide, some of its paragraphs, or only its background. */
@@ -100,24 +51,23 @@ export interface PptxMotion {
   media?: Record<string, { loop: boolean; muted: boolean }>;
 }
 
-/** A slide's motion, from its XML. */
-export function motionOf(xml: string): PptxMotion {
-  const root = readXml(xml);
+/** A slide's motion, from its part (`p:sld`). */
+export function motionOf(root: XmlNode): PptxMotion {
   const { effects, skipped } = effectsOf(root);
-  const timed = all(root, "p:transition").find((transition) => transition.attrs.advTm !== undefined);
+  const timed = allOf(root, "p:transition").find((transition) => transition.attrs.advTm !== undefined);
   const advance = timed ? Math.min(3600, Math.max(0, ms(timed.attrs.advTm!) / 1000)) : null;
-  const hidden = all(root, "p:sld")[0]?.attrs.show === "0";
+  const hidden = /^(0|false)$/.test(root.attrs.show ?? "");
   return { transition: transitionOf(root), effects, skipped, advance: advance === null || Number.isNaN(advance) ? null : advance, hidden, media: mediaOf(root) };
 }
 
 /** How each video and sound plays (`p:video`, `p:audio` in its timing): `repeatCount="indefinite"` loops, `mute="1"` is silent. */
 function mediaOf(root: XmlNode): Record<string, { loop: boolean; muted: boolean }> {
   const found: Record<string, { loop: boolean; muted: boolean }> = {};
-  for (const node of [...all(root, "p:video"), ...all(root, "p:audio")]) {
-    const media = child(node, "p:cMediaNode");
+  for (const node of [...allOf(root, "p:video"), ...allOf(root, "p:audio")]) {
+    const media = childOf(node, "p:cMediaNode");
     const spid = media ? first(media, "p:spTgt")?.attrs.spid : undefined;
     if (!media || !spid) continue;
-    found[spid] = { loop: child(media, "p:cTn")?.attrs.repeatCount === "indefinite", muted: media.attrs.mute === "1" };
+    found[spid] = { loop: childOf(media, "p:cTn")?.attrs.repeatCount === "indefinite", muted: media.attrs.mute === "1" };
   }
   return found;
 }
@@ -136,7 +86,7 @@ const SPEEDS: Record<string, number> = { slow: 1, med: 0.75, fast: 0.5 };
  * times the slide or plays a sound.
  */
 function transitionOf(root: XmlNode): DeckTransition | null {
-  const candidates = all(root, "p:transition").flatMap((transition) => transition.children.filter((one) => !["p:sndAc", "p:extLst"].includes(one.name) && !one.name.endsWith(":sndAc")).map((effect) => ({ transition, effect })));
+  const candidates = allOf(root, "p:transition").flatMap((transition) => elementsOf(transition).filter((one) => !["p:sndAc", "p:extLst"].includes(one.name) && !one.name.endsWith(":sndAc")).map((effect) => ({ transition, effect })));
   if (candidates.length === 0) return null;
   // Morph (PowerPoint 2019's p159:morph) before the fade it falls back to elsewhere.
   const morph = candidates.find(({ effect }) => local(effect) === "morph");
@@ -179,14 +129,14 @@ function effectsOf(root: XmlNode): { effects: PptxEffect[]; skipped: number } {
   let order = 0;
   /** `click`: the main sequence's run it's in (-1 outside it); `at`: its runs' delays added up, in ms. */
   const visit = (node: XmlNode, click: number, at: number, depth: number) => {
-    for (const one of node.children) {
+    for (const one of elementsOf(node)) {
       if (one.name !== "p:cTn") {
         visit(one, click, at, depth);
         continue;
       }
       if (one.attrs.nodeType === "mainSeq") {
         // Its runs: each a click (or one starting by itself after the one before).
-        for (const run of child(one, "p:childTnLst")?.children ?? []) {
+        for (const run of elementsOf(childOf(one, "p:childTnLst"))) {
           clicks.push([]);
           visit(run, clicks.length - 1, 0, 0);
         }
@@ -200,7 +150,7 @@ function effectsOf(root: XmlNode): { effects: PptxEffect[]; skipped: number } {
         continue;
       }
       // A run inside a click starts after its own delay; the click itself waits for one.
-      const wait = depth > 0 ? ms(child(child(one, "p:stCondLst"), "p:cond")?.attrs.delay) : 0;
+      const wait = depth > 0 ? ms(childOf(childOf(one, "p:stCondLst"), "p:cond")?.attrs.delay) : 0;
       visit(one, click, at + wait, depth + 1);
     }
   };
@@ -241,25 +191,25 @@ function effectOf(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
 const LOOPS: Partial<Record<DeckEffect, DeckEffect>> = { pulse: "pulse", spin: "spin", teeter: "sway" };
 
 function readEffect(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
-  const behaviours = child(node, "p:childTnLst")?.children ?? [];
+  const behaviours = elementsOf(childOf(node, "p:childTnLst"));
   const spTgt = first(node, "p:spTgt");
   if (!spTgt?.attrs.spid) return null;
   const range = first(spTgt, "p:pRg");
   const target: PptxTarget = { spid: spTgt.attrs.spid };
   if (range) target.paragraphs = [ms(range.attrs.st), ms(range.attrs.end)];
-  else if (child(spTgt, "p:bg")) target.background = true;
+  else if (childOf(spTgt, "p:bg")) target.background = true;
 
   const id = Number(node.attrs.presetID ?? 0);
   const subtype = Number(node.attrs.presetSubtype ?? 0);
-  const delay = ms(child(child(node, "p:stCondLst"), "p:cond")?.attrs.delay) / 1000;
+  const delay = ms(childOf(childOf(node, "p:stCondLst"), "p:cond")?.attrs.delay) / 1000;
   let duration = 0;
   for (const behaviour of behaviours) {
     const timed = first(behaviour, "p:cTn");
-    const each = ms(timed?.attrs.dur) * (timed?.attrs.autoRev === "1" ? 2 : 1) + ms(child(child(timed, "p:stCondLst"), "p:cond")?.attrs.delay);
+    const each = ms(timed?.attrs.dur) * (timed?.attrs.autoRev === "1" ? 2 : 1) + ms(childOf(childOf(timed, "p:stCondLst"), "p:cond")?.attrs.delay);
     if (each > 1) duration = Math.max(duration, each);
   }
   const filters = behaviours.filter((one) => one.name === "p:animEffect").map((one) => one.attrs.filter ?? "");
-  const moves = behaviours.filter((one) => one.name === "p:anim" && all(one, "p:attrName").some((name) => /^ppt_[xy]$/.test(name.text)));
+  const moves = behaviours.filter((one) => one.name === "p:anim" && allOf(one, "p:attrName").some((name) => /^ppt_[xy]$/.test(wordsIn(name).trim())));
   const scale = behaviours.find((one) => one.name === "p:animScale");
   const turn = behaviours.find((one) => one.name === "p:animRot");
   const motion = behaviours.find((one) => one.name === "p:animMotion");
@@ -279,7 +229,7 @@ function readEffect(node: XmlNode, kind: DeckAnimationKind): PptxEffect | null {
     }
     if (scale) {
       if (first(scale, "p:cTn")?.attrs.autoRev === "1" || id === 26) return { ...base, kind, effect: "pulse" };
-      const by = Number(child(scale, "p:by")?.attrs.x ?? 150000) / 100000;
+      const by = Number(childOf(scale, "p:by")?.attrs.x ?? 150000) / 100000;
       return { ...base, kind, effect: "grow", ...(by !== 1.5 && by > 0 ? { amount: Math.round(by * 100) / 100 } : {}) };
     }
     return null;

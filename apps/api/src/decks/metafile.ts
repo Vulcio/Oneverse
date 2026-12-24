@@ -12,7 +12,7 @@ import { signsOf } from "./symbol-fonts.js";
  * EMF that holds only GDI+ drawing).
  */
 export async function metafilePicture(file: Buffer): Promise<{ png: Buffer; width: number; height: number } | null> {
-  const canvas = file.length >= 22 && file.readUInt32LE(0) === 0x9ac6cdd7 ? readWmf(file) : file.length >= 88 && file.readUInt32LE(0) === 1 && file.toString("latin1", 40, 44) === " EMF" ? readEmf(file) : null;
+  const canvas = file.length >= 22 && file.readUInt32LE(0) === 0x9ac6cdd7 ? readWmf(file) : file.length >= 24 && file.readUInt32LE(0) === 0x00090001 ? readWmf(withPage(file)) : file.length >= 88 && file.readUInt32LE(0) === 1 && file.toString("latin1", 40, 44) === " EMF" ? readEmf(file) : null;
   const svg = await canvas?.svg();
   if (!canvas || !svg) return null;
   const png = await sharp(Buffer.from(svg), { limitInputPixels: LONGEST * LONGEST, unlimited: true }).timeout({ seconds: 30 }).png().toBuffer();
@@ -383,6 +383,21 @@ function use(canvas: Canvas, tool: Tool | undefined) {
 }
 
 // WMF ------------------------------------------------------------------------
+
+/** A drawing without the header that says its page (as an object's picture is kept): given one, from the window its first records set. */
+function withPage(file: Buffer): Buffer {
+  const header = Buffer.alloc(22);
+  let [x, y] = [0, 0];
+  for (let at = 18; at + 10 <= file.length; at += Math.max(6, file.readUInt32LE(at) * 2)) {
+    const type = file.readUInt16LE(at + 4);
+    if (type === 0x20b) [y, x] = [file.readInt16LE(at + 6), file.readInt16LE(at + 8)];
+    if (type !== 0x20c) continue;
+    const [height, width] = [file.readInt16LE(at + 6), file.readInt16LE(at + 8)];
+    [x, y, x + width, y + height].forEach((side, index) => header.writeInt16LE(Math.max(-32768, Math.min(32767, side)), 6 + index * 2));
+    break;
+  }
+  return Buffer.concat([header, file]);
+}
 
 function readWmf(file: Buffer): Canvas | null {
   const box = [6, 8, 10, 12].map((at) => file.readInt16LE(at)) as [number, number, number, number];

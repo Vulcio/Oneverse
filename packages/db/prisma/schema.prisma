@@ -407,6 +407,8 @@ model User {
   addedSongLinks            SongLink[]               @relation("SongLinkAddedBy")
   ownedSetlists             Setlist[]                @relation("SetlistOwnerUser")
   guestSetlists             SetlistGuest[]
+  setlistShares             SetlistShare[]           @relation("SetlistShareUser")
+  setlistsShared            SetlistShare[]           @relation("SetlistShareBy")
   setEditRequests           SetEditRequest[]         @relation("SetEditRequester")
   setEditDecisions          SetEditRequest[]         @relation("SetEditDecider")
   sharedSetlistItems        SetlistItem[]            @relation("SetlistItemSharedBy")
@@ -768,6 +770,7 @@ model Team {
   ownedMediaCollections  MediaCollection[]       @relation("MediaCollectionOwnerTeam")
   ownedQuizzes           Quiz[]                  @relation("QuizOwnerTeam")
   songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
+  setlistShares          SetlistShare[]
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
   ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
@@ -955,6 +958,7 @@ model Organization {
   ownedQuizzes          Quiz[]                   @relation("QuizOwnerOrganization")
   ownedVersions         SongVersion[]            @relation("VersionOwnerOrganization")
   songbookShares        SongbookShare[]          @relation("SongbookShareOrganization")
+  setlistShares         SetlistShare[]
   // Archives of its teams' songs, songbooks and sets (issue #351).
   contentArchives       ContentArchive[]         @relation("ContentArchiveOrganization")
   songRequests          SongRequest[]
@@ -1703,6 +1707,7 @@ model Setlist {
   notes             Note[]
   shareLink         SetlistShareLink?
   guests            SetlistGuest[]
+  shares            SetlistShare[]
   ownershipRequests SongOwnershipRequest[]
   // Multitracks recorded for this set (issue #127).
   multitrackFiles   Attachment[]           @relation("AttachmentMultitrackSetlist")
@@ -2393,6 +2398,35 @@ enum SetEditRequestStatus {
   PENDING
   GRANTED
   DECLINED
+}
+
+/// A set shared by name (issue #921) with a person, a team or an
+/// organisation: they open it as a link's guests do; with `canEdit`, they
+/// change it too - not delete it, give it away or share it on. A team's share
+/// is its members', present and future; an organisation's is to view only.
+model SetlistShare {
+  id             String   @id @default(cuid())
+  setlistId      String
+  userId         String?
+  teamId         String?
+  organizationId String?
+  canEdit        Boolean  @default(false)
+  sharedById     String?
+  createdAt      DateTime @default(now())
+
+  setlist      Setlist       @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  user         User?         @relation("SetlistShareUser", fields: [userId], references: [id], onDelete: Cascade)
+  team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sharedBy     User?         @relation("SetlistShareBy", fields: [sharedById], references: [id], onDelete: SetNull)
+
+  @@unique([setlistId, userId])
+  @@unique([setlistId, teamId])
+  @@unique([setlistId, organizationId])
+  @@index([userId])
+  @@index([teamId])
+  @@index([organizationId])
+  @@index([sharedById])
 }
 
 model SetlistGuest {

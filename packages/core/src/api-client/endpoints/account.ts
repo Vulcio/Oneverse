@@ -7,7 +7,7 @@ import type { DisplaySettings } from "../types/charts.js";
 import type { AwayDays, LineupPlace, MyEventDate, MyEventDateDetail, OpenPlace } from "../types/events.js";
 import type { MyNotificationPreferences, NotificationPage, PushDevice } from "../types/notifications.js";
 import type { OfflinePin, OfflinePinKind, OfflineSyncCheck, OfflineSyncResponse, SongOfflineCopy } from "../types/offline.js";
-import type { PeopleOverview } from "../types/song-sharing.js";
+import type { PeopleOverview, Person } from "../types/song-sharing.js";
 import type { ArchiveOwnerRef, ContentArchive, StorageUsage } from "../types/storage.js";
 import type { EndpointContext } from "./context.js";
 
@@ -116,6 +116,8 @@ export function accountEndpoints({ request, baseUrl }: EndpointContext) {
       request<OfflinePin>("/offline/pins", { method: "PUT", body: JSON.stringify({ kind, targetId, includeAudio }) }),
     unpinOffline: (kind: OfflinePinKind, targetId: string) => request<void>(`/offline/pins/${kind}/${targetId}`, { method: "DELETE" }),
     getOfflineSongs: (ids: string[]) => request<SongOfflineCopy[]>("/offline/songs", { method: "POST", body: JSON.stringify({ ids }) }),
+    /** Who one may share a set with by name (issue #921): one's people, and one's teammates. */
+    getPeopleToShareWith: () => request<Person[]>("/people/to-share-with"),
     getPeople: () => request<PeopleOverview>("/people"),
     /** Asks someone to connect, by email or (someone from your teams) id; `connected` when they'd already asked you. */
     requestConnection: (to: { email?: string; userId?: string }) =>

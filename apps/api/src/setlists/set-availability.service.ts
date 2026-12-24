@@ -25,7 +25,7 @@ export class SetAvailabilityService {
 
   async forSet(user: AuthenticatedUser, setlistId: string): Promise<SetAvailability> {
     const { set, access } = await this.sets.findViewable(user, setlistId);
-    if (!access.canEdit) throw new ForbiddenException("Only those who can edit the set see who can play");
+    if (!access.canEdit || access.byShare) throw new ForbiddenException("Only those who can edit the set see who can play");
     // An organisation's date has one set for all its groups (issue #578): who can play in the
     // group one is an admin of, else in the group that owns the set.
     const rows = await this.prisma.client.teamEventDate.findMany({

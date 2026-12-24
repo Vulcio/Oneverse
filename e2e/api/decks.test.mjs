@@ -10,6 +10,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import PptxGenJS from "pptxgenjs";
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 import { noticesOdp } from "../lib/odp.mjs";
+import { radarsAsSurfaces } from "../lib/pptx-charts.mjs";
 import { embedFonts, eot } from "../lib/pptx-fonts.mjs";
 
 const admin = await user("Decks global admin");
@@ -166,12 +167,13 @@ const clipBytes = Buffer.from(`\0\0\0\x18ftypmp42 a video ${stamp}`);
 const bellBytes = Buffer.from(`ID3 a sound ${stamp}`);
 one.addMedia({ type: "video", data: `video/mp4;base64,${clipBytes.toString("base64")}`, x: 5, y: 4, w: 2, h: 1.125, objectName: "Clip" });
 one.addMedia({ type: "audio", data: `audio/mp3;base64,${bellBytes.toString("base64")}`, x: 12, y: 6.5, w: 0.5, h: 0.5, objectName: "Bell" });
-// A column chart, drawn as shapes and words; a radar chart, which isn't (left out and counted).
+// A column chart, drawn as shapes and words; a surface chart, which isn't (left out and counted).
 one.addChart(pptx.ChartType.bar, [{ name: "Gifts", labels: ["Jan", "Feb"], values: [3, 5] }], { x: 0.5, y: 0.5, w: 4, h: 3 });
 one.addChart(pptx.ChartType.radar, [{ name: "Gifts", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4] }], { x: 7, y: 5, w: 3, h: 2 });
 // Its first slide given what PowerPoint writes for animations and a transition (issue #652): the title flies in
 // from the left on a click, the list comes in a point a click, and the slide pushes in from the bottom.
 const files = unzipSync(new Uint8Array(await pptx.write({ outputType: "nodebuffer" })));
+radarsAsSurfaces(files);
 const first = strFromU8(files["ppt/slides/slide1.xml"]);
 const idOf = (words) => new RegExp(`<p:cNvPr id="(\\d+)"[^>]*>(?:(?!<p:cNvPr).)*?${words}`, "s").exec(first)?.[1];
 const effectXml = (id, spid, preset, subtype, paragraph) => {
@@ -255,7 +257,7 @@ const columns = agenda?.elements.filter((element) => element.kind === "shape" &&
 const months = agenda?.elements.filter((element) => element.kind === "text" && ["Jan", "Feb"].includes(element.paragraphs[0]?.runs[0]?.text));
 check("…a column chart drawn from its figures, as shapes and words grouped together", columns?.length === 2 && columns[1].h > columns[0].h && months?.length === 2 && new Set([...columns, ...months].map((element) => element.group)).size === 1, JSON.stringify(agenda?.elements.filter((element) => element.group)));
 check("…a hidden slide kept hidden, with the time it moves on after", agenda?.hidden === true && agenda.seconds === 4 && welcome?.hidden === false && welcome.seconds === null, JSON.stringify({ hidden: agenda?.hidden, seconds: agenda?.seconds }));
-check("…and says what it left out: the radar chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
+check("…and says what it left out: the surface chart", fromPptx?.importing?.state === "done" && fromPptx.importing.done === 2 && fromPptx.importing.leftOut?.charts === 1, JSON.stringify(fromPptx?.importing));
 const chartPlace = fromPptx?.importing?.leftOutAt?.find((place) => place.kind === "charts");
 check("…and where: the chart's slide and box on the canvas (issue #683)", chartPlace?.slideId === agenda?.id && chartPlace.w > 0 && chartPlace.h > 0 && chartPlace.x > 960, JSON.stringify(fromPptx?.importing));
 const flying = welcome?.animations?.find((animation) => animation.target === title?.id);

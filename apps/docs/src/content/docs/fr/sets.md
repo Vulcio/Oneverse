@@ -254,15 +254,27 @@ Sous **Format**, **PDF** fait un seul PDF du déroulé, ses réglages repliés s
 
 **ChordPro** fait un .zip avec un fichier ChordPro par chant, numérotés dans l'ordre du déroulé, pour des applications comme OnSong, SongbookPro ou ChordPro : chacun dans la tonalité du déroulé, ses parties dans l'ordre où la version les chante, avec son titre, ses crédits, sa tonalité, son tempo et son capodastre. Décochez un chant sous **Chants** pour le laisser de côté, puis **Télécharger le .zip**.
 
-## Partager un déroulé avec des invités
+## Partager un déroulé
 
-Sous **Partager**, **Créer un lien de partage** et envoyez-le à qui doit voir le déroulé - un musicien invité, par exemple. Toute personne connectée qui l'ouvre peut lire chaque chant du déroulé, même ceux qui ne sont pas dans sa bibliothèque, et garder ses propres notes. Elle ne peut pas le modifier.
+### Avec des personnes et des équipes
+
+Sous **Partager**, choisissez avec qui : une de vos [personnes](/fr/people/) ou quelqu'un d'une de vos équipes, une équipe ou une organisation dont vous faites partie. Prenez **Peut lire** ou **Peut modifier**, puis **Partager**. Aucun lien à envoyer : le déroulé apparaît dans leurs déroulés, marqué **Partagé avec vous**, et une personne est prévenue.
+
+- **Peut lire** : on ouvre le déroulé, on lit tous ses chants, même ceux qui ne sont pas dans sa bibliothèque, et on garde ses propres notes.
+- **Peut modifier** : on change aussi le déroulé - ses chants et leur ordre, son nom et sa date. On y ajoute des chants de sa propre bibliothèque, sans jamais voir la vôtre au-delà des chants du déroulé. On ne peut pas le supprimer, le donner à quelqu'un d'autre, le partager, ni confier ses [segments](#segments) à une équipe.
+- Le partage avec une équipe vaut pour ses membres, actuels et futurs : qui quitte l'équipe n'a plus le déroulé. Une organisation ne fait que le lire.
+
+Changez ce que quelqu'un peut faire dans la même liste, ou arrêtez de partager avec la croix à côté de son nom. Seuls ceux à qui le déroulé appartient le partagent : son propriétaire, ou, pour le déroulé d'une équipe, ses administrateurs et les personnes qui le modifient pour sa date.
+
+### Avec un lien
+
+Pour qui vous ne pouvez pas choisir là - un musicien invité, par exemple - **Créer un lien de partage** et envoyez-le-lui. Toute personne connectée qui l'ouvre peut lire chaque chant du déroulé, même ceux qui ne sont pas dans sa bibliothèque, et garder ses propres notes. Elle ne peut pas le modifier.
 
 - **Réinitialiser le lien** arrête l'ancien lien ; les personnes déjà inscrites gardent l'accès.
 - **Désactiver le lien** empêche de nouvelles personnes de rejoindre.
 - **Invités** liste qui a rejoint ; vous pouvez les retirer.
 
-Un invité peut **Quitter le déroulé** à tout moment.
+Une personne avec qui un déroulé est partagé, par lien ou par son nom, peut **Quitter le déroulé** à tout moment. Partagé avec une équipe ou une organisation, il reste dans les déroulés de ses membres.
 
 ## Passer un déroulé à une équipe, ou l'inverse
 

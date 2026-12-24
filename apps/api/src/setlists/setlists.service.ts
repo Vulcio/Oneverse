@@ -21,7 +21,7 @@ import type {
 } from "./dto/setlist.dto.js";
 import { NotesService } from "../notes/notes.service.js";
 import { songImageUrl } from "../artwork/song-image-url.js";
-import { SetlistAccessService, SONG_SELECT, type SetRow, type SongRow } from "./setlist-access.service.js";
+import { SetlistAccessService, sharedWithUser, SONG_SELECT, type EditablePart, type SetRow, type SongRow } from "./setlist-access.service.js";
 import { SongOwnershipService } from "./song-ownership.service.js";
 import { ArrangementsService } from "../arrangements/arrangements.service.js";
 import { setOrder } from "../common/utils/set-order.js";
@@ -127,12 +127,16 @@ export class SetlistsService {
           // One of its segments is given to a team of theirs (issue #887).
           { segments: { some: { teamId: { in: memberTeamIds } } } },
           { guests: { some: { userId: user.id } } },
+          // Shared with them, a team or an organisation of theirs (issue #921).
+          { shares: { some: sharedWithUser(user.id) } },
         ],
       },
       include: {
         ownerTeam: { select: { name: true } },
         eventDates: { select: { id: true, eventId: true, date: true, event: { select: { teamId: true, timeZone: true } } } },
         ownerUser: { select: { displayName: true } },
+        guests: { where: { userId: user.id }, select: { id: true } },
+        shares: { where: { userId: user.id }, select: { id: true } },
         _count: { select: { items: true } },
       },
     });
@@ -143,7 +147,7 @@ export class SetlistsService {
     const eventDates = rows.flatMap((set) => set.eventDates);
     // On its line-up, or joined it (signedUpFor).
     const people = await signedUpFor(this.prisma.client, eventDates.map((date) => ({ eventId: date.eventId, date: date.date.toISOString().slice(0, 10) })));
-    // Let in by a set's share link: theirs to follow too, unless they're its guest and declined their place.
+    // Let in by a set's share link, or by name (issue #921; not a whole team's share): theirs to follow too, unless they're its guest and declined their place.
     const declined = new Set((await this.prisma.client.teamEventAssignment.findMany({ where: { userId: user.id, status: "DECLINED", OR: eventDates.map((date) => ({ eventId: date.eventId, date: date.date })) }, select: { eventId: true, date: true } })).map((row) => signupKey(row.eventId, row.date.toISOString().slice(0, 10))));
     const now = new Date();
     // Who edits it (issues #520, #578): its owner, its team's admins, and the people of the date's editing teams.
@@ -167,7 +171,7 @@ export class SetlistsService {
         ...(date && {
           signedUp: set.eventDates.some((d) => {
             const key = signupKey(d.eventId, d.date.toISOString().slice(0, 10));
-            return !!people.get(key)?.includes(user.id) || (isGuest && !declined.has(key));
+            return !!people.get(key)?.includes(user.id) || (isGuest && set.guests.length + set.shares.length > 0 && !declined.has(key));
           }),
         }),
         // Over (issue #642): an event's date in its team's time zone, a set made by hand on its own date (UTC);
@@ -192,6 +196,7 @@ export class SetlistsService {
     const owners = new Map(
       (await this.prisma.client.setlist.findMany({ where: { id: { in: sets.map((set) => set.id) } }, select: { id: true, ownerUserId: true, ownerTeamId: true } })).map((set) => [set.id, set]),
     );
+    const rights = await this.sets.accessAll(user, [...owners.values()]);
     const holding = new Set(
       (await this.prisma.client.setlistItem.findMany({ where: { setlistId: { in: sets.map((set) => set.id) }, songVersionId }, select: { setlistId: true } })).map((item) => item.setlistId),
     );
@@ -204,7 +209,7 @@ export class SetlistsService {
         ...set,
         ...(set.teamId && { recentPlays: plays.get(set.teamId) ?? null }),
         hasSong: holding.has(set.id),
-        canAddSong: (await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, await this.sets.pickableWhere(user, { set: owners.get(set.id)!, segments: null })] } })) > 0,
+        canAddSong: (await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, await this.sets.pickableWhere(user, { set: owners.get(set.id)!, segments: null, byShare: rights.get(set.id)?.byShare })] } })) > 0,
       })),
     );
   }
@@ -327,6 +332,9 @@ export class SetlistsService {
       // False for those who edit it through its date (issues #520, #578): they edit it, but don't delete it or give it away.
       canManage: access.canManage,
       isGuest: access.isGuest,
+      // Who else opens it is theirs to say, not theirs who edit it through a share (issue #921).
+      canShare: access.canEdit && !access.byShare,
+      canLeave: access.isGuest && (await this.sets.ownInvitations(user.id, set.id)),
       canAskToEdit,
       myEditRequest,
       // Songs it may still ask for (issue #621): its organisation's limit (null none) and how many were asked.
@@ -367,7 +375,7 @@ export class SetlistsService {
           sharedBy: shown && item.sharedBy ? { id: item.sharedBy.id, displayName: item.sharedBy.displayName } : null,
           ownershipRequest: requestId ? { id: requestId, canDecide: song.ownerUserId === user.id } : null,
           // A team admin can ask for (or, owning it, hand over) a personal song shared into a team set.
-          canRequestOwnership: access.canEdit && shown && sharedPersonalSong && !requestId,
+          canRequestOwnership: access.canEdit && !access.byShare && shown && sharedPersonalSong && !requestId,
           songbookReferences: shown ? (referencesBySong.get(song.id) ?? []) : [],
           versions: siblingsByWork.get(song.workId) ?? [],
           // The arrangement it's played in (null: as written), and the others it could be.
@@ -448,6 +456,7 @@ export class SetlistsService {
           ...(teamId ? { user: { teamMemberships: { some: { teamId } } } } : { userId: user.id }),
         },
       });
+      await tx.setlistShare.deleteMany({ where: { setlistId: set.id, ...(teamId ? { teamId } : { userId: user.id }) } });
     });
   }
 
@@ -489,7 +498,8 @@ export class SetlistsService {
     const { set } = part;
     // A segment's team's own song (issue #887): read in the set as shared by who adds it.
     let sharedByUserId: string | null = null;
-    if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) {
+    if (dto.songVersionId && part.byShare) sharedByUserId = await this.addedThroughShare(user, part, dto.songVersionId);
+    else if (dto.songVersionId && !(await this.isAddable(set, dto.songVersionId))) {
       if (part.segments) {
         if (!(await this.prisma.client.songVersion.count({ where: { AND: [{ id: dto.songVersionId }, await this.sets.segmentSongsWhere(user, part)] } }))) throw this.notAddable(set);
         sharedByUserId = user.id;
@@ -657,6 +667,7 @@ export class SetlistsService {
     if (dto.autoplay !== undefined) throw new BadRequestException("Only a presentation plays by itself");
     if (dto.media !== undefined) throw new BadRequestException("Only photos, a video or audio of the set's own are changed here");
     const itemSongId = item.songVersionId;
+    let switchedBy: string | null = null;
     if (dto.songVersionId !== undefined && dto.songVersionId !== itemSongId) {
       const [current, next] = await Promise.all([
         this.prisma.client.songVersion.findUniqueOrThrow({ where: { id: itemSongId }, select: { workId: true } }),
@@ -665,7 +676,8 @@ export class SetlistsService {
       if (!next || next.workId !== current.workId) {
         throw new BadRequestException("Can only switch to another version of the same song");
       }
-      await this.assertAddable(set, dto.songVersionId);
+      if (part.byShare) switchedBy = await this.addedThroughShare(user, part, dto.songVersionId);
+      else await this.assertAddable(set, dto.songVersionId);
     }
     // Another version plays the team's usual arrangement of it (an arrangement belongs to one version).
     const switching = dto.songVersionId !== undefined && dto.songVersionId !== itemSongId;
@@ -686,7 +698,7 @@ export class SetlistsService {
       where: { id: itemId },
       data: {
         // A version picked from what's addable needs no sharing.
-        ...(switching && { songVersionId, sharedByUserId: null }),
+        ...(switching && { songVersionId, sharedByUserId: switchedBy }),
         ...(arrangementId !== undefined && { arrangementId }),
         ...(dto.transposeSteps !== undefined && { transposeSteps: dto.transposeSteps }),
         ...(dto.tempoOverride !== undefined && { tempoOverride: dto.tempoOverride }),
@@ -822,7 +834,7 @@ export class SetlistsService {
 
   /** A segment (issue #887): at the end, empty; or starting at an item, which goes in it with those after it, down to the next one. */
   async addSegment(user: AuthenticatedUser, setlistId: string, dto: AddSetSegmentDto) {
-    const set = await this.sets.findEditable(user, setlistId);
+    const set = await (dto.teamId ? this.sets.findShareable(user, setlistId) : this.sets.findEditable(user, setlistId));
     if (dto.teamId) await this.assertSegmentTeam(user, set, dto.teamId);
     await this.prisma.client.$transaction(async (tx) => {
       const segments = await tx.setSegment.findMany({ where: { setlistId }, orderBy: { position: "asc" }, select: { id: true } });
@@ -840,7 +852,7 @@ export class SetlistsService {
 
   /** Its name, and whose it is (null: nobody's in particular). */
   async updateSegment(user: AuthenticatedUser, setlistId: string, segmentId: string, dto: UpdateSetSegmentDto) {
-    const set = await this.sets.findEditable(user, setlistId);
+    const set = await (dto.teamId ? this.sets.findShareable(user, setlistId) : this.sets.findEditable(user, setlistId));
     if (dto.teamId) await this.assertSegmentTeam(user, set, dto.teamId);
     const { count } = await this.prisma.client.setSegment.updateMany({ where: { id: segmentId, setlistId }, data: { name: dto.name, teamId: dto.teamId, repeats: dto.repeats } });
     if (count === 0) throw new NotFoundException("That segment isn't in this set any more.");
@@ -850,7 +862,10 @@ export class SetlistsService {
 
   /** The teams a segment may be given to: those the set is made for, their organisation's, and for one's own set the teams one is in. */
   async segmentTeams(user: AuthenticatedUser, setlistId: string): Promise<{ id: string; name: string }[]> {
-    return this.segmentTeamsOf(user, await this.sets.findEditable(user, setlistId));
+    const { set, access } = await this.sets.findViewable(user, setlistId);
+    // Giving a segment to a team opens the set to it: not for who it was shared with (issue #921).
+    if (access.byShare) return [];
+    return this.segmentTeamsOf(user, access.canEdit ? set : await this.sets.findEditable(user, setlistId));
   }
 
   private async segmentTeamsOf(user: AuthenticatedUser, set: SetRow) {
@@ -1194,6 +1209,16 @@ export class SetlistsService {
 
   private async isAddable(set: SetRow, songVersionId: string): Promise<boolean> {
     return (await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, await this.sets.addableWhere(set)] } })) > 0;
+  }
+
+  /**
+   * A song added by someone the set is shared with to edit (issue #921): one
+   * they see themselves, read in the set as shared by them when its owner
+   * couldn't put it there. Who shares it, if anyone needs to.
+   */
+  private async addedThroughShare(user: AuthenticatedUser, part: EditablePart, songVersionId: string): Promise<string | null> {
+    if (!(await this.prisma.client.songVersion.count({ where: { AND: [{ id: songVersionId }, await this.sets.pickableWhere(user, part)] } }))) throw this.notAddable(part.set);
+    return (await this.isAddable(part.set, songVersionId)) ? null : user.id;
   }
 
   private async assertAddable(set: SetRow, songVersionId: string): Promise<void> {

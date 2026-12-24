@@ -12,6 +12,12 @@ export const DAILY_REQUESTS = 20;
 /** Someone as others see them: name and picture, never their address (issue #661). */
 const PERSON = { id: true, displayName: true, avatarUrl: true } satisfies Prisma.UserSelect;
 
+/** Who something is shared with by name (issue #921). */
+export interface ShareTarget {
+  kind: "user" | "team" | "organization";
+  id: string;
+}
+
 /**
  * People (issue #77): the people a user is connected to, so they can share
  * songs with each other. A request goes to an email address; its owner
@@ -189,6 +195,43 @@ export class PeopleService {
         ],
       },
     });
+    await this.prisma.client.setlistShare.deleteMany({ where: { OR: [{ sharedById: user.id, userId: otherId }, { sharedById: otherId, userId: user.id }] } });
+  }
+
+  /** Who `user` shares a set with by name (issue #921): their people, and their teammates without asking first. */
+  async toShareWith(user: AuthenticatedUser) {
+    return this.prisma.client.user.findMany({
+      where: { ...this.reachableBy(user.id), NOT: { id: user.id }, deletedAt: null, bannedAt: null },
+      select: PERSON,
+      orderBy: { displayName: "asc" },
+    });
+  }
+
+  /** 403 unless `user` may share something of theirs with `to` (issue #921): one of their people or a teammate, a team or an organisation they're in - the last to view only. */
+  async assertMayShareWith(user: AuthenticatedUser, to: ShareTarget, canEdit: boolean): Promise<void> {
+    if (to.kind === "team") {
+      if (!(await this.prisma.client.team.count({ where: { id: to.id } }))) throw new NotFoundException("Team not found");
+      if (!user.isGlobalAdmin && !(await this.access.teamRole(user.id, to.id))) throw new ForbiddenException("Share with a team you're in");
+      return;
+    }
+    if (to.kind === "organization") {
+      if (canEdit) throw new BadRequestException("Shared with an organisation, it's to view only");
+      if (!(await this.access.organizationRoles(user.id)).has(to.id)) throw new ForbiddenException("Share with an organisation you're in");
+      return;
+    }
+    if (to.id === user.id) throw new BadRequestException("You have it already");
+    const otherId = to.id;
+    if (!(await this.prisma.client.user.count({ where: { AND: [{ id: otherId, deletedAt: null, bannedAt: null }, this.reachableBy(user.id)] } }))) throw new ForbiddenException("Share with one of your people, or someone in one of your teams");
+  }
+
+  private reachableBy(userId: string): Prisma.UserWhereInput {
+    return {
+      OR: [
+        { teamMemberships: { some: { team: { memberships: { some: { userId } } } } } },
+        { connectionsAsked: { some: { status: "ACCEPTED", addresseeId: userId } } },
+        { connectionsAnswered: { some: { status: "ACCEPTED", requesterId: userId } } },
+      ],
+    };
   }
 
   async isConnected(a: string, b: string): Promise<boolean> {
