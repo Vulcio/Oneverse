@@ -17,7 +17,7 @@ import type { SendTestEmailSchema } from "../../requests/index.js";
 import type { RepeatsBackfillRequest } from "../../requests/songs.js";
 import type { SongProviderSourceInput, SongProviderSourceUpdate } from "../../requests/plugins.js";
 import type { SignupInvitationSummary, TransferLink } from "../types/account.js";
-import type { AdminCommandResult, AdminCustomInstrument, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, ErrorReportingSummary, JobsStatus, MetadataSettings, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, UnusedFilesReport, UpdateUserByAdminInput } from "../types/admin.js";
+import type { AdminCommandResult, AdminCustomInstrument, AdminRole, AdminStorageStats, AdminTeamSummary, AdminUserSummary, AgentSettingsSummary, ArtistSettings, ArtworkSettings, AuthConfigSummary, BackupSummary, CollaborationSettingsSummary, ConnectedSonicServer, ErrorReportingSummary, JobsStatus, MetadataSettings, PluginsSummary, SaveAuthConfigInput, SaveStorageConfigInput, SecuritySettingsSummary, ShirTest, SongProviderSourceSummary, SonicServerOwnerRef, SonicServerSummary, StemSeparationSummary, StemSeparationTest, StorageConfigSummary, UnusedFilesReport, UpdateUserByAdminInput } from "../types/admin.js";
 import type { AdminBible, YouVersionAnswer, YouVersionSettings } from "../types/bibles.js";
 import type { CustomInstrument } from "../types/charts.js";
 import type { Announcement, NotificationServerSettingsSummary } from "../types/notifications.js";
@@ -151,6 +151,8 @@ export function adminEndpoints({ request }: EndpointContext) {
       request<PluginsSummary>(`/admin/plugins/song-provider/sources/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
     adminRemoveSongProvider: (id: string) => request<PluginsSummary>(`/admin/plugins/song-provider/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
     adminReorderSongProviders: (ids: string[]) => request<PluginsSummary>("/admin/plugins/song-provider/order", { method: "PUT", body: JSON.stringify({ ids }) }),
+    /** shir.fr's songs asked for now (issue #925). */
+    adminTestShir: () => request<ShirTest>("/admin/plugins/shir-fr/test", { method: "POST" }),
     adminTestSongProvider: (id: string) =>
       request<{ ok: boolean; message: string; source: SongProviderSourceSummary }>(`/admin/plugins/song-provider/sources/${encodeURIComponent(id)}/test`, { method: "POST" }),
     adminSaveCollaborationSettings: (data: SaveCollaborationSettingsRequest) => request<void>("/admin/collaboration", { method: "PUT", body: JSON.stringify(data) }),

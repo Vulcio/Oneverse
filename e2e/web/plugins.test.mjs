@@ -7,10 +7,12 @@
 // Editor's Replace from a file or paste… finds them too. Its versions
 // (issue #369): best rated first, each its rating and where it comes from;
 // Deezer has the song too, and taking a chart opens Auto detect's review of
-// their details combined, the link saved with the song. Fits a phone.
+// their details combined, the link saved with the song. shir.fr (issue #925),
+// turned on and tested, its songs then found the same way. Fits a phone.
 import { chromium } from "playwright";
 import { ONEVERSE, WEB, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 import { startFakeProviders } from "../lib/fake-providers.mjs";
+import { startFakeShir } from "../lib/fake-shir.mjs";
 import { FAKE_SONG_PROVIDER_KEY, startFakeSongProvider } from "../lib/fake-song-provider.mjs";
 
 let page;
@@ -25,6 +27,8 @@ for (const source of (await plugin()).sources) await api(admin, "DELETE", `/admi
 await api(admin, "DELETE", "/admin/plugins/song-provider");
 // Auto detect asks Deezer (a stand-in) and the song providers.
 const services = await startFakeProviders();
+const shir = await startFakeShir();
+await api(admin, "DELETE", "/admin/plugins/shir-fr");
 await api(admin, "PUT", "/admin/metadata", { providers: [{ key: "song_providers" }, { key: "deezer" }] });
 
 const browser = await chromium.launch();
@@ -165,15 +169,54 @@ try {
     if (await page.getByTestId("find-chords").count()) throw new Error("still offered");
   });
 
+  await step("shir.fr: turned on, and tested", async () => {
+    const at = await open(admin);
+    await at.goto(`${ONEVERSE}/admin/plugins`);
+    await at.waitForLoadState("networkidle");
+    const shirCard = at.getByTestId("plugin-shir-fr");
+    if (await shirCard.getByTestId("plugin-enabled").isChecked()) throw new Error("on by default");
+    await shirCard.getByTestId("plugin-enabled").check();
+    await shirCard.getByText("Saved here", { exact: false }).first().waitFor();
+    await shirCard.getByRole("button", { name: "Test connection" }).click();
+    await shirCard.getByTestId("shir-test").getByText("shir.fr answers: 2 songs, last changed on September 12, 2020.").waitFor();
+    if (process.env.SHOTS) await at.screenshot({ path: `${process.env.SHOTS}/admin.png`, fullPage: true });
+    await at.context().close();
+  });
+
+  await step("a song of shir.fr's: found, and its chart taken with its writers and shir.fr's name", async () => {
+    await page.goto(`${WEB}/library/new`);
+    await page.waitForLoadState("networkidle");
+    await page.fill("#song-title", "Chante la rivière");
+    const find = page.getByTestId("find-chords");
+    await find.getByRole("button", { name: "Find chords" }).click();
+    const row = find.getByTestId("find-chords-song").filter({ hasText: "Jeanne Essai" });
+    await row.getByText("JEM9991 ASA999").waitFor();
+    if (process.env.SHOTS) await find.screenshot({ path: `${process.env.SHOTS}/find.png` });
+    await row.getByRole("button", { name: "Use this chart" }).click();
+    await find.getByTestId("find-chords-source").getByText("LTC, SACEM", { exact: false }).waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/taken.png`, fullPage: true });
+    // Who sings it comes from Deezer: shir.fr only knows who wrote it.
+    await page.getByTestId("song-info-review").getByText("Jeanne Essai · ", { exact: false }).waitFor();
+    const chart = await page.locator("#song-content").inputValue();
+    if (!chart.includes("{start_of_bridge}") || !chart.includes("{key: A}")) throw new Error(chart);
+    await page.getByRole("button", { name: "Save song" }).first().click();
+    await page.waitForURL(/\/library\/(?!new)[a-z0-9]+/);
+    const song = await api(writer, "GET", `/song-versions/${page.url().split("/library/")[1].split("?")[0]}`);
+    if (!song.contributors.some((c) => c.source === "Jeanne Essai")) throw new Error(JSON.stringify(song.contributors));
+    if (!song.copyright?.endsWith("shir.fr")) throw new Error(`copyright ${song.copyright}`);
+  });
+
   await step("no page errors", async () => {
     if (errors.length) throw new Error(errors.slice(0, 3).join(" | "));
   });
 } finally {
   for (const source of (await plugin()).sources) await api(admin, "DELETE", `/admin/plugins/song-provider/sources/${source.id}`);
   await api(admin, "DELETE", "/admin/plugins/song-provider");
+  await api(admin, "DELETE", "/admin/plugins/shir-fr");
   await api(admin, "DELETE", "/admin/metadata");
   await browser.close();
   await provider.close();
   await services.close();
+  await shir.close();
 }
 finish();

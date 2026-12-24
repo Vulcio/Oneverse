@@ -556,6 +556,8 @@ export class MetadataService {
     for (const other of others) {
       match.sources.push(other.source);
       if (other.releaseDate && (!match.releaseDate || other.releaseDate.slice(0, 4) < match.releaseDate.slice(0, 4))) match.releaseDate = other.releaseDate;
+      match.artist ??= other.artist;
+      match.album ??= other.album;
       match.artworkUrl ??= other.artworkUrl;
       match.thumbnailUrl ??= other.thumbnailUrl;
       match.isrc ??= other.isrc;
