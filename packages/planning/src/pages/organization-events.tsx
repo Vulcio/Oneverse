@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
+import { OnScreensField } from "../components/event-types";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
 import { Textarea } from "@oneverse/ui/components/textarea";
@@ -550,6 +551,9 @@ function OrganizationEventDialog({
   const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, joinSupervised: !!need.joinSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
   // One set per date for all its teams (issue #578); each team edits it or views it.
   const [withSet, setWithSet] = useState(event?.withSet ?? true);
+  // Whether calendars on slides may show it, and the type it was made from, which they filter by (issue #650).
+  const [onScreens, setOnScreens] = useState(event?.onScreens ?? false);
+  const [typeId, setTypeId] = useState(event?.typeId ?? "");
   const [typeName, setTypeName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -568,6 +572,7 @@ function OrganizationEventDialog({
     setPlace(typeLocation?.name ?? "");
     if (typeLocation) setTimeZone(typeLocation.timeZone);
     setWithSet(type.withSet);
+    setOnScreens(!!type.onScreens);
     // The type's teams that edit the set; none chosen, those that use Songverse.
     const edits = (teamId: string) => ((type.editingTeamIds ?? []).length > 0 ? type.editingTeamIds!.includes(teamId) : teamOf(teamId)?.usesSongverse !== false);
     // Its teams (issue #605), each with its leaders, people and positions.
@@ -596,8 +601,8 @@ function OrganizationEventDialog({
       const booking = skipClashes ? { skipClashes: true } : {};
       const timing = { title, date, startTime, durationMinutes: Number(duration), timeZone, note: note || null, repeat: everyWeeks ? { everyWeeks: Number(everyWeeks), until: until || null } : null };
       const saving = event
-        ? api.updateOrganizationEvent(organization.id, event.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, withSet, needs: needsBody(), ...booking, ...(isAdmin ? { hostUserId } : {}) })
-        : api.createOrganizationEvent(organization.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, hostUserId, withSet, needs: needsBody(), ...booking });
+        ? api.updateOrganizationEvent(organization.id, event.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, withSet, onScreens, needs: needsBody(), ...booking, ...(isAdmin ? { hostUserId } : {}) })
+        : api.createOrganizationEvent(organization.id, { ...timing, place: place || null, locationId: locationId || null, roomIds: locationId ? roomIds : [], resources: resourceUses, hostUserId, withSet, onScreens, ...(typeId ? { typeId } : {}), needs: needsBody(), ...booking });
       return saving.then(async (saved) => {
         if (!everyWeeks) await seriesField.apply(saved.id, date);
       });
@@ -622,8 +627,9 @@ function OrganizationEventDialog({
               <Label htmlFor="org-event-type">{t("organizations.eventType")}</Label>
               <NativeSelect
                 id="org-event-type"
-                defaultValue=""
+                value={typeId}
                 onChange={(e) => {
+                  setTypeId(e.target.value);
                   const type = types.find((one) => one.id === e.target.value);
                   if (type) fromType(type);
                 }}
@@ -722,6 +728,7 @@ function OrganizationEventDialog({
               <p className="text-xs text-muted-foreground">{t("organizations.withSetHint")}</p>
             </div>
           ) : null}
+          <OnScreensField id="org-event-on-screens" checked={onScreens} onChange={setOnScreens} />
           {/* The groups it needs (issue #241), each with its leaders, people and positions (issue #605). */}
           <div className="col-span-2" data-testid="org-event-needs">
             <EventTeamsSection
@@ -761,6 +768,7 @@ function OrganizationEventDialog({
                     durationMinutes: Number(duration),
                     ...(needs[0]?.call ? { callMinutes: Number(needs[0].call) } : {}),
                     withSet,
+                    onScreens,
                     editingTeamIds: needs.filter((need) => need.editsSet).map((need) => need.teamId),
                     ...(locationId ? { locationId, roomIds } : {}),
                     resources: resourceUses,

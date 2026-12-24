@@ -58,7 +58,7 @@ export function useStageShowing({
       chart,
       bars: chart && view.song ? chartBars(chart, view.song.document) : null,
       // A deck (issue #646): its slides drawn as made, with its files.
-      deck: deck ? { document: deck.document, look: { files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns } } : null,
+      deck: deck ? { document: deck.document, look: { files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes, quizRuns } } : null,
     };
   }, [view, credits, t, presenting?.slideKey, quizRuns]);
 

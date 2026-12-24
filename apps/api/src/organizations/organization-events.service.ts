@@ -97,6 +97,8 @@ export class OrganizationEventsService {
       host: event.host,
       // One set per date, for all its groups (issue #578); the groups that edit it.
       withSet: event.withSet,
+      onScreens: event.onScreens,
+      typeId: event.typeId,
       needs: event.teamEvents.map((one) => ({ teamId: one.teamId, teamName: one.team.name, color: one.team.color, avatarUrl: one.team.avatarUrl, teamEventId: one.id, parts: storedParts(one), ...eventTeamOf(one), callMinutes: one.callMinutes, editsSet: one.editsSet })),
       canManage: role === "ADMIN" || event.hostUserId === viewer.id,
     };
@@ -119,6 +121,13 @@ export class OrganizationEventsService {
     const out = needs.map((need) => ({ ...need, editsSet: need.editsSet ?? songverse.get(need.teamId) ?? true, usesSongverse: songverse.get(need.teamId) ?? true }));
     const rank = (need: (typeof out)[number]) => (need.editsSet && need.usesSongverse ? 0 : need.usesSongverse ? 1 : 2);
     return out.sort((a, b) => rank(a) - rank(b));
+  }
+
+  /** Its type (issue #650): one of the organisation's. */
+  private async checkType(organizationId: string, typeId: string | null | undefined): Promise<string | null | undefined> {
+    if (!typeId) return typeId;
+    if ((await this.prisma.client.teamEventType.count({ where: { id: typeId, organizationId } })) === 0) throw new BadRequestException(["typeId must be one of the organisation's event types"]);
+    return typeId;
   }
 
   /** Its host: one of the organisation's members. */
@@ -173,7 +182,7 @@ export class OrganizationEventsService {
    */
   async decideTransfer(viewer: Viewer, organizationId: string, teamEventId: string, accept: boolean) {
     const role = await this.assertManager(viewer, organizationId, null);
-    const row = await this.prisma.client.teamEvent.findFirst({ where: { id: teamEventId, team: { organizationId }, transferRequestedAt: { not: null }, organizationEventId: null }, include: { team: { select: { name: true } } } });
+    const row = await this.prisma.client.teamEvent.findFirst({ where: { id: teamEventId, team: { organizationId }, transferRequestedAt: { not: null }, organizationEventId: null }, include: { team: { select: { name: true } }, type: { select: { organizationId: true } } } });
     if (!row) throw new NotFoundException("No such event waiting for the organisation");
     const who = await this.prisma.client.user.findUnique({ where: { id: viewer.id }, select: { displayName: true } });
     const tell = async (kind: "EVENT_TRANSFER_ACCEPTED" | "EVENT_TRANSFER_DECLINED") => {
@@ -204,6 +213,8 @@ export class OrganizationEventsService {
             repeatUntil: row.repeatUntil,
             hostUserId: asker ? row.transferRequestedByUserId : viewer.id,
             withSet: row.withSet,
+            onScreens: row.onScreens,
+            typeId: row.type?.organizationId === organizationId ? row.typeId : null,
             createdByUserId: viewer.id,
           },
       });
@@ -261,6 +272,8 @@ export class OrganizationEventsService {
           repeatUntil: dto.repeat?.until ? day(dto.repeat.until) : null,
           hostUserId: dto.hostUserId,
           withSet: dto.withSet ?? true,
+          onScreens: dto.onScreens ?? false,
+          typeId: await this.checkType(organizationId, dto.typeId),
           createdByUserId: viewer.id,
         },
       });
@@ -337,6 +350,8 @@ export class OrganizationEventsService {
           repeatUntil: dto.repeat === undefined ? undefined : dto.repeat?.until ? day(dto.repeat.until) : null,
           hostUserId: dto.hostUserId,
           withSet: dto.withSet,
+          onScreens: dto.onScreens,
+          typeId: await this.checkType(organizationId, dto.typeId),
         },
       });
       booked = await this.book(tx, eventId, dto.skipClashes, !!changed.repeatEveryWeeks && before.teamEvents.length > 0, viewer.id);

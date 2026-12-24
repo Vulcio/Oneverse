@@ -281,6 +281,7 @@ export class TeamEventsService {
       withSet: event.withSet,
       // Whether its people on a date's line-up edit the date's set (issue #578).
       editsSet: event.editsSet,
+      onScreens: event.onScreens,
       // Asked to become its organisation's (issue #549), waiting for its admins.
       transferRequestedAt: event.transferRequestedAt?.toISOString() ?? null,
     };
@@ -443,6 +444,7 @@ export class TeamEventsService {
           // Left out: a set for a Songverse team, none for a group that only plans (issue #531).
           withSet: dto.withSet ?? (await this.usesSongverse(teamId)),
           editsSet: dto.editsSet ?? true,
+          onScreens: dto.onScreens ?? false,
           // Its team (issue #605): a rehearsal's people are its event's.
           ...(parent ? { leaders: 0, peopleMin: null } : this.teamFields(dto, EVENT_TEAM_DEFAULTS)),
           createdByUserId: userId,
@@ -494,6 +496,7 @@ export class TeamEventsService {
           ...this.teamFields(dto, eventTeamOf(before)),
           withSet: dto.withSet,
           editsSet: dto.editsSet,
+          onScreens: dto.onScreens,
           ...(dto.rehearsalFor === undefined
             ? {}
             : dto.rehearsalFor === null

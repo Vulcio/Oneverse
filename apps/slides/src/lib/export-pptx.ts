@@ -1,4 +1,4 @@
-import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckPassages, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
+import { deckColor, deckPassageKey, deckPassageText, deckSectionRuns, type DeckBrandView, type DeckDocument, type DeckElement, type DeckFileView, type DeckGradient, type DeckParagraph, type DeckCalendars, type DeckPassages, type DeckShadow, type DeckSlide, type DeckTextRun } from "@oneverse/core";
 import { filteredPictureData } from "@oneverse/screen/lib/picture-filter";
 import { deckWidgetStill } from "@oneverse/screen/lib/widget-still";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
@@ -27,6 +27,7 @@ export interface DeckExportInput {
   files: DeckFileView[];
   brand?: DeckBrandView | null;
   passages?: DeckPassages;
+  calendars?: DeckCalendars;
 }
 
 export interface DeckExportResult {
@@ -563,7 +564,7 @@ export async function downloadDeckAsPptx(input: DeckExportInput): Promise<DeckEx
         }
         case "widget": {
           // As it is now (issue #911): PowerPoint has nothing that counts down or tells the time as a screen does.
-          const still = deckWidgetStill(element, new Date(), input.language);
+          const still = deckWidgetStill(element, new Date(), input.language, input.calendars);
           if (!still) {
             leftOut++;
             break;

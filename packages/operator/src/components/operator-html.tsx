@@ -145,7 +145,7 @@ export function LinksPanel({ deck, slide, step, steps, words, pointing, presenti
         <DeckGoToHere.Provider value={onSlide}>
           <DeckPressHere.Provider value={pressing}>
           <DeckPointingHere.Provider value={pointing?.here ?? null}>
-          <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes }} step={step} />
+          <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes }} step={step} />
           </DeckPointingHere.Provider>
           </DeckPressHere.Provider>
         </DeckGoToHere.Provider>

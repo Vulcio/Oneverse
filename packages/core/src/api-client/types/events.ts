@@ -37,6 +37,8 @@ export interface TeamEvent {
   planned?: { organizationEventId: string; organizationId: string; organizationName: string; hostName: string | null } | null;
   /** The team's event type it was made from (issue #523); null: none. */
   typeId?: string | null;
+  /** A calendar on a slide may show it (issue #650); left out by an older API. */
+  onScreens?: boolean;
   /** Whether its dates get a set (issue #523). */
   withSet?: boolean;
   /** Whether its leaders that date edit the date's set (issues #578, #605); its admins always do. */
@@ -97,6 +99,8 @@ export interface TeamEventType {
   parts: EventPart[];
   /** The teams it needs (issue #605), with their leaders and people; left out by older servers. */
   teams?: EventTypeTeam[];
+  /** Whether its events start shown on screens (issue #650); left out by an older API. */
+  onScreens?: boolean;
   withSet: boolean;
   /** The segments each date's set starts with (issue #887); left out by an older API. */
   segments?: UsualSegment[];
@@ -149,6 +153,9 @@ export interface OrganizationEvent {
   repeat: EventRepeat | null;
   host: { id: string; displayName: string } | null;
   /** Whether each date has a set (issue #578): one for all its groups. */
+  /** A calendar on a slide may show it (issue #650), and the type it was made from; left out by an older API. */
+  onScreens?: boolean;
+  typeId?: string | null;
   withSet: boolean;
   needs: OrganizationEventNeed[];
   /** The viewer is one of its admins, or its host. */

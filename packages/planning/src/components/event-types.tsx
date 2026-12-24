@@ -269,6 +269,7 @@ function EventTypeDialog({
     return needsFromParts(parts, type?.teams ?? []).map(({ teamId, parts: asked, ...numbers }) => newTeamOnEvent(teamId, { ...numbers, parts: asked, editsSet: editsOf(teamId) }));
   });
   const [withSet, setWithSet] = useState(type?.withSet ?? true);
+  const [onScreens, setOnScreens] = useState(type?.onScreens ?? false);
   // The segments its dates' sets start with (issue #887).
   const [segments, setSegments] = useState<UsualSegment[]>(type?.segments ?? []);
   // Where its events usually are (issue #559): one of the owner's locations.
@@ -286,7 +287,7 @@ function EventTypeDialog({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
+    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, onScreens, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
       if (type) await calls.update(type.id, body);
       else await calls.create(body);
@@ -329,6 +330,7 @@ function EventTypeDialog({
           <ResourcesField resources={resources} value={resourceUses} onChange={setResourceUses} />
           {makesSets ? <WithSetField id="event-type-with-set" checked={withSet} onChange={setWithSet} /> : null}
           {makesSets && withSet ? <UsualSegmentsField value={segments} teams={"teamId" in owner ? teamTeams : owner.teams} onChange={setSegments} /> : null}
+          <OnScreensField id="event-type-on-screens" checked={onScreens} onChange={setOnScreens} />
           {/* The teams it needs (issue #605), as an event's. */}
           <EventTeamsSection
             teams={teams}
@@ -387,6 +389,22 @@ export function WithSetField({ id, checked, onChange }: { id: string; checked: b
         {t("teamCalendar.withSet")}
       </label>
       <p className="text-xs text-muted-foreground">{t("teamCalendar.withSetHint")}</p>
+    </div>
+  );
+}
+
+/** Whether a calendar on a slide may show an event (issue #650), or a type's events from now on; nothing on a server without Slides. */
+export function OnScreensField({ id, checked, onChange }: { id: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const { t } = useTranslation();
+  const { slides } = usePlanning();
+  if (!slides) return null;
+  return (
+    <div className="col-span-2 flex flex-col gap-1">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
+        <input id={id} type="checkbox" className="size-4" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={id} />
+        {t("teamCalendar.onScreens")}
+      </label>
+      <p className="text-xs text-muted-foreground">{t("teamCalendar.onScreensHint")}</p>
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { ArrangementsService } from "../arrangements/arrangements.service.js";
 import { setOrder } from "../common/utils/set-order.js";
 import { songSearchWhere } from "../song-versions/song-search.js";
 import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js";
+import { DeckCalendarsService } from "../decks/deck-calendars.service.js";
 import { DecksService } from "../decks/decks.service.js";
 import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
@@ -109,6 +110,7 @@ export class SetlistsService {
     private readonly eventFiles: EventFilesService,
     private readonly quizzes: QuizzesService,
     private readonly quizRunsService: QuizRunsService,
+    private readonly calendars: DeckCalendarsService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -1070,7 +1072,7 @@ export class SetlistsService {
     const document = autoplay ? read : { ...read, slides: read.slides.map((slide) => ({ ...slide, seconds: null })) };
     const quizIds = deckQuizIds(document);
     const media = readSetMedia(deck.setMedia);
-    return { id: deck.id, name: deck.name, document, ...(media && { media }), files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
+    return { id: deck.id, name: deck.name, document, ...(media && { media }), files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), calendars: await this.calendars.read(document), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
   }
 
   /**

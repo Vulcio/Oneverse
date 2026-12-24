@@ -1,6 +1,7 @@
-import { DECK_WIDGET_SECONDS, deckScreenWidget, deckTimerStill, type DeckWidget } from "@oneverse/core";
+import { DECK_WIDGET_SECONDS, deckCalendarKey, deckCalendarOf, deckScreenWidget, deckTimerStill, type DeckCalendars, type DeckWidget } from "@oneverse/core";
 import { createContext, useContext, useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { CalendarBody } from "./deck-calendar.js";
 import { useNow, WidgetBody, type StageLive } from "./screen-widgets.js";
 
 /**
@@ -19,11 +20,13 @@ const WEIGHT = 600;
  * (`WidgetBody`) in the element's box and look. `sample`: in the editor, one
  * with nothing to show yet shows what it would look like.
  */
-export function DeckWidgetElement({ element, slideId, place, text, color, sample }: { element: DeckWidget; slideId: string; place: CSSProperties; text: CSSProperties; color: (value: string | undefined) => string | undefined; sample: boolean }) {
+export function DeckWidgetElement({ element, slideId, place, text, color, sample, calendars }: { element: DeckWidget; slideId: string; place: CSSProperties; text: CSSProperties; color: (value: string | undefined) => string | undefined; sample: boolean; /** Its deck's calendars' events (issue #650). */ calendars?: DeckCalendars }) {
   const { t } = useTranslation();
   const here = useContext(DeckLiveHere);
   const now = useNow(here !== "print");
-  const widget = useMemo(() => deckScreenWidget(element), [element]);
+  // A calendar isn't one of the templates' widgets: a clock stands for it, not drawn.
+  const calendar = useMemo(() => deckCalendarOf(element), [element]);
+  const widget = useMemo(() => deckScreenWidget(calendar ? { ...element, widget: "clock" } : element), [element, calendar]);
   const timer = element.widget === "countdown" || element.widget === "count-up";
   const written = here === "print" && timer ? deckTimerStill(element) : null;
   const live = useMemo<StageLive>(() => {
@@ -45,7 +48,9 @@ export function DeckWidgetElement({ element, slideId, place, text, color, sample
       data-element="widget"
       data-widget={element.widget}
     >
-      {written !== null ? (
+      {calendar ? (
+        now === null ? null : <CalendarBody calendar={calendar} events={calendars?.[deckCalendarKey(calendar) ?? ""]} now={now} label={element.options.label?.trim() ?? ""} hour12={element.options.format === "12h"} size={element.size} align={element.align ?? "left"} sample={sample} />
+      ) : written !== null ? (
         <WidgetBody {...NOTHING} widget={{ ...shown, kind: "text", options: { ...shown.options, text: written } }} live={{}} now={now} />
       ) : (
         // Not come up, only looked at: a time counted from its slide coming up stands at its start.

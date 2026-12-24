@@ -32,6 +32,7 @@ import { deckChecks, settleChecks, unsettleChecks, useSettledChecks } from "#/li
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
+import { CalendarsContext, useDeckCalendars } from "#/lib/calendars";
 import { SlideList } from "#/components/slide-list";
 import { CanvasEditor, newOverview } from "#/components/canvas-editor";
 import { SlideGrid } from "#/components/slide-grid";
@@ -162,6 +163,9 @@ function DeckPage() {
       .catch(() => setBrands([]));
   }, []);
 
+  // Its calendars' events (issue #650), read as each is set up.
+  const { calendars, here: calendarsHere, opened: calendarsOpened, startWith: startCalendar } = useDeckCalendars(doc, !!deck?.canEdit);
+
   const forgetHistory = useCallback(() => {
     past.current = [];
     future.current = [];
@@ -173,10 +177,11 @@ function DeckPage() {
     setDeck({ ...next, document });
     if (next.passages) setPassages(next.passages);
     if (next.quizzes) setQuizzes(next.quizzes);
+    calendarsOpened(next.calendars);
     setDoc(document);
     latest.current = document;
     setSelected((current) => (current && document.slides.some((slide) => slide.id === current) ? current : (document.slides[0]?.id ?? null)));
-  }, []);
+  }, [calendarsOpened]);
 
   const saves = useDocumentSaver(deckId, DECK_SAVING, (document, saved, merged) => {
     if (!merged) {
@@ -337,13 +342,13 @@ function DeckPage() {
   // What the slides are drawn with: the deck's files, and its brand kit worked out once for the stage and the text editor.
   const files = deck?.files;
   const brand = deck?.brand ?? null;
-  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, quizzes, placeholders: true }), [files, brand, passages, quizzes]));
+  const look = useDeckLook(useMemo(() => ({ files: files ?? [], brand, passages, calendars, quizzes, placeholders: true }), [files, brand, passages, calendars, quizzes]));
   const printLook = useMemo(() => ({ ...look, placeholders: false }), [look]);
   const exportPptx = async () => {
     if (!deck || !doc) return;
     setExporting(true);
     try {
-      const { leftOut } = await downloadDeckAsPptx({ name: deck.name, language: i18n.language, document: doc, files: files ?? [], brand, passages });
+      const { leftOut } = await downloadDeckAsPptx({ name: deck.name, language: i18n.language, document: doc, files: files ?? [], brand, passages, calendars });
       if (leftOut) toast(t("slidesApp.export.leftOut", { count: leftOut }));
     } catch (err) {
       toast.error(isCodeNotLoaded(err) ? t("common.codeNotLoaded") : message(err));
@@ -512,10 +517,12 @@ function DeckPage() {
   };
 
   /** A widget put on the slide (issue #911), in ink that reads on it and the brand's heading font. */
-  const insertWidget = (kind: DeckWidgetKind) => {
-    if (!doc || !slide) return;
+  const insertWidget = async (kind: DeckWidgetKind) => {
+    if (!doc || !slide || !deck) return;
     const font = deck?.brand?.fonts.heading ? "brand:heading" : doc.theme?.fonts.heading;
-    addElements([newWidget(kind, doc.size, { color: inkOn(slide.background.color), ...(font ? { font } : {}) })]);
+    const widget = newWidget(kind, doc.size, { color: inkOn(slide.background.color), ...(font ? { font } : {}) });
+    // A calendar starts with the presentation's own team or organisation (issue #650).
+    addElements([kind === "calendar" ? { ...widget, align: "left", options: { calendar: await startCalendar(deck) } } : widget]);
   };
 
   /** A picture of the deck's put on the slide: `share` of its width at most, its own shape kept. */
@@ -929,7 +936,7 @@ function DeckPage() {
                 {(Object.keys(WIDGET_ICONS) as DeckWidgetKind[]).map((kind) => {
                   const Icon = WIDGET_ICONS[kind];
                   return (
-                    <DropdownMenuItem key={kind} onClick={() => insertWidget(kind)} data-testid={`insert-widget-${kind}`}>
+                    <DropdownMenuItem key={kind} onClick={() => void insertWidget(kind)} data-testid={`insert-widget-${kind}`}>
                       <Icon />
                       {t(`screens.widgetKinds.${kind}.name`)}
                     </DropdownMenuItem>
@@ -989,7 +996,7 @@ function DeckPage() {
             ) : null
           }
         >
-          <SlideList document={drawn ?? doc} toCheck={toCheck} files={deck.files} brand={deck.brand} passages={passages} quizzes={quizzes} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
+          <SlideList document={drawn ?? doc} toCheck={toCheck} files={deck.files} brand={deck.brand} passages={passages} calendars={calendars} quizzes={quizzes} selected={selected} editable={editable} onSelect={setSelected} onChange={change} />
         </EditorPanel>
       ) : panel === "layers" ? (
         <EditorPanel title={t("slidesApp.rail.layers")} testId="panel-layers">
@@ -1186,7 +1193,7 @@ function DeckPage() {
             document={doc}
             files={deck.files}
             brand={deck.brand}
-            passages={passages}
+            passages={passages} calendars={calendars}
             quizzes={quizzes}
             selected={selected}
             editable={editable}
@@ -1329,63 +1336,65 @@ function DeckPage() {
               className="flex-1"
             />
           ) : editable && chosenHere.length ? (
-            <ElementPanel
-              elements={chosenHere}
-              brand={deck.brand}
-              theme={doc.theme ?? null}
-              advanced={advanced}
-              slideSize={doc.size}
-              editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
-              cropping={editing}
-              onCrop={(id) => edit(editing === id ? null : id)}
-              onAlign={align}
-              onDistribute={distribute}
-              onGroup={group}
-              onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
-              onArrange={arrange}
-              onDuplicate={duplicate}
-              onDelete={() => removeElements(new Set(selection))}
-              fill={
-                holder ? (
-                  <div className="flex flex-col gap-2" data-testid="holder-fill">
-                    <p className="text-xs text-muted-foreground">{t(holder.holds === "video" ? "slidesApp.templates.videoPlace" : "slidesApp.templates.picturePlace")}</p>
-                    <Button size="sm" variant="outline" onClick={() => chooseFor(holder.id)} data-testid="holder-choose">
-                      {holder.holds === "video" ? <Video /> : <ImagePlus />}
-                      {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setMediaFor(holder.id)} data-testid="holder-from-media">
-                      <Library />
-                      {t("media.picker.button")}
-                    </Button>
-                    {holder.holds === "video" ? (
-                      <Button size="sm" variant="outline" onClick={() => setYouTubeFor(holder.id)} data-testid="holder-youtube">
-                        <SquarePlay />
-                        {t("slidesApp.kind.youtube")}
+            <CalendarsContext.Provider value={calendarsHere}>
+              <ElementPanel
+                elements={chosenHere}
+                brand={deck.brand}
+                theme={doc.theme ?? null}
+                advanced={advanced}
+                slideSize={doc.size}
+                editor={editing && slide.elements.find((element) => element.id === editing)?.kind === "text" ? textEditor : null}
+                cropping={editing}
+                onCrop={(id) => edit(editing === id ? null : id)}
+                onAlign={align}
+                onDistribute={distribute}
+                onGroup={group}
+                onChange={(edit, field) => changeElements(new Set(selection), edit, field ? `field-${field}-${selection.join()}` : undefined)}
+                onArrange={arrange}
+                onDuplicate={duplicate}
+                onDelete={() => removeElements(new Set(selection))}
+                fill={
+                  holder ? (
+                    <div className="flex flex-col gap-2" data-testid="holder-fill">
+                      <p className="text-xs text-muted-foreground">{t(holder.holds === "video" ? "slidesApp.templates.videoPlace" : "slidesApp.templates.picturePlace")}</p>
+                      <Button size="sm" variant="outline" onClick={() => chooseFor(holder.id)} data-testid="holder-choose">
+                        {holder.holds === "video" ? <Video /> : <ImagePlus />}
+                        {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
                       </Button>
-                    ) : null}
-                    {holder.holds === "picture" && freeOn ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setFreeFor(holder.id);
-                          setFreePictures(true);
-                        }}
-                        data-testid="holder-free"
-                      >
-                        <Images />
-                        {t("slidesApp.freePictures")}
+                      <Button size="sm" variant="outline" onClick={() => setMediaFor(holder.id)} data-testid="holder-from-media">
+                        <Library />
+                        {t("media.picker.button")}
                       </Button>
-                    ) : null}
-                  </div>
-                ) : (
-                  htmlToSlides
-                )
-              }
-              slides={doc.slides.filter((one) => one.id !== slide.id).map((one) => ({ id: one.id, name: `${doc.slides.indexOf(one) + 1}. ${deckSlideName(one, t("slidesApp.slide", { n: doc.slides.indexOf(one) + 1 }))}`, hidden: one.hidden }))}
-              notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
-              className="flex-1"
-            />
+                      {holder.holds === "video" ? (
+                        <Button size="sm" variant="outline" onClick={() => setYouTubeFor(holder.id)} data-testid="holder-youtube">
+                          <SquarePlay />
+                          {t("slidesApp.kind.youtube")}
+                        </Button>
+                      ) : null}
+                      {holder.holds === "picture" && freeOn ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setFreeFor(holder.id);
+                            setFreePictures(true);
+                          }}
+                          data-testid="holder-free"
+                        >
+                          <Images />
+                          {t("slidesApp.freePictures")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    htmlToSlides
+                  )
+                }
+                slides={doc.slides.filter((one) => one.id !== slide.id).map((one) => ({ id: one.id, name: `${doc.slides.indexOf(one) + 1}. ${deckSlideName(one, t("slidesApp.slide", { n: doc.slides.indexOf(one) + 1 }))}`, hidden: one.hidden }))}
+                notice={<ContrastNotice result={chosenContrast} brand={deck.brand} brandColors={brandColors} onFix={(color, result) => changeElements(new Set(selection), (element) => deckFixContrast(element, color, result.under, result.needs, brandColors))} />}
+                className="flex-1"
+              />
+            </CalendarsContext.Provider>
           ) : (
             <SlidePanel key={slide.id} html={htmlToSlides} slide={slide} editable={editable} advanced={advanced} layoutName={slide.layout ? t(`slidesApp.templates.names.${slide.layout}`, { defaultValue: "" }) : null} onLayouts={editable ? () => setPanel("layouts") : null} quizName={slide.quiz ? (quizzes[slide.quiz.quizId]?.name ?? null) : undefined} onQuiz={editable && session.features?.includes("quizzes") ? () => setQuizDialog("change") : null} onChange={(edit, gesture) => changeSlide(slide.id, edit, gesture)} onPicture={(file) => void addPicture(file, slide.id)} className="flex-1" />
           )}

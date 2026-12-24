@@ -1,5 +1,5 @@
 import { type DeckWidget, type DeckWidgetKind, generateId, ID_PREFIXES } from "@oneverse/core";
-import { Calendar, Clock, ListEnd, QrCode, Timer, TimerReset, Watch, type LucideIcon } from "lucide-react";
+import { Calendar, CalendarDays, Clock, ListEnd, QrCode, Timer, TimerReset, Watch, type LucideIcon } from "lucide-react";
 
 /** The Widgets menu (issue #911), in the order it lists them. */
 export const WIDGET_ICONS: Record<DeckWidgetKind, LucideIcon> = {
@@ -10,6 +10,7 @@ export const WIDGET_ICONS: Record<DeckWidgetKind, LucideIcon> = {
   date: Calendar,
   "qr-code": QrCode,
   "next-item": ListEnd,
+  calendar: CalendarDays,
 };
 
 /** A new widget's size, as shares of the slide's height. */
@@ -21,6 +22,7 @@ const SIZES: Record<DeckWidgetKind, [number, number]> = {
   date: [1.1, 0.15],
   "qr-code": [0.4, 0.4],
   "next-item": [1.1, 0.15],
+  calendar: [1.2, 0.6],
 };
 
 /** A widget put in the middle of the slide. */

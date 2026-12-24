@@ -10,6 +10,7 @@ import { BiblesService } from "../scriptures/bibles.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { DECK_FILE_SELECT, DECK_SHOWN_KINDS, linkWorks, presentDeckFiles, publicDeckFileUrl } from "./deck-files.js";
+import { DeckCalendarsService } from "./deck-calendars.service.js";
 import { DecksService } from "./decks.service.js";
 
 const LINK_SELECT = { token: true, expiresAt: true, createdAt: true } as const;
@@ -29,6 +30,7 @@ export class DeckLinksService {
     private readonly bibles: BiblesService,
     private readonly quizzes: QuizzesService,
     private readonly storage: StorageService,
+    private readonly calendars: DeckCalendarsService,
   ) {}
 
   async get(user: AuthenticatedUser, deckId: string): Promise<{ link: DeckLink | null }> {
@@ -58,7 +60,7 @@ export class DeckLinksService {
     const document = publicDeckDocument(readDeckDocument(deck.document));
     const shown = new Set(deckFileIds(document));
     const files = presentDeckFiles(deck.files.filter((file) => shown.has(file.id))).map((file) => ({ ...file, filename: "", url: publicDeckFileUrl(token, file.id) }));
-    return { name: deck.name, document, files, brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, "screen"), quizzes: await this.quizzes.inSet(deckQuizIds(document)) };
+    return { name: deck.name, document, files, brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, "screen"), calendars: await this.calendars.read(document), quizzes: await this.quizzes.inSet(deckQuizIds(document)) };
   }
 
   async sendFile(token: string, fileId: string, req: Request, res: Response): Promise<void> {

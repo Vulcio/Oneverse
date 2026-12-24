@@ -1,9 +1,10 @@
 import { DECK_TIMER_SOURCES, DECK_WIDGET_SECONDS, SCREEN_DATE_FORMATS, ScreenWidgetSchema, screenQrPayload, type DeckWidget, type DeckWidgetOptions } from "@oneverse/core";
 import { QrFields } from "@oneverse/screen/components/qr-fields";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
+import { CalendarOptions } from "#/components/calendar-options";
+import { Check, Field, Whole } from "#/components/option-fields";
 
 const NO_QR = ScreenWidgetSchema.parse({ id: "qr", kind: "qr-code", x: 0, y: 0, w: 1, h: 1 }).options.qr;
 /** A countdown that warns turns amber under this many seconds. */
@@ -73,7 +74,8 @@ export function WidgetOptions({ widget, onChange }: { widget: DeckWidget; onChan
           <Check label={t("screens.editor.dateTime")} checked={!!options.time} onChange={(on) => onChange({ time: on || undefined })} testId="widget-time" />
         </>
       ) : null}
-      {kind === "clock" || (kind === "date" && options.time) ? (
+      {kind === "calendar" ? <CalendarOptions calendar={options.calendar ?? {}} onChange={(calendar, field) => onChange({ calendar }, field)} /> : null}
+      {kind === "clock" || (kind === "date" && options.time) || (kind === "calendar" && !options.calendar?.hideTimes) ? (
         <Field label={t("screens.editor.clockFormat")}>
           <NativeSelect compact value={options.format ?? "24h"} onChange={(event) => onChange({ format: event.target.value === "12h" ? "12h" : undefined })} data-testid="widget-format">
             <option value="24h">{t("screens.editor.clock24")}</option>
@@ -95,45 +97,8 @@ export function WidgetOptions({ widget, onChange }: { widget: DeckWidget; onChan
       ) : null}
       {kind === "next-item" ? <p className="text-xs text-muted-foreground">{t("slidesApp.widgets.nextHint")}</p> : null}
       <Field label={t("screens.editor.widgetLabel")}>
-        <Input className="h-8" value={options.label ?? ""} maxLength={60} placeholder={t(kind === "qr-code" ? "slidesApp.widgets.captionHint" : "slidesApp.widgets.labelHint")} onChange={(event) => onChange({ label: event.target.value || undefined }, "label")} data-testid="widget-label-text" />
+        <Input className="h-8" value={options.label ?? ""} maxLength={60} placeholder={t(kind === "qr-code" ? "slidesApp.widgets.captionHint" : kind === "calendar" ? "slidesApp.calendar.labelHint" : "slidesApp.widgets.labelHint")} onChange={(event) => onChange({ label: event.target.value || undefined }, "label")} data-testid="widget-label-text" />
       </Field>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      {children}
-    </label>
-  );
-}
-
-function Whole({ label, value, max, onChange, testId }: { label: string; value: number; max: number; onChange: (value: number) => void; testId: string }) {
-  return (
-    <Field label={label}>
-      <Input
-        type="number"
-        className="h-8"
-        value={value}
-        min={0}
-        max={max}
-        onChange={(event) => {
-          const number = Math.round(Number(event.target.value));
-          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(0, number)));
-        }}
-        data-testid={testId}
-      />
-    </Field>
-  );
-}
-
-function Check({ label, checked, onChange, testId }: { label: string; checked: boolean; onChange: (on: boolean) => void; testId: string }) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} data-testid={testId} />
-      {label}
-    </label>
   );
 }

@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { SCREEN_DATE_FORMATS, ScreenWidgetLookRequestSchema, ScreenWidgetSchema, type ScreenWidget } from "../screens/theme.js";
 import { formatTimer } from "../screens/timers.js";
+import { DeckCalendarSchema } from "./calendar.js";
 import type { DeckElement } from "./index.js";
 
 /**
  * The widgets a slide can have (issue #911): those of the screens' templates
- * that mean something on it. A song's (its sections, key, credits) don't.
+ * that mean something on it, and a calendar (issue #650). A song's (its
+ * sections, key, credits) don't.
  */
-export const DECK_WIDGETS = ["clock", "analog-clock", "date", "countdown", "count-up", "qr-code", "next-item"] as const;
+export const DECK_WIDGETS = ["clock", "analog-clock", "date", "countdown", "count-up", "qr-code", "next-item", "calendar"] as const;
 export type DeckWidgetKind = (typeof DECK_WIDGETS)[number];
 
 /** Where a slide's timer counts from: its slide coming up, an hour of the day (a countdown's), or the media operator's timer. */
@@ -40,6 +42,8 @@ export const DeckWidgetOptionsSchema = z.strictObject({
   warn: z.number().int().min(0).max(3600).optional(),
   /** QR code: what it holds, as a template's. */
   qr: ScreenWidgetLookRequestSchema.shape.options.unwrap().shape.qr.unwrap().optional(),
+  /** Calendar (issue #650): whose events, which ones and how. */
+  calendar: DeckCalendarSchema.optional(),
 });
 export type DeckWidgetOptions = z.infer<typeof DeckWidgetOptionsSchema>;
 export type DeckWidget = Extract<DeckElement, { kind: "widget" }>;
@@ -50,6 +54,7 @@ export const DECK_WIDGET_SECONDS = 300;
 /** A slide's widget as a template's (issue #911), so the same code draws both: its options filled in, its text's size against its box. */
 export function deckScreenWidget(element: Pick<DeckWidget, "id" | "widget" | "options" | "align" | "size" | "h">): ScreenWidget {
   const { source = "slide", warn = 0, ...options } = element.options;
+  delete options.calendar;
   const widget = ScreenWidgetSchema.parse({
     id: "slide",
     kind: element.widget,

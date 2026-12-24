@@ -1,5 +1,6 @@
-import { DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { DECK_LIMITS, deckKeepCalendars, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
+import { calendarsSeen } from "../decks/deck-calendars.service.js";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import type { Readable } from "node:stream";
@@ -650,6 +651,9 @@ export async function quizzesOfDeck(tx: Tx, policy: AccessPolicyService, importe
  */
 async function importDecks(run: ImportRun) {
   const { tx, summary } = run;
+  if (run.content.decks.length === 0) return;
+  // Their calendars (issue #650) stay only where the importer sees whose they are.
+  const calendars = await calendarsSeen(tx, { id: run.importerId, isGlobalAdmin: false });
   for (const deck of run.content.decks) {
     let document;
     try {
@@ -660,6 +664,7 @@ async function importDecks(run: ImportRun) {
     }
     const slides = document.slides.length;
     document = pointQuizSlides(document, await quizzesOfDeck(tx, run.deps.policy, run.importerId, run.quizIds, deckQuizIds(document)));
+    document = deckKeepCalendars(document, calendars);
     if (document.slides.length < slides) summary.leave(`Quiz slides of presentation "${deck.name}": their quiz isn't in the archive, or you can't see it`);
     const files = new Map<string, (typeof deck.files)[number]>();
     for (const file of deck.files) {

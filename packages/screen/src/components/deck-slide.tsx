@@ -1,4 +1,4 @@
-import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
+import { type PointPlace, deckAnimationElements, deckBuildStates, deckElementName, deckPressables, type DeckBuild, type DeckPress, deckColor, deckFirstLineLift, deckListMarkers, deckTabStop, deckGoTos, deckShadowCss, deckSlideName, deckGradientCss, deckMorphPairs, deckOverviewStops, deckPassed, deckPlaces, deckSeenFrom, deckSlideFace, deckSlidesOn, deckTopicLines, deckTopics, contrastRatio, type DeckBackground, type DeckPlace, deckYouTubeEmbed, deckYouTubePicture, deckSlideBuild, deckFont, deckPassageKey, deckPassageText, type DeckBrandView, type DeckCalendars, type DeckPassages, type DeckQuizzes, type DeckDocument, type QuizRunView, type DeckElement, type DeckFileView, type DeckFilter, type DeckLineEnd, type DeckParagraph, type DeckSlide, type DeckTextRun, type DeckTransition } from "@oneverse/core";
 import { Volume2 } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { deckAnimatedBoxes, deckMoves, useDeckBuild, useDeckCanvas, useDeckLoops, useDeckMorph, useDeckTransition } from "../lib/deck-motion.js";
@@ -23,6 +23,8 @@ export interface DeckLook {
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses, by `deckPassageKey` (issue #648): never in the deck, read with it as their Bibles allow. */
   passages?: DeckPassages;
+  /** Its calendars' events, by `deckCalendarKey` (issue #650): read with it, those shown on screens only. */
+  calendars?: DeckCalendars;
   /** Its Quiz slides' quizzes (issue #649), by id: sent with the deck, as its viewer may see them. */
   quizzes?: DeckQuizzes;
   /** The runs its quizzes are played with (issue #700), by quiz: their code and answers on the Quiz slides. */
@@ -549,7 +551,7 @@ function Element({ element, look, file, slideId, plays, moves, grow }: { /** Wha
     if (!look.placeholders) return null;
     return <Holder element={element} place={place} color={color} />;
   }
-  if (element.kind === "widget") return <DeckWidgetElement element={element} slideId={slideId} place={place} text={{ fontFamily: fontOf(element.font, look), ...faceOf(element.font) }} color={color} sample={!!look.placeholders} />;
+  if (element.kind === "widget") return <DeckWidgetElement element={element} slideId={slideId} place={place} text={{ fontFamily: fontOf(element.font, look), ...faceOf(element.font) }} color={color} sample={!!look.placeholders} calendars={look.calendars} />;
   if (element.kind === "passage") return <Passage element={element} look={look} style={place} />;
   if (element.kind === "question" || element.kind === "choices" || element.kind === "join" || element.kind === "countdown" || element.kind === "media")
     return <DeckQuizElement element={element} place={grow ? { ...place, ...grow } : place} text={(font) => ({ fontFamily: fontOf(font, look), ...faceOf(font) })} color={color} placeholders={!!look.placeholders} plays={plays} />;
