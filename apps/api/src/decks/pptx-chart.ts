@@ -414,7 +414,7 @@ class ChartDrawer {
     const box = at?.w ? at : this.take(key === "l" ? "left" : "right", Math.min(this.area.w * 0.35, size * (1.9 + Math.max(...entries.map((one) => widthOf(one.name))))));
     // Closer together when that lets them all in.
     const line = Math.max(size * 1.25, Math.min(size * 1.6, box.h / entries.length));
-    const shown = entries.slice(0, Math.max(1, Math.floor(box.h / line)));
+    const shown = entries.slice(0, Math.max(1, Math.floor(box.h / line + 0.01)));
     const top = box.y + (box.h - line * shown.length) / 2;
     shown.forEach((one, index) => {
       mark(box.x + size * 0.3, top + (index + 0.5) * line, one.color);

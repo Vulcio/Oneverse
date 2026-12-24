@@ -184,6 +184,10 @@ describe("a PowerPoint's tables", () => {
     expect(fills[0]).toBe("#ff0000");
     expect(new Set(fills).size).toBe(3);
     expect(elements.find((one) => one.kind === "text")).toMatchObject({ color: "#ffffff", paragraphs: [{ runs: [{ bold: true }] }] });
+    // In the theme's font for words, not the one the presentation's usual text has.
+    const arial = '<p:defaultTextStyle><a:lvl1pPr><a:defRPr><a:latin typeface="Arial"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>';
+    const { slides } = await readSample({ slides: [table(1, [cell("Head"), cell("One")], usual)], usual: arial });
+    expect(slides[0]!.elements.find((one) => one.kind === "text")).toMatchObject({ font: "Lato" });
   });
 
   it("draws a big table with few elements: its lines and colours joined", async () => {

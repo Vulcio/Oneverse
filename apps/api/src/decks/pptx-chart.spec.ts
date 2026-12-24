@@ -106,6 +106,13 @@ describe("a PowerPoint chart drawn as shapes and words", () => {
     expect(draw(`<c:surfaceChart>${ser("A", ["One"], [1])}</c:surfaceChart>`)).toBeNull();
   });
 
+  it("puts a key's lines closer together rather than leaving the last one out", () => {
+    const place = (h: number) => `<c:legend><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.7"/><c:y val="0.5"/><c:w val="0.3"/><c:h val="${h}"/></c:manualLayout></c:layout></c:legend>`;
+    const names = ["One", "Two", "Three", "Four", "Five"];
+    const plot = `<c:barChart><c:barDir val="col"/>${names.map((name, at) => ser(name, months, [1, 2, 3], { at })).join("")}${USED}</c:barChart>${AXES}`;
+    for (const h of [0.45, 0.34]) expect(textOf(draw(plot, place(h)))).toEqual(expect.arrayContaining(names));
+  });
+
   it("reads categories written on more than one level by their first", () => {
     const levels = `<c:ser><c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:ptCount val="2"/><c:lvl><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:lvl><c:lvl><c:pt idx="0"><c:v>2026</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>${numbers("val", [1, 2])}</c:ser>`;
     expect(chart(`<c:barChart><c:barDir val="col"/>${levels}${USED}</c:barChart>${AXES}`)!.categories).toEqual(["Q1", "Q2"]);
