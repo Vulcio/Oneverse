@@ -1,6 +1,7 @@
 import { deckSlideBuild, newDeckSlide, type DeckElement } from "@oneverse/core";
 import { describe, expect, it } from "vite-plus/test";
-import { motionOf, pathEnds, readXml, withMotion } from "./pptx-motion.js";
+import { readXml } from "./office-xml.js";
+import { motionOf, pathEnds, withMotion } from "./pptx-motion.js";
 
 // A slide's timing as PowerPoint writes it: the main sequence, a group a click, each effect with its behaviours.
 interface Effect {
@@ -23,17 +24,10 @@ const timing = (effects: Effect[], extra = "") =>
   `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${effects
     .map((one, index) => `<p:par><p:cTn id="${100 + index}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>${effect(one, index)}</p:childTnLst></p:cTn></p:par>`)
     .join("")}</p:childTnLst></p:cTn></p:seq>${extra}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
-const slideXml = (inside: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:p="x"><p:cSld><p:spTree/></p:cSld>${inside}</p:sld>`;
+const slideXml = (inside: string, attrs = "") => readXml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld${attrs}><p:cSld><p:spTree/></p:cSld>${inside}</p:sld>`);
 
 const FADE = '<p:set><p:cBhvr><p:cTn dur="1"/>TARGET</p:cBhvr></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn dur="750"/>TARGET</p:cBhvr></p:animEffect>';
 const FLY = '<p:set><p:cBhvr><p:cTn dur="1"/>TARGET</p:cBhvr></p:set><p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn dur="500" fill="hold"/>TARGET<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst></p:cBhvr></p:anim>';
-
-describe("an XML reader enough for a slide", () => {
-  it("reads elements, attributes and their words", () => {
-    const root = readXml('<?xml version="1.0"?><a:b x="1" y=\'2\'><!-- note --><a:c/><a:d>ppt_x</a:d></a:b>');
-    expect(root.children[0]).toMatchObject({ name: "a:b", attrs: { x: "1", y: "2" }, children: [{ name: "a:c", children: [] }, { name: "a:d", text: "ppt_x" }] });
-  });
-});
 
 describe("a PowerPoint slide's transition (issue #652)", () => {
   const transition = (inside: string) => motionOf(slideXml(inside)).transition;
@@ -73,7 +67,7 @@ describe("a PowerPoint slide's timing and hiding", () => {
   });
 
   it("keeps a hidden slide hidden, and the time on the slide", () => {
-    const hidden = motionOf(slideXml("").replace("<p:sld ", '<p:sld show="0" '));
+    const hidden = motionOf(slideXml("", ' show="0"'));
     expect(hidden.hidden).toBe(true);
     expect(motionOf(slideXml("")).hidden).toBe(false);
     const slide = newDeckSlide();

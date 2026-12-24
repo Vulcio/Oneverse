@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { parse } from "pptxtojson/dist/index.js";
 import { describe, expect, it } from "vite-plus/test";
 import { isOldOffice, PptUnreadable } from "./ppt-container.js";
 import { pptxFromPpt } from "./ppt-package.js";
-import { preparePptx } from "./pptx-prepare.js";
-import { PPTX_READING, slideFromPptx } from "./read-pptx.js";
+import { readSample } from "./pptx.sample.js";
 
 /** Two slides made for these tests (no one's document), saved as PowerPoint 97-2003 does. */
 const notices = () => gunzipSync(readFileSync(new URL("../../../../e2e/fixtures/decks/notices.ppt.gz", import.meta.url)));
@@ -42,10 +40,7 @@ function container(names: string[]): Buffer {
 
 const slidesOf = async (file: Buffer) => {
   const zip = await pptxFromPpt(file);
-  await preparePptx(zip);
-  const bytes = await zip.generateAsync({ type: "arraybuffer" });
-  const { slides } = await parse(bytes, PPTX_READING);
-  return { zip, slides: slides.map((slide) => slideFromPptx(slide, { scale: 2, x: 0, y: 0 }, (url) => url.slice(0, 20), { name: "Notices", page: 1 })) };
+  return { zip, slides: (await readSample(zip)).slides };
 };
 
 describe("an old PowerPoint (.ppt, issue #841)", () => {

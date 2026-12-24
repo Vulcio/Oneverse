@@ -3,9 +3,11 @@
 // font (its weights together) is tried on the slide itself, nothing saved until it's used everywhere, each
 // weight kept; another kept, and not asked again; what wasn't brought in (charts) with the slides it was on,
 // a picture put in one's place, the other marked; the deck's fonts from the "…" menu; no page errors.
+import { unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright";
 import PptxGenJS from "pptxgenjs";
 import { ONEVERSE, SLIDES, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { radarsAsSurfaces } from "../lib/pptx-charts.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -22,13 +24,15 @@ first.addText("Welcome home", { x: 1, y: 1, w: 11, h: 1.5, fontSize: 54, fontFac
 first.addText("Notices", { x: 1, y: 3, w: 11, h: 1, fontSize: 32, fontFace: "Avenir Next LT Pro" });
 const second = pptx.addSlide();
 second.addText("Giving", { x: 1, y: 0.5, w: 6, h: 1, fontSize: 40, fontFace: "Calibri" });
-// A radar chart: not drawn (columns, bars, lines and pies are), so left out.
+// A surface chart (made from a radar, below): a kind that isn't drawn, so left out.
 second.addText("Bold", { x: 1, y: 2, w: 4, h: 1, fontSize: 40, fontFace: "Calibri Light" });
 second.addChart(pptx.ChartType.radar, [{ name: "Gifts", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4] }], { x: 7, y: 3, w: 4, h: 3 });
 const third = pptx.addSlide();
 third.addText("Plans", { x: 1, y: 0.5, w: 6, h: 1, fontSize: 40, fontFace: "Lato" });
 third.addChart(pptx.ChartType.radar, [{ name: "Plans", labels: ["Jan", "Feb", "Mar"], values: [1, 2, 3] }], { x: 1, y: 3, w: 4, h: 3 });
-fs.writeFileSync(`${tmp}/notices.pptx`, await pptx.write({ outputType: "nodebuffer" }));
+const files = unzipSync(new Uint8Array(await pptx.write({ outputType: "nodebuffer" })));
+radarsAsSurfaces(files);
+fs.writeFileSync(`${tmp}/notices.pptx`, zipSync(files));
 
 const fontsOf = (document) => [...new Set(document.slides.flatMap((slide) => slide.elements.flatMap((element) => (element.kind === "text" ? [element.font, ...element.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.font))] : [])).filter(Boolean)))].sort();
 
