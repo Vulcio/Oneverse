@@ -545,7 +545,7 @@ function DeckPage() {
   const placeMedia = async (item: MediaItem, holderId: string | null, fill: boolean) => {
     try {
       const file = item.kind === "youtube" ? null : await apiClient.addDeckFileFromMedia(deckId, item.id);
-      if (file) setDeck((current) => (current ? { ...current, files: [...current.files, file] } : current));
+      if (file) setDeck((current) => (current ? { ...current, files: [...current.files.filter((one) => one.id !== file.id), file] } : current));
       if (!latest.current) return;
       const { size } = latest.current;
       if (holderId) return changeElements(new Set([holderId]), (element) => (element.kind === "shape" && element.holds ? (deckElementFromMedia(item, file?.id ?? null, size, element) ?? element) : element));

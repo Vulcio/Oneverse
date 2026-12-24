@@ -192,7 +192,7 @@ function QuizEditor() {
                     words={words}
                     quizId={quizId}
                     files={quiz.files}
-                    onFile={(file) => setQuiz((current) => (current ? { ...current, files: [...current.files, file] } : current))}
+                    onFile={(file) => setQuiz((current) => (current ? { ...current, files: [...current.files.filter((one) => one.id !== file.id), file] } : current))}
                     onFocus={() => setFocused(index)}
                     onChange={(edit) => changeQuestion(question.id, edit)}
                     onMove={(by) => {

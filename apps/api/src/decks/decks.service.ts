@@ -447,7 +447,9 @@ export class DecksService {
   async addFromMedia(user: AuthenticatedUser, deckId: string, mediaId: string) {
     const deck = await this.changeable(user, deckId);
     const file = await this.media.asFile(user, deck, mediaId);
-    return presentDeckFiles([await this.prisma.client.deckFile.create({ data: { deckId, ...file }, select: DECK_FILE_SELECT })])[0]!;
+    // Picked again: the one it has.
+    const there = await this.prisma.client.deckFile.findFirst({ where: { deckId, kind: file.kind, storageKey: file.storageKey }, select: DECK_FILE_SELECT });
+    return presentDeckFiles([there ?? (await this.prisma.client.deckFile.create({ data: { deckId, ...file }, select: DECK_FILE_SELECT }))])[0]!;
   }
 
   /** Refused while a slide shows it: take it off the slides first. */

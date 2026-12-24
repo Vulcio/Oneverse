@@ -182,7 +182,9 @@ export class QuizzesService {
     const file = await this.media.asFile(user, quiz, mediaId);
     const kind: QuizMediaKind = file.kind === "sound" ? "audio" : file.kind;
     if (file.sizeBytes > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
-    return presentQuizFiles([await this.prisma.client.quizFile.create({ data: { quizId, ...file, kind }, select: QUIZ_FILE_SELECT })])[0]!;
+    // Picked again: the one it has.
+    const there = await this.prisma.client.quizFile.findFirst({ where: { quizId, kind, storageKey: file.storageKey }, select: QUIZ_FILE_SELECT });
+    return presentQuizFiles([there ?? (await this.prisma.client.quizFile.create({ data: { quizId, ...file, kind }, select: QUIZ_FILE_SELECT }))])[0]!;
   }
 
   /** Refused while a question shows it. */

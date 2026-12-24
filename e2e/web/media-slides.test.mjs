@@ -114,6 +114,7 @@ try {
   await step("the Media panel has it too, and the presentation's pictures", async () => {
     await page.getByTestId("rail-media").click();
     await page.getByTestId("media-panel").getByTestId("media-file").first().waitFor();
+    if ((await page.getByTestId("media-panel").getByTestId("media-file").count()) !== 1) throw new Error("the photo picked twice is there twice");
     await page.getByTestId("media-from-library").click();
     await dialog.waitFor();
     await shot("panel");

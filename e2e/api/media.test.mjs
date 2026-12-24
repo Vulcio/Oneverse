@@ -76,6 +76,7 @@ check("a sound's shape, and how long it lasts", by("Pad").peaks.length > 10 && M
   r = await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id });
   const file = r.body;
   check("one put in a presentation: a file of its own there", r.status === 201 && file.kind === "picture" && file.id !== wall.id && file.width === 64 && (await fetch(file.url)).ok, JSON.stringify(r.body));
+  check("…picked again, the same one", (await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id })).body.id === file.id);
   check("…a YouTube video is no file", (await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: tube.id })).status === 400);
   check("…only what one sees, where one may change", (await call(member, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id })).status === 404);
   const theirs = await api(member, "POST", "/decks", { name: `Media theirs ${stamp}` });
