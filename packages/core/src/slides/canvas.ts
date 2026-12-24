@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { DeckFlightStyle } from "./animations.js";
+import type { DeckFlightStyle, DeckTransition } from "./animations.js";
 import type { DeckDocument, DeckSection, DeckSlide } from "./index.js";
 import { DECK_CANVAS_LAYOUTS, inRows, layOutLines, layOutSlides, layOutTopics } from "./canvas-layouts.js";
 import { deckSectionRuns } from "./sections.js";
@@ -206,7 +206,7 @@ export function deckPassed(deck: DeckOnCanvas, from: DeckSlide, to: DeckSlide, p
   if (!deck.canvas || !a || !b || from.overview || to.overview) return { beside: [], under: [] };
   const ratio = ratioOf(deck);
   const size = deck.size ?? { width: 16, height: 9 };
-  const views = Array.from({ length: 9 }, (_, step) => boundsOf(deckFlight(a, b, size, step / 8, to.transition?.flight), size));
+  const views = Array.from({ length: 9 }, (_, step) => boundsOf(deckFlight(a, b, size, step / 8, to.transition), size));
   const [endA, endB] = [boundsOf(a, size), boundsOf(b, size)];
   const beside: { slide: DeckSlide; away: number }[] = [];
   const under: DeckSlide[] = [];
@@ -270,8 +270,11 @@ export function deckOverview(places: Iterable<DeckPlace>, size: { width: number;
   return { x: (left + right) / 2, y: (top + bottom) / 2, scale: Math.max(right - left, bottom - top) * 1.1, turn: 0 };
 }
 
+/** What of a transition says how the view flies. */
+export type DeckFlying = Partial<Pick<DeckTransition, "flight" | "curve" | "lean">>;
+
 /** How much the view backs off on a long way, and how far it leans into the turn (degrees). */
-const FLIGHT: Record<DeckFlightStyle, { curve: number; lean: number }> = {
+export const DECK_FLIGHT_SHAPES: Record<DeckFlightStyle, { curve: number; lean: number }> = {
   direct: { curve: 0.9, lean: 0 },
   glide: { curve: 1.45, lean: 2.5 },
   high: { curve: 2.1, lean: 4 },
@@ -282,10 +285,11 @@ const FLIGHT: Record<DeckFlightStyle, { curve: number; lean: number }> = {
  * The view on its way from one place to another, at `t` (0 to 1): it backs
  * off, travels and comes in, so near and far move at a pace that's easy to
  * follow (van Wijk and Nuij, "Smooth and efficient zooming and panning").
- * `style` says how far it backs off and leans (issue #862).
+ * `how` says how far it backs off and leans (issue #862).
  */
-export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number; height: number }, t: number, style: DeckFlightStyle = "glide"): DeckPlace {
-  const { curve: p, lean: most } = FLIGHT[style];
+export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number; height: number }, t: number, how?: DeckFlying): DeckPlace {
+  const own = DECK_FLIGHT_SHAPES[how?.flight ?? "glide"];
+  const p = how?.curve ?? own.curve;
   if (t <= 0) return from;
   if (t >= 1) return to;
   // Slow at both ends, and never quite still between them.
@@ -307,7 +311,7 @@ export function deckFlight(from: DeckPlace, to: DeckPlace, size: { width: number
   }
   // The short way round.
   const turn = ((((to.turn - from.turn) % 360) + 540) % 360) - 180;
-  const lean = Math.sin(Math.PI * along) * most * Math.sign(Math.round((to.x - from.x) * 10));
+  const lean = Math.sin(Math.PI * along) * (how?.lean ?? own.lean * Math.sign(Math.round((to.x - from.x) * 10)));
   return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, scale, turn: from.turn + turn * along + lean };
 }
 

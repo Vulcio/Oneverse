@@ -113,27 +113,28 @@ export function useDeckFonts(slide: DeckSlide): void {
 const embedded = new Map<string, Promise<void>>();
 
 /**
- * A font that came with the deck (a PowerPoint's embedded one), handed to the
+ * A font that came with the deck (a PowerPoint's embedded one, an HTML presentation's), handed to the
  * browser once as a face of the family its text names: the CSS a run gets
  * names that family first, so it's drawn with it before any stand-in. As a
  * FontFace from its bytes, because the page's CSP only takes fonts as files
  * from the app.
  */
-function loadEmbeddedFont(face: DeckEmbeddedFont, url: string): Promise<void> {
-  let done = embedded.get(face.file);
+export function loadEmbeddedFont(face: DeckEmbeddedFont, url: string): Promise<void> {
+  const key = `${face.file} ${face.family} ${face.weight} ${face.italic}`;
+  let done = embedded.get(key);
   if (!done) {
     done =
       typeof FontFace === "undefined"
         ? Promise.resolve()
         : fetch(url)
             .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
-            .then((bytes) => new FontFace(face.family, bytes, { weight: String(face.weight), style: face.italic ? "italic" : "normal" }).load())
+            .then((bytes) => new FontFace(face.family, bytes, { weight: face.weightTo ? `${face.weight} ${face.weightTo}` : String(face.weight), style: face.italic ? "italic" : "normal", ...(face.range ? { unicodeRange: face.range } : {}) }).load())
             .then((loaded) => void document.fonts.add(loaded))
             .catch(() => {
               // Tried again the next time it's shown.
-              embedded.delete(face.file);
+              embedded.delete(key);
             });
-    embedded.set(face.file, done);
+    embedded.set(key, done);
   }
   return done;
 }
@@ -144,7 +145,7 @@ export function useDeckEmbeddedFonts(fonts: DeckEmbeddedFont[] | undefined, file
     const url = files.find((file) => file.id === face.file)?.url;
     return url ? [{ face, url }] : [];
   });
-  const key = wanted.map((one) => one.face.file).join(" ");
+  const key = wanted.map((one) => `${one.face.file} ${one.face.family} ${one.face.weight}`).join(" ");
   useEffect(() => {
     for (const { face, url } of wanted) void loadEmbeddedFont(face, url);
     // The faces, not the lists holding them, decide what's loaded.

@@ -434,6 +434,8 @@ export class SetlistsService {
           await tx.setlistItem.update({ where: { id: item.id }, data: { sharedByUserId } });
         }
       }
+      // A presentation its owner shared with who changed the set (issue #898): not with who changes it now, unless they moved it.
+      await tx.setlistItem.updateMany({ where: { setlistId: set.id, kind: "DECK", sharedByUserId: { not: user.id } }, data: { sharedByUserId: null } });
       // Being a guest of a set that's now your own (or your team's) is moot.
       await tx.setlistGuest.deleteMany({
         where: {
@@ -485,9 +487,9 @@ export class SetlistsService {
         if (!(await this.prisma.client.songVersion.count({ where: { AND: [{ id: dto.songVersionId }, await this.sets.segmentSongsWhere(user, part)] } }))) throw this.notAddable(set);
         sharedByUserId = user.id;
       } else await this.giveToTeam(user, set, dto.songVersionId, dto.teamAccess);
-    } else if (dto.teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs in a team's set");
+    } else if (dto.teamAccess && !dto.deckId) throw new BadRequestException("teamAccess is only for one of your personal songs or presentations in a team's set");
     const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : null;
-    if (dto.deckId) await this.assertDeckAddable(user, setlistId, dto.deckId);
+    if (dto.deckId && (await this.giveDeckToSet(user, set, dto.deckId, dto.teamAccess))) sharedByUserId = user.id;
     if (dto.quizId) await this.assertQuizAddable(user, dto.quizId);
     const requestLimit = dto.request ? await this.songRequests.limitOf(set) : null;
     if (dto.screenTemplate) {
@@ -527,7 +529,7 @@ export class SetlistsService {
       }
       // A deck of slides (issue #646): shown as it is when the set plays.
       if (dto.deckId) {
-        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId } });
+        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId, sharedByUserId } });
         return;
       }
       // A quiz on its own (issue #709): shown as a Quiz slide.
@@ -1026,18 +1028,41 @@ export class SetlistsService {
         throw error;
       });
     }
+    // Their own, in a team's set: who could change the text changes the slides (issue #898).
+    const shared = !deck && !!set.ownerTeamId;
     deck ??= await this.decks.create(user, { name, document });
-    await this.prisma.client.setlistItem.update({ where: { id: itemId }, data: { kind: "DECK", deckId: deck.id, text: Prisma.DbNull } });
+    await this.prisma.client.setlistItem.update({ where: { id: itemId }, data: { kind: "DECK", deckId: deck.id, text: Prisma.DbNull, sharedByUserId: shared ? user.id : null } });
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }
 
-  /** A deck put in a set (issue #646): one the person adding it can see, or made from what the speaker of its date sent (issue #886). Everyone who opens the set then sees it. */
-  private async assertDeckAddable(user: AuthenticatedUser, setlistId: string, deckId: string): Promise<void> {
+  /**
+   * A deck put in a set (issue #646): one the person adding it can see, or
+   * made from what the speaker of its date sent (issue #886). Everyone who
+   * opens the set then sees it. One's own in a team's set (issue #898) is
+   * shared with who changes the set, or moved to the team, as `teamAccess`
+   * says; refused with DECK_NOT_SHARED when it says nothing, so the app can
+   * ask. Whether it's shared.
+   */
+  private async giveDeckToSet(user: AuthenticatedUser, set: SetRow, deckId: string, teamAccess: "share" | "move" | undefined): Promise<boolean> {
     // Oneverse Slides isn't for everyone yet (Admin > Features).
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
-    if (!deck || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, setlistId, deckId)))) throw new NotFoundException("Presentation not found");
+    if (!deck || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, set.id, deckId)))) throw new NotFoundException("Presentation not found");
+    if (!set.ownerTeamId || deck.ownerScope !== "USER" || deck.ownerUserId !== user.id) {
+      if (teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs or presentations in a team's set");
+      return false;
+    }
+    if (!teamAccess) {
+      const [team, canMove] = await Promise.all([
+        this.prisma.client.team.findUnique({ where: { id: set.ownerTeamId }, select: { id: true, name: true } }),
+        this.policy.canEdit(user, { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId }),
+      ]);
+      throw new ConflictException({ code: "DECK_NOT_SHARED", message: `This presentation is your own: share it with those who change this set, or move it to ${team?.name ?? "the team"}`, team, canMove });
+    }
+    if (teamAccess === "share") return true;
+    await this.decks.move(user, deckId, { teamId: set.ownerTeamId });
+    return false;
   }
 
   /** Its quizzes played from Live (issue #709), for anyone who can open the set. */

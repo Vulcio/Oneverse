@@ -82,12 +82,12 @@ export class SetlistAccessService {
     private readonly policy: AccessPolicyService,
   ) {}
 
-  async access(user: AuthenticatedUser, set: SetRow): Promise<SetAccess> {
+  async access(user: Viewer, set: SetRow): Promise<SetAccess> {
     return (await this.accessAll(user, [set])).get(set.id) ?? NO_ACCESS;
   }
 
   /** access() for several sets at once (the list of sets). */
-  async accessAll(user: AuthenticatedUser, sets: readonly SetRow[]): Promise<Map<string, SetAccess>> {
+  async accessAll(user: Viewer, sets: readonly SetRow[]): Promise<Map<string, SetAccess>> {
     const out = new Map<string, SetAccess>();
     const left = sets.filter((set) => {
       if (user.isGlobalAdmin || set.ownerUserId === user.id) out.set(set.id, { canView: true, canEdit: true, canManage: true, isGuest: false });
@@ -204,6 +204,26 @@ export class SetlistAccessService {
   /** 403 when an order moves more than what's in the part they change, within it. */
   assertReorders(part: EditablePart, ...[before, after]: [Parameters<typeof reordersOnly>[0], Parameters<typeof reordersOnly>[1]]): void {
     if (part.segments && !reordersOnly(before, after, part.segments)) throw new ForbiddenException(NOT_THEIRS);
+  }
+
+  /**
+   * Whether `user` changes a presentation because its owner shared it in a set
+   * (issue #898): they change that set, or the segment it's in. Its owner's
+   * word only: a set item somebody else marked, or from before it changed
+   * hands, shares nothing.
+   */
+  async editsSharedDeck(user: Viewer, deck: { id: string; ownerScope: string; ownerUserId: string | null }): Promise<boolean> {
+    if (deck.ownerScope !== "USER" || !deck.ownerUserId) return false;
+    const items = await this.prisma.client.setlistItem.findMany({
+      where: { deckId: deck.id, sharedByUserId: deck.ownerUserId },
+      select: { segmentId: true, setlist: { select: { id: true, ownerUserId: true, ownerTeamId: true } } },
+    });
+    if (items.length === 0) return false;
+    const access = await this.accessAll(user, items.map((item) => item.setlist));
+    return items.some(({ segmentId, setlist }) => {
+      const { canEdit, segments } = access.get(setlist.id) ?? NO_ACCESS;
+      return canEdit || (!!segmentId && !!segments?.includes(segmentId));
+    });
   }
 
   /** Deleting a set or handing it to another owner (issue #520): not for the date's host or music leader. */

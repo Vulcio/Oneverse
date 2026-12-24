@@ -1,6 +1,8 @@
 import {
+  deckArrivalWait,
   DECK_EFFECTS,
   DECK_FLIGHTS,
+  DECK_FLIGHT_SHAPES,
   deckAddAnimation,
   deckAnimationElements,
   deckCanBounce,
@@ -22,11 +24,12 @@ import {
   type DeckTransition,
 } from "@oneverse/core";
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clock, Equal, GripVertical, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clock, Equal, GripVertical, MousePointerClick, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { CANVAS_SECONDS } from "./canvas-editor";
@@ -71,6 +74,9 @@ function targetName(slide: DeckSlide, target: string, kind: (key: string) => str
   if (elements.length === 0) return "";
   return elements.length > 1 ? `${kind("group")} · ${layerName(elements[0]!, kind)}` : layerName(elements[0]!, kind);
 }
+
+/** What on a slide can be pressed to start an animation: its groups, and what's in none; what already does something else when pressed left out. */
+const pressable = (slide: DeckSlide): string[] => [...new Set(slide.elements.filter((element) => !element.goTo && element.kind !== "html").map((element) => element.group ?? element.id))];
 
 /** The chosen element's or group's id, as an animation targets it; null when the choice is anything else. */
 export function animationTarget(slide: DeckSlide, selection: string[]): string | null {
@@ -175,7 +181,7 @@ function Chip({ label, on, disabled, title, onClick, onPoint, testId }: { label:
   );
 }
 
-function Segments<T extends string>({ options, value, label, onChange, disabled, testId }: { options: { id: T; label: string }[]; value: T; label: string; onChange: (value: T) => void; disabled?: boolean; testId: string }) {
+function Segments<T extends string>({ options, value, label, onChange, disabled, testId }: { options: { id: T; label: string }[]; value: T | null; label: string; onChange: (value: T) => void; disabled?: boolean; testId: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
@@ -214,21 +220,21 @@ function Directions({ label, value, disabled, onChange, testId }: { label: strin
   );
 }
 
-function Seconds({ label, value, max, disabled, onChange, testId }: { label: string; value: number; max: number; disabled?: boolean; onChange: (value: number) => void; testId: string }) {
+function Seconds({ label, value, min = 0, max, step = 0.1, disabled, onChange, testId }: { label: string; value: number; min?: number; max: number; step?: number; disabled?: boolean; onChange: (value: number) => void; testId: string }) {
   return (
     <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
       {label}
       <Input
         type="number"
         className="h-8"
-        step={0.1}
-        min={0}
+        step={step}
+        min={min}
         max={max}
         disabled={disabled}
         value={Math.round(value * 100) / 100}
         onChange={(event) => {
           const number = Number(event.target.value);
-          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(0, number)));
+          if (event.target.value !== "" && Number.isFinite(number)) onChange(Math.min(max, Math.max(min, number)));
         }}
         data-testid={testId}
       />
@@ -248,6 +254,8 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
       else copy.transition = { effect: "fade", duration: 0.7, ...current.transition, ...next };
       // How it flies is the canvas's only; Glide is what's left out.
       if (copy.transition && (copy.transition.effect !== "canvas" || copy.transition.flight === "glide")) delete copy.transition.flight;
+      for (const own of ["curve", "lean"] as const) if (copy.transition && (copy.transition.effect !== "canvas" || copy.transition[own] === undefined)) delete copy.transition[own];
+      if (copy.transition && !copy.transition.overlap) delete copy.transition.overlap;
       return copy;
     }, gesture);
   return (
@@ -279,8 +287,14 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
             {t("slidesApp.canvas.open")}
           </Button>
           <div className="w-full">
-            <Segments options={DECK_FLIGHTS.map((id) => ({ id, label: t(`slidesApp.animate.flights.${id}`) }))} value={transition.flight ?? "glide"} label={t("slidesApp.animate.flight")} disabled={!editable} onChange={(flight) => set({ flight })} testId="transition-flight" />
+            <Segments options={DECK_FLIGHTS.map((id) => ({ id, label: t(`slidesApp.animate.flights.${id}`) }))} value={transition.curve === undefined && transition.lean === undefined ? (transition.flight ?? "glide") : null} label={t("slidesApp.animate.flight")} disabled={!editable} onChange={(flight) => set({ flight, curve: undefined, lean: undefined })} testId="transition-flight" />
           </div>
+          {advanced ? (
+            <div className="flex w-full gap-2">
+              <Seconds label={t("slidesApp.animate.flightCurve")} value={transition.curve ?? DECK_FLIGHT_SHAPES[transition.flight ?? "glide"].curve} min={0.3} max={3} disabled={!editable} onChange={(curve) => set({ curve }, `transition-curve-${slide.id}`)} testId="transition-curve" />
+              <Seconds label={t("slidesApp.animate.flightLean")} value={transition.lean ?? DECK_FLIGHT_SHAPES[transition.flight ?? "glide"].lean} min={-45} max={45} step={1} disabled={!editable} onChange={(lean) => set({ lean }, `transition-lean-${slide.id}`)} testId="transition-lean" />
+            </div>
+          ) : null}
         </div>
       ) : null}
       {transition && DIRECTED_TRANSITIONS.has(transition.effect) ? <Directions label={t("slidesApp.animate.from")} value={transition.direction ?? "right"} disabled={!editable} onChange={(direction) => set({ direction })} testId="transition-from" /> : null}
@@ -290,6 +304,12 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
         ) : (
           <Segments options={(["slow", "medium", "fast"] as const).map((id) => ({ id, label: t(`slidesApp.animate.speeds.${id}`) }))} value={nearest(transition.duration, speeds)} label={t("slidesApp.animate.speed")} disabled={!editable} onChange={(speed) => set({ duration: speeds[speed] })} testId="transition-speed" />
         )
+      ) : null}
+      {transition && transition.effect !== "none" && slide.animations?.length ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-primary" checked={!!transition.overlap} disabled={!editable} onChange={(event) => set({ overlap: event.target.checked || undefined })} data-testid="transition-overlap" />
+          {t("slidesApp.animate.transition.overlap")}
+        </label>
       ) : null}
       {/* Moving on by itself (PowerPoint's "After"), counted from the slide's last click. */}
       <Segments
@@ -309,7 +329,7 @@ function TransitionSection({ slide, advanced, editable, onChange, onAllSlides, o
 /** The click each animation plays on, "1–3" for one a paragraph at a time. */
 function clicksOf(build: ReturnType<typeof deckSlideBuild>): Map<string, string> {
   const steps = new Map<string, number[]>();
-  for (const one of build.scheduled) steps.set(one.animation.id, [...(steps.get(one.animation.id) ?? []), one.step]);
+  for (const one of build.scheduled) if (!one.press) steps.set(one.animation.id, [...(steps.get(one.animation.id) ?? []), one.step]);
   return new Map([...steps].map(([id, all]) => [id, Math.min(...all) === Math.max(...all) ? String(all[0]) : `${Math.min(...all)}–${Math.max(...all)}`]));
 }
 
@@ -319,6 +339,12 @@ function StartBadge({ animation, step }: { animation: DeckAnimation; step: strin
     return (
       <span className="grid size-5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5" title={t("slidesApp.animate.kinds.loop")}>
         <Repeat />
+      </span>
+    );
+  if (animation.start === "click" && animation.press)
+    return (
+      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground [&_svg]:size-3" title={t("slidesApp.animate.press.label")} data-testid="animation-pressed">
+        <MousePointerClick />
       </span>
     );
   if (animation.start === "click") return <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">{step}</span>;
@@ -556,7 +582,21 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
             />
           ) : null}
           {animation.effect === "count" ? <Seconds label={t("slidesApp.animate.countFrom")} value={animation.amount ?? 0} max={3600} disabled={!editable} onChange={(from) => change((current) => clean({ ...current, amount: from || undefined }), `count-${animation.id}`)} testId="animation-count-from" /> : null}
-          <Segments options={(["click", "with", "after"] as const).map((id) => ({ id, label: t(`slidesApp.animate.starts.${id}`) }))} value={animation.start} label={t("slidesApp.animate.start")} disabled={!editable} onChange={(start) => change((current) => ({ ...current, start }))} testId="animation-start" />
+          <Segments options={(["click", "with", "after"] as const).map((id) => ({ id, label: t(`slidesApp.animate.starts.${id}`) }))} value={animation.start} label={t("slidesApp.animate.start")} disabled={!editable} onChange={(start) => change((current) => clean({ ...current, start, press: start === "click" ? current.press : undefined }))} testId="animation-start" />
+          {animation.start === "click" ? (
+            <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              {t("slidesApp.animate.press.label")}
+              <NativeSelect value={animation.press ?? ""} disabled={!editable} onChange={(event) => change((current) => clean({ ...current, press: event.target.value || undefined }))} data-testid="animation-press">
+                <option value="">{t("slidesApp.animate.press.anywhere")}</option>
+                {pressable(slide).map((id) => (
+                  <option key={id} value={id}>
+                    {targetName(slide, id, kind)}
+                  </option>
+                ))}
+              </NativeSelect>
+              {animation.press ? t("slidesApp.animate.press.hint") : null}
+            </label>
+          ) : null}
           {advanced ? (
             <div className="flex gap-2">
               <Seconds label={t("slidesApp.animate.delay")} value={animation.delay} max={60} disabled={!editable} onChange={(delay) => change((current) => ({ ...current, delay }), `delay-${animation.id}`)} testId="animation-delay" />
@@ -611,7 +651,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
   useEffect(() => setStep(0), [preview]);
   useEffect(() => {
     const ends = Math.max(0, ...build.scheduled.filter((one) => one.step === step).map((one) => (one.animation.kind !== "loop" ? one.end : preview.only ? Math.min(one.end, 6) : one.at)));
-    const coming = step === 0 && preview.slide.transition ? preview.slide.transition.duration : 0;
+    const coming = step === 0 ? deckArrivalWait(preview.slide.transition) : 0;
     // The next click once this one's played, a beat after; the last one stays a moment longer.
     const timer = setTimeout(() => (step + 1 < build.steps ? setStep(step + 1) : onDone()), (coming + ends) * 1000 + (step + 1 < build.steps ? 500 : 1200));
     return () => clearTimeout(timer);
@@ -630,7 +670,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
   return (
     <button type="button" className="absolute inset-0 z-10 cursor-pointer overflow-hidden rounded-md bg-black" onClick={onDone} aria-label={t("slidesApp.animate.stop")} data-testid="animate-preview-stage" data-step={step}>
       {morph && leaving ? <DeckSlideView key={`${key}-out`} deck={deck} slide={morph} look={look} phase="out" transition={preview.slide.transition} morphWith={preview.slide} /> : null}
-      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} morphWith={morph} step={step} animate wait={preview.slide.transition ? preview.slide.transition.duration * 1000 : 0} />
+      <DeckSlideView key={key} deck={deck} slide={preview.slide} look={look} phase={preview.slide.transition ? "in" : "still"} transition={preview.slide.transition} morphWith={morph} step={step} animate wait={deckArrivalWait(preview.slide.transition) * 1000} />
       <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
         <Square className="size-3" />
         {t("slidesApp.animate.stop")}
@@ -643,7 +683,7 @@ export function AnimationPreview({ deck, preview, before, look, onDone }: { deck
 export function animationBadges(slide: DeckSlide): { id: string; x: number; y: number; label: string }[] {
   const build = deckSlideBuild(slide);
   const steps = new Map<string, Set<number>>();
-  for (const one of build.scheduled.filter((each) => each.animation.kind !== "loop")) for (const element of one.elements.slice(0, 1)) steps.set(element, (steps.get(element) ?? new Set()).add(one.step));
+  for (const one of build.scheduled.filter((each) => each.animation.kind !== "loop" && !each.press)) for (const element of one.elements.slice(0, 1)) steps.set(element, (steps.get(element) ?? new Set()).add(one.step));
   return [...steps].flatMap(([id, set]) => {
     const element = slide.elements.find((one) => one.id === id);
     return element ? [{ id, x: element.x, y: element.y, label: [...set].join(" · ") }] : [];

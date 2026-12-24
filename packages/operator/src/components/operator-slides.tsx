@@ -1,6 +1,6 @@
 import { autoProgress, newDeckSlide, type DeckSlide, deckGoTos, deckHtmlElement, deckQuizIds, deckSlideSection, passName, QUIZ_CHOICE_COLORS, QUIZ_CHOICE_LETTERS, quizAsks, quizQuestionNumber, quizStep, setItemDeck, slideKey, stepSlide, type QuizClockRequest, type QuizRunView, type RenderedChart, type ScreenSlide, type SetItemDeck, type SetlistOfflineCopy, type SetlistSongView, type SongNote, type TeamMember, type TeamPosition } from "@oneverse/core";
 import type { TFunction } from "i18next";
-import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, ListChecks, Lock, LockOpen, MonitorOff, PanelLeft, PanelTop, Pause, Play, RotateCcw, SlidersHorizontal, Square, X, Map as MapIcon, Pointer } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components
 import { cn } from "@oneverse/ui/lib/utils";
 import { setItemView } from "@oneverse/screen/lib/set-items";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
+import { usePointing } from "@oneverse/screen/lib/use-pointing";
 import { useLive, useOperatorHost, type OperatorHostQuizRuns } from "../host";
 import { setShowsQuizzes, useOperatorQuizRuns } from "../lib/quiz-runs";
 import {
@@ -54,7 +55,7 @@ const WHOLE_CANVAS: DeckSlide = newDeckSlide({ overview: true, background: { col
 export function SlidesTab({ copy, view, item, members, positions }: { copy: SetlistOfflineCopy; view: SetlistSongView | null; item: OperatorItem | null; members: TeamMember[]; positions: TeamPosition[] }) {
   const { t } = useTranslation();
   const { session, canPresent, canOperate } = useLive();
-  const { present: presentScreens, quizRuns: quizHost } = useOperatorHost();
+  const { present: presentScreens, point, quizRuns: quizHost } = useOperatorHost();
   // The set's quizzes played from Live (issue #709): their codes and answers on the Quiz slides' tiles.
   const quizRuns = useOperatorQuizRuns(setShowsQuizzes(copy));
   const display = useOperatorDisplay();
@@ -63,6 +64,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   const [notesShown, setNotesShown] = useState(false);
   const [position, setPosition] = useState("");
   const [canvasShown, setCanvasShown] = useState(false);
+  // Any slide shown large to point at (issue #890); one with something to press is already.
+  const [pointOpen, setPointOpen] = useState(false);
+  const pointingAt = usePointing(point);
+  const pointer = canPresent && point ? pointingAt : null;
   // A song's chart and lyrics, a text's paragraphs (issue #305), or a passage's verses (issue #301).
   const { chart, slides } = useMemo(() => (item ? item : view ? setItemView(view) : { chart: null, slides: [] }), [item, view]);
   const viewDeck = view ? setItemDeck(view) : null;
@@ -96,8 +101,9 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
   // An HTML presentation's page on the screens (issue #768): live under the presenter's hand.
   const hereSlide = here !== null ? slides[here] : undefined;
   const htmlSlide = viewDeck && hereSlide?.deck ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && deckHtmlElement(one)) : undefined;
-  // A slide with something on it that goes to another (issue #768): under the presenter's hand too.
-  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && (one.overview || deckGoTos(viewDeck.document, one).size > 0)) : undefined;
+  const reacts = (one: DeckSlide) => one.overview || deckGoTos(viewDeck!.document, one).size > 0 || one.elements.some((element) => element.kind === "html") || one.animations?.some((animation) => animation.press);
+  // A slide with something on it that goes to another (issue #768), that starts an animation or is an HTML piece (issue #832): under the presenter's hand too.
+  const linkSlide = viewDeck && hereSlide?.deck && !htmlSlide ? viewDeck.document.slides.find((one) => one.id === hereSlide.deck!.slideId && ((pointOpen && pointer) || reacts(one))) : undefined;
   // The whole canvas (issue #831), for a deck whose view flies over it: a slide pressed is flown to.
   const flies = !!viewDeck && viewDeck.document.slides.some((one) => one.transition?.effect === "canvas" || one.overview);
   const goToSlide = canPresent
@@ -106,6 +112,10 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
         if (index >= 0) send(index);
       }
     : null;
+  const stepsOf = (slideId: string): [number, number] => {
+    const from = slides.findIndex((one) => one.deck?.slideId === slideId);
+    return [from, from + slides.filter((one) => one.deck?.slideId === slideId).length - 1];
+  };
   const pageAt = (page: number) => slides.findIndex((one) => one.deck?.slideId === htmlSlide?.id && (one.deck?.step ?? 0) === page);
   const gridStyle: CSSProperties | undefined = display.columns === "auto" ? undefined : { gridTemplateColumns: `repeat(${display.columns}, minmax(0, 1fr))` };
 
@@ -130,6 +140,7 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           step={hereSlide.deck?.step ?? 0}
           presenting={presenting}
           canPresent={canPresent}
+          pointing={pointer}
           onPage={(page) => {
             const index = pageAt(page);
             if (index >= 0 && index !== here) send(index);
@@ -142,7 +153,12 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           deck={viewDeck}
           slide={linkSlide}
           step={hereSlide.deck?.step ?? 0}
+          steps={stepsOf(linkSlide.id)}
+          presenting={presenting}
+          pointing={pointer}
+          words={reacts(linkSlide) ? undefined : t("screens.pointing.words")}
           onSlide={goToSlide}
+          onPresent={canPresent ? presentScreens : null}
         />
       ) : null}
       {canvasShown && flies && viewDeck && !linkSlide?.overview ? <LinksPanel deck={viewDeck} slide={WHOLE_CANVAS} step={0} words={t("screens.operator.links.canvas")} onSlide={goToSlide} /> : null}
@@ -168,6 +184,12 @@ export function SlidesTab({ copy, view, item, members, positions }: { copy: Setl
           <Square />
           {t("screens.stopPresenting")}
         </Button>
+        {pointer && viewDeck && hereSlide && !htmlSlide && (pointOpen || !linkSlide) ? (
+          <Button size="sm" variant={pointOpen ? "default" : "outline"} aria-pressed={pointOpen} onClick={() => setPointOpen((on) => !on)} data-testid="operator-point">
+            <Pointer />
+            {t("screens.pointing.open")}
+          </Button>
+        ) : null}
         {flies ? (
           <Button size="sm" variant={canvasShown ? "default" : "outline"} aria-pressed={canvasShown} onClick={() => setCanvasShown((on) => !on)} data-testid="operator-canvas">
             <MapIcon />

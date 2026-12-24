@@ -1,4 +1,5 @@
 import type JSZip from "jszip";
+import { fontForbids } from "./font-file.js";
 
 /** One face of a font a PowerPoint carries (`ppt/fonts/*.fntdata`), as its text names it. */
 export interface PptxFontFile {
@@ -84,8 +85,7 @@ export function fontFromEot(file: PptxFontFile, unpack: MtxUnpack | null): Embed
   const flags = view.getUint32(12, true);
   if (!VERSIONS.has(version) || view.getUint16(34, true) !== 0x504c || size > data.length || fontSize === 0 || fontSize > size - 82) return "unreadable";
   const fsType = view.getUint16(32, true);
-  // Restricted licence embedding (0x0002) or bitmap embedding only (0x0200).
-  if ((fsType & 0x000f) === 0x0002 || fsType & 0x0200) return "restricted";
+  if (fontForbids(fsType)) return "restricted";
   let font: Uint8Array = data.slice(size - fontSize, size);
   if (flags & XORED) font = font.map((byte) => byte ^ 0x50);
   if (flags & COMPRESSED) {

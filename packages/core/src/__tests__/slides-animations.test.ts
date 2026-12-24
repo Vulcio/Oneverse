@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { copyDeckSlide, deckAddAnimation, deckChangeAnimation, deckCountText, deckWithEffect, deckMoveAnimation, deckNewAnimation, deckRemoveAnimation, deckTidyAnimations, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
+import { deckPressables, deckPressPlayed, deckSlideFace, copyDeckSlide, deckAddAnimation, deckChangeAnimation, deckCountText, deckWithEffect, deckMoveAnimation, deckNewAnimation, deckRemoveAnimation, deckTidyAnimations, DeckAnimationSchema, deckBuildStates, deckSlideBuild, deckSlides, emptyDeckDocument, newDeckSlide, readDeckDocument, type DeckAnimationInput, type DeckSlide } from "../index.js";
 
 const box = (id: string, extra: Record<string, unknown> = {}) => ({ id, kind: "shape", shape: "rect", x: 100, y: 100, w: 200, h: 100, ...extra });
 const text = (id: string, paragraphs: string[]) => ({ id, kind: "text", x: 0, y: 0, w: 800, h: 400, paragraphs: paragraphs.map((words) => ({ runs: [{ text: words }] })) });
@@ -25,6 +25,40 @@ describe("a slide's animations (issue #652)", () => {
     const build = deckSlideBuild(one);
     expect(build.steps).toBe(3);
     expect(shape(build)).toEqual(["anm_auto s0 0-1", "anm_one s1 0-0.5", "anm_with s1 0.25-1.25", "anm_after s1 1.25-1.75", "anm_two s2 0-0.5"]);
+  });
+
+  it("plays what waits for something to be pressed out of its steps, each press the next one's turn (issue #832)", () => {
+    const one = slide(
+      [box("el_a"), box("el_b"), box("el_c")],
+      [
+        animation("anm_open", { target: "el_b", press: "el_a" }),
+        animation("anm_with", { target: "el_a", kind: "path", effect: "line", to: [50, 0], start: "with" }),
+        animation("anm_step", { target: "el_c" }),
+        animation("anm_shut", { target: "el_b", kind: "exit", press: "el_a" }),
+      ],
+    );
+    const build = deckSlideBuild(one);
+    expect(build.steps).toBe(2);
+    expect(deckPressables(build)).toEqual(["el_a"]);
+    const press = (...steps: number[]) => steps.map((step) => ({ on: "el_a", step }));
+    const at = (step: number, pressed: { on: string; step: number }[]) => ["el_a", "el_b", "el_c"].map((id) => { const state = deckBuildStates(build, step, true, pressed).get(id)!; return `${state.shown ? "on" : "off"}${state.dx}`; }).join(" ");
+    expect(at(0, [])).toBe("on0 off0 off0");
+    expect(at(0, press(0))).toBe("on50 on0 off0");
+    expect(at(1, press(0))).toBe("on50 on0 on0");
+    expect(at(1, press(0, 1))).toBe("on50 off0 on0");
+    // From the first again, no farther than the first time; and what was pressed at a later step isn't yet.
+    expect(at(1, press(0, 1, 1))).toBe("on50 on0 on0");
+    expect(at(0, press(0, 1))).toBe("on50 on0 off0");
+    const played = deckPressPlayed(build, 0, press(0));
+    expect(played.plays.map((play) => play.animation.id)).toEqual(["anm_open", "anm_with"]);
+    expect(played.states.get("el_b")!.shown).toBe(false);
+    // Copied, it follows the copy; what it waited for gone, it's a step again.
+    const copy = copyDeckSlide(one);
+    expect(copy.animations![0]!.press).toBe(copy.elements[0]!.id);
+    const without = deckTidyAnimations({ ...one, elements: one.elements.filter((element) => element.id !== "el_a") });
+    expect(deckSlideBuild(without).steps).toBe(4);
+    expect(without.animations![0]).not.toHaveProperty("press");
+    expect(deckSlideFace(one)).toBe(1);
   });
 
   it("says what's shown at each step, before and after it plays", () => {
