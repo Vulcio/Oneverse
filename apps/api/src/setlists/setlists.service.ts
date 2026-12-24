@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -762,9 +762,22 @@ export class SetlistsService {
   }
 
   /** Some of Media in an item of the set's own (issue #910). */
-  async addMediaFromMedia(user: AuthenticatedUser, setlistId: string, itemId: string, mediaIds: readonly string[]) {
+  async addMediaFromMedia(user: AuthenticatedUser, setlistId: string, itemId: string, asked: AddSetMediaFromMediaRequest) {
     const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
-    await this.media.addFromMedia(user, set, deckId, mediaIds);
+    await this.media.addFromMedia(user, set, deckId, asked);
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /** What changed in the collection an item of the set's own was made from (issue #910): asked by who may change it. */
+  async mediaCollectionChanges(user: AuthenticatedUser, setlistId: string, itemId: string): Promise<{ changes: MediaCollectionChanges | null }> {
+    const { deckId } = await this.mediaItem(user, setlistId, itemId);
+    return { changes: await this.media.collectionChanges(user, deckId) };
+  }
+
+  async followMediaCollection(user: AuthenticatedUser, setlistId: string, itemId: string, take: boolean) {
+    const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
+    await this.media.followCollection(user, set, deckId, take);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }

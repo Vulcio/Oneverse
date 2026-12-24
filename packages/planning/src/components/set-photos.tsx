@@ -1,20 +1,15 @@
-import { deckReadVideoTime, deckVideoTime, placePhoto, SET_PHOTO_LEAST, SET_PHOTO_STYLES, SET_PHOTOS_MAX, setPhotoSeconds, type MediaPhotoUse, type SetPhotoStyle } from "@oneverse/core";
+import { placePhoto, SET_PHOTOS_MAX, type MediaPhotoUse } from "@oneverse/core";
 import { ChevronLeft, ChevronRight, Crop, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { FieldError } from "@oneverse/ui/components/field";
-import { Input } from "@oneverse/ui/components/input";
-import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { usePlanning } from "../host";
 import { PHOTO_ACCEPT, photoFile } from "../photo-file";
+import { useGalleryLook } from "./gallery-look";
 import { PhotoCropper } from "./photo-cropper";
-import { Check, DropZone, Field, FitField, KeepField, MediaForm, messageOf, movedTo, NameField, useFromMedia, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
-
-/** How long a photo stays, to pick from (seconds). */
-const PHOTO_SECONDS = [3, 5, 8, 10, 15, 20, 30, 60];
-const STYLE_NAMES = { plain: "sets.media.stylePlain", zoom: "sets.media.styleZoom", canvas: "sets.media.styleCanvas" } as const satisfies Record<SetPhotoStyle, string>;
+import { DropZone, KeepField, MediaForm, messageOf, movedTo, NameField, useFromMedia, useSaveList, type MediaEntry, type SetMediaFormProps } from "./set-media-fields";
 
 interface Photo extends MediaEntry {
   url: string;
@@ -29,12 +24,6 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
   const { save, had, sending, error, setError, status } = useSaveList({ set, item, segmentId, onSaved });
   const was = item?.deck?.media?.kind === "photos" ? item.deck.media : null;
   const [name, setName] = useState(item?.deck?.name ?? "");
-  const [seconds, setSeconds] = useState<number | null>(was ? was.seconds : 8);
-  /** The whole gallery's time, as typed; null when each photo has its own. */
-  const [total, setTotal] = useState<string | null>(was?.total ? deckVideoTime(was.total) : null);
-  const [loop, setLoop] = useState(was?.loop ?? false);
-  const [fit, setFit] = useState(was?.fit ?? "contain");
-  const [style, setStyle] = useState<SetPhotoStyle>(was?.style ?? "plain");
   const [photos, setPhotos] = useState<Photo[] | null>(item ? null : []);
   /** The photo being cropped. */
   const [cropping, setCropping] = useState<string | null>(null);
@@ -45,6 +34,8 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
     set,
     kind: "picture",
     multiple: true,
+    // All of a collection is an item by itself.
+    ...(!item && !photos?.length && { collections: "photos", segmentId, onSaved }),
     onPick: (items) => setPhotos((now) => [...(now ?? []), ...items.map((one) => ({ key: crypto.randomUUID(), mediaId: one.id, name: one.name, url: one.url ?? "", use: { ...(one.use?.crop && { crop: one.use.crop }), ...(one.use?.focus && { focus: one.use.focus }) } }))]),
   });
   const dragged = useRef<string | null>(null);
@@ -94,21 +85,12 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
 
   const all = photos ?? [];
   const move = (key: string, to: number) => setPhotos((now) => movedTo(now ?? [], key, to));
-  const whole = total === null ? undefined : deckReadVideoTime(total);
-  /** A time for the whole gallery that isn't one. */
-  const wrongTotal = total !== null && !whole;
-  const each = setPhotoSeconds({ seconds: total === null ? seconds : null, total: whole ?? undefined }, all.length);
-  const least = all.length * SET_PHOTO_LEAST;
-  const tooShort = !!whole && whole < least;
+  const gallery = useGalleryLook(was, all.length);
+  const { fit, style } = gallery.look;
 
   const submit = async () => {
     const failed = await save(all, name.trim() || t("sets.media.photosName"), (slideOf) => ({
-      kind: "photos",
-      seconds: total === null ? seconds : null,
-      ...(whole && { total: whole }),
-      loop: loop && each !== null,
-      fit,
-      style,
+      ...gallery.look,
       photos: Object.fromEntries(all.flatMap((photo) => (slideOf(photo) && (photo.use.crop || photo.use.focus) ? [[slideOf(photo)!, photo.use]] : []))),
     }), keep);
     if (failed.length && itemId) setPhotos([...(await read(itemId)), ...failed]);
@@ -118,9 +100,8 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
   if (fromMedia.picker) return fromMedia.picker;
   if (cropped) return <PhotoCropper url={cropped.url} name={cropped.name} use={cropped.use} onChange={(use) => setPhotos((now) => (now ?? []).map((one) => (one.key === cropped.key ? { ...one, use } : one)))} onDone={() => setCropping(null)} />;
 
-  const choices = [...PHOTO_SECONDS, ...(seconds && !PHOTO_SECONDS.includes(seconds) ? [seconds] : [])].sort((a, b) => a - b);
   return (
-    <MediaForm busy={!!sending} disabled={!all.length || reading > 0 || all.length > SET_PHOTOS_MAX || wrongTotal} editing={!!item} error={error} onSubmit={() => void submit()} status={status}>
+    <MediaForm busy={!!sending} disabled={!all.length || reading > 0 || all.length > SET_PHOTOS_MAX || gallery.wrong} editing={!!item} error={error} onSubmit={() => void submit()} status={status}>
       <DropZone accept={PHOTO_ACCEPT} multiple label={t("sets.media.choosePhotos")} hint={t("sets.media.photoKinds")} onFiles={(files) => void add(files)} testId="set-media-photos" />
       {fromMedia.button}
       {reading > 0 ? (
@@ -171,53 +152,7 @@ export function PhotosForm({ set, item, segmentId, onSaved }: SetMediaFormProps)
         </ol>
       ) : null}
       <NameField value={name} onChange={setName} placeholder={t("sets.media.photosName")} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("sets.media.style")}>
-          <NativeSelect value={style} onChange={(event) => setStyle(event.target.value as SetPhotoStyle)} data-testid="set-media-style">
-            {SET_PHOTO_STYLES.map((one) => (
-              <option key={one} value={one}>
-                {t(STYLE_NAMES[one])}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        {/* Prints are always whole. */}
-        {style === "canvas" ? <span /> : <FitField value={fit} onChange={setFit} />}
-        <Field label={t("sets.media.eachPhoto")}>
-          <NativeSelect
-            value={total === null ? (seconds ?? "") : "total"}
-            onChange={({ target: { value } }) => {
-              setTotal(value === "total" ? deckVideoTime(all.length * (seconds ?? 8) || 60) : null);
-              if (value !== "total") setSeconds(value ? Number(value) : null);
-            }}
-            data-testid="set-media-seconds"
-          >
-            <option value="">{t("sets.media.byHand")}</option>
-            {choices.map((one) => (
-              <option key={one} value={one}>
-                {t("sets.media.seconds", { count: one })}
-              </option>
-            ))}
-            <option value="total">{t("sets.media.sharedTime")}</option>
-          </NativeSelect>
-        </Field>
-        {total === null ? null : (
-          <Field label={t("sets.media.total")}>
-            <Input value={total} placeholder="3:40" inputMode="text" onChange={(event) => setTotal(event.target.value)} data-testid="set-media-total" />
-          </Field>
-        )}
-      </div>
-      {wrongTotal ? <FieldError>{t("sets.media.wrongTotal")}</FieldError> : null}
-      {tooShort ? (
-        <p role="alert" className="text-sm text-warning" data-testid="set-media-too-short">
-          {t("sets.media.tooShort", { count: all.length, least: deckVideoTime(least) })}
-        </p>
-      ) : each && all.length > 1 && !wrongTotal ? (
-        <p className="text-xs text-muted-foreground tabular-nums" data-testid="set-media-lasts">
-          {total === null ? t("sets.media.inAll", { time: deckVideoTime(each * all.length) }) : t("sets.media.secondsEach", { seconds: Math.round(each * 10) / 10 })}
-        </p>
-      ) : null}
-      {each ? <Check checked={loop} onChange={setLoop} label={t("sets.media.loopPhotos")} testId="set-media-loop" /> : null}
+      {gallery.fields}
       {all.some((photo) => !photo.mediaId) ? <KeepField set={set} checked={keep} onChange={setKeep} /> : null}
     </MediaForm>
   );

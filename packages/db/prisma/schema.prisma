@@ -399,6 +399,8 @@ model User {
   ownedMedia                MediaFile[]              @relation("MediaOwnerUser")
   uploadedMedia             MediaFile[]              @relation("MediaUploadedBy")
   deletedMedia              MediaFile[]              @relation("MediaDeletedBy")
+  ownedMediaCollections     MediaCollection[]        @relation("MediaCollectionOwnerUser")
+  createdMediaCollections   MediaCollection[]        @relation("MediaCollectionCreatedBy")
   songbookShares            SongbookShare[]          @relation("SongbookShareUser")
   songbooksShared           SongbookShare[]          @relation("SongbookShareBy")
   uploadedAttachments       Attachment[]             @relation("AttachmentUploader")
@@ -767,6 +769,7 @@ model Team {
   // Its decks of slides (issue #646).
   ownedDecks             Deck[]                  @relation("DeckOwnerTeam")
   ownedMedia             MediaFile[]             @relation("MediaOwnerTeam")
+  ownedMediaCollections  MediaCollection[]       @relation("MediaCollectionOwnerTeam")
   ownedQuizzes           Quiz[]                  @relation("QuizOwnerTeam")
   songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
   setlistShares          SetlistShare[]
@@ -921,52 +924,53 @@ model Organization {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  memberships     OrganizationMembership[]
-  inviteLinks     OrganizationInviteLink[]
+  memberships           OrganizationMembership[]
+  inviteLinks           OrganizationInviteLink[]
   // News its admins sent its members (issue #536).
-  announcements   Announcement[]
-  teams           Team[]
-  events          OrganizationEvent[]
-  eventTypes      TeamEventType[]
+  announcements         Announcement[]
+  teams                 Team[]
+  events                OrganizationEvent[]
+  eventTypes            TeamEventType[]
   // Its series (issue #612), offered to all its groups, and the ones asked for.
-  series          EventSeries[]
-  seriesRequests  EventSeriesRequest[]
+  series                EventSeries[]
+  seriesRequests        EventSeriesRequest[]
   // Its calendar link (issue #551): its events' dates, for its members.
-  calendarFeed    CalendarFeed?
+  calendarFeed          CalendarFeed?
   // Its screens (issue #222): the church's projector, its stage monitor.
-  screens         Screen[]
+  screens               Screen[]
   // Its brands (issue #279): logos, colours, fonts, backgrounds, links.
-  brands          Brand[]
+  brands                Brand[]
   // Where its events take place (issue #320), offered to its groups' events too.
-  locations       Location[]
+  locations             Location[]
   // What its events book besides rooms (issue #564), offered to its groups' events too.
-  resources       Resource[]
+  resources             Resource[]
   // Its own Songverse Sonic server for its teams' songs' stems (issue #300).
-  sonicServer     SonicServer?
+  sonicServer           SonicServer?
   // A Bible in its teams' members' sidebar (issue #310), turned on by its admins.
-  bible           Boolean                  @default(false)
-  scopedRoles     RoleAssignment[]         @relation("RoleScopeOrganization")
-  ownRoles        Role[]                   @relation("OrganizationOwnRoles")
+  bible                 Boolean                  @default(false)
+  scopedRoles           RoleAssignment[]         @relation("RoleScopeOrganization")
+  ownRoles              Role[]                   @relation("OrganizationOwnRoles")
   // Songs shared with everyone in it (issue #350), to view; it never owns them.
-  songGrants      AccessGrant[]
+  songGrants            AccessGrant[]
   // Its songbooks and their songs (issue #620), and songbooks shared with it.
-  ownedSongbooks  Songbook[]               @relation("SongbookOwnerOrganization")
+  ownedSongbooks        Songbook[]               @relation("SongbookOwnerOrganization")
   // Its decks of slides (issue #646).
-  ownedDecks      Deck[]                   @relation("DeckOwnerOrganization")
-  ownedMedia      MediaFile[]              @relation("MediaOwnerOrganization")
-  ownedQuizzes    Quiz[]                   @relation("QuizOwnerOrganization")
-  ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
-  songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
-  setlistShares   SetlistShare[]
-  deckShares      DeckShare[]
+  ownedDecks            Deck[]                   @relation("DeckOwnerOrganization")
+  ownedMedia            MediaFile[]              @relation("MediaOwnerOrganization")
+  ownedMediaCollections MediaCollection[]        @relation("MediaCollectionOwnerOrganization")
+  ownedQuizzes          Quiz[]                   @relation("QuizOwnerOrganization")
+  ownedVersions         SongVersion[]            @relation("VersionOwnerOrganization")
+  songbookShares        SongbookShare[]          @relation("SongbookShareOrganization")
+  setlistShares         SetlistShare[]
+  deckShares            DeckShare[]
   // Archives of its teams' songs, songbooks and sets (issue #351).
-  contentArchives ContentArchive[]         @relation("ContentArchiveOrganization")
-  songRequests    SongRequest[]
+  contentArchives       ContentArchive[]         @relation("ContentArchiveOrganization")
+  songRequests          SongRequest[]
   // The request it was made from (issue #364).
-  request         OrganizationRequest?
-  archiveSchedule ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
+  request               OrganizationRequest?
+  archiveSchedule       ArchiveSchedule?         @relation("ArchiveScheduleOrganization")
   // Its own bucket for its teams' songs' files (issue #206).
-  ownStorage      OrganizationStorage?
+  ownStorage            OrganizationStorage?
 }
 
 model OrganizationMembership {
@@ -5011,15 +5015,20 @@ model Deck {
   brandId             String?
   /// A set's own photos or video (issue #906), and what's chosen for them (SetMedia in core): owned as its set is, not listed in Oneverse Slides, gone with its item. Null: a presentation.
   setMedia            Json?
+  /// The collection of Media its photos or tracks were put in from (issue #910), while it's there.
+  mediaCollectionId   String?
+  /// The stored files that collection had, in its order, when it was put in, updated or left as it is: what says it changed since.
+  mediaCollectionHad  String[]       @default([])
   /// Put away (issue #867): only in the list of archived ones; the sets showing it keep it.
   archivedAt          DateTime?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  brand             Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  ownerUser         User?           @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
-  ownerTeam         Team?           @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
-  ownerOrganization Organization?   @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  brand             Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  ownerUser         User?            @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?            @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?    @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  mediaCollection   MediaCollection? @relation(fields: [mediaCollectionId], references: [id], onDelete: SetNull)
   files             DeckFile[]
   revisions         DeckRevision[]
   setlistItems      SetlistItem[]
@@ -5031,6 +5040,7 @@ model Deck {
   @@index([ownerTeamId])
   @@index([ownerOrganizationId])
   @@index([brandId])
+  @@index([mediaCollectionId])
 }
 
 /// A public link to view a deck without an account (issue #905): at most one
@@ -5153,11 +5163,12 @@ model MediaFile {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  ownerUser         User?         @relation("MediaOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  ownerTeam         Team?         @relation("MediaOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
-  ownerOrganization Organization? @relation("MediaOwnerOrganization", fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
-  uploadedBy        User?         @relation("MediaUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
-  deletedBy         User?         @relation("MediaDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+  ownerUser         User?                 @relation("MediaOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerTeam         Team?                 @relation("MediaOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  ownerOrganization Organization?         @relation("MediaOwnerOrganization", fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  uploadedBy        User?                 @relation("MediaUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  deletedBy         User?                 @relation("MediaDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+  collections       MediaCollectionItem[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -5166,6 +5177,48 @@ model MediaFile {
   @@index([previewStorageKey])
   @@index([uploadedByUserId])
   @@index([deletedAt])
+}
+
+/// Photos, or sounds, of one owner's Media kept together in order (issue
+/// #910): put in a set at once, as a gallery or a playlist. The set has its
+/// own files and look from then on, and is offered what changed here since.
+model MediaCollection {
+  id                  String         @id @default(cuid())
+  ownerScope          OwnershipScope @default(USER)
+  ownerUserId         String?
+  ownerTeamId         String?
+  ownerOrganizationId String?
+  name                String
+  /// What a set's item starts with (CollectionShown in core), its kind too: "photos" or "audio".
+  shown               Json
+  createdByUserId     String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  ownerUser         User?                 @relation("MediaCollectionOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerTeam         Team?                 @relation("MediaCollectionOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  ownerOrganization Organization?         @relation("MediaCollectionOwnerOrganization", fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  createdBy         User?                 @relation("MediaCollectionCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  items             MediaCollectionItem[]
+  decks             Deck[]
+
+  @@index([ownerUserId])
+  @@index([ownerTeamId])
+  @@index([ownerOrganizationId])
+  @@index([createdByUserId])
+}
+
+/// One of a collection's, at its place. What's in Media's bin keeps its place, and isn't shown.
+model MediaCollectionItem {
+  collectionId String
+  mediaId      String
+  position     Int
+
+  collection MediaCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  media      MediaFile       @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, mediaId])
+  @@index([mediaId])
 }
 
 /// A quiz or a poll (issue #649): its own thing, owned as a deck is, holding

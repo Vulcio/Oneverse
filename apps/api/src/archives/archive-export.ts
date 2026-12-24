@@ -13,6 +13,7 @@ import {
   type ArchiveArrangement,
   type ArchiveAttachment,
   type ArchiveDeck,
+  type ArchiveCollection,
   type ArchiveMedia,
   type ArchiveQuiz,
   type ArchiveManifest,
@@ -259,6 +260,8 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     seconds: row.seconds,
   }));
   for (const { file } of media) if (file) keep(file.sha256, file.mimeType);
+  const collectionRows = await db.mediaCollection.findMany({ where: owned, orderBy: { createdAt: "asc" }, include: { items: { where: { media: { deletedAt: null } }, orderBy: { position: "asc" }, select: { mediaId: true } } } });
+  const collections: ArchiveCollection[] = collectionRows.map((row) => ({ id: row.id, teamId: row.ownerTeamId, name: row.name, shown: row.shown, media: row.items.map((item) => item.mediaId) }));
 
   const songIds = songRows.map((song) => song.id);
   const noteWhere: Prisma.NoteWhereInput = {
@@ -314,6 +317,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     await writer.addJson(ARCHIVE_FILES.decks, decks);
     await writer.addJson(ARCHIVE_FILES.quizzes, quizzes);
     await writer.addJson(ARCHIVE_FILES.media, media);
+    await writer.addJson(ARCHIVE_FILES.collections, collections);
     await writer.addText("README.txt", readme(manifest));
     // Each song as ChordPro too, to read without Oneverse (never read back).
     for (const song of songRows) {
@@ -414,7 +418,7 @@ function readme(manifest: ArchiveManifest): string {
     "Import it back in Oneverse: Backups, in your settings, or on the team's or organisation's page in Songverse;",
     "nothing already there is changed, and everything it holds gets new IDs.",
     "",
-    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, media.json, notes.json: the content.",
+    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, media.json, collections.json, notes.json: the content.",
     "chordpro/: each song as ChordPro, to read anywhere.",
     "files/: the songs', decks', quizzes' and Media's files, named by the SHA-256 of their bytes (songs.json, decks.json, quizzes.json and media.json give their names).",
     "",

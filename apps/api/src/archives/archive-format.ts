@@ -27,6 +27,8 @@ export const ARCHIVE_FILES = {
   quizzes: "quizzes.json",
   /** What's kept in Media (issue #910); a server from before it leaves it out. */
   media: "media.json",
+  /** Media's collections (issue #910); a server from before them leaves it out. */
+  collections: "collections.json",
 } as const;
 
 /** Where a stored file is in the archive. */
@@ -305,6 +307,10 @@ export const ArchiveMediaSchema = z.object({
 });
 export type ArchiveMedia = z.infer<typeof ArchiveMediaSchema>;
 
+/** A collection of Media: what it holds, by its ids in media.json, in order. */
+export const ArchiveCollectionSchema = z.object({ id, teamId: id.nullish(), name: text(300), shown: json, media: z.array(id).max(1000) });
+export type ArchiveCollection = z.infer<typeof ArchiveCollectionSchema>;
+
 export const ArchiveContentSchemas = {
   songs: z.array(ArchiveSongSchema).max(100_000),
   arrangements: z.array(ArchiveArrangementSchema).max(200_000),
@@ -314,6 +320,7 @@ export const ArchiveContentSchemas = {
   decks: z.array(ArchiveDeckSchema).max(50_000),
   quizzes: z.array(ArchiveQuizSchema).max(50_000),
   media: z.array(ArchiveMediaSchema).max(100_000),
+  collections: z.array(ArchiveCollectionSchema).max(50_000),
 };
 
 export interface ArchiveContent {
@@ -326,6 +333,7 @@ export interface ArchiveContent {
   decks: ArchiveDeck[];
   quizzes: ArchiveQuiz[];
   media: ArchiveMedia[];
+  collections: ArchiveCollection[];
 }
 
 /** What an import did, for the person who brought it in. */
