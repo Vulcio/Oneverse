@@ -489,7 +489,7 @@ export class SongVersionsService {
         OR: [
           { accessGrants: { some: {} } },
           { songbookEntries: { some: { songbook: { shares: { some: {} } } } } },
-          { setlistItems: { some: { setlist: { OR: [{ ownerTeamId: { not: null } }, { shareLink: { isNot: null } }, { guests: { some: {} } }] } } } },
+          { setlistItems: { some: { setlist: { OR: [{ ownerTeamId: { not: null } }, { shareLink: { isNot: null } }, { guests: { some: {} } }, { shares: { some: {} } }] } } } },
           { submissions: { some: { state: { in: [...OPEN_SUBMISSION_STATES] } } } },
         ],
       },

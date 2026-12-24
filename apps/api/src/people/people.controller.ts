@@ -17,6 +17,12 @@ export class PeopleController {
     return this.people.list(user);
   }
 
+  /** Who one may share a set with by name (issue #921): one's people, and one's teammates. */
+  @Get("people/to-share-with")
+  toShareWith(@SignedIn() user: AuthenticatedUser) {
+    return this.people.toShareWith(user);
+  }
+
   @Post("people/requests")
   request(@SignedIn() user: AuthenticatedUser, @Body() dto: ConnectionRequestDto) {
     return this.people.request(user, dto);

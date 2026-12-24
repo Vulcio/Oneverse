@@ -48,3 +48,15 @@ export interface SongOrganizationShare {
 export interface SongMoveResult {
   moved: boolean;
 }
+
+/** Someone, a team or an organisation something is shared with: a songbook (issue #211), a set (issue #921). */
+export interface ShareByName {
+  canEdit: boolean;
+  user: Person | null;
+  team: { id: string; name: string } | null;
+  /** Shared with a whole organisation, to view (issue #620). Left out by an older API. */
+  organization?: { id: string; name: string } | null;
+}
+
+/** Who to share something with by name, or to stop sharing it with. */
+export type ShareTarget = { userId: string } | { teamId: string } | { organizationId: string };

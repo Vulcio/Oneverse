@@ -93,7 +93,7 @@ Avec **Rejoindre attend une confirmation**, ceux qui ont demandé sont listés s
 
 - **Qui confirme** : les administrateurs de l'équipe (et ceux de son organisation), et les responsables de cette date, pour leur propre équipe. Pour un événement d'une organisation, chaque équipe confirme les siens.
 - **Mener** attend toujours un administrateur : **Validés** est activé avec l'option. Le premier responsable est un administrateur qui prend **Mener** (accepté aussitôt), quelqu'un qu'un administrateur met à la place de responsable, ou un membre qui a demandé à mener et a été confirmé. Tant qu'il n'y a pas de responsable, les administrateurs confirment tout le monde.
-- Une personne qu'un administrateur place dans l'équipe du jour, ou pour qui il répond, est confirmée. Un administrateur rejoint sans demander, et qui ouvre le [lien de partage](/fr/sets/#partager-un-déroulé-avec-des-invités) du déroulé n'attend pas.
+- Une personne qu'un administrateur place dans l'équipe du jour, ou pour qui il répond, est confirmée. Un administrateur rejoint sans demander, et qui ouvre le [lien de partage](/fr/sets/#avec-un-lien) du déroulé n'attend pas.
 - **En attendant**, la personne ne compte pas dans les **Personnes** de l'équipe, et le déroulé dans sa barre latérale, les rappels, les répétitions et son lien de calendrier viennent une fois confirmée. Elle peut toujours ouvrir le déroulé depuis la page **Déroulés**. Si l'équipe est **Complet** entre-temps, elle ne peut être confirmée que lorsqu'il y a de la place.
 - Un changement vaut pour la suite : ceux qui avaient rejoint restent, et ceux qui avaient demandé attendent toujours une réponse.
 
@@ -184,7 +184,7 @@ Une organisation en a un aussi, pour tous ses événements (voir [Événements](
 
 ### Les déroulés que vous voyez
 
-Le déroulé d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : s'y inscrire l'y met, ou être placé dans son équipe du jour, ou ouvrir le [lien de partage](/fr/sets/#partager-un-déroulé-avec-des-invités) du déroulé, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Déroulés** et dans le calendrier de l'équipe. Une fois la date passée, son déroulé quitte la barre latérale : ceux des dates auxquelles vous avez participé sont sur la page **Déroulés** sous **Passés** pendant 30 jours, puis sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les déroulés que vous créez vous-même suivent le même chemin une fois leur date passée ; un déroulé sans date reste dans la barre latérale. Les déroulés gardés hors ligne suivent la même règle.
+Le déroulé d'une date s'affiche dans votre barre latérale quand vous y êtes inscrit (voir [Équipe du jour](/fr/teams/#équipe-du-jour)) : s'y inscrire l'y met, ou être placé dans son équipe du jour, ou ouvrir le [lien de partage](/fr/sets/#avec-un-lien) du déroulé, et le retirer l'enlève. Les autres dates à venir de l'équipe restent sur la page **Déroulés** et dans le calendrier de l'équipe. Une fois la date passée, son déroulé quitte la barre latérale : ceux des dates auxquelles vous avez participé sont sur la page **Déroulés** sous **Passés** pendant 30 jours, puis sous **Archives**, et toutes les dates passées sont sur la page de l'équipe sous **Dates passées**. Les déroulés que vous créez vous-même suivent le même chemin une fois leur date passée ; un déroulé sans date reste dans la barre latérale. Les déroulés gardés hors ligne suivent la même règle.
 
 ### Rappels
 

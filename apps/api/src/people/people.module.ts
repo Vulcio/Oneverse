@@ -5,5 +5,6 @@ import { PeopleService } from "./people.service.js";
 @Module({
   controllers: [PeopleController],
   providers: [PeopleService],
+  exports: [PeopleService],
 })
 export class PeopleModule {}

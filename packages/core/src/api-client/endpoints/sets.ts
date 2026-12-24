@@ -3,7 +3,8 @@ import type { z } from "zod";
 import type { AddQuickSelectionSchema, AddSetlistItemSchema, AddSetSegmentSchema, AnswerSongRequestRequest, OperatorPresetsRequest, UpdateSetSegmentSchema, UpdateSetlistItemRequest } from "../../requests/sets.js";
 import type { SetlistOfflineCopy } from "../types/offline.js";
 import type { OperatorPresets, QuickSelection, QuickSelectionAdded, SetAvailability, SetEditRequest, SetEditRequestStatus, SetForSong, SetInvitePreview, SetlistDetail, SetlistSharing, SetlistSongView, SetlistSummary } from "../types/sets.js";
-import type { EndpointContext } from "./context.js";
+import type { ShareTarget } from "../types/song-sharing.js";
+import { shareTargetPath, type EndpointContext } from "./context.js";
 
 export function setsEndpoints({ request }: EndpointContext) {
   return {
@@ -76,6 +77,9 @@ export function setsEndpoints({ request }: EndpointContext) {
     /** Turns the share link on, or replaces it (the old one stops working). */
     resetSetlistShareLink: (setlistId: string) => request<SetlistSharing>(`/setlists/${setlistId}/share-link`, { method: "POST" }),
     removeSetlistShareLink: (setlistId: string) => request<SetlistSharing>(`/setlists/${setlistId}/share-link`, { method: "DELETE" }),
+    /** Shares it by name (issue #921), or changes what they may do. */
+    shareSetlist: (setlistId: string, to: ShareTarget, canEdit: boolean) => request<SetlistSharing>(`/setlists/${setlistId}/shares/${shareTargetPath(to)}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
+    unshareSetlist: (setlistId: string, to: ShareTarget) => request<SetlistSharing>(`/setlists/${setlistId}/shares/${shareTargetPath(to)}`, { method: "DELETE" }),
     removeSetlistGuest: (setlistId: string, userId: string) =>
       request<SetlistSharing>(`/setlists/${setlistId}/guests/${userId}`, { method: "DELETE" }),
     leaveSetlist: (setlistId: string) => request<void>(`/setlists/${setlistId}/leave`, { method: "POST" }),

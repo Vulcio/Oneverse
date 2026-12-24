@@ -1311,6 +1311,10 @@
               "email": true,
               "push": true
             },
+            "SET_SHARED": {
+              "email": true,
+              "push": true
+            },
             "SET_JOINED": {
               "email": true,
               "push": true
@@ -1665,6 +1669,10 @@
               "push": true
             },
             "SONG_OFFERED": {
+              "email": true,
+              "push": true
+            },
+            "SET_SHARED": {
               "email": true,
               "push": true
             },
@@ -2030,6 +2038,10 @@
                 "push": true
               },
               "SONG_OFFERED": {
+                "email": true,
+                "push": true
+              },
+              "SET_SHARED": {
                 "email": true,
                 "push": true
               },
