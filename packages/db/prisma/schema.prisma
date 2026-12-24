@@ -396,6 +396,9 @@ model User {
   hostedQuizRuns            QuizRun[]                @relation("QuizRunHost")
   quizParticipations        QuizParticipant[]        @relation("QuizParticipantUser")
   deckFiles                 DeckFile[]
+  ownedMedia                MediaFile[]              @relation("MediaOwnerUser")
+  uploadedMedia             MediaFile[]              @relation("MediaUploadedBy")
+  deletedMedia              MediaFile[]              @relation("MediaDeletedBy")
   songbookShares            SongbookShare[]          @relation("SongbookShareUser")
   songbooksShared           SongbookShare[]          @relation("SongbookShareBy")
   uploadedAttachments       Attachment[]             @relation("AttachmentUploader")
@@ -759,6 +762,7 @@ model Team {
   ownedSongbooks         Songbook[]              @relation("SongbookOwnerTeam")
   // Its decks of slides (issue #646).
   ownedDecks             Deck[]                  @relation("DeckOwnerTeam")
+  ownedMedia             MediaFile[]             @relation("MediaOwnerTeam")
   ownedQuizzes           Quiz[]                  @relation("QuizOwnerTeam")
   songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
   // Organisations' songbooks it edits (issue #620).
@@ -902,6 +906,12 @@ model Organization {
   // Songs its teams' sets may ask for (issue #621), all requests on one set
   // counted: null no limit, 0 none.
   songRequestsPerSet    Int?
+  // What its media, its teams' and what's put in their sets and presentations
+  // is kept as (issue #910): images' longest side in pixels (0: as uploaded),
+  // the largest image and video in MB. Null: the server's.
+  mediaMaxSide          Int?
+  mediaMaxPictureMb     Int?
+  mediaMaxVideoMb       Int?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -937,6 +947,7 @@ model Organization {
   ownedSongbooks  Songbook[]               @relation("SongbookOwnerOrganization")
   // Its decks of slides (issue #646).
   ownedDecks      Deck[]                   @relation("DeckOwnerOrganization")
+  ownedMedia      MediaFile[]              @relation("MediaOwnerOrganization")
   ownedQuizzes    Quiz[]                   @relation("QuizOwnerOrganization")
   ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
   songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
@@ -1939,7 +1950,7 @@ model TeamEventType {
   teams           Json     @default("[]")
   withSet         Boolean  @default(true)
   // The segments each date's set starts with (issue #887): [{ name: "Welcome" }, { name: "Worship" }].
-  segments        Json @default("[]")
+  segments        Json     @default("[]")
   // An organisation's type (issue #578): the groups that edit its events' sets; empty, every group that uses Songverse.
   editingTeamIds  String[] @default([])
   // Where its events usually are (issue #559, from the organisations' presets it replaced).
@@ -2241,9 +2252,9 @@ model TeamEventAssignment {
   // to those who answered If needed (swapWidensAt).
   swapWidenedAt    DateTime?
 
-  event      TeamEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user       User?     @relation("Assignments", fields: [userId], references: [id], onDelete: Cascade)
-  assignedBy User?     @relation("AssignmentsMade", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  event      TeamEvent            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user       User?                @relation("Assignments", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy User?                @relation("AssignmentsMade", fields: [assignedByUserId], references: [id], onDelete: SetNull)
   // A speaker without an account sends files through a link (issue #526).
   uploadLink TeamEventUploadLink?
   files      TeamEventFile[]
@@ -2272,9 +2283,9 @@ model TeamEventUploadLink {
 // A file a speaker sent for a date (issue #526): slides, notes, readings.
 // It stays with the date when its sender is taken off the line-up.
 model TeamEventFile {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   eventId      String
-  date         DateTime @db.Date
+  date         DateTime  @db.Date
   assignmentId String?
   // Their name on the line-up when they sent it.
   sentBy       String
@@ -2291,7 +2302,7 @@ model TeamEventFile {
   replaces     Json?
   // When the speaker said its slides look right.
   checkedAt    DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   deck       Deck?                @relation(fields: [deckId], references: [id], onDelete: SetNull)
   event      TeamEvent            @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -3359,6 +3370,11 @@ model StorageSettings {
   // The largest song file of each type, in MB ({ "PDF": 10, "AUDIO": 200 }),
   // over the built-in ones (issue #163).
   fileSizeLimitsMb          Json?
+  // What images and videos are kept as where no organisation says (issue #910):
+  // as Organization's. Null means the built-in default (see media-limits.service.ts).
+  mediaMaxSide              Int?
+  mediaMaxPictureMb         Int?
+  mediaMaxVideoMb           Int?
   updatedAt                 DateTime @updatedAt
 }
 
@@ -4347,18 +4363,18 @@ model Brand {
 // background (several), or a font. Content-addressed in storage, like the
 // screen themes' files.
 model BrandAsset {
-  id         String   @id @default(cuid())
-  brandId    String
-  kind       String
+  id               String   @id @default(cuid())
+  brandId          String
+  kind             String
   // A background's or a font's name; a font's family name in templates.
-  name       String?
-  storageKey String
-  mimeType   String
-  filename   String
-  sizeBytes  Int
+  name             String?
+  storageKey       String
+  mimeType         String
+  filename         String
+  sizeBytes        Int
   // Whose storage it counts against, for an organisation's brand (issue #780); a team's counts in its pool.
   uploadedByUserId String?
-  createdAt  DateTime @default(now())
+  createdAt        DateTime @default(now())
 
   brand      Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
   uploadedBy User? @relation("BrandAssetUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
@@ -4950,10 +4966,10 @@ model Deck {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  brand             Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  ownerUser         User?          @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
-  ownerTeam         Team?          @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
-  ownerOrganization Organization?  @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
+  brand             Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  ownerUser         User?           @relation("DeckOwnerUser", fields: [ownerUserId], references: [id])
+  ownerTeam         Team?           @relation("DeckOwnerTeam", fields: [ownerTeamId], references: [id])
+  ownerOrganization Organization?   @relation("DeckOwnerOrganization", fields: [ownerOrganizationId], references: [id])
   files             DeckFile[]
   revisions         DeckRevision[]
   setlistItems      SetlistItem[]
@@ -5020,6 +5036,57 @@ model DeckFile {
   @@index([deckId])
   @@index([storageKey])
   @@index([uploadedByUserId])
+}
+
+/// Media (issue #910): a picture, a video, a sound or a YouTube video someone,
+/// a team or an organisation keeps, to use in sets and presentations. Each use
+/// has a file of its own on the same stored object (DeckFile), so removing it
+/// from here never takes it off a set.
+model MediaFile {
+  id                  String         @id @default(cuid())
+  ownerScope          OwnershipScope @default(USER)
+  ownerUserId         String?
+  ownerTeamId         String?
+  ownerOrganizationId String?
+  /// picture, video, sound or youtube.
+  kind                String
+  name                String
+  /// Null for a YouTube video, which has youtubeId instead.
+  storageKey          String?
+  youtubeId           String?
+  mimeType            String?
+  filename            String?
+  sizeBytes           Int            @default(0)
+  width               Int?
+  height              Int?
+  seconds             Float?
+  /// How it's usually shown or played: {crop?, focus?} or {start?, end?} (MediaUse in core), copied into each new use.
+  use                 Json?
+  /// A small picture of it, made by the Worker; a sound has its shape instead, levels from 0 to 100.
+  previewStorageKey   String?
+  peaks               Int[]          @default([])
+  /// When the Worker made its preview, or found it can't be; null: still to do.
+  previewedAt         DateTime?
+  uploadedByUserId    String?
+  /// In the bin since, for 30 days.
+  deletedAt           DateTime?
+  deletedByUserId     String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  ownerUser         User?         @relation("MediaOwnerUser", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerTeam         Team?         @relation("MediaOwnerTeam", fields: [ownerTeamId], references: [id], onDelete: Cascade)
+  ownerOrganization Organization? @relation("MediaOwnerOrganization", fields: [ownerOrganizationId], references: [id], onDelete: Cascade)
+  uploadedBy        User?         @relation("MediaUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  deletedBy         User?         @relation("MediaDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([ownerUserId])
+  @@index([ownerTeamId])
+  @@index([ownerOrganizationId])
+  @@index([storageKey])
+  @@index([previewStorageKey])
+  @@index([uploadedByUserId])
+  @@index([deletedAt])
 }
 
 /// A quiz or a poll (issue #649): its own thing, owned as a deck is, holding
@@ -5095,28 +5162,28 @@ model QuizFile {
 /// question opened and closes), read fresh by every API instance; a change is
 /// announced on Redis for the devices watching it.
 model QuizRun {
-  id         String    @id @default(cuid())
-  quizId     String
-  code       String
+  id            String    @id @default(cuid())
+  quizId        String
+  code          String
   /// Open while it isn't over: a code is used by one open run at a time.
-  open       Boolean   @default(true)
-  hostUserId String?
-  deckId     String?
+  open          Boolean   @default(true)
+  hostUserId    String?
+  deckId        String?
   /// The set it's played from in Live (issue #709), its presenters moving it; null when it's played from Slides' Play.
-  setlistId  String?
-  phase      String    @default("lobby")
-  questionId String?
-  openedAt   DateTime?
-  closesAt   DateTime?
+  setlistId     String?
+  phase         String    @default("lobby")
+  questionId    String?
+  openedAt      DateTime?
+  closesAt      DateTime?
   /// Paused by its presenter (issue #714): answers wait, its time left kept in leftMs (null: no limit).
-  pausedAt   DateTime?
-  leftMs     Int?
+  pausedAt      DateTime?
+  leftMs        Int?
   /// The question's time spent paused so far, left out of how quick an answer was.
-  pausedMs   Int       @default(0)
+  pausedMs      Int       @default(0)
   /// Nobody new gets in (issue #783), as whoever runs it chose; those in it come back as before.
-  joiningClosed Boolean @default(false)
-  createdAt  DateTime  @default(now())
-  endedAt    DateTime?
+  joiningClosed Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  endedAt       DateTime?
 
   quiz         Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
   host         User?             @relation("QuizRunHost", fields: [hostUserId], references: [id], onDelete: SetNull)

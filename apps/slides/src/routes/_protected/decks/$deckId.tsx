@@ -1,7 +1,7 @@
-import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders } from "@oneverse/core";
+import { ApiError, HTML_DECK_LIMITS, deckFixContrast, deckHtmlElement, deckTextContrast, deckAlign, deckArrange, deckColor, deckDistribute, deckGroup, deckPictureForCrop, deckUngroup, deckElementFromMedia, deckFillHolder, deckFitSlides, deckAddSection, deckInsertSlides, deckJoinTopic, deckMarkLeftOut, deckReplaceFont, deckSlideSection, type DeckAlign, mergeDeckDocuments, type MergedIn, deckCopies, deckSlideName, deckPassageKey, deckTidyAnimations, deckQuizSlide, deckTemplateLook, type DeckQuizzes, type QuizDetail, type DeckTransition, generateId, ID_PREFIXES, isCodeNotLoaded, newDeckSlide, type Brand, type DeckDetail, type DeckDocument, type DeckElement, type DeckFileView, type DeckLeftOutPlace, type DeckFreePictureAdded, type DeckPassages, type DeckSlide, type FreePictureProviders, type MediaItem } from "@oneverse/core";
 import type { Editor } from "@tiptap/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Link2, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CodeXml, ListChecks, Video, SquarePlay, Ratio, Check, Contrast, Download, FileDown, Printer, Play, Circle, Ellipsis, FileUp, GalleryVerticalEnd, ImagePlus, Images, Layers, LayoutGrid, LayoutTemplate, Library, Link2, Map as MapIcon, Minus, MoveRight, NotebookText, Palette, Plus, RectangleHorizontal, Redo2, Square, Stamp, Trash2, Type, Undo2, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeckLook } from "@oneverse/screen/lib/deck-brand";
@@ -20,6 +20,7 @@ import { DeckLinkDialog } from "#/components/deck-link-dialog";
 import { DeckTextEditor } from "#/components/deck-text-editor";
 import { ElementPanel } from "#/components/element-panel";
 import { FreePicturesDialog } from "#/components/free-pictures";
+import { MediaDialog } from "#/components/media-dialog";
 import { PassageDialog, type PassageInserted } from "#/components/passage-dialog";
 import { YouTubeDialog, type YouTubeChosen } from "#/components/youtube-dialog";
 import { DeckPlayer } from "#/components/deck-player";
@@ -115,6 +116,8 @@ function DeckPage() {
   const filling = useRef<string | null>(null);
   const [freeFor, setFreeFor] = useState<string | null>(null);
   // A YouTube video being chosen (issue #688): for the slide (true), or for a template's video place (its id).
+  /** Media open (issue #910): for a holder, or to put something on the slide. */
+  const [mediaFor, setMediaFor] = useState<string | true | null>(null);
   const [youtubeFor, setYouTubeFor] = useState<string | true | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -471,6 +474,11 @@ function DeckPage() {
     }
   };
   const chosenOn = (id: string) => latest.current?.slides.find((one) => one.id === slideId)?.elements.find((element) => element.id === id);
+  /** What a template's place takes. */
+  const heldBy = (id: string) => {
+    const element = chosenOn(id);
+    return element?.kind === "shape" ? element.holds : undefined;
+  };
   const duplicate = () => addElements(deckCopies(chosenElements(), 20));
   const copy = () => {
     const elements = chosenElements();
@@ -533,6 +541,26 @@ function DeckPage() {
    * was cut into, after the chosen one and with its background, its verses
    * filling the slide and their reference under them.
    */
+  /** Something of Media (issue #910): in a template's place, on the slide as it's usually shown, or filling it behind everything. A sound is only heard: it never fills. */
+  const placeMedia = async (item: MediaItem, holderId: string | null, fill: boolean) => {
+    try {
+      const file = item.kind === "youtube" ? null : await apiClient.addDeckFileFromMedia(deckId, item.id);
+      if (file) setDeck((current) => (current ? { ...current, files: [...current.files.filter((one) => one.id !== file.id), file] } : current));
+      if (!latest.current) return;
+      const { size } = latest.current;
+      if (holderId) return changeElements(new Set([holderId]), (element) => (element.kind === "shape" && element.holds ? (deckElementFromMedia(item, file?.id ?? null, size, element) ?? element) : element));
+      const behind = fill && item.kind !== "sound";
+      const element = deckElementFromMedia(item, file?.id ?? null, size, behind ? "fill" : "middle");
+      if (!element || !slideId) return;
+      if (!behind) return addElements([element]);
+      changeSlide(slideId, (current) => ({ ...current, elements: [element, ...current.elements] }));
+      setSelection([element.id]);
+      setEditing(null);
+    } catch (err) {
+      toast.error(message(err));
+    }
+  };
+
   /** A quiz put in (issue #649): a new Quiz slide after the chosen one, laid out in the deck's look, or the chosen Quiz slide showing it instead. */
   const placeQuiz = (quiz: QuizDetail) => {
     if (!doc) return;
@@ -863,6 +891,9 @@ function DeckPage() {
             <ToolButton label={t("slidesApp.kind.picture")} onClick={() => elementPicture.current?.click()} testId="insert-picture">
               <ImagePlus />
             </ToolButton>
+            <ToolButton label={t("media.picker.button")} onClick={() => setMediaFor(true)} testId="insert-from-media">
+              <Library />
+            </ToolButton>
             {freeOn ? (
               <ToolButton label={t("slidesApp.freePictures")} onClick={() => setFreePictures(true)} testId="insert-free-picture">
                 <Images />
@@ -946,7 +977,7 @@ function DeckPage() {
         </EditorPanel>
       ) : panel === "media" && editable ? (
         <EditorPanel title={t("slidesApp.rail.media")} testId="panel-media">
-          <MediaPanel files={deck.files} onPlace={(file) => placePicture(file, 0.5, "cover")} onUpload={() => elementPicture.current?.click()} onFree={freeOn ? () => setFreePictures(true) : null} />
+          <MediaPanel files={deck.files} onPlace={(file) => placePicture(file, 0.5, "cover")} onUpload={() => elementPicture.current?.click()} onMedia={() => setMediaFor(true)} onFree={freeOn ? () => setFreePictures(true) : null} />
         </EditorPanel>
       ) : panel === "brand" && editable ? (
         <EditorPanel title={t("slidesApp.rail.brand")} testId="panel-brand">
@@ -1296,6 +1327,10 @@ function DeckPage() {
                       {holder.holds === "video" ? <Video /> : <ImagePlus />}
                       {t(holder.holds === "video" ? "slidesApp.templates.chooseVideo" : "slidesApp.templates.choosePicture")}
                     </Button>
+                    <Button size="sm" variant="outline" onClick={() => setMediaFor(holder.id)} data-testid="holder-from-media">
+                      <Library />
+                      {t("media.picker.button")}
+                    </Button>
                     {holder.holds === "video" ? (
                       <Button size="sm" variant="outline" onClick={() => setYouTubeFor(holder.id)} data-testid="holder-youtube">
                         <SquarePlay />
@@ -1360,6 +1395,7 @@ function DeckPage() {
         />
       ) : null}
       {printing ? <DeckPrint document={doc} look={printLook} onDone={() => setPrinting(false)} /> : null}
+      {mediaFor ? <MediaDialog kind={mediaFor === true ? undefined : heldBy(mediaFor)} teamId={deck.ownerTeamId} organizationId={deck.ownerOrganizationId} canFill={mediaFor === true} onPick={(item, fill) => void placeMedia(item, mediaFor === true ? null : mediaFor, fill)} onClose={() => setMediaFor(null)} /> : null}
       {youtubeFor ? <YouTubeDialog open onOpenChange={(open) => !open && setYouTubeFor(null)} onChoose={(chosen) => placeYouTube(chosen, youtubeFor === true ? null : youtubeFor)} /> : null}
       {quizDialog ? <QuizDialog open onOpenChange={(open) => !open && setQuizDialog(null)} onChoose={placeQuiz} /> : null}
       {passageDialog ? <PassageDialog deckId={deckId} open={passageDialog} onOpenChange={setPassageDialog} onInsert={insertPassage} /> : null}

@@ -168,6 +168,10 @@ export interface OrganizationDetail extends OrganizationSummary {
   website?: string | null;
   /** Songs a set of its teams may ask for (issue #621): null no limit, 0 none. */
   songRequestsPerSet?: number | null;
+  /** What its and its teams' images and videos are kept as (issue #910); null: the server's. */
+  mediaMaxSide?: number | null;
+  mediaMaxPictureMb?: number | null;
+  mediaMaxVideoMb?: number | null;
   /** Its admins' checklist; null for its members. */
   setup?: OrganizationSetup | null;
 }

@@ -74,6 +74,7 @@ export default defineConfig({
             { slug: "sonic" },
             { slug: "plan" },
             { slug: "slides" },
+            { slug: "media" },
             { slug: "people" },
             { slug: "offline" },
           ],

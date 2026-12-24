@@ -18,6 +18,7 @@ import { Route as ProtectedIndexRouteImport } from './routes/_protected/index'
 import { Route as ProtectedAccountRouteImport } from './routes/_protected/account'
 import { Route as ProtectedAdminRouteImport } from './routes/_protected/admin'
 import { Route as ProtectedCalendarRouteImport } from './routes/_protected/calendar'
+import { Route as ProtectedMediaRouteImport } from './routes/_protected/media'
 import { Route as ProtectedRequestsRouteImport } from './routes/_protected/requests'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as RegisterPublicIdRouteImport } from './routes/register.$publicId'
@@ -96,6 +97,11 @@ const ProtectedAdminRoute = ProtectedAdminRouteImport.update({
 const ProtectedCalendarRoute = ProtectedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedMediaRoute = ProtectedMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
   getParentRoute: () => ProtectedRoute,
 } as any)
 const ProtectedRequestsRoute = ProtectedRequestsRouteImport.update({
@@ -293,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof ProtectedAccountRoute
   '/admin': typeof ProtectedAdminRouteWithChildren
   '/calendar': typeof ProtectedCalendarRoute
+  '/media': typeof ProtectedMediaRoute
   '/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
@@ -336,6 +343,7 @@ export interface FileRoutesByTo {
   '/sign-out': typeof SignOutRoute
   '/account': typeof ProtectedAccountRoute
   '/calendar': typeof ProtectedCalendarRoute
+  '/media': typeof ProtectedMediaRoute
   '/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
@@ -383,6 +391,7 @@ export interface FileRoutesById {
   '/_protected/account': typeof ProtectedAccountRoute
   '/_protected/admin': typeof ProtectedAdminRouteWithChildren
   '/_protected/calendar': typeof ProtectedCalendarRoute
+  '/_protected/media': typeof ProtectedMediaRoute
   '/_protected/requests': typeof ProtectedRequestsRoute
   '/join/$token': typeof JoinTokenRoute
   '/register/$publicId': typeof RegisterPublicIdRoute
@@ -431,6 +440,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/calendar'
+    | '/media'
     | '/requests'
     | '/join/$token'
     | '/register/$publicId'
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
     | '/sign-out'
     | '/account'
     | '/calendar'
+    | '/media'
     | '/requests'
     | '/join/$token'
     | '/register/$publicId'
@@ -520,6 +531,7 @@ export interface FileRouteTypes {
     | '/_protected/account'
     | '/_protected/admin'
     | '/_protected/calendar'
+    | '/_protected/media'
     | '/_protected/requests'
     | '/join/$token'
     | '/register/$publicId'
@@ -633,6 +645,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/calendar'
       preLoaderRoute: typeof ProtectedCalendarRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/media': {
+      id: '/_protected/media'
+      path: '/media'
+      fullPath: '/media'
+      preLoaderRoute: typeof ProtectedMediaRouteImport
       parentRoute: typeof ProtectedRoute
     }
     '/_protected/requests': {
@@ -943,6 +962,7 @@ interface ProtectedRouteChildren {
   ProtectedAccountRoute: typeof ProtectedAccountRoute
   ProtectedAdminRoute: typeof ProtectedAdminRouteWithChildren
   ProtectedCalendarRoute: typeof ProtectedCalendarRoute
+  ProtectedMediaRoute: typeof ProtectedMediaRoute
   ProtectedRequestsRoute: typeof ProtectedRequestsRoute
   ProtectedIndexRoute: typeof ProtectedIndexRoute
   ProtectedSeriesSeriesIdRoute: typeof ProtectedSeriesSeriesIdRoute
@@ -958,6 +978,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedAccountRoute: ProtectedAccountRoute,
   ProtectedAdminRoute: ProtectedAdminRouteWithChildren,
   ProtectedCalendarRoute: ProtectedCalendarRoute,
+  ProtectedMediaRoute: ProtectedMediaRoute,
   ProtectedRequestsRoute: ProtectedRequestsRoute,
   ProtectedIndexRoute: ProtectedIndexRoute,
   ProtectedSeriesSeriesIdRoute: ProtectedSeriesSeriesIdRoute,

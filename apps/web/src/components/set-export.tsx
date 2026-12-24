@@ -30,7 +30,7 @@ import { deviceChoice, deviceFlag } from "@oneverse/ui/lib/device-store";
 import { useMediaQuery } from "@oneverse/ui/hooks/use-media-query";
 import { cn } from "@oneverse/ui/lib/utils";
 import { renderPlayerChart } from "#/components/player-chart";
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { collectSetExport, type ExportItem } from "#/lib/set-export/collect";
 import { setOwnerLabel, setItemTitle, setlistTitle } from "#/lib/setlists";
 import { groupText } from "@oneverse/ui/lib/texts";

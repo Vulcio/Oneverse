@@ -1,4 +1,4 @@
-import { QUIZ_MEDIA_KINDS } from "@oneverse/core";
+import { MEDIA_KINDS, QUIZ_MEDIA_KINDS } from "@oneverse/core";
 import { z } from "zod";
 
 /**
@@ -25,6 +25,8 @@ export const ARCHIVE_FILES = {
   notes: "notes.json",
   decks: "decks.json",
   quizzes: "quizzes.json",
+  /** What's kept in Media (issue #910); a server from before it leaves it out. */
+  media: "media.json",
 } as const;
 
 /** Where a stored file is in the archive. */
@@ -290,6 +292,19 @@ export const ArchiveQuizSchema = z.object({
 });
 export type ArchiveQuiz = z.infer<typeof ArchiveQuizSchema>;
 
+/** Something kept in Media (issue #910): a file, or a YouTube video by its ID. What's in the bin stays out. */
+export const ArchiveMediaSchema = z.object({
+  id,
+  teamId: id.nullish(),
+  kind: z.enum(MEDIA_KINDS),
+  name: text(300),
+  use: json.optional(),
+  youtube: text(20).optional(),
+  file: ArchiveShownFileSchema.omit({ id: true }).optional(),
+  seconds: z.number().min(0).nullish(),
+});
+export type ArchiveMedia = z.infer<typeof ArchiveMediaSchema>;
+
 export const ArchiveContentSchemas = {
   songs: z.array(ArchiveSongSchema).max(100_000),
   arrangements: z.array(ArchiveArrangementSchema).max(200_000),
@@ -298,6 +313,7 @@ export const ArchiveContentSchemas = {
   notes: z.array(ArchiveNoteSchema).max(200_000),
   decks: z.array(ArchiveDeckSchema).max(50_000),
   quizzes: z.array(ArchiveQuizSchema).max(50_000),
+  media: z.array(ArchiveMediaSchema).max(100_000),
 };
 
 export interface ArchiveContent {
@@ -309,13 +325,14 @@ export interface ArchiveContent {
   notes: ArchiveNote[];
   decks: ArchiveDeck[];
   quizzes: ArchiveQuiz[];
+  media: ArchiveMedia[];
 }
 
 /** What an import did, for the person who brought it in. */
 export interface ArchiveImportSummary {
-  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "notes" | "files" | "teams", number>;
+  created: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "media" | "notes" | "files" | "teams", number>;
   /** Already there, the same: used as it is, never changed. */
-  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes", number>;
+  kept: Record<"songs" | "arrangements" | "songbooks" | "sets" | "decks" | "quizzes" | "media", number>;
   /** What couldn't come in, and why (the first 100). */
   leftOut: string[];
   leftOutCount: number;

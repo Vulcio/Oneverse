@@ -77,7 +77,7 @@ import type { SongNotice, SongTab } from "./song-tabs-list";
 
 // The editor (Tiptap and ProseMirror) loads when the Editor tab first opens, not with the song page.
 const StructuredEditor = lazy(() => import("./structured/structured-editor").then((module) => ({ default: module.StructuredEditor })));
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Alert, AlertTitle } from "@oneverse/ui/components/alert";
 import { groupText } from "@oneverse/ui/lib/texts";

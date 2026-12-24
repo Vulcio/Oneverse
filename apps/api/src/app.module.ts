@@ -21,6 +21,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { BulkUploadModule } from "./bulk-upload/bulk-upload.module.js";
 import { ChartReadingModule } from "./chart-reading/chart-reading.module.js";
 import { DecksModule } from "./decks/decks.module.js";
+import { MediaModule } from "./media/media.module.js";
 import { QuizzesModule } from "./quizzes/quizzes.module.js";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard.js";
 import { RateLimitGuard } from "./security/rate-limit.guard.js";
@@ -109,6 +110,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     BulkUploadModule,
     ChartReadingModule,
     DecksModule,
+    MediaModule,
     QuizzesModule,
     AdminModule,
     PublishingModule,

@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/component
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { CatalogBrowser } from "./-catalog-browser";
 import { CatalogImportDialog } from "./-catalog-import-dialog";
 import { NativeSelect } from "@oneverse/ui/components/native-select";

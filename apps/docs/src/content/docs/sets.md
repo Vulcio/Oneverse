@@ -120,6 +120,8 @@ A set can hold Bible passages too, read from a Bible an admin imported on the se
 
 Photos, a video and audio go straight into a set, without making a presentation. They're this set's own: they aren't listed in Oneverse Slides, and removing them from the set deletes them. Everyone who opens the set sees them.
 
+To use photos, videos and sounds again in other sets, keep them in [Media](/media/): tick **Keep in** Media as you add them, and pick them next time with **From Media**.
+
 **Photos**, in **Add to the set**, takes one photo or several at once, up to 100: choose them or drop them. Together they're one item, a gallery shown one photo after the other. Drag a photo, or use its arrows, to change the order. Then:
 
 - **Each photo stays** 8 seconds unless you pick another time, or **Until someone moves on**, or **Time shared between all photos**: write how long **The whole gallery lasts** (3:40, or 220 for 220 seconds) and each photo gets its share. A photo is shown for 1 second at least, and you're told when the time is too short for how many there are;
@@ -129,11 +131,11 @@ Photos, a video and audio go straight into a set, without making a presentation.
 
 The crop button on a photo opens it larger. Drag the sides or corners of the frame to keep only a part, freely or in a **Shape** (16:9, 4:3, 3:2, 1:1 or 9:16); **Whole photo** brings everything back. Drag the target, the photo's **Point of interest**, onto what matters most: it stays in view when the photo fills the screen, and a slow zoom goes to it. The photo itself is never changed.
 
-JPEG, PNG, WebP, AVIF and GIF photos go as they are, 20 MB each at most. An iPhone's HEIC photos are made into JPEGs on your device as you add them.
+JPEG, PNG, WebP, AVIF and GIF photos are 20 MB each at most. One larger than 4K, or than what your organisation or server chose, is made smaller, and the place a phone wrote in it is removed (see [Media](/media/#adding-to-it)). An iPhone's HEIC photos are made into JPEGs on your device as you add them.
 
 **Video** takes a file, or a **YouTube link**. **Start at** and **Stop at** (as 1:05) play only a part of it: type them, or play the video in the form and press **Start here** and **Stop here** at the right moments, then **Play the part** to check. **Play its sound** is on to start with, and **Play it over and over** loops it. A YouTube video plays in YouTube's own player, on screens that are online only, sometimes with an ad (see [YouTube videos](/slides/#youtube-videos)).
 
-A file is an MP4, MOV or WebM, 300 MB at most, and is played as it is: Oneverse doesn't convert videos. MP4 with H.264 plays everywhere. Other kinds, such as HEVC (what an iPhone films in, unless it's set to **Most Compatible** in **Settings > Camera > Formats**), play on some screens only; you're told when your own browser can't play the one you chose. MKV and AVI files aren't taken: convert them to MP4 first.
+A file is an MP4, MOV or WebM, 300 MB at most unless your organisation or server chose less, and is played as it is: Oneverse doesn't convert videos. MP4 with H.264 plays everywhere. Other kinds, such as HEVC (what an iPhone films in, unless it's set to **Most Compatible** in **Settings > Camera > Formats**), play on some screens only; you're told when your own browser can't play the one you chose. MKV and AVI files aren't taken: convert them to MP4 first.
 
 **Audio** takes one track or several, up to 50, played on the screens one after the other: walk-in music, a recorded word, a backing track. Drag a track, or use its arrows, to change the order, and type over its name to change it. The scissors button on a track sets where it starts and stops, as for a video. **Start again after the last track** plays them round and round, and **Show the track's name on the screen** shows it in large letters; without it, the screen stays black. Files are MP3, M4A, AAC, WAV, Ogg or FLAC, 100 MB each at most, played as they are.
 

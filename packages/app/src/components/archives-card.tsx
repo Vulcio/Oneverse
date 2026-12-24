@@ -6,7 +6,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { FieldError } from "@oneverse/ui/components/field";
 
-const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "quizzes", "notes", "files"] as const;
+const KINDS = ["songs", "arrangements", "songbooks", "sets", "decks", "quizzes", "media", "notes", "files"] as const;
 
 function megabytes(bytes: number | null): string {
   if (!bytes) return "";

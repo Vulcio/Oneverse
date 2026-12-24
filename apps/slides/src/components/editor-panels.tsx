@@ -1,6 +1,6 @@
 import { textBoxText, type Brand, type DeckBrandView, type DeckElement, type DeckFileView, type DeckSlide } from "@oneverse/core";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
-import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Minus, Shapes, Square, Type } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Circle, Film, GripVertical, ImagePlus, Images, Library, Minus, Shapes, Square, Type } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -177,9 +177,9 @@ export function LayersPanel({ slide, selection, editable, onSelect, onChange }: 
 
 /**
  * The deck's pictures and videos (issue #690), to put on the slide again;
- * a new one from a file, or a free one found.
+ * a new one from a file, something of Media, or a free one found.
  */
-export function MediaPanel({ files, onPlace, onUpload, onFree }: { files: DeckFileView[]; onPlace: (file: DeckFileView) => void; onUpload: () => void; onFree: (() => void) | null }) {
+export function MediaPanel({ files, onPlace, onUpload, onMedia, onFree }: { files: DeckFileView[]; onPlace: (file: DeckFileView) => void; onUpload: () => void; /** Opens Media (issue #910). */ onMedia: () => void; onFree: (() => void) | null }) {
   const { t } = useTranslation();
   const pictures = files.filter((file) => file.kind === "picture");
   return (
@@ -188,6 +188,10 @@ export function MediaPanel({ files, onPlace, onUpload, onFree }: { files: DeckFi
         <Button size="sm" variant="outline" onClick={onUpload} data-testid="media-upload">
           <ImagePlus />
           {t("slidesApp.media.upload")}
+        </Button>
+        <Button size="sm" variant="outline" onClick={onMedia} data-testid="media-from-library">
+          <Library />
+          {t("media.picker.button")}
         </Button>
         {onFree ? (
           <Button size="sm" variant="outline" onClick={onFree} data-testid="media-free">

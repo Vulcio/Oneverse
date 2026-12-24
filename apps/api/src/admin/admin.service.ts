@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { BadRequestException, Injectable } from "@nestjs/common";
+import type { SaveStorageLimitsRequest } from "@oneverse/core";
 import { runSeed } from "@oneverse/db";
 import { MissingEncryptionKeyError } from "@oneverse/secret-crypto";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../auth/auth-settings.js";
 import { sendTestEmail } from "../auth/email.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { MediaLimitsService } from "../storage/media-limits.service.js";
 import { BUILT_IN_DEFAULT_TEAM_STORAGE_LIMIT_MB, BUILT_IN_DEFAULT_USER_STORAGE_LIMIT_MB, StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService, type SaveStorageConfigInput } from "../storage/storage.service.js";
 
@@ -43,6 +45,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
+    private readonly mediaLimits: MediaLimitsService,
   ) {}
 
   async storageStats() {
@@ -65,7 +68,7 @@ export class AdminService {
   }
 
   async getStorageLimits() {
-    const [user, team] = await Promise.all([this.quota.getDefaultLimitMb(), this.quota.getDefaultTeamLimitMb()]);
+    const [user, team, media] = await Promise.all([this.quota.getDefaultLimitMb(), this.quota.getDefaultTeamLimitMb(), this.mediaLimits.serverRow()]);
     return {
       defaultLimitMb: user.limitMb,
       isBuiltIn: user.isBuiltIn,
@@ -73,11 +76,13 @@ export class AdminService {
       defaultTeamLimitMb: team.limitMb,
       teamIsBuiltIn: team.isBuiltIn,
       builtInTeamDefaultMb: BUILT_IN_DEFAULT_TEAM_STORAGE_LIMIT_MB,
+      ...media,
     };
   }
 
-  saveStorageLimits(limits: { defaultLimitMb?: number | null; defaultTeamLimitMb?: number | null }): Promise<void> {
-    return this.quota.setDefaultLimits({ userMb: limits.defaultLimitMb, teamMb: limits.defaultTeamLimitMb });
+  async saveStorageLimits({ defaultLimitMb, defaultTeamLimitMb, ...media }: SaveStorageLimitsRequest): Promise<void> {
+    await this.quota.setDefaultLimits({ userMb: defaultLimitMb, teamMb: defaultTeamLimitMb });
+    await this.mediaLimits.saveServer(media);
   }
 
   getStorageConfig(): ReturnType<StorageService["getConfigSummary"]> {

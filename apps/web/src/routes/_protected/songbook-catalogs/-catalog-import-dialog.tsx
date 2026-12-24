@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@oneverse/ui/components/label";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { apiClient } from "#/lib/api-client";
-import { downloadBlob } from "#/lib/download";
+import { downloadBlob } from "@oneverse/ui/lib/download";
 import { FieldError } from "@oneverse/ui/components/field";
 import { groupText } from "@oneverse/ui/lib/texts";
 

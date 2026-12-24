@@ -14,6 +14,8 @@ import {
   SetArrangementDto,
   SetlistOfflineQueryDto,
   UpdateSetlistDto,
+  AddSetMediaFromMediaDto,
+  KeepSetMediaDto,
   SetMediaUploadQueryDto,
   UpdateSetlistItemDto,
 } from "./dto/setlist.dto.js";
@@ -185,6 +187,20 @@ export class SetlistsController {
   addMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Query() { seconds }: SetMediaUploadQueryDto, @UploadedFile() file: UploadedDiskFile | undefined) {
     if (!file) throw new BadRequestException("A file is required");
     return this.setlists.addMedia(user, setlistId, itemId, file, seconds);
+  }
+
+  @Post(":setlistId/items/:itemId/media/from-media")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Puts photos, tracks or a video from Media in an item of the set's own", description: "For an item added with `media` (issue #910): what the user sees in Media, in this order, last - a video in the place of the one there was. Each is shown as it usually is (its crop and point of interest, where it starts and stops), and stays in the set whatever happens to it in Media." })
+  addMediaFromMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() { mediaIds }: AddSetMediaFromMediaDto) {
+    return this.setlists.addMediaFromMedia(user, setlistId, itemId, mediaIds);
+  }
+
+  @Post(":setlistId/items/:itemId/media/keep")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Keeps an item's photos, tracks or video in Media", description: "The set's team's, or its owner's for a personal set (issue #910), by whoever changes the item. `kept`: how many weren't there." })
+  keepMedia(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("itemId") itemId: string, @Body() { slides }: KeepSetMediaDto) {
+    return this.setlists.keepMedia(user, setlistId, itemId, slides);
   }
 
   @Delete(":setlistId/items/:itemId")

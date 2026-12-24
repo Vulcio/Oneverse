@@ -1,4 +1,4 @@
-import type { OrganizationTeam, TeamRole } from "@oneverse/core";
+import type { OrganizationDetail, OrganizationTeam, TeamRole } from "@oneverse/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { CalendarDays } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { InviteLinksCard } from "../components/invite-links-card";
 import { TeamApps } from "../components/team-cards";
 import { GroupAdminField, groupAdminField, groupAdminReady, inviteGroupAdmin, NO_GROUP_ADMIN, type GroupAdminChoice } from "../components/group-admin-field";
 import { LocationsCard } from "../components/locations";
+import { MediaLimitsCard } from "../components/media-limits-card";
 import { SeriesCard } from "../components/series";
 import { ResourcesCard } from "../components/resources";
 import { BookingRequestsCard } from "../components/bookings";
@@ -269,6 +270,7 @@ export function OrganizationPage({
             <BookingRequestsCard owner={{ organizationId: organization.id }} />
             <ScreenRequestsCard only={{ organizationId: organization.id }} />
             <SongRequestsCard organizationId={organization.id} perSet={organization.songRequestsPerSet ?? null} />
+            <OrganizationMediaLimits organization={organization} />
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">{t("organizations.details")}</CardTitle>
@@ -322,6 +324,32 @@ export function OrganizationPage({
 }
 
 /** An organisation's announcements (issue #536), written in its admin's language: to all its members, or to some of its groups'. */
+/** What the images and videos its teams add are kept as (issue #910), beside the server's: one's own files follow that one. */
+function OrganizationMediaLimits({ organization }: { organization: OrganizationDetail }) {
+  const { api } = usePlanning();
+  const router = useRouter();
+  const [usual, setUsual] = useState<{ side: number; picture: number; video: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Without it, the fields don't say what "the server's" is.
+    api.getMediaLimits().then(({ maxSide, maxPictureMb, maxVideoMb }) => live && setUsual({ side: maxSide, picture: maxPictureMb, video: maxVideoMb }), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  const { mediaMaxSide = null, mediaMaxPictureMb = null, mediaMaxVideoMb = null } = organization;
+  return (
+    <MediaLimitsCard
+      said={{ mediaMaxSide, mediaMaxPictureMb, mediaMaxVideoMb }}
+      usual={usual}
+      onSave={async (limits) => {
+        await api.updateOrganization(organization.id, limits);
+        await router.invalidate();
+      }}
+    />
+  );
+}
+
 /**
  * Song requests per set (issue #621): how many songs one of its teams' sets
  * may ask for from its running order - every request on the set counted,

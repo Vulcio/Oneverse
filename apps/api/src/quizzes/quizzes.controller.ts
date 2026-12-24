@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { ApiBearerAuth, ApiConsumes, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { CreateQuizSchema, QuizFileQuerySchema, StartQuizRunSchema, QuizzesQuerySchema, UpdateQuizSchema } from "@oneverse/core";
+import { CreateQuizSchema, FileFromMediaSchema, QuizFileQuerySchema, StartQuizRunSchema, QuizzesQuerySchema, UpdateQuizSchema } from "@oneverse/core";
 import type { Request, Response } from "express";
 import { Public } from "../common/decorators/public.decorator.js";
 import type { UploadedDiskFile } from "../common/uploads.js";
@@ -14,6 +14,7 @@ import { zodDto } from "../common/zod-validation.js";
 import { QuizRunsService } from "./quiz-runs.service.js";
 import { QuizzesService } from "./quizzes.service.js";
 
+class FileFromMediaDto extends zodDto(FileFromMediaSchema) {}
 class CreateQuizDto extends zodDto(CreateQuizSchema) {}
 class UpdateQuizDto extends zodDto(UpdateQuizSchema) {}
 class QuizzesQueryDto extends zodDto(QuizzesQuerySchema) {}
@@ -82,6 +83,12 @@ export class QuizzesController {
   addFile(@Param("quizId") quizId: string, @Query() query: QuizFileQueryDto, @UploadedFile() file: UploadedDiskFile | undefined, @SignedIn() user: AuthenticatedUser): ReturnType<QuizzesService["addFile"]> {
     if (!file) throw new BadRequestException("A file is required");
     return this.quizzes.addFile(user, quizId, query.kind, file);
+  }
+
+  @Post(":quizId/files/from-media")
+  @ApiOperation({ summary: "Adds something of Media to a quiz's files", description: "A photo, a video or a sound you see in Media (issue #910), for a question to show by id (`media`); a sound is up to 50 MB. Stored once: the same file as Media's. A YouTube video isn't a file, and can't be." })
+  addFromMedia(@Param("quizId") quizId: string, @Body() dto: FileFromMediaDto, @SignedIn() user: AuthenticatedUser): ReturnType<QuizzesService["addFromMedia"]> {
+    return this.quizzes.addFromMedia(user, quizId, dto.mediaId);
   }
 
   @Delete(":quizId/files/:fileId")

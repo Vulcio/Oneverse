@@ -2,6 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { ENTITY_COLORS } from "../constants/index.js";
 import { clearableInt, clearableText, optional, queryBoolean } from "./fields.js";
+import { mediaLimitFields } from "./media.js";
 import { countryHasPostalCodes, isCountryCode, postalCodeFits, readPhone, tidyPostalCode } from "../addresses/index.js";
 
 /**
@@ -169,6 +170,7 @@ export const UpdateOrganizationSchema = z.strictObject({
   website: z.union([z.literal(""), z.string().trim().max(300).pipe(z.url({ protocol: /^https?$/ }))]).nullable().optional(),
   onboardingDone: optional(z.boolean().describe("Its admins put the setup checklist away (true) or bring it back")),
   songRequestsPerSet: z.number().int().min(0).max(100).nullable().optional().describe("Songs its teams' sets may ask for (issue #621), all requests on one set counted: null no limit, 0 none"),
+  ...mediaLimitFields,
 }).superRefine((value, ctx) => {
   if (value.phone && !readPhone(value.phone, value.country || undefined)) ctx.addIssue({ code: "custom", path: ["phone"], message: "phone isn't a phone number that can exist (add its country code, like +33)" });
 });
