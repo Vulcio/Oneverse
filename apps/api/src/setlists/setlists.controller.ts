@@ -20,6 +20,7 @@ import {
   UpdateSetlistItemDto,
 } from "./dto/setlist.dto.js";
 import { SetChartPreferencesDto } from "../arrangements/dto/arrangement.dto.js";
+import { ShareDto } from "../people/people.dto.js";
 import { SetlistSharingService } from "./setlist-sharing.service.js";
 import { SetlistsService } from "./setlists.service.js";
 import { SongOwnershipService } from "./song-ownership.service.js";
@@ -280,6 +281,39 @@ export class SetlistsController {
   @Get(":setlistId/sharing")
   getSharing(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string) {
     return this.sharing.sharing(user, setlistId);
+  }
+
+  /** Shares it by name (issue #921) with one's people or teammates, to view or to edit. */
+  @Put(":setlistId/shares/users/:userId")
+  shareWithUser(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("userId") id: string, @Body() dto: ShareDto) {
+    return this.sharing.share(user, setlistId, { kind: "user", id }, dto.canEdit);
+  }
+
+  /** With a team one is in: its members, now and later. */
+  @Put(":setlistId/shares/teams/:teamId")
+  shareWithTeam(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("teamId") id: string, @Body() dto: ShareDto) {
+    return this.sharing.share(user, setlistId, { kind: "team", id }, dto.canEdit);
+  }
+
+  /** With an organisation one is in, to view: `canEdit` must be false. */
+  @Put(":setlistId/shares/organizations/:organizationId")
+  shareWithOrganization(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("organizationId") id: string, @Body() dto: ShareDto) {
+    return this.sharing.share(user, setlistId, { kind: "organization", id }, dto.canEdit);
+  }
+
+  @Delete(":setlistId/shares/users/:userId")
+  unshareUser(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("userId") id: string) {
+    return this.sharing.unshare(user, setlistId, { kind: "user", id });
+  }
+
+  @Delete(":setlistId/shares/teams/:teamId")
+  unshareTeam(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("teamId") id: string) {
+    return this.sharing.unshare(user, setlistId, { kind: "team", id });
+  }
+
+  @Delete(":setlistId/shares/organizations/:organizationId")
+  unshareOrganization(@SignedIn() user: AuthenticatedUser, @Param("setlistId") setlistId: string, @Param("organizationId") id: string) {
+    return this.sharing.unshare(user, setlistId, { kind: "organization", id });
   }
 
   /** Turns the share link on, or replaces it (the old one stops working). */

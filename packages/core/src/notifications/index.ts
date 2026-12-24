@@ -73,6 +73,8 @@ export const NOTIFICATION_KINDS = [
   "SONGBOOK_ACCESS_DECLINED",
   // Someone offers their song to a team one runs (issue #331, to its admins): accept or decline.
   "SONG_OFFERED",
+  // Someone shares a set with one by name (issue #921), to view or to edit.
+  "SET_SHARED",
   // Someone joins a set of one's through its link (to its owner, or its team's admins).
   "SET_JOINED",
   // Someone who views a date's set asks to edit it (issue #578, to those who edit it): grant or decline.
@@ -162,7 +164,7 @@ export const NOTIFICATION_SECTIONS = [
   { key: "dates", kinds: ["EVENT_DATE_CANCELLED", "EVENT_DATE_CHANGED", "EVENT_DATE_MOVED", "EVENT_CANCELLED", "REHEARSAL_PLANNED", "REHEARSAL_CHANGED", "REHEARSAL_CANCELLED", "EVENT_TOMORROW", "SET_READY", "HOSTING", "SERIES_ACCEPTED", "SERIES_DECLINED"] },
   { key: "lineups", kinds: ["SCHEDULED", "UNSCHEDULED", "ANSWERS_REQUESTED", "ANSWER_DEADLINE", "ANSWERED_FOR_YOU", "SWAP_OFFERED", "SWAP_TAKEN", "OFFER_CONFIRMED", "JOIN_TO_CONFIRM", "JOIN_CONFIRMED", "JOIN_DECLINED"] },
   { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "SPEAKER_FILES", "TEAM_JOINED", "TEAM_INVITATION_ACCEPTED", "TEAM_INVITATION_DECLINED", "TEAM_JOINED_OPEN", "TEAM_JOIN_REQUESTED", "SONGBOOK_ACCESS_REQUESTED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_REQUESTED", "SONG_REQUEST_NEW", "SONG_REQUEST_TO_REVIEW", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED", "SCREEN_REQUESTED", "SCREEN_REQUEST_APPROVED", "SCREEN_REQUEST_DECLINED"] },
-  { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "SONGBOOK_ACCESS_GRANTED", "SONGBOOK_ACCESS_DECLINED", "NOTE_REPLY", "PART_RECORDED", "RECORDING_ASKED", "RECORDING_ASK_ACCEPTED", "RECORDING_ASK_DECLINED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUGGESTION_RECEIVED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED", "SONG_REQUEST_ADDED", "SONG_REQUEST_DECLINED", "SONG_REQUEST_FULFILLED", "SONG_REQUEST_REFUSED", "SONG_REQUEST_SENT_BACK"] },
+  { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "SET_SHARED", "SONGBOOK_ACCESS_GRANTED", "SONGBOOK_ACCESS_DECLINED", "NOTE_REPLY", "PART_RECORDED", "RECORDING_ASKED", "RECORDING_ASK_ACCEPTED", "RECORDING_ASK_DECLINED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUGGESTION_RECEIVED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED", "SONG_REQUEST_ADDED", "SONG_REQUEST_DECLINED", "SONG_REQUEST_FULFILLED", "SONG_REQUEST_REFUSED", "SONG_REQUEST_SENT_BACK"] },
   { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED", "TEAM_JOIN_ACCEPTED", "TEAM_JOIN_DECLINED", "TEAM_INVITED"] },
   { key: "organizations", kinds: ["ORGANIZATION_REQUESTED", "ORGANIZATION_APPROVED", "ORGANIZATION_DECLINED"] },
   { key: "news", kinds: ["ANNOUNCEMENT", "ORGANIZATION_ANNOUNCEMENT", "TEAM_ANNOUNCEMENT"] },
@@ -301,7 +303,8 @@ export function notificationText(kind: NotificationKind, data: NotificationData,
     part: partWords(data, messages),
     song: data.song ?? "",
     songbook: data.songbook ?? "",
-    set: data.set ?? "",
+    // A set without a name is known by its date.
+    set: data.set || (data.date ? notificationDate(data.date, locale) : messages.sets.untitled),
     role: data.role ? messages.notifications.roles[data.role] : "",
     // "to edit" or "to view", after what's shared.
     access: data.canEdit === undefined ? "" : data.canEdit ? messages.notifications.toEdit : messages.notifications.toView,

@@ -8,6 +8,7 @@ import type { SetSegment } from "../../sets/segments.js";
 import type { SetItemDeck, SetItemQuiz, SetMedia } from "../../slides/index.js";
 import type { ChartViewSettings } from "./charts.js";
 import type { MemberEventAnswer } from "./events.js";
+import type { ShareByName } from "./song-sharing.js";
 
 export interface SetlistSongRef {
   id: string;
@@ -44,7 +45,7 @@ export interface SetlistSummary {
   /** How many of its items are songs (not texts, passages, requests or decks): the sidebar's count. Only in the list of sets. */
   songCount?: number;
   canEdit: boolean;
-  /** Shared with the current user by link, rather than theirs or their team's. */
+  /** Shared with the current user, by link or by name (issue #921), rather than theirs or their team's. */
   isGuest: boolean;
   /** Made for a date of its team's calendar (issue #235): shown as its name and date, "Morning service - 12 Oct". Left out by older offline copies. */
   fromEvent?: boolean;
@@ -171,6 +172,10 @@ export interface SetlistDetail extends SetlistSummary {
   segments?: SetSegment[];
   /** Deletes it or gives it to another owner (issue #520): false for those who edit it through its date, who only edit it. Left out: as canEdit. */
   canManage?: boolean;
+  /** Says who else opens it (issue #921): false for those who edit it only because it was shared with them. Left out by an older API: as canEdit. */
+  canShare?: boolean;
+  /** A guest's: they may leave it, rather than have it through a team or an organisation it's shared with. Left out by an older API: they may. */
+  canLeave?: boolean;
   /** A date's set the viewer only views (issue #578): they may ask to edit it. Left out by an older API. */
   canAskToEdit?: boolean;
   /** The viewer's ask to edit it (issue #578); null: none. */
@@ -260,6 +265,8 @@ export interface SetlistGuest {
 
 export interface SetlistSharing {
   link: { token: string; createdAt: string } | null;
+  /** Who it's shared with by name (issue #921): people, teams and organisations. Left out by an older API. */
+  shares?: ShareByName[];
   guests: SetlistGuest[];
 }
 

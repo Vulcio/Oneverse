@@ -36,8 +36,10 @@ export interface SetAccess {
   canEdit: boolean;
   /** Deletes it or hands it to another owner: its owner, the team's admins - not those who edit it through a date (issues #520, #578). */
   canManage: boolean;
-  /** Joined through the set's share link, rather than owning it or being on its team. */
+  /** Joined through the set's share link, or it was shared with them by name (issue #921), rather than owning it or being on its team. */
   isGuest: boolean;
+  /** They edit it only because it was shared with them to edit (issue #921): not theirs to share on, and they add songs they see themselves. */
+  byShare?: boolean;
   /** Without editing the set, the segments whose items they change: their teams' (issue #887). */
   segments?: readonly string[];
 }
@@ -47,9 +49,16 @@ export interface EditablePart {
   set: SetRow;
   /** Null: the whole set. */
   segments: ReadonlySet<string> | null;
+  /** Edited through a share (issue #921): the songs to add are those they see, not its owner's. */
+  byShare?: boolean;
 }
 
 const NOT_THEIRS = "You change only what's in your team's segments of this set";
+
+/** The shares by name (issue #921) that reach someone: to them, a team or an organisation of theirs. */
+export function sharedWithUser(userId: string): Prisma.SetlistShareWhereInput {
+  return { OR: [{ userId }, { team: { memberships: { some: { userId } } } }, { organization: { memberships: { some: { userId } } } }] };
+}
 
 const NO_ACCESS: SetAccess = { canView: false, canEdit: false, canManage: false, isGuest: false };
 
@@ -69,6 +78,9 @@ export type SetDate = SetDateTeam & { eventId: string; date: Date };
  * - A segment given to a team (issue #887): the team's members view the set,
  *   and its admins and its leaders that date change what's in the segment.
  * - Guests (joined through the share link) view it.
+ * - Those it's shared with by name (issue #921) - a person, a team's members,
+ *   an organisation's - view it, or edit it when it's shared to edit, without
+ *   managing it or sharing it on.
  * - Everyone who can open a set can read every song in it that its owner
  *   could put there today (see addableWhere) - so a guest sees songs that
  *   aren't in their own library - plus songs shared into it by their owner
@@ -97,17 +109,19 @@ export class SetlistAccessService {
     const dates = await this.datesOfAll(left.map((set) => set.id));
     const segments = await this.prisma.client.setSegment.findMany({ where: { setlistId: { in: left.map((set) => set.id) }, teamId: { not: null } }, select: { id: true, setlistId: true, teamId: true } });
     const teamIds = [...new Set([...left.flatMap((set) => (set.ownerTeamId ? [set.ownerTeamId] : [])), ...segments.map((segment) => segment.teamId!), ...[...dates.values()].flat().map((date) => date.teamId)])];
-    const [memberships, granted, guestOf] = await Promise.all([
+    const [memberships, granted, guestOf, sharedTo] = await Promise.all([
       this.prisma.client.teamMembership.findMany({ where: { userId: user.id, teamId: { in: teamIds } }, select: { teamId: true, role: true } }),
       this.prisma.client.setEditRequest.findMany({ where: { userId: user.id, status: "GRANTED", setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
       this.prisma.client.setlistGuest.findMany({ where: { userId: user.id, setlistId: { in: left.map((set) => set.id) } }, select: { setlistId: true } }),
+      this.prisma.client.setlistShare.findMany({ where: { setlistId: { in: left.map((set) => set.id) }, ...sharedWithUser(user.id) }, select: { setlistId: true, canEdit: true } }),
     ]);
     // An organisation's admins plan its groups' sets as their admins (issue #619), without being in them.
     const runs = await this.policy.organizationAdminTeams(user.id, teamIds);
     const teamRoles: Record<string, "ADMIN" | "MEMBER"> = Object.fromEntries([...runs].map((teamId) => [teamId, "ADMIN" as const]));
     for (const m of memberships) if (!runs.has(m.teamId) || m.role === "ADMIN") teamRoles[m.teamId] = m.role as "ADMIN" | "MEMBER";
     const grants = new Set(granted.map((row) => row.setlistId));
-    const guests = new Set(guestOf.map((row) => row.setlistId));
+    const guests = new Set([...guestOf, ...sharedTo].map((row) => row.setlistId));
+    const editShares = new Set(sharedTo.filter((share) => share.canEdit).map((share) => share.setlistId));
     for (const set of left) {
       if (set.ownerTeamId && teamRoles[set.ownerTeamId] === "ADMIN") {
         out.set(set.id, { canView: true, canEdit: true, canManage: true, isGuest: false });
@@ -120,7 +134,8 @@ export class SetlistAccessService {
       const right = ofDate ?? ((ofSet.length === 0 && set.ownerTeamId && teamRoles[set.ownerTeamId]) || given.some((segment) => teamRoles[segment.teamId!]) ? "view" : null);
       // A segment's team edits it whether or not it edits the date's set.
       const editsFor = (teamId: string) => teamRoles[teamId] === "ADMIN" || setRight({ userId: user.id, teamRoles }, ofSet.filter((date) => date.teamId === teamId).map((date) => ({ ...date, dateEditsSet: true }))) === "edit";
-      if (right) out.set(set.id, { canView: true, canEdit: right === "edit", canManage: false, isGuest: false, ...(right === "view" && { segments: given.filter((segment) => editsFor(segment.teamId!)).map((segment) => segment.id) }) });
+      if (right !== "edit" && editShares.has(set.id)) out.set(set.id, { canView: true, canEdit: true, canManage: false, isGuest: !right, byShare: true });
+      else if (right) out.set(set.id, { canView: true, canEdit: right === "edit", canManage: false, isGuest: false, ...(right === "view" && { segments: given.filter((segment) => editsFor(segment.teamId!)).map((segment) => segment.id) }) });
       else if (guests.has(set.id)) out.set(set.id, { canView: true, canEdit: false, canManage: false, isGuest: true });
       else out.set(set.id, NO_ACCESS);
     }
@@ -189,11 +204,27 @@ export class SetlistAccessService {
     return set;
   }
 
+  /** Whether they may leave it: they joined by its link, or it's shared with them, not only with a team or an organisation of theirs. */
+  async ownInvitations(userId: string, setlistId: string): Promise<boolean> {
+    const [guest, share] = await Promise.all([
+      this.prisma.client.setlistGuest.count({ where: { setlistId, userId } }),
+      this.prisma.client.setlistShare.count({ where: { setlistId, userId } }),
+    ]);
+    return guest + share > 0;
+  }
+
+  /** 403 for who edits it only because it was shared with them (issue #921): who else opens it isn't theirs to say. */
+  async findShareable(user: AuthenticatedUser, setlistId: string): Promise<SetRow> {
+    const set = await this.findEditable(user, setlistId);
+    if ((await this.access(user, set)).byShare) throw new ForbiddenException("This set was shared with you: only those it belongs to share it");
+    return set;
+  }
+
   /** 403 unless they edit the set, or a segment of it (issue #887): what they change is then checked with `assertIn()`. */
   async findEditablePart(user: AuthenticatedUser, setlistId: string): Promise<EditablePart> {
     const { set, access } = await this.findViewable(user, setlistId);
     if (!access.canEdit && access.segments?.length) return { set, segments: new Set(access.segments) };
-    return { set: await this.findEditable(user, setlistId), segments: null };
+    return { set: await this.findEditable(user, setlistId), segments: null, byShare: access.byShare };
   }
 
   /** 403 unless what's in this segment (null: in none) is in the part they change. */
@@ -294,6 +325,8 @@ export class SetlistAccessService {
    */
   async pickableWhere(user: AuthenticatedUser, part: EditablePart): Promise<Prisma.SongVersionWhereInput> {
     const { set } = part;
+    // Shared with them to edit (issue #921): what they see themselves, never its owner's library.
+    if (part.byShare) return this.policy.songsVisibleWhere(user, await this.policy.teamIds(user.id));
     const addable = await this.addableWhere(set);
     if (part.segments) return { OR: [addable, await this.segmentSongsWhere(user, part)] };
     return set.ownerTeamId && (await this.policy.usesSongverse(set.ownerTeamId)) ? { OR: [addable, { ownerScope: "USER", ownerUserId: user.id }] } : addable;

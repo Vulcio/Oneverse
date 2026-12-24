@@ -1,13 +1,9 @@
 import type { BulkUploadFileMatch } from "../../bulk-upload-matching/index.js";
 import type { SongInfoField } from "../../metadata/proposals.js";
 import type { ApplySongInfoRefreshRequest, StartSongInfoRefreshRequest } from "../../requests/songbooks.js";
-import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookShare, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
-import type { EndpointContext } from "./context.js";
-
-/** Who a songbook is shared with: a person, a team, or an organisation (issue #620). */
-type SongbookShareTarget = { userId: string } | { teamId: string } | { organizationId: string };
-
-const shareTargetPath = (to: SongbookShareTarget) => ("userId" in to ? `users/${to.userId}` : "teamId" in to ? `teams/${to.teamId}` : `organizations/${to.organizationId}`);
+import type { BulkUploadCommitResult, BulkUploadContentType, CreateSongbookCatalogInput, CreateSongbookInput, ImportSongbookFromCatalogInput, SongInfoRefreshView, SongbookCatalogDetail, SongbookCatalogEntry, SongbookCatalogEntryInput, SongbookCatalogImportResult, SongbookCatalogLibrary, SongbookCatalogSummary, SongbookDetail, SongbookEntry, SongbookEntryHit, SongbookGiveResult, SongbookSong, SongbookSongInfo, SongbookSummary, UpdateSongbookCatalogInput, UpdateSongbookInput } from "../types/songbooks.js";
+import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
+import { shareTargetPath, type EndpointContext } from "./context.js";
 
 export function songbooksEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
   return {
@@ -118,10 +114,10 @@ export function songbooksEndpoints({ request, baseUrl, getToken, failed }: Endpo
     /** Songbook entries by reference ("HY 42", "42"); `addableTo` a set's id, for the songs that can go in it (issue #328). */
     searchSongbookEntries: (q: string, more = false, addableTo?: string) =>
       request<SongbookEntryHit[]>(`/songbook-entries?q=${encodeURIComponent(q)}${more ? "&more=true" : ""}${addableTo ? `&addableTo=${encodeURIComponent(addableTo)}` : ""}`),
-    getSongbookShares: (songbookId: string) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares`),
+    getSongbookShares: (songbookId: string) => request<ShareByName[]>(`/songbooks/${songbookId}/shares`),
     /** With a person or team, to view or edit; with an organisation (issue #620), to view only. */
-    shareSongbook: (songbookId: string, to: SongbookShareTarget, canEdit: boolean) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
-    unshareSongbook: (songbookId: string, to: SongbookShareTarget) => request<SongbookShare[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "DELETE" }),
+    shareSongbook: (songbookId: string, to: ShareTarget, canEdit: boolean) => request<ShareByName[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "PUT", body: JSON.stringify({ canEdit }) }),
+    unshareSongbook: (songbookId: string, to: ShareTarget) => request<ShareByName[]>(`/songbooks/${songbookId}/shares/${shareTargetPath(to)}`, { method: "DELETE" }),
     /** Makes a personal or team songbook an organisation's (issue #620), for one of its admins: its owner's songs in it moved there or kept. */
     giveSongbookToOrganization: (songbookId: string, organizationId: string, songs: "move" | "keep") =>
       request<{ moved: number }>(`/songbooks/${songbookId}/give-to-organization`, { method: "POST", body: JSON.stringify({ organizationId, songs }) }),

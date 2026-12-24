@@ -29,6 +29,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Sets et planification
 
+- Partagez un déroulé avec des personnes, des équipes ou des organisations par leur nom, en lecture ou en modification, sans envoyer de lien : il apparaît dans leurs déroulés (voir [Partager un déroulé](/fr/sets/#partager-un-déroulé)).
 - Des segments dans un déroulé : des titres comme Accueil, Annonces, Louange ou Message, chacun avec son contenu, déplacés ensemble. Un type d'événement peut garder ses segments habituels, et le déroulé de chaque nouvelle date commence avec eux ; et un segment peut appartenir à une autre équipe, qui prépare cette partie seulement (voir [Segments](/fr/sets/#segments)).
 - Des photos, des vidéos et de l'audio directement dans un déroulé, sans faire de présentation : plusieurs photos forment une galerie, photos d'iPhone (HEIC) comprises, avec une durée pour chacune ou pour toutes, un recadrage et un point d'intérêt pour chaque photo, et des styles (un zoom lent, des tirages sur une toile) ; une vidéo est un fichier ou un lien YouTube ; l'audio est une piste ou une liste de pistes. Vidéos et pistes peuvent commencer et s'arrêter où vous voulez (voir [Photos, vidéos et audio](/fr/sets/#photos-vidéos-et-audio)).
 - Les PowerPoint arrivent dans Oneverse Slides plus proches de ce qu'ils sont dans PowerPoint : plus de sortes de graphiques (aires, nuages de points, bulles, radars, plusieurs sortes en un) avec leurs couleurs et leurs titres, les tableaux dans leur style, les schémas en formes (voir [Slides](/fr/slides/)).

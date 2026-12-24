@@ -254,15 +254,27 @@ Under **Format**, **PDF** makes one PDF of the set, with its parts folded under 
 
 **ChordPro** makes a .zip with one ChordPro file per song, numbered in the set's order, for apps like OnSong, SongbookPro or ChordPro: each in the set's key, its sections in the order the version sings them, with its title, credits, key, tempo and capo. Untick a song under **Songs** to leave it out, then **Download .zip**.
 
-## Sharing a set with guests
+## Sharing a set
 
-Under **Share**, **Create a share link** and send it to whoever should see the set - a guest musician, say. Anyone signed in who opens it can read every song in the set, even ones not in their library, and keep their own notes. They can't change it.
+### With people and teams
+
+Under **Share**, choose who: one of your [people](/people/) or someone in one of your teams, a team you're in, or an organisation you're in. Pick **Can view** or **Can edit**, then **Share**. There's no link to send: the set shows in their sets, marked **Shared with you**, and a person is told.
+
+- **Can view**: they open the set and read every song in it, even ones not in their library, and keep their own notes.
+- **Can edit**: they also change the set - its songs and their order, its name and date. They add songs from their own library, and never see yours beyond the songs in the set. They can't delete the set, give it to someone else, share it, or give its [segments](#segments) to a team.
+- A team's share is for its members, now and later: someone who leaves the team no longer has the set. An organisation only views.
+
+Change what someone can do from the same list, or stop sharing with the cross beside their name. Only those the set belongs to share it: its owner, or for a team's set its admins and the people who edit it for its date.
+
+### With a link
+
+For someone you can't choose there - a guest musician, say - **Create a share link** and send it to them. Anyone signed in who opens it can read every song in the set, even ones not in their library, and keep their own notes. They can't change it.
 
 - **Reset link** stops the old link from working; people who already joined keep access.
 - **Turn off link** stops anyone new from joining.
 - **Guests** lists who joined; you can remove them.
 
-A guest can **Leave set** at any time.
+Someone a set is shared with, by link or by name, can **Leave set** at any time. One shared with a team or an organisation stays in its members' sets.
 
 ## Moving a set to a team, or back
 

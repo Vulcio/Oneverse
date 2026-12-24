@@ -5,7 +5,7 @@ import type { MetadataMatch } from "../../schemas/metadata.js";
 import type { CatalogEntryData, CatalogEntryFieldKey, CatalogFileProblem } from "../../songbook-catalog-format/index.js";
 import type { SongbookSection } from "../../songbook-sections/index.js";
 import type { z } from "zod";
-import type { OwnershipScope, Person } from "./song-sharing.js";
+import type { OwnershipScope } from "./song-sharing.js";
 import type { SongVersionSummary } from "./songs.js";
 
 /** A songbook entry found by reference ("HY 42"), for search (issue #48). */
@@ -66,15 +66,6 @@ export interface SongbookSummary {
 export interface SongbookGiveResult {
   moved: number;
   shared: number;
-}
-
-/** Someone, or a team, a songbook is shared with (issue #211). */
-export interface SongbookShare {
-  canEdit: boolean;
-  user: Person | null;
-  team: { id: string; name: string } | null;
-  /** Shared with a whole organisation, to view (issue #620). Left out by an older API. */
-  organization?: { id: string; name: string } | null;
 }
 
 export interface PendingSongbookEntry {

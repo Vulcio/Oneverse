@@ -138,6 +138,10 @@ Stems recorded or uploaded together for one song, played in the stem player.
 
 ## Sets and events
 
+**Share** ("partage" in French):
+Who something is open to besides those who own it, by name: a person, a team or an organisation, to view or to edit (issue #921 for sets: `SetlistShare`). An organisation views only. Whoever it reaches never deletes it, gives it away or shares it on.
+_Avoid_: guest (someone who joined a set by its share link), invite
+
 **Set**:
 An ordered list of items prepared for one occasion, owned by a person or a team. In French, "déroulé" (issue #672; "liste de chants" before).
 _Avoid_: setlist, playlist, service order

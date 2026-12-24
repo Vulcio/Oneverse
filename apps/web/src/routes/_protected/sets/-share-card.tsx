@@ -6,14 +6,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/ava
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { Input } from "@oneverse/ui/components/input";
+import { ShareByNameList } from "@oneverse/app/components/share-by-name";
 import { ShareButton } from "@oneverse/ui/components/share-button";
 import { apiClient } from "#/lib/api-client";
 import { sizedAvatarUrl } from "@oneverse/ui/lib/avatar-url";
 import { initials } from "@oneverse/ui/lib/initials";
 import { FieldError } from "@oneverse/ui/components/field";
 
-/** Share link and guest list, for the set's editors. */
-export function ShareCard({ setlistId, title }: { setlistId: string; title: string }) {
+/** Who a set is shared with by name (issue #921), its share link and who joined through it, for who may share it. */
+export function ShareCard({ setlistId, ownerTeamId, title }: { setlistId: string; ownerTeamId: string | null; title: string }) {
   const { t } = useTranslation();
   const [sharing, setSharing] = useState<SetlistSharing | null>(null);
   const [pending, setPending] = useState(false);
@@ -31,14 +32,17 @@ export function ShareCard({ setlistId, title }: { setlistId: string; title: stri
     };
   }, [setlistId]);
 
-  async function run(change: Promise<SetlistSharing>) {
+  /** Whether it went through. */
+  async function run(change: Promise<SetlistSharing>): Promise<boolean> {
     setPending(true);
     setError(null);
     setCopied(false);
     try {
       setSharing(await change);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setPending(false);
     }
@@ -56,9 +60,26 @@ export function ShareCard({ setlistId, title }: { setlistId: string; title: stri
     <Card>
       <CardHeader>
         <CardTitle className="text-sm">{t("sets.share")}</CardTitle>
-        <CardDescription>{t("sets.shareDescription")}</CardDescription>
+        <CardDescription>{t("sets.shareByName")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {sharing ? (
+          <ShareByNameList
+            client={apiClient}
+            shares={sharing.shares ?? []}
+            busy={pending}
+            ownerTeamId={ownerTeamId}
+            onShare={(to, canEdit) => run(apiClient.shareSetlist(setlistId, to, canEdit))}
+            onStop={(to) => void run(apiClient.unshareSetlist(setlistId, to))}
+          />
+        ) : null}
+
+        {sharing ? (
+          <div className="flex flex-col gap-1 border-t pt-4">
+            <p className="text-sm font-medium">{t("sets.byLink")}</p>
+            <p className="text-sm text-muted-foreground">{t("sets.shareDescription")}</p>
+          </div>
+        ) : null}
         {sharing === null ? null : url ? (
           <div className="flex flex-col gap-2">
             <div className="flex gap-2">

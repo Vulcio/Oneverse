@@ -93,7 +93,7 @@ With **Joining waits for confirmation**, those who asked are listed under the da
 
 - **Who confirms**: the team's admins (and its organisation's), and the leaders of that date, for their own team. On an organisation's event, each team confirms its own people.
 - **Leading** always waits for an admin: **Supervised** is on with it. The first leader is an admin who takes **Lead** (in at once), someone an admin puts on the leading place, or a member who asked to lead and was confirmed. Until there's a leader, the admins confirm everyone.
-- Someone an admin puts on the line-up, or answers for, is confirmed. An admin joins without asking, and someone who opens the set's [share link](/sets/#sharing-a-set-with-guests) doesn't wait.
+- Someone an admin puts on the line-up, or answers for, is confirmed. An admin joins without asking, and someone who opens the set's [share link](/sets/#with-a-link) doesn't wait.
 - **While they wait**, they don't count in the team's **People**, and the set in their sidebar, the reminders, the rehearsals and their calendar link come once they're confirmed. They can still open the set from the **Sets** page. If the team is **Full** by then, they can't be confirmed until there's room.
 - Changing it applies from then on: those who joined before stay in, and those who asked still wait for an answer.
 
@@ -182,7 +182,7 @@ An organisation has one too, for all its events (see [Events](/organizations/#ev
 
 ### Which sets you see
 
-A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): joining the date puts it there, or being put on its line-up, or opening the set's [share link](/sets/#sharing-a-set-with-guests), and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Past** for 30 days, then under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself follow the same way once their date is over; one without a date stays in the sidebar. Sets kept for offline use follow the same rule.
+A date's set shows in your sidebar when you're signed up for it (see [Line-up](/teams/#line-up)): joining the date puts it there, or being put on its line-up, or opening the set's [share link](/sets/#with-a-link), and taking that back removes it. The team's other coming dates are still on the **Sets** page and the team's calendar. Once a date is over, its set leaves the sidebar and the list: the ones you took part in are on the **Sets** page under **Past** for 30 days, then under **Archive**, and every past date is on the team's page under **Past dates**. Sets you make yourself follow the same way once their date is over; one without a date stays in the sidebar. Sets kept for offline use follow the same rule.
 
 ### Reminders
 
