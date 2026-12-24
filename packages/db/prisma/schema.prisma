@@ -4958,11 +4958,24 @@ model Deck {
   revisions         DeckRevision[]
   setlistItems      SetlistItem[]
   eventFiles        TeamEventFile[]
+  link              DeckLink?
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
   @@index([ownerOrganizationId])
   @@index([brandId])
+}
+
+/// A public link to view a deck without an account (issue #905): at most one
+/// each. Whoever has the address sees the slides as they are now, until
+/// `expiresAt` (null: until it's turned off, which deletes it).
+model DeckLink {
+  deckId    String    @id
+  token     String    @unique
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  deck Deck @relation(fields: [deckId], references: [id], onDelete: Cascade)
 }
 
 /// A deck as it was before a save (issue #646), as a song's history keeps

@@ -1,6 +1,6 @@
 import type { DeckSummary } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
-import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, Eye, FolderInput, Pencil, Presentation, SquareCheck, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, Ellipsis, ExternalLink, Eye, FolderInput, Link2, Pencil, Presentation, SquareCheck, Trash2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -87,6 +87,12 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
         {t("slidesApp.export.oneverse")}
       </DropdownMenuItem>
       {deck.canEdit ? (
+        <DropdownMenuItem onClick={() => actions.link(deck)} data-testid="deck-menu-link">
+          <Link2 className="size-4" />
+          {t("slidesApp.link.menu")}
+        </DropdownMenuItem>
+      ) : null}
+      {deck.canEdit ? (
         <>
           <DropdownMenuSeparator />
           <SharedItems decks={[deck]} archived={!!deck.archivedAt} actions={actions} />
@@ -105,7 +111,14 @@ export function DeckCard({ deck, actions, selecting, onPreview }: { deck: DeckSu
               <ImportState importing={deck.importing} />
             </span>
             <span className="flex flex-col pr-10">
-              <span className="truncate font-medium">{deck.name}</span>
+              <span className="flex items-center gap-1.5">
+                <span className="truncate font-medium">{deck.name}</span>
+                {deck.canEdit && deck.hasLink ? (
+                  <span role="img" aria-label={t("slidesApp.link.on")} title={t("slidesApp.link.on")} data-testid="deck-card-link">
+                    <Link2 className="size-3.5 text-muted-foreground" />
+                  </span>
+                ) : null}
+              </span>
               <span className="truncate text-xs text-muted-foreground">
                 {[deck.ownerName ?? t("slidesApp.mine"), t("slidesApp.slides", { count: deck.slides }), t("slidesApp.browse.edited", { when: new Date(deck.updatedAt).toLocaleDateString() })].join(" · ")}
               </span>

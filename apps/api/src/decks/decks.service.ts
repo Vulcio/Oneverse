@@ -18,7 +18,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, pictureSize, presentDeckFiles } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, linkWorks, pictureSize, presentDeckFiles } from "./deck-files.js";
 import { deckPackageName, writeDeckPackage } from "./deck-package.js";
 import { isValidAddress } from "../common/utils/signed-address.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
@@ -69,6 +69,7 @@ const SUMMARY_SELECT = {
   brand: DECK_BRAND_SELECT,
   archivedAt: true,
   updatedAt: true,
+  link: { select: { expiresAt: true } },
   ownerTeam: { select: { name: true } },
   ownerOrganization: { select: { name: true } },
 } as const satisfies Prisma.DeckSelect;
@@ -684,7 +685,7 @@ export class DecksService {
   }
 
   /** Deleting it, putting it away or giving it away: never by who it's only shared with. */
-  private async owned(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
+  async owned(user: AuthenticatedUser, deckId: string): Promise<DeckRow> {
     const deck = await this.visible(user, deckId);
     await this.access.assertCanEdit(user, deck, "presentation");
     return deck;
@@ -743,6 +744,7 @@ function summary(deck: DeckSummaryRow, card: DeckCard, canEdit: boolean) {
     importing: (deck.importing as DeckImporting | null) ?? null,
     canEdit,
     archivedAt: deck.archivedAt?.toISOString() ?? null,
+    hasLink: !!deck.link && linkWorks(deck.link),
     updatedAt: deck.updatedAt.toISOString(),
   };
 }

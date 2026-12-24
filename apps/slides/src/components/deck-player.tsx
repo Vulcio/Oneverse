@@ -37,7 +37,7 @@ const SWIPE_PX = 50;
  * the slide, the next one, its notes, the clock and the time, as a stage
  * screen shows them.
  */
-export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; /** Its deck: its editors start the quizzes it shows (issue #700). */ deckId?: string; onClose: (slideId: string | null) => void }) {
+export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, publicly = false, onClose }: { document: DeckDocument; look: DeckLook; startSlideId: string | null; /** From its public link (issue #905): no presenter's view, and its quizzes aren't started. */ publicly?: boolean; /** Its deck: its editors start the quizzes it shows (issue #700). */ deckId?: string; onClose: (slideId: string | null) => void }) {
   const { t } = useTranslation();
   const shown = document.slides.filter((slide) => !slide.hidden);
   // The deck as screens cut it: a slide a step of its animations (issue #652).
@@ -64,7 +64,7 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
   const swiped = useRef(false);
   const at = cut[index];
   // Its quizzes played with phones (issue #700): a run each, moved with the slides.
-  const quizRuns = useQuizRuns(document, editorLook.quizzes, deckId, at);
+  const quizRuns = useQuizRuns(document, publicly ? undefined : editorLook.quizzes, deckId, at);
   // As screens draw it: an empty box or place for a picture (a page template's, issue #680) not drawn.
   const look = useMemo(() => ({ ...editorLook, placeholders: false, quizRuns }), [editorLook, quizRuns]);
   const song = useMemo<StageSong>(() => ({ key: "playing", title: "", slides: cut, deck: { document, look } }), [cut, document, look]);
@@ -284,9 +284,11 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, o
             </Control>
           </>
         ) : null}
-        <Control label={presenter ? t("slidesApp.playAudience") : t("slidesApp.playPresenter")} onClick={() => setPresenter((on) => !on)} pressed={presenter} testId="deck-player-presenter-toggle">
-          {presenter ? <MonitorPlay /> : <PanelRight />}
-        </Control>
+        {publicly ? null : (
+          <Control label={presenter ? t("slidesApp.playAudience") : t("slidesApp.playPresenter")} onClick={() => setPresenter((on) => !on)} pressed={presenter} testId="deck-player-presenter-toggle">
+            {presenter ? <MonitorPlay /> : <PanelRight />}
+          </Control>
+        )}
         <Control label={t("slidesApp.playStop")} onClick={close} testId="deck-player-close">
           <X />
         </Control>

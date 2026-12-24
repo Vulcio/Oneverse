@@ -734,6 +734,18 @@ export function deckOpenedSlides(document: Pick<DeckDocument, "slides">): DeckSl
   return document.slides.filter((slide) => opened.has(slide.id));
 }
 
+/**
+ * A deck as anyone with its public link gets it (issue #905): what its slides
+ * show and nothing else - not the speaker's notes, the hidden slides nothing
+ * opens, the files' names it was made from, nor its own layouts.
+ */
+export function publicDeckDocument(document: DeckDocument): DeckDocument {
+  const opened = new Set(deckOpenedSlides(document));
+  const slides = document.slides.filter((slide) => !slide.hidden || opened.has(slide)).map((slide) => ({ ...slide, notes: "", source: null }));
+  const sections = document.sections?.filter((section) => slides.some((slide) => slide.section === section.id));
+  return { ...document, slides, sections, layouts: undefined };
+}
+
 /** The HTML presentation a slide is (issue #768), its pages the slide's steps; one in a box on it isn't (issue #832). */
 export function deckHtmlElement(slide: Pick<DeckSlide, "elements">): Extract<DeckElement, { kind: "html" }> | null {
   return (slide.elements.find((element) => element.kind === "html" && !element.box) as Extract<DeckElement, { kind: "html" }> | undefined) ?? null;
@@ -888,7 +900,27 @@ export interface DeckSummary extends DeckOwner {
   canEdit: boolean;
   /** When it was put away (issue #867); null when it wasn't. */
   archivedAt: string | null;
+  /** Anyone with its public link can view it now (issue #905). Left out by an older server. */
+  hasLink?: boolean;
   updatedAt: string;
+}
+
+/** A deck's public link (issue #905), for who manages the deck: its address is Slides' `/view/<token>`. */
+export interface DeckLink {
+  token: string;
+  /** When it stops working; null, only when it's turned off. */
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+/** A deck as its public link shows it (issue #905): `publicDeckDocument`, with the files its slides show. */
+export interface PublicDeck {
+  name: string;
+  document: DeckDocument;
+  files: DeckFileView[];
+  brand: DeckBrandView | null;
+  passages: DeckPassages;
+  quizzes: DeckQuizzes;
 }
 
 /** A deck opened: its document and files. */

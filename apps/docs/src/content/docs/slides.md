@@ -22,6 +22,7 @@ Right-click a presentation's card (press and hold it on a touch screen), or pres
 - **Rename**;
 - **Duplicate** makes a copy, with its pictures, videos and sounds. A copy of a team's or an organisation's presentation belongs to it too if you may change it, else to you. A quiz slide shows the same quiz;
 - **Download as a Oneverse file** (see [Sending it out](/slides/#sending-it-out));
+- **Public link…** lets anyone view it without an account (see [A public link](/slides/#a-public-link)). A small link beside its name says it has one;
 - **Move to…** gives it to a team or an organisation you're an admin of, or back to you (**Mine**). Sets showing it keep it, for those who can see it, and a quiz it shows stays whose it was;
 - **Archive** takes it off the lists, and out of what can be added to a set, without deleting it. **Archived**, on the rail, shows the archived ones; **Bring back** puts one with the others again. Sets that show it still do;
 - **Delete**, after asking: sets that show it lose it.
@@ -360,6 +361,21 @@ In the presentation's **…** menu, at the top:
 - **Download as a Oneverse file** saves it whole, as a .oneverse file: to keep a copy, or give it to someone on another server, who opens it in Slides with **Import a presentation**. It holds everything its slides show and the quizzes you can open. Its [brand kit](/brands/) stays here: where the presentation is opened without it, its colours and built-in fonts are written into the slides. Bible passages keep their reference, and are read there from the same Bible if that server has it. If you can see a presentation but not change it, the same download is a button at the top;
 - **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
 - **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
+
+## A public link
+
+To show a presentation to people who don't have a Oneverse account, give it a public link: **Public link…**, in its **…** menu, in the editor or on its card. Choose how long **It works** - **Until you turn it off**, **For 1 day**, **For 1 week**, **For 30 days**, or **Until a day you choose** - then **Create the link**, and **Copy the link** or, where your device offers it, **Share…**.
+
+Whoever opens it sees the slides, with their animations, and goes through them with the arrow keys, the buttons or a press on the slide; **Full screen** (or the F key) shows them as **Play** does. They can't change or download the presentation. They see it as it is when they open the page, so your later changes show too. They never get your notes, whose it is, or the hidden slides no button opens. A quiz slide shows its questions, their right answers and sample results, without anyone joining, and a Bible passage shows only if its Bible may be shown on screens.
+
+A presentation that shows an [HTML presentation](/slides/#html-presentations), or demos kept from one, sends that whole file to the browser: someone who knows how could read all its pages there, even those no slide shows.
+
+Anyone who gets the link can open it, so send it as you would the presentation itself. Search engines are asked not to list it. To stop it, open **Public link…** again:
+
+- another choice under **It works** changes when it ends, and its address stays the same. One that has ended can be opened again that way;
+- **Turn it off** stops it at once and for good: a new link will have another address. What someone has on their screen stays there until they close it.
+
+Only the presentation's owner, or the admins of the team or organisation it belongs to, can do this; not those it's only shared with in a set.
 
 ## On the screens
 
