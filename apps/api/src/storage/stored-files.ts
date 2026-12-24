@@ -28,6 +28,9 @@ interface CountedFiles {
 
 const PICTURE = "A small picture the server makes itself";
 
+/** A deck's or a quiz's file that its team, or its person, keeps in Media too (issue #910) counts there, once. */
+const NOT_IN_MEDIA = `NOT EXISTS (SELECT 1 FROM "MediaFile" m WHERE m."storageKey" = f."storageKey" AND (m."ownerTeamId" = p."ownerTeamId" OR (p."ownerTeamId" IS NULL AND m."ownerTeamId" IS NULL AND m."uploadedByUserId" = f."uploadedByUserId")))`;
+
 export const STORED_FILES: StoredFileKind[] = [
   // Songs' files, and a lossless original kept beside one (issue #182). In an organisation's own bucket (issue #206), they're its own to keep and pay for.
   {
@@ -65,10 +68,12 @@ export const STORED_FILES: StoredFileKind[] = [
     notBackedUp: "A copy of files the backup already has, made again weekly and kept two weeks: a restored server shows them as gone, and the next ones are made",
     counts: "A copy of what counts already, kept two weeks",
   },
+  // What's kept in Media (issue #910), and the small pictures the server makes of it.
+  { table: "MediaFile", keys: ["storageKey", "previewStorageKey"], counts: [{ join: `JOIN "MediaFile" p ON p.id = f.id`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
   // Decks' pictures, videos and the files they came from (issue #646).
-  { table: "DeckFile", keys: ["storageKey"], counts: [{ join: `JOIN "Deck" p ON p.id = f."deckId"`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
+  { table: "DeckFile", keys: ["storageKey"], counts: [{ join: `JOIN "Deck" p ON p.id = f."deckId" AND ${NOT_IN_MEDIA}`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
   // Quizzes' pictures, sounds and videos (issue #700).
-  { table: "QuizFile", keys: ["storageKey"], counts: [{ join: `JOIN "Quiz" p ON p.id = f."quizId"`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
+  { table: "QuizFile", keys: ["storageKey"], counts: [{ join: `JOIN "Quiz" p ON p.id = f."quizId" AND ${NOT_IN_MEDIA}`, team: `p."ownerTeamId"`, person: `f."uploadedByUserId"`, bytes: `f."sizeBytes"` }] },
   // Files a speaker without an account sent for a team's date (issue #526): the team's.
   { table: "TeamEventFile", keys: ["storageKey"], counts: [{ join: `JOIN "TeamEvent" p ON p.id = f."eventId"`, team: `p."teamId"`, person: `NULL::text`, bytes: `f."sizeBytes"` }] },
 ];

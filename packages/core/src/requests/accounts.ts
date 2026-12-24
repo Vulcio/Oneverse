@@ -4,6 +4,7 @@ import { NEW_NOTES, NOTE_COLORS, NOTE_LOOKS, NOTE_PLACEMENTS, NOTE_SHOWS, NOTE_S
 import { CAPO_DISPLAY_MODES, CHORD_DIAGRAMS, DIAGRAM_POSITIONS, CHORD_ROW_COLORS, CHORD_ROW_FONTS, CHORD_ROW_NAMES, CHORD_ROW_WEIGHTS, SECOND_ROW_GAPS, SECOND_ROW_POSITIONS, SECOND_ROW_SIZES, CONTROLS_LAYOUTS, CONTROLS_OPACITIES, CONTROLS_POSITIONS, LIVE_CONTROLS, DISPLAY_COLUMNS, GRID_BARS_PER_ROW, DISPLAY_FONTS, DISPLAY_SPACINGS, DISPLAY_TEXT_SIZES, PIANO_HANDS, PIANO_NOTE_NAMES, CHORD_NOTATIONS, ENTITY_COLORS, INSTRUMENTS, LIVE_VIEWS, WORDS_LABELS, WORDS_LAYOUTS, WORDS_REPEATS, CHART_LOOKS, CHART_SECTION_COLORS, CHART_CURRENT, CHART_CHORUS_AGAIN, WORDS_SUNG, METRONOME_DISPLAYS, METRONOME_LIGHT_UP, METRONOME_BRIGHTNESSES, SUPPORTED_LOCALES, ACCOUNT_THEMES, TEAM_ROLES, TECH_ROLES } from "../constants/index.js";
 import { isTuningId, type InstrumentId } from "../chords/shapes.js";
 import { clearableInt, clearableText, optional, requiredText } from "./fields.js";
+import { mediaLimitFields } from "./media.js";
 
 /** A tuning for the instrument: one of TUNINGS, or the player's own ("custom:D2-A2-D3-F#3-A3-D4", issue #355). */
 const tuningField = (instrument: InstrumentId) =>
@@ -199,6 +200,7 @@ export type SaveCollaborationSettingsRequest = z.input<typeof SaveCollaborationS
 export const SaveStorageLimitsSchema = z.strictObject({
   defaultLimitMb: z.number().int().min(0).max(1_000_000).nullable().optional().describe("A user's, when no role sets one (MB)"),
   defaultTeamLimitMb: z.number().int().min(0).max(1_000_000).nullable().optional().describe("A team's pool, when no role sets one (MB)"),
+  ...mediaLimitFields,
 });
 export type SaveStorageLimitsRequest = z.input<typeof SaveStorageLimitsSchema>;
 

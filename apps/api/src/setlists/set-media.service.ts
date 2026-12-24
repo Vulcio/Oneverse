@@ -3,17 +3,16 @@ import { Prisma } from "@oneverse/db";
 import { arrangeSetMedia, deckFileIds, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type ChangeSetMedia, type DeckDocument, type SetMedia } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { readUpload, type UploadedDiskFile } from "../common/uploads.js";
-import { deckFileType, pictureSize } from "../decks/deck-files.js";
+import type { UploadedDiskFile } from "../common/uploads.js";
+import { MEDIA_TAKES, mediaFileType } from "../decks/deck-files.js";
 import { lockDeck } from "../decks/deck-history.js";
+import { readMediaUse } from "../media/media-files.js";
+import { MediaService } from "../media/media.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { MediaLimitsService } from "../storage/media-limits.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import type { SetRow } from "./setlist-access.service.js";
-
-/** An iPhone's .mov is the same box format as an MP4, and plays as one where its codec does; the names a system may give an M4A, a WAV or an MP3. */
-const SAME_AS: Record<string, string> = { "video/quicktime": "video/mp4", "video/x-m4v": "video/mp4", "audio/x-m4a": "audio/mp4", "audio/m4a": "audio/mp4", "audio/x-wav": "audio/wav", "audio/wave": "audio/wav", "audio/mp3": "audio/mpeg", "audio/x-flac": "audio/flac" };
-const TAKES = { picture: "A photo is a JPEG, PNG, WebP, AVIF or GIF file", video: "A video is an MP4, MOV or WebM file", sound: "A track is an MP3, AAC (M4A), WAV, Ogg or FLAC file" } as const;
 
 type Tx = Prisma.TransactionClient;
 const json = (value: DeckDocument | SetMedia) => value as unknown as Prisma.InputJsonValue;
@@ -35,6 +34,8 @@ export class SetMediaService {
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
     private readonly policy: AccessPolicyService,
+    private readonly limits: MediaLimitsService,
+    private readonly media: MediaService,
   ) {}
 
   /** A new item's deck, without its files yet; a YouTube video is there already. */
@@ -60,24 +61,68 @@ export class SetMediaService {
     const media = readSetMedia((await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { setMedia: true } }))?.setMedia);
     if (!media) throw notMedia();
     const kind = SET_MEDIA_FILES[media.kind];
-    const type = deckFileType(kind, SAME_AS[file.mimetype] ?? file.mimetype);
-    if (!type) throw new BadRequestException(TAKES[kind]);
+    const type = mediaFileType(kind, file.mimetype);
+    if (!type) throw new BadRequestException(MEDIA_TAKES[kind]);
     if (file.size > type.limit) throw new PayloadTooLargeException(`This file is over ${Math.round(type.limit / 1024 / 1024)} MB`);
-    await this.assertRoom(user, set, file.size);
-    const size = kind === "picture" ? await pictureSize(await readUpload(file)) : null;
-    const stored = await this.storage.putUpload(file, type.mimeType);
+    // As the set's organisation keeps them (issue #910).
+    const { file: kept, width, height } = await this.limits.fit(set, kind, file);
+    await this.assertRoom(user, set, kept.size);
+    const stored = await this.storage.putUpload(kept, type.mimeType);
     const filename = file.originalname.slice(0, 200);
     await this.save(deckId, async (tx, document, now) => {
-      if (now.kind === "photos" && document.slides.length >= SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
-      if (now.kind === "audio" && document.slides.length >= SET_TRACKS_MAX) throw new ConflictException(`An item holds up to ${SET_TRACKS_MAX} tracks`);
+      assertFits(now, document.slides.length + 1);
       const { id } = await tx.deckFile.create({
-        data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename, sizeBytes: stored.sizeBytes, width: size?.width ?? null, height: size?.height ?? null, uploadedByUserId: user.id },
+        data: { deckId, kind, storageKey: stored.hash, mimeType: type.mimeType, filename, sizeBytes: stored.sizeBytes, width, height, uploadedByUserId: user.id },
         select: { id: true },
       });
       // A file put in place of a YouTube video: it's the file from now on.
       const shown = now.kind === "video" ? { ...now, youtube: undefined } : now;
       return { media: shown, document: setMediaWithFile(document, shown, { id, filename, seconds }) };
     });
+  }
+
+  /**
+   * Some of Media (issue #910) in the item: photos or tracks last, in this
+   * order, or the video in the place of the one there was. Each is shown as
+   * it usually is, and has a file of its own on the same stored object, so
+   * what's done in Media afterwards doesn't change the set.
+   */
+  async addFromMedia(user: AuthenticatedUser, set: SetRow, deckId: string, mediaIds: readonly string[]): Promise<void> {
+    const rows = await this.media.toUse(user, mediaIds);
+    // What the set's owner keeps in Media already counts there.
+    const more = rows.filter((row) => (set.ownerTeamId ? row.ownerTeamId !== set.ownerTeamId : row.ownerTeamId || row.uploadedByUserId !== user.id));
+    await this.assertRoom(user, set, more.reduce((bytes, row) => bytes + row.sizeBytes, 0));
+    await this.save(deckId, async (tx, before, media) => {
+      let [document, shown] = [before, media];
+      const takes = SET_MEDIA_FILES[media.kind];
+      if (rows.some((row) => row.kind !== takes && !(row.kind === "youtube" && takes === "video"))) throw new BadRequestException(`Only a ${takes} goes in this item`);
+      if (media.kind === "video" && rows.length > 1) throw new BadRequestException("An item holds one video");
+      assertFits(media, document.slides.length + rows.length);
+      for (const row of rows) {
+        const use = readMediaUse(row.use) ?? {};
+        if (shown.kind === "video") {
+          shown = { ...shown, start: use.start, end: use.end, youtube: row.youtubeId ?? undefined, duration: row.youtubeId ? undefined : (row.seconds ?? undefined) };
+          if (row.youtubeId) {
+            document = setMediaDocument(document, shown);
+            continue;
+          }
+        }
+        const { id } = await tx.deckFile.create({
+          data: { deckId, kind: row.kind, storageKey: row.storageKey!, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes, width: row.width, height: row.height, uploadedByUserId: user.id },
+          select: { id: true },
+        });
+        document = setMediaWithFile(document, shown, { id, filename: row.filename!, seconds: row.seconds });
+        const slide = document.slides.at(-1)!;
+        if (shown.kind === "photos" && (use.crop || use.focus)) shown = { ...shown, photos: { ...shown.photos, [slide.id]: { ...(use.crop && { crop: use.crop }), ...(use.focus && { focus: use.focus }) } } };
+        if (shown.kind === "audio") shown = { ...shown, tracks: { ...shown.tracks, [slide.id]: { name: row.name, ...(use.start && { start: use.start }), ...(use.end && { end: use.end }), ...(row.seconds && { duration: row.seconds }) } } };
+      }
+      return { media: shown, document };
+    });
+  }
+
+  /** What the item shows, kept in the set's team's Media, or its owner's: how many weren't there. */
+  async keep(user: AuthenticatedUser, set: SetRow, deckId: string, slides?: readonly string[] | null): Promise<number> {
+    return this.media.keepFromSet(user, set, deckId, slides);
   }
 
   /** Those of `deckIds` that were a set's own and that no item shows any more: gone, with their files. */
@@ -124,6 +169,11 @@ export class SetMediaService {
     });
     await this.storage.deleteUnreferenced(released);
   }
+}
+
+function assertFits({ kind }: SetMedia, count: number): void {
+  if (kind === "photos" && count > SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
+  if (kind === "audio" && count > SET_TRACKS_MAX) throw new ConflictException(`An item holds up to ${SET_TRACKS_MAX} tracks`);
 }
 
 const notMedia = () => new BadRequestException("Only photos, a video or audio of the set's own are changed here");

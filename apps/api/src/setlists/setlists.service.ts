@@ -747,6 +747,20 @@ export class SetlistsService {
     return this.findOne(user, setlistId);
   }
 
+  /** Some of Media in an item of the set's own (issue #910). */
+  async addMediaFromMedia(user: AuthenticatedUser, setlistId: string, itemId: string, mediaIds: readonly string[]) {
+    const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
+    await this.media.addFromMedia(user, set, deckId, mediaIds);
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /** What an item of the set's own shows, kept in Media (issue #910). */
+  async keepMedia(user: AuthenticatedUser, setlistId: string, itemId: string, slides?: readonly string[] | null): Promise<{ kept: number }> {
+    const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
+    return { kept: await this.media.keep(user, set, deckId, slides) };
+  }
+
   private async mediaItem(user: AuthenticatedUser, setlistId: string, itemId: string) {
     const part = await this.sets.findEditablePart(user, setlistId);
     const item = await this.findItem(setlistId, itemId);

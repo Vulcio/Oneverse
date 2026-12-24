@@ -277,6 +277,21 @@ export async function audioSeconds(file: string): Promise<number> {
   return last ? Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]) : 0;
 }
 
+/** A video's length and its size as it's seen (a phone's is often turned), read from its header; what it doesn't say left out. */
+export async function probeVideo(file: string): Promise<{ seconds?: number; width?: number; height?: number }> {
+  const { stderr } = await runFfmpeg([...READS, "-i", file, "-map", "0:v:0", "-frames:v", "1", "-vf", "showinfo", "-f", "null", "-"]);
+  const [, h, m, s] = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr) ?? [];
+  // showinfo sees the picture once it's turned.
+  const [, width, height] = /showinfo.* s:(\d+)x(\d+)/.exec(stderr) ?? [];
+  const seconds = h === undefined ? 0 : Number(h) * 3600 + Number(m) * 60 + Number(s);
+  return { ...(seconds > 0 && { seconds }), ...(width && height && { width: Number(width), height: Number(height) }) };
+}
+
+/** A video's picture at `seconds`, written to `to` (a PNG), turned as it's seen. */
+export async function videoFrame(file: string, seconds: number, to: string): Promise<void> {
+  await runFfmpeg(["-y", "-ss", seconds.toFixed(2), ...READS, "-i", file, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(960,iw)':-2", to]);
+}
+
 /** The sample rate an audio file is read at for its waveform (issue #388): plenty for a level every 10 ms. */
 const WAVEFORM_SAMPLE_RATE = 22050;
 

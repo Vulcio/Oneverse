@@ -285,7 +285,7 @@ export class TeamsService {
    * blocks deletion until the admin has moved or removed that content.
    */
   async remove(teamId: string): Promise<void> {
-    const [songbookCount, songVersionCount, arrangementCount, deckCount, quizCount] = await Promise.all([
+    const [songbookCount, songVersionCount, arrangementCount, deckCount, quizCount, mediaCount] = await Promise.all([
       this.prisma.client.songbook.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.songVersion.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.arrangement.count({ where: { ownerTeamId: teamId } }),
@@ -293,17 +293,19 @@ export class TeamsService {
       this.prisma.client.deck.count({ where: { ownerTeamId: teamId, setMedia: { equals: Prisma.DbNull } } }),
       // Its quizzes and polls (issue #649).
       this.prisma.client.quiz.count({ where: { ownerTeamId: teamId } }),
+      // Its Media (issue #910); what's in the bin goes with it.
+      this.prisma.client.mediaFile.count({ where: { ownerTeamId: teamId, deletedAt: null } }),
     ]);
-    if (songbookCount > 0 || songVersionCount > 0 || arrangementCount > 0 || deckCount > 0 || quizCount > 0) {
+    if (songbookCount > 0 || songVersionCount > 0 || arrangementCount > 0 || deckCount > 0 || quizCount > 0 || mediaCount > 0) {
       throw new ConflictException(
-        `This team still owns content (${songbookCount} songbook(s), ${songVersionCount} song(s), ${arrangementCount} arrangement(s), ${deckCount} deck(s), ${quizCount} quiz(zes)) - move or delete it first.`,
+        `This team still owns content (${songbookCount} songbook(s), ${songVersionCount} song(s), ${arrangementCount} arrangement(s), ${deckCount} deck(s), ${quizCount} quiz(zes), ${mediaCount} file(s) in Media) - move or delete it first.`,
       );
     }
     // Its songs in the bin (issue #340) go for good with it.
     const binned = await this.prisma.client.songVersion.findMany({ where: { ownerTeamId: teamId, deletedAt: { not: null } }, select: { id: true } });
     for (const { id } of binned) await destroySong(this.prisma, this.storage, id);
 
-    // Its screen templates, brands, series and archives go with it (cascading), and their files with those.
+    // Its screen templates, brands, series, archives and Media's bin go with it (cascading), and their files with those.
     const files = await filesGoneWith(this.prisma.client, { teamId });
     // Its sets' photos and videos (issue #906): decks, which don't cascade.
     const media = await this.prisma.client.deckFile.findMany({ where: { deck: { ownerTeamId: teamId } }, select: { storageKey: true } });

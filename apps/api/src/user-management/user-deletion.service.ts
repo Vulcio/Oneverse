@@ -75,6 +75,9 @@ export class UserDeletionService {
       // Their decks of slides (issue #646), and the files they added to anyone's.
       await tx.deck.updateMany({ where: byOwner, data: toOwner });
       await tx.deckFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
+      // Their Media (issue #910), what's in its bin too.
+      await tx.mediaFile.updateMany({ where: byOwner, data: toOwner });
+      await tx.mediaFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
       // Their quizzes and polls (issue #649).
       await tx.quiz.updateMany({ where: byOwner, data: toOwner });
       await tx.quizFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
@@ -212,7 +215,7 @@ export class UserDeletionService {
     await tx.versionContributor.updateMany({ where: { userId }, data: { userId: null } });
 
     await this.handOverTeamAdminRoles(tx, userId);
-    // Their own screen templates and archives go with them (cascading), and their files with those.
+    // Their own screen templates, archives and Media go with them (cascading), and their files with those.
     const files = await filesGoneWith(tx, { userId });
     // Sessions, accounts, passkeys, memberships, a pending ContentTransfer,
     // screens and screen themes and other per-user rows cascade;

@@ -13,6 +13,7 @@ import {
   type ArchiveArrangement,
   type ArchiveAttachment,
   type ArchiveDeck,
+  type ArchiveMedia,
   type ArchiveQuiz,
   type ArchiveManifest,
   type ArchiveNote,
@@ -245,6 +246,20 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
   const quizzes = quizRows.flatMap((quiz) => archivedQuiz(quiz) ?? []);
   for (const file of [...decks.flatMap((deck) => deck.files), ...quizzes.flatMap((quiz) => quiz.files)]) keep(file.sha256, file.mimeType);
 
+  // What's kept in Media (issue #910), not what's in its bin.
+  const mediaRows = await db.mediaFile.findMany({ where: { AND: [owned, { deletedAt: null }] }, orderBy: { createdAt: "asc" } });
+  const media: ArchiveMedia[] = mediaRows.map((row) => ({
+    id: row.id,
+    teamId: row.ownerTeamId,
+    kind: row.kind as ArchiveMedia["kind"],
+    name: row.name,
+    ...(row.use && { use: row.use }),
+    ...(row.youtubeId && { youtube: row.youtubeId }),
+    ...(row.storageKey && { file: { sha256: row.storageKey, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes, width: row.width, height: row.height } }),
+    seconds: row.seconds,
+  }));
+  for (const { file } of media) if (file) keep(file.sha256, file.mimeType);
+
   const songIds = songRows.map((song) => song.id);
   const noteWhere: Prisma.NoteWhereInput = {
     OR: [
@@ -276,7 +291,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     replies: note.replies.map((reply) => ({ authorName: reply.author.displayName, content: reply.content, createdAt: iso(reply.createdAt) })),
   }));
 
-  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, decks: decks.length, quizzes: quizzes.length, notes: notes.length, files: files.size };
+  const counts = { songs: songs.length, arrangements: arrangements.length, songbooks: songbooks.length, sets: sets.length, decks: decks.length, quizzes: quizzes.length, media: media.length, notes: notes.length, files: files.size };
   const manifest: ArchiveManifest = {
     format: ARCHIVE_FORMAT,
     version: ARCHIVE_FORMAT_VERSION,
@@ -298,6 +313,7 @@ export async function exportArchive(prisma: PrismaService, storage: StorageServi
     await writer.addJson(ARCHIVE_FILES.notes, notes);
     await writer.addJson(ARCHIVE_FILES.decks, decks);
     await writer.addJson(ARCHIVE_FILES.quizzes, quizzes);
+    await writer.addJson(ARCHIVE_FILES.media, media);
     await writer.addText("README.txt", readme(manifest));
     // Each song as ChordPro too, to read without Oneverse (never read back).
     for (const song of songRows) {
@@ -398,9 +414,9 @@ function readme(manifest: ArchiveManifest): string {
     "Import it back in Oneverse: Backups, in your settings, or on the team's or organisation's page in Songverse;",
     "nothing already there is changed, and everything it holds gets new IDs.",
     "",
-    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, notes.json: the content.",
+    "songs.json, arrangements.json, songbooks.json, sets.json, decks.json, quizzes.json, media.json, notes.json: the content.",
     "chordpro/: each song as ChordPro, to read anywhere.",
-    "files/: the songs', decks' and quizzes' files, named by the SHA-256 of their bytes (songs.json, decks.json and quizzes.json give their names).",
+    "files/: the songs', decks', quizzes' and Media's files, named by the SHA-256 of their bytes (songs.json, decks.json, quizzes.json and media.json give their names).",
     "",
   ].join("\n");
 }
