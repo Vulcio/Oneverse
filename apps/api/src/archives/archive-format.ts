@@ -272,6 +272,8 @@ export const ArchiveDeckSchema = z.object({
   teamId: id.nullish(),
   name: text(300),
   document: json,
+  /** A set's own photos or video (issue #906), and what's chosen for them; left out for a presentation. */
+  setMedia: json.optional(),
   files: z.array(ArchiveShownFileSchema.extend({ kind: z.enum(ARCHIVE_DECK_FILE_KINDS) })).max(2000).default([]),
   /** In a deck's own file (issue #848): its brand's colours and fonts, for where the brand isn't. */
   brand: z.object({ id, colors: z.record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i)), fonts: z.record(z.string(), text(100)) }).optional(),

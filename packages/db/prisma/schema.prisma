@@ -4943,6 +4943,8 @@ model Deck {
   importing           Json?
   /// The brand kit its slides use (issue #648): `brand:<id>` colours and `brand:<role>` fonts come from it; none, their defaults.
   brandId             String?
+  /// A set's own photos or video (issue #906), and what's chosen for them (SetMedia in core): owned as its set is, not listed in Oneverse Slides, gone with its item. Null: a presentation.
+  setMedia            Json?
   /// Put away (issue #867): only in the list of archived ones; the sets showing it keep it.
   archivedAt          DateTime?
   createdAt           DateTime       @default(now())

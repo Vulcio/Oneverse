@@ -26,6 +26,12 @@ describe("autoTiming (issue #895)", () => {
     expect(autoTiming({ presenting: on("deck", 1), item: finished, next: null, endsAt: null, before: null, now: T })).toBeNull();
   });
 
+  it("goes back to the first of photos shown over and over, unless the next item starts once they're finished (issue #906)", () => {
+    const photos = { ...deck, loops: true };
+    expect(autoTiming({ presenting: on("deck", 1), item: photos, next: song, endsAt: null, before: null, now: T })).toMatchObject({ at: T + 8000, to: { itemId: "deck", slide: 0 } });
+    expect(autoTiming({ presenting: on("deck", 1), item: { ...photos, autoNext: { when: "finished" } }, next: song, endsAt: null, before: null, now: T })).toMatchObject({ to: { itemId: "song" }, item: true });
+  });
+
   it("starts the next item a time after this one came up, whatever its slide", () => {
     const text = item("text", { slides: [slide(), slide()], autoNext: { when: "after", seconds: 30 } });
     const first = autoTiming({ presenting: on("text"), item: text, next: song, endsAt: null, before: null, now: T })!;

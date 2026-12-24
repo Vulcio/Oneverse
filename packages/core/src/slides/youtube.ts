@@ -42,8 +42,10 @@ export function deckYouTubeAddress(element: Pick<YouTube, "video" | "start">): s
   return `https://www.youtube.com/watch?v=${encodeURIComponent(element.video)}${element.start ? `&t=${element.start}` : ""}`;
 }
 
-/** A time in a video as people write it: "1:05", "1:02:03". */
-export function deckVideoTime(seconds: number): string {
+/** A time in a video as people write it: "1:05", "1:02:03"; `exact`, with its tenths when it has some, "1:05.5". */
+export function deckVideoTime(seconds: number, { exact = false }: { exact?: boolean } = {}): string {
+  const tenths = exact ? Math.round(Math.max(0, seconds) * 10) % 10 : 0;
+  if (tenths) return `${deckVideoTime(Math.floor(Math.round(seconds * 10) / 10))}.${tenths}`;
   const whole = Math.max(0, Math.round(seconds));
   const h = Math.floor(whole / 3600);
   const m = Math.floor((whole % 3600) / 60);
@@ -51,10 +53,15 @@ export function deckVideoTime(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-/** A time typed as "1:05", "1:02:03", "65" or "1m5s", in seconds; null when it isn't one, undefined when empty. */
-export function deckReadVideoTime(text: string): number | null | undefined {
+/** A time typed as "1:05", "1:02:03", "65" or "1m5s", in seconds; `exact`, tenths too ("1:05.5"). Null when it isn't one, undefined when empty. */
+export function deckReadVideoTime(text: string, { exact = false }: { exact?: boolean } = {}): number | null | undefined {
   const trimmed = text.trim();
   if (!trimmed) return undefined;
+  const tenths = exact ? /^([\d:]+)[.,](\d)$/.exec(trimmed) : null;
+  if (tenths) {
+    const whole = deckReadVideoTime(tenths[1]!);
+    return typeof whole === "number" ? whole + Number(tenths[2]) / 10 : null;
+  }
   const parts = /^(\d+)(?::(\d{1,2}))?(?::(\d{1,2}))?$/.exec(trimmed);
   if (parts) {
     const numbers = [parts[1], parts[2], parts[3]].filter((part): part is string => part !== undefined).map(Number);

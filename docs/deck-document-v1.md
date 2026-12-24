@@ -159,12 +159,14 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
   it's empty. An empty box isn't drawn on screens.
 - **picture** and **video**: a `file` (a `DeckFile` of the deck, never an address) and its `fit`; a picture may carry
   a `credit`, rounded corners (`radius`, or `round` for an ellipse), a `crop` (the share cut off each side, `l`, `t`,
-  `r`, `b`; a negative one leaves room) and an outline it's cut to (`path` and `pathBox`, as a shape's); a video
-  `loop` and `muted`. Either may have a `filter` (issue #327), as may a slide's `background`: `builtIn`, one of core's
+  `r`, `b`; a negative one leaves room) an outline it's cut to (`path` and `pathBox`, as a shape's), and a slow `zoom` while its slide is shown (issue #909:
+  `by` how much, towards `x`, `y` as shares of its box, over `seconds`; `out` starts close and goes back); a video
+  `loop`, `muted`, and where it starts and stops in seconds, tenths allowed (`start`, `end`, issue #906). Either may have a `filter` (issue #327), as may a slide's `background`: `builtIn`, one of core's
   `PICTURE_FILTERS`, or `file`, a shader of the deck's (a `DeckFile` of kind `shader`), and `values`, its controls'
   (those left out are the shader's own). A filter that isn't known, or can't be drawn, leaves the picture as it is.
   See [the shader spec](screen-shader-spec.md#filters).
-- **sound** (issue #722): a `file` (a `DeckFile` of kind `sound`) and `loop`. Heard while its slide is shown on a
+- **sound** (issue #722): a `file` (a `DeckFile` of kind `sound`), `loop`, and where it starts and stops as a
+  video's (`start`, `end`, issue #909). Heard while its slide is shown on a
   screen, in Play and Live, never drawn there; its box is where the editor shows it (a speaker).
 - **youtube** (issue #688): a YouTube video by its ID (`video`, never an address), with where it starts and ends in
   seconds (`start`, `end`), `loop` and `muted`. Screens that are online play it in YouTube's privacy-enhanced player

@@ -35,6 +35,8 @@ const PING_EVERY_MS = 10_000;
 const REPORT_FIRST_MS = 5_000;
 /** The set's songs reloaded this often (a song edited, one added). */
 const RELOAD_EVERY_MS = 2 * 60_000;
+/** A set being changed is read again this long after its last change. */
+const CHANGED_AFTER_MS = 400;
 
 export type ScreenDisplayState =
   | { kind: "starting" }
@@ -351,6 +353,8 @@ export function useScreenDisplay(): ScreenDisplayState {
     let presentingRev = 0;
     /** The words last loaded again for: a key this screen still can't match isn't fetched over and over. */
     let reloadedFor: string | null = null;
+    /** Its set changed (issue #909): read again, once for changes that come together. */
+    let changed: ReturnType<typeof setTimeout> | null = null;
     /** Its set's quizzes played from Live (issue #709), read again when one changes or what's presented does. */
     let quizRuns: Record<string, QuizRunView> = {};
     let quizRunsAsked = 0;
@@ -367,7 +371,10 @@ export function useScreenDisplay(): ScreenDisplayState {
     };
 
     // Disconnected, or its pairing ended (issue #284): another profile, or a new code.
+    // Said twice, by the sync and by a set read again meanwhile: once only, or the other profile would be forgotten too.
     const forget = () => {
+      if (stopped) return;
+      stopped = true;
       void forgetKept(kept);
       setToken(forgetShown());
     };
@@ -446,6 +453,11 @@ export function useScreenDisplay(): ScreenDisplayState {
           remoteKeys = !!message.screen.remoteKeys;
           void load();
         }
+        if (message.type === "set-changed") {
+          if (changed) clearTimeout(changed);
+          changed = setTimeout(() => void load(), CHANGED_AFTER_MS);
+          return;
+        }
         if (message.type === "pointed") return screenPointing.add(message, true);
         // One of its set's quizzes changed (issue #709): read again.
         if (message.type === "quiz") void loadQuizRuns();
@@ -505,6 +517,7 @@ export function useScreenDisplay(): ScreenDisplayState {
       stopped = true;
       clearInterval(reload);
       if (retry) clearTimeout(retry);
+      if (changed) clearTimeout(changed);
       if (pinger) clearInterval(pinger);
       if (reporter) clearInterval(reporter);
       if (firstReport) clearTimeout(firstReport);

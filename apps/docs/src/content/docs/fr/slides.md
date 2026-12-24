@@ -169,6 +169,10 @@ Un filtre sur une vidéo est redessiné pour chacune de ses images, ce qui deman
 
 Son auteur est affiché en petit dans son coin en bas à droite, comme les fournisseurs le demandent : son **Crédit**, à droite quand elle est choisie, peut être reformulé ou vidé.
 
+### Images qui zooment lentement
+
+Avec une image choisie, **Zoom lent (Ken Burns)** à droite la fait se rapprocher doucement pendant que sa diapositive est affichée sur les écrans et dans **Lire**. Dans l'éditeur, elle reste immobile.
+
 ### Vidéos YouTube
 
 **Vidéo YouTube**, dans la barre d'outils sous la diapositive, met une vidéo YouTube sur la diapositive : collez son adresse (depuis le navigateur, **Partager** ou **Intégrer** ; un **t=** dedans dit où elle commence) et son image s'affiche pour vérifier que c'est la bonne. **Ajouter à la diapositive** la place au milieu, en large, à déplacer et redimensionner comme une image. L'emplacement d'une mise en page pour une vidéo en prend une aussi : **Vidéo YouTube**, à droite, sous **Choisir une vidéo**.

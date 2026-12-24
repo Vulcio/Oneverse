@@ -248,7 +248,8 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
       ) : view.deck || view.quiz ? (
         // A deck of slides (issue #646), as the screens show them, with its notes; or a quiz on its own (#709).
         <Card>
-          <CardContent>
+          <CardContent className="flex flex-col gap-6">
+            {view.deck?.media && canEdit && features?.includes("slides") && slidesUrl() ? <TurnIntoSlides media setlistId={set.id} itemId={item.id} onTurned={() => void router.invalidate()} /> : null}
             <DeckItemSlides deck={(view.deck ?? view.quiz)!} quiz={!view.deck} />
           </CardContent>
         </Card>

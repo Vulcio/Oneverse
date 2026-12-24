@@ -26,12 +26,13 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
 import { usePlanning } from "../host";
 import { RequestSongDialog } from "./request-song-dialog";
+import { SET_MEDIA_ICONS, SetMediaForm, type SetMediaKind } from "./set-media";
 import { TextItemForm } from "./set-text-dialog";
 import { TeamAccessDialog } from "./team-access";
 
-type Kind = "songs" | "text" | "bible" | "decks" | "quizzes";
+type Kind = "songs" | "text" | "bible" | SetMediaKind | "decks" | "quizzes";
 type Filter = "all" | Kind;
-const ICONS: Record<Kind, LucideIcon> = { songs: Music, text: Text, bible: BookOpen, decks: Presentation, quizzes: ListChecks };
+const ICONS: Record<Kind, LucideIcon> = { songs: Music, text: Text, bible: BookOpen, ...SET_MEDIA_ICONS, decks: Presentation, quizzes: ListChecks };
 type NewItem = Parameters<ApiClient["addSetlistItem"]>[1];
 const SONG_LIMIT = 8;
 const OTHER_LIMIT = 5;
@@ -51,7 +52,7 @@ interface AddToSetProps {
 /**
  * Adding to a set (issue #803), the same in Songverse's set page and the
  * Oneverse app's running order: one button at the end of its list, and one
- * search for all it can hold - songs, text, Bible passages, decks, quizzes -
+ * search for all it can hold - songs, text, Bible passages, decks, quizzes, photos and videos -
  * with a filter for each. It stays open, to add several in a row.
  */
 export function AddToSet(props: AddToSetProps) {
@@ -96,7 +97,9 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const [error, setError] = useState<string | null>(null);
   /** What was added last, said at the bottom. */
   const [added, setAdded] = useState<{ name: string; notProjected: boolean } | null>(null);
-  const kinds: Kind[] = ["songs", "text", "bible", ...(features?.includes("slides") ? (["decks"] as const) : []), ...(features?.includes("quizzes") ? (["quizzes"] as const) : [])];
+  const kinds: Kind[] = ["songs", "text", "bible", "photos", "video", "audio", ...(features?.includes("slides") ? (["decks"] as const) : []), ...(features?.includes("quizzes") ? (["quizzes"] as const) : [])];
+  /** Written or chosen here, not searched for. */
+  const writes = filter === "text" || filter === "photos" || filter === "video" || filter === "audio";
   const shows = (kind: Kind) => filter === "all" || filter === kind;
 
   // Songs (issues #328, #621): the library's search, among those that can go in this set.
@@ -310,9 +313,9 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
 
   return (
     <Command resetOn={`${filter}|${query}|${verses?.query ?? ""}|${titled.length}`} className="flex-1" data-testid="set-add-panel">
-      {filter === "text" ? (
+      {writes ? (
         <div className="flex h-12 shrink-0 items-center justify-between border-b px-3">
-          <h2 className="font-medium">{t("sets.text.add")}</h2>
+          <h2 className="font-medium">{t(filter === "text" ? "sets.text.add" : filter === "photos" ? "sets.media.addPhotos" : filter === "audio" ? "sets.media.addAudio" : "sets.media.addVideo")}</h2>
           <CloseKey />
         </div>
       ) : (
@@ -322,7 +325,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
           value={query}
           maxLength={200}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={t(`sets.addTo.placeholder_${filter}`)}
+          placeholder={t(`sets.addTo.placeholder_${filter as Exclude<Filter, "text" | SetMediaKind>}`)}
           aria-label={t("sets.addTo.button")}
           data-testid="set-add-search"
         >
@@ -363,6 +366,20 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
               const changed = await api.addSetlistItem(set.id, { text, ...into });
               setFilter("all");
               done(changed, text.title || t("sets.text.untitled"));
+            }}
+          />
+        </div>
+      ) : filter === "photos" || filter === "video" || filter === "audio" ? (
+        <div className="min-h-0 overflow-y-auto p-4" data-testid={`set-add-${filter}`}>
+          <SetMediaForm
+            key={filter}
+            set={set}
+            kind={filter}
+            {...into}
+            onSaved={(changed, name, problem) => {
+              setFilter("all");
+              done(changed, name);
+              setError(problem ?? null);
             }}
           />
         </div>

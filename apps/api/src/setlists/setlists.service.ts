@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import type { UploadedDiskFile } from "../common/uploads.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -31,6 +32,7 @@ import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
 import { templateLayout } from "../screens/screen-templates.js";
 import { announceSetChanged } from "./set-announce.js";
+import { SetMediaService, setMediaOwner } from "./set-media.service.js";
 import { SongRequests } from "./song-requests.js";
 import { SongRequestLibraryService } from "./song-request-library.service.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "../decks/deck-brand.js";
@@ -72,7 +74,7 @@ const ITEM_INCLUDE = {
   arrangement: { select: { id: true, name: true, documentJson: true, setlistItemId: true } },
   setArrangement: { select: { id: true, name: true } },
   // A deck of slides (issue #646): anyone who can open the set sees it, as it plays.
-  deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } }, brand: DECK_BRAND_SELECT } },
+  deck: { select: { id: true, name: true, document: true, files: { select: DECK_FILE_SELECT, where: { kind: { in: DECK_SHOWN_KINDS } } }, brand: DECK_BRAND_SELECT, setMedia: true } },
   // A quiz on its own (issue #709): the same, drawn as a Quiz slide.
   quiz: { select: { id: true, name: true, document: true } },
 } as const;
@@ -103,6 +105,7 @@ export class SetlistsService {
     private readonly songRequests: SongRequests,
     private readonly requestLibrary: SongRequestLibraryService,
     private readonly decks: DecksService,
+    private readonly media: SetMediaService,
     private readonly eventFiles: EventFilesService,
     private readonly quizzes: QuizzesService,
     private readonly quizRunsService: QuizRunsService,
@@ -434,6 +437,8 @@ export class SetlistsService {
           await tx.setlistItem.update({ where: { id: item.id }, data: { sharedByUserId } });
         }
       }
+      // Its own photos and videos (issue #906) are whose it is.
+      await tx.deck.updateMany({ where: { setMedia: { not: Prisma.DbNull }, setlistItems: { some: { setlistId: set.id } } }, data: setMediaOwner(next) });
       // A presentation its owner shared with who changed the set (issue #898): not with who changes it now, unless they moved it.
       await tx.setlistItem.updateMany({ where: { setlistId: set.id, kind: "DECK", sharedByUserId: { not: user.id } }, data: { sharedByUserId: null } });
       // Being a guest of a set that's now your own (or your team's) is moot.
@@ -448,7 +453,9 @@ export class SetlistsService {
 
   async remove(user: AuthenticatedUser, setlistId: string): Promise<void> {
     await this.sets.findManageable(user, setlistId);
+    const decks = await this.prisma.client.setlistItem.findMany({ where: { setlistId, deckId: { not: null } }, select: { deckId: true } });
     await this.prisma.client.setlist.delete({ where: { id: setlistId } });
+    await this.media.drop(decks.map((item) => item.deckId!));
     await announceSetChanged(setlistId);
   }
 
@@ -530,6 +537,11 @@ export class SetlistsService {
       // A deck of slides (issue #646): shown as it is when the set plays.
       if (dto.deckId) {
         await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: dto.deckId, sharedByUserId } });
+        return;
+      }
+      // Photos or a video of the set's own (issue #906): a deck nothing else shows, its files sent next.
+      if (dto.media) {
+        await tx.setlistItem.create({ data: { ...place, kind: "DECK", deckId: await this.media.create(tx, set, dto.media) } });
         return;
       }
       // A quiz on its own (issue #709): shown as a Quiz slide.
@@ -620,6 +632,7 @@ export class SetlistsService {
       if (dto.screenTemplate !== undefined && item.kind !== "PASSAGE") throw new BadRequestException("Only a passage item has a screen template");
       if (dto.autoplay !== undefined && item.kind !== "DECK") throw new BadRequestException("Only a presentation plays by itself");
       if (dto.screenTemplate) await this.assertTemplate(user, dto.screenTemplate);
+      if (dto.media) await this.media.change(item.deckId, dto.media);
       const passage = dto.passage ? await this.bibles.keptReference(dto.passage) : undefined;
       await this.prisma.client.setlistItem.update({
         where: { id: itemId },
@@ -642,6 +655,7 @@ export class SetlistsService {
     if (dto.passage !== undefined) throw new BadRequestException("Only a passage item has a passage");
     if (dto.screenTemplate !== undefined) throw new BadRequestException("Only a passage item has a screen template");
     if (dto.autoplay !== undefined) throw new BadRequestException("Only a presentation plays by itself");
+    if (dto.media !== undefined) throw new BadRequestException("Only photos, a video or audio of the set's own are changed here");
     const itemSongId = item.songVersionId;
     if (dto.songVersionId !== undefined && dto.songVersionId !== itemSongId) {
       const [current, next] = await Promise.all([
@@ -708,13 +722,37 @@ export class SetlistsService {
 
   async removeItem(user: AuthenticatedUser, setlistId: string, itemId: string) {
     const part = await this.sets.findEditablePart(user, setlistId);
-    this.sets.assertIn(part, (await this.findItem(setlistId, itemId)).segmentId);
+    const { segmentId, deckId } = await this.findItem(setlistId, itemId);
+    this.sets.assertIn(part, segmentId);
     await this.prisma.client.$transaction(async (tx) => {
       await tx.setlistItem.delete({ where: { id: itemId } });
       await this.closeGaps(tx, setlistId);
     });
+    if (deckId) await this.media.drop([deckId]);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
+  }
+
+  /** Refused when they can't change the item, or there's no room: asked before the file is read. */
+  async assertCanAddMedia(user: AuthenticatedUser, setlistId: string, itemId: string, bytes: number): Promise<void> {
+    const { set } = await this.mediaItem(user, setlistId, itemId);
+    await this.media.assertRoom(user, set, bytes);
+  }
+
+  /** A photo or a track at the end of its item, or a video item's file (issue #906). */
+  async addMedia(user: AuthenticatedUser, setlistId: string, itemId: string, file: UploadedDiskFile, seconds?: number) {
+    const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
+    await this.media.addFile(user, set, deckId, file, seconds);
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  private async mediaItem(user: AuthenticatedUser, setlistId: string, itemId: string) {
+    const part = await this.sets.findEditablePart(user, setlistId);
+    const item = await this.findItem(setlistId, itemId);
+    this.sets.assertIn(part, item.segmentId);
+    if (!item.deckId) throw new BadRequestException("Only photos, a video or audio of the set's own take a file");
+    return { set: part.set, deckId: item.deckId };
   }
 
   /**
@@ -997,19 +1035,21 @@ export class SetlistsService {
   }
 
   /** A deck item's deck (issue #646), with its passages' verses as `use` may have them (issue #648). */
-  private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0] }, autoplay: boolean, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
+  private async itemDeck(deck: { id: string; name: string; document: unknown; files: Parameters<typeof presentDeckFiles>[0]; brand: Parameters<typeof presentDeckBrand>[0]; setMedia: unknown }, autoplay: boolean, use: PassageUse, held?: ReadonlySet<string>): Promise<SetItemDeck> {
     const read = readDeckDocument(deck.document);
     // Moved by hand in this set (issue #895): its slides' own times left out, for every device that plays it.
     const document = autoplay ? read : { ...read, slides: read.slides.map((slide) => ({ ...slide, seconds: null })) };
     const quizIds = deckQuizIds(document);
-    return { id: deck.id, name: deck.name, document, files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
+    const media = readSetMedia(deck.setMedia);
+    return { id: deck.id, name: deck.name, document, ...(media && { media }), files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
   }
 
   /**
    * A text item turned into slides (issue #648): a deck made from its text
    * (`deckFromText`, a slide a paragraph), the team's when they may make one
    * for the set's team, else their own; the item then shows that deck, in
-   * the same place, with its notes and timing kept.
+   * the same place, with its notes and timing kept. The set's own photos or
+   * video (issue #906) become a presentation as they are.
    */
   async turnIntoSlides(user: AuthenticatedUser, setlistId: string, itemId: string) {
     const part = await this.sets.findEditablePart(user, setlistId);
@@ -1017,8 +1057,15 @@ export class SetlistsService {
     const item = await this.findItem(setlistId, itemId);
     this.sets.assertIn(part, item.segmentId);
     const text = item.kind === "TEXT" ? readItemText(item.text) : null;
-    if (!text) throw new BadRequestException("Only a text item turns into slides");
+    const own = item.deckId ? await this.prisma.client.deck.findFirst({ where: { id: item.deckId, setMedia: { not: Prisma.DbNull } }, select: { id: true } }) : null;
+    if (!text && !own) throw new BadRequestException("Only a text, photos, a video or audio turn into slides");
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
+    if (own) {
+      await this.media.becomePresentation(user, set, itemId, own.id);
+      await announceSetChanged(setlistId);
+      return this.findOne(user, setlistId);
+    }
+    if (!text) throw new BadRequestException("Only a text, photos, a video or audio turn into slides");
     const name = (text.title.trim() || text.body.trim().split("\n")[0]?.trim() || "Slides").slice(0, DECK_LIMITS.name);
     const document = deckFromText(text);
     let deck: { id: string } | null = null;
@@ -1047,8 +1094,8 @@ export class SetlistsService {
   private async giveDeckToSet(user: AuthenticatedUser, set: SetRow, deckId: string, teamAccess: "share" | "move" | undefined): Promise<boolean> {
     // Oneverse Slides isn't for everyone yet (Admin > Features).
     if (!(await hasFeature(this.prisma.client, user, "slides"))) throw new ForbiddenException({ code: "FEATURE_OFF", message: "This isn't open to you yet" });
-    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } });
-    if (!deck || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, set.id, deckId)))) throw new NotFoundException("Presentation not found");
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true, setMedia: true } });
+    if (!deck || deck.setMedia || !((await this.policy.canSeeDeck(user, deck)) || (await this.eventFiles.isForSet(user, set.id, deckId)))) throw new NotFoundException("Presentation not found");
     if (!set.ownerTeamId || deck.ownerScope !== "USER" || deck.ownerUserId !== user.id) {
       if (teamAccess) throw new BadRequestException("teamAccess is only for one of your personal songs or presentations in a team's set");
       return false;
@@ -1221,9 +1268,10 @@ function otherItem(item: { id: string; kind: "SONG" | "TEXT" | "PASSAGE" | "REQU
 }
 
 /** A set item's presentation: how many slides, and whether some move on by themselves (issue #895). */
-function deckRef(deck: { id: string; name: string; document: unknown }) {
+function deckRef(deck: { id: string; name: string; document: unknown; setMedia: unknown }) {
   const { slides } = readDeckDocument(deck.document);
-  return { id: deck.id, name: deck.name, slides: slides.length, timed: slides.some((slide) => slide.seconds !== null && !slide.hidden) };
+  const media = readSetMedia(deck.setMedia);
+  return { id: deck.id, name: deck.name, slides: slides.length, timed: slides.some((slide) => slide.seconds !== null && !slide.hidden), ...(media && { media }) };
 }
 
 /** A song asked for (issue #621): what, and who asked; null for any other item. */

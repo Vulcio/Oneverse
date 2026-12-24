@@ -1,5 +1,5 @@
 import { songCredit, ApiError, canEditSetItem, editableSegments, setRows, type FeatureKey, type SetlistDetail, type SetlistItem } from "@oneverse/core";
-import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, ListChecks, Music, Presentation, Text, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, ExternalLink, HandHelping, ListChecks, Music, Pencil, Presentation, Text, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -11,6 +11,7 @@ import { AddToSet } from "../components/add-to-set";
 import { ItemMovesOn } from "../components/item-moves-on";
 import { AskToEditSet, SetEditRequestsCard } from "../components/set-edit-requests";
 import { AddSegment, rowMoved, SegmentHeading, TheirSegments } from "../components/set-segments";
+import { SET_MEDIA_ICONS, SetMediaDialog } from "../components/set-media";
 import { SpeakerFilesCard } from "../components/speaker-files";
 import { HostLink, usePlanning } from "../host";
 
@@ -28,6 +29,8 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The photos or video being changed (issue #906). */
+  const [editing, setEditing] = useState<SetlistItem | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -162,6 +165,11 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
                   ) : null}
                   {canEditSetItem(set, item) ? (
                     <div className="flex shrink-0 items-center">
+                      {item.deck?.media ? (
+                        <Button variant="ghost" size="icon" className="size-8" onClick={() => setEditing(item)} aria-label={t("sets.media.edit", { title })} data-testid="set-media-edit">
+                          <Pencil />
+                        </Button>
+                      ) : null}
                       {moves(item.id, title)}
                       <Button variant="ghost" size="icon" className="size-8" disabled={busy} onClick={() => void change(() => api.removeSetlistItem(set.id, item.id))} aria-label={`${t("runningOrder.remove")} ${title}`} data-testid="running-order-remove">
                         <Trash2 />
@@ -185,6 +193,7 @@ export function RunningOrderPage({ setlistId, features }: { setlistId: string; /
       {/* What the date's speakers sent (issue #526), put in the set from here (issue #886). */}
       {set.fromEvent ? <SpeakerFilesCard of={{ setlistId: set.id }} set={set} onAdded={setSet} /> : null}
 
+      {editing ? <SetMediaDialog open onOpenChange={(open) => !open && setEditing(null)} set={set} item={editing} onSaved={setSet} /> : null}
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
@@ -217,6 +226,6 @@ function itemDetail(item: SetlistItem): string | null {
 }
 
 function ItemIcon({ item }: { item: SetlistItem }) {
-  const Icon = item.request ? HandHelping : item.text ? Text : item.passage ? BookOpen : item.deck ? Presentation : item.quiz ? ListChecks : Music;
+  const Icon = item.deck?.media ? SET_MEDIA_ICONS[item.deck.media.kind] : item.request ? HandHelping : item.text ? Text : item.passage ? BookOpen : item.deck ? Presentation : item.quiz ? ListChecks : Music;
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
 }

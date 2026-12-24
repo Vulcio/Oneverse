@@ -289,8 +289,8 @@ export class TeamsService {
       this.prisma.client.songbook.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.songVersion.count({ where: { ownerTeamId: teamId } }),
       this.prisma.client.arrangement.count({ where: { ownerTeamId: teamId } }),
-      // Its decks of slides (issue #646).
-      this.prisma.client.deck.count({ where: { ownerTeamId: teamId } }),
+      // Its decks of slides (issue #646); its sets' own photos and videos (#906) go with its sets.
+      this.prisma.client.deck.count({ where: { ownerTeamId: teamId, setMedia: { equals: Prisma.DbNull } } }),
       // Its quizzes and polls (issue #649).
       this.prisma.client.quiz.count({ where: { ownerTeamId: teamId } }),
     ]);
@@ -305,14 +305,19 @@ export class TeamsService {
 
     // Its screen templates, brands, series and archives go with it (cascading), and their files with those.
     const files = await filesGoneWith(this.prisma.client, { teamId });
-    const { avatarStorageKey } = await this.prisma.client.team.delete({ where: { id: teamId }, select: { avatarStorageKey: true } }).catch((error: unknown) => {
+    // Its sets' photos and videos (issue #906): decks, which don't cascade.
+    const media = await this.prisma.client.deckFile.findMany({ where: { deck: { ownerTeamId: teamId } }, select: { storageKey: true } });
+    const [, { avatarStorageKey }] = await this.prisma.client.$transaction([
+      this.prisma.client.deck.deleteMany({ where: { ownerTeamId: teamId, setMedia: { not: Prisma.DbNull } } }),
+      this.prisma.client.team.delete({ where: { id: teamId }, select: { avatarStorageKey: true } }),
+    ]).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
         throw new ConflictException("This team still has content referencing it - move or delete it first.");
       }
       throw error;
     });
     // Its picture (issue #161), unless something else holds the same bytes.
-    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...files]);
+    await this.storage.deleteUnreferenced([...(avatarStorageKey ? [avatarStorageKey] : []), ...files, ...media.map((file) => file.storageKey)]);
   }
 
   /** A team keeps an admin; an organisation's group needn't: its organisation's admins run it (issue #619). */

@@ -645,6 +645,10 @@ function PictureLook({ pictures, cropping, onCrop, onChange }: { pictures: Pictu
           <input type="checkbox" checked={!!first.round} onChange={(event) => onPicture((picture) => ({ ...picture, round: event.target.checked || undefined }))} data-testid="picture-round" />
           {t("slidesApp.round")}
         </label>
+        <label className="col-span-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!first.zoom} onChange={(event) => onPicture((picture) => ({ ...picture, zoom: event.target.checked ? (picture.zoom ?? { by: 1.14, x: 0.5, y: 0.5, seconds: 20 }) : undefined }))} data-testid="picture-zoom" />
+          {t("slidesApp.slowZoom")}
+        </label>
         {pictures.length === 1 && first.credit !== undefined ? (
           <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground">
             {t("slidesApp.credit")}

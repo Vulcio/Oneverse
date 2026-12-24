@@ -18,7 +18,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { readUpload, type UploadedDiskFile, uploadHead } from "../common/uploads.js";
 import { StorageService } from "../storage/storage.service.js";
-import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, linkWorks, presentDeckFiles } from "./deck-files.js";
+import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, linkWorks, pictureSize, presentDeckFiles } from "./deck-files.js";
 import { deckPackageName, writeDeckPackage } from "./deck-package.js";
 import { isValidAddress } from "../common/utils/signed-address.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
@@ -46,6 +46,7 @@ const DECK_SELECT = {
   brandId: true,
   brand: DECK_BRAND_SELECT,
   archivedAt: true,
+  setMedia: true,
   createdAt: true,
   updatedAt: true,
   ownerTeam: { select: { name: true } },
@@ -104,7 +105,7 @@ export class DecksService {
   async list(user: AuthenticatedUser, query: DecksQuery) {
     const visible = await this.access.decksVisibleTo(user);
     const only: Prisma.DeckWhereInput = query.mine ? { ownerScope: "USER", ownerUserId: user.id } : query.teamId ? { ownerTeamId: query.teamId } : query.organizationId ? { ownerOrganizationId: query.organizationId } : {};
-    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only, { archivedAt: query.archived ? { not: null } : null }] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
+    const decks = await this.prisma.client.deck.findMany({ where: { AND: [visible, only, { setMedia: { equals: Prisma.DbNull } }, { archivedAt: query.archived ? { not: null } : null }] }, select: SUMMARY_SELECT, orderBy: { updatedAt: "desc" }, take: 500 });
     const [canEdit, cards] = await Promise.all([this.access.editChecker(user), this.cards(decks.map((deck) => deck.id))]);
     return decks.map((deck) => summary(deck, cards.get(deck.id)!, canEdit(deck)));
   }
@@ -671,6 +672,8 @@ export class DecksService {
   }
 
   private async sees(user: Viewer, deck: DeckRow): Promise<boolean> {
+    // A set's own photos or video (issue #906) aren't a presentation: seen and changed through their set.
+    if (deck.setMedia) return false;
     return (await this.access.canSeeDeck(user, deck)) || (await this.sets.editsSharedDeck(user, deck));
   }
 
@@ -715,16 +718,6 @@ function checked(document: DeckDocument): DeckDocument {
 /** A document without the files it named that are gone: a background keeps its colour, an element showing one goes, a filter's comes off. */
 function withoutMissingFiles(document: DeckDocument, files: Set<string>): DeckDocument {
   return renameDeckFiles(document, (id) => (files.has(id) ? id : null));
-}
-
-async function pictureSize(buffer: Buffer): Promise<{ width: number; height: number } | null> {
-  try {
-    const { default: sharp } = await import("sharp");
-    const { width, height } = await sharp(buffer).metadata();
-    return width && height ? { width, height } : null;
-  } catch {
-    throw new BadRequestException("This picture can't be read");
-  }
 }
 
 function owner(deck: Pick<DeckSummaryRow, "ownerScope" | "ownerUserId" | "ownerTeamId" | "ownerOrganizationId" | "ownerTeam" | "ownerOrganization">) {

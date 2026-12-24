@@ -20,6 +20,8 @@ export interface AutoItem {
   autoNext: SetAutoNext | null;
   timer: SetlistItemTimer | null;
   segment: { id: string; repeats: boolean } | null;
+  /** Photos or tracks over and over (issue #906): after the last slide, the first - unless the next item starts once they're finished. */
+  loops?: boolean;
 }
 
 /** An item without its slides, which are read only for the ones the timing needs. */
@@ -75,7 +77,8 @@ export function autoTiming({ presenting, item, next, endsAt, before, now }: { pr
   const slideSince = here && sameSlide ? here.slideSince + still : now;
 
   const slides = item.slides;
-  const step = slides ? stepSlide(slides, presenting.slide, 1) : null;
+  const further = slides ? stepSlide(slides, presenting.slide, 1) : null;
+  const step = further ?? (slides?.length && item.loops && autoNextOf(item)?.when !== "finished" ? 0 : null);
   const seconds = item.autoplay ? slides?.[presenting.slide]?.deck?.advance : undefined;
   const moves: { at: number | null; to: SyncPresenting; item: boolean }[] = [];
   if (step !== null && seconds !== undefined) moves.push({ at: slideSince + seconds * 1000, to: presents(item, step), item: false });

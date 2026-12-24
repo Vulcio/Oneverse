@@ -1,0 +1,192 @@
+import { deckReadVideoTime, deckVideoTime, deckYouTubeLink, deckYouTubePicture, type SetlistItem, type SetMediaInput } from "@oneverse/core";
+import { AudioLines, Film, Images } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
+import { FieldError } from "@oneverse/ui/components/field";
+import { Input } from "@oneverse/ui/components/input";
+import { Spinner } from "@oneverse/ui/components/spinner";
+import { usePlanning } from "../host";
+import { VIDEO_ACCEPT, videoFile, videoLength } from "../video-file";
+import { AudioForm } from "./set-audio";
+import { Check, DropZone, Field, FitField, MediaForm, messageOf, NameField, Trimmer, useNewItem, type SetMediaFormProps, type SetMediaKind } from "./set-media-fields";
+import { PhotosForm } from "./set-photos";
+
+export type { SetMediaKind } from "./set-media-fields";
+export const SET_MEDIA_ICONS = { photos: Images, video: Film, audio: AudioLines } as const;
+
+const FORMS = { photos: PhotosForm, video: VideoForm, audio: AudioForm } as const;
+/** Each kind's words, spelled out for the check that every text is used. */
+const WORDS = {
+  photos: { title: "sets.media.editPhotos", hint: "sets.media.photosHint" },
+  video: { title: "sets.media.editVideo", hint: "sets.media.videoHint" },
+  audio: { title: "sets.media.editAudio", hint: "sets.media.audioHint" },
+} as const satisfies Record<SetMediaKind, unknown>;
+
+/**
+ * A set's own photos, video or audio (issues #906, #909), in Add to the set
+ * and in the dialog that changes them: several photos make one item, shown
+ * one after the other, and so do several tracks; a video is a file or a
+ * YouTube link.
+ */
+export function SetMediaForm(props: SetMediaFormProps) {
+  const Form = FORMS[props.kind];
+  return <Form {...props} />;
+}
+
+export function SetMediaDialog({ open, onOpenChange, ...form }: Omit<SetMediaFormProps, "kind"> & { item: SetlistItem; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useTranslation();
+  const kind = form.item.deck?.media?.kind;
+  if (!kind) return null;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl" data-testid="set-media-dialog">
+        <DialogHeader>
+          <DialogTitle>{t(WORDS[kind].title)}</DialogTitle>
+          <DialogDescription>{t(WORDS[kind].hint)}</DialogDescription>
+        </DialogHeader>
+        <SetMediaForm
+          {...form}
+          kind={kind}
+          onSaved={(set, name, problem) => {
+            form.onSaved(set, name, problem);
+            if (!problem) onOpenChange(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VideoForm({ set, item, segmentId, onSaved }: SetMediaFormProps) {
+  const { api } = usePlanning();
+  const { t } = useTranslation();
+  const newItem = useNewItem({ set, segmentId });
+  const was = item?.deck?.media?.kind === "video" ? item.deck.media : null;
+  const [name, setName] = useState(item?.deck?.name ?? "");
+  const [link, setLink] = useState(was?.youtube ? `https://youtu.be/${was.youtube}` : "");
+  /** A file chosen now; its length null when this browser can't play it. */
+  const [chosen, setChosen] = useState<{ file: File; length: number | null } | null>(null);
+  const [start, setStart] = useState(was?.start ? deckVideoTime(was.start, { exact: true }) : "");
+  const [end, setEnd] = useState(was?.end ? deckVideoTime(was.end, { exact: true }) : "");
+  const [sound, setSound] = useState(!was?.muted);
+  const [loop, setLoop] = useState(was?.loop ?? false);
+  const [fit, setFit] = useState(was?.fit ?? "contain");
+  const [reading, setReading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const youtube = link.trim() ? deckYouTubeLink(link) : null;
+  /** The file the item has already, kept unless another is chosen or a link pasted. */
+  const keeps = !!was && !was.youtube && !link.trim() && !chosen;
+  /** What's played here to pick its in and out points: the file chosen, or the one the item has. */
+  const [kept, setKept] = useState<string | null>(null);
+  const itemId = item?.id;
+  useEffect(() => {
+    if (!itemId || !was || was.youtube) return;
+    let live = true;
+    api.getSetlistSong(set.id, itemId).then(
+      ({ deck }) => live && setKept(deck?.files.find((file) => file.kind === "video")?.url ?? null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [itemId]);
+  // A MOV played as the MP4 it's served as.
+  const picked = useMemo(() => (chosen?.length ? URL.createObjectURL(chosen.file.type === "video/webm" ? chosen.file : new Blob([chosen.file], { type: "video/mp4" })) : null), [chosen]);
+  useEffect(() => () => void (picked && URL.revokeObjectURL(picked)), [picked]);
+  const film = picked ?? (keeps ? kept : null);
+  const from = deckReadVideoTime(start, { exact: true });
+  const to = deckReadVideoTime(end, { exact: true });
+  const wrongTimes = from === null || to === null || (to !== undefined && to <= (from ?? 0));
+
+  /** Its name when none is typed. */
+  const unnamed = chosen?.file.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 120) || t(youtube ? "sets.media.youtubeName" : "sets.media.videoName");
+
+  const choose = async ([file]: File[]) => {
+    if (!file) return;
+    setError(null);
+    const video = videoFile(file);
+    if (!video) return setError(t("sets.media.notVideo", { name: file.name }));
+    setReading(true);
+    setChosen({ file: video, length: await videoLength(video) });
+    setReading(false);
+    setLink("");
+  };
+  const paste = (text: string) => {
+    setLink(text);
+    setChosen(null);
+    // Shared "at 1:05": it starts there.
+    const read = deckYouTubeLink(text);
+    if (read?.start) setStart(deckVideoTime(read.start));
+  };
+
+  const save = async () => {
+    setError(null);
+    setSending(true);
+    const called = name.trim() || unnamed;
+    const duration = chosen ? chosen.length : keeps ? was.duration : null;
+    const shown: SetMediaInput = { kind: "video", ...(youtube && { youtube: youtube.video }), fit, loop, muted: !sound, ...(from && { start: from }), ...(to && { end: to }), ...(duration && { duration }) };
+    try {
+      if (item) {
+        if (chosen) await api.uploadSetMedia(set.id, item.id, chosen.file, chosen.file.name);
+        return onSaved(await api.updateSetlistItem(set.id, item.id, { media: { name: called, shown } }), called);
+      }
+      const made = await newItem(called, shown);
+      try {
+        onSaved(chosen ? await api.uploadSetMedia(set.id, made, chosen.file, chosen.file.name) : await api.getSetlist(set.id), called);
+      } catch (err) {
+        await api.removeSetlistItem(set.id, made);
+        throw err;
+      }
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <MediaForm busy={sending} disabled={reading || wrongTimes || !(youtube || chosen || keeps)} editing={!!item} error={error} onSubmit={() => void save()} status={sending && chosen ? t("sets.media.sendingVideo") : null}>
+      <DropZone accept={VIDEO_ACCEPT} label={t(chosen || keeps ? "sets.media.otherVideo" : "sets.media.chooseVideo")} hint={t("sets.media.videoKinds")} onFiles={(files) => void choose(files)} testId="set-media-video" />
+      {reading ? <Spinner className="size-4" /> : null}
+      {chosen ? (
+        <p className="flex min-w-0 items-center gap-2 text-sm" data-testid="set-media-file">
+          <Film className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="truncate">{chosen.file.name}</span>
+          {chosen.length ? <span className="shrink-0 text-muted-foreground tabular-nums">{deckVideoTime(chosen.length)}</span> : null}
+        </p>
+      ) : null}
+      {chosen && chosen.length === null ? (
+        <p role="alert" className="text-sm text-warning" data-testid="set-media-unplayable">
+          {t("sets.media.unplayable")}
+        </p>
+      ) : null}
+      <Field label={t("sets.media.youtube")}>
+        <Input value={link} placeholder="https://www.youtube.com/watch?v=…" onChange={(event) => paste(event.target.value)} data-testid="set-media-youtube" />
+      </Field>
+      {link.trim() && !youtube ? <FieldError>{t("sets.media.notYouTube")}</FieldError> : null}
+      {youtube ? (
+        <div className="flex items-center gap-3">
+          <img src={deckYouTubePicture(youtube.video)} alt="" className="aspect-video w-32 shrink-0 rounded-md bg-muted object-cover" data-testid="set-media-youtube-picture" />
+          <p className="text-xs text-muted-foreground">{t("sets.media.youtubeHint")}</p>
+        </div>
+      ) : null}
+      <NameField value={name} onChange={setName} placeholder={unnamed} />
+      {film ? <Trimmer url={film} from={from ?? 0} to={to ?? null} onFrom={(at) => setStart(deckVideoTime(at, { exact: true }))} onTo={(at) => setEnd(deckVideoTime(at, { exact: true }))} /> : null}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label={t("sets.media.start")}>
+          <Input value={start} placeholder="0:00" onChange={(event) => setStart(event.target.value)} data-testid="set-media-start" />
+        </Field>
+        <Field label={t("sets.media.end")}>
+          <Input value={end} placeholder={chosen?.length ? deckVideoTime(chosen.length) : was?.duration && keeps ? deckVideoTime(was.duration) : ""} onChange={(event) => setEnd(event.target.value)} data-testid="set-media-end" />
+        </Field>
+        {youtube ? null : <FitField value={fit} onChange={setFit} />}
+      </div>
+      {wrongTimes ? <FieldError>{t("sets.media.wrongTimes")}</FieldError> : null}
+      <Check checked={sound} onChange={setSound} label={t("sets.media.sound")} testId="set-media-sound" />
+      <Check checked={loop} onChange={setLoop} label={t("sets.media.loopVideo")} testId="set-media-loop" />
+    </MediaForm>
+  );
+}

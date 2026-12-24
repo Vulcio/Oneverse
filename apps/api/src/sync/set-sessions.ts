@@ -142,9 +142,9 @@ export class SetSessions {
     for (const connection of mine) await this.refreshScreen(connection, screen);
   }
 
-  /** A set changed (issue #200, announced by SetlistsService): the people in it here, and those watching it (issue #521), are told, to read it again. */
+  /** A set changed (issue #200, announced by SetlistsService): the people in it here, its screens (issue #909) and those watching it (issue #521), are told, to read it again. */
   setChanged(setId: string) {
-    for (const connection of this.hub.connections()) if ((connection.setId === setId || connection.watchingSet === setId) && connection.user) this.hub.send(connection, { type: "set-changed", setId });
+    for (const connection of this.hub.connections()) if ((connection.setId === setId || connection.watchingSet === setId) && (connection.user || connection.screen)) this.hub.send(connection, { type: "set-changed", setId });
     // What starts by itself may be something else now (issue #895).
     if ([...this.hub.connections()].some((connection) => connection.setId === setId)) void this.retime(setId);
   }

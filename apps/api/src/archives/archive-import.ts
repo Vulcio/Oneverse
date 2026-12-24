@@ -1,4 +1,4 @@
-import { DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -662,12 +662,16 @@ async function importDecks(run: ImportRun) {
       else files.set(file.id, file);
     }
     const owner = run.teamMap.ownerOf(deck.teamId);
+    const media = readSetMedia(deck.setMedia);
     const byBytes = JSON.stringify(renameDeckFiles(document, (id) => files.get(id)?.sha256));
     const sameName = await tx.deck.findMany({
       where: { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId, name: deck.name.slice(0, DECK_LIMITS.name) },
-      select: { id: true, document: true, files: { select: { id: true, storageKey: true } } },
+      select: { id: true, document: true, setMedia: true, files: { select: { id: true, storageKey: true } } },
     });
+    const taken = new Set(run.deckIds.values());
     const same = sameName.find((one) => {
+      // A set's own photos or video (issue #906) are one item's alone: two alike in the archive stay two.
+      if (!!one.setMedia !== !!media || (media && taken.has(one.id))) return false;
       try {
         const keys = new Map(one.files.map((file) => [file.id, file.storageKey]));
         return JSON.stringify(renameDeckFiles(readDeckDocument(one.document), (id) => keys.get(id))) === byBytes;
@@ -681,7 +685,7 @@ async function importDecks(run: ImportRun) {
       continue;
     }
     const made = await tx.deck.create({
-      data: { ...owner, name: deck.name.slice(0, DECK_LIMITS.name), document: renameDeckFiles(document, () => undefined) as object },
+      data: { ...owner, name: deck.name.slice(0, DECK_LIMITS.name), document: renameDeckFiles(document, () => undefined) as object, ...(media && { setMedia: media }) },
       select: { id: true },
     });
     const ids = new Map<string, string>();

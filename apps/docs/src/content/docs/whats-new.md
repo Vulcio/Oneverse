@@ -30,6 +30,8 @@ What changed in each version, newest first. When your server is updated, its adm
 ### Sets and planning
 
 - Segments in a set: headings such as Welcome, Announcements, Worship or Message, each with what's in it, moved together. An event type can keep its usual ones, so each new date's set starts with them, and a segment can belong to another team, which prepares that part alone (see [Segments](/sets/#segments)).
+- Photos, videos and audio straight into a set, without making a presentation: several photos make a gallery, iPhone photos (HEIC) included, with a time for each or for all, a crop and a point of interest for each photo, and styles (a slow zoom, prints on a canvas); a video is a file or a YouTube link; audio is one track or a playlist. Videos and tracks can start and stop where you choose (see [Photos, videos and audio](/sets/#photos-videos-and-audio)).
+- In Oneverse Slides, a **Slow zoom (Ken Burns)** for a picture (see [Slides](/slides/#pictures-that-zoom-slowly)).
 - A set that moves on by itself: a presentation plays by its slides' times, an item starts the next one after a time or once it's finished, and a segment can repeat until someone moves on - the notices before the service, say. Whoever runs the screens sees the countdown, with **Hold** and **Go now** (see [Moving on by itself](/sets/#moving-on-by-itself)).
 - Your own presentation in a team's set: share it, so that whoever can change the set can change its slides too, or move it to the team (see [Presentations](/sets/#presentations)).
 - Show a presentation to people without an account: a public link opens its slides, full screen too, until a day you choose or until you turn it off (see [A public link](/slides/#a-public-link)).

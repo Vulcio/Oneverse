@@ -19,7 +19,25 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
   const { t } = useTranslation();
   const { width, height } = deck.document.size;
   const shown = deck.document.slides.filter((slide) => !slide.hidden);
-  const open = slidesUrl(deck.id, quiz ? "quizzes" : "decks");
+  // The set's own photos or video (issue #906) aren't in Oneverse Slides.
+  const open = deck.media ? null : slidesUrl(deck.id, quiz ? "quizzes" : "decks");
+  // Audio (issue #909) has nothing to see: its tracks, to listen to.
+  if (deck.media?.kind === "audio")
+    return (
+      <ol className="flex flex-col gap-3" data-testid="set-audio-tracks">
+        {shown.map((slide, index) => {
+          const sound = slide.elements.find((element) => element.kind === "sound");
+          return (
+            <li key={slide.id} className="flex flex-col gap-1 text-sm">
+              <span>
+                {index + 1}. {deckSlideName(slide, "")}
+              </span>
+              <audio controls preload="none" src={deck.files.find((file) => file.id === sound?.file)?.url} className="w-full max-w-md" aria-label={deckSlideName(slide, "")} />
+            </li>
+          );
+        })}
+      </ol>
+    );
   return (
     <div className="flex flex-col gap-4" data-testid="set-deck-slides">
       {open ? (
@@ -47,9 +65,9 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
 /**
  * A text item turned into slides (issue #648): a deck made from its text, a
  * slide a paragraph, which the item then shows - to make it more in
- * Oneverse Slides.
+ * Oneverse Slides. Or the set's own photos or video (#906), made one.
  */
-export function TurnIntoSlides({ setlistId, itemId, onTurned }: { setlistId: string; itemId: string; onTurned: () => void }) {
+export function TurnIntoSlides({ setlistId, itemId, media = false, onTurned }: { setlistId: string; itemId: string; media?: boolean; onTurned: () => void }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,9 +87,9 @@ export function TurnIntoSlides({ setlistId, itemId, onTurned }: { setlistId: str
     <div className="flex flex-col items-start gap-1.5">
       <Button variant="outline" size="sm" disabled={busy} onClick={() => void turn()} data-testid="turn-into-slides">
         <WandSparkles />
-        {t("sets.deck.turnIntoSlides")}
+        {t(media ? "sets.media.turnInto" : "sets.deck.turnIntoSlides")}
       </Button>
-      <p className="text-xs text-muted-foreground">{t("sets.deck.turnIntoSlidesHint")}</p>
+      <p className="text-xs text-muted-foreground">{t(media ? "sets.media.turnIntoHint" : "sets.deck.turnIntoSlidesHint")}</p>
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );

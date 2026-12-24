@@ -1,6 +1,8 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { SET_TRANSITIONS } from "../constants/index.js";
+import { DECK_LIMITS } from "../slides/limits.js";
+import { SET_PHOTOS_MAX, SetMediaSchema } from "../slides/set-media.js";
 import { clearableInt, clearableText, optional, requiredText, optionalText } from "./fields.js";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -109,6 +111,21 @@ export const AnswerSongRequestSchema = z
   });
 export type AnswerSongRequestRequest = z.input<typeof AnswerSongRequestSchema>;
 
+const mediaName = requiredText(DECK_LIMITS.name).describe("What the item is called in the set");
+const SetMediaItemSchema = z.strictObject({ name: mediaName, shown: SetMediaSchema });
+const ChangeSetMediaSchema = z.strictObject({
+  name: mediaName.optional(),
+  shown: SetMediaSchema.optional().describe("All of what's chosen for it, of the kind it is"),
+  order: optional(z.array(z.string().max(40)).max(SET_PHOTOS_MAX)).describe("Its photos' or tracks' slides, in their new order"),
+  removed: optional(z.array(z.string().max(40)).max(SET_PHOTOS_MAX)).describe("Photos or tracks taken out, by their slides; their files go"),
+});
+export type ChangeSetMedia = z.output<typeof ChangeSetMediaSchema>;
+
+/** Beside a file sent to /setlists/{id}/items/{itemId}/media. */
+export const SetMediaUploadQuerySchema = z.strictObject({
+  seconds: z.coerce.number().min(0).max(86_400).optional().describe("An audio file's length, as the browser sending it read it: the next track, or the next item, starts after it"),
+});
+
 export const AddSetlistItemSchema = z
   .strictObject({
     songVersionId: optional(z.string()).describe("A song (an item of kind SONG); give this, text or passage"),
@@ -116,6 +133,7 @@ export const AddSetlistItemSchema = z
     passage: optional(SetlistItemPassageSchema).describe("A Bible passage (an item of kind PASSAGE, issue #301); give this, songVersionId or text"),
     request: optional(SetlistItemRequestSchema).describe("A song asked for (an item of kind REQUEST, issue #621), its music leaders told; the set's organisation may limit them"),
     deckId: optional(z.string().min(1).max(40)).describe("A deck of slides (an item of kind DECK, issue #646) you can see"),
+    media: optional(SetMediaItemSchema).describe("Photos, a video or audio without a presentation (issue #906): an item of kind DECK with slides of its own. Its files are then sent to /setlists/{id}/items/{itemId}/media; a YouTube video needs none"),
     quizId: optional(z.string().min(1).max(40)).describe("A quiz on its own (an item of kind QUIZ, issue #709) you can see, shown as a Quiz slide"),
     transposeSteps: optional(transposeSteps).describe("Semitones relative to the song's own key"),
     afterItemId: optional(z.string().min(1).max(40)).describe("Played right after this item of the set (issue #199), in its segment; at the end when left out"),
@@ -125,7 +143,7 @@ export const AddSetlistItemSchema = z
       "One of your own personal songs in a team's set (issue #331): share it with the set's team to view, or move it to the team, then add it. Without it, such a song is refused with code SONG_NOT_SHARED. For one of your own presentations (issue #898): share it with those who change the set, for as long as it's in it, or move it to the team you run; refused with DECK_NOT_SHARED without it",
     ),
   })
-  .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId or quizId")
+  .refine((item) => [item.songVersionId, item.text, item.passage, item.request, item.deckId, item.media, item.quizId].filter((one) => one !== undefined).length === 1, "Give one of songVersionId, text, passage, request, deckId, media or quizId")
   .refine((item) => !item.afterItemId || !item.segmentId, "Give afterItemId or segmentId, not both");
 
 /** The segments a set may have, and an event type its usual ones (issue #887). */
@@ -187,6 +205,7 @@ export const UpdateSetlistItemSchema = z.strictObject({
   timer: SetlistItemTimerSchema.nullable().optional().describe("Its own timer (issue #269), started on the screens when Live comes to it; null: none"),
   autoNext: SetAutoNextSchema.nullable().optional().describe("What starts the next item by itself, while presenting (issue #895); null: someone moves on"),
   autoplay: optional(z.boolean()).describe("Whether a presentation plays by its slides' own times in this set (issue #895); refused for any other kind"),
+  media: optional(ChangeSetMediaSchema).describe("A photos, video or audio item's (issue #906); refused for any other kind"),
   text: optional(SetlistItemTextSchema).describe("A text item's title and body (issue #305); refused for a song"),
   passage: optional(SetlistItemPassageSchema).describe("A passage item's Bible and reference (issue #301); refused for any other kind"),
   screenTemplate: SetlistItemScreenTemplateSchema.nullable().optional().describe("A passage item's screen template (issue #310); null: the screen's own. Refused for any other kind"),
