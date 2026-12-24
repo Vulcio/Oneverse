@@ -1,12 +1,11 @@
 import JSZip from "jszip";
-import { parse } from "pptxtojson/dist/index.js";
 import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
+import { readXml } from "./office-xml.js";
 import { pptxFromOdp } from "./odp-package.js";
 import { PptUnreadable } from "./ppt-container.js";
 import { motionOf } from "./pptx-motion.js";
-import { preparePptx } from "./pptx-prepare.js";
-import { PPTX_READING, slideFromPptx } from "./read-pptx.js";
+import { readSample } from "./pptx.sample.js";
 
 const NAMESPACES = Object.entries({ office: "office", style: "style", text: "text", table: "table", draw: "drawing", presentation: "presentation", smil: "smil-compatible", fo: "xsl-fo-compatible", svg: "svg-compatible", anim: "animation", chart: "chart" })
   .map(([prefix, name]) => `xmlns:${prefix}="urn:oasis:names:tc:opendocument:xmlns:${name}:1.0"`)
@@ -42,9 +41,7 @@ const at = (x: number, y: number, w: number, h: number) => `svg:x="${x}cm" svg:y
 
 const read = async (parts: Parts) => {
   const zip = await pptxFromOdp(await odp(parts));
-  await preparePptx(zip);
-  const { slides } = await parse(await zip.generateAsync({ type: "arraybuffer" }), PPTX_READING);
-  return { zip, slides: slides.map((one) => slideFromPptx(one, { scale: 1, x: 0, y: 0 }, (url) => url.slice(0, 20), { name: "Notices", page: 1 })) };
+  return { zip, slides: (await readSample(zip, 1)).slides };
 };
 /** The points in this many centimetres, as places are rounded to. */
 const cm = (value: number) => expect.closeTo((value * 72) / 2.54, 0);
@@ -142,7 +139,7 @@ describe("an OpenDocument presentation (.odp, issue #837)", () => {
       )}${slide("", "dp2")}`,
     });
     const [first, second] = await Promise.all([1, 2].map((number) => zip.file(`ppt/slides/slide${number}.xml`)!.async("string")));
-    const motion = motionOf(first!);
+    const motion = motionOf(readXml(first!));
     expect(motion.transition).toMatchObject({ effect: "push" });
     expect(motion.effects).toHaveLength(1);
     expect(first).toContain('advTm="5000"');

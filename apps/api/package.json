@@ -52,7 +52,6 @@
     "nodemailer": "^10.6.8",
     "obscenity": "0.4.6",
     "pdfjs-dist": "6.5.438",
-    "pptxtojson": "3.0.3",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.51.0",
     "rxjs": "^7.8.2",

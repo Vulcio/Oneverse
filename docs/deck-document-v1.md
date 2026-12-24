@@ -38,8 +38,8 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
 }
 ```
 
-A deck's own `layouts` (issue #720: a PowerPoint's slide layouts, read on import by `withLayoutSlides()` in
-`apps/api/src/decks/pptx-layouts.ts`, which adds them as slides at the package's end for pptxtojson to draw) are slides
+A deck's own `layouts` (issue #720: a PowerPoint's slide layouts, read on import by `pptxLayouts()` in
+`apps/api/src/decks/pptx-layouts.ts`, each drawn as a slide made from it) are slides
 to start others from: a background and elements, a placeholder being an empty text box with its `placeholder` prompt
 or a shape that `holds` a picture. Never shown on screens; `deckSlideFromLayout()` makes a slide from one, with fresh
 ids. Its `theme` (a PowerPoint's first master's) is offered in the editor: its colours beside every colour (picked as
@@ -257,14 +257,16 @@ move by one. A slide drawn once and still (a thumbnail, a printed page) shows th
 ## Imports
 
 A PDF comes in as a picture per page (`fit: contain`), its words in `words`. A PowerPoint (.pptx, issue #647) is read
-on the Worker by pptxtojson and comes in editable (`apps/api/src/decks/read-pptx.ts`): text boxes as paragraphs and
+on the Worker by our own reader (issue #903, below) and comes in editable (`apps/api/src/decks/read-pptx.ts`): text boxes as paragraphs and
 runs (sizes in points scaled to the canvas, inner margins taken off the box, spacing kept), shapes as `shape` (any
 outline PowerPoint draws as a `path`; an elbow connector as its straight lines), pictures as the deck's files, groups
 placed, turned and mirrored as they are, a table's cells as text boxes on their colours with their lines, notes as
 `notes`, everything in the order it's stacked. Pictures keep their crop and the outline they're cut to, lines their
 arrowheads; a see-through fill under a solid line becomes two shapes (an element's `opacity` is the whole of it); long
 paths are rounded to a two-thousandth of their box. A YouTube video put in as an online video becomes a `youtube`
-element; charts, other video and sound are left out and counted.
+element; charts are drawn from their figures as shapes and words (`pptx-chart.ts`), SmartArt from the drawing PowerPoint
+keeps of it, another program's object as its picture. What a slide can't hold is left out and counted, never the whole
+import.
 
 An old PowerPoint (.ppt, PowerPoint 97 to 2003, issue #841) is read by our own reader (`ppt-*.ts`, from Microsoft's
 published MS-PPT and MS-ODRAW) and written as a .pptx package in memory, every look worked out on its shapes and words,
@@ -276,9 +278,15 @@ Once done, the deck's `importing` says so until it's closed (`DELETE /decks/:id/
 `state: "done"`, how many slides came in (`done`), and for a PowerPoint what didn't (`leftOut`: `charts`, `media`,
 `pictures` that couldn't be read, other `elements`, `text` cut for length, and `shapes` drawn as their box).
 
-First the package is made ready (`pptx-prepare.ts`), for what real decks showed pptxtojson misses: parts named with
-backslashes renamed, a placeholder's turn and mirroring taken from its layout, empty placeholders dropped (PowerPoint
-doesn't show them in a slide show), words in capitals by their look (`cap="all"`) written in capitals, and a picture
-cut to an outline (its own, or its layout placeholder's: a rounded frame, a drawn shape) made a shape filled with it,
-its crop carried in its name (`oneverse:crop l t r b`). A part a
-slide can't hold is left out and counted, never the whole import.
+The reader (`apps/api/src/decks/pptx-*.ts`) takes a package in layers, each a file of its own:
+
+- `office-xml.ts` reads a part's XML (OpenDocument's too), `pptx-parts.ts` the package: each part once, with what it
+  points to, and one side of what's said in two ways (`mc:AlternateContent`);
+- `pptx-deck.ts` puts a slide together with its layout, master and theme: what a slide doesn't say is asked of them, in
+  that order;
+- `pptx-paint.ts` works out colours, fills, lines and shadows; `pptx-geometry.ts` outlines, PowerPoint's 187 ready-made
+  shapes among them (`pptx-presets.ts`, made from the standard's own definitions); `pptx-text.ts` words, lists and tabs;
+  `pptx-table.ts` a table's style, PowerPoint's usual one included, which files name without writing it;
+- `read-pptx.ts` draws it all as a deck's elements: the simplest that show the same (a rectangle before a path).
+
+What a sample file showed goes in their specs as a small package (`pptx.sample.ts`), never the file itself.
