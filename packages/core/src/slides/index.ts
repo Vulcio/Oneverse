@@ -9,6 +9,7 @@ import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./ani
 import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
 import { quizStep, quizSteps, type DeckQuizzes } from "../quizzes/index.js";
 import { HTML_DECK_LIMITS, HtmlPartSchema } from "./html.js";
+import { DECK_WIDGETS, DeckWidgetOptionsSchema } from "./widgets.js";
 import { mediaPart } from "./media-use.js";
 export * from "./fonts.js";
 export * from "./contrast.js";
@@ -31,6 +32,7 @@ export * from "./compose.js";
 export * from "./check.js";
 export { deckTextSize } from "./text-size.js";
 export * from "./youtube.js";
+export * from "./widgets.js";
 export * from "./media-use.js";
 export * from "./set-media.js";
 export * from "./html.js";
@@ -413,6 +415,20 @@ export const DeckElementSchema = z.discriminatedUnion("kind", [
     size: z.number().min(1).max(1000).default(64),
     color: DeckColorSchema.default("#ffffff"),
     fill: DeckColorSchema.optional(),
+  }),
+  z.strictObject({
+    ...placed,
+    /** A widget (issue #911): a clock, a countdown, a QR code, what's next in the set, drawn as a screen template's (`deckScreenWidget`). */
+    kind: z.literal("widget"),
+    widget: z.enum(DECK_WIDGETS),
+    options: DeckWidgetOptionsSchema.prefault({}),
+    font: font.optional(),
+    /** Its text's height, in the canvas's units; left out, what fits its box. */
+    size: z.number().min(1).max(1000).optional(),
+    color: DeckColorSchema.default("#ffffff"),
+    align: z.enum(["left", "center", "right"]).default("center"),
+    fill: DeckColorSchema.optional(),
+    radius: z.number().min(0).max(DECK_LIMITS.canvas).optional(),
   }),
 ]);
 export type DeckElement = z.infer<typeof DeckElementSchema>;

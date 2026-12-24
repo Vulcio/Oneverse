@@ -409,7 +409,7 @@ export function deckFontsUsed(document: Pick<DeckDocument, "slides">): DeckFontU
   };
   for (const slide of document.slides) {
     for (const element of slide.elements) {
-      if (element.kind === "passage") add(element.font, slide.id);
+      if (element.kind === "passage" || element.kind === "widget") add(element.font, slide.id);
       if (element.kind !== "text") continue;
       add(element.font, slide.id);
       for (const paragraph of element.paragraphs) for (const run of paragraph.runs) add(run.font, slide.id);
@@ -467,10 +467,10 @@ export function deckReplaceFont<T extends Pick<DeckDocument, "slides">>(document
   };
   const strong = (font: string | null) => !!font && brand && (deckFont(font).weight ?? 400) >= 600;
   const element = (one: DeckElement): DeckElement => {
-    if (one.kind !== "text" && one.kind !== "passage") return one;
+    if (one.kind !== "text" && one.kind !== "passage" && one.kind !== "widget") return one;
     const box = named(one.font);
     const swapped = box ? { ...one, font: next(box) } : one;
-    if (swapped.kind === "passage") return swapped;
+    if (swapped.kind !== "text") return swapped;
     return {
       ...swapped,
       paragraphs: swapped.paragraphs.map((paragraph) => ({

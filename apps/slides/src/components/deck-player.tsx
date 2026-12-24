@@ -11,8 +11,10 @@ import { useQuizRuns } from "#/components/quiz-runs";
 import { apiClient } from "#/lib/api-client";
 import { DeckGoToHere, DeckHtmlHere, DeckPressHere, useDeckPresses, type DeckHtmlControl } from "@oneverse/screen/components/deck-html";
 
+import { DeckLiveHere } from "@oneverse/screen/components/deck-widget";
 import { DeckPointingHere } from "@oneverse/screen/components/deck-pointing";
 import { showPresses } from "@oneverse/screen/lib/pointing";
+import { useSlideStarts } from "@oneverse/screen/lib/slide-starts";
 import { usePointing } from "@oneverse/screen/lib/use-pointing";
 
 /** A key an HTML presentation didn't use (a clicker's), pressed here instead. */
@@ -56,7 +58,6 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
   const [controls, setControls] = useState(true);
   const [started] = useState(() => Date.now());
   const presenterTheme = useMemo(() => composeBuiltInTemplate("presenter")!, []);
-  const live = useMemo(() => ({ itemStartedAt: started }), [started]);
   const box = useRef<HTMLDivElement>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -71,6 +72,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
   const current = document.slides.find((slide) => slide.id === at?.deck?.slideId) ?? null;
   // The Quiz slide's run, to close joining (issue #783): told it changed, useQuizRuns reads it again.
   const quizRun = current?.quiz ? quizRuns[current.quiz.quizId] : undefined;
+  // What a slide's widgets count from (issue #911): when each slide came up.
+  const slideStarts = useSlideStarts(current?.id ?? null);
+  const live = useMemo(() => ({ itemStartedAt: started, slideStarts }), [started, slideStarts]);
   const last = slidesInOrder(cut) - 1;
   // Past a hidden slide something pressed opened (issue #844), these go back among the others.
   const next = stepSlide(cut, index, 1);
@@ -231,7 +235,9 @@ export function DeckPlayer({ document, look: editorLook, startSlideId, deckId, p
           <DeckGoToHere.Provider value={goToSlide}>
             <DeckPressHere.Provider value={pressing}>
             <DeckPointingHere.Provider value={pointed}>
+            <DeckLiveHere.Provider value={live}>
             {overview ? <CanvasOverview document={document} look={look} slideId={current.id} step={at?.deck?.step ?? 0} closing={overview === "closing"} onChosen={fromOverview} /> : <PlayedSlide document={document} slide={current} step={at?.deck?.step ?? 0} look={look} />}
+            </DeckLiveHere.Provider>
             </DeckPointingHere.Provider>
             </DeckPressHere.Provider>
           </DeckGoToHere.Provider>

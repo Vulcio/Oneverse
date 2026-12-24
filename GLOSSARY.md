@@ -282,7 +282,7 @@ A saved, reusable setting for one side of a template: the words, the background 
 _Avoid_: part, content theme, background theme
 
 **Widget**:
-Something a template shows besides the words: a clock, a logo, a title, a timer.
+Something a template or a slide shows that keeps itself up to date or stands beside the words: a clock, a logo, a title, a timer.
 
 **Brand**:
 A team's or organisation's logos, colours, fonts and links, for templates and widgets to use.

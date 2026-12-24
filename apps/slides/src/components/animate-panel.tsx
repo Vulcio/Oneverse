@@ -26,6 +26,7 @@ import {
 import { DeckSlideView, type DeckLook } from "@oneverse/screen/components/deck-slide";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Clock, Equal, GripVertical, MousePointerClick, Play, Plus, Repeat, Square, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
@@ -70,10 +71,10 @@ const DIRECTIONS: { id: DeckDirection; icon: ReactNode }[] = [
 const ANIMATION_DRAG = "application/x-oneverse-animation";
 
 /** What an animation's target is called: its element's name, or the group's first element's. */
-function targetName(slide: DeckSlide, target: string, kind: (key: string) => string): string {
+function targetName(slide: DeckSlide, target: string, t: TFunction): string {
   const elements = deckAnimationElements(slide, target);
   if (elements.length === 0) return "";
-  return elements.length > 1 ? `${kind("group")} · ${layerName(elements[0]!, kind)}` : layerName(elements[0]!, kind);
+  return elements.length > 1 ? `${t("slidesApp.kind.group")} · ${layerName(elements[0]!, t)}` : layerName(elements[0]!, t);
 }
 
 /** What on a slide can be pressed to start an animation: its groups, and what's in none; what already does something else when pressed left out. */
@@ -358,7 +359,6 @@ function StartBadge({ animation, step }: { animation: DeckAnimation; step: strin
 
 function OrderSection({ slide, editable, onChange, onSelect, onPreview }: { slide: DeckSlide; editable: boolean; onChange: (edit: (slide: DeckSlide) => DeckSlide) => void; onSelect: (ids: string[]) => void; onPreview: (preview: DeckPreview | null) => void }) {
   const { t } = useTranslation();
-  const kind = (key: string) => groupText(t, "slidesApp.kind", key);
   const tidy = deckTidyAnimations(slide);
   const animations = tidy.animations ?? [];
   const build = useMemo(() => deckSlideBuild(tidy), [tidy]);
@@ -411,7 +411,7 @@ function OrderSection({ slide, editable, onChange, onSelect, onPreview }: { slid
               {editable ? <GripVertical className="size-3.5 shrink-0 cursor-grab text-muted-foreground/60" aria-label={t("slidesApp.animate.drag")} /> : null}
               <StartBadge animation={animation} step={stepOf.get(animation.id)} />
               <button type="button" className="flex min-w-0 flex-1 flex-col rounded px-1 text-left hover:bg-muted" onClick={() => onSelect(deckAnimationElements(slide, animation.target).map((element) => element.id))} data-testid="animation-row-choose">
-                <span className="truncate text-xs font-medium">{targetName(slide, animation.target, kind)}</span>
+                <span className="truncate text-xs font-medium">{targetName(slide, animation.target, t)}</span>
                 <span className="truncate text-[11px] text-muted-foreground">{groupText(t, `slidesApp.animate.effects.${animation.kind}`, animation.effect)}</span>
               </button>
               {editable ? (
@@ -436,7 +436,6 @@ export interface DeckPreview {
 
 function ElementSection({ slide, target, advanced, editable, onChange, onPreview }: { deck: Pick<DeckDocument, "size">; slide: DeckSlide; target: string; advanced: boolean; editable: boolean; onChange: (edit: (slide: DeckSlide) => DeckSlide, gesture?: string) => void; onPreview: (preview: DeckPreview | null) => void }) {
   const { t } = useTranslation();
-  const kind = (key: string) => groupText(t, "slidesApp.kind", key);
   const own = (slide.animations ?? []).filter((animation) => animation.target === target);
   const [current, setCurrent] = useState<string | null>(own[0]?.id ?? null);
   const [menu, setMenu] = useState(false);
@@ -467,7 +466,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
   return (
     <>
       <Section
-        title={targetName(slide, target, kind)}
+        title={targetName(slide, target, t)}
         testId="element-animations"
         action={
           editable ? (
@@ -591,7 +590,7 @@ function ElementSection({ slide, target, advanced, editable, onChange, onPreview
                 <option value="">{t("slidesApp.animate.press.anywhere")}</option>
                 {pressable(slide).map((id) => (
                   <option key={id} value={id}>
-                    {targetName(slide, id, kind)}
+                    {targetName(slide, id, t)}
                   </option>
                 ))}
               </NativeSelect>

@@ -19,7 +19,7 @@ the JSON: it refuses another `$schema`, an unknown field (every object is strict
       "name": null,                    // null: its first words name it
       "hidden": false,                 // skipped on the screens, unless a goTo opens it
       "background": { "color": "#000000", "file": "<DeckFile id>", "kind": "picture", "fit": "cover" },
-      "elements": [ /* text, picture, video, sound, youtube, shape, passage - drawn in order, the last on top */ ],
+      "elements": [ /* text, picture, video, sound, youtube, shape, passage, widget - drawn in order, the last on top */ ],
       "notes": "",                     // the presenter's and the stage screen's, never the audience's
       "words": "",                     // words on the slide that aren't text (a PDF page's): searched, never drawn
       "seconds": null,                 // seconds it stays after its last click before moving on by itself (PowerPoint's "After"); null: on a click
@@ -173,6 +173,13 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
   (`deckYouTubeEmbed()`), as YouTube's terms ask, while its slide is shown; offline, in the editor and in previews it's
   drawn as its picture (`deckYouTubePicture()`). It's never downloaded, so Pulse and screens without the internet
   show the picture only.
+- **widget** (issue #911): one of the screens' widgets that mean something on a slide (`widget`: `clock`,
+  `analog-clock`, `date`, `countdown`, `count-up`, `qr-code`, `next-item`), its `options` (all optional; each kind reads
+  its own), and `font`, `size` (left out, its text fits its box), `color`, `align`, `fill` and `radius`. It's drawn by
+  the templates' own code, through `deckScreenWidget()`. A timer's `source` is `slide` (left out: from when its slide
+  comes up, for `duration` seconds), `until` (an hour, HH:MM) or `operator` (the operator's, by the name in `timer`).
+  Each device counts `slide` itself, so a page reloaded starts it again. In print and in a PowerPoint it stands still
+  (`deckTimerStill()`).
 - **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, mirrored by `flip` to run another
   way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
   arrow, a star, an icon), with `fill`, `gradient` (see below), `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`
