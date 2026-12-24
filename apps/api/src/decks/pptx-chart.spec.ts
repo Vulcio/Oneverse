@@ -113,6 +113,61 @@ describe("a PowerPoint chart drawn as shapes and words", () => {
     for (const h of [0.45, 0.34]) expect(textOf(draw(plot, place(h)))).toEqual(expect.arrayContaining(names));
   });
 
+  describe("the names under a chart", () => {
+    const under = (names: string[], axis = "") => {
+      const values = names.map((_, index) => index + 1);
+      const drawn = draw(`<c:barChart><c:barDir val="col"/>${ser("Songs", names, values)}${USED}</c:barChart>${AXES.replace('<c:delete val="0"/>', `<c:delete val="0"/>${axis}`)}`)!;
+      return drawn.flatMap((element) => (element.kind === "text" && !/^[\d.]+$/.test(element.paragraphs[0]!.runs[0]!.text) ? [{ text: element.paragraphs[0]!.runs[0]!.text, turn: element.rotate ?? 0, element }] : []));
+    };
+    const turnedBy = (degrees: number) => `<c:txPr><a:bodyPr rot="${degrees * 60000}"/></c:txPr>`;
+    const long = ["Receptive vocabulary", "Expressive vocabulary", "Listening comprehension", "Matching and telling apart"];
+
+    it("are on several lines while each word has room", () => {
+      expect(under(long)).toMatchObject(long.map((text) => ({ text, turn: 0 })));
+      // PowerPoint's own "as they fit".
+      expect(under(long, turnedBy(-1000))).toMatchObject(long.map((text) => ({ text, turn: 0 })));
+    });
+
+    it("are tilted when a word hasn't, their ends under their columns", () => {
+      const names = Array.from({ length: 10 }, (_, index) => `Congregational ${index}`);
+      const found = under(names);
+      expect(found).toMatchObject(names.map((text) => ({ text, turn: -45 })));
+      const ends = found.map(({ element }) => element.x + element.w / 2 + (element.w / 2) * Math.SQRT1_2);
+      const step = (ends.at(-1)! - ends[0]!) / 9;
+      ends.forEach((end, index) => expect(Math.abs(end - ends[0]! - index * step)).toBeLessThan(2));
+      for (const { element } of found) expect(element.y + element.h / 2 + (element.w / 2) * Math.SQRT1_2).toBeLessThanOrEqual(box.y + box.h);
+    });
+
+    it("are upright when there are many, and only some when there are too many", () => {
+      const some = Array.from({ length: 24 }, (_, index) => `Gathering ${index}`);
+      expect(under(some)).toMatchObject(some.map((text) => ({ text, turn: -90 })));
+      const many = under(Array.from({ length: 100 }, (_, index) => `Gathering ${index}`));
+      expect(many.length).toBeLessThan(40);
+      expect(many[0]).toMatchObject({ text: "Gathering 0", turn: -90 });
+    });
+
+    it("are as the file says: turned, level, or every second one", () => {
+      expect(under(months, turnedBy(-90)).map((one) => one.turn)).toEqual([-90, -90, -90]);
+      expect(under(months, turnedBy(30)).map((one) => one.turn)).toEqual([30, 30, 30]);
+      expect(under(Array.from({ length: 10 }, () => "Congregational"), turnedBy(0)).every((one) => one.turn === 0)).toBe(true);
+      expect(under([...months, "Apr"], '<c:tickLblSkip val="2"/>').map((one) => one.text)).toEqual(["Jan", "Mar"]);
+    });
+
+    it("are cut rather than run out of the chart", () => {
+      const found = under(["A".repeat(150), "Short"]);
+      expect(found[0]!.text).toMatch(/^A+…$/);
+      expect(found[1]!.text).toBe("Short");
+    });
+  });
+
+  it("writes its words in its own font, or the theme's", () => {
+    const fonts = { heading: { latin: "Georgia" }, body: { latin: "Lato" } };
+    const fontOf = (space: string) => readChart(readXml(`<c:chartSpace>${space}<c:chart><c:plotArea><c:barChart>${ser("Songs", months, [1, 2, 3])}</c:barChart></c:plotArea></c:chart></c:chartSpace>`), context, fonts)!.font;
+    expect(fontOf("")).toBe("Lato");
+    expect(fontOf('<c:txPr><a:p><a:pPr><a:defRPr><a:latin typeface="Verdana"/></a:defRPr></a:pPr></a:p></c:txPr>')).toBe("Verdana");
+    expect(fontOf('<c:txPr><a:p><a:pPr><a:defRPr><a:latin typeface="+mj-lt"/></a:defRPr></a:pPr></a:p></c:txPr>')).toBe("Georgia");
+  });
+
   it("reads categories written on more than one level by their first", () => {
     const levels = `<c:ser><c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:ptCount val="2"/><c:lvl><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt></c:lvl><c:lvl><c:pt idx="0"><c:v>2026</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>${numbers("val", [1, 2])}</c:ser>`;
     expect(chart(`<c:barChart><c:barDir val="col"/>${levels}${USED}</c:barChart>${AXES}`)!.categories).toEqual(["Q1", "Q2"]);

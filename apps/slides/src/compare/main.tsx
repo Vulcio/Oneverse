@@ -19,7 +19,7 @@ declare global {
 }
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-const waiting = () => document.fonts.status === "loading" || [...document.images].some((image) => !image.complete) || document.querySelector('[data-testid="picture-filter"][data-state="waiting"]') !== null;
+const waiting = () => document.fonts.status === "loading" || [...document.images].some((image) => !image.complete) || [...document.querySelectorAll("video")].some((video) => !video.error && (video.seeking || video.readyState < 2)) || document.querySelector('[data-testid="picture-filter"][data-state="waiting"]') !== null;
 
 const root = createRoot(document.getElementById("root")!);
 const i18n = createI18n(await loadLocale("en"));
@@ -40,6 +40,13 @@ window.showSlides = async (deck, files, from, to) => {
       </I18nextProvider>,
     ),
   );
+  // Videos stay on their first picture: how far one has played isn't the import's doing.
+  for (const video of document.querySelectorAll("video")) {
+    video.autoplay = false;
+    video.addEventListener("play", () => video.pause());
+    video.pause();
+    video.currentTime = 0;
+  }
   // Quiet for a few frames in a row: a font that arrives moves the words, which can ask for another.
   const until = performance.now() + READY_MS;
   for (let quiet = 0; quiet < 5 && performance.now() < until; quiet = waiting() ? 0 : quiet + 1) await frame();

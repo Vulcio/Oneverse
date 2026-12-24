@@ -1,6 +1,7 @@
 import { generateId, ID_PREFIXES, type DeckElement } from "@oneverse/core";
 import { allOf, childOf, elementsOf, wordsIn, type XmlNode } from "./office-xml.js";
 import { fillNode, pptxColor, pptxFill, pptxLine, solidOf, type PaintContext, type PptxFill } from "./pptx-paint.js";
+import { fontOf, type PptxFonts } from "./pptx-text.js";
 
 /** A chart as its part writes it: its kind (`bar`, `pie`, `scatter`…), its series and how it's laid out. */
 export interface PptxChart {
@@ -22,11 +23,15 @@ export interface PptxChart {
   values: PptxAxis;
   second?: PptxAxis;
   x?: PptxAxis;
-  /** Whether its categories are named. */
+  /** Whether its categories are named; where it's said, how far the names are turned (in degrees) and that only every second or third one is written. */
   named: boolean;
+  turned?: number;
+  every?: number;
   /** Its words' colour, and how those of each of its parts look (their size in points). */
   ink?: string;
   looks?: Partial<Record<"all" | "title" | "names" | "key", PptxChartWords>>;
+  /** Its words' font: its own, or the theme's for words. */
+  font?: string;
   /** What it's drawn on. */
   paper?: PptxFill;
 }
@@ -83,7 +88,7 @@ const GRID = "#d9d9d9";
 const MOST_POINTS = 1000;
 
 /** A chart's part read (`c:chartSpace`); null when it has no chart in it. */
-export function readChart(root: XmlNode, context: PaintContext): PptxChart | null {
+export function readChart(root: XmlNode, context: PaintContext, fonts: PptxFonts = { heading: {}, body: {} }): PptxChart | null {
   const chart = childOf(root, "c:chart");
   const area = childOf(chart, "c:plotArea");
   const all = elementsOf(area).filter((one) => /Chart$/.test(one.name));
@@ -198,6 +203,11 @@ export function readChart(root: XmlNode, context: PaintContext): PptxChart | nul
   // How its words look: the chart's own say, else its axes'.
   const looks = [childOf(root, "c:txPr"), childOf(names, "c:txPr"), childOf(first, "c:txPr"), childOf(legend, "c:txPr")].map((one) => allOf(one, "a:defRPr")[0]);
   const ink = looks.map((look) => pptxColor(childOf(look, "a:solidFill"), context)?.color).find(Boolean) ?? (context.colors.tx1 && `#${context.colors.tx1}`);
+  const font = fontOf(looks.map((look) => childOf(look, "a:latin")?.attrs.typeface).find(Boolean) ?? "+mn-lt", fonts)?.slice(0, 80);
+  // PowerPoint writes -1000 degrees for "as they fit".
+  const turned = childOf(childOf(names, "c:txPr"), "a:bodyPr")?.attrs.rot;
+  const turn = turned === undefined ? NaN : Number(turned) / 60_000;
+  const every = Math.round(Number(valueOf(names, "c:tickLblSkip")));
   const said = { all: lookOf(root), title: lookOf(heading), names: lookOf(names), key: lookOf(legend) };
   const paper = pptxFill(childOf(root, "c:spPr"), context);
   /** Where a part is put by hand, in shares of the chart. */
@@ -222,9 +232,12 @@ export function readChart(root: XmlNode, context: PaintContext): PptxChart | nul
     ...(other && !measured ? { second: readAxis(other) } : {}),
     ...(measured ? { x: readAxis(axisOf(charts[0]!)[0]) } : {}),
     named: !names || (!truth(names, "c:delete") && valueOf(names, "c:tickLblPos") !== "none"),
+    ...(Math.abs(turn) <= 90 ? { turned: turn } : {}),
+    ...(every >= 1 ? { every } : {}),
     ...(ink ? { ink } : {}),
     looks: said,
     placed,
+    ...(font ? { font } : {}),
     ...(paper ? { paper } : {}),
   };
 }
@@ -303,6 +316,8 @@ class ChartDrawer {
   readonly elements: DeckElement[] = [];
   /** How big its words are, unless a part of it says otherwise. */
   private readonly size: number;
+  /** How wide its font's letters are, against most fonts'. */
+  private readonly wide: number;
   private readonly ink: string;
   private readonly series: Series[];
   /** What's left of its box: its title, its key and its scales each take their side of it. */
@@ -313,6 +328,7 @@ class ChartDrawer {
     private readonly at: Box,
     private readonly scale: number,
   ) {
+    this.wide = WIDTHS.find(([fonts]) => fonts.test(chart.font ?? ""))?.[1] ?? 1;
     this.size = this.sizeOf(chart.looks?.all) ?? Math.round(Math.max(12, Math.min(28, Math.min(at.w, at.h) * 0.05)));
     this.ink = chart.ink ?? INK;
     this.series = chart.series.map((one, index) => ({ ...one, color: one.color ?? PALETTE[index % PALETTE.length]! }));
@@ -327,6 +343,11 @@ class ChartDrawer {
     if (chart.title) this.title(chart.title);
     how();
     return true;
+  }
+
+  /** About how wide words are in the chart's font, in their size. */
+  private widthOf(text: string): number {
+    return widthOf(text) * this.wide;
   }
 
   /** A look's size on the canvas, never too big for the chart. */
@@ -354,9 +375,9 @@ class ChartDrawer {
   private title(title: string) {
     const said = this.chart.looks?.title;
     const look = { size: this.sizeOf(said) ?? Math.round(this.size * 1.2), bold: said?.bold ?? this.chart.looks?.all?.bold ?? true };
-    const lines = title.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil((widthOf(line) * look.size) / this.at.w)), 0);
+    const lines = title.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil((this.widthOf(line) * look.size) / this.at.w)), 0);
     const at = this.placed("title");
-    if (at) return this.words(title, { ...at, w: Math.min(widthOf(title) * look.size * 1.1, this.at.x + this.at.w - at.x), h: look.size * 1.3 * lines }, look);
+    if (at) return this.words(title, { ...at, w: Math.min(this.widthOf(title) * look.size * 1.1, this.at.x + this.at.w - at.x), h: look.size * 1.3 * lines }, look);
     this.words(title, this.take("top", look.size * (1.25 * lines + 0.5)), { ...look, valign: "middle" });
   }
 
@@ -376,7 +397,7 @@ class ChartDrawer {
   private words(text: string, box: Box, look: { color?: string; align?: "left" | "center" | "right"; valign?: "top" | "middle" | "bottom"; size?: number; bold?: boolean; rotate?: number; nowrap?: boolean } = {}) {
     if (!text) return;
     const { align = "center", valign = "top", size = this.size, color = this.ink, bold, rotate, nowrap } = look;
-    this.elements.push({ id: generateId(ID_PREFIXES.slideElement), kind: "text", x: Math.round(box.x), y: Math.round(box.y), w: Math.max(1, Math.round(box.w)), h: Math.max(1, Math.round(box.h)), ...(rotate ? { rotate } : {}), paragraphs: text.split("\n").map((line) => ({ runs: [{ text: line.slice(0, 200), ...(bold ? { bold } : {}) }], align })), size, color, valign, ...(nowrap ? { nowrap: true } : {}) });
+    this.elements.push({ id: generateId(ID_PREFIXES.slideElement), kind: "text", x: Math.round(box.x), y: Math.round(box.y), w: Math.max(1, Math.round(box.w)), h: Math.max(1, Math.round(box.h)), ...(rotate ? { rotate } : {}), paragraphs: text.split("\n").map((line) => ({ runs: [{ text: line.slice(0, 200), ...(bold ? { bold } : {}) }], align })), size, color, ...(this.chart.font ? { font: this.chart.font } : {}), valign, ...(nowrap ? { nowrap: true } : {}) });
   }
 
   private rect(box: Box, fill: string) {
@@ -394,12 +415,12 @@ class ChartDrawer {
     const look = this.look(looks?.key);
     const { size } = look;
     const at = this.placed("key");
-    const long = entries.reduce((sum, one) => sum + size * (1.9 + widthOf(one.name)), 0);
+    const long = entries.reduce((sum, one) => sum + size * (1.9 + this.widthOf(one.name)), 0);
     const row = at && at.w > 0 ? long <= at.w || at.h < size * 3 : key === "t" || key === "b";
     const mark = (x: number, middle: number, color: string) => this.rect({ x, y: middle - size * 0.35, w: size * 0.7, h: size * 0.7 }, color);
     if (row) {
       const box = at?.w ? at : this.take(key === "t" ? "top" : "bottom", size * 1.6);
-      const widths = entries.map((one) => size * (1.9 + widthOf(one.name)));
+      const widths = entries.map((one) => size * (1.9 + this.widthOf(one.name)));
       const total = widths.reduce((sum, one) => sum + one, 0);
       const fit = Math.min(1, box.w / total);
       let x = box.x + (box.w - total * fit) / 2;
@@ -411,7 +432,7 @@ class ChartDrawer {
       });
       return;
     }
-    const box = at?.w ? at : this.take(key === "l" ? "left" : "right", Math.min(this.area.w * 0.35, size * (1.9 + Math.max(...entries.map((one) => widthOf(one.name))))));
+    const box = at?.w ? at : this.take(key === "l" ? "left" : "right", Math.min(this.area.w * 0.35, size * (1.9 + Math.max(...entries.map((one) => this.widthOf(one.name))))));
     // Closer together when that lets them all in.
     const line = Math.max(size * 1.25, Math.min(size * 1.6, box.h / entries.length));
     const shown = entries.slice(0, Math.max(1, Math.floor(box.h / line + 0.01)));
@@ -448,7 +469,7 @@ class ChartDrawer {
     if (!scale.axis.shown) return () => undefined;
     const texts = scale.ticks.map((tick) => figure(tick, scale.axis));
     const look = this.look(scale.axis.look);
-    const room = look.size * (0.8 + Math.max(...texts.map(widthOf)));
+    const room = look.size * (0.8 + Math.max(...texts.map((one) => this.widthOf(one))));
     const plot = this.placed("plot");
     const box = plot ? { x: side === "left" ? plot.x - room : plot.x + plot.w, w: room } : this.take(side, room);
     return (plot: Box) => texts.forEach((text, index) => this.words(text, { x: side === "left" ? box.x : box.x + look.size * 0.4, y: plot.y + plot.h * (1 - scale.at(scale.ticks[index]!)) - look.size * 0.75, w: box.w - look.size * 0.4, h: look.size * 1.5 }, { ...look, align: side === "left" ? "right" : "left", valign: "middle", nowrap: true }));
@@ -492,6 +513,29 @@ class ChartDrawer {
     this.key(this.series.map(({ name, color }) => ({ name, color })));
   }
 
+  /**
+   * How the categories' names go under a chart, as PowerPoint places them unless it's told: on as many lines as
+   * there's room for, else tilted, else upright, and then not all of them. `high` is the room they take, `long` how
+   * long one can be.
+   */
+  private namesUnder(size: number, band: number, room: number): { turn: number; every: number; high: number; long: number } {
+    const { turned, every: said } = this.chart;
+    const { categories } = this;
+    const flat = (every: number) => size * (0.4 + 1.25 * Math.max(...categories.map((one) => linesOf(one, (band * every * 0.95) / size / this.wide))));
+    const longest = Math.max(...categories.flatMap((one) => one.split(/\s+/)).map((one) => this.widthOf(one))) * size;
+    if (turned === 0 || (turned === undefined && longest <= band * (said ?? 1) && flat(said ?? 1) <= room)) {
+      const every = said ?? Math.max(1, Math.ceil(longest / band));
+      return { turn: 0, every, high: Math.min(room, flat(every)), long: Infinity };
+    }
+    const widest = Math.max(...categories.map((one) => this.widthOf(one))) * size * 1.1;
+    const slant = (turn: number) => Math.abs(Math.sin((turn * Math.PI) / 180));
+    const high = (turn: number) => size + widest * slant(turn);
+    // Tilted, one's line has to clear the next one's. A long one is cut either way, less than it would be upright.
+    const turn = turned ?? (band * (said ?? 1) * slant(45) >= size * 1.2 ? -45 : -90);
+    const every = said ?? Math.max(1, Math.ceil(Math.min((size * 1.2) / slant(turn), widest) / band));
+    return { turn, every, high: Math.min(room, high(turn)), long: (room - size) / slant(turn) / 1.1 };
+  }
+
   /** Bars standing up, lines and areas, on the same categories. */
   private standing() {
     const { series, categories } = this;
@@ -504,14 +548,13 @@ class ChartDrawer {
     const set = this.placed("plot");
     const right = second && this.figures(second, "right");
     const left = this.figures(scale, "left");
-    // The categories along the foot: as they are, on their side when there's no room, not every one when there's still none.
+    // The categories along the foot: down to the chart's own foot, or to a key put under it by hand.
     const names = this.chart.named && categories.some(Boolean);
-    const widest = Math.max(...categories.map(widthOf)) * size;
     const band = (set ?? this.area).w / categories.length;
-    const lines = Math.ceil(widest / Math.max(1, band * 0.95));
-    const longest = Math.max(...categories.flatMap((one) => one.split(/\s+/)).map(widthOf)) * size;
-    const upright = lines <= 3 && longest <= band;
-    const foot = set ? { y: set.y + set.h, h: Math.max(size * 1.5, this.at.y + this.at.h - set.y - set.h) } : names ? this.take("bottom", upright ? size * (0.4 + 1.25 * lines) : Math.min(this.area.h * 0.35, widest + size * 0.5)) : this.take("bottom", size * 0.6);
+    const key = this.placed("key");
+    const under = set && Math.max(size * 1.5, (key?.w && key.y > set.y + set.h ? key.y : this.at.y + this.at.h) - set.y - set.h);
+    const placed = this.namesUnder(size, band, under ?? this.area.h * 0.45);
+    const foot = set ? { y: set.y + set.h, h: under! } : this.take("bottom", names ? placed.high : size * 0.6);
     const plot = set ?? this.area;
     if (plot.w < 10 || plot.h < 10) return;
     const y = (value: number, on: Scale) => plot.h * (1 - on.at(value));
@@ -519,12 +562,18 @@ class ChartDrawer {
     left(plot);
     right?.(plot);
     if (names) {
-      const every = upright ? 1 : Math.ceil((size * 1.2) / band);
       categories.forEach((label, index) => {
-        if (index % every) return;
+        if (index % placed.every) return;
         const middle = plot.x + (index + 0.5) * band;
-        if (upright) this.words(label, { x: middle - band / 2, y: foot.y + size * 0.3, w: band, h: foot.h - size * 0.3 }, look);
-        else this.words(label, { x: middle - foot.h / 2, y: foot.y + foot.h / 2 - size * 0.6, w: foot.h - size * 0.5, h: size * 1.2 }, { ...look, align: "right", valign: "middle", rotate: -90, nowrap: true });
+        const across = band * placed.every;
+        if (!placed.turn) return this.words(label, { x: middle - across / 2, y: foot.y + size * 0.3, w: across, h: Math.max(size, foot.h - size * 0.3) }, look);
+        // Turned about its own middle, so that its end (its start, when it goes down) is under its category.
+        const angle = (placed.turn * Math.PI) / 180;
+        const text = shortened(label, placed.long / size / this.wide);
+        const long = this.widthOf(text) * size * 1.1;
+        const high = size * 1.2;
+        const away = placed.turn < 0 ? -long / 2 : long / 2;
+        this.words(text, { x: middle + Math.cos(angle) * away - long / 2, y: foot.y + size * 0.5 + Math.sin(angle) * away - high / 2, w: long, h: high }, { ...look, align: placed.turn < 0 ? "right" : "left", valign: "middle", rotate: placed.turn, nowrap: true });
       });
     }
     const on = (one: Series) => (one.second && second ? second : scale);
@@ -574,7 +623,7 @@ class ChartDrawer {
     const spans = this.spans();
     const [scale] = this.scales(spans);
     this.seriesKey();
-    const names = this.chart.named && categories.some(Boolean) ? this.take("left", Math.min(this.area.w * 0.35, size * (0.8 + Math.max(...categories.map(widthOf))))) : null;
+    const names = this.chart.named && categories.some(Boolean) ? this.take("left", Math.min(this.area.w * 0.35, size * (0.8 + Math.max(...categories.map((one) => this.widthOf(one)))))) : null;
     this.take("right", size);
     const foot = this.take("bottom", scale.axis.shown ? size * 1.8 : size * 0.4);
     const plot = this.area;
@@ -713,7 +762,39 @@ class ChartDrawer {
   }
 }
 
+/** How wide the fonts whose letters are narrower or wider than most are, against the rest. */
+const WIDTHS: [RegExp, number][] = [
+  [/narrow|condensed/i, 0.8],
+  [/^(calibri|carlito|candara|corbel|garamond|gill sans|times|aptos narrow)/i, 0.88],
+  [/^(verdana|century gothic|bookman|courier|consolas|arial black)/i, 1.12],
+];
+const NARROW = /[\s.,:;'’|!()[\]/ijltfrI-]/;
+const WIDE = /[mwMW%@\u3000-\u9fff\uac00-\ud7af\u{1f000}-\u{1ffff}]/u;
+const CAPITAL = /\p{Lu}/u;
+
 /** About how wide words are, in their size. */
 function widthOf(text: string): number {
-  return Math.max(...text.split("\n").map((line) => line.length)) * 0.55;
+  return Math.max(...text.split("\n").map((line) => Array.from(line).reduce((sum, letter) => sum + (NARROW.test(letter) ? 0.32 : WIDE.test(letter) ? 0.88 : CAPITAL.test(letter) ? 0.7 : 0.57), 0)));
+}
+
+/** About how many lines words take in a width (in their size), broken between words. */
+function linesOf(text: string, width: number): number {
+  let lines = 0;
+  for (const line of text.split("\n")) {
+    let taken = Infinity;
+    for (const word of line.split(/\s+/)) {
+      const long = widthOf(word);
+      if (taken + widthOf(" ") + long > width) {
+        lines++;
+        taken = long;
+      } else taken += widthOf(" ") + long;
+    }
+  }
+  return lines;
+}
+
+/** Words that fit a length (in their size), cut with an ellipsis as PowerPoint does. */
+function shortened(text: string, long: number): string {
+  const line = text.replace(/\s+/g, " ");
+  return widthOf(line) <= long + 0.01 ? line : `${line.slice(0, Math.max(1, Math.floor((line.length * long) / widthOf(line)) - 2)).trimEnd()}…`;
 }
