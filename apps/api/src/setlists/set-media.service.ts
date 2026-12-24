@@ -89,9 +89,7 @@ export class SetMediaService {
    */
   async addFromMedia(user: AuthenticatedUser, set: SetRow, deckId: string, mediaIds: readonly string[]): Promise<void> {
     const rows = await this.media.toUse(user, mediaIds);
-    // What the set's owner keeps in Media already counts there.
-    const more = rows.filter((row) => (set.ownerTeamId ? row.ownerTeamId !== set.ownerTeamId : row.ownerTeamId || row.uploadedByUserId !== user.id));
-    await this.assertRoom(user, set, more.reduce((bytes, row) => bytes + row.sizeBytes, 0));
+    await this.assertRoom(user, set, this.media.newBytes(user, set, rows));
     await this.save(deckId, async (tx, before, media) => {
       let [document, shown] = [before, media];
       const takes = SET_MEDIA_FILES[media.kind];

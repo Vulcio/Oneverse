@@ -49,6 +49,7 @@ export const MediaQuerySchema = z.strictObject({
   ...owner,
   all: optional(queryBoolean()).describe("Everything you see: yours, your teams' and your organisations'"),
   kind: optional(z.enum(["picture", "video", "sound"])).describe("video: YouTube's too"),
+  files: optional(queryBoolean()).describe("Only files: no YouTube videos"),
   q: optional(queryText(200)).describe("In its name"),
   unused: optional(queryBoolean()).describe("Only what no set, presentation or quiz you can see shows"),
   bin: optional(queryBoolean()).describe("What was deleted and you can bring back, rather than what's there"),
@@ -81,6 +82,12 @@ export const AddSetMediaFromMediaSchema = z.strictObject({
   mediaIds: z.array(z.string().min(1).max(40)).min(1).max(TAKEN_MAX).describe("In the order they go in, last; a video takes the place of the one there was"),
 });
 export type AddSetMediaFromMediaRequest = z.input<typeof AddSetMediaFromMediaSchema>;
+
+/** Media put in a presentation's or a quiz's files, to show on a slide or a question. */
+export const FileFromMediaSchema = z.strictObject({
+  mediaId: z.string().min(1).max(40).describe("A photo, a video or a sound you see in Media; a YouTube video has no file"),
+});
+export type FileFromMediaRequest = z.input<typeof FileFromMediaSchema>;
 
 /** What a set's item shows, kept in Media. */
 export const KeepSetMediaSchema = z.strictObject({

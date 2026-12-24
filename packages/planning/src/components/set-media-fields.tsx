@@ -126,6 +126,7 @@ export function KeepField({ set, checked, onChange }: { set: SetMediaFormProps["
 
 /** Picking from Media, in place of the form; `null` when it isn't being done. */
 export function useFromMedia({ set, kind, multiple, onPick }: { set: SetMediaFormProps["set"]; kind: "picture" | "video" | "sound"; multiple?: boolean; onPick: (items: MediaItem[]) => void }) {
+  const { api } = usePlanning();
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
   const pick = (items: MediaItem[]) => {
@@ -133,7 +134,7 @@ export function useFromMedia({ set, kind, multiple, onPick }: { set: SetMediaFor
     setPicking(false);
   };
   return {
-    picker: picking ? <MediaPicker kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} /> : null,
+    picker: picking ? <MediaPicker api={api} kind={kind} teamId={set.teamId} multiple={multiple} onPick={pick} onBack={() => setPicking(false)} /> : null,
     button: (
       <Button type="button" variant="outline" className="self-start" onClick={() => setPicking(true)} data-testid="set-media-from">
         <Images />

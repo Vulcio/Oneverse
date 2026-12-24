@@ -5333,7 +5333,7 @@ const en = {
   },
   media: {
     title: "Media",
-    subtitle: "Photos, videos and sounds kept here to use again: in sets, on the screens.",
+    subtitle: "Photos, videos and sounds kept here to use again: in sets, presentations and quizzes.",
     whose: "Whose",
     mine: "Mine",
     everyone: "All I can see",
@@ -5415,6 +5415,7 @@ const en = {
       button: "From Media",
       title: "Pick from Media",
       from: "From",
+      kind: "What",
       back: "Back",
       chosen_one: "{{count}} chosen",
       chosen_other: "{{count}} chosen, in this order",

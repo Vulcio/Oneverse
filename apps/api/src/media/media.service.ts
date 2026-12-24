@@ -77,6 +77,7 @@ export class MediaService {
       where.push(owner);
     }
     if (query.kind) where.push({ kind: query.kind === "video" ? { in: ["video", "youtube"] } : query.kind });
+    if (query.files) where.push({ kind: { not: "youtube" } });
     if (query.q) where.push({ name: { contains: query.q, mode: "insensitive" } });
     if (query.bin) {
       const changes = await this.changer(user);
@@ -169,6 +170,19 @@ export class MediaService {
     if (key === row.previewStorageKey) return sendFile(this.storage, { storageKey: key, mimeType: "image/webp", filename: "preview.webp", sizeBytes: null }, req, res, "inline");
     if (key !== row.storageKey) throw new ForbiddenException("This address has expired");
     return sendFile(this.storage, { storageKey: key, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes }, req, res, "inline");
+  }
+
+  /** How much more `owner`'s storage would hold with these: what it keeps in Media already counts there. */
+  newBytes(user: AuthenticatedUser, { ownerTeamId }: { ownerTeamId: string | null }, rows: readonly MediaRow[]): number {
+    return rows.filter((row) => (ownerTeamId ? row.ownerTeamId !== ownerTeamId : row.ownerTeamId || row.uploadedByUserId !== user.id)).reduce((bytes, row) => bytes + row.sizeBytes, 0);
+  }
+
+  /** One of Media as a file of a presentation or a quiz, on the same stored object, when there's room for it. */
+  async asFile(user: AuthenticatedUser, owner: { ownerTeamId: string | null }, mediaId: string) {
+    const [row] = await this.toUse(user, [mediaId]);
+    if (!row?.storageKey) throw new BadRequestException("A YouTube video has no file: it's shown by its link");
+    await this.quota.assertCanStoreOn(user.id, owner, this.newBytes(user, owner, [row]));
+    return { kind: row.kind as FileKind, storageKey: row.storageKey, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes, width: row.width, height: row.height, uploadedByUserId: user.id };
   }
 
   /** Some of Media to put in a set's item, in the order asked: what they see, not in the bin. */
@@ -307,20 +321,31 @@ export class MediaService {
     const [decks, quizzes, played] = await Promise.all([
       this.prisma.client.deckFile.findMany({ where: { storageKey: { in: keys }, deck: looked.deck }, select: { storageKey: true }, distinct: ["storageKey"] }),
       this.prisma.client.quizFile.findMany({ where: { storageKey: { in: keys }, quiz: looked.quiz }, select: { storageKey: true }, distinct: ["storageKey"] }),
-      videos.length ? this.prisma.client.deck.findMany({ where: { AND: [looked.deck, { OR: videos.map((video) => ({ setMedia: { path: ["youtube"], equals: video } })) }] }, select: { setMedia: true } }) : [],
+      this.showingYouTube(looked.deck, videos),
     ]);
     const used = new Set([...decks, ...quizzes].map((file) => file.storageKey));
-    const watched = new Set(played.map((deck) => (deck.setMedia as { youtube?: string } | null)?.youtube));
+    const watched = new Set(played.map((one) => one.video));
     return rows.filter((row) => (row.storageKey ? used.has(row.storageKey) : watched.has(row.youtubeId!))).map((row) => row.id);
+  }
+
+  /** The presentations with these YouTube videos on their slides, a set's own among them. */
+  private async showingYouTube(where: Prisma.DeckWhereInput, videos: string[]): Promise<{ deckId: string; video: string }[]> {
+    if (videos.length === 0) return [];
+    const decks = await this.prisma.client.deck.findMany({ where, select: { id: true } });
+    return this.prisma.client.$queryRaw<{ deckId: string; video: string }[]>`
+      SELECT DISTINCT deck.id AS "deckId", element->>'video' AS video
+      FROM "Deck" deck, jsonb_path_query(deck.document, '$.slides[*].elements[*] ? (@.kind == "youtube")') AS element
+      WHERE deck.id = ANY(${decks.map((deck) => deck.id)}) AND element->>'video' = ANY(${videos})`;
   }
 
   /** Where it's shown: the sets it's in themselves, or by a presentation or a quiz, and those presentations and quizzes. */
   private async uses(user: AuthenticatedUser, row: MediaRow): Promise<MediaUses> {
     const looked = await this.lookedAt(user);
     const shows = row.storageKey ? { files: { some: { storageKey: row.storageKey } } } : null;
+    const watched = row.youtubeId ? (await this.showingYouTube(looked.deck, [row.youtubeId])).map((one) => one.deckId) : [];
     const owned = { ownerScope: true, ownerUserId: true, ownerTeamId: true, ownerOrganizationId: true } as const;
     const [decks, quizzes] = await Promise.all([
-      this.prisma.client.deck.findMany({ where: { AND: [looked.deck, shows ?? { setMedia: { path: ["youtube"], equals: row.youtubeId! } }] }, select: { id: true, name: true, setMedia: true, ...owned }, orderBy: { name: "asc" } }),
+      this.prisma.client.deck.findMany({ where: { AND: [looked.deck, shows ?? { id: { in: watched } }] }, select: { id: true, name: true, setMedia: true, ...owned }, orderBy: { name: "asc" } }),
       shows ? this.prisma.client.quiz.findMany({ where: { AND: [looked.quiz, shows] }, select: { id: true, name: true, ...owned }, orderBy: { name: "asc" } }) : [],
     ]);
     const [seenDecks, seenQuizzes] = await Promise.all([

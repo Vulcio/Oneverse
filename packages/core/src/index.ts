@@ -92,6 +92,7 @@ export * from "./live/pulse-door.js";
 export * from "./screens/index.js";
 export * from "./slides/index.js";
 export * from "./slides/merge.js";
+export * from "./slides/from-media.js";
 export * from "./quizzes/index.js";
 export * from "./quizzes/merge.js";
 export * from "./saving/merge.js";

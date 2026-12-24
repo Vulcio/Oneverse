@@ -69,6 +69,36 @@ const by = (name) => seen.items.find((item) => item.name === name);
 check("a small picture of the photo and of the video", (await fetch(by("Red wall").preview)).headers.get("content-type") === "image/webp" && (await fetch(by("Welcome").preview)).ok && by("Welcome").width === 160, JSON.stringify(seen.items).slice(0, 600));
 check("a sound's shape, and how long it lasts", by("Pad").peaks.length > 10 && Math.abs(by("Pad").seconds - 1.5) < 0.1, JSON.stringify(by("Pad")));
 
+// --- on slides and in quizzes
+{
+  const el = (id, more) => ({ id: `el_${id}`, x: 0, y: 0, w: 400, h: 300, ...more });
+  const slides = await api(leader, "POST", "/decks", { name: `Media slides ${stamp}` });
+  r = await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id });
+  const file = r.body;
+  check("one put in a presentation: a file of its own there", r.status === 201 && file.kind === "picture" && file.id !== wall.id && file.width === 64 && (await fetch(file.url)).ok, JSON.stringify(r.body));
+  check("…a YouTube video is no file", (await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: tube.id })).status === 400);
+  check("…only what one sees, where one may change", (await call(member, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id })).status === 404);
+  const theirs = await api(member, "POST", "/decks", { name: `Media theirs ${stamp}` });
+  check("…not what one can't see", (await call(member, "POST", `/decks/${theirs.id}/files/from-media`, { mediaId: wall.id })).status === 404);
+  r = await call(leader, "PATCH", `/decks/${slides.id}`, { document: { ...slides.document, slides: [{ id: "sld_media", background: { color: "#000000" }, elements: [el("p", { kind: "picture", file: file.id }), el("y", { kind: "youtube", video: "dQw4w9WgXcQ" })] }] } });
+  check("both shown on a slide", r.status === 200, JSON.stringify(r.body).slice(0, 300));
+  const uses = async (one) => (await api(leader, "GET", `/media/${one.id}`)).uses;
+  check("Used in names the presentation, for a file and for a YouTube video", (await uses(wall)).decks[0]?.id === slides.id && (await uses(tube)).decks[0]?.id === slides.id, JSON.stringify(await uses(tube)));
+  const quiz = await api(leader, "POST", "/quizzes", { name: `Media quiz ${stamp}` });
+  r = await call(leader, "POST", `/quizzes/${quiz.id}/files/from-media`, { mediaId: sound.id });
+  check("a sound put in a quiz", r.status === 201 && r.body.kind === "audio" && (await fetch(r.body.url)).ok && (await uses(sound)).quizzes[0]?.id === quiz.id, JSON.stringify(r.body));
+  check("…not a YouTube video, nor by someone else", (await call(leader, "POST", `/quizzes/${quiz.id}/files/from-media`, { mediaId: tube.id })).status === 400 && (await call(member, "POST", `/quizzes/${quiz.id}/files/from-media`, { mediaId: sound.id })).status === 404);
+  check("what they show isn't unused; what nothing shows is", names(await call(leader, "GET", "/media?unused=true")) === "Welcome", names(await call(leader, "GET", "/media?unused=true")));
+  check("only files, when it's asked", names(await call(leader, "GET", "/media?files=true&sort=name")) === "Pad,Red wall,Welcome");
+  // Gone, it changes nothing for the presentation; and nothing's left of them for what follows.
+  await call(leader, "DELETE", `/media/${wall.id}`);
+  check("deleted from Media, the presentation still shows it, and can't take it again", (await fetch(file.url)).ok && (await call(leader, "POST", `/decks/${slides.id}/files/from-media`, { mediaId: wall.id })).status === 404);
+  await call(leader, "POST", `/media/${wall.id}/restore`);
+  await call(leader, "DELETE", `/decks/${slides.id}`);
+  await call(leader, "DELETE", `/quizzes/${quiz.id}`);
+  check("the presentation gone, Media keeps its own", (await fetch((await api(leader, "GET", `/media/${wall.id}`)).url)).ok && (await uses(tube)).decks.length === 0);
+}
+
 // --- a team's and an organisation's
 r = await post(leader, `/media?teamId=${team.id}`, red, "image/png", "Team wall.png");
 const teamWall = r.body;

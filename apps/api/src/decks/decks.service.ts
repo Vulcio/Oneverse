@@ -30,6 +30,7 @@ import { fontFileType } from "./font-file.js";
 import { FreePicturesService } from "./free-pictures.service.js";
 import { readHtmlDeck } from "./read-html.js";
 import { BiblesService } from "../scriptures/bibles.service.js";
+import { MediaService } from "../media/media.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
 
 /** A file in storage a deck's slides are made from. */
@@ -100,6 +101,7 @@ export class DecksService {
     private readonly bibles: BiblesService,
     private readonly quizzes: QuizzesService,
     private readonly sets: SetlistAccessService,
+    private readonly media: MediaService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
 
@@ -439,6 +441,13 @@ export class DecksService {
       select: DECK_FILE_SELECT,
     });
     return { file: presentDeckFiles([created])[0]!, credit: this.freePictures.credit(picture) };
+  }
+
+  /** Something of Media (issue #910) to show on its slides: a file of its own on the same stored object, so what's done in Media afterwards doesn't change it. */
+  async addFromMedia(user: AuthenticatedUser, deckId: string, mediaId: string) {
+    const deck = await this.changeable(user, deckId);
+    const file = await this.media.asFile(user, deck, mediaId);
+    return presentDeckFiles([await this.prisma.client.deckFile.create({ data: { deckId, ...file }, select: DECK_FILE_SELECT })])[0]!;
   }
 
   /** Refused while a slide shows it: take it off the slides first. */

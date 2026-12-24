@@ -147,7 +147,7 @@ An item of a set holding photos (a gallery), one video, a file or YouTube's, or 
 _Avoid_: media item, slideshow
 
 **Media**:
-The photos, videos (files or YouTube's) and sounds a person, a team or an organisation chose to keep to use again (`MediaFile`, issue #910), on Oneverse's Media page. Only what someone keeps is there; a use of it in a set is the set's own (set media), starting from how it's usually shown. In French, "médiathèque".
+The photos, videos (files or YouTube's) and sounds a person, a team or an organisation chose to keep to use again (`MediaFile`, issue #910), on Oneverse's Media page. Only what someone keeps is there; a use of it in a set (set media), on a slide or in a quiz is its own, starting from how it's usually shown. In French, "médiathèque".
 _Avoid_: media library, assets, gallery (a set's photos)
 
 **Segment**:

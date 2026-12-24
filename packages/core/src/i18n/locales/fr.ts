@@ -5335,7 +5335,7 @@ const fr: Messages = {
   },
   media: {
     title: "Médiathèque",
-    subtitle: "Photos, vidéos et sons gardés ici pour servir à nouveau : dans les déroulés, sur les écrans.",
+    subtitle: "Photos, vidéos et sons gardés ici pour servir à nouveau : dans les déroulés, les présentations et les quiz.",
     whose: "À qui",
     mine: "À moi",
     everyone: "Tout ce que je vois",
@@ -5417,6 +5417,7 @@ const fr: Messages = {
       button: "Depuis la médiathèque",
       title: "Choisir dans la médiathèque",
       from: "De",
+      kind: "Quoi",
       back: "Retour",
       chosen_one: "{{count}} choisi",
       chosen_other: "{{count}} choisis, dans cet ordre",

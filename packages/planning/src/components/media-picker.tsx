@@ -1,4 +1,4 @@
-import type { MediaItem, MediaLibrary } from "@oneverse/core";
+import type { ApiClient, MediaItem, MediaLibrary } from "@oneverse/core";
 import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,17 +8,23 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { cn } from "@oneverse/ui/lib/utils";
-import { usePlanning } from "../host";
 import { mediaPlace, placeQuery, useMedia } from "../use-media";
 import { MediaThumb } from "./media-thumb";
 
-/** Something taken from Media (issue #910), in place of the form that asked for it: one, or several numbered in the order they're picked. */
-export function MediaPicker({ kind, teamId, multiple, onPick, onBack }: { kind: "picture" | "video" | "sound"; /** Whose Media is looked in first. */ teamId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; onBack: () => void }) {
-  const { api } = usePlanning();
+const KINDS = [
+  ["", "media.all"],
+  ["picture", "media.pictures"],
+  ["video", "media.videos"],
+  ["sound", "media.sounds"],
+] as const;
+
+/** Something taken from Media (issue #910), in place of the form that asked for it, or in a dialog: one, or several numbered in the order they're picked. */
+export function MediaPicker({ api, kind, files, teamId, organizationId, multiple, onPick, onBack }: { api: ApiClient; /** Left out, all of them, and a menu to choose. */ kind?: "picture" | "video" | "sound"; /** Only files: no YouTube videos. */ files?: boolean; /** Whose Media is looked in first. */ teamId?: string | null; organizationId?: string | null; multiple?: boolean; onPick: (items: MediaItem[]) => void; /** Back to the form; left out in a dialog, which has its own title. */ onBack?: () => void }) {
   const { t } = useTranslation();
   const [libraries, setLibraries] = useState<MediaLibrary[]>([]);
   const [place, setPlace] = useState("all");
   const [q, setQ] = useState("");
+  const [only, setOnly] = useState<(typeof KINDS)[number][0]>("");
   const [chosen, setChosen] = useState<MediaItem[]>([]);
   useEffect(() => {
     let live = true;
@@ -26,13 +32,14 @@ export function MediaPicker({ kind, teamId, multiple, onPick, onBack }: { kind: 
     api.listMediaLibraries().then((all) => {
       if (!live) return;
       setLibraries(all);
-      if (teamId && all.some((one) => one.id === teamId)) setPlace(`team:${teamId}`);
+      const first = all.find((one) => !!one.id && one.id === (teamId ?? organizationId));
+      if (first) setPlace(mediaPlace(first));
     }, () => undefined);
     return () => {
       live = false;
     };
-  }, [api, teamId]);
-  const { items, error, hasMore, adding, more } = useMedia(api, { ...placeQuery(place), kind, q });
+  }, [api, teamId, organizationId]);
+  const { items, error, hasMore, adding, more } = useMedia(api, { ...placeQuery(place), kind: kind ?? (only || undefined), files, q });
 
   const pick = (item: MediaItem) => {
     if (!multiple) return onPick([item]);
@@ -40,12 +47,14 @@ export function MediaPicker({ kind, teamId, multiple, onPick, onBack }: { kind: 
   };
   return (
     <div className="flex flex-col gap-3" data-testid="media-picker">
-      <div className="flex items-center gap-1">
-        <Button type="button" variant="ghost" size="icon" className="-ml-2 size-8" aria-label={t("media.picker.back")} onClick={onBack} data-testid="media-picker-back">
-          <ChevronLeft />
-        </Button>
-        <h3 className="font-medium">{t("media.picker.title")}</h3>
-      </div>
+      {onBack ? (
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="ghost" size="icon" className="-ml-2 size-8" aria-label={t("media.picker.back")} onClick={onBack} data-testid="media-picker-back">
+            <ChevronLeft />
+          </Button>
+          <h3 className="font-medium">{t("media.picker.title")}</h3>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <NativeSelect className="min-w-0 flex-1 basis-40 text-sm" aria-label={t("media.picker.from")} value={place} onChange={(event) => setPlace(event.target.value)} data-testid="media-picker-place">
           <option value="all">{t("media.everyone")}</option>
@@ -55,6 +64,15 @@ export function MediaPicker({ kind, teamId, multiple, onPick, onBack }: { kind: 
             </option>
           ))}
         </NativeSelect>
+        {kind ? null : (
+          <NativeSelect className="min-w-0 flex-1 basis-28 text-sm" aria-label={t("media.picker.kind")} value={only} onChange={(event) => setOnly(event.target.value as typeof only)} data-testid="media-picker-kind">
+            {KINDS.map(([one, label]) => (
+              <option key={one} value={one}>
+                {t(label)}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
         <div className="relative min-w-0 flex-1 basis-40">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input

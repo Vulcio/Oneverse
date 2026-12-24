@@ -1,9 +1,9 @@
 ---
 title: Media
-description: Photos, videos and sounds kept in one place, to use again in your sets.
+description: Photos, videos and sounds kept in one place, to use again in your sets, presentations and quizzes.
 ---
 
-**Media**, in Oneverse's sidebar, keeps the photos, videos and sounds you use again: the welcome music, the picture behind the announcements, the baptism film. Add them once, then pick them in any set.
+**Media**, in Oneverse's sidebar, keeps the photos, videos and sounds you use again: the welcome music, the picture behind the announcements, the baptism film. Add them once, then pick them in any set, presentation or quiz.
 
 Only what you choose to keep is there. A photo added to one set stays that set's own, unless you tick **Keep in** Media.
 
@@ -44,6 +44,12 @@ Open one to see it larger, with its size, its length and who added it. There you
 In **Add to the set**, choose **Photos**, **Video** or **Audio**, then **From Media**. Photos and sounds can be picked several at a time: they're numbered in the order you pick them. Then set the rest as usual (see [Photos, videos and audio](/sets/#photos-videos-and-audio)).
 
 The set has its own use of the file: crop it there, or rename it, and nothing changes in Media or in other sets.
+
+## Using it in a presentation or a quiz
+
+In Oneverse Slides, **From Media** is under the slide, in the **Media** panel, and beside **Choose a picture** in a layout's place (see [From Media](/slides/#from-media)). A quiz's question has it too, next to **Picture**, **Sound** and **Video**: it shows the whole photo and plays the whole video or sound, and can't show a YouTube video.
+
+As in a set, the presentation or the quiz has its own use of the file.
 
 ## Keeping what's in a set
 

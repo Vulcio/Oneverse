@@ -4,6 +4,7 @@ import type { Prisma } from "@oneverse/db";
 import { AccessPolicyService, type Viewer } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { sendFile } from "../files/send-file.js";
+import { MediaService } from "../media/media.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { MediaLimitsService } from "../storage/media-limits.service.js";
 import { StorageQuotaService } from "../storage/storage-quota.service.js";
@@ -43,6 +44,7 @@ export class QuizzesService {
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
     private readonly limits: MediaLimitsService,
+    private readonly media: MediaService,
   ) {}
 
   /** The quizzes they see, newest change first: their own, their teams' and their organisations' (or one owner's). */
@@ -172,6 +174,15 @@ export class QuizzesService {
       select: QUIZ_FILE_SELECT,
     });
     return presentQuizFiles([created])[0]!;
+  }
+
+  /** Something of Media (issue #910) for its questions: a file of its own on the same stored object. */
+  async addFromMedia(user: AuthenticatedUser, quizId: string, mediaId: string): Promise<QuizFileView> {
+    const quiz = await this.changeable(user, quizId);
+    const file = await this.media.asFile(user, quiz, mediaId);
+    const kind: QuizMediaKind = file.kind === "sound" ? "audio" : file.kind;
+    if (file.sizeBytes > QUIZ_FILE_LIMITS[kind]) throw new PayloadTooLargeException(`This file is over ${Math.round(QUIZ_FILE_LIMITS[kind] / 1024 / 1024)} MB`);
+    return presentQuizFiles([await this.prisma.client.quizFile.create({ data: { quizId, ...file, kind }, select: QUIZ_FILE_SELECT })])[0]!;
   }
 
   /** Refused while a question shows it. */

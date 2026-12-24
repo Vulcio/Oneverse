@@ -1,9 +1,9 @@
 ---
 title: Médiathèque
-description: Photos, vidéos et sons gardés au même endroit, pour resservir dans vos déroulés.
+description: Photos, vidéos et sons gardés au même endroit, pour resservir dans vos déroulés, vos présentations et vos quiz.
 ---
 
-La **Médiathèque**, dans la barre latérale d'Oneverse, garde les photos, les vidéos et les sons qui resservent : la musique d'accueil, l'image derrière les annonces, le film du baptême. Ajoutez-les une fois, puis choisissez-les dans n'importe quel déroulé.
+La **Médiathèque**, dans la barre latérale d'Oneverse, garde les photos, les vidéos et les sons qui resservent : la musique d'accueil, l'image derrière les annonces, le film du baptême. Ajoutez-les une fois, puis choisissez-les dans n'importe quel déroulé, présentation ou quiz.
 
 Seul ce que vous choisissez de garder s'y trouve. Une photo ajoutée à un déroulé reste à ce déroulé, sauf si vous cochez **Garder dans la médiathèque**.
 
@@ -44,6 +44,12 @@ Ouvrez-en un pour le voir en plus grand, avec sa taille, sa durée et qui l'a aj
 Dans **Ajouter au déroulé**, choisissez **Photos**, **Vidéo** ou **Audio**, puis **Depuis la médiathèque**. Les photos et les sons se choisissent à plusieurs : ils sont numérotés dans l'ordre où vous les prenez. Réglez ensuite le reste comme d'habitude (voir [Photos, vidéos et audio](/fr/sets/#photos-vidéos-et-audio)).
 
 Le déroulé a sa propre utilisation du fichier : recadrez-le ou renommez-le là, et rien ne change dans la médiathèque ni dans les autres déroulés.
+
+## S'en servir dans une présentation ou un quiz
+
+Dans Oneverse Slides, **Depuis la médiathèque** est sous la diapositive, dans le panneau **Médias**, et à côté de **Choisir une image** dans l'emplacement d'une mise en page (voir [Depuis la médiathèque](/fr/slides/#depuis-la-médiathèque)). La question d'un quiz l'a aussi, à côté d'**Image**, **Son** et **Vidéo** : elle montre la photo entière et passe la vidéo ou le son en entier, et ne peut pas montrer une vidéo YouTube.
+
+Comme dans un déroulé, la présentation ou le quiz a sa propre utilisation du fichier.
 
 ## Garder ce qui est dans un déroulé
 
