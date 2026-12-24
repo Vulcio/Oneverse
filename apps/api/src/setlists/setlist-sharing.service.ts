@@ -2,16 +2,11 @@ import { randomBytes } from "node:crypto";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
-import { PeopleService, type ShareTarget } from "../people/people.service.js";
+import { PeopleService, shareTargetColumn, type ShareTarget } from "../people/people.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { announceSetChanged } from "./set-announce.js";
 import { SetlistAccessService } from "./setlist-access.service.js";
 import { summarize } from "./setlists.service.js";
-
-/** The one of a share's columns that says who it's with. */
-function targetColumn(to: ShareTarget): { userId: string } | { teamId: string } | { organizationId: string } {
-  return to.kind === "user" ? { userId: to.id } : to.kind === "team" ? { teamId: to.id } : { organizationId: to.id };
-}
 
 /**
  * Sharing a set by link. Its editors (the owner, or a team set's admins) can
@@ -66,7 +61,7 @@ export class SetlistSharingService {
     const where =
       to.kind === "user" ? { setlistId_userId: { setlistId, userId: to.id } } : to.kind === "team" ? { setlistId_teamId: { setlistId, teamId: to.id } } : { setlistId_organizationId: { setlistId, organizationId: to.id } };
     const before = await this.prisma.client.setlistShare.findUnique({ where, select: { canEdit: true } });
-    await this.prisma.client.setlistShare.upsert({ where, create: { setlistId, ...targetColumn(to), canEdit, sharedById: user.id }, update: { canEdit } });
+    await this.prisma.client.setlistShare.upsert({ where, create: { setlistId, ...shareTargetColumn(to), canEdit, sharedById: user.id }, update: { canEdit } });
     if (to.kind === "user" && (!before || (canEdit && !before.canEdit))) await this.tellShared(user, setlistId, to.id, canEdit);
     await announceSetChanged(setlistId);
     return this.sharing(user, setlistId);
@@ -74,7 +69,7 @@ export class SetlistSharingService {
 
   async unshare(user: AuthenticatedUser, setlistId: string, to: ShareTarget) {
     await this.sets.findShareable(user, setlistId);
-    await this.prisma.client.setlistShare.deleteMany({ where: { setlistId, ...targetColumn(to) } });
+    await this.prisma.client.setlistShare.deleteMany({ where: { setlistId, ...shareTargetColumn(to) } });
     await announceSetChanged(setlistId);
     return this.sharing(user, setlistId);
   }

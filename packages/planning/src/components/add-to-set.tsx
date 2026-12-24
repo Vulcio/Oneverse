@@ -138,7 +138,8 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
     api
       .listSongVersions({ addableTo: set.id, pageSize: SONG_LIMIT, references: true })
       .then((page) => live && setRecent(page.items.map((song) => ({ id: song.id, title: song.title, versionName: song.versionName, artists: songCredit(song), references: song.songbookReferences ?? [] }))), failed);
-    if (hasDecks) api.listDecks().then((found) => live && setDecks(found), failed);
+    // One shared with them by name (issue #921) isn't theirs to show to a set's people.
+    if (hasDecks) api.listDecks().then((found) => live && setDecks(found.filter((deck) => !deck.sharedWithYou)), failed);
     if (hasQuizzes) api.listQuizzes().then((found) => live && setQuizzes(found), failed);
     return () => {
       live = false;

@@ -125,7 +125,7 @@ self.addEventListener("push", (event) => {
       icon: "/icon.svg",
       badge: "/icon.svg",
       tag: typeof message.tag === "string" ? message.tag : undefined,
-      data: { url: typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/" },
+      data: { url: typeof message.url === "string" && /^(\/|https?:\/\/)/.test(message.url) ? message.url : "/" },
     })]),
   );
 });

@@ -407,6 +407,8 @@ model User {
   guestSetlists             SetlistGuest[]
   setlistShares             SetlistShare[]           @relation("SetlistShareUser")
   setlistsShared            SetlistShare[]           @relation("SetlistShareBy")
+  deckShares                DeckShare[]              @relation("DeckShareUser")
+  decksShared               DeckShare[]              @relation("DeckShareBy")
   setEditRequests           SetEditRequest[]         @relation("SetEditRequester")
   setEditDecisions          SetEditRequest[]         @relation("SetEditDecider")
   sharedSetlistItems        SetlistItem[]            @relation("SetlistItemSharedBy")
@@ -768,6 +770,7 @@ model Team {
   ownedQuizzes           Quiz[]                  @relation("QuizOwnerTeam")
   songbookShares         SongbookShare[]         @relation("SongbookShareTeam")
   setlistShares          SetlistShare[]
+  deckShares             DeckShare[]
   // Organisations' songbooks it edits (issue #620).
   editedSongbooks        SongbookEditorTeam[]    @relation("SongbookEditorTeams")
   ownedSetlists          Setlist[]               @relation("SetlistOwnerTeam")
@@ -955,6 +958,7 @@ model Organization {
   ownedVersions   SongVersion[]            @relation("VersionOwnerOrganization")
   songbookShares  SongbookShare[]          @relation("SongbookShareOrganization")
   setlistShares   SetlistShare[]
+  deckShares      DeckShare[]
   // Archives of its teams' songs, songbooks and sets (issue #351).
   contentArchives ContentArchive[]         @relation("ContentArchiveOrganization")
   songRequests    SongRequest[]
@@ -2040,7 +2044,8 @@ model Notification {
   data           Json
   url            String?
   // Which web app it's about (issue #241): "planiverse" for a group that only
-  // plans, or an organisation's event; null for Songverse. Its email links
+  // plans, or an organisation's event; "slides" for a presentation (issue
+  // #921, `url` a whole address); null for Songverse. Its email links
   // there, and its push goes to that app's devices first.
   app            String?
   readAt         DateTime?
@@ -5009,6 +5014,7 @@ model Deck {
   setlistItems      SetlistItem[]
   eventFiles        TeamEventFile[]
   link              DeckLink?
+  shares            DeckShare[]
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
@@ -5026,6 +5032,34 @@ model DeckLink {
   createdAt DateTime  @default(now())
 
   deck Deck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+}
+
+/// A deck shared by name (issue #921) with a person, a team or an
+/// organisation, as a set is (SetlistShare): they open it; with `canEdit`, they
+/// change its slides too - not delete it, give it away or share it on.
+model DeckShare {
+  id             String   @id @default(cuid())
+  deckId         String
+  userId         String?
+  teamId         String?
+  organizationId String?
+  canEdit        Boolean  @default(false)
+  sharedById     String?
+  createdAt      DateTime @default(now())
+
+  deck         Deck          @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  user         User?         @relation("DeckShareUser", fields: [userId], references: [id], onDelete: Cascade)
+  team         Team?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sharedBy     User?         @relation("DeckShareBy", fields: [sharedById], references: [id], onDelete: SetNull)
+
+  @@unique([deckId, userId])
+  @@unique([deckId, teamId])
+  @@unique([deckId, organizationId])
+  @@index([userId])
+  @@index([teamId])
+  @@index([organizationId])
+  @@index([sharedById])
 }
 
 /// A deck as it was before a save (issue #646), as a song's history keeps

@@ -10,7 +10,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { Textarea } from "@oneverse/ui/components/textarea";
-import { ownerKey, ownerRequest, useDeckActions, useOwnerChoices } from "#/components/deck-actions";
+import { manages, ownerKey, ownerRequest, useDeckActions, useOwnerChoices } from "#/components/deck-actions";
 import { DeckCard, SelectionBar } from "#/components/deck-card";
 import { DeckPreview } from "#/components/deck-preview";
 import { SendingCard, useDropImport } from "#/components/drop-import";
@@ -21,14 +21,14 @@ import { browseRailItems, Rail } from "#/components/rail";
 import { apiClient } from "#/lib/api-client";
 import { cn } from "@oneverse/ui/lib/utils";
 
-/** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations, or the archived ones (issue #867); and whose. */
+/** Which decks the page shows (issue #690): all of them, the last changed first, or those of one's teams and organisations and others shared with one, or the archived ones (issue #867); and whose. */
 type DecksView = "all" | "recent" | "shared" | "archived";
 
-/** The decks one can open (issue #646): one's own, one's teams' and organisations'. */
+/** The decks one can open (issue #646): one's own, one's teams' and organisations', and those shared with one (issue #921). */
 export const Route = createFileRoute("/_protected/decks/")({
   validateSearch: (search: Record<string, unknown>): { view?: DecksView; owner?: string; /** One looked at without the editor (issue #876). */ preview?: string } => ({
     view: search.view === "recent" || search.view === "shared" || search.view === "archived" ? search.view : undefined,
-    owner: typeof search.owner === "string" && /^(mine|team:|organization:)/.test(search.owner) ? search.owner : undefined,
+    owner: typeof search.owner === "string" && /^(mine|user:|team:|organization:)/.test(search.owner) ? search.owner : undefined,
     preview: typeof search.preview === "string" ? search.preview : undefined,
   }),
   component: DecksPage,
@@ -85,13 +85,13 @@ function DecksPage() {
   }, [decks, t]);
   const shown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase();
-    const list = (decks ?? []).filter((deck) => (view !== "shared" || deck.ownerScope !== "USER") && (!owner || ownerKey(deck) === owner) && (!words || deck.name.toLocaleLowerCase().includes(words)));
+    const list = (decks ?? []).filter((deck) => (view !== "shared" || ownerKey(deck) !== "mine") && (!owner || ownerKey(deck) === owner) && (!words || deck.name.toLocaleLowerCase().includes(words)));
     return view === "recent" ? [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : list;
   }, [decks, view, owner, query]);
   // Those selected (issue #867), of the ones shown: another filter leaves the others out. `from` is where a range starts.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const from = useRef<string | null>(null);
-  const selectable = useMemo(() => shown.filter((deck) => deck.canEdit), [shown]);
+  const selectable = useMemo(() => shown.filter(manages), [shown]);
   const selected = selectable.filter((deck) => chosen.has(deck.id));
   const none = () => setChosen(new Set());
   const { actions, dialogs, busy } = useDeckActions(() => {
@@ -99,7 +99,7 @@ function DecksPage() {
     void read();
   });
   // Files dropped on the page (issue #876) go to whose list is shown, when one makes presentations for them.
-  const dropOwner = owner && owner !== "mine" && decks?.some((deck) => ownerKey(deck) === owner && deck.canEdit) ? owner : "";
+  const dropOwner = owner && owner !== "mine" && decks?.some((deck) => ownerKey(deck) === owner && manages(deck)) ? owner : "";
   const look = (deckId: string) => void navigate({ search: (now) => ({ ...now, preview: deckId }) });
   const { sending, cover, send } = useDropImport({
     owner: dropOwner,
@@ -150,11 +150,11 @@ function DecksPage() {
           <h2 className="font-semibold">{t("slidesApp.decks")}</h2>
         </div>
         <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-2" aria-label={t("slidesApp.browse.whose")}>
-          <OwnerLink to={{ view: view === "all" ? undefined : view }} active={!owner} icon={<Presentation />} label={t(`slidesApp.browse.${view}`)} count={decks?.filter((deck) => view !== "shared" || deck.ownerScope !== "USER").length} testId="decks-owner-all" />
+          <OwnerLink to={{ view: view === "all" ? undefined : view }} active={!owner} icon={<Presentation />} label={t(`slidesApp.browse.${view}`)} count={decks?.filter((deck) => view !== "shared" || ownerKey(deck) !== "mine").length} testId="decks-owner-all" />
           {owners
             .filter((one) => view !== "shared" || one.key !== "mine")
             .map((one) => (
-              <OwnerLink key={one.key} to={{ view: view === "all" ? undefined : view, owner: one.key }} active={owner === one.key} icon={one.key === "mine" ? <UserRound /> : one.scope === "ORGANIZATION" ? <Building2 /> : <UsersRound />} label={one.name} count={one.count} testId={`decks-owner-${one.key === "mine" ? "mine" : one.key.replace(":", "-")}`} />
+              <OwnerLink key={one.key} to={{ view: view === "all" ? undefined : view, owner: one.key }} active={owner === one.key} icon={one.scope === "USER" ? <UserRound /> : one.scope === "ORGANIZATION" ? <Building2 /> : <UsersRound />} label={one.name} count={one.count} testId={`decks-owner-${one.key === "mine" ? "mine" : one.key.replace(":", "-")}`} />
             ))}
         </nav>
       </aside>

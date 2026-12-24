@@ -26,7 +26,8 @@ export function useOpenNotification() {
   const { links } = usePlanning();
   const router = useRouter();
   return (url: string) => {
-    const href = links.notification(url);
+    // A whole address is another app's page (issue #921: a presentation, in Slides).
+    const href = /^https?:\/\//.test(url) ? url : links.notification(url);
     if (/^https?:\/\//.test(href)) window.location.href = href;
     else router.history.push(href);
   };
