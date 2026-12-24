@@ -181,7 +181,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -190,12 +190,12 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function useSetLabel() {
+export function useSetLabel() {
   const { t, i18n } = useTranslation();
-  return (set: MediaUses["sets"][number]) => [set.name ?? t("media.detail.untitledSet"), set.eventDate ? formatSetDay(set.eventDate, i18n.language) : t("media.detail.noDate")].join(", ");
+  return (set: Pick<MediaUses["sets"][number], "name" | "eventDate">) => [set.name ?? t("media.detail.untitledSet"), set.eventDate ? formatSetDay(set.eventDate, i18n.language) : t("media.detail.noDate")].join(", ");
 }
 
-function UsedIn({ uses }: { uses: MediaUses }) {
+export function UsedIn({ uses }: { uses: MediaUses }) {
   const { t } = useTranslation();
   const { sets, slides } = usePlanning();
   const label = useSetLabel();

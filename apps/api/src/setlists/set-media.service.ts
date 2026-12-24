@@ -1,12 +1,14 @@
-import { BadRequestException, ConflictException, Injectable, PayloadTooLargeException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
-import { arrangeSetMedia, deckFileIds, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type ChangeSetMedia, type DeckDocument, type SetMedia } from "@oneverse/core";
+import { arrangeSetMedia, deckFileIds, readDeckDocument, readSetMedia, SET_MEDIA_FILES, SET_PHOTOS_MAX, SET_TRACKS_MAX, setMediaDocument, setMediaOf, setMediaWithFile, type AddSetMediaFromMediaRequest, type ChangeSetMedia, type DeckDocument, type MediaCollectionChanges, type SetMedia } from "@oneverse/core";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import { MEDIA_TAKES, mediaFileType } from "../decks/deck-files.js";
 import { lockDeck } from "../decks/deck-history.js";
-import { readMediaUse } from "../media/media-files.js";
+import { collectionChanges, withCollectionOrder, type CollectionDiff, type FileSlide } from "../media/collection-changes.js";
+import { MediaCollectionsService } from "../media/media-collections.service.js";
+import { presentMedia, readMediaUse, type MediaRow } from "../media/media-files.js";
 import { MediaService } from "../media/media.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { MediaLimitsService } from "../storage/media-limits.service.js";
@@ -36,6 +38,7 @@ export class SetMediaService {
     private readonly policy: AccessPolicyService,
     private readonly limits: MediaLimitsService,
     private readonly media: MediaService,
+    private readonly collections: MediaCollectionsService,
   ) {}
 
   /** A new item's deck, without its files yet; a YouTube video is there already. */
@@ -87,35 +90,90 @@ export class SetMediaService {
    * it usually is, and has a file of its own on the same stored object, so
    * what's done in Media afterwards doesn't change the set.
    */
-  async addFromMedia(user: AuthenticatedUser, set: SetRow, deckId: string, mediaIds: readonly string[]): Promise<void> {
-    const rows = await this.media.toUse(user, mediaIds);
+  async addFromMedia(user: AuthenticatedUser, set: SetRow, deckId: string, { mediaIds, collectionId }: AddSetMediaFromMediaRequest): Promise<void> {
+    const collection = collectionId ? await this.collections.toUse(user, collectionId) : null;
+    const rows = !collection ? await this.media.toUse(user, mediaIds ?? []) : mediaIds ? collection.rows.filter((row) => mediaIds.includes(row.id)) : collection.rows;
+    if (rows.length === 0) throw new BadRequestException(mediaIds ? "This isn't in the collection any more" : "There's nothing in this collection yet");
     await this.assertRoom(user, set, this.media.newBytes(user, set, rows));
     await this.save(deckId, async (tx, before, media) => {
-      let [document, shown] = [before, media];
-      const takes = SET_MEDIA_FILES[media.kind];
-      if (rows.some((row) => row.kind !== takes && !(row.kind === "youtube" && takes === "video"))) throw new BadRequestException(`Only a ${takes} goes in this item`);
-      if (media.kind === "video" && rows.length > 1) throw new BadRequestException("An item holds one video");
-      assertFits(media, document.slides.length + rows.length);
-      for (const row of rows) {
-        const use = readMediaUse(row.use) ?? {};
-        if (shown.kind === "video") {
-          shown = { ...shown, start: use.start, end: use.end, youtube: row.youtubeId ?? undefined, duration: row.youtubeId ? undefined : (row.seconds ?? undefined) };
-          if (row.youtubeId) {
-            document = setMediaDocument(document, shown);
-            continue;
-          }
-        }
-        const { id } = await tx.deckFile.create({
-          data: { deckId, kind: row.kind, storageKey: row.storageKey!, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes, width: row.width, height: row.height, uploadedByUserId: user.id },
-          select: { id: true },
-        });
-        document = setMediaWithFile(document, shown, { id, filename: row.filename!, seconds: row.seconds });
-        const slide = document.slides.at(-1)!;
-        if (shown.kind === "photos" && (use.crop || use.focus)) shown = { ...shown, photos: { ...shown.photos, [slide.id]: { ...(use.crop && { crop: use.crop }), ...(use.focus && { focus: use.focus }) } } };
-        if (shown.kind === "audio") shown = { ...shown, tracks: { ...shown.tracks, [slide.id]: { name: row.name, ...(use.start && { start: use.start }), ...(use.end && { end: use.end }), ...(row.seconds && { duration: row.seconds }) } } };
-      }
-      return { media: shown, document };
+      if (!collection) return this.withMedia(tx, user, deckId, before, media, rows);
+      if (before.slides.length > 0) throw new ConflictException("A collection goes in an item of its own");
+      // Its videos are items by themselves, and don't follow it: only where it's used is known.
+      if ((media.kind === "video") !== !!mediaIds) throw new BadRequestException(mediaIds ? "Photos and sounds are taken all at once" : "Say which of the collection's videos: an item holds one");
+      const taken = media.kind === "video" ? rows : partOf(rows, media.kind);
+      if (taken.length === 0) throw new BadRequestException(`There are no ${media.kind === "photos" ? "photos" : "sounds"} in this collection yet`);
+      await tx.deck.update({ where: { id: deckId }, data: { mediaCollectionId: collection.id, mediaCollectionHad: media.kind === "video" ? [] : keysOf(taken) } });
+      return this.withMedia(tx, user, deckId, before, media, taken);
     });
+  }
+
+  /** What changed in the collection the item was made from, since it took it; null when nothing did, or they don't see it. */
+  async collectionChanges(user: AuthenticatedUser, deckId: string): Promise<MediaCollectionChanges | null> {
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { document: true, setMedia: true, mediaCollectionId: true, mediaCollectionHad: true, files: { select: { id: true, storageKey: true } } } });
+    const collection = deck?.mediaCollectionId ? await this.collections.seen(user, deck.mediaCollectionId) : null;
+    const kind = readSetMedia(deck?.setMedia)?.kind;
+    if (!deck || !collection || !kind || kind === "video") return null;
+    const rows = partOf(collection.rows, kind);
+    const { added, removed, reordered } = collectionChanges(deck.mediaCollectionHad, keysOf(rows), fileSlides(readDeckDocument(deck.document), deck.files));
+    if (!added.length && !removed.length && !reordered) return null;
+    return { id: collection.id, name: collection.name, added: rows.filter((row) => added.includes(row.storageKey!)).map((row) => presentMedia(row, false)), removed, reordered };
+  }
+
+  /**
+   * What changed in its collection taken into the item - what's new put where
+   * it is there, what was taken out gone, the rest with the crops, parts and
+   * names it has here - or left, and not said again until it changes again.
+   */
+  async followCollection(user: AuthenticatedUser, set: SetRow, deckId: string, take: boolean): Promise<void> {
+    const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { mediaCollectionId: true, setMedia: true } });
+    const kind = readSetMedia(deck?.setMedia)?.kind;
+    const collection = deck?.mediaCollectionId ? await this.collections.seen(user, deck.mediaCollectionId) : null;
+    if (!collection || !kind || kind === "video") throw new NotFoundException("The collection isn't in Media any more");
+    const rows = partOf(collection.rows, kind);
+    const now = keysOf(rows);
+    if (!take) {
+      await this.prisma.client.deck.update({ where: { id: deckId }, data: { mediaCollectionHad: now } });
+      return;
+    }
+    await this.assertRoom(user, set, this.media.newBytes(user, set, rows));
+    await this.save(deckId, async (tx, before, media) => {
+      const { mediaCollectionHad: had, files } = await tx.deck.findUniqueOrThrow({ where: { id: deckId }, select: { mediaCollectionHad: true, files: { select: { id: true, storageKey: true } } } });
+      const diff: CollectionDiff = collectionChanges(had, now, fileSlides(before, files));
+      const left = arrangeSetMedia(before, { removed: diff.removed });
+      const added = rows.filter((row) => diff.added.includes(row.storageKey!));
+      const { document, media: shown } = await this.withMedia(tx, user, deckId, left, media, added);
+      const all = await tx.deckFile.findMany({ where: { deckId }, select: { id: true, storageKey: true } });
+      await tx.deck.update({ where: { id: deckId }, data: { mediaCollectionHad: now } });
+      return { media: shown, document: arrangeSetMedia(document, { order: withCollectionOrder(fileSlides(document, all), now, diff) }) };
+    });
+  }
+
+  /** The item with some of Media put last, each shown as it usually is. */
+  private async withMedia(tx: Tx, user: AuthenticatedUser, deckId: string, before: DeckDocument, media: SetMedia, rows: readonly MediaRow[]): Promise<{ document: DeckDocument; media: SetMedia }> {
+    let [document, shown] = [before, media];
+    const takes = SET_MEDIA_FILES[media.kind];
+    if (rows.some((row) => row.kind !== takes && !(row.kind === "youtube" && takes === "video"))) throw new BadRequestException(`Only a ${takes} goes in this item`);
+    if (media.kind === "video" && rows.length > 1) throw new BadRequestException("An item holds one video");
+    assertFits(media, document.slides.length + rows.length);
+    for (const row of rows) {
+      const use = readMediaUse(row.use) ?? {};
+      if (shown.kind === "video") {
+        shown = { ...shown, start: use.start, end: use.end, youtube: row.youtubeId ?? undefined, duration: row.youtubeId ? undefined : (row.seconds ?? undefined) };
+        if (row.youtubeId) {
+          document = setMediaDocument(document, shown);
+          continue;
+        }
+      }
+      const { id } = await tx.deckFile.create({
+        data: { deckId, kind: row.kind, storageKey: row.storageKey!, mimeType: row.mimeType!, filename: row.filename!, sizeBytes: row.sizeBytes, width: row.width, height: row.height, uploadedByUserId: user.id },
+        select: { id: true },
+      });
+      document = setMediaWithFile(document, shown, { id, filename: row.filename!, seconds: row.seconds });
+      const slide = document.slides.at(-1)!;
+      if (shown.kind === "photos" && (use.crop || use.focus)) shown = { ...shown, photos: { ...shown.photos, [slide.id]: { ...(use.crop && { crop: use.crop }), ...(use.focus && { focus: use.focus }) } } };
+      if (shown.kind === "audio") shown = { ...shown, tracks: { ...shown.tracks, [slide.id]: { name: row.name, ...(use.start && { start: use.start }), ...(use.end && { end: use.end }), ...(row.seconds && { duration: row.seconds }) } } };
+    }
+    return { media: shown, document };
   }
 
   /** What the item shows, kept in the set's team's Media, or its owner's: how many weren't there. */
@@ -141,7 +199,7 @@ export class SetMediaService {
     const teams = !!set.ownerTeamId && (await this.policy.canEdit(user, { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId }));
     const owner = teams ? setMediaOwner(set) : setMediaOwner({ ownerUserId: user.id, ownerTeamId: null });
     await this.prisma.client.$transaction(async (tx) => {
-      await tx.deck.update({ where: { id: deckId }, data: { setMedia: Prisma.DbNull, ...owner } });
+      await tx.deck.update({ where: { id: deckId }, data: { setMedia: Prisma.DbNull, mediaCollectionId: null, mediaCollectionHad: [], ...owner } });
       await tx.setlistItem.update({ where: { id: itemId }, data: { sharedByUserId: set.ownerTeamId && !teams ? user.id : null } });
     });
   }
@@ -172,6 +230,18 @@ export class SetMediaService {
 function assertFits({ kind }: SetMedia, count: number): void {
   if (kind === "photos" && count > SET_PHOTOS_MAX) throw new ConflictException(`An item holds up to ${SET_PHOTOS_MAX} photos`);
   if (kind === "audio" && count > SET_TRACKS_MAX) throw new ConflictException(`An item holds up to ${SET_TRACKS_MAX} tracks`);
+}
+
+/** What a gallery or a playlist takes of a collection. */
+const partOf = (rows: readonly MediaRow[], kind: "photos" | "audio") => rows.filter((row) => row.kind === SET_MEDIA_FILES[kind]);
+
+/** The stored files of photos or sounds, in their order. */
+const keysOf = (rows: readonly MediaRow[]) => rows.map((row) => row.storageKey!);
+
+/** The stored file each slide shows or plays. */
+function fileSlides(document: DeckDocument, files: readonly { id: string; storageKey: string }[]): FileSlide[] {
+  const keys = new Map(files.map((file) => [file.id, file.storageKey]));
+  return document.slides.map((slide) => ({ id: slide.id, key: slide.elements.flatMap((element) => ("file" in element && element.file ? (keys.get(element.file) ?? []) : []))[0] ?? null }));
 }
 
 const notMedia = () => new BadRequestException("Only photos, a video or audio of the set's own are changed here");

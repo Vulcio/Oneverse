@@ -80,6 +80,8 @@ export class UserDeletionService {
       // Their Media (issue #910), what's in its bin too.
       await tx.mediaFile.updateMany({ where: byOwner, data: toOwner });
       await tx.mediaFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });
+      await tx.mediaCollection.updateMany({ where: byOwner, data: toOwner });
+      await tx.mediaCollection.updateMany({ where: { createdByUserId: fromUserId }, data: { createdByUserId: toUserId } });
       // Their quizzes and polls (issue #649).
       await tx.quiz.updateMany({ where: byOwner, data: toOwner });
       await tx.quizFile.updateMany({ where: { uploadedByUserId: fromUserId }, data: { uploadedByUserId: toUserId } });

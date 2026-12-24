@@ -1,4 +1,4 @@
-import { AnswerSongRequestSchema, AddQuickSelectionSchema, OperatorPresetsSchema, CreateSetlistSchema, UpdateSetlistSchema, AddSetlistItemSchema, AddSetSegmentSchema, UpdateSetSegmentSchema, SetlistOfflineQuerySchema, UpdateSetlistItemSchema, SetMediaUploadQuerySchema, AddSetMediaFromMediaSchema, KeepSetMediaSchema, SetArrangementSchema, ReorderSetlistItemsSchema, DecideSetEditRequestSchema } from "@oneverse/core";
+import { AnswerSongRequestSchema, AddQuickSelectionSchema, OperatorPresetsSchema, CreateSetlistSchema, UpdateSetlistSchema, AddSetlistItemSchema, AddSetSegmentSchema, UpdateSetSegmentSchema, SetlistOfflineQuerySchema, UpdateSetlistItemSchema, SetMediaUploadQuerySchema, AddSetMediaFromMediaSchema, FollowMediaCollectionSchema, KeepSetMediaSchema, SetArrangementSchema, ReorderSetlistItemsSchema, DecideSetEditRequestSchema } from "@oneverse/core";
 import { zodDto } from "../../common/zod-validation.js";
 
 export class CreateSetlistDto extends zodDto(CreateSetlistSchema) {}
@@ -13,6 +13,7 @@ export class SetlistOfflineQueryDto extends zodDto(SetlistOfflineQuerySchema) {}
 
 export class UpdateSetlistItemDto extends zodDto(UpdateSetlistItemSchema) {}
 export class AddSetMediaFromMediaDto extends zodDto(AddSetMediaFromMediaSchema) {}
+export class FollowMediaCollectionDto extends zodDto(FollowMediaCollectionSchema) {}
 export class KeepSetMediaDto extends zodDto(KeepSetMediaSchema) {}
 export class SetMediaUploadQueryDto extends zodDto(SetMediaUploadQuerySchema) {}
 

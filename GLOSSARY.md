@@ -154,6 +154,10 @@ _Avoid_: media item, slideshow
 The photos, videos (files or YouTube's) and sounds a person, a team or an organisation chose to keep to use again (`MediaFile`, issue #910), on Oneverse's Media page. Only what someone keeps is there; a use of it in a set (set media), on a slide or in a quiz is its own, starting from how it's usually shown. In French, "médiathèque".
 _Avoid_: media library, assets, gallery (a set's photos)
 
+**Collection**:
+Photos, videos and sounds of one person's, team's or organisation's Media kept together (`MediaCollection`, issue #910), with how a set shows and plays them at first. Put in a set at once: its photos as a gallery, its sounds as a playlist, each video by itself. A photo can be in several. A set has its own use of it, and is offered what changed in the collection since, never changed by it.
+_Avoid_: album, folder, playlist (what one of sounds is in a set)
+
 **Segment**:
 A named part of a set, shown as a heading in its running order: Welcome, Worship, Message (issue #887; `SetSegment`). What's under it is in it, down to the next one; one may be empty, and two may have the same name. An event type keeps its usual ones. One may belong to a team (`SetSegment.teamId`): that team's editors change what's in it and nothing else, and its members see the set. One may repeat (`SetSegment.repeats`): after its last item, back to its first, until someone moves on. "Segment" in French too.
 _Avoid_: section (a song's or a presentation's), part (a place on an event)

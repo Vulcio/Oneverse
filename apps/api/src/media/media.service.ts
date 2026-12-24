@@ -18,7 +18,7 @@ import { StorageService } from "../storage/storage.service.js";
 import { destroyMedia, isValidMediaSignature, MEDIA_SELECT, presentMedia, type MediaRow } from "./media-files.js";
 import { previewsSoon } from "./media.processor.js";
 
-type Owner = Pick<Prisma.MediaFileUncheckedCreateInput, "ownerUserId" | "ownerTeamId" | "ownerOrganizationId"> & { ownerScope: "USER" | "TEAM" | "ORGANIZATION"; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null };
+export type MediaOwnerRow = Pick<Prisma.MediaFileUncheckedCreateInput, "ownerUserId" | "ownerTeamId" | "ownerOrganizationId"> & { ownerScope: "USER" | "TEAM" | "ORGANIZATION"; ownerUserId: string | null; ownerTeamId: string | null; ownerOrganizationId: string | null };
 type FileKind = "picture" | "video" | "sound";
 
 const ORDER = {
@@ -206,7 +206,7 @@ export class MediaService {
     const deck = await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { name: true, document: true, setMedia: true, files: true } });
     const media = readSetMedia(deck?.setMedia);
     if (!deck || !media) throw new BadRequestException("Only photos, a video or audio of the set's own are kept in Media");
-    const owner: Owner = set.ownerTeamId ? { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId, ownerOrganizationId: null } : { ownerScope: "USER", ownerUserId: set.ownerUserId, ownerTeamId: null, ownerOrganizationId: null };
+    const owner: MediaOwnerRow = set.ownerTeamId ? { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: set.ownerTeamId, ownerOrganizationId: null } : { ownerScope: "USER", ownerUserId: set.ownerUserId, ownerTeamId: null, ownerOrganizationId: null };
     if (media.kind === "video" && media.youtube) return this.keep(owner, { youtubeId: media.youtube }, { kind: "youtube", name: deck.name, use: partOf(media), uploadedByUserId: user.id, previewedAt: new Date() });
     const files = new Map(deck.files.map((file) => [file.id, file]));
     let kept = 0;
@@ -246,7 +246,7 @@ export class MediaService {
     return { storageKey: stored.hash, sizeBytes: stored.sizeBytes };
   }
 
-  private async keep(owner: Owner, what: { storageKey: string } | { youtubeId: string }, { use, ...data }: Omit<Prisma.MediaFileUncheckedCreateInput, keyof Owner | "use" | "storageKey" | "youtubeId"> & { use?: MediaUse }): Promise<number> {
+  private async keep(owner: MediaOwnerRow, what: { storageKey: string } | { youtubeId: string }, { use, ...data }: Omit<Prisma.MediaFileUncheckedCreateInput, keyof MediaOwnerRow | "use" | "storageKey" | "youtubeId"> & { use?: MediaUse }): Promise<number> {
     const there = await this.same(owner, what);
     if (there && !there.deletedAt) return 0;
     if (there) await this.prisma.client.mediaFile.update({ where: { id: there.id }, data: { deletedAt: null, deletedByUserId: null } });
@@ -255,7 +255,7 @@ export class MediaService {
   }
 
   /** The same file (or YouTube video) its owner has already, in the bin or not: Media holds it once. */
-  private same(owner: Owner, what: { storageKey: string } | { youtubeId: string }): Promise<MediaRow | null> {
+  private same(owner: MediaOwnerRow, what: { storageKey: string } | { youtubeId: string }): Promise<MediaRow | null> {
     return this.prisma.client.mediaFile.findFirst({ where: { ...owner, ...what }, select: MEDIA_SELECT, orderBy: [{ deletedAt: { sort: "desc", nulls: "first" } }] });
   }
 
@@ -265,7 +265,7 @@ export class MediaService {
     return presentMedia(await this.prisma.client.mediaFile.update({ where: { id: row.id }, data: { deletedAt: null, deletedByUserId: null }, select: MEDIA_SELECT }), changes.may(row));
   }
 
-  private owner(user: AuthenticatedUser, { teamId, organizationId }: MediaOwnerQuery): Owner {
+  owner(user: AuthenticatedUser, { teamId, organizationId }: MediaOwnerQuery): MediaOwnerRow {
     if (teamId && organizationId) throw new BadRequestException(["Give teamId or organizationId, not both"]);
     if (teamId) return { ownerScope: "TEAM", ownerUserId: null, ownerTeamId: teamId, ownerOrganizationId: null };
     if (organizationId) return { ownerScope: "ORGANIZATION", ownerUserId: null, ownerTeamId: null, ownerOrganizationId: organizationId };
@@ -277,7 +277,7 @@ export class MediaService {
     return (await this.policy.decksVisibleTo(user)) as Prisma.MediaFileWhereInput;
   }
 
-  private async assertSees(user: AuthenticatedUser, owner: Owner): Promise<void> {
+  async assertSees(user: AuthenticatedUser, owner: MediaOwnerRow): Promise<void> {
     if (!(await this.policy.canSeeDeck(user, owner))) throw new NotFoundException(owner.ownerTeamId ? "Team not found" : "Organisation not found");
   }
 
@@ -352,8 +352,17 @@ export class MediaService {
       Promise.all(decks.map(async (deck) => !deck.setMedia && (await this.policy.canSeeDeck(user, deck)))),
       Promise.all(quizzes.map((quiz) => this.policy.canSeeQuiz(user, quiz))),
     ]);
+    return {
+      ...(await this.setsWith(user, { OR: [{ deckId: { in: decks.map((deck) => deck.id) } }, { quizId: { in: quizzes.map((quiz) => quiz.id) } }] })),
+      decks: decks.filter((_deck, index) => seenDecks[index]).map(({ id, name }) => ({ id, name })),
+      quizzes: quizzes.filter((_quiz, index) => seenQuizzes[index]).map(({ id, name }) => ({ id, name })),
+    };
+  }
+
+  /** The sets with such an item: those they can open, and how many more there are. */
+  async setsWith(user: AuthenticatedUser, item: Prisma.SetlistItemWhereInput): Promise<Pick<MediaUses, "sets" | "others">> {
     const sets = await this.prisma.client.setlist.findMany({
-      where: { items: { some: { OR: [{ deckId: { in: decks.map((deck) => deck.id) } }, { quizId: { in: quizzes.map((quiz) => quiz.id) } }] } } },
+      where: { items: { some: item } },
       select: { id: true, name: true, eventDate: true, ownerUserId: true, ownerTeamId: true, ownerTeam: { select: { organizationId: true } } },
     });
     const access = await this.sets.accessAll(user, sets);
@@ -368,8 +377,6 @@ export class MediaService {
     const others = dated.filter((one) => !one.seen);
     return {
       sets: [...seen.filter((set) => set.upcoming).sort(by(1)), ...seen.filter((set) => set.eventDate && !set.upcoming).sort(by(-1)), ...seen.filter((set) => !set.eventDate)],
-      decks: decks.filter((_deck, index) => seenDecks[index]).map(({ id, name }) => ({ id, name })),
-      quizzes: quizzes.filter((_quiz, index) => seenQuizzes[index]).map(({ id, name }) => ({ id, name })),
       others: { sets: others.length, upcoming: others.filter((one) => one.shown.upcoming).length },
     };
   }

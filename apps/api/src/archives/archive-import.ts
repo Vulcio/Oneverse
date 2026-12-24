@@ -1,4 +1,4 @@
-import { DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify } from "@oneverse/core";
+import { COLLECTION_MAX, COLLECTION_PARTS, CollectionShownSchema, DECK_LIMITS, deckQuizIds, NoteAnchorSchema, QUIZ_LIMITS, readQuizDocument, readDeckDocument, readSetMedia, readItemPassage, renameDeckFiles, readItemScreenTemplate, readItemText, safeParseArrangementDocumentV2, safeParseSongDocumentV2, slugify, type CollectionPart, type MediaKind } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -114,6 +114,7 @@ export async function readArchiveContent(
     decks: part(ARCHIVE_FILES.decks, ArchiveContentSchemas.decks, []),
     quizzes: part(ARCHIVE_FILES.quizzes, ArchiveContentSchemas.quizzes, []),
     media: part(ARCHIVE_FILES.media, ArchiveContentSchemas.media, []),
+    collections: part(ARCHIVE_FILES.collections, ArchiveContentSchemas.collections, []),
   };
 }
 
@@ -169,6 +170,7 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
         songbookIds: new Map(),
         setIds: new Map(),
         deckIds: new Map(),
+        mediaIds: new Map(),
         quizIds: new Map(),
       };
       await importSongs(run);
@@ -177,6 +179,7 @@ export async function importArchiveContent(deps: ImportDeps, content: ArchiveCon
       await importQuizzes(run);
       await importDecks(run);
       await importMedia(run);
+      await importCollections(run);
       await importSets(run);
       await pointMultitracksAtSets(run);
       await importNotes(run);
@@ -214,6 +217,8 @@ interface ImportRun {
   songbookIds: Map<string, string>;
   setIds: Map<string, string>;
   deckIds: Map<string, string>;
+  /** The archive's media here, by its id there. */
+  mediaIds: Map<string, string>;
   quizIds: Map<string, string>;
 }
 
@@ -723,7 +728,7 @@ async function importDecks(run: ImportRun) {
 /** What's kept in Media (issue #910): the same file, or YouTube video, its new owner has there already is kept as it is. */
 async function importMedia(run: ImportRun) {
   const { tx, summary } = run;
-  for (const { teamId, kind, name, use, youtube, file, seconds } of run.content.media) {
+  for (const { id, teamId, kind, name, use, youtube, file, seconds } of run.content.media) {
     const owner = run.teamMap.ownerOf(teamId);
     const type = file && kind !== "youtube" ? deckFileType(kind, file.mimeType) : null;
     const size = file && run.present.get(file.sha256);
@@ -733,12 +738,15 @@ async function importMedia(run: ImportRun) {
     }
     const what = kind === "youtube" ? { youtubeId: youtube! } : { storageKey: file!.sha256 };
     const of = { ownerScope: owner.ownerScope, ownerUserId: owner.ownerUserId, ownerTeamId: owner.ownerTeamId };
-    if (await tx.mediaFile.count({ where: { ...of, ...what, deletedAt: null } })) {
+    const there = await tx.mediaFile.findFirst({ where: { ...of, ...what, deletedAt: null }, select: { id: true } });
+    if (there) {
+      run.mediaIds.set(id, there.id);
       summary.result.kept.media += 1;
       continue;
     }
     const usual = readMediaUse(use);
-    await tx.mediaFile.create({
+    const made = await tx.mediaFile.create({
+      select: { id: true },
       data: {
         ...of,
         ...what,
@@ -751,8 +759,27 @@ async function importMedia(run: ImportRun) {
         ...(kind === "youtube" && { previewedAt: new Date() }),
       },
     });
+    run.mediaIds.set(id, made.id);
     summary.result.created.media += 1;
     if (file) summary.result.created.files += 1;
+  }
+}
+
+/** Media's collections, with what of them came in; one of the same name and content its new owner has already is kept as it is. */
+async function importCollections({ tx, content, teamMap, mediaIds, importerId }: ImportRun) {
+  for (const { teamId, name, shown, media } of content.collections) {
+    const look = CollectionShownSchema.safeParse(shown).data;
+    if (!look) continue;
+    const { ownerScope, ownerUserId, ownerTeamId } = teamMap.ownerOf(teamId);
+    const of = { ownerScope, ownerUserId, ownerTeamId, name: name.slice(0, 120) };
+    const held = [...new Set(media.flatMap((one) => mediaIds.get(one) ?? []))];
+    const kinds = new Map((await tx.mediaFile.findMany({ where: { id: { in: held } }, select: { id: true, kind: true } })).map((one) => [one.id, COLLECTION_PARTS[one.kind as MediaKind]]));
+    const room: Record<CollectionPart, number> = { ...COLLECTION_MAX };
+    // No more of each than it can hold: a list written by hand could say anything.
+    const items = held.filter((one) => kinds.has(one) && room[kinds.get(one)!]-- > 0);
+    const alike = await tx.mediaCollection.findMany({ where: of, select: { items: { orderBy: { position: "asc" }, select: { mediaId: true } } } });
+    if (alike.some((one) => one.items.map((item) => item.mediaId).join() === items.join())) continue;
+    await tx.mediaCollection.create({ data: { ...of, shown: look, createdByUserId: importerId, items: { create: items.map((mediaId, position) => ({ mediaId, position })) } } });
   }
 }
 

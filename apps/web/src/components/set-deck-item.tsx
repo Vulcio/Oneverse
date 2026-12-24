@@ -3,6 +3,8 @@ import { publicEnvValue } from "@oneverse/app/public-env";
 import { DeckSlideView } from "@oneverse/screen/components/deck-slide";
 import { Button } from "@oneverse/ui/components/button";
 import { FieldError } from "@oneverse/ui/components/field";
+import { cn } from "@oneverse/ui/lib/utils";
+import { CollectionChangesNotice, useCollectionChanges } from "@oneverse/planning/components/set-collection-changes";
 import { WandSparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +17,7 @@ export function slidesUrl(deckId?: string, kind: "decks" | "quizzes" = "decks"):
 }
 
 /** A deck in a set (issue #646): its slides as the screens show them, each with its notes. */
-export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** A quiz on its own (issue #709): its deck is the quiz's one slide. */ quiz?: boolean }) {
+export function DeckItemSlides({ deck, quiz = false, leaving }: { deck: SetItemDeck; /** The slides of photos or tracks taken out of the collection they came from (issue #910). */ leaving?: readonly string[]; /** A quiz on its own (issue #709): its deck is the quiz's one slide. */ quiz?: boolean }) {
   const { t } = useTranslation();
   const { width, height } = deck.document.size;
   const shown = deck.document.slides.filter((slide) => !slide.hidden);
@@ -28,9 +30,9 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
         {shown.map((slide, index) => {
           const sound = slide.elements.find((element) => element.kind === "sound");
           return (
-            <li key={slide.id} className="flex flex-col gap-1 text-sm">
+            <li key={slide.id} className={cn("flex flex-col gap-1 text-sm", leaving?.includes(slide.id) && "opacity-50")}>
               <span>
-                {index + 1}. {deckSlideName(slide, "")}
+                {index + 1}. {deckSlideName(slide, "")} {leaving?.includes(slide.id) ? t("media.collections.changes.out") : null}
               </span>
               <audio controls preload="none" src={deck.files.find((file) => file.id === sound?.file)?.url} className="w-full max-w-md" aria-label={deckSlideName(slide, "")} />
             </li>
@@ -47,18 +49,29 @@ export function DeckItemSlides({ deck, quiz = false }: { deck: SetItemDeck; /** 
       ) : null}
       <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((slide, index) => (
-          <li key={slide.id} className="flex flex-col gap-1.5">
+          <li key={slide.id} className={cn("flex flex-col gap-1.5", leaving?.includes(slide.id) && "opacity-50")}>
             <div className="relative overflow-hidden rounded-md border bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
               <DeckSlideView deck={deck.document} slide={slide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes }} step={deckSlideFace(slide)} />
             </div>
             <span className="text-xs text-muted-foreground">
-              {index + 1}. {deckSlideName(slide, "")}
+              {index + 1}. {deckSlideName(slide, "")} {leaving?.includes(slide.id) ? t("media.collections.changes.out") : null}
             </span>
             {slide.notes ? <p className="text-xs whitespace-pre-line">{slide.notes}</p> : null}
           </li>
         ))}
       </ol>
     </div>
+  );
+}
+
+/** A set's own photos, video or audio, and what changed since in the collection they came from (issue #910), for who may change them. */
+export function SetMediaSlides({ setlistId, itemId, deck, canEdit, onChanged }: { setlistId: string; itemId: string; deck: SetItemDeck; canEdit: boolean; onChanged: () => void }) {
+  const changes = useCollectionChanges(setlistId, itemId, canEdit && deck.media?.kind !== "video", deck);
+  return (
+    <>
+      {changes ? <CollectionChangesNotice setId={setlistId} itemId={itemId} changes={changes} onChanged={onChanged} /> : null}
+      <DeckItemSlides deck={deck} leaving={changes?.removed} />
+    </>
   );
 }
 
