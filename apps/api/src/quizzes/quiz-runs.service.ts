@@ -4,6 +4,7 @@ import {
   deckSlides,
   normalizeQuizRunCode,
   QUIZ_ANSWER_GRACE_MS,
+  QUIZ_RUN_CODE_ALPHABET,
   QUIZ_RUN_CODE_LENGTH,
   QUIZ_RUN_LIMITS,
   quizAnswerCheck,
@@ -36,7 +37,7 @@ import {
   type SyncPresenting,
 } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { JwtVerifierService } from "../auth/jwt-verifier.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
@@ -45,7 +46,6 @@ import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
-import { newJoinCode } from "./join-code.js";
 import { presentQuizFiles, QUIZ_FILE_SELECT } from "./quiz-files.js";
 import { isBadWords } from "./word-filter.js";
 
@@ -139,9 +139,12 @@ export class QuizRunsService {
 
   /** A new run with a code no open run has. */
   private async create(data: { quizId: string; hostUserId: string | null; deckId: string | null; setlistId: string | null }, db: Prisma.TransactionClient = this.prisma.client): Promise<string> {
-    const code = await newJoinCode(db);
-    if (!code) throw new ConflictException("No code is free: try again");
-    return (await db.quizRun.create({ data: { ...data, code }, select: { id: true } })).id;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const code = Array.from({ length: QUIZ_RUN_CODE_LENGTH }, () => QUIZ_RUN_CODE_ALPHABET[randomInt(QUIZ_RUN_CODE_ALPHABET.length)]).join("");
+      if (await db.quizRun.findFirst({ where: { code, open: true }, select: { id: true } })) continue;
+      return (await db.quizRun.create({ data: { ...data, code }, select: { id: true } })).id;
+    }
+    throw new ConflictException("No code is free: try again");
   }
 
   /** Moves a run: a question asked (its time starts), its results (its time stops), back to waiting, or over. */

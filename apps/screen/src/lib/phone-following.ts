@@ -1,4 +1,4 @@
-import { ApiError, SYNC_PATH, type PhoneContent, type PhoneLinkOpened, type PhonePlace, type SyncClientMessage, type SyncServerMessage } from "@oneverse/core";
+import { ApiError, SYNC_PATH, type PhoneItem, type PhoneLinkOpened, type PhonePlace, type SyncClientMessage, type SyncServerMessage } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { useEffect, useState } from "react";
 import { apiClient } from "#/lib/api-client";
@@ -9,13 +9,13 @@ const SILENT_MS = 40_000;
 
 export type PhoneFollowing =
   | { status: "loading" }
-  /** Nothing is shared with this code; or too many phones are, or are opening it, at once. */
-  | { status: "missing" | "full" | "busy" }
-  | { status: "following"; set: PhoneLinkOpened["set"]; content: PhoneContent; at: PhonePlace; online: boolean };
+  /** The link opens nothing, or was turned off; or too many phones have it open, or are opening it, at once. */
+  | { status: "missing" | "ended" | "full" | "busy" }
+  | { status: "following"; set: PhoneLinkOpened["set"]; items: PhoneItem[]; at: PhonePlace; online: boolean };
 
 /**
- * What a phone following a set shows (issue #818): its code opened once, then
- * heard on /sync. What was last shown stays while it reconnects - by itself,
+ * A set's public page (issue #818): its code opened once, then the set, and
+ * where it is, heard on /sync. What was last shown stays while it reconnects - by itself,
  * and at once when the phone is picked up again.
  */
 export function usePhoneFollowing(code: string): PhoneFollowing {
@@ -56,11 +56,11 @@ export function usePhoneFollowing(code: string): PhoneFollowing {
         return again();
       }
       if (stopped) return;
-      const { set, token } = opened;
+      const { set } = opened;
       const mine = new WebSocket(`${getApiUrl().replace(/^http/, "ws")}${SYNC_PATH}`);
       socket = mine;
       heardAt = Date.now();
-      mine.onopen = () => send({ type: "phone-watch", token });
+      mine.onopen = () => send({ type: "phone-watch", code });
       mine.onmessage = (event) => {
         heardAt = Date.now();
         const message = JSON.parse(String(event.data)) as SyncServerMessage;
@@ -69,9 +69,12 @@ export function usePhoneFollowing(code: string): PhoneFollowing {
           return stop();
         }
         if (message.type !== "phone") return;
+        if (message.ended) {
+          setState({ status: "ended" });
+          return stop();
+        }
         attempts = 0;
-        setState((now) => ({ status: "following", set, content: message.content ?? (now.status === "following" ? now.content : { kind: "waiting" }), at: message.at, online: true }));
-        if (message.content?.kind === "ended") stop();
+        setState((now) => ({ status: "following", set, items: message.items ?? (now.status === "following" ? now.items : []), at: message.at, online: true }));
       };
       mine.onclose = () => {
         if (stopped || socket !== mine) return;

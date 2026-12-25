@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { PHONES_MAX, type PhoneContent, type PhonePlace, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
+import { PHONES_MAX, type PhoneItem, type PhonePlace, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
 import { countFollowers, keepFollowers } from "../phones/phone-channel.js";
 import type { PhonesService } from "../phones/phones.service.js";
 import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js";
@@ -8,9 +8,9 @@ import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js
 const PHONE_GONE_MS = PRESENCE_MS * 3;
 
 /**
- * The phones following sets (issue #818): connections without an account,
- * told what's shown each time it changes and nothing else. They aren't
- * members of the set - nobody sees who follows, only how many.
+ * The phones with a set's public page open (issues #818, #933): connections
+ * without an account, sent the set, then where what's presented is on it.
+ * They aren't members of the set - nobody sees who they are, only how many.
  */
 export class PhoneFollowers {
   private readonly logger = new Logger("Phones");
@@ -29,11 +29,11 @@ export class PhoneFollowers {
     private readonly showing: (setId: string) => Promise<{ presenting: SyncPresenting | null; stage: SyncStage | null }>,
   ) {}
 
-  async watch(connection: Connection, token: unknown) {
-    const setId = typeof token === "string" && token.length <= 64 ? await this.phones.setOf(token) : null;
-    if (!setId) return this.hub.send(connection, { type: "phone", content: { kind: "ended" }, at: {} });
+  async watch(connection: Connection, code: unknown) {
+    const setId = typeof code === "string" && code.length <= 64 ? await this.phones.setOf(code) : null;
+    if (!setId) return this.hub.send(connection, { type: "phone", at: {}, ended: true });
     if (connection.phone?.setId !== setId && (await countFollowers(setId)) >= PHONES_MAX) return this.hub.send(connection, { type: "error", code: "full", message: "Too many phones follow this set" });
-    connection.phone = { setId, token: token as string, content: null, at: null };
+    connection.phone = { setId, code: code as string, page: null, at: null };
     await this.count(setId);
     await this.changed(setId);
   }
@@ -73,21 +73,22 @@ export class PhoneFollowers {
     if (this.starting.has(setId)) void this.changed(setId);
   }
 
-  /** The set's link was stopped, or another made: the phones of the one before are told it's over. */
+  /** The set's link was turned off, or another made: the phones of the one before are told. */
   async linkChanged(setId: string) {
     const followed = this.on(setId);
     if (followed.length === 0) return;
-    const token = await this.phones.tokenOf(setId);
+    const ended = new Set<string>();
+    for (const code of new Set(followed.map((one) => one.phone!.code))) if ((await this.phones.setOf(code)) !== setId) ended.add(code);
     for (const connection of followed) {
-      if (connection.phone?.token === token) continue;
-      this.hub.send(connection, { type: "phone", content: { kind: "ended" }, at: {} });
+      if (!connection.phone || !ended.has(connection.phone.code)) continue;
+      this.hub.send(connection, { type: "phone", at: {}, ended: true });
       connection.phone = undefined;
       connection.socket.close(1000, "Ended");
     }
     await this.count(setId);
   }
 
-  /** Every PRESENCE_MS: how many there are, those gone without a word dropped, links past their time ended. */
+  /** Every PRESENCE_MS: how many there are, those gone without a word dropped, and what no announcement said (a song or a presentation edited). */
   async keep() {
     const now = Date.now();
     const sets = new Set(this.counted);
@@ -99,6 +100,7 @@ export class PhoneFollowers {
     for (const setId of sets) {
       await this.linkChanged(setId);
       await this.count(setId);
+      void this.changed(setId);
     }
   }
 
@@ -119,25 +121,24 @@ export class PhoneFollowers {
 
   private async sendShown(setId: string) {
     const { presenting, stage } = await this.showing(setId);
-    const { content, at } = await this.phones.shown(setId, presenting, stage);
-    if (content.kind === "quiz" && !content.code) this.starting.add(setId);
+    const { page, at } = await this.phones.shown(setId, presenting, stage);
+    if (at.quiz && !at.quiz.code) this.starting.add(setId);
     else this.starting.delete(setId);
     // Written out once for all of them, not once each.
-    const contentKey = JSON.stringify(content);
     const atKey = JSON.stringify(at);
-    const whole = message(content, at);
+    const whole = message(page.items, at);
     const moved = message(undefined, at);
     for (const connection of this.on(setId)) {
       const phone = connection.phone!;
       if (connection.socket.readyState !== connection.socket.OPEN) continue;
-      if (phone.content !== contentKey) connection.socket.send(whole);
+      if (phone.page !== page.key) connection.socket.send(whole);
       else if (phone.at !== atKey) connection.socket.send(moved);
-      phone.content = contentKey;
+      phone.page = page.key;
       phone.at = atKey;
     }
   }
 }
 
-function message(content: PhoneContent | undefined, at: PhonePlace): string {
-  return JSON.stringify({ type: "phone", ...(content && { content }), at } satisfies SyncServerMessage);
+function message(items: PhoneItem[] | undefined, at: PhonePlace): string {
+  return JSON.stringify({ type: "phone", ...(items && { items }), at } satisfies SyncServerMessage);
 }

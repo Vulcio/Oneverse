@@ -276,6 +276,16 @@ Pour qui vous ne pouvez pas choisir là - un musicien invité, par exemple - **C
 
 Une personne avec qui un déroulé est partagé, par lien ou par son nom, peut **Quitter le déroulé** à tout moment. Partagé avec une équipe ou une organisation, il reste dans les déroulés de ses membres.
 
+### Avec un lien public
+
+**Lien public**, sur la page d'un déroulé, dans le panneau Synchro de Live et dans la console de l'opérateur, donne une adresse que n'importe qui peut ouvrir, sur un téléphone ou un ordinateur, sans compte : envoyez-la, ou faites scanner son code QR (**Afficher le code en plein écran** le rend assez grand pour être scanné à quelques pas). Tant que votre serveur l'essaie, seuls ses administrateurs le voient (voir [Fonctionnalités](/fr/admin/#fonctionnalités)).
+
+La page contient tout le déroulé, que quelqu'un présente ou non : les paroles de chaque chant en grand, sur une couleur à lui, les passages de la Bible, les diapositives et les photos, avec leurs crédits. On la fait défiler comme on veut, ou on va droit à un chant depuis **Ce que contient le déroulé**. **Taille du texte, clair ou sombre** propose trois tailles et le clair ou le sombre, qui suit le téléphone tant qu'on n'a pas choisi. Une modification du déroulé s'affiche toute seule.
+
+Quand vous présentez, depuis Live ou la console de l'opérateur, la page vous suit : les paroles du moment ressortent, ligne par ligne quand vous [suivez la musique](/fr/screens/#suivre-la-musique), et une diapositive s'anime comme sur un écran. Qui fait défiler la page garde sa place ; **Revenir au direct** le ramène où vous en êtes. Quand vous jouez un [quiz](/fr/sets/#quiz), on y répond sur la même page.
+
+Le lien marche jusqu'à ce que vous appuyiez sur **Désactiver** ; rouvert ensuite, **Lien public** en crée un autre. Qui peut modifier le déroulé ou piloter ses écrans peut le créer et le désactiver. Vous voyez combien de téléphones l'ont ouvert, sans les noms ; ils peuvent être jusqu'à 1 000. La page ne montre jamais les accords, vos notes, les diapositives masquées ni ce que demande un quiz avant qu'il soit joué, mais elle montre le reste du déroulé à l'avance : gardez une surprise dans une diapositive masquée. Quiconque reçoit le lien peut la lire : vérifiez que vos licences de chants et de Bibles permettent de les montrer ainsi.
+
 ## Passer un déroulé à une équipe, ou l'inverse
 
 Changez le **Propriétaire** dans **Détails**. Quand un déroulé personnel passe à une équipe, vos chants personnels y restent : ils sont partagés en lecture seule avec l'équipe et indiqués comme les vôtres. Un administrateur de l'équipe peut **Demander ce chant**, et vous pouvez le **Céder à l'équipe** - le chant devient alors celui de l'équipe.

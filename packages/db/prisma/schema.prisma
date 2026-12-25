@@ -1727,25 +1727,22 @@ model Setlist {
   liveSessions      LiveSession[]
   /// Its quizzes played from Live (issue #709).
   quizRuns          QuizRun[]
-  /// Followed on phones (issue #818).
+  /// Its public link (issue #818).
   phoneLink         SetPhoneLink?
 
   @@index([ownerUserId])
   @@index([ownerTeamId])
 }
 
-/// A set followed on phones (issue #818): one link each. Whoever has its code
-/// sees what's shown now, without an account, until it's stopped, its Live ends
-/// or `expiresAt`; then it's deleted. The set is read as whoever shared it.
+/// A set's public link (issues #818, #933): one each. Whoever has it sees the
+/// set's words and slides, without an account, until it's turned off; then it's
+/// deleted. The set is read as whoever turned it on.
 model SetPhoneLink {
   setlistId       String   @id
-  /// Six characters, as a quiz's: never one an open quiz has.
+  /// Long enough not to be guessed (`newCode()` in phones.service.ts).
   code            String   @unique
-  /// What a phone follows it with once its code opened it: long, so it can't be guessed on /sync.
-  token           String   @unique
   createdByUserId String
   createdAt       DateTime @default(now())
-  expiresAt       DateTime
 
   setlist   Setlist @relation(fields: [setlistId], references: [id], onDelete: Cascade)
   createdBy User    @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
