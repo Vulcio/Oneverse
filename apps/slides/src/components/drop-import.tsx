@@ -1,9 +1,8 @@
-import { FileUp } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FileDrop } from "@oneverse/ui/components/file-drop";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { toast } from "@oneverse/ui/components/toast";
-import { droppedFiles } from "@oneverse/ui/lib/dropped-files";
 import { ownerRequest } from "#/components/deck-actions";
 import { importAsDeck, importedName, isImportable, useNotTaken } from "#/lib/import-file";
 
@@ -25,7 +24,6 @@ export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { o
   const { t } = useTranslation();
   const notTaken = useNotTaken();
   const [sending, setSending] = useState<DroppedFile[]>([]);
-  const [over, setOver] = useState(false);
   const keys = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // As the page is once a file is sent, not as it was when it was dropped.
@@ -52,43 +50,11 @@ export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { o
       });
     }
   };
-  const take = async (transfer: DataTransfer) => {
-    const files = await droppedFiles(transfer);
+  const take = (files: File[]) => {
     const refused = notTaken(files);
     if (refused) toast.error(refused);
     send(files.filter(isImportable), owner);
   };
-
-  const onDrag = useEffectEvent((event: DragEvent) => {
-    if (!event.dataTransfer?.types.includes("Files")) return;
-    // A dialog's file field takes files itself.
-    if (event.target instanceof HTMLInputElement && event.target.type === "file") return;
-    // Never the browser's own: it would open the file in the page's place.
-    event.preventDefault();
-    if (paused) {
-      event.dataTransfer.dropEffect = "none";
-      return;
-    }
-    event.dataTransfer.dropEffect = "copy";
-    if (event.type === "drop") {
-      setOver(false);
-      void take(event.dataTransfer);
-    } else setOver(true);
-  });
-  // Out of the window, not from one part of the page to another.
-  const onLeave = useEffectEvent((event: DragEvent) => {
-    if (!event.relatedTarget) setOver(false);
-  });
-  useEffect(() => {
-    const drag = (event: DragEvent) => onDrag(event);
-    const leave = (event: DragEvent) => onLeave(event);
-    for (const type of ["dragenter", "dragover", "drop"] as const) window.addEventListener(type, drag);
-    window.addEventListener("dragleave", leave);
-    return () => {
-      for (const type of ["dragenter", "dragover", "drop"] as const) window.removeEventListener(type, drag);
-      window.removeEventListener("dragleave", leave);
-    };
-  }, []);
   // Leaving while files are being sent would lose them: the browser asks.
   const busy = sending.length > 0;
   useEffect(() => {
@@ -101,16 +67,12 @@ export function useDropImport({ owner, ownerName, paused, onStart, onSent }: { o
   return {
     sending,
     send,
-    cover: over ? (
-      <div className="pointer-events-none absolute inset-0 z-40 bg-background/95 p-4" data-testid="drop-cover">
-        <div className="flex size-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/5 p-6 text-center">
-          <FileUp className="size-10 text-primary" />
-          <p className="text-lg font-semibold">{t("slidesApp.drop.title")}</p>
-          <p className="text-muted-foreground">{ownerName ? t("slidesApp.drop.forOwner", { name: ownerName }) : t("slidesApp.drop.forMe")}</p>
-          <p className="text-sm text-muted-foreground">{t("slidesApp.drop.kinds")}</p>
-        </div>
-      </div>
-    ) : null,
+    cover: (
+      <FileDrop onFiles={take} paused={paused} title={t("slidesApp.drop.title")} className="absolute">
+        <p className="text-muted-foreground">{ownerName ? t("slidesApp.drop.forOwner", { name: ownerName }) : t("slidesApp.drop.forMe")}</p>
+        <p className="text-sm text-muted-foreground">{t("slidesApp.drop.kinds")}</p>
+      </FileDrop>
+    ),
   };
 }
 

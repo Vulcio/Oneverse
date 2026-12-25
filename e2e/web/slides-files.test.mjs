@@ -2,7 +2,7 @@
 // and a presentation looked through without the editor.
 import { chromium } from "playwright";
 import PptxGenJS from "pptxgenjs";
-import { ONEVERSE, SLIDES, api, finish, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, SLIDES, api, dragFiles, finish, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -33,15 +33,7 @@ const signIn = async (who, on) => {
   await on.getByTestId("decks-title").waitFor();
 };
 /** Files held over the page; the drop is another call, with `type` "drop". */
-const drag = (type, files, on = "main") =>
-  page.evaluate(
-    ({ type, files, on }) => {
-      const transfer = new DataTransfer();
-      for (const { name, base64 } of files) transfer.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], name));
-      document.querySelector(on).dispatchEvent(new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }));
-    },
-    { type, files, on },
-  );
+const drag = (type, files, on) => dragFiles(page, type, files, on);
 
 const browser = await chromium.launch();
 try {

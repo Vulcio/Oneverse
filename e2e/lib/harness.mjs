@@ -343,3 +343,17 @@ export async function closeAddToSet(page) {
   await page.getByTestId("set-add-done").click();
   await page.getByTestId("set-add-panel").waitFor({ state: "detached" });
 }
+
+/** Files held over the page, or dropped on it, as from the desktop. */
+export const dragFiles = (page, type, files, on = "main") =>
+  page.evaluate(
+    ({ type, files, on }) => {
+      const transfer = new DataTransfer();
+      for (const { name, base64, mime } of files) transfer.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], name, { type: mime }));
+      const event = new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true });
+      document.querySelector(on).dispatchEvent(event);
+      // Left to the browser, it would open the file in the page's place.
+      if (!event.defaultPrevented) throw new Error("left to the browser");
+    },
+    { type, files, on },
+  );
