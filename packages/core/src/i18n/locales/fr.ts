@@ -7153,7 +7153,6 @@ const fr: Messages = {
     back: "Retour",
     keysAlone: "Espace : défilement · ↑ ↓ : faire défiler",
     start: "Live",
-    resume: "Reprendre le Live",
     nextUp: "Ensuite : {{title}}",
     nextHidden: "Chant suivant",
     endOfSet: "Fin du déroulé",

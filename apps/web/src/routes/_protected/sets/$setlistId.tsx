@@ -1,7 +1,7 @@
 import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Mic, MonitorPlay, RotateCcw } from "lucide-react";
+import { MonitorPlay, RotateCcw } from "lucide-react";
 import { watchSet } from "@oneverse/app/set-watch";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -88,15 +88,12 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { session, teams, offline } = Route.useRouteContext();
-  const { mode } = useMode();
   const [set, setSet] = useState<SetlistDetail>(loaded);
   const [error, setError] = useState<string | null>(null);
   const phones = usePhoneSharing(set.id);
   // Where it got to in Live (issue #153): Live picks up there.
   // Following the leader in a session: the songs they played, and only they start from the top (issue #200).
   const { progress, shared: playedShared } = useShownSetProgress(set.id);
-  const resumeAt = resumeItemOf(progress, set.items.map((item) => item.id));
-  const resuming = !!progress && resumeAt !== set.items[0]?.id;
 
   // Re-sync after navigating to another set or a router.invalidate().
   useEffect(() => setSet(loaded), [loaded]);
@@ -169,13 +166,6 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
             <Button variant="outline" onClick={() => clearSetProgress(set.id)} data-testid="set-progress-clear">
               <RotateCcw />
               {t("sets.fromTheTop")}
-            </Button>
-          ) : null}
-          {/* Back to the song, in Live; from Edit and Practice, the mode switch above goes there. */}
-          {mode === "live" && resumeAt ? (
-            <Button render={<Link to="/sets/$setlistId/live/$itemId" params={{ setlistId: set.id, itemId: resumeAt }} />} data-testid="set-live">
-              <Mic />
-              {resuming ? t("live.resume") : t("live.start")}
             </Button>
           ) : null}
           {/* On a screen paired before, with one tap (issue #786). */}

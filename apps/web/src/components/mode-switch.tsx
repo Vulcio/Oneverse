@@ -29,16 +29,17 @@ export function ModeSwitch({ className, picker = false, named = false }: { class
   const navigate = useNavigate();
 
   function choose(next: AppMode) {
-    if (next === mode) return;
+    // The set's page, opened by its name in Live (?overview, issue #939): Live, chosen already or not, goes to the song from it.
+    const setPage = SET_PAGE.exec(pathname);
+    const toSong = setPage && next === "live" && overview;
+    if (next === mode && !toSong) return;
     setMode(next);
+    if (toSong) void navigate({ to: "/sets/$setlistId", params: { setlistId: setPage[1]! }, replace: true });
     const setSong = SET_SONG.exec(pathname);
     if (setSong && (next === "live" || mode === "live")) {
       const params = { setlistId: setSong[1]!, itemId: setSong[3]! };
       void navigate(next === "live" ? { to: "/sets/$setlistId/live/$itemId", params } : { to: "/sets/$setlistId/songs/$itemId", params });
     }
-    // The set's page, kept open by its name in Live (?overview): into Live from it now.
-    const setPage = SET_PAGE.exec(pathname);
-    if (setPage && next === "live" && overview) void navigate({ to: "/sets/$setlistId", params: { setlistId: setPage[1]! }, replace: true });
     // A library song full screen, leaving Live: back to its page (which opens Live by itself).
     const librarySong = LIBRARY_LIVE.exec(pathname);
     if (librarySong && mode === "live") void navigate({ to: "/library/$songVersionId", params: { songVersionId: librarySong[1]! } });

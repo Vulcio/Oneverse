@@ -120,7 +120,7 @@ await step("Live on a set opens its first song full screen, dark, with no theme 
   await page.goto(`${WEB}/sets/${set.id}`);
   await page.waitForLoadState("networkidle");
   // The mode switch goes there: no Live button of the page's own (issue #939).
-  if (await page.getByTestId("set-live").count()) throw new Error("a Live button in Practice");
+  if (await page.getByRole("main").getByRole("link", { name: "Live", exact: true }).count()) throw new Error("a Live button in Practice");
   await chooseMode(page, "Live");
   await page.waitForURL(`**/sets/${set.id}/live/${firstItem.id}`);
   await page.getByTestId("live-view").waitFor();
@@ -229,22 +229,25 @@ await step("the songs played are ticked on the set's page; Live resumes where it
   await page.getByTestId("live-set").getByRole("link", { name: `Gig ${stamp}` }).click();
   await page.getByRole("heading", { name: `Gig ${stamp}` }).waitFor();
   if ((await html()).mode !== "live") throw new Error("left Live");
-  await page.getByTestId("set-live").getByText("Resume Live").waitFor();
-  if ((await page.getByTestId("set-live").getAttribute("href")) !== `/sets/${set.id}/live/${secondItem.id}`) throw new Error(await page.getByTestId("set-live").getAttribute("href"));
+  if (await page.getByRole("main").getByRole("link", { name: /^(Resume )?Live$/ }).count()) throw new Error("a Live button on the set's page");
   // It stays there when reloaded.
   await page.reload();
   await page.waitForLoadState("networkidle");
+  // Live in the mode switch, chosen already, goes back to the song.
+  await chooseMode(page, "Live");
+  await page.waitForURL(`**/live/${secondItem.id}`);
+  await page.getByTestId("live-set").getByRole("link", { name: `Gig ${stamp}` }).click();
   // From the top: nothing played, Live from the first song.
   await page.getByTestId("set-progress-clear").click();
-  await page.getByTestId("set-live").getByText("Live", { exact: true }).waitFor();
+  await page.getByTestId("set-progress-clear").waitFor({ state: "detached" });
   if (await page.locator("[data-played]").count()) throw new Error("still ticked");
-  await page.getByTestId("set-live").click();
+  await chooseMode(page, "Live");
   await page.waitForURL(`**/live/${firstItem.id}`);
   // The same from the name in the sidebar; the mode switch goes into Live from there too.
   await page.getByTestId("sidebar-panel-title").getByText(`Gig ${stamp}`).click();
   await page.getByRole("heading", { name: `Gig ${stamp}` }).waitFor();
   await chooseMode(page, "Edit");
-  await page.getByTestId("set-live").waitFor({ state: "detached" });
+  await checked("Edit");
 });
 
 await step("in Live, picking a set opens it straight into Live, at the song last played; its × goes back to the sets", async () => {

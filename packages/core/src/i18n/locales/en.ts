@@ -7154,7 +7154,6 @@ const en = {
     back: "Back",
     keysAlone: "Space: autoscroll · ↑ ↓: scroll",
     start: "Live",
-    resume: "Resume Live",
     nextUp: "Next: {{title}}",
     nextHidden: "Next song",
     endOfSet: "End of the set",
