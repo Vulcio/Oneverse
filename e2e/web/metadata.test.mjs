@@ -28,6 +28,7 @@ await signIn(page, me);
 
 await step("Auto detect: one match per release, the first release first, from all three", async () => {
   await page.goto(`${WEB}/library/${song.id}`);
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Find song info" }).click();
   const matches = page.getByTestId("metadata-matches").getByRole("listitem");
   await matches.first().waitFor();
@@ -78,6 +79,8 @@ await step("its Deezer track on Links", async () => {
 
 await step("adding a song: the search runs by itself, Use all", async () => {
   await page.goto(`${WEB}/library/new`);
+  // A name typed before the page has hydrated is lost, and nothing is searched.
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("Song name").fill(`Cornerstone ${stamp}`);
   await page.getByText("Found online for this name", { exact: false }).waitFor({ timeout: 15000 });
   // No artist typed: every band's song with that name, the oldest first; the one on Album 1 chosen.
