@@ -315,7 +315,7 @@ check("…the hidden slide still hidden, its picture, and its shape coming in on
 const lockedOdp = await importedDeck("Locked.odp", new Blob([noticesOdp({ password: true })]));
 check("…one a password protects says so", lockedOdp.importing?.state === "failed" && lockedOdp.importing.error === "This presentation is protected by a password: save it without one, then import it again", JSON.stringify(lockedOdp.importing ?? lockedOdp.taken));
 const cutOdp = await importedDeck("Cut.odp", odpBytes.slice(0, 900));
-check("…a damaged one too", cutOdp.importing?.state === "failed" && cutOdp.importing.error === "This presentation couldn't be read", JSON.stringify(cutOdp.importing ?? cutOdp.taken));
+check("…a damaged one too", cutOdp.importing?.state === "failed" && cutOdp.importing.error === "This presentation is damaged", JSON.stringify(cutOdp.importing ?? cutOdp.taken));
 
 // --- a PowerPoint's design (issue #720): its theme, and the slide layouts its slides use as the deck's layouts
 const designed = new PptxGenJS();
