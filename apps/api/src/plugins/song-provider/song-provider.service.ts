@@ -11,6 +11,7 @@ import {
   type SongProviderSongSummary,
 } from "@oneverse/core";
 import { SongProviderError, endpointUrl, songProviderArtistPicture, songProviderContent, songProviderSearch, songProviderSong } from "./song-provider-client.js";
+import { SHIR_ID, shirChart, shirEnabled, shirMatch, shirName, shirSearch } from "../shir-fr/shir-provider.js";
 import { activeSources, noteOutcome, sourceById, type ActiveSongProvider } from "./song-provider-sources.js";
 
 const SEARCH_LIMIT = 15;
@@ -79,6 +80,7 @@ export class SongProviderService {
   async lookupMatch(sourceId: string): Promise<ProviderMatch> {
     const parts = readSongProviderSourceId(sourceId);
     if (!parts) throw new NotFoundException("Not a song provider's song");
+    if (parts.providerId === SHIR_ID) return shirMatch(parts.songId);
     const provider = await sourceById(parts.providerId).catch(() => {
       throw new NotFoundException("That song provider was removed");
     });
@@ -108,32 +110,38 @@ export class SongProviderService {
 
   /** Whether any server is asked for chords, for the song content box to offer Find chords. */
   async chordsAvailable(): Promise<{ available: boolean; providers: string[] }> {
-    const providers = await activeSources("chords");
-    return { available: providers.length > 0, providers: providers.map((provider) => provider.name) };
+    const [providers, shir] = await Promise.all([activeSources("chords"), shirEnabled()]);
+    const names = [...providers.map((provider) => provider.name), ...(shir ? [shirName] : [])];
+    return { available: names.length > 0, providers: names };
   }
 
   /**
-   * Find chords: every server asked for chords, at once, each one's songs
-   * as it listed them (their page's address filled in where it gave none);
+   * Find chords: every server asked for chords, and shir.fr when its plugin
+   * is on, at once, each one's songs as it listed them (their page's address filled in where it gave none);
    * Find chords puts them together (`chordSongs` in core).
    */
   async searchChords(title: string, artist?: string | null, language?: string | null): Promise<{ answers: { provider: { id: string; name: string }; songs: SongProviderSongSummary[] }[]; unavailable: string[] }> {
-    const { answers, failed, asked } = await this.fromEach("chords", (provider) =>
-      songProviderSearch(provider, { title, ...(artist && { artist }), ...(language && { language }), limit: SEARCH_LIMIT }),
-    );
-    if (asked === 0) throw new ServiceUnavailableException("No song provider is set up for chords");
-    if (answers.length === 0) throw new ServiceUnavailableException("The song providers are unavailable — try again in a moment");
+    const [{ answers, failed, asked }, shir] = await Promise.all([
+      this.fromEach("chords", (provider) => songProviderSearch(provider, { title, ...(artist && { artist }), ...(language && { language }), limit: SEARCH_LIMIT })),
+      shirEnabled().then((on) => (on ? shirSearch(title, artist, SEARCH_LIMIT) : null)),
+    ]);
+    if (asked === 0 && !shir) throw new ServiceUnavailableException("No song provider is set up for chords");
+    if (answers.length === 0 && !shir?.songs) throw new ServiceUnavailableException("The song providers are unavailable — try again in a moment");
     return {
-      answers: answers.map(({ provider, value }) => ({
-        provider: { id: provider.id, name: provider.name },
-        songs: value.map((song) => ({ ...song, url: song.url ?? endpointUrl(provider.apiUrl, `/songs/${encodeURIComponent(song.id)}`) })),
-      })),
-      unavailable: failed.map((provider) => provider.name),
+      answers: [
+        ...answers.map(({ provider, value }) => ({
+          provider: { id: provider.id, name: provider.name },
+          songs: value.map((song) => ({ ...song, url: song.url ?? endpointUrl(provider.apiUrl, `/songs/${encodeURIComponent(song.id)}`) })),
+        })),
+        ...(shir?.songs ? [{ provider: { id: SHIR_ID, name: shirName }, songs: shir.songs }] : []),
+      ],
+      unavailable: [...failed.map((provider) => provider.name), ...(shir && !shir.songs ? [shirName] : [])],
     };
   }
 
   /** A chosen song's chords and lyrics - one of its versions, or its default chart - as ChordPro, with its details. */
   async chordContent(providerId: string, songId: string, versionId?: string | null): Promise<ChordContent> {
+    if (providerId === SHIR_ID) return shirChart(songId);
     const provider = (await activeSources("chords")).find((one) => one.id === providerId);
     if (!provider) throw new NotFoundException("That song provider isn't asked for chords");
     try {

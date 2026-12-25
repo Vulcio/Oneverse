@@ -190,6 +190,9 @@ export interface PluginSummary {
   sources?: SongProviderSourceSummary[];
 }
 
+/** The shir.fr plugin's Test connection (issue #925): how many songs it has and when they last changed, or what went wrong. */
+export type ShirTest = { ok: true; songs: number; updatedAt: string | null } | { ok: false; message: string };
+
 export interface PluginsSummary {
   plugins: PluginSummary[];
   /** Whether SETTINGS_ENCRYPTION_KEY is set: without it, servers' keys can't be saved. */

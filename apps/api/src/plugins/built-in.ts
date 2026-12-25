@@ -31,7 +31,17 @@ export const SONG_PROVIDER_PLUGIN: BuiltInPlugin = {
   docsPath: "/song-providers/",
 };
 
-export const BUILT_IN_PLUGINS: readonly BuiltInPlugin[] = [SONG_PROVIDER_PLUGIN];
+/** shir.fr's French worship songs (issue #925), read from the ZIP of ChordPro files they offer. */
+export const SHIR_FR_PLUGIN: BuiltInPlugin = {
+  id: "shir-fr",
+  version: "1.0.0",
+  label: "shir.fr",
+  description: "Chords and lyrics of about 1,200 French worship songs, from shir.fr.",
+  provides: ["chords"],
+  docsPath: "/song-providers/",
+};
+
+export const BUILT_IN_PLUGINS: readonly BuiltInPlugin[] = [SONG_PROVIDER_PLUGIN, SHIR_FR_PLUGIN];
 
 export const builtInPlugin = (id: string): BuiltInPlugin | undefined => BUILT_IN_PLUGINS.find((plugin) => plugin.id === id);
 

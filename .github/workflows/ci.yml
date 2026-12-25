@@ -253,6 +253,8 @@ jobs:
       SPOTIFY_ACCOUNTS_URL: "http://localhost:3999/spotify-accounts"
       YOUTUBE_API_URL: "http://localhost:3999/youtube"
       YOUVERSION_API_URL: "http://localhost:3999/youversion"
+      # shir.fr (issue #925), a stand-in with made-up songs (e2e/lib/fake-shir.mjs).
+      SHIR_FR_URL: "http://localhost:3989"
       PEXELS_API_URL: "http://localhost:3999/pexels"
       PIXABAY_API_URL: "http://localhost:3999/pixabay"
       # France's address base (issue #533); Photon's address is an Admin setting the suites set.

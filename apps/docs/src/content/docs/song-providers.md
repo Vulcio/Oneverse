@@ -3,11 +3,11 @@ title: Song providers
 description: Find chords and song info at outside servers, set one up as an admin, or run your own to the Song provider API.
 ---
 
-A **song provider** is a server outside Songverse that has songs: a publisher's catalogue, your church's own library, a converter for another service. Where an admin has connected one, Songverse can look songs up in it: their details and artwork in **Auto detect**, artists' pictures, and their chords and lyrics with **Find chords**. Songverse talks to every provider the same way, the **Song provider API**, so anyone can offer songs by running a server to it.
+A **song provider** is a server outside Songverse that has songs: a publisher's catalogue, your church's own library, a converter for another service. Where an admin has connected one, Songverse can look songs up in it: their details and artwork in **Auto detect**, artists' pictures, and their chords and lyrics with **Find chords**. Songverse talks to every provider the same way, the **Song provider API**, so anyone can offer songs by running a server to it. [shir.fr](#shirfr), with its French worship songs, is ready to be turned on.
 
 ## Find chords
 
-When a song provider is connected for chords, a song's **Song content** box (on **Song info**, while adding a song) shows **Find chords**, with the providers it looks in. It looks up the song's name; change what it looks for in its box and **Search**.
+When a song provider is connected for chords, or [shir.fr](#shirfr) is on, a song's **Song content** box (on **Song info**, while adding a song) shows **Find chords**, with the providers it looks in. It looks up the song's name; change what it looks for in its box and **Search**.
 
 Each song found is one row, even when several providers have it: its artist, album and year, and, when Auto detect's music services have the same song, **Also at** with their names (Apple Music, Deezer, Spotify, MusicBrainz). Under it are its versions - charts in another key, simpler, with a capo, from other people or sites - the best rated first. A rating counts how many people gave it, so a chart rated 4.7 by a hundred people comes before one rated 5 by one person. Each version shows its key, capo, who wrote it down, its rating and where it comes from (**From** a site **at** the provider that found it). The best one shows first; **Show its versions** lists them all.
 
@@ -19,7 +19,23 @@ On a song that exists, the Editor's **Replace from a file or paste…** has **Fi
 
 Only use a chart you have the rights to: the provider's line says what it allows.
 
+## shir.fr
+
+[shir.fr](http://shir.fr/) has the chords and lyrics of about 1,200 worship songs in French, checked by its volunteers, many of them from the *J'aime l'Éternel* (JEM) songbooks. Where an admin has turned it on, **Find chords** looks there too:
+
+- by the song's title, with or without accents, or by a line of its lyrics (three words or more);
+- each song shows who wrote it, and its numbers in the songbooks and on the albums it's from, such as JEM785;
+- its sections come in named (verses, chorus, bridge, pre-chorus…), a chorus sung again isn't written twice, and a modulation becomes a key change.
+
+shir.fr offers its sheets for free and asks one thing: that its name stays with them. So the song's copyright ends with "shir.fr"; please leave it there. It gives no rights to the songs themselves: to project the lyrics or perform a song in public, church included, your church needs its own licences (in France, LTC for the lyrics and SACEM for the performance).
+
 <div data-audience="admin">
+
+## Turning shir.fr on
+
+In **Admin > Plugins**, turn the **shir.fr** plugin **On** (or list `shir-fr` in the `PLUGINS_ENABLED` environment variable). There's no key to enter. **Test connection** says how many songs it has and when they last changed.
+
+Songverse's server reads the file of all its songs that shir.fr offers (under 1 MB) when someone first looks for one, and asks again once a day whether it changed. It keeps them in memory only: a song is saved when someone takes it. If shir.fr stops answering, the songs already read stay available until the server restarts. shir.fr has no working `https://` address, so its songs are read over plain `http://`; nothing about your server or your people is sent to it.
 
 ## Connecting a provider
 
@@ -60,4 +76,4 @@ The full description is an OpenAPI 3.1 file, [`docs/song-provider-api.json`](htt
 
 ## Plugins
 
-A plugin adds a source of songs to Songverse: the Song provider plugin is the first, built into Songverse. Each says what it provides - song info, artwork, artists' pictures, chords and lyrics - and Songverse asks it where those are used: Auto detect, a song's artwork, an artist's page, Find chords. For now every plugin is built in, trusted like the rest of Songverse; installing plugins from elsewhere, each kept apart from the server, comes later.
+A plugin adds a source of songs to Songverse. Two are built in: Song provider and shir.fr. Each says what it provides - song info, artwork, artists' pictures, chords and lyrics - and Songverse asks it where those are used: Auto detect, a song's artwork, an artist's page, Find chords. For now every plugin is built in, trusted like the rest of Songverse; installing plugins from elsewhere, each kept apart from the server, comes later.

@@ -1,4 +1,4 @@
-import { SONG_PROVIDER_HOOKS, type PluginSummary, type SongProviderHook, type SongProviderSourceSummary } from "@oneverse/core";
+import { SONG_PROVIDER_HOOKS, type PluginSummary, type ShirTest, type SongProviderHook, type SongProviderSourceSummary } from "@oneverse/core";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ArrowUp, ExternalLink, Plug } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -121,12 +121,47 @@ function PluginCard({ plugin, encryptionKey }: { plugin: PluginSummary; encrypti
           </FieldError>
         ) : null}
         {plugin.sources ? <SongProviderSources sources={plugin.sources} encryptionKey={encryptionKey} /> : null}
+        {plugin.id === "shir-fr" ? <ShirTestButton /> : null}
         <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={docsPageUrl(plugin.docsPath.replace(/^\/|\/$/g, ""), i18n.language)} target="_blank" rel="noreferrer">
           {t("plugins.docs")}
           <ExternalLink className="size-3.5" aria-hidden />
         </a>
       </CardContent>
     </Card>
+  );
+}
+
+/** Whether shir.fr answers (issue #925), with how many songs it has and when they last changed. */
+function ShirTestButton() {
+  const { t, i18n } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [tested, setTested] = useState<ShirTest | null>(null);
+  const said = (test: ShirTest) => {
+    if (!test.ok) return t("plugins.shirFailed", { message: test.message });
+    const count = test.songs;
+    return test.updatedAt ? t("plugins.shirSongsOf", { count, date: new Date(test.updatedAt).toLocaleDateString(i18n.language, { dateStyle: "long" }) }) : t("plugins.shirSongs", { count });
+  };
+  const test = async () => {
+    setBusy(true);
+    try {
+      setTested(await apiClient.adminTestShir());
+    } catch (err) {
+      setTested({ ok: false, message: messageOf(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void test()}>
+        {busy ? t("plugins.checking") : t("plugins.test")}
+      </Button>
+      {tested ? (
+        <p className={tested.ok ? "text-xs text-success" : "text-xs text-destructive"} role="status" data-testid="shir-test">
+          {said(tested)}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
