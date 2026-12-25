@@ -227,7 +227,7 @@ function lookOf(rPr: XmlNode | undefined, usual: Usual, context: TextContext): R
 }
 
 /** A font as a run names it: the theme's for "+mj-lt" and its like. */
-function fontOf(named: string | undefined, fonts: PptxFonts): string | undefined {
+export function fontOf(named: string | undefined, fonts: PptxFonts): string | undefined {
   const [, which, script] = /^\+(mj|mn)-(lt|ea|cs)$/.exec(named ?? "") ?? [];
   if (!which) return named?.trim() || undefined;
   const faces = which === "mj" ? fonts.heading : fonts.body;

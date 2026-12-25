@@ -518,7 +518,7 @@ class SlideDrawer {
     if (chart || /chart/i.test(data.attrs.uri ?? "")) {
       // Drawn from its figures as the deck's own shapes and words; another kind counted.
       const part = this.slide.charts.get(layer.part.rels.get(chart ?? "")?.target ?? "");
-      const read = part && readChart(part.root, this.context(part));
+      const read = part && readChart(part.root, this.context(part), this.slide.fonts);
       const drawn = read && chartElements(read, at, this.place.scale);
       if (!drawn || drawn.length > CHART_ELEMENTS) return this.count("charts", 1, at);
       const from = this.elements.length;
