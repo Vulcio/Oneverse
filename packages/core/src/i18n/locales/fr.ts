@@ -3911,7 +3911,7 @@ const fr: Messages = {
     columnTimeSignature: "Mesure",
     columnDuration: "Durée",
     songActions: "Plus pour {{title}}",
-    openSong: "Ouvrir",
+    removeSong: "Retirer du recueil",
     addEntry: "Ajouter un chant",
     searchSongPlaceholder: "Rechercher par titre, artiste, numéro ou CCLI…",
     entryCodePlaceholder: "Numéro, ex. 245",
@@ -5270,6 +5270,20 @@ const fr: Messages = {
     storageUnlimited: "{{used}} utilisés · aucune limite",
   },
   // Des chants rassemblés de partout, puis ajoutés d'un coup à un déroulé (issue #334).
+  // The right-click menus of songs, sets, what's in a set and songbooks (issue #942).
+  rowMenu: {
+    open: "Ouvrir",
+    openTab: "Ouvrir dans un nouvel onglet",
+    openSong: "Ouvrir le chant dans la Bibliothèque",
+    moveUp: "Monter",
+    moveDown: "Descendre",
+    removeTitle: "Retirer « {{title}} » du déroulé ?",
+    removeDescription: "Ce qui a été choisi pour cet élément dans ce déroulé, comme sa tonalité ou son minuteur, disparaît avec lui.",
+    removing: "Suppression…",
+    deleteTitle: "Supprimer « {{title}} » ?",
+    deleteSongbookDescription: "Sa liste de chants disparaît, pour tous ceux qui l'ont. Les chants eux-mêmes restent.",
+    binned: "« {{title}} » est dans la corbeille",
+  },
   quickSelection: {
     title: "Sélection rapide",
     description: "Rassemblez des chants depuis un chant, la bibliothèque ou le champ de recherche, puis ajoutez-les tous à un déroulé, ou créez un déroulé avec.",
@@ -5476,6 +5490,15 @@ const fr: Messages = {
       someFailed: "Impossible d'ajouter : {{names}}. {{reason}}",
       youtubeName: "Son nom",
       youtubeAdd: "Ajouter la vidéo YouTube",
+    },
+    drop: {
+      title: "Déposez pour ajouter",
+      toMine: "Ils iront dans votre médiathèque.",
+      toOwner: "Ils iront dans la médiathèque de {{name}}.",
+      toCollection: "Ils iront aussi dans la collection {{name}}.",
+      refused: "Rien ne peut être ajouté ici",
+      elsewhere: "Ouvrez d'abord votre médiathèque, ou celle d'une équipe que vous gérez.",
+      onlyAdmins: "Seuls ses admins ajoutent à la médiathèque de {{name}}.",
     },
     detail: {
       close: "Fermer",

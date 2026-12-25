@@ -4,6 +4,8 @@ import { apiClient } from "#/lib/api-client";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
+import { useSongbookMenu } from "#/components/row-menus";
 
 export const Route = createFileRoute("/_protected/songbooks/")({
   loader: () => apiClient.listSongbooks(),
@@ -13,6 +15,7 @@ export const Route = createFileRoute("/_protected/songbooks/")({
 function SongbooksIndex() {
   const { t } = useTranslation();
   const songbooks = Route.useLoaderData();
+  const menu = useSongbookMenu();
 
   return (
     <div className="flex flex-col gap-6">
@@ -29,9 +32,16 @@ function SongbooksIndex() {
           {songbooks.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("songbooks.noSongbooksYet")}</p>
           ) : (
+            <RowMenu
+              testId="songbook-menu"
+              items={(id) => {
+                const book = songbooks.find((one) => one.id === id);
+                return book ? menu.items(book) : null;
+              }}
+            >
             <ul className="flex flex-col divide-y">
               {songbooks.map((songbook) => (
-                <li key={songbook.id}>
+                <li key={songbook.id} {...menuRow(songbook.id)} data-testid="songbook-row">
                   <Link
                     to="/songbooks/$songbookId"
                     params={{ songbookId: songbook.id }}
@@ -62,7 +72,9 @@ function SongbooksIndex() {
                 </li>
               ))}
             </ul>
+            </RowMenu>
           )}
+          {menu.dialogs}
         </CardContent>
       </Card>
     </div>

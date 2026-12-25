@@ -18,6 +18,8 @@ import { SET_MEDIA_ICONS, SetMediaDialog } from "@oneverse/planning/components/s
 import { TextItemDialog } from "@oneverse/planning/components/set-text-dialog";
 import { PassageItemDialog } from "#/components/set-passage-item";
 import { SongRequestLine } from "#/components/set-song-request";
+import { useSetItemMenu } from "#/components/row-menus";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
 import { templateName } from "#/components/passage-template-select";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Input } from "@oneverse/ui/components/input";
@@ -84,6 +86,7 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
   // Some of it at least: the columns of handles and removals are there, empty where they can't change it (issue #887).
   const canEdit = set.canEdit || editableSegments(set).length > 0;
   const { ref, wide } = useWide(TABLE_MIN_WIDTH);
+  const menu = useSetItemMenu({ set, onReorder, onRemove: onRemoveItem });
 
   // The set's length: its songs' that say how long they are.
   const total = items.reduce((sum, item) => sum + (item.song?.durationSeconds ?? 0), 0);
@@ -115,6 +118,8 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
   };
 
   return (
+    <>
+    <RowMenu testId="set-item-menu" items={(id, at) => menu.items(id, at)}>
     <ReorderRows id="set-song-list" set={set} onReorder={onReorder}>
       {(rows) => (
         <div ref={ref} className="min-w-0">
@@ -163,6 +168,9 @@ export function SetSongList({ set, features, progress, ownership, onReorder, onC
         </div>
       )}
     </ReorderRows>
+    </RowMenu>
+    {menu.dialogs}
+    </>
   );
 }
 
@@ -597,7 +605,7 @@ function SongRow({
 
   if (wide) {
     return (
-      <tbody ref={ref} className={cn("border-b bg-card last-of-type:border-b-0", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
+      <tbody ref={ref} className={cn("border-b bg-card last-of-type:border-b-0", dragging && "relative z-10 opacity-80 shadow-md")} {...menuRow(item.id)} data-testid="set-song-row">
         <tr className="align-top">
           {editColumns ? <td className="w-7 py-2 pr-0">{handle}</td> : null}
           <td className="w-7 py-2.5 pr-2">{number}</td>
@@ -634,7 +642,7 @@ function SongRow({
   // A phone: one line of values under the title; a tap on the arrow opens its settings.
   const summary = [song ? transposeLabel(baseKey, item.transposeSteps, t) : null, tempo ? `${Math.round(tempo)} BPM` : null, song ? versionLabel : null, length].filter(Boolean).join(" · ");
   return (
-    <li ref={ref} className={cn("flex flex-col gap-1 bg-card py-2", dragging && "relative z-10 opacity-80 shadow-md")} data-testid="set-song-row">
+    <li ref={ref} className={cn("flex flex-col gap-1 bg-card py-2", dragging && "relative z-10 opacity-80 shadow-md")} {...menuRow(item.id)} data-testid="set-song-row">
       <div className="flex items-center gap-2">
         {handle}
         <span className="w-6 shrink-0">{number}</span>

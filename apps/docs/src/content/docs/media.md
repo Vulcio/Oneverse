@@ -21,6 +21,8 @@ What's in a team's Media counts in the team's storage, and what's in yours count
 
 **Add media** takes several files at once: photos (JPEG, PNG, WebP, AVIF, GIF, and an iPhone's HEIC), videos (MP4, MOV or WebM) and sounds (MP3, M4A, AAC, WAV, Ogg or FLAC). Or paste a **YouTube link** and give it a name. The same file added twice is kept once.
 
+You can also drop files, or whole folders, from your computer anywhere on the page. While you hold them over it, it says whose Media they'd go in: the one you're looking at, or yours under **All I can see**. Dropped on an open [collection](#collections), they go in its Media and in the collection.
+
 As a photo arrives:
 
 - one larger than 4K (3840 pixels on its longest side) is made smaller, and the original isn't kept, so keep your own copy of photos you may print. Your organisation, or the server's admins, may have chosen another size: the window says which. Animated images aren't changed;
@@ -43,7 +45,7 @@ Open one to see it larger, with its size, its length and who added it. There you
 
 A collection keeps photos, videos and sounds together, ready to put in a set at once: everything about the camp, say. In a set, its photos are a gallery, its sounds a playlist, and each video an item of its own.
 
-Press **New collection** and name it. Then **Add from Media** picks from the same Media. A new file goes in Media first, with **Add media**.
+Press **New collection** and name it. Then **Add from Media** picks from the same Media. To add new files, drop them on the open collection: they go in Media and in the collection.
 
 - Photos, videos and sounds each have their own order: drag to change it, or use the arrows under each one. The cross takes one out of the collection, and it stays in Media.
 - The same photo can be in several collections.

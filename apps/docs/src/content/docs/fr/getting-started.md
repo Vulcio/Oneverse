@@ -99,6 +99,17 @@ Votre photo, en bas de la colonne, ouvre un menu avec le **Tableau de bord** (vo
 
 ![Le tableau de bord, avec vos chants et vos équipes](../../../assets/screenshots/fr/dashboard.jpg)
 
+### Menus du clic droit
+
+Dans Songverse, faites un clic droit sur un chant, un déroulé, un élément de déroulé ou un recueil - dans une liste, sur une carte ou dans la barre latérale - pour ce que vous pouvez faire sans l'ouvrir. Sur un écran tactile, restez appuyé dessus (une carte de l'accueil de la Bibliothèque ouvre plutôt son aperçu, avec les mêmes boutons).
+
+- **Un chant** : **Aperçu**, **Ouvrir**, **Ouvrir dans un nouvel onglet**, **Ajouter aux favoris**, **Ajouter à un déroulé**, **Ajouter à la sélection rapide**, et **Supprimer le chant** pour un chant à vous ou à une équipe dont vous êtes administrateur (il va dans la [corbeille](/fr/library/#supprimer-un-chant)). Dans un recueil que vous pouvez modifier, **Retirer du recueil** à la place.
+- **Un déroulé** : **Ouvrir**, **Ouvrir dans un nouvel onglet**, et **Supprimer le déroulé** si vous pouvez le supprimer, ou **Quitter le déroulé** s'il a été partagé avec vous.
+- **Un élément de déroulé** : **Ouvrir**, **Ouvrir dans un nouvel onglet**, **Ouvrir le chant dans la Bibliothèque**, les mêmes boutons pour garder un chant, et, si vous pouvez modifier le déroulé, **Monter**, **Descendre** et **Retirer du déroulé**.
+- **Un recueil** : **Ouvrir**, **Ouvrir dans un nouvel onglet**, et **Supprimer le recueil** ou **Retirer de mes recueils**.
+
+Une suppression demande d'abord confirmation. Dans un champ où l'on écrit, vous gardez le menu du navigateur, comme partout ailleurs sur la page.
+
 ## Rechercher
 
 Le champ de recherche en haut de chaque page - une loupe sur un téléphone - trouve tout : **Chants** (par titre, sous-titre, version, artiste, compositeur, parolier ou numéro CCLI), **Déroulés**, **Recueils**, **Équipes** et, là où la [Bible](/fr/bible/) est activée, un passage par sa référence (« Exode 14 »), regroupés par type, sans tenir compte des majuscules, des accents ni de la ponctuation (« elevation » trouve « Élévation », « eternel fais moi » trouve « Éternel ! Fais-moi connaître tes voies »), et à partir de quatre lettres un mot mal orthographié aussi (« eternel fai moi conaitre » le trouve aussi ; en ligne seulement). **Ctrl K** (**⌘ K** sur un Mac) l'ouvre de n'importe où. Les flèches parcourent les résultats, **Entrée** en ouvre un et **Échap** ferme la recherche. Vide, il affiche les déroulés à venir.

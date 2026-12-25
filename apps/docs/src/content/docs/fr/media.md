@@ -21,6 +21,8 @@ Ce qui est dans la médiathèque d'une équipe compte dans l'espace de l'équipe
 
 **Ajouter des médias** prend plusieurs fichiers à la fois : des photos (JPEG, PNG, WebP, AVIF, GIF, et le HEIC d'un iPhone), des vidéos (MP4, MOV ou WebM) et des sons (MP3, M4A, AAC, WAV, Ogg ou FLAC). Ou collez un **lien YouTube** et donnez-lui un nom. Un même fichier ajouté deux fois n'est gardé qu'une fois.
 
+Vous pouvez aussi déposer des fichiers, ou des dossiers entiers, depuis votre ordinateur n'importe où sur la page. Tant que vous les tenez au-dessus, elle dit dans quelle médiathèque ils iront : celle que vous regardez, ou la vôtre sous **Tout ce que je vois**. Déposés sur une [collection](#collections) ouverte, ils vont dans sa médiathèque et dans la collection.
+
 À l'arrivée d'une photo :
 
 - si elle dépasse la 4K (3840 pixels sur son plus grand côté), elle est réduite et l'original n'est pas gardé : conservez votre propre copie des photos à imprimer. Votre organisation, ou les admins du serveur, ont pu choisir une autre taille : la fenêtre le dit. Les images animées ne changent pas ;
@@ -43,7 +45,7 @@ Ouvrez-en un pour le voir en plus grand, avec sa taille, sa durée et qui l'a aj
 
 Une collection garde des photos, des vidéos et des sons ensemble, prêts à mettre d'un coup dans un déroulé : tout ce qui concerne le camp, par exemple. Dans un déroulé, ses photos sont une galerie, ses sons une playlist, et chaque vidéo un élément à elle seule.
 
-Appuyez sur **Nouvelle collection** et donnez-lui un nom. Puis **Ajouter depuis la médiathèque** choisit dans la même médiathèque. Un nouveau fichier va d'abord dans la médiathèque, avec **Ajouter des médias**.
+Appuyez sur **Nouvelle collection** et donnez-lui un nom. Puis **Ajouter depuis la médiathèque** choisit dans la même médiathèque. Pour ajouter de nouveaux fichiers, déposez-les sur la collection ouverte : ils vont dans la médiathèque et dans la collection.
 
 - Les photos, les vidéos et les sons ont chacun leur ordre : glissez pour le changer, ou prenez les flèches sous chaque fichier. La croix retire un fichier de la collection, et il reste dans la médiathèque.
 - La même photo peut être dans plusieurs collections.

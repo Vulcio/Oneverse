@@ -3,9 +3,9 @@
 // kept in the team's Media when it's asked for; deleting one a set to come shows says so, and the bin
 // gives it back; what images are kept as, chosen for the server.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { ONEVERSE, WEB, addToSet, api, closeAddToSet, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, WEB, addToSet, api, closeAddToSet, dragFiles, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 const tmp = mkdtempSync("/tmp/media-web-");
 const ffmpeg = (name, ...args) => execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...args, `${tmp}/${name}`]);
@@ -17,6 +17,10 @@ ffmpeg("Stage.png", "-f", "lavfi", "-i", `gradients=size=2400x1350:c0=0x${shade}
 ffmpeg("Loop.webm", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-t", "3");
 ffmpeg("Welcome music.wav", "-f", "lavfi", "-i", `sine=frequency=${300 + (stamp % 400)}`, "-t", "2");
 writeFileSync(`${tmp}/notes.docx`, "not one we take");
+
+ffmpeg("Dropped.png", "-f", "lavfi", "-i", `gradients=size=640x360:c0=0x${shade}:c1=white`, "-frames:v", "1");
+ffmpeg("Mine.png", "-f", "lavfi", "-i", `gradients=size=640x360:c0=0x${shade}:c1=black`, "-frames:v", "1");
+const file = (name, mime = "") => ({ name, mime, base64: readFileSync(`${tmp}/${name}`).toString("base64") });
 
 let page;
 const step = stepper(() => page);
@@ -57,6 +61,49 @@ try {
     for (const name of ["Sunset", "Lake", "Loop", "Welcome music"]) await card(name).waitFor();
     const sound = (await inMedia(leader, `teamId=${team.id}&kind=sound`))[0];
     if (Math.round(sound.seconds) !== 2) throw new Error(`lasts ${sound.seconds}`);
+  });
+
+  await step("files dropped anywhere on the page go in the Media shown, which it says first (issue #943)", async () => {
+    const files = [file("Dropped.png", "image/png"), file("notes.docx")];
+    const cover = page.getByTestId("drop-cover");
+    await dragFiles(page, "dragover", files);
+    await cover.getByText(`They'll be in Media band ${stamp}'s Media.`).waitFor();
+    await shot("drop");
+    await dragFiles(page, "drop", files, "body");
+    await card("Dropped").waitFor();
+    await cover.waitFor({ state: "detached" });
+    await page.getByTestId("media-add-dialog").getByText("notes.docx").waitFor();
+    // The dialog's own zone still takes them; the page behind it doesn't.
+    await dragFiles(page, "dragover", files);
+    if (await cover.count()) throw new Error("taken behind the dialog");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("media-place-all").click();
+    await dragFiles(page, "dragover", files);
+    await cover.getByText("They'll be in your own Media.").waitFor();
+    await dragFiles(page, "drop", [file("Mine.png", "image/png")]);
+    await card("Mine").waitFor();
+    await page.getByTestId("media-add-dialog").waitFor({ state: "detached" });
+    if ((await inMedia(leader, "")).map((one) => one.name).join() !== "Mine") throw new Error("not in one's own");
+  });
+
+  await step("nothing is taken in the bin; a picture of the page's own dragged isn't a file", async () => {
+    await page.getByTestId("media-place-bin").click();
+    await page.getByTestId("media-empty").waitFor();
+    const cover = page.getByTestId("drop-cover");
+    await dragFiles(page, "dragover", [file("Mine.png", "image/png")]);
+    await cover.getByText("Files can't be added here").waitFor();
+    await dragFiles(page, "drop", [file("Mine.png", "image/png")]);
+    await cover.waitFor({ state: "detached" });
+    if (await page.getByTestId("media-add-dialog").count()) throw new Error("taken in the bin");
+    await page.getByTestId(`media-place-team:${team.id}`).click();
+    const from = await card("Lake").locator("img").boundingBox();
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    for (const at of [60, 120, 200]) {
+      await page.mouse.move(from.x + at, from.y + at);
+      if (await cover.count()) throw new Error("the page's own picture is taken for a file");
+    }
+    await page.mouse.up();
   });
 
   await step("a YouTube video, by its link", async () => {
@@ -231,6 +278,8 @@ try {
     await their.locator('[data-testid="media-item"][data-name="Lake"]').click();
     await their.getByText("Its admins and whoever added it can change it.").waitFor();
     if ((await their.getByTestId("media-add").count()) || (await their.getByTestId("media-delete").count())) throw new Error("may change it");
+    await dragFiles(their, "dragover", [file("Mine.png", "image/png")]);
+    await their.getByTestId("drop-cover").getByText(`Only its admins add to Media band ${stamp}'s Media.`).waitFor();
     await other.close();
   });
 

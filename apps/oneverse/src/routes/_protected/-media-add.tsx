@@ -1,5 +1,5 @@
-import { deckYouTubeLink, type MediaLibrary, type MediaLimits } from "@oneverse/core";
-import { useEffect, useState } from "react";
+import { deckYouTubeLink, type MediaItem, type MediaLibrary, type MediaLimits } from "@oneverse/core";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AUDIO_ACCEPT, audioFile, audioLength } from "@oneverse/planning/audio-file";
 import { DropZone, Field } from "@oneverse/planning/components/set-media-fields";
@@ -9,6 +9,7 @@ import { mediaPlace, placeQuery } from "@oneverse/planning/use-media";
 import { Button } from "@oneverse/ui/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { FieldError } from "@oneverse/ui/components/field";
+import { FileDrop } from "@oneverse/ui/components/file-drop";
 import { Input } from "@oneverse/ui/components/input";
 import { apiClient } from "#/lib/api-client";
 
@@ -24,8 +25,29 @@ async function toSend(file: File): Promise<{ file: File; seconds?: number } | nu
   return sound && { file: sound, seconds: (await audioLength(sound)) ?? undefined };
 }
 
-/** Files, or a YouTube video, added to one's own Media, a team's or an organisation's (issue #910). */
-export function AddMediaDialog({ library, onClose, onAdded }: { library: MediaLibrary; onClose: () => void; onAdded: () => void }) {
+/** Files dropped anywhere on the page (issue #943) for `library`, and for its `collection` when one is open; without a library, nothing can be added there. */
+export function MediaDrop({ library, collection, bin = false, paused, onFiles }: { library: MediaLibrary | undefined; collection?: string; bin?: boolean; paused: boolean; onFiles: (files: File[]) => void }) {
+  const { t } = useTranslation();
+  const refused = bin || !library?.canAdd;
+  return (
+    <FileDrop onFiles={onFiles} paused={paused} refused={refused} title={t(refused ? "media.drop.refused" : "media.drop.title")}>
+      {refused || !library ? (
+        <p className="text-muted-foreground">{bin || !library?.name ? t("media.drop.elsewhere") : t("media.drop.onlyAdmins", { name: library.name })}</p>
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            {library.name ? t("media.drop.toOwner", { name: library.name }) : t("media.drop.toMine")}
+            {collection ? ` ${t("media.drop.toCollection", { name: collection })}` : null}
+          </p>
+          <p className="text-sm text-muted-foreground">{t("media.add.kinds")}</p>
+        </>
+      )}
+    </FileDrop>
+  );
+}
+
+/** Files, or a YouTube video, added to one's own Media, a team's or an organisation's (issue #910); `files`, dropped on the page, are sent at once. */
+export function AddMediaDialog({ library, files: dropped, onClose, onAdded }: { library: MediaLibrary; files?: File[]; onClose: () => void; onAdded: (added: MediaItem[]) => void }) {
   const { t } = useTranslation();
   const [limits, setLimits] = useState<MediaLimits | null>(null);
   const [sending, setSending] = useState<{ done: number; of: number } | null>(null);
@@ -45,6 +67,7 @@ export function AddMediaDialog({ library, onClose, onAdded }: { library: MediaLi
     setProblems([]);
     const refused: string[] = [];
     const failed: string[] = [];
+    const added: MediaItem[] = [];
     let why = "";
     // One after the other: a phone converts one photo at a time.
     for (const [done, file] of files.entries()) {
@@ -55,7 +78,8 @@ export function AddMediaDialog({ library, onClose, onAdded }: { library: MediaLi
         continue;
       }
       try {
-        await apiClient.uploadMedia(read.file, read.file.name, { ...owner, seconds: read.seconds });
+        const item = await apiClient.uploadMedia(read.file, read.file.name, { ...owner, seconds: read.seconds });
+        added.push(item);
       } catch (err) {
         failed.push(file.name);
         why ||= reason(err);
@@ -64,17 +88,23 @@ export function AddMediaDialog({ library, onClose, onAdded }: { library: MediaLi
     setSending(null);
     const found = [...(refused.length ? [t("media.add.notTaken", { names: refused.join(", ") })] : []), ...(failed.length ? [t("media.add.someFailed", { names: failed.join(", "), reason: why })] : [])];
     setProblems(found);
-    if (refused.length + failed.length < files.length) onAdded();
+    if (added.length) onAdded(added);
     if (!found.length) onClose();
   };
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !dropped) return;
+    started.current = true;
+    void send(dropped);
+  }, []);
   const youtube = deckYouTubeLink(link);
   const addYouTube = async () => {
     if (!youtube) return;
     setProblems([]);
     setSending({ done: 0, of: 1 });
     try {
-      await apiClient.addYouTubeMedia({ ...owner, youtube: youtube.video, name: name.trim() || t("sets.media.youtubeName") });
-      onAdded();
+      const item = await apiClient.addYouTubeMedia({ ...owner, youtube: youtube.video, name: name.trim() || t("sets.media.youtubeName") });
+      onAdded([item]);
       onClose();
     } catch (err) {
       setProblems([t("media.failed", { reason: reason(err) })]);
