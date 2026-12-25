@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { PptUnreadable } from "./ppt-container.js";
 
 /**
  * The most a PowerPoint may unpack to (issue #778): well over a real deck
@@ -19,7 +20,11 @@ export class PptxTooBig extends Error {}
  * OpenDocument presentation is a package too: `called` is what to say it is.
  */
 export async function openPptx(bytes: ArrayBuffer | Uint8Array, limits: { bytes: number; xml: number; parts: number } = PPTX_UNPACKED_LIMITS, called = "PowerPoint"): Promise<JSZip> {
-  const packed = await JSZip.loadAsync(bytes);
+  // A file cut short or written wrong (a fuzzer's, issue #935) says so in words, not in the zip reader's.
+  const damaged = () => new PptUnreadable(`This ${called} is damaged`);
+  const packed = await JSZip.loadAsync(bytes).catch(() => {
+    throw damaged();
+  });
   const entries = Object.values(packed.files).filter((entry) => !entry.dir);
   if (entries.length > limits.parts) throw new PptxTooBig(`This ${called} has too many parts to be read`);
   const opened = new JSZip();
@@ -27,7 +32,9 @@ export async function openPptx(bytes: ArrayBuffer | Uint8Array, limits: { bytes:
   for (const entry of entries) {
     const name = entry.name.replace(/\\/g, "/");
     const xml = /\.(xml|rels|vml)$/i.test(name);
-    const data = await unpack(entry, xml ? Math.min(left.bytes, left.xml) : left.bytes, called);
+    const data = await unpack(entry, xml ? Math.min(left.bytes, left.xml) : left.bytes, called).catch((error: unknown) => {
+      throw error instanceof PptxTooBig ? error : damaged();
+    });
     left.bytes -= data.length;
     if (xml) left.xml -= data.length;
     opened.file(name, data);

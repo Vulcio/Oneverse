@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vite-plus/test";
+import { PptUnreadable } from "./ppt-container.js";
 import { openPptx, PptxTooBig } from "./pptx-package.js";
 
 const packed = async (parts: Record<string, string | Uint8Array>) => {
@@ -22,5 +23,16 @@ describe("a PowerPoint's package, opened (issue #778)", () => {
     await expect(openPptx(bomb, limits)).rejects.toThrow(PptxTooBig);
     await expect(openPptx(await packed({ "ppt/slides/slide1.xml": " ".repeat(1_200_000) }), limits)).rejects.toThrow(PptxTooBig);
     await expect(openPptx(await packed(Object.fromEntries(["a", "b", "c", "d", "e"].map((name) => [name, ""]))), limits)).rejects.toThrow("too many parts");
+  });
+
+  it("says a damaged one is damaged, in words (issue #935)", async () => {
+    const whole = await packed({ "ppt/slides/slide1.xml": "<p:sld>" + "words ".repeat(2000) + "</p:sld>" });
+    // Cut short, as a download that stopped: the zip's directory is gone.
+    await expect(openPptx(whole.subarray(0, whole.length - 40), limits)).rejects.toThrow(new PptUnreadable("This PowerPoint is damaged"));
+    // Its directory there but a part's packed bytes spoilt.
+    const spoilt = new Uint8Array(whole);
+    for (let at = 60; at < 200; at++) spoilt[at] = 0xff;
+    await expect(openPptx(spoilt, limits)).rejects.toThrow("This PowerPoint is damaged");
+    await expect(openPptx(new TextEncoder().encode("not a zip at all"), limits, "presentation")).rejects.toThrow("This presentation is damaged");
   });
 });
