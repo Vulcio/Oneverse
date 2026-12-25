@@ -73,15 +73,13 @@ function QuizOnPhone({ code: typed, signedInName }: { code: string; signedInName
         setStatus(found.joiningClosed ? "closed" : "full");
       } catch (err) {
         if (cancelled) return;
-        // A meeting's code (issue #818), typed where a quiz's is.
-        if (!meeting && err instanceof ApiError && err.status === 404 && (await apiClient.openPhoneLink(code).catch(() => null))) return window.location.replace(`/m/${code}`);
         if (!cancelled) setStatus(err instanceof ApiError && err.status === 429 ? "busy" : "missing");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [code, joined, signedInName, meeting]);
+  }, [code, joined, signedInName]);
 
   const join = async (name?: string) => {
     setBusy(true);
@@ -164,7 +162,7 @@ function NicknameForm({ busy, onJoin, code }: { busy: boolean; onJoin: (name: st
 }
 
 /** Where to type a code, for /j alone or a code that opened nothing. */
-export function CodeForm({ label }: { /** What the code is; left out, the one on the screen. */ label?: string }) {
+export function CodeForm() {
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const clean = normalizeQuizRunCode(code);
@@ -177,7 +175,7 @@ export function CodeForm({ label }: { /** What the code is; left out, the one on
       }}
     >
       <label className="block space-y-1.5">
-        <span className="text-sm text-foreground/80">{label ?? t("screens.quizPhone.codeLabel")}</span>
+        <span className="text-sm text-foreground/80">{t("screens.quizPhone.codeLabel")}</span>
         <Input value={code} onChange={(event) => setCode(event.target.value)} autoCapitalize="characters" autoComplete="off" placeholder="ABC123" className="h-14 text-center font-mono text-2xl tracking-[0.3em] uppercase" data-testid="quiz-phone-code" />
         <span className="block text-xs text-muted-foreground">{t("screens.quizPhone.codeHint")}</span>
       </label>

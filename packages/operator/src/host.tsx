@@ -61,13 +61,13 @@ export interface OperatorHost {
   screenLooks?: () => Promise<SetScreenLooks>;
   /** The set's quizzes played from Live (issue #709): read, and moved or ended; left out (offline), the Quiz slides show none. */
   quizRuns?: OperatorHostQuizRuns;
-  /** The set followed on phones (issue #818): its link, turned on and stopped; left out, the console doesn't offer it. */
+  /** The set's public link (issue #818), turned on and off; left out, the console doesn't offer it. */
   phones?: PhoneSharing;
   /** Screens not on this set, borrowed for it for a while (issue #480); left out (offline), the console doesn't offer it. */
   borrowing?: ScreenBorrowing;
 }
 
-/** Sharing a set to phones (issue #818). */
+/** A set's public link (issue #818). */
 export interface PhoneSharing {
   load: () => Promise<{ link: PhoneLink | null }>;
   start: () => Promise<{ link: PhoneLink }>;

@@ -7,7 +7,7 @@ import type { LiveCommandOp, LiveSessionState } from "../live/index.js";
 import type { LiveHandback } from "../live/engine.js";
 import type { DeckPress } from "../slides/animations.js";
 import type { HtmlAct } from "../slides/html.js";
-import type { PhoneContent, PhonePlace } from "../phones/index.js";
+import type { PhoneItem, PhonePlace } from "../phones/index.js";
 
 /**
  * Sync play (issue #13): the messages between a device and the API's
@@ -495,8 +495,8 @@ export type SyncClientMessage =
    * each time it changes, never what changed: the device reads it again with its own token or rights.
    */
   | { type: "quiz-watch"; runId: string }
-  /** A phone following a set (issue #818), with the token its link's code gave it (no hello needed). Answered with `phone`, now and each time what's shown changes. */
-  | { type: "phone-watch"; token: string }
+  /** A set's public page (issue #818), by its link's code (no hello needed). Answered with `phone`, now and each time the set or what's presented changes. */
+  | { type: "phone-watch"; code: string }
   /** On Oneverse Pulse's own server (issue #247), in place of hello: a pass the cloud signed (live/pass.ts). Answered with `ready`. */
   | { type: "enter"; pass: string }
   /** A screen signs in with its screen token (issue #186), in place of hello; it joins its set by itself. `others`: the tokens of its other pairings (issue #786), so it can be told to show one of them. */
@@ -686,8 +686,8 @@ export type SyncServerMessage =
   | { type: "notes"; songVersionId: string }
   /** A quiz's run it watches changed (issue #700): read it again (`GET /quiz-runs/:id`). Carries nothing else. */
   | { type: "quiz"; runId: string }
-  /** To a phone following a set (issue #818): what it shows, left out while only the place on it changed (the line sung, the slide's step). */
-  | { type: "phone"; content?: PhoneContent; at: PhonePlace }
+  /** To a set's public page (issue #818): the set, left out while only the place on it changed; `ended` once its link was turned off. */
+  | { type: "phone"; items?: PhoneItem[]; at: PhonePlace; ended?: true }
   /** `stale` (issue #305): a present command based on what the screens no longer show; the session that follows has what they show now. */
   /** A command (issue #247) applied: the session's revision after it. Sent again, not applied twice, for a command sent again. */
   | { type: "ack"; id: string; rev: number }

@@ -209,7 +209,7 @@ export class SyncServer implements OnModuleDestroy {
     if (message.type === "report") return this.sets.report(connection, message.report);
     // A phone in a quiz run (issue #700) needs no account: it only hears that the run changed.
     if (message.type === "quiz-watch") return this.watchQuiz(connection, message.runId);
-    if (message.type === "phone-watch") return this.phones.watch(connection, message.token);
+    if (message.type === "phone-watch") return this.phones.watch(connection, message.code);
     // A Pulse (issue #320) also mirrors its set's session, takes its key and hands the session back.
     if (connection.screen?.pulse && (message.type === "mirror" || message.type === "pass" || message.type === "handback")) {
       if (message.type === "mirror") return this.sets.mirror(connection, message.room);

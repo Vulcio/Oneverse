@@ -12,9 +12,9 @@ import type { EndpointContext } from "./context.js";
 
 export function screensEndpoints({ request }: EndpointContext) {
   return {
-    /** A set's phone link (issue #818): null when it isn't shared to phones. */
+    /** A set's public link (issue #818): null when it has none. */
     getPhoneLink: (setlistId: string) => request<{ link: PhoneLink | null }>(`/setlists/${encodeURIComponent(setlistId)}/phones`),
-    /** Shares a set to phones, or gives the link it's shared with already. */
+    /** Turns a set's public link on, or gives the one it has. */
     startPhoneLink: (setlistId: string) => request<{ link: PhoneLink }>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "PUT" }),
     /** Stopped at once, for good: shared again, it has another code. */
     stopPhoneLink: (setlistId: string) => request<void>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "DELETE" }),

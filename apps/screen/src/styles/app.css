@@ -49,3 +49,11 @@
   --input: oklch(1 0 0 / 20%);
   --ring: oklch(0.65 0 0);
 }
+
+/* A song's words on that page (issue #933), on their own colour: pale in the light, deep in the dark. */
+.phone-tint {
+  background: linear-gradient(oklch(0.9 0.07 var(--phone-hue)), oklch(0.94 0.045 var(--phone-hue)));
+}
+:root.dark .phone-tint {
+  background: linear-gradient(oklch(0.36 0.09 var(--phone-hue)), oklch(0.27 0.06 var(--phone-hue)));
+}

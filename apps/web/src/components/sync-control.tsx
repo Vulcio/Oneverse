@@ -1,5 +1,5 @@
 import { entityColor, metronomeForSong, presenterChoices, syncStanding, type BeatLevel, type SyncMember, type SyncSession, type TempoUnit } from "@oneverse/core";
-import { ChevronDown, Crown, LogOut, Minus, MonitorUp, Play, Plus, Presentation, RadioTower, Smartphone, Square, Timer, Volume2, WifiOff } from "lucide-react";
+import { ChevronDown, Crown, Globe, LogOut, Minus, MonitorUp, Play, Plus, Presentation, RadioTower, Square, Timer, Volume2, WifiOff } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ShowOnScreenDialog } from "#/components/show-on-screen";
@@ -66,7 +66,7 @@ export function SyncControl({ setId, itemId, song, compact = false, className }:
   const [open, setOpen] = useState(false);
   // Show on a screen (issue #786), beside the panel: it stays once the panel closes.
   const [showing, setShowing] = useState(false);
-  // …and sharing to phones (issue #818).
+  // …and its public link (issue #818).
   const [sharing, setSharing] = useState(false);
   const phones = usePhoneSharing(setId);
   const on = sync.setId === setId && sync.status !== "off";
@@ -673,14 +673,14 @@ function ScreensRow({ setId, itemId, session, onDone, onShowOnScreen, onSharePho
         {t("screens.showOn.title")}
       </RowButton>,
     );
-  // No screen in the room (issue #818): on everyone's phone.
+  // Its public link (issue #818), for the phones in the room.
   if (onSharePhones && (sync.canLead || sync.canOperate))
     items.push(
       <RowButton key="phones" onClick={() => {
           onDone();
           onSharePhones();
         }} testId="sync-phones">
-        <Smartphone />
+        <Globe />
         {t("screens.phones.title")}
       </RowButton>,
     );

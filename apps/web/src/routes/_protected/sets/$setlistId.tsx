@@ -175,7 +175,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
           ) : null}
           {/* On a screen paired before, with one tap (issue #786). */}
           {set.canEdit ? <ShowOnScreenButton setId={set.id} /> : null}
-          {/* No screen in the room (issue #818): on everyone's phone. */}
+          {/* Its public page (issue #818), for anyone with the link. */}
           {set.canEdit && phones ? <PhoneSharingButton sharing={phones} title={setlistTitle(set, t, i18n.language)} /> : null}
           {/* The operator's view (issues #269, #358): the screens, their slides, timers and messages. */}
           {set.canEdit ? (

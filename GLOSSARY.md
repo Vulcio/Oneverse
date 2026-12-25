@@ -273,10 +273,6 @@ _Avoid_: display, output (as a term), receiver
 What a screen is used for, and so the look it starts with: Audience, Stage, Stream or Band.
 _Avoid_: screen role, screen kind
 
-**Share to phones** ("Partager sur les téléphones" in French):
-Letting people follow what a set presents on their own phone, by a link or a QR code, without an account (issue #818; `SetPhoneLink`, the screen app's `/m/<code>`). A phone that follows isn't a screen.
-_Avoid_: phone screen, cast, second screen
-
 **Pairing**:
 One link between a screen and a person, team or organisation, made with the code the screen shows; a screen can hold several and shows one at a time, switched on the screen or by showing a set on another (Show on a screen).
 _Avoid_: profile (for this)
@@ -302,9 +298,9 @@ One level of what a screen shows (background, words, widgets, messages), that ca
 An owned document of slides (a person's, a team's or an organisation's), made in Oneverse Slides and put in a set like a song (`Deck`, `SetlistItem.deckId`; code, ids and the API say deck).
 _Avoid_: deck (in the UI and the docs), slideshow
 
-**Public link** (of a presentation; "lien public" in French):
-An address that opens a presentation's slides without an account, viewing only, until a day chosen or until it's turned off (issue #905; `DeckLink`, Slides' `/view/<token>`).
-_Avoid_: share link (a set's, which people join signed in)
+**Public link** ("lien public" in French):
+An address that opens a presentation's slides, or a whole set, without an account, viewing only, until it's turned off (or, for a presentation, until a day chosen). A presentation's is `DeckLink` (issue #905; Slides' `/view/<token>`); a set's is `SetPhoneLink`, called "phones" in the code (issues #818, #933; the screen app's `/m/<code>`), and its page follows what's presented.
+_Avoid_: share link (a set's, which people join signed in), share to phones
 
 **Oneverse file**:
 A presentation whole in one file (`.oneverse`), with the files its slides show and its quizzes, to keep or to open on another server (`readDeckPackage()`, issue #848): an archive of one presentation. "Fichier Oneverse" in French.

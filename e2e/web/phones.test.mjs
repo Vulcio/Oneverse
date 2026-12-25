@@ -1,7 +1,6 @@
-// A meeting followed on phones (issue #818): shared from the set's page with a QR code and a link; a phone
-// opens it without an account and shows what's presented - words, a slide, a quiz answered on the same page -
-// light or dark, at the size its reader chose; it comes back by itself after losing the network, and is told
-// when sharing stops. The code can be typed where a quiz's is.
+// A set's public page (issues #818, #933): one press on the set gives its link, which anyone opens on their
+// phone without an account. The whole set is there, in large words on each song's colour, light or dark; it's
+// scrolled by hand, and goes along with whoever presents until its reader scrolls. A quiz is played on it.
 import { chromium } from "playwright";
 import { SCREEN, WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 import { syncDevice } from "../lib/sync-device.mjs";
@@ -63,16 +62,35 @@ try {
   });
   let url;
 
-  await step("shared from the set's page: a QR code, its link", async () => {
+  const inView = (locator) => locator.evaluate((node) => {
+    const { top, bottom } = node.getBoundingClientRect();
+    return top >= 0 && bottom <= window.innerHeight;
+  });
+  const until = async (test, what) => {
+    for (const end = Date.now() + 8000; Date.now() < end; await phone.waitForTimeout(100)) if (await test()) return;
+    throw new Error(what);
+  };
+  /** Scrolled with a finger. */
+  const swipe = async (by) => {
+    await phone.evaluate((dy) => {
+      document.querySelector("main").dispatchEvent(new TouchEvent("touchmove", { bubbles: true }));
+      window.scrollBy(0, dy);
+    }, by);
+  };
+
+  await step("one press on the set's page: its link, to copy, and its QR code", async () => {
     page = laptop;
+    await laptop.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await signIn(laptop, lead);
     await laptop.goto(`${WEB}/sets/${set.id}`);
     await laptop.waitForLoadState("networkidle");
-    await laptop.getByTestId("phones-open").click();
-    await laptop.getByTestId("phones-start").click();
+    await laptop.getByRole("button", { name: "Public link" }).click();
     await laptop.getByTestId("phones-qr").locator("svg").waitFor();
     url = await laptop.getByTestId("phones-url").inputValue();
     if (!url.startsWith(`${SCREEN}/m/`)) throw new Error(url);
+    await laptop.getByTestId("phones-copy").click();
+    await laptop.getByRole("button", { name: "Copied" }).waitFor();
+    if ((await laptop.evaluate(() => navigator.clipboard.readText())) !== url) throw new Error("not copied");
   });
 
   await step("its code fills the screen, to be scanned from afar", async () => {
@@ -83,29 +101,56 @@ try {
     await laptop.getByTestId("phones-dialog").waitFor();
   });
 
-  await step("a phone opens the link, signed out: the set's name, waiting", async () => {
+  await step("a phone opens it signed out, nobody presenting: the whole set", async () => {
     page = phone;
     await phone.goto(url);
-    await kind("waiting");
-    await phone.getByTestId("meeting-waiting").getByText(name).waitFor();
-    await phone.waitForLoadState("networkidle");
+    await kind("set");
+    await phone.getByTestId("meeting-title").getByText(name).waitFor();
+    if ((await phone.getByTestId("meeting-item").count()) !== 3) throw new Error("not every item");
+    for (const line of ["Amazing grace, how sweet the sound", "Was blind, but now I see"]) await phone.getByText(line).waitFor();
+    if (!(await phone.getByTestId("meeting-credit").innerText()).includes("Public domain")) throw new Error("no copyright");
+    if (await phone.getByText("Which sea").count()) throw new Error("the quiz's question is out");
+    if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error("it scrolls sideways");
+    await phone.getByTestId("meeting-slide").scrollIntoViewIfNeeded();
+    await phone.getByTestId("meeting-slide").getByText("Three small steps").waitFor();
   });
 
-  await step("whoever shares it sees a phone follow", async () => {
+  await step("whoever made the link sees a phone has it open", async () => {
     page = laptop;
     await laptop.locator('[data-testid="phones-followers"][data-count="1"]').waitFor({ timeout: 15000 });
   });
 
-  await step("a song's words, its line sung standing out, its copyright", async () => {
+  await step("someone presents: the page goes to the line sung, which stands out", async () => {
     page = phone;
     await present(songItem, 0, { line: 1 });
-    await kind("words");
-    const words = phone.getByTestId("meeting-words");
-    await words.getByText("That saved a wretch like me").waitFor();
-    if ((await words.locator('[aria-current="true"]').innerText()) !== "That saved a wretch like me") throw new Error("another line");
-    if (!(await phone.getByTestId("meeting-credit").innerText()).includes("Public domain")) throw new Error("no copyright");
-    const wide = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    if (wide) throw new Error("it scrolls sideways");
+    const line = phone.locator('[data-testid="meeting-words"] [aria-current="true"]');
+    await line.waitFor();
+    if ((await line.innerText()) !== "That saved a wretch like me") throw new Error("another line");
+    await until(() => inView(line), "it isn't in view");
+    await until(async () => (await phone.getByText("Was blind, but now I see").evaluate((node) => Number(getComputedStyle(node).opacity))) < 0.7, "the others stand out as much");
+    await present(deckItem);
+    await until(() => inView(phone.getByTestId("meeting-slide")), "the slide isn't in view");
+  });
+
+  await step("scrolled by hand, it lets go; one press, it's back to live", async () => {
+    await swipe(-2000);
+    await phone.getByTestId("meeting-along").waitFor();
+    await present(songItem, 0, { line: 0 });
+    await phone.locator('[data-testid="meeting-words"] [aria-current="true"]').waitFor();
+    await swipe(3000);
+    await present(songItem, 1, { line: 0 });
+    await phone.waitForTimeout(800);
+    if (await inView(phone.getByText("I once was lost"))) throw new Error("it was moved under the reader's hand");
+    await phone.getByTestId("meeting-along").click();
+    await until(() => inView(phone.getByText("I once was lost")), "not back");
+    await phone.getByTestId("meeting-along").waitFor({ state: "detached" });
+  });
+
+  await step("straight to another item, from what's in the set", async () => {
+    await phone.getByTestId("meeting-contents").click();
+    await phone.getByRole("button", { name: `Talk ${stamp}` }).click();
+    await until(() => inView(phone.getByTestId("meeting-slide")), "not there");
+    await phone.getByTestId("meeting-along").click();
   });
 
   await step("light as the phone is, then dark, and larger, kept when it's opened again", async () => {
@@ -119,25 +164,17 @@ try {
     if ((await luminance()) > 60) throw new Error("not dark");
     if ((await size()) <= before) throw new Error("not larger");
     await phone.reload();
-    await kind("words");
     await phone.locator('[data-testid="meeting-words"][data-size="large"]').waitFor();
     if ((await luminance()) > 60) throw new Error("light again");
+    await until(() => inView(phone.getByText("I once was lost")), "opened in the middle: not where it is");
   });
 
-  await step("a presentation's slide, as wide as the phone", async () => {
-    await present(deckItem);
-    await kind("slide");
-    await phone.getByTestId("meeting-slide").getByText("Three small steps").waitFor();
-    const box = await phone.getByTestId("meeting-slide").getByText("Three small steps").boundingBox();
-    if (box.x < 0 || box.x + box.width > 391) throw new Error(`cut: ${JSON.stringify(box)}`);
-  });
-
-  await step("its connection lost: the slide stays, and it's back by itself on what's on now", async () => {
+  await step("its connection lost: the set stays, and it's back by itself where it is now", async () => {
     await sockets.at(-1).close();
     await phone.getByTestId("meeting-offline").waitFor();
-    await phone.getByTestId("meeting-slide").waitFor();
-    await present(songItem);
-    await kind("words");
+    await phone.getByText("I once was lost").waitFor();
+    await present(songItem, 1, { line: 1 });
+    await phone.locator('[aria-current="true"]:has-text("Was blind")').waitFor({ timeout: 15000 });
     await phone.getByTestId("meeting-offline").waitFor({ state: "detached" });
   });
 
@@ -155,33 +192,24 @@ try {
     await phone.getByTestId("quiz-phone-said").getByText("The Dead Sea").waitFor();
   });
 
-  await step("after the quiz, the meeting goes on", async () => {
-    await present(songItem);
-    await kind("words");
+  await step("Live ended: the set is still there to read", async () => {
+    desk.send({ type: "end" });
+    await kind("set");
+    await phone.locator('[data-testid="meeting"][data-along="false"]').waitFor();
+    if (await phone.locator('main [aria-current="true"]').count()) throw new Error("something still stands out");
+    if (await phone.getByTestId("meeting-along").isVisible()) throw new Error("live, with nobody presenting");
   });
 
-  await step("the code typed where a quiz's is opens it too", async () => {
-    const typed = await context.newPage();
-    page = typed;
-    await typed.goto(`${SCREEN}/j`);
-    await typed.waitForLoadState("networkidle");
-    await typed.getByTestId("quiz-phone-code").fill(url.split("/").pop());
-    await typed.getByTestId("quiz-phone-open").click();
-    await typed.waitForURL(url);
-    await typed.locator('[data-testid="meeting"][data-kind="words"]').waitFor();
-    await typed.close();
-  });
-
-  await step("the operator view shares it too; stopped, the phone is told", async () => {
+  await step("the operator view has the same link; turned off, the phone is told", async () => {
     page = laptop;
     await laptop.goto(`${WEB}/sets/${set.id}/operate`);
     await laptop.getByTestId("phones-open").click();
     if ((await laptop.getByTestId("phones-url").inputValue()) !== url) throw new Error("another link");
-    await laptop.getByRole("button", { name: "Stop sharing" }).click();
-    await laptop.getByRole("button", { name: "Stop for everyone" }).click();
-    await laptop.getByTestId("phones-start").waitFor();
+    await laptop.getByRole("button", { name: "Turn off" }).click();
+    await laptop.getByRole("button", { name: "Turn off for everyone" }).click();
+    await laptop.getByTestId("phones-dialog").waitFor({ state: "detached" });
     page = phone;
-    await kind("ended");
+    await phone.getByTestId("meeting-ended").waitFor();
     await phone.reload();
     await phone.getByTestId("meeting-missing").waitFor();
   });

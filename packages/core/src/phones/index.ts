@@ -2,131 +2,152 @@ import type { ArrangementDocumentV2 } from "../schemas/arrangement-document-v2.j
 import type { SongDocumentV2 } from "../schemas/song-document-v2.js";
 import type { SetlistSongView } from "../api-client/types/sets.js";
 import { passageCredit, passageTitle, setItemDeck, setItemDeckCut, setItemSlides, slideKey, type ScreenSlide } from "../screens/index.js";
-import { deckFileIds, publicDeckDocument, type DeckBrandView, type DeckDocument, type DeckFileView } from "../slides/index.js";
+import { deckFileIds, publicDeckDocument, type DeckBrandView, type DeckDocument, type DeckFileView, type SetItemDeck } from "../slides/index.js";
 import { deckCalendarRefs, type DeckCalendars } from "../slides/calendar.js";
 import { deckPassageRefs, type DeckPassages } from "../slides/passages.js";
 import type { HtmlAct } from "../slides/html.js";
 import { renderChart } from "../song-document/render.js";
 import { screenLayers, type SyncPresenting, type SyncStage } from "../sync/index.js";
 
-// A set followed on phones (issue #818): a meeting without a screen, its words and slides on the phone of whoever has
-// the link, in the browser, with no account. A phone only ever gets what's shown now: nothing of what comes next, no
-// chords, no notes, nobody's name, no quiz's right answers.
+// A set's public page (issues #818, #933): the whole set - its words, passages and slides - in the browser of whoever
+// has its link, with no account, following along when someone presents. Never its chords, its notes, anybody's name, a
+// hidden slide nobody opened, or what a quiz asks before it's played.
 
 /** How many phones follow one set at most. */
 export const PHONES_MAX = 1000;
-/** A link nobody stopped, on a set whose Live never started, works this long. */
-export const PHONE_LINK_DAYS = 7;
 
-/** What a phone shows. */
-export type PhoneContent =
-  /** Nothing is shown now: before it starts, between two items, or the screens are black. */
-  | { kind: "waiting" }
-  /** The link was stopped, or Live ended: nothing comes after it. */
-  | { kind: "ended" }
-  /** A slide of a song, a text or a Bible passage. */
-  | { kind: "words"; title: string | null; label: string | null; lines: string[]; numbers?: ScreenSlide["numbers"]; credit: string[] }
-  /** A presentation's slide, alone, with only its own files, verses and calendars' events (older servers leave these out). */
-  | { kind: "slide"; document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; calendars?: DeckCalendars }
-  /** A quiz: played as with its own code. Null while it starts. */
-  | { kind: "quiz"; code: string | null };
+/** The words on at once: a slide of a song, a text or a Bible passage. */
+export interface PhoneWords {
+  /** Its section, or its verses. */
+  label: string | null;
+  lines: string[];
+  numbers?: ScreenSlide["numbers"];
+}
 
-/** Where it is on what it shows: sent alone while that stays the same. */
+/** One of the set's items on the page. */
+export type PhoneItem =
+  /** A song, a text or a passage, in the order it's sung, cut as the screens cut it. */
+  | { id: string; kind: "words"; title: string | null; slides: PhoneWords[]; credit: string[] }
+  /** A presentation, with only the files, verses and calendars its slides use. */
+  | { id: string; kind: "slides"; title: string; document: DeckDocument; files: DeckFileView[]; brand: DeckBrandView | null; passages: DeckPassages; calendars: DeckCalendars }
+  /** A quiz: its name only, until it's played. */
+  | { id: string; kind: "quiz"; title: string };
+
+/** What's presented now, on the page: empty while nothing is. */
 export interface PhonePlace {
+  itemId?: string;
+  /** Which of its words are on. */
+  slide?: number;
+  /** Which of its slides is. */
+  slideId?: string;
   /** The line being sung. */
   line?: number;
   /** The slide's build, or an HTML presentation's page. */
   step?: number;
   acts?: HtmlAct[];
   pressed?: SyncPresenting["pressed"];
+  /** The quiz being played, by its code: null while it starts. */
+  quiz?: { code: string | null };
 }
 
-/** A set's sharing to phones, as whoever may turn it on sees it. */
+/** A set's public link, as whoever may turn it on sees it. */
 export interface PhoneLink {
-  code: string;
-  /** The page's address, for the QR code. */
+  /** The page's address: long enough not to be guessed. */
   url: string;
-  /** How many phones follow it now. */
+  /** How many phones have it open now. */
   followers: number;
 }
 
-/** What a phone's code opens: the set's name, and the token it follows it with on /sync (`phone-watch`). */
+/** What a link opens: the set's name. What's in it comes on /sync (`phone-watch`). */
 export interface PhoneLinkOpened {
   set: { name: string | null; eventDate: string | null; fromEvent?: boolean };
-  token: string;
 }
 
 export type PhoneCredits = Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
 
 /** What's read of a set's item (SetlistSongView): never its notes, its people or its key. */
-type PhoneItem = Pick<SetlistSongView, "text" | "passage" | "deck" | "quiz"> & {
+type SetItemRead = Pick<SetlistSongView, "text" | "passage" | "deck" | "quiz"> & {
   item: { id: string };
   /** `document`: null for one that can't be read. */
   song: { id: string; title: string; document: SongDocumentV2 | null } | null;
   arrangement: { document: ArrangementDocumentV2 } | null;
 };
 
-const WAITING: PhoneContent = { kind: "waiting" };
+/** An item's slides, as every client cuts them: presenting counts in these. */
+function cutItem(view: SetItemRead): ScreenSlide[] {
+  const chart = view.song?.document ? renderChart(view.song.document, view.arrangement?.document ?? null) : null;
+  return setItemSlides({ chart, text: view.text, passage: view.passage, deck: setItemDeckCut(setItemDeck(view)) });
+}
+
+/** The set as its public page shows it. `openedSlide`: a hidden slide someone presents, shown while they do. */
+export function phoneItems(items: readonly SetItemRead[], credits: PhoneCredits, openedSlide?: string): PhoneItem[] {
+  return items.map((view): PhoneItem => {
+    const { id } = view.item;
+    const deck = setItemDeck(view);
+    if (deck) return deckItem(id, deck, openedSlide);
+    const song = view.song ? credits[view.song.id] : undefined;
+    const credit = view.passage ? [passageCredit(view.passage)] : song ? [song.writers.join(", "), song.copyright, song.ccli && `CCLI ${song.ccli}`] : [];
+    return {
+      id,
+      kind: "words",
+      title: view.song?.title ?? (view.passage ? passageTitle(view.passage) : view.text?.title || null),
+      slides: cutItem(view).map(({ label, lines, numbers }) => ({ label, lines, ...(numbers && { numbers }) })),
+      credit: credit.filter((one): one is string => !!one),
+    };
+  });
+}
+
+function deckItem(id: string, deck: SetItemDeck, openedSlide?: string): PhoneItem {
+  // What a quiz asks is seen once it's played, on its own page.
+  const slides = deck.document.slides.filter((slide) => !slide.quiz).map((slide) => (slide.id === openedSlide ? { ...slide, hidden: false } : slide));
+  if (slides.length === 0) return { id, kind: "quiz", title: deck.name };
+  const document = publicDeckDocument({ ...deck.document, slides });
+  const used = new Set(deckFileIds(document));
+  const pick = <T,>(refs: { key: string }[], from: Record<string, T> | undefined) => Object.fromEntries(refs.flatMap(({ key }) => (from?.[key] ? [[key, from[key]]] : []))) as Record<string, T>;
+  return {
+    id,
+    kind: "slides",
+    title: deck.name,
+    document,
+    files: deck.files.filter((file) => used.has(file.id)).map((file) => ({ ...file, filename: "" })),
+    brand: deck.brand ?? null,
+    passages: pick(deckPassageRefs(document), deck.passages),
+    calendars: pick(deckCalendarRefs(document), deck.calendars),
+  };
+}
 
 /**
- * What the phones show for what's presented. `stale`: the presenter cut the
- * item into other slides (it was edited since it was read here), so it has no
- * words rather than another slide's, as on the screens: read it again.
+ * Where what's presented is on the page. `stale`: the presenter cut the item
+ * into other slides (it was edited since it was read here), so only the item
+ * is known, not which of its words: read the set again.
  */
-export function phoneShown({
+export function phonePlace({
   items,
-  credits,
   presenting,
   stage,
   quizCodes,
 }: {
-  items: readonly PhoneItem[];
-  credits: PhoneCredits;
+  items: readonly SetItemRead[];
   presenting: SyncPresenting | null | undefined;
   stage: Pick<SyncStage, "layers"> | null;
   /** The set's quizzes being played, by quiz. */
   quizCodes: Record<string, string>;
-}): { content: PhoneContent; at: PhonePlace; stale: boolean } {
-  const nothing = { content: WAITING, at: {}, stale: false };
-  if (!presenting || presenting.black || !screenLayers(stage?.layers, presenting).shown.content) return nothing;
+}): { at: PhonePlace; stale: boolean } {
+  if (!presenting || presenting.black || !screenLayers(stage?.layers, presenting).shown.content) return { at: {}, stale: false };
   const view = items.find((one) => one.item.id === presenting.itemId);
   // Not in the copy read here: added since.
-  if (!view) return { ...nothing, stale: true };
-  const deck = setItemDeck(view);
-  const chart = view.song?.document ? renderChart(view.song.document, view.arrangement?.document ?? null) : null;
-  const slides = setItemSlides({ chart, text: view.text, passage: view.passage, deck: setItemDeckCut(deck) });
+  if (!view) return { at: {}, stale: true };
+  const { itemId } = presenting;
+  const slides = cutItem(view);
   const stale = !!presenting.slideKey && slideKey(slides) !== presenting.slideKey;
   const slide = slides[presenting.slide];
-  if (!slide) return { ...nothing, stale };
-
-  if (deck) {
-    const found = deck.document.slides.find((one) => one.id === slide.deck?.slideId);
-    if (!found) return { ...nothing, stale };
-    if (found.quiz) return { content: { kind: "quiz", code: quizCodes[found.quiz.quizId] ?? null }, at: {}, stale };
-    // On its own, and shown even if it's a hidden one a button opened.
-    const document = publicDeckDocument({ ...deck.document, slides: [{ ...found, hidden: false }] });
-    const used = new Set(deckFileIds(document));
-    const passages = Object.fromEntries(deckPassageRefs(document).flatMap(({ key }) => (deck.passages?.[key] ? [[key, deck.passages[key]]] : [])));
-    const calendars = Object.fromEntries(deckCalendarRefs(document).flatMap(({ key }) => (deck.calendars?.[key] ? [[key, deck.calendars[key]]] : [])));
-    return {
-      content: { kind: "slide", document, files: deck.files.filter((file) => used.has(file.id)).map((file) => ({ ...file, filename: "" })), brand: deck.brand ?? null, passages, calendars },
-      at: { ...(slide.deck?.step !== undefined && { step: slide.deck.step }), ...(presenting.acts?.length && { acts: presenting.acts }), ...(presenting.pressed && { pressed: presenting.pressed }) },
-      stale,
-    };
-  }
-
-  const song = view.song ? credits[view.song.id] : undefined;
-  const credit = view.passage ? [passageCredit(view.passage)] : song ? [song.writers.join(", "), song.copyright, song.ccli && `CCLI ${song.ccli}`] : [];
+  if (!slide || stale) return { at: { itemId }, stale };
+  if (!slide.deck) return { at: { itemId, slide: presenting.slide, ...(presenting.line !== undefined && { line: presenting.line }) }, stale };
+  const { slideId, step } = slide.deck;
+  const quiz = setItemDeck(view)?.document.slides.find((one) => one.id === slideId)?.quiz;
+  if (quiz) return { at: { itemId, quiz: { code: quizCodes[quiz.quizId] ?? null } }, stale };
   return {
-    content: {
-      kind: "words",
-      title: view.song?.title ?? (view.passage ? passageTitle(view.passage) : view.text?.title || null),
-      label: slide.label,
-      lines: stale ? [] : slide.lines,
-      ...(slide.numbers && !stale && { numbers: slide.numbers }),
-      credit: credit.filter((one): one is string => !!one),
-    },
-    at: presenting.line === undefined || stale ? {} : { line: presenting.line },
+    at: { itemId, slideId, ...(step !== undefined && { step }), ...(presenting.acts?.length && { acts: presenting.acts }), ...(presenting.pressed && { pressed: presenting.pressed }) },
     stale,
   };
 }

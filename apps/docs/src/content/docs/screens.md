@@ -36,15 +36,7 @@ It stays for **12 hours**, or for as long as you pick, then the screen goes back
 
 A screen [paired by several people](/screens/#for-a-while-or-for-several) switches to your pairing, and stays on it until someone shows a set from theirs or picks another pairing on the screen. If someone else is presenting on it, you're asked first: **Take over**, or **Leave it**. You aren't told who, or what they show. A screen that isn't connected shows the set once it is.
 
-### Share to phones
-
-No screen in the room? **Share to phones**, on a set's page, in Live's Sync panel and in the operator's console, lets people follow on their own phone, in the browser, without an account or an app. Press **Share**: people scan the QR code (**Show the code full screen** makes it large enough to scan from a few steps away) or open the address. It works beside screens too. While your server is trying it out, only its admins see it (see [Features](/admin/#features)).
-
-You present as you would for a screen, from Live or the operator's console, and every phone shows it: a song's words, a Bible passage, a slide, a photo. When you present a [quiz](/sets/#quizzes), people answer it on the same page. The page is plain on purpose, without your template: the words, with the title above and the credits below. **Text size, light or dark**, at its top, holds three sizes and the light or dark look, which follows the phone's own until someone picks one. A video plays without sound until its viewer turns it on.
-
-Phones only follow: nobody can look back or ahead, and a phone gets only what you show, never the chords, your notes or the rest of the set. Timers, messages and widgets stay on the screens. You see how many phones follow, without names; up to 1,000 can.
-
-Whoever can change the set or run its screens can share it and stop it. The link stops when you press **Stop sharing**, when you end Live, or after 7 days; sharing again makes a new one. Anyone who has the link can follow, so check that your licences for songs and Bibles allow showing them on people's phones.
+No screen in the room? A set's [public link](/sets/#with-a-public-link) shows it on everyone's phone, and follows what you present.
 
 ### Events at a location
 

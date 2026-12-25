@@ -276,6 +276,16 @@ For someone you can't choose there - a guest musician, say - **Create a share li
 
 Someone a set is shared with, by link or by name, can **Leave set** at any time. One shared with a team or an organisation stays in its members' sets.
 
+### With a public link
+
+**Public link**, on a set's page, in Live's Sync panel and in the operator's console, gives an address anyone can open, on a phone or a computer, without an account: send it, or let people scan its QR code (**Show the code full screen** makes it large enough to scan from a few steps away). While your server is trying it out, only its admins see it (see [Features](/admin/#features)).
+
+The page has the whole set, whether or not anyone is presenting: each song's words in large type on a colour of its own, Bible passages, slides and photos, with their credits. People scroll it as they like, or go straight to a song from **What's in the set**. **Text size, light or dark** holds three sizes and the light or dark look, which follows the phone's own until someone picks one. A change to the set shows by itself.
+
+When you present, from Live or the operator's console, the page goes along with you: the words on now stand out, line by line when you [follow the music](/screens/#following-the-music), and a slide plays as on a screen. Someone who scrolls keeps their place; **Back to live** takes them back to where you are. When you play a [quiz](/sets/#quizzes), people answer it on the same page.
+
+The link works until you press **Turn off**; opened again after that, **Public link** makes another one. Whoever can change the set or run its screens can make it and turn it off. You see how many phones have it open, without names; up to 1,000 can. The page never shows the chords, your notes, hidden slides or what a quiz asks before it's played, but it does show the rest of the set ahead of time, so keep a surprise in a hidden slide. Anyone who gets the link can read it: check that your licences for songs and Bibles allow showing them this way.
+
 ## Moving a set to a team, or back
 
 Change the **Owner** under **Details**. When a personal set moves to a team, your personal songs in it stay: they're shared read-only with the team and labelled as yours. A team admin can **Ask for this song**, and you can **Give to team** - the song then becomes the team's.

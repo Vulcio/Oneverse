@@ -1,6 +1,6 @@
 import type { PhoneLink } from "@oneverse/core";
-import { Check, Copy, Maximize, Smartphone } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FocusEvent } from "react";
+import { Check, Copy, Globe, Loader2, Maximize, Smartphone } from "lucide-react";
+import { useEffect, useMemo, useState, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { renderSVG } from "uqr";
 import { Button } from "@oneverse/ui/components/button";
@@ -14,14 +14,13 @@ import type { PhoneSharing } from "../host";
 const COUNT_MS = 5_000;
 
 /**
- * Share to phones (issue #818): the QR code and the link people follow the
- * set with, without an account, how many do, and stopping it. The code fills
- * the screen to be scanned from a few rows away.
+ * A set's public link (issues #818, #933): made as this opens, so it's one
+ * press away from being copied or sent; its QR code, which fills the screen
+ * to be scanned from a few rows away; how many have it open; turning it off.
  */
 export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sharing: PhoneSharing; /** The set's name, for the phone's own share sheet. */ title: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  /** Undefined: not read yet. */
-  const [link, setLink] = useState<PhoneLink | null | undefined>(undefined);
+  const [link, setLink] = useState<PhoneLink | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [large, setLarge] = useState(false);
@@ -30,12 +29,20 @@ export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sha
   useEffect(() => {
     if (!open) return;
     let live = true;
-    const read = () =>
-      sharing
-        .load()
-        .then((answer) => live && setLink(answer.link))
-        // Counted again next time; the first time, it can still be shared.
-        .catch(() => live && setLink((now) => now ?? null));
+    let made = false;
+    const read = async () => {
+      try {
+        // Made the first time it's opened; turned off by someone else since, it isn't made again.
+        const { link: found } = made ? await sharing.load() : await sharing.start();
+        made = true;
+        if (!live) return;
+        setLink(found);
+        setFailed(false);
+      } catch {
+        // Read again next time.
+        if (live && !made) setFailed(true);
+      }
+    };
     void read();
     const timer = setInterval(() => void read(), COUNT_MS);
     return () => {
@@ -44,17 +51,18 @@ export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sha
     };
   }, [open, sharing]);
 
-  const run = useCallback(async (step: () => Promise<PhoneLink | null>) => {
+  const stop = async () => {
     setBusy(true);
-    setFailed(false);
     try {
-      setLink(await step());
+      await sharing.stop();
+      setLink(null);
+      onOpenChange(false);
     } catch {
       setFailed(true);
     } finally {
       setBusy(false);
     }
-  }, []);
+  };
   const url = link?.url;
   const qr = useMemo(() => (url ? renderSVG(url, { pixelSize: 8, whiteColor: "#ffffff", blackColor: "#000000" }) : ""), [url]);
   // As people read it out and type it.
@@ -91,54 +99,41 @@ export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sha
           </DialogHeader>
           {link ? (
             <>
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-56">{code}</div>
-                <p className="text-center text-sm text-muted-foreground">{t("screens.phones.scan")}</p>
-                <Button variant="outline" size="sm" onClick={() => setLarge(true)} data-testid="phones-enlarge">
-                  <Maximize />
-                  {t("screens.phones.enlarge")}
-                </Button>
-              </div>
               <div className="flex flex-wrap gap-2">
-                <Input readOnly value={link.url} aria-label={t("screens.phones.address")} onFocus={(event: FocusEvent<HTMLInputElement>) => event.target.select()} className="min-w-48 flex-1" data-testid="phones-url" />
+                <Input readOnly value={link.url} aria-label={t("screens.phones.address")} onFocus={(event: FocusEvent<HTMLInputElement>) => event.target.select()} className="min-w-full flex-1" data-testid="phones-url" />
                 <Button
-                  variant="outline"
+                  className="flex-1"
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(link.url)
                       .then(() => setCopied(true))
                       .catch(() => undefined)
                   }
+                  data-testid="phones-copy"
                 >
                   {copied ? <Check /> : <Copy />}
                   {t(copied ? "screens.phones.copied" : "screens.phones.copy")}
                 </Button>
                 <ShareButton link={{ title, url: link.url }} label={t("common.share")} />
               </div>
-              <p className="text-sm text-muted-foreground">{t("screens.phones.follows")}</p>
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-48">{code}</div>
+                <Button variant="outline" size="sm" onClick={() => setLarge(true)} data-testid="phones-enlarge">
+                  <Maximize />
+                  {t("screens.phones.enlarge")}
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground">{t("screens.phones.rights")}</p>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <p className="flex items-center gap-2 text-sm font-medium" role="status" data-testid="phones-followers" data-count={link.followers}>
                   <Smartphone className="size-4" aria-hidden />
                   {t("screens.phones.followers", { count: link.followers })}
                 </p>
-                <ConfirmButton
-                  label={t("screens.phones.stop")}
-                  confirmLabel={t("screens.phones.stopConfirm")}
-                  busyLabel={t("screens.phones.stopping")}
-                  cancelLabel={t("common.cancel")}
-                  busy={busy}
-                  onConfirm={() => run(async () => { await sharing.stop(); return null; })}
-                />
+                <ConfirmButton label={t("screens.phones.stop")} confirmLabel={t("screens.phones.stopConfirm")} busyLabel={t("screens.phones.stopping")} cancelLabel={t("common.cancel")} busy={busy} onConfirm={stop} />
               </div>
             </>
-          ) : (
-            <>
-              <p className="text-sm text-muted-foreground">{t("screens.phones.rights")}</p>
-              <Button className="self-start" disabled={busy || link === undefined} onClick={() => void run(async () => (await sharing.start()).link)} data-testid="phones-start">
-                <Smartphone />
-                {t("screens.phones.start")}
-              </Button>
-            </>
+          ) : failed ? null : (
+            <Loader2 className="mx-auto my-8 size-6 animate-spin text-muted-foreground" aria-hidden />
           )}
           {failed ? <p role="alert" className="text-sm text-destructive">{t("screens.phones.failed")}</p> : null}
         </DialogContent>
@@ -154,7 +149,7 @@ export function PhoneSharingButton({ sharing, title, compact = false }: { sharin
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)} title={t("screens.phones.title")} data-testid="phones-open">
-        <Smartphone />
+        <Globe />
         <span className={compact ? "@max-3xl:sr-only" : undefined}>{t("screens.phones.title")}</span>
       </Button>
       <PhoneSharingDialog sharing={sharing} title={title} open={open} onOpenChange={setOpen} />
