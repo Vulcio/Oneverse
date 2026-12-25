@@ -2,7 +2,7 @@
 // sets are downloaded without being opened, changes are caught up, and sets
 // that are deleted, no longer visible or past are removed.
 import { offlineFingerprint } from "../../packages/core/dist/index.js";
-import { API, WEB, api, call, check, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, WEB, api, call, check, chooseMode, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 // Playwright's offline mode doesn't reach a service worker's own requests;
 // with this, routing does (see offline.test.mjs).
@@ -135,7 +135,7 @@ await step("offline, an upcoming set never opened plays in Live", async () => {
   await goOffline();
   await page.goto(`${WEB}/sets/${soon.id}`);
   await page.getByRole("heading", { name: `Soon ${stamp}` }).waitFor();
-  await page.getByRole("link", { name: "Live", exact: true }).click();
+  await chooseMode(page, "Live");
   await page.getByRole("heading", { name: `Renamed ${stamp}` }).waitFor();
   await page.locator('[data-chord="C"]').first().waitFor();
   await goOnline();

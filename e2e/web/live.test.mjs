@@ -119,7 +119,9 @@ await step("Practice has its own look, light and dark, and a set's songs open as
 await step("Live on a set opens its first song full screen, dark, with no theme button", async () => {
   await page.goto(`${WEB}/sets/${set.id}`);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: "Live", exact: true }).click();
+  // The mode switch goes there: no Live button of the page's own (issue #939).
+  if (await page.getByTestId("set-live").count()) throw new Error("a Live button in Practice");
+  await chooseMode(page, "Live");
   await page.waitForURL(`**/sets/${set.id}/live/${firstItem.id}`);
   await page.getByTestId("live-view").waitFor();
   await page.getByRole("heading", { name: `Opener ${stamp}` }).waitFor();
@@ -221,13 +223,28 @@ await step("the songs played are ticked on the set's page; Live resumes where it
   await page.locator('[data-testid="set-song-number"][data-played]').waitFor();
   if ((await number(0).getAttribute("data-played")) !== "true" || (await number(1).getAttribute("data-played")) !== null) throw new Error("not ticked as played");
   if ((await number(1).getAttribute("data-current")) !== "true") throw new Error(`not where Live is: ${await page.evaluate((id) => localStorage.getItem(`songverse.sets.progress.${id}`), set.id)} (${firstItem.id}, ${secondItem.id})`);
+  await chooseMode(page, "Live");
+  await page.waitForURL(`**/live/${secondItem.id}`);
+  // The set's name goes to its page, still in Live, with the way back to the song (issue #939).
+  await page.getByTestId("live-set").getByRole("link", { name: `Gig ${stamp}` }).click();
+  await page.getByRole("heading", { name: `Gig ${stamp}` }).waitFor();
+  if ((await html()).mode !== "live") throw new Error("left Live");
   await page.getByTestId("set-live").getByText("Resume Live").waitFor();
   if ((await page.getByTestId("set-live").getAttribute("href")) !== `/sets/${set.id}/live/${secondItem.id}`) throw new Error(await page.getByTestId("set-live").getAttribute("href"));
+  // It stays there when reloaded.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
   // From the top: nothing played, Live from the first song.
   await page.getByTestId("set-progress-clear").click();
   await page.getByTestId("set-live").getByText("Live", { exact: true }).waitFor();
   if (await page.locator("[data-played]").count()) throw new Error("still ticked");
-  if ((await page.getByTestId("set-live").getAttribute("href")) !== `/sets/${set.id}/live/${firstItem.id}`) throw new Error("not from the top");
+  await page.getByTestId("set-live").click();
+  await page.waitForURL(`**/live/${firstItem.id}`);
+  // The same from the name in the sidebar; the mode switch goes into Live from there too.
+  await page.getByTestId("sidebar-panel-title").getByText(`Gig ${stamp}`).click();
+  await page.getByRole("heading", { name: `Gig ${stamp}` }).waitFor();
+  await chooseMode(page, "Edit");
+  await page.getByTestId("set-live").waitFor({ state: "detached" });
 });
 
 await step("in Live, picking a set opens it straight into Live, at the song last played; its × goes back to the sets", async () => {

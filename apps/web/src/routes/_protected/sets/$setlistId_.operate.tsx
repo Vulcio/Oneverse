@@ -76,7 +76,7 @@ function OperatorPage() {
         onLook={look}
         title={setlistTitle(copy.set, t, i18n.language)}
         back={
-          <Button variant="ghost" size="icon" render={<Link to="/sets/$setlistId" params={{ setlistId }} aria-label={t("screens.operator.back")} />}>
+          <Button variant="ghost" size="icon" render={<Link to="/sets/$setlistId" params={{ setlistId }} search={{ overview: true }} aria-label={t("screens.operator.back")} />}>
             <ArrowLeft />
           </Button>
         }

@@ -5,6 +5,7 @@ import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides } from "#/components/set-deck-item";
 import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Rabbit, Shrink, Turtle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type TouchEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
 import { CommandSearch, openCommandSearch } from "#/components/command-search";
@@ -501,7 +502,14 @@ export function LiveView({
           </IconButton>
         ) : null}
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground" data-testid="live-set">
-          {song.setName}
+          {/* The set's page (issue #939), its name being the way there. */}
+          {song.setId ? (
+            <Link to="/sets/$setlistId" params={{ setlistId: song.setId }} search={{ overview: true }} className="rounded-sm py-2 underline-offset-4 hover:text-foreground hover:underline">
+              {song.setName}
+            </Link>
+          ) : (
+            song.setName
+          )}
         </p>
         <OfflineBanner compact />
         {/* Its chart or its PDF (issue #155), when it has one: tabs where there's room, else one button and its menu (#359). */}

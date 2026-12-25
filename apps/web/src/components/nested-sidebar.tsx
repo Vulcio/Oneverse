@@ -1250,7 +1250,8 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
             <Link
               to="/sets/$setlistId"
               params={{ setlistId: set.id }}
-              activeOptions={{ exact: true }}
+              search={mode === "live" ? { overview: true } : {}}
+              activeOptions={{ exact: true, includeSearch: false }}
               className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-1 py-0.5 hover:bg-sidebar-accent data-[status=active]:bg-sidebar-accent"
             >
               <span className="truncate text-base font-medium text-foreground" data-testid="sidebar-panel-title">{setlistTitle(set, t, i18n.language)}</span>

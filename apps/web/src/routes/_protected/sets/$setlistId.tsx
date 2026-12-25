@@ -14,7 +14,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { apiClient } from "#/lib/api-client";
 import { deviceStorage, useKeepSet } from "#/lib/offline-data";
-import { setMode, useMode } from "#/lib/mode";
+import { useMode } from "#/lib/mode";
 import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progress";
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
@@ -35,6 +35,8 @@ import { SetRehearsals } from "@oneverse/planning/components/rehearsals";
 import { AskToEditSet, SetEditRequestsCard } from "@oneverse/planning/components/set-edit-requests";
 
 export const Route = createFileRoute("/_protected/sets/$setlistId")({
+  // `?overview=true`: the set's own page, in Live too (issue #939), where opening a set otherwise goes to its song.
+  validateSearch: (search: Record<string, unknown>): { overview?: true } => (search.overview === true ? { overview: true } : {}),
   // Null when the set doesn't exist or isn't visible to this user (the API
   // doesn't tell the two apart).
   // Offline, the copy kept on the device (issue #50).
@@ -67,11 +69,12 @@ function SetRoute() {
   return <SetOrLive loaded={offline ? { ...loaded, canEdit: false, segments: loaded.segments?.map((segment) => ({ ...segment, canEdit: false })) } : loaded} />;
 }
 
-/** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first. */
+/** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first - unless its page was asked for, by its name. */
 function SetOrLive({ loaded }: { loaded: SetlistDetail }) {
   const { mode } = useMode();
   const navigate = useNavigate();
-  const live = mode === "live" && loaded.items.length > 0;
+  const { overview } = Route.useSearch();
+  const live = mode === "live" && !overview && loaded.items.length > 0;
   useEffect(() => {
     // Read here, from the device: straight after hydration the hook's value may not have caught up yet.
     const itemId = resumeItemOf(setProgressOf(loaded.id), loaded.items.map((item) => item.id));
@@ -85,6 +88,7 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { session, teams, offline } = Route.useRouteContext();
+  const { mode } = useMode();
   const [set, setSet] = useState<SetlistDetail>(loaded);
   const [error, setError] = useState<string | null>(null);
   const phones = usePhoneSharing(set.id);
@@ -167,8 +171,9 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
               {t("sets.fromTheTop")}
             </Button>
           ) : null}
-          {resumeAt ? (
-            <Button onClick={() => setMode("live")} render={<Link to="/sets/$setlistId/live/$itemId" params={{ setlistId: set.id, itemId: resumeAt }} />} data-testid="set-live">
+          {/* Back to the song, in Live; from Edit and Practice, the mode switch above goes there. */}
+          {mode === "live" && resumeAt ? (
+            <Button render={<Link to="/sets/$setlistId/live/$itemId" params={{ setlistId: set.id, itemId: resumeAt }} />} data-testid="set-live">
               <Mic />
               {resuming ? t("live.resume") : t("live.start")}
             </Button>
