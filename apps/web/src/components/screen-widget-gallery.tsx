@@ -4,6 +4,8 @@ import {
   SCREEN_WIDGET_KINDS,
   SCREEN_WIDGETS_FOR,
   ScreenThemeSchema,
+  screenCalendarRefs,
+  type DeckCalendars,
   type ScreenTheme,
   type ScreenWidget,
   type ScreenWidgetDefault,
@@ -19,6 +21,7 @@ import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { WidgetSettings } from "#/components/screen-layout-editor";
 import { ScreenThemePreview } from "#/components/screen-theme-preview";
+import { CalendarsContext, useCalendars } from "@oneverse/planning/calendars";
 import { apiClient } from "#/lib/api-client";
 import { FieldError } from "@oneverse/ui/components/field";
 
@@ -39,10 +42,11 @@ const PREVIEW_SHAPE: Partial<Record<ScreenWidgetKind, [number, number]>> = {
   "slide-count": [8, 4],
   "qr-code": [6, 9],
   notes: [8, 8],
+  calendar: [10, 9],
 };
 
 /** A widget alone on a screen, with the sample song, a ticking clock and a running countdown (issue #273). */
-export function WidgetPreview({ widget, className }: { widget: ScreenWidget; className?: string }) {
+export function WidgetPreview({ widget, calendars, className }: { widget: ScreenWidget; /** A calendar's events (issue #291), when it's someone's; left out, sample ones. */ calendars?: DeckCalendars; className?: string }) {
   const theme = useMemo<ScreenTheme>(() => {
     const [w, h] = PREVIEW_SHAPE[widget.kind] ?? [12, 12];
     const columns = 12;
@@ -50,10 +54,10 @@ export function WidgetPreview({ widget, className }: { widget: ScreenWidget; cla
     // Centred, in its own shape.
     const x = Math.floor((columns - w) / 2);
     const y = Math.floor((rows - h) / 2);
-    return ScreenThemeSchema.parse({ ...DEFAULT_SCREEN_THEME, title: { show: false }, credits: { show: false }, layout: { margin: 4 }, grid: { columns, rows, gap: 0, black: "all", widgets: [{ ...widget, x, y, w, h }] } });
-  }, [widget]);
+    return ScreenThemeSchema.parse({ ...DEFAULT_SCREEN_THEME, title: { show: false }, credits: { show: false }, layout: { margin: 4 }, grid: { columns, rows, gap: 0, black: "all", widgets: [{ ...widget, ...(widget.kind === "calendar" && !calendars && { options: { ...widget.options, calendar: { ...widget.options.calendar, teamId: "sample" } } }), x, y, w, h }] } });
+  }, [widget, calendars]);
   // A deck's widget (issue #682) on the sample deck, the rest on the sample song.
-  return <ScreenThemePreview theme={theme} slide={1} sample={SCREEN_WIDGETS_FOR[widget.kind] === "slides" ? "slides" : "songs"} className={className} />;
+  return <ScreenThemePreview theme={theme} slide={1} sample={SCREEN_WIDGETS_FOR[widget.kind] === "slides" ? "slides" : "songs"} calendars={calendars} className={className} />;
 }
 
 /**
@@ -116,6 +120,9 @@ function WidgetDefaultEditor({ kind, defaults, teams, onClose, onSaved }: { kind
   const [owner, setOwner] = useState("");
   const existing = defaults.find((one) => (one.teamId ?? "") === owner);
   const [widget, setWidget] = useState<ScreenWidget>(() => newScreenWidget(kind, { x: 0, y: 0, w: 12, h: 12 }, kind, existing?.look ?? {}));
+  // Whose calendar it is (issue #291), when its look says; else sample events.
+  const refs = useMemo(() => (widget.kind === "calendar" ? screenCalendarRefs([{ grid: { widgets: [widget] } }]) : []), [widget]);
+  const { calendars, here } = useCalendars(apiClient, refs, { editable: kind === "calendar", choosing: kind === "calendar" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -160,11 +167,13 @@ function WidgetDefaultEditor({ kind, defaults, teams, onClose, onSaved }: { kind
                 </NativeSelect>
               </div>
             ) : null}
-            <WidgetSettings widget={widget} onChange={(update) => setWidget(update)} />
+            <CalendarsContext.Provider value={here}>
+              <WidgetSettings widget={widget} onChange={(update) => setWidget(update)} />
+            </CalendarsContext.Provider>
           </div>
           <div className="flex min-w-0 flex-col gap-2 bg-muted/40 p-3">
             <span className="text-sm font-medium">{t("screens.preview")}</span>
-            <WidgetPreview widget={widget} className="w-full" />
+            <WidgetPreview widget={widget} calendars={refs.length ? calendars : undefined} className="w-full" />
             {owner ? (
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Users className="size-3.5" aria-hidden />

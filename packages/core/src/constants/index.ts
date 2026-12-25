@@ -307,6 +307,20 @@ export const SOURCE_CODE_URL = "https://github.com/Vulcio/Oneverse";
 export const ENTITY_COLORS = ["red", "orange", "amber", "lime", "green", "teal", "sky", "blue", "violet", "pink"] as const;
 export type EntityColor = (typeof ENTITY_COLORS)[number];
 
+/** Each as CSS, the 600 shades the avatars use (issue #161), where there are no classes: a month's bars, a calendar on a screen. */
+export const ENTITY_COLOR_HEX: Record<EntityColor, string> = {
+  red: "#dc2626",
+  orange: "#ea580c",
+  amber: "#d97706",
+  lime: "#65a30d",
+  green: "#16a34a",
+  teal: "#0d9488",
+  sky: "#0284c7",
+  blue: "#2563eb",
+  violet: "#7c3aed",
+  pink: "#db2777",
+};
+
 /** Its colour: the one chosen, else one derived from its name - the same everywhere, on every device. */
 export function entityColor(color: string | null | undefined, name: string): EntityColor {
   if (color && (ENTITY_COLORS as readonly string[]).includes(color)) return color as EntityColor;

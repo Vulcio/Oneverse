@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { SCREEN_PART_KINDS, SCREEN_PART_REQUEST_SCHEMAS, ScreenTemplateSchema, applyScreenTweaks, readScreenBackgroundTheme, readScreenContentTheme, readScreenEffects, readScreenTemplate, screenBuiltInPart, screenPartKept, splitScreenTheme, type CreateScreenThemeRequest, type ScreenPartKind, type ScreenPartRef, type UpdateScreenThemeRequest } from "@oneverse/core";
 import type { Request, Response } from "express";
 import type { Prisma } from "@oneverse/db";
+import { DeckCalendarsService } from "../decks/deck-calendars.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { redis } from "../jobs/redis.js";
 import { sendFile } from "../files/send-file.js";
@@ -34,6 +35,7 @@ export class ScreenThemesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly calendars: DeckCalendarsService,
   ) {}
 
   /** Theirs and their teams'. */
@@ -53,6 +55,7 @@ export class ScreenThemesService {
   async create(user: AuthenticatedUser, data: CreateScreenThemeRequest) {
     if (data.teamId) await this.assertTeamAdmin(user, data.teamId);
     const owner = data.teamId ? { ownerTeamId: data.teamId } : { ownerUserId: user.id };
+    await this.calendars.assertThemeCalendars(user, data.theme ?? data.template ?? {});
     if (data.theme) {
       const created = await this.prisma.client.screenTheme.create({ data: { name: data.name, document: data.theme as Prisma.InputJsonValue, ...owner }, select: { id: true } });
       await this.split(created.id);
@@ -70,6 +73,7 @@ export class ScreenThemesService {
   /** Changed: the screens showing it change at once. */
   async update(user: AuthenticatedUser, themeId: string, data: UpdateScreenThemeRequest) {
     const current = await this.changeable(user, themeId);
+    if (data.template) await this.calendars.assertThemeCalendars(user, data.template, readScreenTemplate(current.document));
     if (isWholeTheme(current.document)) await this.split(themeId);
     const parts = await this.partColumns(user, current.ownerTeamId, { content: data.content, background: data.background, effects: data.effects });
     const before = isWholeTheme(current.document) ? await this.changeable(user, themeId) : current;

@@ -1,4 +1,4 @@
-import { EVENT_TYPE_SUGGESTIONS, needsFromParts, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EventPart, type TeamEventType, type TeamPosition, type UsualSegment } from "@oneverse/core";
+import { ENTITY_COLOR_HEX, ENTITY_COLORS, EVENT_TYPE_SUGGESTIONS, needsFromParts, OWN_TEAM, partsForTeam, type CreateTeamEventTypeRequest, type UpdateTeamEventTypeRequest, type CustomInstrument, type EntityColor, type EventPart, type TeamEventType, type TeamPosition, type UsualSegment } from "@oneverse/core";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
+import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { usePlanning } from "../host";
 import { LocationField, useLocations } from "./locations";
 import { resourceChoices, ResourcesField, useResources } from "./resources";
@@ -148,6 +149,7 @@ export function EventTypesDialog({
               <li key={type.id} className="flex items-start gap-2 py-2" data-event-type={type.name}>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {type.color ? <span className="size-2.5 shrink-0 rounded-full" style={{ background: ENTITY_COLOR_HEX[type.color] }} data-color={type.color} aria-hidden /> : null}
                     <span className="text-sm font-medium">{type.name}</span>
                     {makesSets && !type.withSet ? <Badge variant="muted" data-testid="event-type-no-set">{t("teamCalendar.eventTypeNoSet")}</Badge> : null}
                     {"teamId" in owner && type.organizationId ? (
@@ -270,6 +272,8 @@ function EventTypeDialog({
   });
   const [withSet, setWithSet] = useState(type?.withSet ?? true);
   const [onScreens, setOnScreens] = useState(type?.onScreens ?? false);
+  // Their colour there (issue #291); "": none.
+  const [color, setColor] = useState<EntityColor | "">(type?.color ?? "");
   // The segments its dates' sets start with (issue #887).
   const [segments, setSegments] = useState<UsualSegment[]>(type?.segments ?? []);
   // Where its events usually are (issue #559): one of the owner's locations.
@@ -287,7 +291,7 @@ function EventTypeDialog({
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, onScreens, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
+    const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, onScreens, color: color || null, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
       if (type) await calls.update(type.id, body);
       else await calls.create(body);
@@ -331,6 +335,21 @@ function EventTypeDialog({
           {makesSets ? <WithSetField id="event-type-with-set" checked={withSet} onChange={setWithSet} /> : null}
           {makesSets && withSet ? <UsualSegmentsField value={segments} teams={"teamId" in owner ? teamTeams : owner.teams} onChange={setSegments} /> : null}
           <OnScreensField id="event-type-on-screens" checked={onScreens} onChange={setOnScreens} />
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <Label htmlFor="event-type-color">{t("teamCalendar.typeColor")}</Label>
+            <div className="flex items-center gap-2">
+              <span className="size-5 shrink-0 rounded-full border" style={color ? { background: ENTITY_COLOR_HEX[color], borderColor: "transparent" } : undefined} aria-hidden />
+              <NativeSelect id="event-type-color" value={color} onChange={(e) => setColor(e.target.value as EntityColor | "")} data-testid="event-type-color">
+                <option value="">{t("teamCalendar.typeColorNone")}</option>
+                {ENTITY_COLORS.map((key) => (
+                  <option key={key} value={key}>
+                    {t(`appearance.colors.${key}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("teamCalendar.typeColorHint")}</p>
+          </div>
           {/* The teams it needs (issue #605), as an event's. */}
           <EventTeamsSection
             teams={teams}
@@ -393,11 +412,9 @@ export function WithSetField({ id, checked, onChange }: { id: string; checked: b
   );
 }
 
-/** Whether a calendar on a slide may show an event (issue #650), or a type's events from now on; nothing on a server without Slides. */
+/** Whether a calendar on a slide (issue #650) or a screen (issue #291) may show an event, or a type's events from now on. */
 export function OnScreensField({ id, checked, onChange }: { id: string; checked: boolean; onChange: (checked: boolean) => void }) {
   const { t } = useTranslation();
-  const { slides } = usePlanning();
-  if (!slides) return null;
   return (
     <div className="col-span-2 flex flex-col gap-1">
       <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">

@@ -7,7 +7,8 @@ import { NotificationsService } from "../notifications/notifications.service.js"
 import { PrismaService } from "../prisma/prisma.service.js";
 import { JoinsService } from "./joins.service.js";
 import { offerWaits } from "./signups.js";
-import { changesOf, comingDate, dateText, day, partsOf, refuseWhenFull, timingOf, titleOn, withDates, withGroupsAbove, type EventRow, type EventWithTeam } from "./team-events.service.js";
+import { changesOf, comingDate, dateText, day, partsOf, refuseWhenFull, timingOf, titleOn, withDates, type EventRow, type EventWithTeam } from "./team-events.service.js";
+import { withGroupsAbove } from "./groups-above.js";
 
 type Client = PrismaService["client"];
 

@@ -6,7 +6,8 @@ import type { AnswerEventDateDto, CreateAwayDto } from "./dto/team-events.dto.js
 import { JoinsService } from "./joins.service.js";
 import { placesElsewhere, type LineupConflict } from "./lineup.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
-import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, withGroupsAbove, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type EventWithTeam, type RehearsalOf } from "./team-events.service.js";
+import { changesOf, dateText, day, partsOf, refuseWhenFull, teamOn, rehearsalDatesOf, SHOWN_REHEARSALS, seriesTag, timingOf, withDates, type EventRow, type EventWithTeam, type RehearsalOf } from "./team-events.service.js";
+import { withGroupsAbove } from "./groups-above.js";
 
 /** The longest range of dates asked for at once. */
 const MAX_RANGE_DAYS = 400;

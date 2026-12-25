@@ -3,6 +3,7 @@ import type { ScreenMode } from "../../screens/index.js";
 import type { ScreenBackgroundTheme, ScreenContentTheme, ScreenEffects, ScreenPartKind, ScreenTemplateLayout } from "../../screens/parts.js";
 import type { ScreenReport, ScreenTier } from "../../screens/reports.js";
 import type { ScreenSwitchableLayer, ScreenTheme, ScreenWidgetKind, ScreenWidgetLook } from "../../screens/theme.js";
+import type { DeckCalendars } from "../../slides/calendar.js";
 import type { SetlistOfflineCopy } from "./offline.js";
 
 export interface ScreenSummary {
@@ -206,6 +207,8 @@ export interface SetScreenLooks {
     blackOut?: boolean;
   }[];
   assets: ScreenThemeAsset[];
+  /** The events of their templates' calendars (issue #291), by `deckCalendarKey`; left out by an older API. */
+  calendars?: DeckCalendars;
   credits: Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
 }
 
@@ -218,5 +221,7 @@ export interface ScreenCurrent {
   assets?: ScreenThemeAsset[];
   /** Its set's items that have a template of their own (issue #310, a passage's), by item id: their look while they're presented. */
   itemThemes?: Record<string, ScreenTheme>;
+  /** The events of its templates' calendars (issue #291), by `deckCalendarKey`; left out by an older API. */
+  calendars?: DeckCalendars;
   set: (SetlistOfflineCopy & { credits: Record<string, { writers: string[]; copyright: string | null; ccli: string | null }> }) | null;
 }

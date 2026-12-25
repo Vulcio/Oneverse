@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { emptyDeckDocument, type DeckDocument } from "../slides/index.js";
-import { DeckCalendarSchema, deckCalendarDays, deckCalendarKey, deckCalendarRefs, deckKeepCalendars, type DeckCalendar, type DeckCalendarEvent } from "../slides/calendar.js";
+import { newScreenWidget } from "../screens/theme.js";
+import { DeckCalendarSchema, deckCalendarByType, deckCalendarDays, deckCalendarKey, deckCalendarRefs, deckKeepCalendars, screenCalendarRefs, type DeckCalendar, type DeckCalendarEvent } from "../slides/calendar.js";
 
 // Thursday 24 December 2026, 08:00 in UTC.
 const now = new Date("2026-12-24T08:00:00Z");
@@ -52,7 +53,28 @@ describe("the days a slide's calendar shows (issue #650)", () => {
   });
 });
 
+describe("a calendar by type of event (issue #291)", () => {
+  it("puts each type's days under it, the soonest first and those without one last", () => {
+    const youth = { id: "y", name: "Youth", color: "orange" as const };
+    const service = { id: "s", name: "Service", color: null };
+    const typed = [{ ...event("Quiz", "2026-12-26"), type: youth }, { ...event("Carols", "2026-12-24", 18), type: service }, { ...event("Sunday", "2026-12-27"), type: service }, event("Tea", "2026-12-25")];
+    const groups = deckCalendarByType(deckCalendarDays({ byType: true }, typed, now, today));
+    expect(groups.map((group) => [group.type?.name ?? null, ...group.days.map((day) => [day.date, ...day.events.map((one) => one.title)])])).toEqual([
+      ["Service", ["2026-12-24", "Carols"], ["2026-12-27", "Sunday"]],
+      ["Youth", ["2026-12-26", "Quiz"]],
+      [null, ["2026-12-25", "Tea"]],
+    ]);
+  });
+});
+
 describe("whose events a calendar reads", () => {
+  it("finds those of screens' templates, each once", () => {
+    const place = { x: 0, y: 0, w: 4, h: 4 };
+    const calendar = (id: string, calendar?: DeckCalendar) => newScreenWidget("calendar", place, id, { options: { calendar } });
+    const grid = { widgets: [newScreenWidget("clock", place, "c"), calendar("a", { teamId: "t" }), calendar("b", { teamId: "t", layout: "ticker" }), calendar("d")] };
+    expect(screenCalendarRefs([{ grid }, null, { grid: null }, { grid: { widgets: [calendar("e", { organizationId: "o" })] } }]).map((ref) => ref.key)).toEqual(["team:t|own", "organization:o|own"]);
+  });
+
   it("reads once for calendars that differ only in what they pick", () => {
     expect(deckCalendarKey({})).toBeNull();
     expect(deckCalendarKey({ teamId: "a", when: "week" })).toBe(deckCalendarKey({ teamId: "a", organizationId: "o", count: 3 }));

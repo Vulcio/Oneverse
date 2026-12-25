@@ -323,6 +323,7 @@ Un modèle peut placer des widgets sur une grille : un affichage de scène montr
 - **Date** - la date du jour, **Écrite** **dimanche 20 octobre**, **20 oct. 2026**, **20/10/2026**, **2026-10-20** ou le jour seul, **Avec l'heure** si vous le souhaitez.
 - **Numéro de diapositive** - quelle diapositive est à l'écran, sous la forme 3 / 12 : **Compter** **Les diapositives du chant** ou **Les diapositives de tout le déroulé**, avec une **Barre de progression** (**Fine**, **Épaisse** ou **Aucune**) dessous.
 - **Code QR** - un code que l'on scanne avec son téléphone. **Il contient** **Une adresse web**, **Un événement** (son titre, son début, sa fin et son lieu, ajouté à l'agenda), **Une fiche contact** (nom, téléphone, e-mail, organisation) ou **Le Wi-Fi** (le nom du réseau et son mot de passe, pour s'y connecter d'un geste). Son libellé s'écrit dessous.
+- **Calendrier** - les événements à venir d'une organisation ou d'une équipe ([plus bas](/fr/screens/#un-calendrier-des-événements-à-venir)).
 
 Chacun s'anime dans **Modèles** > **Widgets**, avec un chant d'exemple (**Notes** avec une présentation d'exemple). **Personnaliser** règle son apparence par défaut - ses options, sa police, sa couleur, sa taille, son fond et ses coins - qu'il prend quand on l'ajoute à un modèle : **Enregistrer par défaut** pour vous, ou, avec **Pour**, pour une équipe dont vous êtes administrateur. Un modèle d'équipe prend l'apparence de l'équipe, sinon la vôtre, sinon celle intégrée ; **Revenir à l'apparence intégrée** oublie la vôtre. Un modèle qui a déjà le widget garde la sienne.
 
@@ -336,6 +337,18 @@ Dans l'éditeur de modèle, **Mise en page et widgets** les place :
 ![La grille de l'éditeur de modèle](../../../assets/screenshots/fr/screen-widgets.jpg)
 
 Chaque écran qui utilise le modèle affiche ses widgets, chacun dans ses cases. Les widgets que l'opérateur média pilote - ses comptes à rebours et ses messages - viennent du déroulé présenté.
+
+### Un calendrier des événements à venir
+
+Le widget **Calendrier** montre les événements créés dans [Oneverse Plan](/fr/plan/) ou dans le calendrier d'une équipe : à côté des paroles, en bas de l'écran, ou seul sur un écran dans un hall entre deux cultes. Il est dans **Ajouter un widget** dès que vous êtes dans une équipe ou une organisation, et s'affiche sans que rien ne soit présenté. Choisissez-le pour dire de qui il montre les événements, lesquels et comment - les mêmes choix qu'un [calendrier sur une diapositive](/fr/slides/#calendriers) - et **24 heures** ou **12 heures (AM/PM)** :
+
+- **Une liste, jour par jour**, ou la même **Sous chaque type d'événement** (cultes, jeunes…) ;
+- **Une semaine, en sept colonnes**, pour un widget sur tout l'écran ;
+- **Une ligne qui défile** : le widget se place en bas de l'écran, sur toute sa largeur, et les événements passent sans fin.
+
+Seuls les événements marqués **Montré sur les écrans** apparaissent, avec leur titre, leur heure et leur lieu ; ceux laissés de côté sont listés sous les choix, avec **Montrer** à côté de ceux que vous pouvez montrer. Donnez à chaque [type d'événement](/fr/teams/#types-dévénement) une **Couleur sur les écrans** pour les distinguer d'un coup d'œil.
+
+Un écran suit dès qu'un événement est ajouté, changé ou annulé. Sans internet, il garde les événements qu'il avait, et retire toujours chacun quand il se termine.
 
 ## L'opérateur média
 

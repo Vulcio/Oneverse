@@ -1,4 +1,4 @@
-import { chartBars, deckSlides, DeckDocumentSchema, lyricSlides, passageSlides, renderChart, screenLayers, songDocumentFromText, type PassageLayout, type ScreenContentKind, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
+import { addDays, chartBars, deckSlides, DeckDocumentSchema, localDate, lyricSlides, passageSlides, renderChart, screenCalendarRefs, screenLayers, songDocumentFromText, zonedInstant, type DeckCalendarEvent, type DeckCalendars, type EntityColor, type PassageLayout, type ScreenContentKind, type ScreenMode, type ScreenTheme, type ScreenThemeAsset } from "@oneverse/core";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ScreenStage, type StageSong } from "@oneverse/screen/components/screen-stage";
@@ -39,6 +39,7 @@ export function ScreenThemePreview({
   sample: kind = "songs",
   versesPerSlide = 1,
   passages,
+  calendars,
   className,
   children,
 }: {
@@ -58,6 +59,8 @@ export function ScreenThemePreview({
   versesPerSlide?: number;
   /** How the passage is cut into slides beyond that (issue #485). */
   passages?: PassageLayout;
+  /** Its calendars' events (issue #291), when they're read; left out, sample ones. */
+  calendars?: DeckCalendars;
   className?: string;
   /** Drawn over it: the template editor's grid (issue #268). */
   children?: ReactNode;
@@ -69,7 +72,8 @@ export function ScreenThemePreview({
   const song = kind === "scripture" ? passage : kind === "slides" ? deck : songs;
   const [slide, setSlide] = useState(0);
   const sample = useSampleLive(song);
-  const live = useMemo(() => (hiddenLayers?.length ? { ...sample, layers: screenLayers(null, null, { id: "preview", hidden: hiddenLayers }) } : sample), [sample, hiddenLayers]);
+  const events = useSampleCalendars(theme, calendars);
+  const live = useMemo(() => ({ ...sample, calendars: events, ...(hiddenLayers?.length && { layers: screenLayers(null, null, { id: "preview", hidden: hiddenLayers }) }) }), [sample, events, hiddenLayers]);
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   // Only what's on screen moves: a page of previews stays light.
@@ -152,4 +156,24 @@ export function useSampleLive(song: StageSong): StageLive {
     }),
     [t, song.title, started],
   );
+}
+
+/** The events a template's calendars show in a preview (issue #291): those read, else a few made up, in the days to come. */
+function useSampleCalendars(theme: ScreenTheme, calendars: DeckCalendars | undefined): DeckCalendars {
+  const { t } = useTranslation();
+  return useMemo(() => {
+    if (calendars) return calendars;
+    const refs = screenCalendarRefs([theme]);
+    if (refs.length === 0) return {};
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const today = localDate(new Date(), timeZone);
+    const event = (title: "prayer" | "youth" | "service" | "choir", days: number, time: string, color: EntityColor): DeckCalendarEvent => {
+      const date = addDays(today, days);
+      const startsAt = zonedInstant(date, time, timeZone);
+      const name = t(`screens.widgetSample.events.${title}`);
+      return { id: title, date, startsAt, endsAt: new Date(Date.parse(startsAt) + 90 * 60_000).toISOString(), timeZone, title: name, place: t("screens.widgetSample.events.hall"), team: null, type: { id: title, name, color } };
+    };
+    const events = [event("prayer", 1, "19:00", "violet"), event("youth", 2, "18:30", "orange"), event("service", 4, "10:00", "sky"), event("choir", 6, "20:00", "green")];
+    return Object.fromEntries(refs.map(({ key }) => [key, events]));
+  }, [theme, calendars, t]);
 }

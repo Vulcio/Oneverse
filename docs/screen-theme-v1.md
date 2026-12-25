@@ -129,7 +129,8 @@ A theme (a "template" in the app) can place widgets on a grid (issue #268).
     {
       "id": "clock",          // unique in the grid
       "kind": "clock",        // stage, current-slide, next-slide, current-section, next-section, song-structure, clock, analog-clock,
-                              // countdown, count-up, message, song, next-song, current-item, next-item, text
+                              // countdown, count-up, message, song, next-song, current-item, next-item, text, date,
+                              // slide-count, qr-code, song-title, credits, notes, calendar
       "layer": null,          // content or overlays (issue #280); null: its kind's
       "x": 8, "y": 0, "w": 4, "h": 2,   // first column and row (from 0), cells covered
       "options": {            // each kind reads its own and ignores the rest
@@ -164,6 +165,14 @@ A theme (a "template" in the app) can place widgets on a grid (issue #268).
 - **countdown** and **count-up**: `readScreenTimer` gives what they show and
   `formatTimer` how (core, with shared test cases). The operator's timer and
   **message** come from the set's session (issue #269).
+- **calendar** (issue #291): `options.calendar` is a slide's calendar filter
+  (docs/deck-document-v1.md). Its events aren't in the theme: they come with
+  what a screen reads (`calendars` of `GET /screens/current` and
+  `/screens/looks`, by `deckCalendarKey()`), only those marked `onScreens`.
+  Each device picks the days by its own clock (`deckCalendarDays()`, by type
+  with `deckCalendarByType()`). A type's `color` is a key of `ENTITY_COLORS`,
+  drawn as `ENTITY_COLOR_HEX`. A change to an event, or to a type's name or
+  colour, tells the screens showing a calendar of it (`announceCalendars()`).
 - A widget is kept inside the grid (`placeScreenWidget`), whatever the theme
   says. A widget a client can't read - a kind from a later version - leaves
   its cells empty; the rest of the grid stays.

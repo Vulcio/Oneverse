@@ -71,6 +71,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Screens and the Bible
 
+- Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, or one line going by along the bottom. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
 - Set up a first screen in minutes; templates with calmer built-in effects, bigger words and settings that hide when they have no effect.
 - Screens keep going when the network drops, and their keys can move the slides for everyone.
 - Borrow a screen for a set from the operator's console; the running order can sit on the left, along the top or out of the way.

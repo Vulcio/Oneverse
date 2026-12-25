@@ -34,6 +34,7 @@ import {
   ScreenThemeSchema,
   screenBaseColor,
   screenBuiltInPart,
+  screenCalendarRefs,
   screenThemeContrast,
   SCREEN_CONTENT_KINDS,
   SCREEN_LAYOUT_PRESETS,
@@ -52,6 +53,7 @@ import {
 import { ChevronLeft, ChevronRight, Image as ImageIcon, LayoutGrid, Minus, Palette, Pause, Play, Plus, RotateCcw, Sparkles, Tag, Trash2, TriangleAlert, Type, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CalendarsContext, useCalendars } from "@oneverse/planning/calendars";
 import { GridOverlay, LayoutSettings, type Grid } from "#/components/screen-layout-editor";
 import { Choices, Field, Group } from "#/components/screen-editor-fields";
 import { ColorInput } from "@oneverse/ui/components/color-input";
@@ -242,6 +244,9 @@ export function ScreenThemeEditor({
   // The part as it was before anything was set here: a title and credits it had are kept.
   const original = (slot: ScreenPartKind) => (kind === "template" ? partDocument(slot, refs[slot], parts) : draft.document);
   const setGrid = (grid: Grid | null) => setTheme((before) => ScreenThemeSchema.parse({ ...before, grid }));
+  // Its calendars (issue #291): their events, and those of the team's or organisation's it may show.
+  const calendarRefs = useMemo(() => screenCalendarRefs([theme]), [theme]);
+  const { calendars, here: calendarsHere } = useCalendars(apiClient, calendarRefs, { editable: kind === "template", choosing: kind === "template" });
   const sampleSong = useSampleSong(t("screens.sampleTitle"), t("screens.sampleWriters"));
   const samplePassage = useSamplePassage(versesPerSlide, passages);
   const sample = previewWith === "scripture" ? samplePassage : sampleSong;
@@ -543,7 +548,9 @@ export function ScreenThemeEditor({
                   <>
                     <p className="px-4 pt-4 text-xs text-muted-foreground">{t("screens.editor.partRowHints.widgets")}</p>
                     <Group title={t("screens.editor.widgets")} open testId="theme-group-widgets">
+                  <CalendarsContext.Provider value={calendarsHere}>
                   <LayoutSettings
+                    owner={{ ownerTeamId: teamId }}
                     grid={theme.grid}
                     onGrid={setGrid}
                     selected={selected}
@@ -554,6 +561,7 @@ export function ScreenThemeEditor({
                       return (widgetDefaults.find((one) => one.kind === kind && team && one.teamId === team) ?? widgetDefaults.find((one) => one.kind === kind && !one.teamId))?.look ?? null;
                     }}
                   />
+                  </CalendarsContext.Provider>
                     </Group>
                     <Group title={t("screens.layers.masks")} testId="theme-group-masks">
                       <MasksSettings theme={theme} onTheme={(change) => setTheme((before) => ScreenThemeSchema.parse({ ...before, ...change(before) }))} />
@@ -789,7 +797,7 @@ export function ScreenThemeEditor({
                 </Button>
               </span>
             </div>
-            <ScreenThemePreview theme={shown} assets={shownAssets} sample={previewWith} versesPerSlide={versesPerSlide} passages={passages} aspect={aspect} playing={playing} slide={playing ? undefined : (slide ?? 0)} className={cn("w-full", aspect === "4/3" && "mx-auto max-w-[75%]")}>
+            <ScreenThemePreview theme={shown} calendars={kind === "template" ? calendars : undefined} assets={shownAssets} sample={previewWith} versesPerSlide={versesPerSlide} passages={passages} aspect={aspect} playing={playing} slide={playing ? undefined : (slide ?? 0)} className={cn("w-full", aspect === "4/3" && "mx-auto max-w-[75%]")}>
               {showGrid && kind === "template" ? <GridOverlay grid={theme.grid ?? WORDS_GRID} margin={theme.layout.margin} selected={selected} onSelect={pickWidget} onGrid={setGrid} /> : null}
             </ScreenThemePreview>
             <p className={cn("flex items-center gap-1.5 text-xs", contrast < 4.5 ? "text-destructive" : "text-muted-foreground")} data-testid="theme-contrast">

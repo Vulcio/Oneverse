@@ -71,6 +71,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Écrans et Bible
 
+- Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, ou en une ligne qui défile en bas. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
 - Un premier écran prêt en quelques minutes ; des modèles aux effets intégrés plus calmes, des paroles plus grandes et des réglages qui se cachent quand ils n'ont pas d'effet.
 - Les écrans continuent quand le réseau tombe, et leurs touches peuvent faire avancer les diapositives pour tout le monde.
 - Empruntez un écran pour un set depuis la console de l'opérateur ; le déroulé peut être à gauche, en haut ou masqué.

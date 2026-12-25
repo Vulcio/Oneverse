@@ -1190,3 +1190,18 @@
     animation: none;
   }
 }
+
+/* The coming events on one line, going by without end (issue #291): twice over, so half of it is a whole round. */
+.calendar-ticker {
+  animation: calendar-ticker 60s linear infinite;
+}
+@keyframes calendar-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-ticker {
+    animation: none !important;
+  }
+}

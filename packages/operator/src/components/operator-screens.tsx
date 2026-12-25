@@ -158,7 +158,7 @@ function ScreenTile({ copy, quizRuns, screen, look, looks, send, picture, onGive
   // What the presenter did on an HTML presentation's page (issue #768), done in the preview too.
   const actsKey = JSON.stringify(presenting?.acts ?? []);
   const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
-  const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes, quizRuns });
+  const showing = useStageShowing({ set: copy, credits: looks?.credits, presenting, stage, offset: offset ?? 0, screen: { id: screen.id, hiddenLayers: look?.hiddenLayers }, theme: look?.theme, itemThemes: look?.itemThemes, calendars: looks?.calendars, quizRuns });
   const details = look
     ? [
         look.template.name ?? t(`screens.templates.${look.template.builtIn}.name`, { defaultValue: look.template.builtIn ?? "" }),

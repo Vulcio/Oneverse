@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { ScreenWidgetLookSchema, type ScreenWidgetKind } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
+import { DeckCalendarsService } from "../decks/deck-calendars.service.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 
@@ -14,7 +15,10 @@ const SELECT = { kind: true, look: true, ownerUserId: true, ownerTeamId: true, t
  */
 @Injectable()
 export class ScreenWidgetDefaultsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly calendars: DeckCalendarsService,
+  ) {}
 
   /** Theirs and their teams'. */
   async list(user: AuthenticatedUser) {
@@ -30,6 +34,7 @@ export class ScreenWidgetDefaultsService {
 
   async save(user: AuthenticatedUser, kind: ScreenWidgetKind, data: { teamId?: string; look: unknown }) {
     const owner = await this.owner(user, data.teamId);
+    if (kind === "calendar") await this.calendars.assertThemeCalendars(user, { grid: { widgets: [{ kind, ...ScreenWidgetLookSchema.parse(data.look) }] } });
     const look = data.look as Prisma.InputJsonValue;
     const row = await this.prisma.client.screenWidgetDefault.upsert({
       where: owner.ownerTeamId ? { ownerTeamId_kind: { ownerTeamId: owner.ownerTeamId, kind } } : { ownerUserId_kind: { ownerUserId: user.id, kind } },

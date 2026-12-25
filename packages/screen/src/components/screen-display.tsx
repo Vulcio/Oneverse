@@ -115,7 +115,7 @@ function Showing({
   // What the presenter did on an HTML presentation's page (issue #768), done here too.
   const actsKey = JSON.stringify(presenting?.acts ?? []);
   const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
-  const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes, quizRuns });
+  const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes, calendars: current.calendars, quizRuns });
   // Where the music is (issue #395), for a template following it: the leader's click, while it plays for the song on screen.
   const metronome = music?.metronome ?? null;
   const position = useMemo(() => {
