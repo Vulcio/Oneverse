@@ -1,7 +1,8 @@
 // A set's public link (issues #818, #933): turned on by whoever edits it or runs its screens, opened by anyone
-// who has it, without an account. The page gets the whole set - no chords, no notes, nobody's name, no hidden
+// who has it, without an account. The page gets the whole set, or while someone presents what they've shown so far - no chords, no notes, nobody's name, no hidden
 // slide, nothing of a quiz before it's played - and where what's presented is on it, until it's turned off.
 import { API, api, call, check, finish, stamp, user } from "../lib/harness.mjs";
+import { withPhoneChanges } from "../../packages/core/dist/index.js";
 import { syncDevice } from "../lib/sync-device.mjs";
 
 const lead = await user("Phones lead");
@@ -37,7 +38,7 @@ check("a member who can't change it doesn't make one", (await call(member, "PUT"
 check("someone else doesn't find it", (await call(outsider, "PUT", path)).status === 404);
 check("signed out, neither", (await fetch(`${API}${path}`, { method: "PUT" })).status === 401);
 const { link } = await api(lead, "PUT", path);
-check("turned on: an address that can't be guessed", /\/m\/[a-hj-np-z2-9]{4}(-[a-hj-np-z2-9]{4}){2}$/.test(link.url) && link.followers === 0, JSON.stringify(link));
+check("turned on: an address that can't be guessed", /\/m\/[a-hj-np-z2-9]{4}(-[a-hj-np-z2-9]{4}){2}$/.test(link.url) && link.followers === 0 && link.readAhead === false, JSON.stringify(link));
 check("asked again: the same", (await api(lead, "PUT", path)).link.url === link.url);
 const codeOf = (one) => one.url.split("/").pop();
 
@@ -61,6 +62,7 @@ const phone = async (code) => {
     heard.push(message);
     if (message.type !== "phone") return;
     if (message.items) state.items = message.items;
+    if (message.changes) state.items = withPhoneChanges(state.items, message.changes);
     if (message.ended) state.ended = true;
     state.at = message.at;
   };
@@ -114,36 +116,70 @@ const present = async (item, slide, more = {}) => {
   if (answer?.type !== "ack") check(`presented ${id}`, false, JSON.stringify(answer));
   basedOn += 1;
 };
-const before = seen.all.length;
+const ids = (s) => s.items.map((one) => one.id).join();
+const slides = (s) => s.items.find((one) => one.id === deckItem.id)?.document.slides.map((one) => one.id).join();
+check("Live started, nothing presented: still the whole set", seen.items.length === 4 && !seen.at.rest);
 await present(songItem, 0);
 check("a song's slide: where it is", await seen.until((s) => s.at.itemId === songItem.id && s.at.slide === 0), JSON.stringify(seen.at));
+check("…nothing past it, and there's more (issue #937)", ids(seen) === songItem.id && seen.at.rest === true, ids(seen));
+check("…the song in full, to sing along", seen.items[0].slides.length === 2);
 await present(songItem, 0, { line: 1 });
 check("the line sung", await seen.until((s) => s.at.line === 1), JSON.stringify(seen.at));
 await present(deckItem, 1);
 check("a presentation's slide", await seen.until((s) => s.at.slideId === "sld_b"), JSON.stringify(seen.at));
-check("…without the set sent again", seen.all.slice(before).every((m) => !m.items));
+check("…that one, not one passed over", slides(seen) === "sld_b" && ids(seen) === `${songItem.id},${deckItem.id}`, slides(seen));
+const late = await phone(codeOf(link));
+check("a phone that comes late has what's been presented, and where it is", (await late.until((s) => s.items && s.at.slideId === "sld_b")) && ids(late) === ids(seen), JSON.stringify(late.at));
+check("…and is never sent the rest", !/First point|Good evening/.test(JSON.stringify(late.all)));
+const from = seen.all.length;
+await present(deckItem, 0);
+check("another slide of it comes, in its place", await seen.until((s) => slides(s) === "sld_a,sld_b"), slides(seen));
+check("…alone, without what's there already", !/Second point|Amazing grace/.test(JSON.stringify(seen.all.slice(from))));
 await present(songItem, 0, { black: true });
-check("the screens black: nowhere, the set still there", await seen.until((s) => !s.at.itemId && s.items.length === 4));
+check("the screens black: nowhere, what's been presented still there, not the rest", await seen.until((s) => !s.at.itemId && s.at.rest && ids(s) === `${songItem.id},${deckItem.id}`), ids(seen));
+await present(textItem, 0, { black: true });
+await new Promise((resolve) => setTimeout(resolve, 300));
+check("…nor what's made ready in the dark", ids(seen) === `${songItem.id},${deckItem.id}`, ids(seen));
+
+// --- reading ahead, when whoever shares it lets people
+check("a member who can't change the set doesn't open the rest", (await call(member, "PATCH", path, { readAhead: true })).status === 403);
+check("readAhead is asked for", (await call(lead, "PATCH", path, {})).status === 400);
+check("let: the same link", (await api(lead, "PATCH", path, { readAhead: true })).link.url === link.url);
+check("…and the whole set at once", await seen.until((s) => s.items.length === 4 && !s.at.rest), ids(seen));
+check("no longer: only what's been presented", (await api(lead, "PATCH", path, { readAhead: false })).link.readAhead === false && (await seen.until((s) => s.items.length === 2 && s.at.rest)), ids(seen));
 await present(songItem, 1);
 await seen.until((s) => s.at.slide === 1);
 desk.send({ type: "stage", layers: { show: { content: false } } });
 check("the words hidden from the screens: nowhere", await seen.until((s) => !s.at.itemId));
+await present(textItem, 0);
+await new Promise((resolve) => setTimeout(resolve, 300));
+check("…what's moved to meanwhile isn't out", ids(seen) === `${songItem.id},${deckItem.id}`, ids(seen));
 desk.send({ type: "stage", layers: { show: { content: true } } });
-check("…and back", await seen.until((s) => s.at.slide === 1));
-const late = await phone(codeOf(link));
-check("a phone that comes late has the set, and where it is", await late.until((s) => s.items?.length === 4 && s.at.slide === 1), JSON.stringify(late.at));
+check("…and back: it is", await seen.until((s) => s.at.itemId === textItem.id && s.items.length === 3), JSON.stringify(seen.at));
 
 // --- a quiz
 await present(quizItem, 0);
 check("a quiz played: its code, to play on the same page", await seen.until((s) => s.at.quiz?.code), JSON.stringify(seen.at));
+check("everything's been presented: no more to come", seen.items.length === 4 && !seen.at.rest, JSON.stringify(seen.at));
 check("…not its right answer", !JSON.stringify(seen.all).includes("correct"));
 const run = await (await fetch(`${API}/quiz-runs/code/${seen.at.quiz.code}`)).json();
 check("its code opens the quiz", run.name === quiz.name && run.joinable, JSON.stringify(run));
 
 // --- Live ending doesn't end it
 desk.send({ type: "end" });
-check("Live ended: the set stays", (await seen.until((s) => !s.at.itemId)) && !seen.ended && seen.items.length === 4);
+check("Live ended: the whole set", (await seen.until((s) => !s.at.itemId)) && !seen.ended && seen.items.length === 4);
 check("…and so does the link", (await api(lead, "GET", path)).link?.url === link.url && (await visit(codeOf(link))).status === 200);
+
+const next = await syncDevice(lead);
+next.send({ type: "join", setId: set.id, deviceId: `phones-next-${stamp}` });
+await next.next((m) => m.type === "session");
+next.send({ type: "command", id: `next-${stamp}`, op: { kind: "lead" } });
+await next.next((m) => m.type === "ack" && m.id === `next-${stamp}`);
+next.send({ type: "command", id: `text-${stamp}`, op: { kind: "present", presenting: { itemId: textItem.id, slide: 0, black: false }, basedOn: 0 } });
+check("presented another time: from nothing again", await seen.until((s) => ids(s) === textItem.id && s.at.rest), ids(seen));
+next.send({ type: "command", id: `off-${stamp}`, op: { kind: "end" } });
+check("…and whole once more", await seen.until((s) => s.items.length === 4 && !s.at.rest));
+next.close();
 
 // --- turned off
 await call(lead, "DELETE", path);

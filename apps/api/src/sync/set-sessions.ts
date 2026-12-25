@@ -2,6 +2,7 @@ import { Logger } from "@nestjs/common";
 import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand, SyncPointedSchema, type SyncPointed } from "@oneverse/core";
 import { randomUUID } from "node:crypto";
 import { redis } from "../jobs/redis.js";
+import { keepShown } from "../phones/phone-channel.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
 import { autoMove, startsOnScreens } from "./auto-moves.js";
@@ -459,8 +460,7 @@ export class SetSessions {
       const result = liveHandedBack(await this.read(setId), handback);
       if (result?.session) await this.write(setId, result.session, null);
       else if (result) {
-        await redis().del(sessionKey(setId));
-        await this.changed(setId);
+        await this.drop(setId);
       }
       return result;
     });
@@ -540,8 +540,7 @@ export class SetSessions {
         await this.write(setId, result.session, previous);
         await this.record(connection, result.session, op);
       } else {
-        await redis().del(sessionKey(setId));
-        await this.changed(setId);
+        await this.drop(setId);
         if (previous) await this.record(connection, { ...previous, rev: previous.rev + 1 }, op);
         if (previous?.sessionId) await endLiveSession(this.prisma, previous.sessionId).catch(() => undefined);
       }
@@ -698,6 +697,8 @@ export class SetSessions {
 
   private async writeStage(setId: string, stage: SyncStage) {
     await redis().set(stageKey(setId), JSON.stringify(stage), "EX", STAGE_TTL_S);
+    // The words back on the screens: shown from now on.
+    await this.noteShown(setId, (await this.read(setId))?.presenting, stage);
     await this.changed(setId);
   }
 
@@ -718,7 +719,19 @@ export class SetSessions {
 
   private async keep(setId: string, session: LiveSessionState) {
     await redis().set(sessionKey(setId), JSON.stringify(session), "EX", SESSION_TTL_S);
+    await this.noteShown(setId, session.presenting, session.presenting ? await this.readStage(setId) : null);
     await this.changed(setId);
+  }
+
+  private async drop(setId: string) {
+    await redis().del(sessionKey(setId));
+    await this.noteShown(setId, null, null);
+    await this.changed(setId);
+  }
+
+  /** What's been presented, for the set's public page (issue #937); losing it never stops the screens. */
+  private async noteShown(setId: string, presenting: SyncPresenting | null | undefined, stage: SyncStage | null) {
+    await keepShown(setId, presenting, stage, SESSION_TTL_S).catch((err: unknown) => this.logger.warn(`What ${setId} showed not kept: ${String(err)}`));
   }
 
   /** Tells every instance (this one included) that a set's session or who's in it changed. */

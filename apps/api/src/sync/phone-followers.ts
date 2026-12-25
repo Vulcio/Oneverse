@@ -1,7 +1,7 @@
 import { Logger } from "@nestjs/common";
-import { PHONES_MAX, type PhoneItem, type PhonePlace, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
+import { phoneChanges, PHONES_MAX, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
 import { countFollowers, keepFollowers } from "../phones/phone-channel.js";
-import type { PhonesService } from "../phones/phones.service.js";
+import type { PhonePage, PhonesService } from "../phones/phones.service.js";
 import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js";
 
 /** A phone pings every 15 seconds; one not heard for this long is gone (asleep, out of the room). */
@@ -126,19 +126,22 @@ export class PhoneFollowers {
     else this.starting.delete(setId);
     // Written out once for all of them, not once each.
     const atKey = JSON.stringify(at);
-    const whole = message(page.items, at);
-    const moved = message(undefined, at);
+    const message = (more: Pick<Extract<SyncServerMessage, { type: "phone" }>, "items" | "changes">) => JSON.stringify({ type: "phone", ...more, at } satisfies SyncServerMessage);
+    const moved = message({});
+    const whole = message({ items: page.items });
+    const changed = new Map<string, string>();
+    const since = (before: PhonePage | null) => {
+      if (!before) return whole;
+      if (!changed.has(before.key)) changed.set(before.key, message({ changes: phoneChanges(before.items, page.items) }));
+      return changed.get(before.key)!;
+    };
     for (const connection of this.on(setId)) {
       const phone = connection.phone!;
       if (connection.socket.readyState !== connection.socket.OPEN) continue;
-      if (phone.page !== page.key) connection.socket.send(whole);
+      if (phone.page?.key !== page.key) connection.socket.send(since(phone.page));
       else if (phone.at !== atKey) connection.socket.send(moved);
-      phone.page = page.key;
+      phone.page = page;
       phone.at = atKey;
     }
   }
-}
-
-function message(items: PhoneItem[] | undefined, at: PhonePlace): string {
-  return JSON.stringify({ type: "phone", ...(items && { items }), at } satisfies SyncServerMessage);
 }

@@ -1,4 +1,4 @@
-import { ApiError, SYNC_PATH, type PhoneItem, type PhoneLinkOpened, type PhonePlace, type SyncClientMessage, type SyncServerMessage } from "@oneverse/core";
+import { ApiError, SYNC_PATH, withPhoneChanges, type PhoneItem, type PhoneLinkOpened, type PhonePlace, type SyncClientMessage, type SyncServerMessage } from "@oneverse/core";
 import { getApiUrl } from "@oneverse/app/public-env";
 import { useEffect, useState } from "react";
 import { apiClient } from "#/lib/api-client";
@@ -74,7 +74,10 @@ export function usePhoneFollowing(code: string): PhoneFollowing {
           return stop();
         }
         attempts = 0;
-        setState((now) => ({ status: "following", set, items: message.items ?? (now.status === "following" ? now.items : []), at: message.at, online: true }));
+        setState((now) => {
+          const before = now.status === "following" ? now.items : [];
+          return { status: "following", set, items: message.items ?? (message.changes ? withPhoneChanges(before, message.changes) : before), at: message.at, online: true };
+        });
       };
       mine.onclose = () => {
         if (stopped || socket !== mine) return;

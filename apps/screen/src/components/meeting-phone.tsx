@@ -33,7 +33,8 @@ const HUES: Record<EntityColor, string> = { red: "25", orange: "50", amber: "75"
  * the whole set in the manner of a music app's lyrics - large words, each
  * song in its colour - its passages and slides, light or dark, without an
  * account. It's scrolled by hand; when someone presents, it goes along with
- * them until its reader scrolls, and again at a press.
+ * them until its reader scrolls, and again at a press, and what's coming is
+ * left out until it's presented (issue #937).
  */
 export function MeetingPhone({ code, signedInName }: { code: string; signedInName: string | null }) {
   const { t } = useTranslation();
@@ -73,10 +74,11 @@ function SetPage({ set, items, at, online }: { set: Parameters<typeof setlistTit
         ) : null}
         <Reading />
       </header>
-      {items.length === 0 ? <p className="px-6 py-24 text-center text-lg text-muted-foreground" data-testid="meeting-empty">{t("screens.meeting.empty")}</p> : null}
+      {items.length === 0 && !at.rest ? <p className="px-6 py-24 text-center text-lg text-muted-foreground" data-testid="meeting-empty">{t("screens.meeting.empty")}</p> : null}
       {items.map((item) => (
         <Item key={item.id} item={item} at={at.itemId === item.id ? at : null} elsewhere={presented && along && at.itemId !== item.id} />
       ))}
+      {at.rest ? <p className="px-6 py-10 text-center text-sm text-balance text-muted-foreground" data-testid="meeting-rest">{t("screens.meeting.rest")}</p> : null}
       {presented && !along ? (
         <div className="fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-10 flex justify-center">
           <Button size="lg" className="h-12 rounded-full px-6 text-base shadow-lg" onClick={goAlong} data-testid="meeting-along">

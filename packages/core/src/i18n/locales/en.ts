@@ -497,6 +497,8 @@ const en = {
     phones: {
       title: "Public link",
       description: "Anyone with this link reads the whole set on their phone, without an account: words, passages and slides. When you present, it follows along.",
+      readAhead: "Let people read ahead",
+      readAheadHint: "While you present, they also see what's coming. Otherwise, only what you've shown so far.",
       scan: "This link's QR code",
       address: "Address",
       copy: "Copy link",
@@ -522,6 +524,7 @@ const en = {
       untitled: "Untitled",
       quiz: "The quiz opens here when it starts.",
       along: "Back to live",
+      rest: "The rest appears here as it's presented.",
       contents: "What's in the set",
       soundOn: "Turn on the sound",
       soundOff: "Turn off the sound",
