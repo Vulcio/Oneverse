@@ -17,7 +17,7 @@ import { Spinner } from "@oneverse/ui/components/spinner";
 import { useMediaQuery } from "@oneverse/ui/hooks/use-media-query";
 import { cn } from "@oneverse/ui/lib/utils";
 import { apiClient } from "#/lib/api-client";
-import { AddMediaDialog } from "./-media-add";
+import { AddMediaDialog, MediaDrop } from "./-media-add";
 import { CollectionView, NewCollectionDialog } from "./-media-collection";
 import { MediaDetailPanel } from "./-media-detail";
 
@@ -59,11 +59,14 @@ function MediaPage() {
   const place = search.of ?? "me";
   const library = libraries.find((one) => mediaPlace(one) === place);
   const bin = !!search.bin;
+  /** Where files dropped go: one's own when everyone's is shown. */
+  const takes = library ?? (place === "all" ? libraries.find((one) => one.scope === "USER") : undefined);
   const [kind, setKind] = useState<MediaQuery["kind"]>(undefined);
   const [q, setQ] = useState("");
   const [unused, setUnused] = useState(false);
   const [sort, setSort] = useState<MediaSort>("newest");
-  const [adding, setAdding] = useState(false);
+  /** Open to choose files, or with those dropped on the page. */
+  const [adding, setAdding] = useState<{ files?: File[] } | null>(null);
   const [making, setMaking] = useState(false);
   const { collections, reloadCollections } = useCollections(place, bin);
   /** Just put in the bin: offered back. */
@@ -105,7 +108,7 @@ function MediaPage() {
               <FolderPlus />
               {t("media.collections.new")}
             </Button>
-            <Button onClick={() => setAdding(true)} data-testid="media-add">
+            <Button onClick={() => setAdding({})} data-testid="media-add">
               <Upload />
               {t("media.add.button")}
             </Button>
@@ -148,7 +151,7 @@ function MediaPage() {
 
         {search.collection && !bin ? (
           <section className="min-w-0 xl:col-span-2">
-            <CollectionView key={search.collection} id={search.collection} onBack={() => go({ of: search.of })} onChanged={reloadCollections} onDeleted={() => (reloadCollections(), go({ of: search.of }))} />
+            <CollectionView key={search.collection} id={search.collection} libraries={libraries} onBack={() => go({ of: search.of })} onChanged={reloadCollections} onUploaded={reload} onDeleted={() => (reloadCollections(), go({ of: search.of }))} />
           </section>
         ) : (
           <section className="flex min-w-0 flex-col gap-4">
@@ -270,7 +273,8 @@ function MediaPage() {
           }}
         />
       ) : null}
-      {adding && library ? <AddMediaDialog library={library} onClose={() => setAdding(false)} onAdded={reload} /> : null}
+      {adding && takes ? <AddMediaDialog library={takes} files={adding.files} onClose={() => setAdding(null)} onAdded={reload} /> : null}
+      {search.collection && !bin ? null : <MediaDrop library={takes} bin={bin} paused={!!adding || making || (!!detail && !beside)} onFiles={(files) => setAdding({ files })} />}
     </div>
   );
 }

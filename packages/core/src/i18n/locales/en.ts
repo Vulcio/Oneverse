@@ -5475,6 +5475,15 @@ const en = {
       youtubeName: "Its name",
       youtubeAdd: "Add the YouTube video",
     },
+    drop: {
+      title: "Drop to add",
+      toMine: "They'll be in your own Media.",
+      toOwner: "They'll be in {{name}}'s Media.",
+      toCollection: "They'll also be in the collection {{name}}.",
+      refused: "Files can't be added here",
+      elsewhere: "Open your own Media, or a team's you manage, first.",
+      onlyAdmins: "Only its admins add to {{name}}'s Media.",
+    },
     detail: {
       close: "Close",
       name: "Name",

@@ -5477,6 +5477,15 @@ const fr: Messages = {
       youtubeName: "Son nom",
       youtubeAdd: "Ajouter la vidéo YouTube",
     },
+    drop: {
+      title: "Déposez pour ajouter",
+      toMine: "Ils iront dans votre médiathèque.",
+      toOwner: "Ils iront dans la médiathèque de {{name}}.",
+      toCollection: "Ils iront aussi dans la collection {{name}}.",
+      refused: "Rien ne peut être ajouté ici",
+      elsewhere: "Ouvrez d'abord votre médiathèque, ou celle d'une équipe que vous gérez.",
+      onlyAdmins: "Seuls ses admins ajoutent à la médiathèque de {{name}}.",
+    },
     detail: {
       close: "Fermer",
       name: "Nom",
