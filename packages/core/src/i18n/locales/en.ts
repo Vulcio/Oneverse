@@ -3910,7 +3910,7 @@ const en = {
     columnTimeSignature: "Time",
     columnDuration: "Length",
     songActions: "More for {{title}}",
-    openSong: "Open",
+    removeSong: "Remove from the songbook",
     addEntry: "Add a song",
     searchSongPlaceholder: "Search by title, artist, number or CCLI…",
     entryCodePlaceholder: "Number, e.g. 245",
@@ -5268,6 +5268,20 @@ const en = {
     storageUnlimited: "{{used}} used · no limit",
   },
   // Songs gathered from anywhere, then added to a set at once (issue #334).
+  // The right-click menus of songs, sets, what's in a set and songbooks (issue #942).
+  rowMenu: {
+    open: "Open",
+    openTab: "Open in a new tab",
+    openSong: "Open the song in the Library",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    removeTitle: "Remove “{{title}}” from the set?",
+    removeDescription: "What was chosen for it in this set, its key or its timer say, goes with it.",
+    removing: "Removing…",
+    deleteTitle: "Delete “{{title}}”?",
+    deleteSongbookDescription: "Its list of songs goes, for everyone who has it. The songs themselves stay.",
+    binned: "“{{title}}” is in the bin",
+  },
   quickSelection: {
     title: "Quick selection",
     description: "Gather songs from a song, the library or the search box, then add them all to a set, or make a new set from them.",

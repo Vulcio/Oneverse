@@ -32,7 +32,7 @@ An organisation's songbook is read by everyone in the organisation, so it takes 
 
 Songs are listed in number order (1, 2, 10, 100), and a plain number is kept without leading zeros: "0245" is 245.
 
-The songs are a table, like the Library's **Songs**: the number and the title, then the section, the artist, the key and the tempo. **Columns** chooses which others show - Time (the time signature), Length, Tags, Language, CCLI, Updated and Added - and their order, remembered on this device. Click a column's name to sort by it, and a song to open it. Each song has a star (**Add to favorites**), **Add to set**, and **…** with **Open** and, if you can change the songbook, **Remove**, which takes the song out of the songbook (the song itself stays in your library).
+The songs are a table, like the Library's **Songs**: the number and the title, then the section, the artist, the key and the tempo. **Columns** chooses which others show - Time (the time signature), Length, Tags, Language, CCLI, Updated and Added - and their order, remembered on this device. Click a column's name to sort by it, and a song to open it. Each song has a star (**Add to favorites**), **Add to set**, and **…** with the same as a [right-click](/getting-started/#right-click-menus) on it: **Preview**, **Open** and, if you can change the songbook, **Remove from the songbook**, which takes the song out of the songbook (the song itself stays in your library).
 
 A numbered songbook can have **sections**: ranges of numbers with a label, like a hymnal's printed volumes (1-371 is "JEM1", 372-721 "JEM2"…). You can then filter the songbook by section.
 

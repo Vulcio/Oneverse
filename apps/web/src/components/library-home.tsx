@@ -6,15 +6,17 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { PrivateMark as Mark } from "@oneverse/ui/components/private-mark";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
 import { cn } from "@oneverse/ui/lib/utils";
 import { AddToSetIconButton } from "#/components/add-to-set";
 import { FavoriteButton } from "#/components/favorite-button";
+import { useSongMenu } from "#/components/row-menus";
 import { SongPeek } from "#/components/song-peek";
 import { useIsFavorite } from "#/lib/favorites";
 import { COVER_ARTIST_SIZE, COVER_LINE_HEIGHT, COVER_MARGIN, COVER_TITLE_BOTTOM, coverColors, fitCoverTitle, initialsOf } from "#/lib/song-cover";
 
 /** A song as a card shows it; `imageUrl` for when songs have images of their own. */
-type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "writtenBy" | "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
+type CardSong = Pick<SongVersionSummary, "id" | "title" | "artists"> & Partial<Pick<SongVersionSummary, "ownerScope" | "ownerUserId" | "ownerTeamId" | "writtenBy" | "isFavorite" | "tags" | "songbookReferences" | "versionName">> & { workId?: string; imageUrl?: string | null; private?: boolean };
 
 /**
  * A song's cover (issue #81): its image when it has one; else a cover of
@@ -96,6 +98,7 @@ const CARD_HOVER = "opacity-0 transition-opacity group-focus-within/card:opacity
  * keyboard, three small buttons come over the cover (issue #434): star it,
  * add it to a set, look at it without leaving (`onPeek`). A touch screen has
  * no hover: a long press opens that preview, where the same actions are.
+ * A right click has them in its menu (issue #942).
  */
 function SongCard({ song, from, onPeek, onFavoriteChange }: { song: CardSong; from?: string; onPeek: () => void; onFavoriteChange: () => void }) {
   const { t } = useTranslation();
@@ -111,9 +114,10 @@ function SongCard({ song, from, onPeek, onFavoriteChange }: { song: CardSong; fr
   useEffect(() => cancelPress, []);
   return (
     <div
-      className="group/card relative w-36 shrink-0 snap-start [-webkit-touch-callout:none] sm:w-40"
+      className="group/card relative w-36 shrink-0 snap-start [--menu-row-outline:2px] [-webkit-touch-callout:none] sm:w-40"
       data-testid="song-card"
       data-song={song.id}
+      {...menuRow(song.id)}
       onPointerDown={(event) => {
         pressed.current = false;
         if (event.pointerType !== "touch") return;
@@ -135,7 +139,9 @@ function SongCard({ song, from, onPeek, onFavoriteChange }: { song: CardSong; fr
       onPointerCancel={cancelPress}
       onContextMenu={(event) => {
         // A touch screen's own menu for a long press on a link: the preview has what one wants there.
-        if (pressed.current || press.current) event.preventDefault();
+        if (!pressed.current && !press.current) return;
+        event.preventDefault();
+        event.stopPropagation();
       }}
       onClickCapture={(event) => {
         if (!pressed.current) return;
@@ -220,6 +226,7 @@ function Shelf({ id, title, songs, more, from }: { id: string; title: string; so
   const peekIndex = peek === null ? -1 : songs.findIndex((song) => song.id === peek);
   // A star given or taken: the Favorites shelf follows.
   const refresh = () => void router.invalidate();
+  const menu = useSongMenu({ onPeek: (song) => setPeek(song.id), onFavoriteChange: refresh });
   // Its songs in another order (a song just opened leads Recently viewed): back to the start. Otherwise the browser
   // keeps the card that was first in place (scroll snapping), pushing the new first one out past the column's edge.
   const order = songs.map((song) => song.id).join();
@@ -247,11 +254,21 @@ function Shelf({ id, title, songs, more, from }: { id: string; title: string; so
           ) : null}
         </div>
       </div>
+      <RowMenu
+        touch={false}
+        testId="song-menu"
+        items={(id, at) => {
+          const song = songs.find((one) => one.id === id);
+          return song ? menu.items(song, { to: "/library/$songVersionId", params: { songVersionId: id }, search: from ? { from } : {} }, at) : null;
+        }}
+      >
       <div ref={ref} data-testid="shelf-row" className="bleed-x flex snap-x gap-4 overflow-x-auto pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {songs.map((song) => (
           <SongCard key={song.id} song={song} from={from} onPeek={() => setPeek(song.id)} onFavoriteChange={refresh} />
         ))}
       </div>
+      </RowMenu>
+      {menu.dialogs}
       <SongPeek
         songs={songs}
         index={peekIndex < 0 ? null : peekIndex}

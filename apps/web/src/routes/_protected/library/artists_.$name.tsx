@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { ArtistPicture } from "#/components/artist-picture";
 import { ImageCropDialog } from "@oneverse/ui/components/image-crop-dialog";
 import { SongCover } from "#/components/library-home";
+import { useSongMenu } from "#/components/row-menus";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { Input } from "@oneverse/ui/components/input";
@@ -34,6 +36,7 @@ function ArtistPage() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const loaded = Route.useLoaderData();
+  const menu = useSongMenu();
   const [artist, setArtist] = useState<ArtistDetail>(loaded.artist);
   const [lookingUp, setLookingUp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -230,9 +233,16 @@ function ArtistPage() {
             </Link>
           ) : null}
         </div>
+        <RowMenu
+          testId="song-menu"
+          items={(id, at) => {
+            const song = loaded.songs.items.find((one) => one.id === id);
+            return song ? menu.items(song, { to: "/library/$songVersionId", params: { songVersionId: id } }, at) : null;
+          }}
+        >
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4" data-testid="artist-songs">
           {loaded.songs.items.map((song) => (
-            <li key={song.id}>
+            <li key={song.id} {...menuRow(song.id)}>
               <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} className="group flex flex-col gap-1.5 rounded-lg p-1 hover:bg-accent/50">
                 <SongCover song={song} />
                 <span className="line-clamp-2 text-sm font-medium group-hover:text-primary">{song.title}</span>
@@ -240,6 +250,8 @@ function ArtistPage() {
             </li>
           ))}
         </ul>
+        </RowMenu>
+        {menu.dialogs}
       </section>
 
       {cropping ? (

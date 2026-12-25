@@ -58,6 +58,8 @@ export interface SongbookSummary {
    * it. Missing from copies kept offline before then.
    */
   access?: "own" | "edit" | "view";
+  /** Shared with the viewer themselves, not only through a team (issue #211): theirs to leave. Left out by an older API. */
+  sharedWithMe?: boolean;
   /** How many songs it holds (not those in the bin): the sidebar's count. Only in the list of songbooks. */
   songCount?: number;
 }
@@ -141,8 +143,6 @@ export interface SongbookDetail extends SongbookSummary {
   pendingEntries?: PendingSongbookEntry[];
   /** Imported from a catalogue whose printed volumes differ from the songbook's: offered to use (issue #55). */
   catalogSections?: SongbookSection[] | null;
-  /** Shared with the viewer themselves, not only through a team (issue #211): theirs to leave. Left out by an older API. */
-  sharedWithMe?: boolean;
   /** An organisation's songbook (issue #620): whose, and the teams whose admins edit it. Left out by an older API. */
   organization?: { id: string; name: string } | null;
   editorTeams?: { id: string; name: string }[];

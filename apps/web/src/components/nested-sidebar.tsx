@@ -2,7 +2,7 @@ import { AppSwitcher } from "@oneverse/app/components/app-switcher";
 import { oneverseUrl } from "@oneverse/app/public-env";
 import { songCredit, parseLyricsQuery, SET_LIST_DETAILS, setListing, songbookMatches, songbookReferences, type SetListDetailValue, type SetTransitionValue } from "@oneverse/core";
 import { canEditSetItem, keptSetDetail, keptSongbook, onlineOrKept, transposeKey, type ListSongVersionsQuery, type PeopleOverview, type SetlistDetail, type SetlistSummary, type SetSegment, type SongbookDetail, type SongbookSummary, type SongVersionSummary, type TeamSummary } from "@oneverse/core";
-import { Link, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState, type LinkProps } from "@tanstack/react-router";
 import {
   BookOpen,
   BookText,
@@ -49,6 +49,8 @@ import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
 import { useLibraryCounts, useSongRequestCount } from "#/lib/sidebar-counts";
 import { useQuickSelection } from "#/lib/quick-selection";
 import { Avatar, AvatarFallback, AvatarImage } from "@oneverse/ui/components/avatar";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
+import { useSetItemMenu, useSetMenu, useSongbookMenu, useSongMenu } from "#/components/row-menus";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { TransitionPicker, TransitionSymbol } from "#/components/set-transition";
@@ -66,7 +68,7 @@ import { setStackSegues, useStackSegues } from "#/lib/live-stack";
 import { useShownSetProgress, useSync } from "#/lib/sync-client";
 import type { AppSession } from "@oneverse/app/server-auth";
 import { deviceStorage } from "#/lib/offline-data";
-import { setItemTitle, setlistTitle, setOwnerLabel, transposeLabel, useSetChanged } from "#/lib/setlists";
+import { announceSetChanged, setItemTitle, setlistTitle, setOwnerLabel, transposeLabel, useSetChanged } from "#/lib/setlists";
 import { smartListSearch, useSmartLists } from "#/lib/smart-lists";
 import { filtersOf, parseLibrarySearch } from "#/routes/_protected/library/-library-search";
 import { useMyOrganizations } from "@oneverse/planning/organizations";
@@ -234,6 +236,8 @@ export function NestedSidebar({
   const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => setPreview(null), [pathname]);
+  // The last move over what the panel opened, wherever it's drawn: React carries it back to the panel (a menu's or a dialog's backdrop too).
+  const within = useRef<Event | null>(null);
   // Gone a moment after the pointer leaves the sidebar - not while it crosses a tooltip or a menu of the panel's.
   useEffect(() => {
     if (preview === null || isMobile) return;
@@ -244,6 +248,7 @@ export function NestedSidebar({
     const onMove = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       const target = event.target instanceof Element ? event.target : null;
+      if (within.current === event) return stay();
       if (target && (box.current?.contains(target) || target.closest('[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"]'))) return stay();
       leaving.current ??= setTimeout(() => {
         leaving.current = undefined;
@@ -268,7 +273,7 @@ export function NestedSidebar({
     if (!isMobile && !open) setOpen(true);
   };
   const content = (
-    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown}>
+    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown} onPointerMove={(event) => void (within.current = event.nativeEvent)}>
       <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} />
       {setDrop.dialog}
     </section>
@@ -753,9 +758,12 @@ function PanelEntry({
   sortable,
   trailing,
   drop,
+  menu,
   children,
 }: {
   active: boolean;
+  /** Its key in the list's right-click menu (issue #942). */
+  menu?: string;
   /** A set, while a song is dragged from the library (issue #330): whether it takes it. */
   drop?: SetDropTarget;
   title: string;
@@ -810,9 +818,11 @@ function PanelEntry({
         ),
       )
   );
+  const row = menu ? menuRow(menu) : undefined;
   if (drop)
     return (
       <li
+        {...row}
         {...drop.props}
         data-drop-state={drop.state}
         className={cn(
@@ -825,9 +835,9 @@ function PanelEntry({
         {link}
       </li>
     );
-  if (!sortable && !trailing) return <li>{link}</li>;
+  if (!sortable && !trailing) return <li {...row}>{link}</li>;
   return (
-    <li ref={sortable?.ref} className={cn("flex items-stretch bg-sidebar", sortable?.dragging && "relative z-10 shadow-md")} data-testid="sidebar-set-song">
+    <li ref={sortable?.ref} {...row} className={cn("flex items-stretch bg-sidebar", sortable?.dragging && "relative z-10 shadow-md")} data-testid="sidebar-set-song">
       {link}
       {trailing ? <div className={cn("flex shrink-0 items-center gap-1 border-b pr-1 pl-0.5", active && "bg-sidebar-accent")}>{trailing}</div> : null}
       {sortable?.handle}
@@ -1037,6 +1047,14 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
     };
   }, [query, page]);
   useEffect(() => setPage(1), [query]);
+  const menu = useSongMenu({
+    onDeleted: (id) => {
+      const without = (listed: SongVersionSummary[]) => listed.filter((song) => song.id !== id);
+      setSongs(without);
+      setInWords(without);
+      setTotal((count) => count - 1);
+    },
+  });
 
   return (
     <>
@@ -1057,11 +1075,19 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
       {failed && songs.length === 0 ? (
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : (
+        <RowMenu
+          testId="song-menu"
+          items={(id, at) => {
+            const song = [...songs, ...wordsOnly].find((one) => one.id === id);
+            return song ? menu.items(song, { to: "/library/$songVersionId", params: { songVersionId: id }, search: from ? { from } : {} }, at) : null;
+          }}
+        >
         <PanelList>
           {[
             ...songs.map((song) => (
               <PanelEntry
                 key={song.id}
+                menu={song.id}
                 active={pathname === `/library/${song.id}` || pathname.startsWith(`/library/${song.id}/`)}
                 title={song.title}
                 detail={[byNumber ? song.songbookReferences?.[0] : null, songCredit(song)].filter(Boolean).join(" · ")}
@@ -1090,7 +1116,7 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
                     {t("search.lyrics")}
                   </li>,
                   ...wordsOnly.map((song) => (
-                    <PanelEntry key={`words-${song.id}`} active={pathname === `/library/${song.id}`} title={song.title} detail={song.lyricsMatch?.text}>
+                    <PanelEntry key={`words-${song.id}`} menu={song.id} active={pathname === `/library/${song.id}`} title={song.title} detail={song.lyricsMatch?.text}>
                       {(className, content) => (
                         <Link to="/library/$songVersionId" params={{ songVersionId: song.id }} search={from ? { from } : {}} className={className}>
                           {content}
@@ -1102,7 +1128,9 @@ function SongListPanel({ library, pathname, onBack }: { library: string; pathnam
               : []),
           ]}
         </PanelList>
+        </RowMenu>
       )}
+      {menu.dialogs}
     </>
   );
 }
@@ -1111,6 +1139,7 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
   const { t, i18n } = useTranslation();
   const [filter, setFilter] = useState("");
   const quick = useQuickSelection();
+  const menu = useSetMenu();
   // In a set (its page, or one of its songs): the panel lists its songs; back to the sets from there.
   const openSet = /^\/sets\/(?!new$|current$)([^/]+)/.exec(pathname)?.[1] ?? null;
   const [listingSets, setListingSets] = useState(false);
@@ -1129,6 +1158,13 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
           </p>
         ) : null}
       </PanelHeader>
+      <RowMenu
+        testId="set-menu"
+        items={(id) => {
+          const set = shown.find((one) => one.id === id);
+          return set ? menu.items(set) : null;
+        }}
+      >
       <PanelList empty={filter ? undefined : t("sets.noSetsYet")}>
         {[
           // The Quick selection (issue #334), once it holds songs - or to drop one on.
@@ -1146,6 +1182,7 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
           ...shown.map((set) => (
             <PanelEntry
               key={set.id}
+              menu={set.id}
               active={pathname === `/sets/${set.id}` || pathname.startsWith(`/sets/${set.id}/`)}
               title={setlistTitle(set, t, i18n.language)}
               // Its songs alone (not texts, passages or decks; issue #659).
@@ -1162,6 +1199,8 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
           )),
         ]}
       </PanelList>
+      </RowMenu>
+      {menu.dialogs}
       {/* Every set, past ones and the archive too, on the Sets page (issue #642). */}
       <Link to="/sets" className="flex h-10 shrink-0 items-center gap-2 border-t px-3 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground" data-testid="sidebar-all-sets">
         <ListMusic className="size-4" />
@@ -1219,6 +1258,16 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
       setReorderError(error instanceof Error ? error.message : String(error));
     }
   }
+  // Taken out from its menu (issue #942): off its own page, if that's the one open, before it's read again.
+  const navigate = useNavigate();
+  async function removeItem(itemId: string) {
+    const changed = await apiClient.removeSetlistItem(setId, itemId);
+    setSet(changed);
+    announceSetChanged(changed);
+    if (pathname.endsWith(`/${itemId}`)) await navigate({ to: "/sets/$setlistId", params: { setlistId: setId } });
+    await router.invalidate();
+  }
+  const menu = useSetItemMenu({ set, onReorder: (moved, ids) => void reorder(moved, ids), onRemove: removeItem, asks: true });
   const [failed, setFailed] = useState(false);
   // Changed on the set's page: shown as the API answered it, without fetching it again.
   useSetChanged(setId, setSet);
@@ -1303,6 +1352,7 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
       {failed ? (
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : set ? (
+        <RowMenu testId="set-item-menu" items={(id, at) => menu.items(id, at, operating ? { to: "/sets/$setlistId/operate", params: { setlistId: setId }, search: { item: id } } : undefined)}>
         <ReorderRows id="sidebar-set-songs" set={set} onReorder={(moved, ids) => void reorder(moved, ids)}>
           {(rows) => (
             <PanelList empty={t("sets.emptySet")}>
@@ -1325,7 +1375,9 @@ function SetSongsPanel({ setId, pathname, sets, onBack }: { setId: string; pathn
             </PanelList>
           )}
         </ReorderRows>
+        </RowMenu>
       ) : null}
+      {menu.dialogs}
     </>
   );
 }
@@ -1402,6 +1454,7 @@ function SetSongEntry({
     ) : null;
   return (
     <PanelEntry
+      menu={item.id}
       trailing={trailing}
       active={operating ? operating.looked === item.id : pathname === `/sets/${set.id}/songs/${item.id}` || pathname === `/sets/${set.id}/live/${item.id}`}
       title={`${index + 1}. ${title}`}
@@ -1448,6 +1501,7 @@ function SetSongEntry({
 function SongbooksPanel({ title, pathname, songbooks, fromSongbook, back }: { title: string; pathname: string; songbooks: SongbookSummary[]; fromSongbook?: string; back?: { to: string; onBack: () => void } }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState("");
+  const menu = useSongbookMenu();
   // In a songbook (its page, or a song opened from it): the panel lists its songs; back to the songbooks from there.
   const openBook = /^\/songbooks\/(?!new$)([^/]+)/.exec(pathname)?.[1] ?? fromSongbook ?? null;
   const [listingBooks, setListingBooks] = useState(false);
@@ -1457,10 +1511,18 @@ function SongbooksPanel({ title, pathname, songbooks, fromSongbook, back }: { ti
   return (
     <>
       <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} newItem={<NewLink to="/songbooks/new" label={t("nav.new")} />} />
+      <RowMenu
+        testId="songbook-menu"
+        items={(id) => {
+          const book = shown.find((one) => one.id === id);
+          return book ? menu.items(book) : null;
+        }}
+      >
       <PanelList empty={filter ? undefined : t("songbooks.noSongbooksYet")}>
         {shown.map((book) => (
           <PanelEntry
             key={book.id}
+            menu={book.id}
             active={pathname === `/songbooks/${book.id}`}
             title={book.name}
             // Shared with you (issue #211), marked as such.
@@ -1475,6 +1537,8 @@ function SongbooksPanel({ title, pathname, songbooks, fromSongbook, back }: { ti
           </PanelEntry>
         ))}
       </PanelList>
+      </RowMenu>
+      {menu.dialogs}
     </>
   );
 }
@@ -1485,6 +1549,7 @@ function SongbookSongsPanel({ songbookId, pathname, songbooks, onBack }: { songb
   const [book, setBook] = useState<SongbookDetail | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("");
+  const menu = useSongMenu();
   // Fetched again when the songbook's page reloads its own (an entry added or removed…).
   const reloaded = useRouterState({ select: (s) => s.matches.find((match) => match.routeId.includes("$songbookId"))?.updatedAt });
   useEffect(() => {
@@ -1531,10 +1596,20 @@ function SongbookSongsPanel({ songbookId, pathname, songbooks, onBack }: { songb
       {failed ? (
         <p className="p-3 text-sm text-muted-foreground">{t("nav.listUnavailable")}</p>
       ) : book ? (
+        <RowMenu
+          testId="song-menu"
+          items={(id, at) => {
+            const entry = shown.find((one) => one.id === id);
+            // One they can't see has no title, and nothing to do to it.
+            if (!entry?.songVersionTitle) return null;
+            return menu.items({ id: entry.songVersionId, title: entry.songVersionTitle }, { to: "/library/$songVersionId", params: { songVersionId: entry.songVersionId }, search: { songbook: book.id } }, at);
+          }}
+        >
         <PanelList empty={filter ? undefined : t("songbooks.noEntriesYet")}>
           {shown.map((entry) => (
             <PanelEntry
               key={entry.id}
+              menu={entry.id}
               active={pathname === `/library/${entry.songVersionId}`}
               title={[entry.entryCode, entry.songVersionTitle ?? t("sets.hiddenSong")].filter(Boolean).join(". ")}
               detail={entry.sectionLabel}
@@ -1547,7 +1622,9 @@ function SongbookSongsPanel({ songbookId, pathname, songbooks, onBack }: { songb
             </PanelEntry>
           ))}
         </PanelList>
+        </RowMenu>
       ) : null}
+      {menu.dialogs}
     </>
   );
 }

@@ -18,6 +18,8 @@ import { refreshSmartLists, useSmartLists } from "#/lib/smart-lists";
 import { useInLyrics } from "#/lib/lyrics-search";
 import { LyricsSnippet } from "#/components/lyrics-snippet";
 import { songDragProps } from "#/lib/song-drag";
+import { useSongMenu } from "#/components/row-menus";
+import { RowMenu, menuRow } from "@oneverse/ui/components/row-menu";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { FieldError } from "@oneverse/ui/components/field";
 import { Empty } from "@oneverse/ui/components/empty";
@@ -63,6 +65,7 @@ function LibraryIndex() {
   const navigate = Route.useNavigate();
   const { session } = Route.useRouteContext();
   const columns = useLibraryColumns(session.userId);
+  const menu = useSongMenu();
   // Which columns show, in what order (issue #150), on this device.
   const [columnPrefs, setColumnPrefs] = useColumnPrefs();
   const columnVisibility = Object.fromEntries(columnPrefs.columns.map((column) => [column.id, column.shown]));
@@ -212,6 +215,13 @@ function LibraryIndex() {
             </div>
           </div>
           <LyricsResults search={search} listed={items} />
+          <RowMenu
+            testId="song-menu"
+            items={(id, at) => {
+              const song = items.find((one) => one.id === id);
+              return song ? menu.items(song, { to: "/library/$songVersionId", params: { songVersionId: id }, search: fromOf(search) }, at) : null;
+            }}
+          >
           <DataTable
             columns={columns}
             data={items}
@@ -231,9 +241,11 @@ function LibraryIndex() {
               });
             }}
             // Dragged onto a set in the sidebar (issue #330).
-            rowProps={(version) => ({ ...songDragProps({ id: version.id, title: version.title }), "data-testid": "library-song-row" } as ComponentProps<"tr">)}
+            rowProps={(version) => ({ ...songDragProps({ id: version.id, title: version.title }), ...menuRow(version.id), "data-testid": "library-song-row" } as ComponentProps<"tr">)}
             onRowClick={(version) => void navigate({ to: "/library/$songVersionId", params: { songVersionId: version.id }, search: fromOf(search) })}
           />
+          </RowMenu>
+          {menu.dialogs}
           {/* Near the end, the next ones come (issue #150); the button for a keyboard, or a list too short to scroll. */}
           <div ref={sentinel} className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
             <span data-testid="library-range">{t("library.range", { from: items.length ? 1 : 0, to: items.length, total: songs.total })}</span>

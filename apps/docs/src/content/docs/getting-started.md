@@ -99,6 +99,17 @@ Your picture at the bottom of the rail opens a menu with the **Dashboard** (your
 
 ![The dashboard, with your songs and teams](../../assets/screenshots/en/dashboard.jpg)
 
+### Right-click menus
+
+In Songverse, right-click a song, a set, something in a set or a songbook - in a list, on a card or in the sidebar - for what you can do without opening it. On a touch screen, press and hold it (a card on the Library's home opens its preview instead, with the same buttons).
+
+- **A song**: **Preview**, **Open**, **Open in a new tab**, **Add to favorites**, **Add to set**, **Add to Quick selection**, and **Delete song** for one of yours or of a team you're an admin of (it goes to the [bin](/library/#deleting-a-song)). In a songbook you can change, **Remove from the songbook** instead.
+- **A set**: **Open**, **Open in a new tab**, and **Delete set** if it's yours to delete, or **Leave set** if it was shared with you.
+- **What's in a set**: **Open**, **Open in a new tab**, **Open the song in the Library**, the same buttons to star or gather a song, and, if you can change the set, **Move up**, **Move down** and **Remove from the set**.
+- **A songbook**: **Open**, **Open in a new tab**, and **Delete songbook** or **Remove from my songbooks**.
+
+Deleting asks first. In a field you type in, you get your browser's own menu, as everywhere else on the page.
+
 ## Search
 
 The search box at the top of every page - a magnifying glass on a phone - finds anything: **Songs** (by title, subtitle, version, artist, composer, lyricist or CCLI number), **Sets**, **Songbooks**, **Teams** and, where the [Bible](/bible/) is turned on, a passage by its reference ("Exodus 14"), grouped by kind, ignoring case, accents and punctuation ("elevation" finds "Élévation", "eternel fais moi" finds "Éternel ! Fais-moi connaître tes voies"), and from four letters a misspelt word too ("amazng grace" finds "Amazing Grace"; online only). **Ctrl K** (**⌘ K** on a Mac) opens it from anywhere. The arrow keys move through the results, **Enter** opens one and **Esc** closes it. Empty, it lists the sets coming up.
