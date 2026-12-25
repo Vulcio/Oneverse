@@ -175,7 +175,7 @@ export function DeckSlideView({
   const groundOf = ({ background }: DeckSlide) => [deckGradientCss(background.gradient, look.brandColors), color(background.color, "#000000")].filter(Boolean).join(", ");
   const backdropOf = ({ background }: DeckSlide) => {
     const media = file(background.file);
-    return media ? <FilterableMedia url={media.url} video={background.kind === "video" || media.kind === "video"} fit={background.fit} loop muted style={{ position: "absolute", inset: 0 }} filter={background.filter} files={look.files} box={{ w: width, h: height }} /> : null;
+    return media ? <FilterableMedia url={media.url} video={background.kind === "video" || media.kind === "video"} fit={background.fit} loop muted style={{ position: "absolute", inset: 0, opacity: background.opacity }} filter={background.filter} files={look.files} box={{ w: width, h: height }} /> : null;
   };
   const ground = groundOf(slide);
   const backdrop = backdropOf(slide);

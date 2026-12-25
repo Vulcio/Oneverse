@@ -209,6 +209,9 @@ or a brand's font by role (`brand:heading`). They come from the deck's brand kit
 colour drawn with its dark side, as screens draw a brand's colours; with no brand, or one without that colour or
 font, the default (no fill, Inter).
 
+A slide's background picture or video may have an `opacity` (0 to 1, issue #935) when only part of it shows over its
+`color`, as a PowerPoint's see-through background does.
+
 A shape, a text box and a slide's background may also carry a `gradient` over their `fill` (or `color`): `kind`
 (`linear`, `radial` from the middle), `angle` (a linear one's direction in CSS degrees: 180 runs top to bottom) and two
 to ten `stops`, each `at` (0 to 1 along it), a `color` and an optional `alpha`. The `fill` stays as the one colour that
