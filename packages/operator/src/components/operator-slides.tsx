@@ -342,7 +342,7 @@ function SlideTile({ slide, index, pass, deck, quizRuns, tag, on, timed, black, 
         // A deck's slide (issue #646), drawn as the screens show it.
         <span className="relative m-1.5 flex-1 overflow-hidden rounded bg-black" data-testid="operator-deck-slide">
           {/* A slide's build (issue #652): a tile a click, each as it ends. */}
-          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
+          <DeckSlideView deck={deck.document} slide={deckSlide} look={{ files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes, quizRuns }} step={slide.deck?.step ?? 0} />
           {/* A Quiz slide's steps are named (issue #714): Join, 2 · Asking, Leaderboard… */}
           {pageLabel ? (
             <span className="absolute top-1 right-1 left-1 truncate rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white" data-testid="operator-slide-step" data-html-page="">

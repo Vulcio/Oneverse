@@ -1,6 +1,6 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { HttpException, Logger } from "@nestjs/common";
-import { appendDeck, deckFontsWith, deckQuizIds, deckWithoutBrand, renameDeckFiles, type DeckDocument, DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, generateId, ID_PREFIXES, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
+import { appendDeck, deckKeepCalendars, deckFontsWith, deckQuizIds, deckWithoutBrand, renameDeckFiles, type DeckDocument, DECK_DEFAULT_SIZE, DECK_LIMITS, DeckSlideSchema, generateId, ID_PREFIXES, type DeckEmbeddedFont, type DeckLayout, type DeckSection, type DeckTheme, newDeckSlide, readDeckDocument, type DeckImporting, type DeckLeftOutPlace, type DeckSlide } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import { UnrecoverableError, type Job } from "bullmq";
 import type JSZip from "jszip";
@@ -21,6 +21,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import type { ArchiveQuiz } from "../archives/archive-format.js";
+import { DeckCalendarsService } from "./deck-calendars.service.js";
 import { importQuiz, type QuizOwner, quizzesOfDeck } from "../archives/archive-import.js";
 import { pointQuizSlides } from "../archives/archive-import-rules.js";
 import { workFolder } from "../archives/archive-zip.js";
@@ -70,6 +71,7 @@ export class DecksProcessor extends WorkerHost {
     private readonly storage: StorageService,
     private readonly quota: StorageQuotaService,
     private readonly access: AccessPolicyService,
+    private readonly calendars: DeckCalendarsService,
   ) {
     super();
   }
@@ -185,7 +187,9 @@ export class DecksProcessor extends WorkerHost {
         ids.set(id, await keep(file));
         await progress(Math.round((slides * ids.size) / read.files.length), slides);
       }
-      const document = renameDeckFiles(read.document, (id) => ids.get(id));
+      // Its calendars (issue #650) stay only where the importer sees whose they are.
+      const { isGlobalAdmin } = await this.prisma.client.user.findUniqueOrThrow({ where: { id: into.userId }, select: { isGlobalAdmin: true } });
+      const document = deckKeepCalendars(renameDeckFiles(read.document, (id) => ids.get(id)), await this.calendars.seen({ id: into.userId, isGlobalAdmin }));
       const { brand } = read.deck;
       made.added = { document: brand && brand.id !== into.brandId ? deckWithoutBrand(document, brand) : document, quizzes: read.quizzes, present: read.present };
       const over = document.slides.length - into.room;

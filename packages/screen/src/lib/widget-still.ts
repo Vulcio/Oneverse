@@ -1,5 +1,6 @@
-import { deckScreenWidget, deckTimerStill, screenQrPayload, type DeckWidget } from "@oneverse/core";
+import { deckCalendarKey, deckScreenWidget, deckTimerStill, screenQrPayload, type DeckCalendars, type DeckWidget } from "@oneverse/core";
 import { encode } from "uqr";
+import { calendarLines } from "./calendar-words.js";
 import { formatScreenDate } from "./screen-date.js";
 
 /**
@@ -7,7 +8,13 @@ import { formatScreenDate } from "./screen-date.js";
  * PowerPoint): its words as they are now, and about how high they're drawn
  * (as `WidgetBody` fits them), or a QR code's picture. Null: nothing to put.
  */
-export function deckWidgetStill(element: DeckWidget, now: Date, language: string): { text: string; size: number } | { picture: string } | null {
+export function deckWidgetStill(element: DeckWidget, now: Date, language: string, calendars: DeckCalendars = {}): { text: string; size: number } | { picture: string } | null {
+  if (element.widget === "calendar") {
+    const calendar = element.options.calendar ?? {};
+    const lines = calendarLines(calendar, calendars[deckCalendarKey(calendar) ?? ""] ?? [], now, language, element.options.format === "12h");
+    if (lines.length === 0) return null;
+    return { text: lines.join("\n"), size: element.size ?? Math.min((element.h * 0.75) / lines.length / 1.2, (element.w * 1.7) / Math.max(...lines.map((line) => line.length)), element.h * 0.11) };
+  }
   const { options, style } = deckScreenWidget(element);
   if (element.widget === "qr-code") {
     const payload = screenQrPayload(options.qr);

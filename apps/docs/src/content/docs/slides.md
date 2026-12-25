@@ -201,10 +201,25 @@ It plays in YouTube's own player, as YouTube's terms ask: on screens and in **Pl
 - **Count up** - the time since the slide came up, or the operator's timer;
 - **QR code** - a web address, an event, a contact card or the Wi-Fi, for people to scan. Until it holds something, a sample shows in the editor and nothing on the screens;
 - **Next item** - what comes next in the set the presentation is in.
+- **Calendar** - the coming events of an organisation or a team (see [Calendars](/slides/#calendars)).
 
 A widget moves, resizes and turns like a text box, and can be [animated](/slides/#animations-and-transitions). Chosen, the right side has what it shows, a few words to go with it, and its font, size, colour, alignment and fill. **Text as big as fits** makes its text fill its box; without it, it keeps the size you give.
 
 Widgets run on the screens, in **Play** and on a [public link](/slides/#a-public-link). In **Play** and on a public link there's no set and no operator, so **Next item** shows nothing and the operator's timer has no time. Each screen counts a set time from when the slide came up on it: a screen reloaded in the middle starts again from the full time. When everyone must see the same time, use **Until a time of day** or **The operator's timer**. A Quiz slide's own countdown is separate (see [Quizzes and polls](/slides/#quizzes-and-polls)).
+
+### Calendars
+
+**Calendar**, in **Widgets**, shows the events made in [Oneverse Plan](/plan/) and keeps itself up to date: a notices slide made once is right every week. A new one starts with the events of the team or organisation the presentation belongs to. On the right, choose:
+
+- **Whose events** - an organisation's own events, with or without **With its teams' events**; or a team's, with or without **With its sub-teams' events**;
+- **Shown as** - **A list, day by day**, or **A week, in seven columns**;
+- **When** - **The next events**, **Today**, **This week**, **Next week**, **The rest of this month** or **The next days**, and in a list how many **Events at most**. A week's columns are this week or next week, starting on the day you choose;
+- **Only these types of event** - some of its [event types](/teams/#event-types), or none ticked for every event;
+- whether **Times**, **Places** and **Whose event it is** show.
+
+A slide can end up on any screen or on a [public link](/slides/#a-public-link), so a calendar shows only the events marked **Shown on screens**. No event is until someone who runs its calendar says so: in the event's dialog in Plan, or in its event type's for the events made from it. The calendar's panel also lists the events it leaves out, and **Show** marks one from there; when you can't, it says whose admins to ask. A calendar shows an event's title, time, place and team: never rehearsals, line-ups, notes, or the address of an event held at someone's home. An organisation's teams hidden from its members aren't in **With its teams' events**.
+
+An event leaves a list when it ends; in a week's columns it stays, dimmed. Screens read a calendar's events again every two minutes, **Play** and public links every five.
 
 ### Bible passages
 
@@ -386,7 +401,7 @@ To show it on the room's screens, with a stage screen and several people moving 
 In the presentation's **…** menu, at the top:
 
 - **Download as a Oneverse file** saves it whole, as a .oneverse file: to keep a copy, or give it to someone on another server, who opens it in Slides with **Import a presentation**. It holds everything its slides show and the quizzes you can open. Its [brand kit](/brands/) stays here: where the presentation is opened without it, its colours and built-in fonts are written into the slides. Bible passages keep their reference, and are read there from the same Bible if that server has it. If you can see a presentation but not change it, the same download is a button at the top;
-- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; [widgets](/slides/#widgets) go as they are at that moment and no longer change, a countdown as its full time, and an analog clock and those that need a set or an operator are left out; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
+- **Download as PowerPoint** saves it as a .pptx to open, change or present in PowerPoint, Keynote or Google Slides: its text, shapes, pictures, videos and sounds as their own (still changed there), its shadows (but for a video's), its notes, its sections, its hidden slides still hidden. Bible passages go as the words they show, and YouTube videos as online videos; [widgets](/slides/#widgets) go as they are at that moment and no longer change, a countdown as its full time, a calendar as a line an event, and an analog clock and those that need a set or an operator are left out; a picture with a [filter](/slides/#filters) goes as it looks, and a video without its filter. Transitions and animations aren't in it, nor [overviews](/slides/#topics-and-the-overview), so a shape an animation takes away stays on its slide; a Quiz slide's parts and countdowns aren't either, and a message says how many were left out. Fonts that came with an imported PowerPoint aren't put back in: the computer opening it needs them.
 - **Print or save as PDF** opens the browser's print dialog with a page for each slide shown (hidden slides left out), the slide's size and shape; choose **Save as PDF** there for a PDF. Slides are printed as made, every animation's element shown; a slide where something leaves is printed at the click with the most on it, so what takes turns in one place isn't printed on top of each other. [Widgets](/slides/#widgets) are printed as they are at that moment, a countdown as its full time. The slide list and [the canvas](/slides/#the-canvas) seen whole show a slide the same way.
 
 ## Sharing a presentation

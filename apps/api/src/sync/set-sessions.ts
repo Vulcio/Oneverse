@@ -5,6 +5,7 @@ import { redis } from "../jobs/redis.js";
 import type { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn } from "../roles/capabilities.js";
 import { autoMove, startsOnScreens } from "./auto-moves.js";
+import { endPhoneLink } from "../phones/phone-channel.js";
 import { setCueItems } from "./cue-items.js";
 import { endLiveSession, recordLiveOp, startLiveSession } from "./live-sessions.js";
 import { issueLivePass, livePassKey, pulseRoomAddress } from "./live-pass.js";
@@ -544,6 +545,8 @@ export class SetSessions {
         await this.changed(setId);
         if (previous) await this.record(connection, { ...previous, rev: previous.rev + 1 }, op);
         if (previous?.sessionId) await endLiveSession(this.prisma, previous.sessionId).catch(() => undefined);
+        // The meeting's over for the phones following it too (issue #818).
+        await endPhoneLink(this.prisma, setId).catch((err: unknown) => this.logger.warn(`Phone link of ${setId} not ended: ${String(err)}`));
       }
     }
     return { result, previous };
@@ -688,6 +691,12 @@ export class SetSessions {
   private async readStage(setId: string): Promise<SyncStage | null> {
     const raw = await redis().get(stageKey(setId));
     return raw ? (JSON.parse(raw) as SyncStage) : null;
+  }
+
+  /** What the set's screens show now, for the phones following it (issue #818). */
+  async showing(setId: string): Promise<{ presenting: SyncPresenting | null; stage: SyncStage | null }> {
+    const [session, stage] = await Promise.all([this.read(setId), this.readStage(setId)]);
+    return { presenting: session?.presenting ?? null, stage };
   }
 
   private async writeStage(setId: string, stage: SyncStage) {

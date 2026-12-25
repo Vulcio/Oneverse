@@ -174,12 +174,17 @@ deck no longer has does nothing. A slide made from an HTML presentation's page h
   drawn as its picture (`deckYouTubePicture()`). It's never downloaded, so Pulse and screens without the internet
   show the picture only.
 - **widget** (issue #911): one of the screens' widgets that mean something on a slide (`widget`: `clock`,
-  `analog-clock`, `date`, `countdown`, `count-up`, `qr-code`, `next-item`), its `options` (all optional; each kind reads
+  `analog-clock`, `date`, `countdown`, `count-up`, `qr-code`, `next-item`, `calendar`), its `options` (all optional; each kind reads
   its own), and `font`, `size` (left out, its text fits its box), `color`, `align`, `fill` and `radius`. It's drawn by
   the templates' own code, through `deckScreenWidget()`. A timer's `source` is `slide` (left out: from when its slide
   comes up, for `duration` seconds), `until` (an hour, HH:MM) or `operator` (the operator's, by the name in `timer`).
   Each device counts `slide` itself, so a page reloaded starts it again. In print and in a PowerPoint it stands still
   (`deckTimerStill()`).
+  A `calendar` (issue #650) keeps only its filter, in `options.calendar`: `organizationId` or `teamId`, `subTeams`,
+  `typeIds`, `when` (`upcoming`, `today`, `week`, `next-week`, `month`, `days` with `days`), `count`, `layout` (`list`,
+  `week`), `weekStart`, `hideTimes`, `hidePlaces`, `showTeams`. Its events come beside the document, in the deck's
+  `calendars` by `deckCalendarKey()`: only those marked `onScreens`, whoever reads. Each device picks the days with
+  `deckCalendarDays()`, by its own clock.
 - **shape**: `rect`, `ellipse`, `line` (from its top left corner to its bottom right, mirrored by `flip` to run another
   way) or `path` (SVG path data in `path`, drawn in a box `pathBox` wide and high stretched over the element's: an
   arrow, a star, an icon), with `fill`, `gradient` (see below), `stroke`, `strokeWidth`, `dash` (`dash` or `dot`), `radius`. A line's `start`

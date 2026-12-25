@@ -42,6 +42,7 @@ export class EventTypesService {
       // The teams it needs (issue #605), with their leaders and people.
       teams: Array.isArray(type.teams) ? (type.teams as unknown as EventTypeTeam[]) : [],
       withSet: type.withSet,
+      onScreens: type.onScreens,
       segments: readUsualSegments(type.segments),
       editingTeamIds: type.editingTeamIds,
       locationId: type.locationId,
@@ -128,7 +129,7 @@ export class EventTypesService {
     const resources = resourcesOnCreate(await eventResources(this.prisma, owner, dto.resources));
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.create({
-        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, segments: segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
+        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, onScreens: dto.onScreens ?? false, segments: segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
         include: withCount,
       }),
     );
@@ -147,7 +148,7 @@ export class EventTypesService {
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.update({
         where: { id: typeId },
-        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
+        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, onScreens: dto.onScreens, segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
         include: withCount,
       }),
     );

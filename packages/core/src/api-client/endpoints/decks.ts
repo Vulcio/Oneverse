@@ -1,5 +1,5 @@
-import type { CreateDeckRequest, DeckLinkRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
-import type { DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
+import type { CreateDeckRequest, DeckCalendarPreviewRequest, DeckLinkRequest, DeckPassageRequest, DecksQuery, DuplicateDeckRequest, FreePictureKeysRequest, FreePictureProvider, FreePictureSearchQuery, MoveDeckRequest, UpdateDeckRequest } from "../../requests/decks.js";
+import type { DeckCalendarEvent, DeckCalendarLeftOut, DeckCalendarSources, DeckDetail, DeckFileView, DeckFreePictureAdded, DeckLink, DeckSave, DeckSummary, FreePictureProviders, FreePictureResults, FreePictureSettings, PublicDeck } from "../../slides/index.js";
 import type { SetItemPassage } from "../../screens/index.js";
 import type { ShareByName, ShareTarget } from "../types/song-sharing.js";
 import { shareTargetPath, type EndpointContext } from "./context.js";
@@ -17,6 +17,9 @@ export function decksEndpoints({ request }: EndpointContext) {
       return request<DeckSummary[]>(`/decks${params.size ? `?${params}` : ""}`);
     },
     getDeck: (deckId: string) => request<DeckDetail>(`/decks/${encodeURIComponent(deckId)}`),
+    /** The calendars the user may put on a slide (issue #650), and one's events as it's set up. */
+    getDeckCalendarSources: () => request<DeckCalendarSources>("/deck-calendars"),
+    previewDeckCalendar: (calendar: DeckCalendarPreviewRequest) => request<{ events: DeckCalendarEvent[]; leftOut: DeckCalendarLeftOut[] }>("/deck-calendars/preview", { method: "POST", body: JSON.stringify(calendar) }),
     /** A Bible passage read to put in the deck (issue #648): its reference as the Bible names it, and its verses. */
     readDeckPassage: (deckId: string, passage: DeckPassageRequest) => request<SetItemPassage>(`/decks/${encodeURIComponent(deckId)}/passage`, { method: "POST", body: JSON.stringify(passage) }),
     createDeck: (data: CreateDeckRequest) => request<DeckDetail>("/decks", { method: "POST", body: JSON.stringify(data) }),

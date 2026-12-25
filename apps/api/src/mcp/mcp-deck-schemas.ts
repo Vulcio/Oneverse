@@ -41,7 +41,7 @@ const element = z
     bible: z.unknown().optional().describe("passage: {bibleId} or {youversionId}, from list_bibles"),
     reference: z.string().optional().describe('passage: "John 3:16-17"'),
     widget: z.enum(DECK_WIDGETS).optional().describe("widget: something that keeps itself up to date, or a code to scan. next-item is what's next in the set the presentation is in"),
-    options: DeckWidgetOptionsSchema.optional().describe('widget: {label: "We start in", source: "until", until: "10:30"} for a countdown to an hour, {duration: 300} for one that starts as its slide comes up, {qr: {kind: "url", url}} for a QR code'),
+    options: DeckWidgetOptionsSchema.optional().describe('widget: {label: "We start in", source: "until", until: "10:30"} for a countdown to an hour, {duration: 300} for one that starts as its slide comes up, {qr: {kind: "url", url}} for a QR code, {calendar: {teamId, subTeams: true, when: "next-week"}} for a calendar of coming events (only events marked Shown on screens appear)'),
     rotate: z.number().optional().describe("Degrees, clockwise"),
     opacity: z.number().optional().describe("0 to 1"),
     shadow: z.union([z.enum(Object.keys(DECK_SHADOWS) as [string, ...string[]]), z.looseObject({}), z.null()]).optional().describe("One ready made, or {color, alpha, blur, x, y}"),

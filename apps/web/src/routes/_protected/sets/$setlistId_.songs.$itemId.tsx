@@ -23,7 +23,7 @@ import { setItemTitle, setlistTitle, transposeLabel } from "#/lib/setlists";
 import { SetSongAfter } from "#/components/set-song-after";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
-import { DeckItemSlides, slidesUrl, TurnIntoSlides } from "#/components/set-deck-item";
+import { DeckItemSlides, SetMediaSlides, slidesUrl, TurnIntoSlides } from "#/components/set-deck-item";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 
@@ -250,7 +250,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
         <Card>
           <CardContent className="flex flex-col gap-6">
             {view.deck?.media && canEdit && features?.includes("slides") && slidesUrl() ? <TurnIntoSlides media setlistId={set.id} itemId={item.id} onTurned={() => void router.invalidate()} /> : null}
-            <DeckItemSlides deck={(view.deck ?? view.quiz)!} quiz={!view.deck} />
+            {view.deck?.media ? <SetMediaSlides setlistId={set.id} itemId={item.id} deck={view.deck} canEdit={canEdit} onChanged={() => void router.invalidate()} /> : <DeckItemSlides deck={(view.deck ?? view.quiz)!} quiz={!view.deck} />}
           </CardContent>
         </Card>
       ) : null}

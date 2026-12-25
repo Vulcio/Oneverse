@@ -8,6 +8,7 @@ import { Button } from "@oneverse/ui/components/button";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { DeckPlayer } from "#/components/deck-player";
 import { apiClient } from "#/lib/api-client";
+import { useCalendarsKept } from "#/lib/calendars";
 
 /** What a presentation's public link opens (issue #905): its slides to go through, and full screen. */
 export function PublicDeckPage({ token }: { token: string }) {
@@ -25,7 +26,7 @@ export function PublicDeckPage({ token }: { token: string }) {
   useEffect(() => {
     if (deck) document.title = deck.name;
   }, [deck]);
-  if (deck) return <PublicViewer deck={deck} />;
+  if (deck) return <PublicViewer deck={deck} token={token} />;
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
       {failed === "gone" ? (
@@ -45,10 +46,11 @@ export function PublicDeckPage({ token }: { token: string }) {
   );
 }
 
-function PublicViewer({ deck }: { deck: PublicDeck }) {
+function PublicViewer({ deck, token }: { deck: PublicDeck; token: string }) {
   const { t } = useTranslation();
   const { document } = deck;
-  const look = useDeckLook(useMemo(() => ({ files: deck.files, brand: deck.brand, passages: deck.passages, quizzes: deck.quizzes, placeholders: false }), [deck]));
+  const calendars = useCalendarsKept(deck, () => apiClient.getPublicDeck(token));
+  const look = useDeckLook(useMemo(() => ({ files: deck.files, brand: deck.brand, passages: deck.passages, calendars, quizzes: deck.quizzes, placeholders: false }), [deck, calendars]));
   const viewing = useDeckViewing(document, deck.quizzes);
   const [full, setFull] = useState(false);
   const latest = useRef({ viewing, full });

@@ -16,6 +16,7 @@ import { ImportNotice } from "#/components/import-summary";
 import { DeckPlayer } from "#/components/deck-player";
 import { SlideThumb } from "#/components/slide-thumb";
 import { apiClient } from "#/lib/api-client";
+import { useCalendarsKept } from "#/lib/calendars";
 
 /** How often one whose slides are being made is read again. */
 const IMPORT_POLL_MS = 1500;
@@ -74,7 +75,8 @@ export function DeckPreview({ deckId, onClose }: { /** Null: closed. */ deckId: 
 function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
   const { t } = useTranslation();
   const { document } = deck;
-  const look = useDeckLook(useMemo(() => ({ files: deck.files, brand: deck.brand, passages: deck.passages, quizzes: deck.quizzes, placeholders: false }), [deck]));
+  const calendars = useCalendarsKept(deck, () => apiClient.getDeck(deck.id));
+  const look = useDeckLook(useMemo(() => ({ files: deck.files, brand: deck.brand, passages: deck.passages, calendars, quizzes: deck.quizzes, placeholders: false }), [deck, calendars]));
   const viewing = useDeckViewing(document, deck.quizzes);
   const [playing, setPlaying] = useState(false);
   const navigate = useNavigate();
@@ -140,7 +142,7 @@ function Preview({ deck, onClose }: { deck: DeckDetail; onClose: () => void }) {
                 {shown.map((slide, at) => (
                   <li key={slide.id} className="w-24 shrink-0">
                     <button type="button" className={cn("block w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring", slide.id === slideId && "ring-2 ring-primary")} aria-label={t("slidesApp.preview.slide", { n: at + 1 })} aria-current={slide.id === slideId || undefined} onClick={() => viewing.goToSlide(slide.id)}>
-                      <SlideThumb size={document.size} slide={slide} deck={document} files={deck.files} brand={deck.brand} passages={deck.passages} quizzes={deck.quizzes} />
+                      <SlideThumb size={document.size} slide={slide} deck={document} files={deck.files} brand={deck.brand} passages={deck.passages} calendars={calendars} quizzes={deck.quizzes} />
                     </button>
                   </li>
                 ))}

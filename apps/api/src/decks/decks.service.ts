@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
-import { type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
+import { deckCalendarRefs, type DeckBrandView, BRAND_LOGO_KINDS, DECK_LIMITS, generateId, ID_PREFIXES, newDeckSlide, DeckSlideSchema, type DeckSlide, deckDocumentProblem, deckFileIds, deckFilterFileIds, deckQuizIds, emptyDeckDocument, readDeckDocument, readPictureFilter, renameDeckFiles, type CreateDeckRequest, type DeckDetail, type DeckDocument, type SetItemPassage, type SetlistItemPassageRef, type DeckFreePictureAdded, type FreePictureProvider, type DeckImporting, type DecksQuery, type DuplicateDeckRequest, type MoveDeckRequest, type UpdateDeckRequest } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { Request, Response } from "express";
@@ -22,6 +22,7 @@ import { StorageService } from "../storage/storage.service.js";
 import { DECK_FILE_LIMITS, DECK_FILE_SELECT, DECK_SHOWN_KINDS, deckDownloadUrl, deckFileType, IMPORT_TYPES, importKind, isValidDeckFileSignature, linkWorks, pictureSize, presentDeckFiles } from "./deck-files.js";
 import { deckPackageName, writeDeckPackage } from "./deck-package.js";
 import { isValidAddress } from "../common/utils/signed-address.js";
+import { DeckCalendarsService } from "./deck-calendars.service.js";
 import { DECK_BRAND_SELECT, presentDeckBrand } from "./deck-brand.js";
 import { announceSetChanged } from "../setlists/set-announce.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
@@ -111,6 +112,7 @@ export class DecksService {
     private readonly bibles: BiblesService,
     private readonly quizzes: QuizzesService,
     private readonly sets: SetlistAccessService,
+    private readonly calendars: DeckCalendarsService,
     private readonly media: MediaService,
     @InjectQueue(DECKS_QUEUE) private readonly queue: Queue<DeckImportJob>,
   ) {}
@@ -159,7 +161,7 @@ export class DecksService {
     const quizIds = deckQuizIds(detail.document);
     // Shared with them by name (issue #921), its quizzes are too, as a set shows them: whoever put one there could see it.
     const quizzes = () => (detail.sharedWithYou ? this.quizzes.inSet(quizIds) : this.quizzes.forDeck(user, quizIds));
-    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), ...(quizIds.length > 0 && { quizzes: await quizzes() }) };
+    return { ...detail, passages: await this.bibles.deckPassages(detail.document, "read"), calendars: await this.calendars.read(detail.document), ...(quizIds.length > 0 && { quizzes: await quizzes() }) };
   }
 
   /** A deck as a save answers it: without its passages' verses, which the editor has already. */
@@ -188,7 +190,10 @@ export class DecksService {
     const owner = await this.ownerFor(user, data);
     const document = data.document ? checked({ ...(data.document as DeckDocument), revision: 0 }) : emptyDeckDocument();
     if (data.document && deckFileIds(document).length > 0) throw new BadRequestException(["document refers to files: add them to the deck once it's made"]);
-    if (data.document) await this.assertSeenQuizzes(user, null, document);
+    if (data.document) {
+      await this.assertSeenQuizzes(user, null, document);
+      await this.assertSeenCalendars(user, null, document);
+    }
     const brandId = data.brandId ? await this.usableBrand(user, data.brandId) : await this.defaultBrand(owner);
     const deck = await this.prisma.client.deck.create({ data: { name: data.name, document: document as unknown as Prisma.InputJsonValue, ...owner, brandId }, select: DECK_SELECT });
     return present(deck, { viewerId: user.id, canEdit: true, canManage: true, shared: null });
@@ -207,6 +212,7 @@ export class DecksService {
       const document = checked(data.document as DeckDocument);
       await this.assertOwnFiles(deckId, document);
       await this.assertSeenQuizzes(user, deckId, document);
+      await this.assertSeenCalendars(user, deckId, document);
       await this.prisma.client.$transaction(async (tx) => {
         const saved = await saveDeckDocument(tx, deckId, document, user.id, { name: data.name ?? undefined });
         if (!saved) throw new ConflictException({ code: "DECK_CHANGED", message: "Someone saved this presentation since you opened it: open it again to see their changes" });
@@ -242,6 +248,18 @@ export class DecksService {
     if (existing.length === 0) return;
     const seen = await this.quizzes.forDeck(user, existing.map((quiz) => quiz.id));
     if (existing.some((quiz) => !seen[quiz.id])) throw new NotFoundException("Quiz not found");
+  }
+
+  /** A calendar (issue #650) is put on a slide by someone who sees whose it is; the ones there stay, whoever saves. */
+  private async assertSeenCalendars(user: AuthenticatedUser, deckId: string | null, document: DeckDocument): Promise<void> {
+    const wanted = deckCalendarRefs(document);
+    if (wanted.length === 0) return;
+    const stored = deckId ? await this.prisma.client.deck.findUnique({ where: { id: deckId }, select: { document: true } }) : null;
+    const before = new Set(stored ? deckCalendarRefs(readDeckDocument(stored.document)).map((ref) => ref.key) : []);
+    const added = wanted.filter((ref) => !before.has(ref.key));
+    if (added.length === 0) return;
+    const seen = await this.calendars.seen(user);
+    if (added.some((ref) => !seen(ref.calendar))) throw new NotFoundException("Calendar not found");
   }
 
   /**

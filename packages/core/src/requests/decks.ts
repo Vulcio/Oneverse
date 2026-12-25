@@ -1,6 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { DECK_LIMITS, DeckDocumentSchema } from "../slides/index.js";
+import { DeckCalendarSchema } from "../slides/calendar.js";
 import { optional, queryBoolean, queryInt } from "./fields.js";
 import { SetlistItemPassageSchema } from "./sets.js";
 
@@ -92,6 +93,10 @@ export type DeckFreePictureRequest = z.input<typeof DeckFreePictureSchema>;
 /** A Bible passage to put in a deck (issue #648): an imported Bible or a YouVersion version, and the verses as people write them. */
 export const DeckPassageSchema = SetlistItemPassageSchema;
 export type DeckPassageRequest = z.input<typeof DeckPassageSchema>;
+
+/** A calendar being set up (issue #650): the filter alone. */
+export const DeckCalendarPreviewSchema = DeckCalendarSchema;
+export type DeckCalendarPreviewRequest = z.input<typeof DeckCalendarPreviewSchema>;
 
 /** Admin's keys for the free picture providers: a key left out is kept, "" clears it. */
 export const FreePictureKeysSchema = z.strictObject({

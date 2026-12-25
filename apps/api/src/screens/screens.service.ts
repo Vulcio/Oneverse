@@ -585,7 +585,7 @@ export class ScreensService {
       screen.ownerOrganizationId ? this.prisma.client.organizationMembership.findMany({ where: { organizationId: screen.ownerOrganizationId, role: "ADMIN" }, select: { userId: true }, take: 5 }) : [],
     ]);
     const ids = [...new Set([screen.setByUserId, screen.ownerUserId, ...teamAdmins.map((one) => one.userId), ...organizationAdmins.map((one) => one.userId)].filter((one): one is string => !!one))];
-    const readers = await Promise.all(ids.map((id) => this.ownerOf(id)));
+    const readers = await Promise.all(ids.map((id) => this.reader(id)));
     return readers.filter((one): one is AuthenticatedUser => !!one);
   }
 
@@ -871,7 +871,8 @@ export class ScreensService {
   }
 
   /** Who sees a set's screens (issue #358): who leads it, or runs its screens by a role. */
-  private async assertCanWatch(user: AuthenticatedUser, setlistId: string) {
+  /** Whoever edits the set, or runs its screens by a role. */
+  async assertCanWatch(user: AuthenticatedUser, setlistId: string) {
     const { set, access } = await this.access.findViewable(user, setlistId);
     if (access.canEdit || (await capabilitiesIn(this.prisma.client, user.id, set.ownerTeamId)).canOperateScreens) return;
     throw new ForbiddenException("Only someone who can edit the set, or runs its screens, sees them");
@@ -891,7 +892,8 @@ export class ScreensService {
     return { code, pairingId, pairing: JSON.parse(raw) as Pairing };
   }
 
-  private async ownerOf(userId: string | null): Promise<AuthenticatedUser | null> {
+  /** Someone a set is read as, for a screen or a phone; null once banned or deleted. */
+  async reader(userId: string | null): Promise<AuthenticatedUser | null> {
     if (!userId) return null;
     const user = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, email: true, isGlobalAdmin: true, bannedAt: true, deletedAt: true } });
     if (!user || user.bannedAt || user.deletedAt) return null;
@@ -900,7 +902,7 @@ export class ScreensService {
   }
 
   /** Each song's credits, for its first and last slides: who wrote it, its copyright and CCLI number. */
-  private async credits(songVersionIds: string[]) {
+  async credits(songVersionIds: string[]) {
     const songs = await this.prisma.client.songVersion.findMany({
       where: { id: { in: songVersionIds } },
       select: {

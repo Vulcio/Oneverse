@@ -201,10 +201,25 @@ Elle passe dans le lecteur de YouTube, comme le demandent les conditions de YouT
 - **Chronomètre** - le temps écoulé depuis l'arrivée de la diapositive, ou le minuteur de l'opérateur ;
 - **Code QR** - une adresse web, un événement, une fiche contact ou le Wi-Fi, à scanner. Tant qu'il ne contient rien, un exemple s'affiche dans l'éditeur et rien sur les écrans ;
 - **Élément suivant** - ce qui vient ensuite dans le déroulé où se trouve la présentation.
+- **Calendrier** - les événements à venir d'une organisation ou d'une équipe (voir [Calendriers](/fr/slides/#calendriers)).
 
 Un widget se déplace, se redimensionne et se tourne comme une zone de texte, et peut être [animé](/fr/slides/#animations-et-transitions). Une fois choisi, la partie droite montre ce qu'il affiche, quelques mots pour l'accompagner, et sa police, sa taille, sa couleur, son alignement et son remplissage. **Texte aussi grand que possible** lui fait remplir son cadre ; sans cela, il garde la taille que vous donnez.
 
 Les widgets fonctionnent sur les écrans, dans **Lire** et sur un [lien public](/fr/slides/#un-lien-public). Dans **Lire** et sur un lien public, il n'y a ni déroulé ni opérateur : **Élément suivant** n'affiche rien et le minuteur de l'opérateur n'a pas de temps. Chaque écran compte une durée fixe depuis l'arrivée de la diapositive chez lui : un écran rechargé en cours de route repart de la durée entière. Quand tout le monde doit voir le même temps, choisissez **Jusqu'à une heure de la journée** ou **Le minuteur de l'opérateur**. Le compte à rebours d'une diapositive de quiz est à part (voir [Quiz et sondages](/fr/slides/#quiz-et-sondages)).
+
+### Calendriers
+
+**Calendrier**, dans **Widgets**, montre les événements créés dans [Oneverse Plan](/fr/plan/) et se tient à jour tout seul : une diapositive d'annonces faite une fois est juste chaque semaine. Un nouveau calendrier commence avec les événements de l'équipe ou de l'organisation à qui est la présentation. À droite, choisissez :
+
+- **Les événements de** - les événements propres à une organisation, avec ou sans **Avec ceux de ses équipes** ; ou ceux d'une équipe, avec ou sans **Avec ceux de ses sous-équipes** ;
+- **Présentation** - **Une liste, jour par jour**, ou **Une semaine, en sept colonnes** ;
+- **Quand** - **Les prochains événements**, **Aujourd'hui**, **Cette semaine**, **La semaine prochaine**, **Le reste du mois** ou **Les prochains jours**, et dans une liste le nombre d'**Événements au plus**. Les colonnes d'une semaine sont cette semaine ou la prochaine, à partir du jour que vous choisissez ;
+- **Seulement ces types d'événement** - certains de ses [types d'événement](/fr/teams/#types-dévénement), ou aucun coché pour tous les événements ;
+- si **Les heures**, **Les lieux** et **À qui est l'événement** s'affichent.
+
+Une diapositive peut se retrouver sur n'importe quel écran ou sur un [lien public](/fr/slides/#un-lien-public) : un calendrier ne montre donc que les événements marqués **Montré sur les écrans**. Aucun ne l'est tant qu'une personne qui gère son calendrier ne le dit pas : dans la fenêtre de l'événement dans Plan, ou dans celle de son type d'événement pour ceux créés à partir de lui. Le panneau du calendrier liste aussi les événements qu'il laisse de côté, et **Montrer** en marque un de là ; quand vous ne pouvez pas, il dit aux admins de qui le demander. Un calendrier montre le titre, l'heure, le lieu et l'équipe d'un événement : jamais les répétitions, les personnes prévues, les notes, ni l'adresse d'un événement qui se tient chez quelqu'un. Les équipes d'une organisation cachées à ses membres ne sont pas dans **Avec ceux de ses équipes**.
+
+Un événement quitte une liste quand il se termine ; dans les colonnes d'une semaine il reste, estompé. Les écrans relisent les événements d'un calendrier toutes les deux minutes, **Lire** et les liens publics toutes les cinq.
 
 ### Passages bibliques
 

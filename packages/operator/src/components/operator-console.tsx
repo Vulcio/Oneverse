@@ -19,7 +19,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@oneverse/ui/components/drawer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oneverse/ui/components/tabs";
 import { cn } from "@oneverse/ui/lib/utils";
+import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useLive, useOperatorHost } from "../host";
+import { PhoneSharingButton } from "./phone-sharing";
 import { ContinueOnPulse } from "./continue-on-pulse";
 import { MovesOn } from "./moves-on";
 import { Rundown, useOperatorItems, type OperatorItem } from "./operator-rundown";
@@ -78,9 +80,9 @@ export function OperatorConsole({
   back?: ReactNode;
   title: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sync = useLive();
-  const { sendStage: send } = useOperatorHost();
+  const { sendStage: send, phones } = useOperatorHost();
   const [drawer, setDrawer] = useState(false);
   const items = useOperatorItems(copy);
   const [screensChanged, setScreensChanged] = useState(0);
@@ -106,6 +108,7 @@ export function OperatorConsole({
         </div>
         <ShortcutsHelp />
         <DisplayMenu />
+        {phones ? <PhoneSharingButton sharing={phones} title={setlistTitle(copy.set, t, i18n.language)} compact /> : null}
         <Button variant={drawer ? "secondary" : "outline"} aria-pressed={drawer} onClick={() => setDrawer(!drawer)} title={t("screens.operator.screensAndLayers")} data-testid="operator-drawer-open">
           <Layers />
           {/* Narrow, beside the panel: the icon alone, so the header stays one line. */}

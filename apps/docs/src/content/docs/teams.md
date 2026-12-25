@@ -29,6 +29,8 @@ In **New event**, **Type** picks one: the event takes its name as its title (unl
 
 **Make a set for each date**, in an event's dialog, is on by default (off in a team that only plans); with it, the team's **Leaders edit the set** says whether its leaders that date change its set, or only the team's admins (see [Who edits a date's set](/sets/#who-edits-a-dates-set)). An organisation's event chooses both on the organisation's Events. A set isn't only songs: it holds whatever the date shows and plays - Bible passages, slides, announcements. Turn it off for an event that needs none - a meeting: its dates get no set and no **Plan the set**. Turning it off on an existing event deletes its coming sets that are still empty (a set with something in it stays); turning it back on makes them again.
 
+**Shown on screens**, on a server with [Oneverse Slides](/slides/), lets a [calendar on a slide](/slides/#calendars) show the event: its title, time and place, never its people or its notes. It's off until you turn it on; an event type that has it turns it on for the events made from it.
+
 ### Availability
 
 Under each date, each of your teams on it has its own line - **Your answer for Worship** - so you answer for each team on its own:

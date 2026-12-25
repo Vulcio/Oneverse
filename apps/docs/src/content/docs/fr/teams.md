@@ -29,6 +29,8 @@ Dans **Nouvel événement**, **Type** en choisit un : l'événement prend son no
 
 **Créer un déroulé pour chaque date**, dans la fenêtre d'un événement, est activé par défaut (désactivé dans une équipe qui ne fait que planifier) ; avec lui, **Les responsables modifient le déroulé** dit si les responsables de l'équipe ce jour-là changent son déroulé, ou seulement les administrateurs de l'équipe (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)). Un événement d'une organisation choisit les deux dans les Événements de l'organisation. Un déroulé n'est pas fait que de chants : il réunit ce que la date projette et joue - passages bibliques, diapositives, annonces. Désactivez-le pour un événement qui n'en a pas besoin - une réunion : ses dates n'ont ni déroulé ni **Préparer le déroulé**. Le désactiver sur un événement existant supprime ses déroulés à venir encore vides (un déroulé qui contient quelque chose reste) ; le réactiver les recrée.
 
+**Montré sur les écrans**, sur un serveur avec [Oneverse Slides](/fr/slides/), permet à un [calendrier sur une diapositive](/fr/slides/#calendriers) de montrer l'événement : son titre, son heure et son lieu, jamais les personnes ni les notes. C'est désactivé tant que vous ne l'activez pas ; un type d'événement qui l'a l'active pour les événements créés à partir de lui.
+
 ### Disponibilités
 
 Sous chaque date, chacune de vos équipes concernées a sa propre ligne - **Votre réponse pour Louange** - pour répondre équipe par équipe :

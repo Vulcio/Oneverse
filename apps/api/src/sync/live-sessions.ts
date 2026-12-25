@@ -5,7 +5,8 @@ import type { LiveOp } from "@oneverse/core";
 import { JOB_WORKER_OPTIONS, LIVE_SESSIONS_QUEUE } from "../jobs/jobs.constants.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { sessionKey } from "./sync-connection.js";
+import { endPhoneLink } from "../phones/phone-channel.js";
+import { SESSION_TTL_S, sessionKey } from "./sync-connection.js";
 import { giveBackDueScreens } from "../screens/borrowed-screens.js";
 
 // A set run live (issue #247, docs/live-session.md): its row, from when it starts until it ends.
@@ -123,6 +124,8 @@ export class LiveSessionsProcessor extends WorkerHost {
       const kept = raw ? (JSON.parse(raw) as { sessionId?: string }).sessionId : undefined;
       if (kept === session.id) continue;
       await endLiveSession(this.prisma, session.id);
+      // Its phone link with it (issue #818), unless it was shared again since.
+      if (!kept) await endPhoneLink(this.prisma, session.setlistId, new Date(Date.now() - SESSION_TTL_S * 1000));
       ended++;
     }
     if (ended > 0) this.logger.log(`Ended ${ended} live session(s) nobody was running`);

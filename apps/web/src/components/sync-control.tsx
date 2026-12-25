@@ -1,8 +1,10 @@
 import { entityColor, metronomeForSong, presenterChoices, syncStanding, type BeatLevel, type SyncMember, type SyncSession, type TempoUnit } from "@oneverse/core";
-import { ChevronDown, Crown, LogOut, Minus, MonitorUp, Play, Plus, Presentation, RadioTower, Square, Timer, Volume2, WifiOff } from "lucide-react";
+import { ChevronDown, Crown, LogOut, Minus, MonitorUp, Play, Plus, Presentation, RadioTower, Smartphone, Square, Timer, Volume2, WifiOff } from "lucide-react";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ShowOnScreenDialog } from "#/components/show-on-screen";
+import { PhoneSharingDialog } from "@oneverse/operator/components/phone-sharing";
+import { usePhoneSharing } from "#/lib/operator-host";
 import { Avatar, AvatarFallback } from "@oneverse/ui/components/avatar";
 import { Button } from "@oneverse/ui/components/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@oneverse/ui/components/collapsible";
@@ -64,6 +66,9 @@ export function SyncControl({ setId, itemId, song, compact = false, className }:
   const [open, setOpen] = useState(false);
   // Show on a screen (issue #786), beside the panel: it stays once the panel closes.
   const [showing, setShowing] = useState(false);
+  // …and sharing to phones (issue #818).
+  const [sharing, setSharing] = useState(false);
+  const phones = usePhoneSharing(setId);
   const on = sync.setId === setId && sync.status !== "off";
   const session = on ? sync.session : null;
   const standing = syncStanding({ joined: on, leading: sync.leading, session });
@@ -101,8 +106,13 @@ export function SyncControl({ setId, itemId, song, compact = false, className }:
   const trigger = (
     <SyncButton look={look} label={label} leader={leader} followers={followers} compact={compact} className={className} data-state-sync={standing} data-look={look} onPress={silent ? unlockSyncAudio : undefined} />
   );
-  const panel = <SyncPanel setId={setId} itemId={itemId} song={song} look={look} session={session} onDone={() => setOpen(false)} onShowOnScreen={() => setShowing(true)} />;
-  const showOnScreen = <ShowOnScreenDialog setId={setId} open={showing} onOpenChange={setShowing} />;
+  const panel = <SyncPanel setId={setId} itemId={itemId} song={song} look={look} session={session} onDone={() => setOpen(false)} onShowOnScreen={() => setShowing(true)} onSharePhones={phones && (() => setSharing(true))} />;
+  const showOnScreen = (
+    <>
+      <ShowOnScreenDialog setId={setId} open={showing} onOpenChange={setShowing} />
+      {phones ? <PhoneSharingDialog sharing={phones} title={t("screens.phones.title")} open={sharing} onOpenChange={setSharing} /> : null}
+    </>
+  );
 
   if (phone) {
     return (
@@ -227,7 +237,7 @@ function Initials({ name, className }: { name: string; className?: string }) {
 }
 
 /** The panel's parts, top to bottom, for where this device stands. */
-function SyncPanel({ setId, itemId, song, look, session, onDone, onShowOnScreen }: { setId: string; itemId?: string; song?: SyncSong; look: Look; session: SyncSession | null; onDone: () => void; onShowOnScreen: () => void }) {
+function SyncPanel({ setId, itemId, song, look, session, onDone, onShowOnScreen, onSharePhones }: { setId: string; itemId?: string; song?: SyncSong; look: Look; session: SyncSession | null; onDone: () => void; onShowOnScreen: () => void; onSharePhones?: () => void }) {
   const { t } = useTranslation();
   const sync = useSync();
   if (look === "off") {
@@ -299,7 +309,7 @@ function SyncPanel({ setId, itemId, song, look, session, onDone, onShowOnScreen 
       {session ? <SharedMetronome session={session} song={song} /> : null}
       {sync.leading ? null : <FollowLevel setId={setId} session={session} />}
       <People session={session} />
-      <ScreensRow setId={setId} itemId={itemId} session={session} onDone={onDone} onShowOnScreen={onShowOnScreen} />
+      <ScreensRow setId={setId} itemId={itemId} session={session} onDone={onDone} onShowOnScreen={onShowOnScreen} onSharePhones={onSharePhones} />
       <div className="flex gap-2 border-t px-4 py-3">
         {sync.leading ? (
           <ConfirmEnd onEnd={() => {
@@ -630,7 +640,7 @@ function PresenterToggle({ member, session }: { member: SyncMember; session: Syn
 }
 
 /** The screens (issues #186, #269, #322): present, a singer's cues, adding one, the operator's view - folded into one row. */
-function ScreensRow({ setId, itemId, session, onDone, onShowOnScreen }: { setId: string; itemId?: string; session: SyncSession | null; onDone: () => void; onShowOnScreen: () => void }) {
+function ScreensRow({ setId, itemId, session, onDone, onShowOnScreen, onSharePhones }: { setId: string; itemId?: string; session: SyncSession | null; onDone: () => void; onShowOnScreen: () => void; onSharePhones?: () => void }) {
   const { t } = useTranslation();
   const sync = useSync();
   const presents = sync.leading || sync.canPresent;
@@ -661,6 +671,17 @@ function ScreensRow({ setId, itemId, session, onDone, onShowOnScreen }: { setId:
         }} testId="sync-screens">
         <MonitorUp />
         {t("screens.showOn.title")}
+      </RowButton>,
+    );
+  // No screen in the room (issue #818): on everyone's phone.
+  if (onSharePhones && (sync.canLead || sync.canOperate))
+    items.push(
+      <RowButton key="phones" onClick={() => {
+          onDone();
+          onSharePhones();
+        }} testId="sync-phones">
+        <Smartphone />
+        {t("screens.phones.title")}
       </RowButton>,
     );
   // The media operator's view (issue #269), in its own tab: Live carries on here.

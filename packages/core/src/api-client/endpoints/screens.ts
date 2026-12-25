@@ -7,10 +7,19 @@ import type { ScreenWidgetKind } from "../../screens/theme.js";
 import type { ScreenPartKind } from "../../screens/parts.js";
 import type { BiblePassage, BibleVersionBook, ImportedBible, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../types/bibles.js";
 import type { Brand, BrandAsset, DateScreen, ScreenPartSummary, ScreenRequestToAnswer, ScreenSummary, ScreenThemeAsset, ScreenThemeSummary, ScreenWidgetDefault, SetScreenLooks } from "../types/screens.js";
+import type { PhoneLink, PhoneLinkOpened } from "../../phones/index.js";
 import type { EndpointContext } from "./context.js";
 
 export function screensEndpoints({ request }: EndpointContext) {
   return {
+    /** A set's phone link (issue #818): null when it isn't shared to phones. */
+    getPhoneLink: (setlistId: string) => request<{ link: PhoneLink | null }>(`/setlists/${encodeURIComponent(setlistId)}/phones`),
+    /** Shares a set to phones, or gives the link it's shared with already. */
+    startPhoneLink: (setlistId: string) => request<{ link: PhoneLink }>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "PUT" }),
+    /** Stopped at once, for good: shared again, it has another code. */
+    stopPhoneLink: (setlistId: string) => request<void>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "DELETE" }),
+    /** What a phone's code opens, without an account. */
+    openPhoneLink: (code: string) => request<PhoneLinkOpened>(`/phones/${encodeURIComponent(code)}`),
     /** Which outside Bible providers are set up (issue #304). */
     getScriptureProviders: () => request<{ youversion: boolean }>("/scriptures/providers"),
     getYouVersionBibles: (language: string) => request<YouVersionBible[]>(`/scriptures/youversion/bibles?${new URLSearchParams({ language })}`),

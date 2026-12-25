@@ -4,6 +4,7 @@ import { DECK_LIMITS } from "./limits.js";
 import type { SetMedia } from "./set-media.js";
 import type { BrandColor, BrandFontRole, BrandLogoKind } from "../brands/index.js";
 import type { ScreenSlide } from "../screens/index.js";
+import type { DeckCalendars } from "./calendar.js";
 import type { DeckPassages } from "./passages.js";
 import { DeckAnimationSchema, DeckTransitionSchema, deckSlideSteps } from "./animations.js";
 import { DeckCanvasSchema, DeckPlaceSchema } from "./canvas.js";
@@ -19,6 +20,7 @@ export { DECK_CANVAS_LAYOUTS, type DeckCanvasLayout } from "./canvas-layouts.js"
 export * from "./text-doc.js";
 export * from "./lists.js";
 export * from "./edit.js";
+export * from "./calendar.js";
 export * from "./passages.js";
 export * from "./from-text.js";
 export * from "./templates.js";
@@ -927,6 +929,8 @@ export interface DeckSummary extends DeckOwner {
   importing: DeckImporting | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
   passages?: DeckPassages;
+  /** Its calendars' events (issue #650), by `deckCalendarKey`; older servers leave it out. */
+  calendars?: DeckCalendars;
   /** When it was put away (issue #867); null when it wasn't. */
   archivedAt: string | null;
   /** Anyone with its public link can view it now (issue #905). Left out by an older server. */
@@ -949,6 +953,8 @@ export interface PublicDeck {
   files: DeckFileView[];
   brand: DeckBrandView | null;
   passages: DeckPassages;
+  /** Its calendars' events (issue #650), by `deckCalendarKey`; older servers leave it out. */
+  calendars?: DeckCalendars;
   quizzes: DeckQuizzes;
 }
 
@@ -1012,6 +1018,8 @@ export interface DeckDetail extends DeckOwner {
   importing: DeckImporting | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`: when it's opened, not with a save's answer. */
   passages?: DeckPassages;
+  /** Its calendars' events (issue #650), by `deckCalendarKey`; older servers leave it out. */
+  calendars?: DeckCalendars;
   /** Its Quiz slides' quizzes (issue #649), by id: when it's opened, not with a save's answer. */
   quizzes?: DeckQuizzes;
   createdAt: string;
@@ -1042,6 +1050,8 @@ export interface SetItemDeck {
   brand?: DeckBrandView | null;
   /** Its Bible passages' verses (issue #648), by `deckPassageKey`, where their Bibles allow; older servers leave it out. */
   passages?: DeckPassages;
+  /** Its calendars' events (issue #650), by `deckCalendarKey`; older servers leave it out. */
+  calendars?: DeckCalendars;
   /** Its Quiz slides' quizzes (issue #709), by id; older servers leave it out. */
   quizzes?: DeckQuizzes;
 }

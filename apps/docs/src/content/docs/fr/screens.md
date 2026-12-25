@@ -36,6 +36,16 @@ Il y reste **12 heures**, ou la durée que vous choisissez, puis l'écran revien
 
 Un écran [associé à plusieurs personnes](/fr/screens/#pour-un-temps-ou-pour-plusieurs) passe à votre association, et y reste jusqu'à ce que quelqu'un affiche un déroulé depuis la sienne ou choisisse une autre association sur l'écran. Si quelqu'un d'autre y présente, on vous demande d'abord : **Prendre l'écran**, ou **Le laisser**. On ne vous dit ni qui, ni ce qui est affiché. Un écran qui n'est pas connecté affiche le déroulé dès qu'il l'est.
 
+### Partager sur les téléphones
+
+Pas d'écran dans la salle ? **Partager sur les téléphones**, sur la page d'un déroulé, dans le panneau Synchro de Live et dans la console de l'opérateur, permet à chacun de suivre sur son téléphone, dans le navigateur, sans compte ni application. Appuyez sur **Partager** : on scanne le code QR (**Afficher le code en plein écran** le rend assez grand pour être scanné à quelques pas) ou on ouvre l'adresse. Cela marche aussi en plus des écrans. Tant que votre serveur l'essaie, seuls ses administrateurs le voient (voir [Fonctionnalités](/fr/admin/#fonctionnalités)).
+
+Vous présentez comme pour un écran, depuis Live ou la console de l'opérateur, et chaque téléphone l'affiche : les paroles d'un chant, un passage de la Bible, une diapositive, une photo. Quand vous présentez un [quiz](/fr/sets/#quiz), on y répond sur la même page. La page est volontairement simple, sans votre modèle : les paroles, avec le titre au-dessus et les crédits en dessous. **Taille du texte, clair ou sombre**, en haut, propose trois tailles et le clair ou le sombre, qui suit le téléphone tant qu'on n'a pas choisi. Une vidéo joue sans le son jusqu'à ce qu'on l'active.
+
+Les téléphones ne font que suivre : on ne peut pas revenir en arrière ni regarder la suite, et un téléphone ne reçoit que ce que vous montrez, jamais les accords, vos notes ou le reste du déroulé. Les minuteurs, les messages et les widgets restent sur les écrans. Vous voyez combien de téléphones suivent, sans les noms ; ils peuvent être jusqu'à 1 000.
+
+Qui peut modifier le déroulé ou piloter ses écrans peut le partager et arrêter. Le lien s'arrête quand vous appuyez sur **Arrêter le partage**, quand vous terminez Live, ou après 7 jours ; partager de nouveau en crée un autre. Quiconque a le lien peut suivre : vérifiez que vos licences de chants et de Bibles permettent de les afficher sur les téléphones.
+
 ### Événements à un site
 
 L'écran d'une équipe ou d'une organisation peut plutôt suivre un de ses [sites](/fr/teams/#sites) : choisissez **Événements à Campus principal (automatique)** comme **Déroulé**. Il affiche alors le déroulé de l'événement qui s'y déroule (commencé depuis moins de trois heures), sinon le prochain de la journée à cet endroit, calculé dans le fuseau horaire du site ; il passe tout seul au suivant quand il commence. Une télé d'accueil ou un Pulse qui reste dans une église se règle ainsi une fois pour toutes. Sa vignette indique « À Campus principal : Culte du dimanche », ou qu'il n'y a pas d'événement en ce moment.

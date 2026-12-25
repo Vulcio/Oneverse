@@ -1,10 +1,10 @@
-import { chartBars, composeBuiltInTemplate, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { chartBars, composeBuiltInTemplate, passageCredit, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
 import type { StageLive } from "../components/screen-widgets";
 import { useSlideStarts } from "./slide-starts";
-import { passageCredit, setItemTitle, setItemView, setlistTitle } from "./set-items";
+import { setItemTitle, setItemView, setlistTitle } from "./set-items";
 
 type Credits = Record<string, { writers: string[]; copyright: string | null; ccli: string | null }>;
 
@@ -58,7 +58,7 @@ export function useStageShowing({
       chart,
       bars: chart && view.song ? chartBars(chart, view.song.document) : null,
       // A deck (issue #646): its slides drawn as made, with its files.
-      deck: deck ? { document: deck.document, look: { files: deck.files, brand: deck.brand ?? null, passages: deck.passages, quizzes: deck.quizzes, quizRuns } } : null,
+      deck: deck ? { document: deck.document, look: { files: deck.files, brand: deck.brand ?? null, passages: deck.passages, calendars: deck.calendars, quizzes: deck.quizzes, quizRuns } } : null,
     };
   }, [view, credits, t, presenting?.slideKey, quizRuns]);
 

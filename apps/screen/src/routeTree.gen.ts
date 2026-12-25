@@ -16,6 +16,7 @@ import { Route as AuthSignInRouteImport } from './routes/auth.sign-in'
 import { Route as AuthSignOutRouteImport } from './routes/auth.sign-out'
 import { Route as JIndexRouteImport } from './routes/j.index'
 import { Route as JCodeRouteImport } from './routes/j.$code'
+import { Route as MCodeRouteImport } from './routes/m.$code'
 import { Route as OperateIndexRouteImport } from './routes/operate.index'
 import { Route as OperateSetlistIdRouteImport } from './routes/operate.$setlistId'
 
@@ -54,6 +55,11 @@ const JCodeRoute = JCodeRouteImport.update({
   path: '/j/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MCodeRoute = MCodeRouteImport.update({
+  id: '/m/$code',
+  path: '/m/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OperateIndexRoute = OperateIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/j/$code': typeof JCodeRoute
+  '/m/$code': typeof MCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
   '/j/': typeof JIndexRoute
   '/operate/': typeof OperateIndexRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/j/$code': typeof JCodeRoute
+  '/m/$code': typeof MCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
   '/j': typeof JIndexRoute
   '/operate': typeof OperateIndexRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/sign-out': typeof AuthSignOutRoute
   '/j/$code': typeof JCodeRoute
+  '/m/$code': typeof MCodeRoute
   '/operate/$setlistId': typeof OperateSetlistIdRoute
   '/j/': typeof JIndexRoute
   '/operate/': typeof OperateIndexRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/j/$code'
+    | '/m/$code'
     | '/operate/$setlistId'
     | '/j/'
     | '/operate/'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/j/$code'
+    | '/m/$code'
     | '/operate/$setlistId'
     | '/j'
     | '/operate'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/auth/sign-in'
     | '/auth/sign-out'
     | '/j/$code'
+    | '/m/$code'
     | '/operate/$setlistId'
     | '/j/'
     | '/operate/'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   AuthSignInRoute: typeof AuthSignInRoute
   AuthSignOutRoute: typeof AuthSignOutRoute
   JCodeRoute: typeof JCodeRoute
+  MCodeRoute: typeof MCodeRoute
   JIndexRoute: typeof JIndexRoute
 }
 
@@ -194,6 +207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/m/$code': {
+      id: '/m/$code'
+      path: '/m/$code'
+      fullPath: '/m/$code'
+      preLoaderRoute: typeof MCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operate/': {
       id: '/operate/'
       path: '/'
@@ -231,6 +251,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSignInRoute: AuthSignInRoute,
   AuthSignOutRoute: AuthSignOutRoute,
   JCodeRoute: JCodeRoute,
+  MCodeRoute: MCodeRoute,
   JIndexRoute: JIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { EventAnswer } from "./event-answer";
-import { EventTypesDialog, WithSetField } from "./event-types";
+import { EventTypesDialog, OnScreensField, WithSetField } from "./event-types";
 import { JoinRequests } from "./join-requests";
 import { TeamAnswerLines } from "./team-answer";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, peopleText, Stepper, teamPartBody, type TeamOnEvent } from "./event-teams";
@@ -962,6 +962,8 @@ function EventDialog({
   // Its type (issue #523), and whether its dates get a set.
   const [typeId, setTypeId] = useState(event?.typeId ?? "");
   const [withSet, setWithSet] = useState(event?.withSet ?? setsByDefault);
+  // Whether calendars on slides may show it (issue #650).
+  const [onScreens, setOnScreens] = useState(event?.onScreens ?? false);
   // A one-off event's series (issue #612); a repeating one's dates are put in one on their own.
   const seriesField = useEventSeriesField({ teamId }, event && !event.repeat && !event.rehearsalFor && !planned ? { eventId: event.id, date: event.date } : null);
   // Whether its people on a date's line-up edit the date's set (issue #578).
@@ -984,6 +986,7 @@ function EventDialog({
     const own = type.teams?.find((one) => one.teamId === OWN_TEAM);
     setTeam(newTeamOnEvent(teamId, { ...(own ? eventTeamBody(own) : {}), parts: partsForTeam(type.parts, teamId), call: type.callMinutes ? String(type.callMinutes) : "", editsSet: team.editsSet }));
     setWithSet(type.withSet);
+    setOnScreens(!!type.onScreens);
     if (type.resources?.length) setResourceUses(resourceChoices(type.resources));
     // Where its events usually are (issue #559).
     const typeLocation = locations.find((one) => one.id === type.locationId);
@@ -1034,6 +1037,7 @@ function EventDialog({
           ...eventTeamBody(team),
           typeId: typeId || null,
           withSet,
+          onScreens,
           editsSet: team.editsSet,
           ...(event?.rehearsalFor ? { rehearsalFor: null } : {}),
         };
@@ -1185,6 +1189,7 @@ function EventDialog({
           ) : null}
           {/* An organisation's event has one set per date, chosen there with who edits it (issue #578). */}
           {makesSets && !parentEvent && !planned ? <WithSetField id="event-with-set" checked={withSet} onChange={setWithSet} /> : null}
+          {!parentEvent && !planned ? <OnScreensField id="event-on-screens" checked={onScreens} onChange={setOnScreens} /> : null}
           {/* Its team (issue #605): one line, opened - its leaders, people, positions and options. */}
           {parentEvent ? null : (
             <EventTeamsSection

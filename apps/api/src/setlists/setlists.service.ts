@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@oneverse/db";
 import { hasFeature } from "../features/features.js";
-import { artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
+import { type AddSetMediaFromMediaRequest, type MediaCollectionChanges, artistsAndWriters, deckQuizIds, deckTemplateLook, quizAsks, readQuizDocument, setItemQuizDocument, type SetItemQuiz, type SavedDisplaySettings, type SetItemDeck, type SetItemPassage, type SetItemTemplate, type SetlistItemScreenTemplate, chartEdgeChords, PAST_SET_DAYS, addDays, localDate, readAutoNext, readItemPassage, readItemRequest, readItemScreenTemplate, readItemText, readItemTimer, readSetMedia, screenBuiltInTemplate, isPastDate, readArrangementDocument, readDeckDocument, readSongDocument, segmentsAfterReorder, SET_SEGMENTS_MAX, deckFromText, DECK_LIMITS, renderChart, transposeKey, type SetTransitionValue, type SongNotes, type RecentPlays } from "@oneverse/core";
 import type { UploadedDiskFile } from "../common/uploads.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
@@ -27,6 +27,7 @@ import { ArrangementsService } from "../arrangements/arrangements.service.js";
 import { setOrder } from "../common/utils/set-order.js";
 import { songSearchWhere } from "../song-versions/song-search.js";
 import { BiblesService, type PassageUse } from "../scriptures/bibles.service.js";
+import { DeckCalendarsService } from "../decks/deck-calendars.service.js";
 import { DecksService } from "../decks/decks.service.js";
 import { QuizRunsService } from "../quizzes/quiz-runs.service.js";
 import { QuizzesService } from "../quizzes/quizzes.service.js";
@@ -109,6 +110,7 @@ export class SetlistsService {
     private readonly eventFiles: EventFilesService,
     private readonly quizzes: QuizzesService,
     private readonly quizRunsService: QuizRunsService,
+    private readonly calendars: DeckCalendarsService,
   ) {}
 
   async list(user: AuthenticatedUser) {
@@ -760,9 +762,22 @@ export class SetlistsService {
   }
 
   /** Some of Media in an item of the set's own (issue #910). */
-  async addMediaFromMedia(user: AuthenticatedUser, setlistId: string, itemId: string, mediaIds: readonly string[]) {
+  async addMediaFromMedia(user: AuthenticatedUser, setlistId: string, itemId: string, asked: AddSetMediaFromMediaRequest) {
     const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
-    await this.media.addFromMedia(user, set, deckId, mediaIds);
+    await this.media.addFromMedia(user, set, deckId, asked);
+    await announceSetChanged(setlistId);
+    return this.findOne(user, setlistId);
+  }
+
+  /** What changed in the collection an item of the set's own was made from (issue #910): asked by who may change it. */
+  async mediaCollectionChanges(user: AuthenticatedUser, setlistId: string, itemId: string): Promise<{ changes: MediaCollectionChanges | null }> {
+    const { deckId } = await this.mediaItem(user, setlistId, itemId);
+    return { changes: await this.media.collectionChanges(user, deckId) };
+  }
+
+  async followMediaCollection(user: AuthenticatedUser, setlistId: string, itemId: string, take: boolean) {
+    const { set, deckId } = await this.mediaItem(user, setlistId, itemId);
+    await this.media.followCollection(user, set, deckId, take);
     await announceSetChanged(setlistId);
     return this.findOne(user, setlistId);
   }
@@ -1070,7 +1085,7 @@ export class SetlistsService {
     const document = autoplay ? read : { ...read, slides: read.slides.map((slide) => ({ ...slide, seconds: null })) };
     const quizIds = deckQuizIds(document);
     const media = readSetMedia(deck.setMedia);
-    return { id: deck.id, name: deck.name, document, ...(media && { media }), files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
+    return { id: deck.id, name: deck.name, document, ...(media && { media }), files: presentDeckFiles(deck.files), brand: presentDeckBrand(deck.brand), passages: await this.bibles.deckPassages(document, use, held), calendars: await this.calendars.read(document), ...(quizIds.length > 0 && { quizzes: await this.quizzes.inSet(quizIds) }) };
   }
 
   /**
