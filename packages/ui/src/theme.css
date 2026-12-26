@@ -388,3 +388,46 @@
 [data-look="contrast"] [data-line][data-sung] .text-primary {
   color: oklch(0.55 0.13 70);
 }
+
+/* A page shown before its code runs (issue #981): packages/app/src/ready.ts sets data-loading. */
+.app-loading {
+  display: none;
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+  left: 50%;
+  z-index: 100;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 9999px;
+  padding: 0.625rem 1rem;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+html[data-loading] .app-loading {
+  display: flex;
+}
+html[data-loading="load"] .app-loading [data-when="update"],
+html[data-loading="update"] .app-loading [data-when="load"] {
+  display: none;
+}
+/* Only turned: it goes on while the page's code keeps the browser busy. */
+.app-loading-mark {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: app-loading-turn 0.8s linear infinite;
+  will-change: transform;
+}
+@keyframes app-loading-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

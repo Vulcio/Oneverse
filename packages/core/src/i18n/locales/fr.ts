@@ -10,6 +10,7 @@ const fr: Messages = {
     clearDate: "Effacer la date",
     noLanguage: "Aucune langue",
     loading: "Chargement…",
+    updatingApp: "Mise à jour de {{app}}…",
     share: "Partager…",
     tooManyRequests: "Trop de requêtes, réessayez dans un instant.",
     codeNotLoaded: "Cette partie de l'application n'a pas pu être chargée. Elle a peut-être été mise à jour depuis l'ouverture de cette page : rechargez la page, puis réessayez.",
