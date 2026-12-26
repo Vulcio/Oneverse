@@ -48,8 +48,12 @@ export function createI18n(locale: LocaleValue): i18n {
 
 /** A message by its path ("common.loading") in the page's language, outside React (the API client's, issue #113); on the server, undefined. */
 export function pageMessage(path: string): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  let value: unknown = loaded.get(supportedLocale(document.documentElement.lang)) ?? loaded.get(DEFAULT_LOCALE);
+  return typeof document === "undefined" ? undefined : loadedMessage(document.documentElement.lang, path);
+}
+
+/** A message in a language if its messages are loaded: around the page, drawn before any may be (the offline shell). */
+export function loadedMessage(lang: string, path: string): string | undefined {
+  let value: unknown = loaded.get(supportedLocale(lang)) ?? loaded.get(DEFAULT_LOCALE);
   for (const part of path.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
   return typeof value === "string" ? value : undefined;
 }

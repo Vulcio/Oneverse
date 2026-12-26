@@ -46,8 +46,8 @@ export interface ApiClientOptions {
   getToken: () => Promise<string | null>;
   /** Called when the API answers 401, e.g. so a cached token isn't reused. */
   onUnauthorized?: () => void;
-  /** Called after any request that changes something succeeds, e.g. so cached reads are refetched. */
-  onChange?: () => void;
+  /** Called after any request that changes something succeeds, with its path, e.g. so cached reads are refetched. */
+  onChange?: (path: string) => void;
   /** The message for a request refused as one too many (429, issue #113), in the reader's language. */
   rateLimitedMessage?: () => string | undefined;
 }
@@ -92,7 +92,7 @@ export function createApiClient({ baseUrl, getToken, onUnauthorized, onChange, r
 
     const response = await fetchRetrying(`${baseUrl}${path}`, { ...init, headers });
     if (!response.ok) throw await failed(response);
-    if (init?.method && init.method !== "GET" && init.method !== "HEAD") onChange?.();
+    if (init?.method && init.method !== "GET" && init.method !== "HEAD") onChange?.(path);
     // NestJS sends an empty body (Content-Length: 0) for a handler that
     // returns `null` or `undefined` — not the 4-byte JSON literal "null" —
     // and it does this on a plain 200, not just 204. `response.json()` on

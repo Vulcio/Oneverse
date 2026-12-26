@@ -1,7 +1,9 @@
 import type { AppKey } from "@oneverse/core";
 import { HeadContent, Scripts, useMatches } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { renderPublicEnvScript } from "../public-env";
+import { loadedMessage } from "../i18n";
+import { READY_SCRIPT } from "../ready";
 import { errorReportScript, type ReportingApp } from "../error-reports";
 
 /** What every app's root route puts in its head: the page's name, its stylesheet and its icon. */
@@ -45,10 +47,28 @@ export function usePageLocale(): string {
 }
 
 // For notifications on this device (push), and Songverse's offline pages.
-const REGISTER_SW_SCRIPT = `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js')})}`;
+/** Registered, then asked for a new version on coming back to the app and each hour it stays open: its code is fetched before the next opening needs it (issue #982). */
+const REGISTER_SW_SCRIPT = `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').then(function(r){var at=Date.now();function look(){if(document.visibilityState==='visible'&&Date.now()-at>600000){at=Date.now();r.update().catch(function(){})}}document.addEventListener('visibilitychange',look);setInterval(look,3600000)}).catch(function(){})})}`;
 
 /** Each app as the switcher knows it: its colours are the theme's (`data-app`, issue #855). */
 const APP_KEYS: Record<ReportingApp, AppKey> = { web: "songverse", planiverse: "plan", oneverse: "oneverse", screen: "screen", slides: "slides" };
+
+const APP_NAMES: Record<ReportingApp, string> = { web: "Songverse", planiverse: "Oneverse Plan", oneverse: "Oneverse", screen: "Oneverse Screen", slides: "Oneverse Slides" };
+
+/** "Updating Songverse…" over the page until it answers (READY_SCRIPT, issue #981); the page stays readable behind it. The offline shell, drawn without a language, turns the mark alone. */
+function LoadingNotice({ lang, name }: { lang: string; name: string }) {
+  return (
+    <div className="app-loading" role="status" data-testid="app-loading">
+      <span className="app-loading-mark" aria-hidden />
+      <span data-when="update" suppressHydrationWarning>
+        {loadedMessage(lang, "common.updatingApp")?.replace("{{app}}", name)}
+      </span>
+      <span data-when="load" suppressHydrationWarning>
+        {loadedMessage(lang, "common.loading")}
+      </span>
+    </div>
+  );
+}
 
 /**
  * An app's whole page, the same in each (issue #427): the page's language, the public addresses the
@@ -70,18 +90,23 @@ export function AppDocument({ app, env, themeScript, serviceWorker = false, html
   children: ReactNode;
 }) {
   const lang = usePageLocale();
+  // Its code runs: the page answers from now on. Not on the big screens, which nobody taps.
+  const says = app !== "screen";
+  useEffect(() => window.__appReady?.(), []);
   return (
     // The theme script changes <html> before hydration, hence the warning suppressed.
     <html lang={lang} data-app={APP_KEYS[app]} className={htmlClassName} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: renderPublicEnvScript(env) }} />
         <script dangerouslySetInnerHTML={{ __html: errorReportScript(app) }} />
+        {says ? <script dangerouslySetInnerHTML={{ __html: READY_SCRIPT }} /> : null}
         {themeScript ? <script dangerouslySetInnerHTML={{ __html: themeScript }} /> : null}
         <HeadContent />
         {head?.(lang)}
       </head>
       <body className={bodyClassName ?? "min-h-screen bg-background text-foreground antialiased"}>
         {children}
+        {says ? <LoadingNotice lang={lang} name={APP_NAMES[app]} /> : null}
         {serviceWorker ? <script dangerouslySetInnerHTML={{ __html: REGISTER_SW_SCRIPT }} /> : null}
         <Scripts />
       </body>

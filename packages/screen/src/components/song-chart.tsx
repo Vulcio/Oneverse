@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { chordRowLabel, prettyChord, chordRowShowsShapes, layoutChordLine, type ChartCell, type ChordRow as ChordRowSettings, type SecondChordRow, renderChart, type RenderedChart, type RenderedChord, type ChordFamily, type RenderedLine, type RenderedPass, type SectionInstance, type SectionV2, type NoteAnchor, passName } from "@oneverse/core";
 import { AlertTriangle } from "lucide-react";
-import { Fragment, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useDeferredValue, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChartColumns } from "../lib/chart-columns";
 import type { ChartChorusAgainValue, ChartCurrentValue, ChartLookValue, ChartSectionColorsValue, DisplayFontValue, DisplaySpacingValue } from "@oneverse/core";
@@ -58,6 +58,28 @@ export function chartOfSections(sections: SectionV2[], flow: SectionInstance[] =
   return renderChart({ $schema: "song-document/v2", revision: 0, defaults: { key }, sections, flow }, null);
 }
 
+/** About a line with its chords, for how many a screen may show. */
+const LINE_PX = 44;
+const never = () => () => {};
+
+/**
+ * How many passes to draw in full now (issue #982): on a song just opened in
+ * the browser, those the screen may show, then all of them straight after, in
+ * a render a tap can interrupt - a long chart held an old tablet up for as
+ * long as it took to draw. The server's page has them all.
+ */
+function usePassesDrawn(chart: RenderedChart, drawFirst: "screen" | "all" | "none"): number {
+  const fromServer = useSyncExternalStore(never, () => false, () => true);
+  const [first] = useState(() => {
+    if (fromServer || drawFirst === "all") return Infinity;
+    if (drawFirst === "none") return 0;
+    let room = Math.ceil(window.innerHeight / LINE_PX);
+    const fit = chart.passes.findIndex((pass) => (room -= pass.lines.length + 1) <= 0);
+    return fit === -1 ? Infinity : fit + 1;
+  });
+  return useDeferredValue(Infinity, first);
+}
+
 /**
  * Read-only chord chart, drawn from renderChart() (so it's the song as the
  * arrangement plays it and this player reads it): chords above the
@@ -90,6 +112,7 @@ export function SongChart({
   current = "off",
   chorusAgain = "written",
   currentPass = null,
+  drawFirst = "screen",
 }: {
   chart: RenderedChart;
   /** How it looks (issue #226): plain, each section a tinted block, a bar down each section's side, high contrast. */
@@ -125,9 +148,12 @@ export function SongChart({
   passAside?: (pass: RenderedPass) => ReactNode;
   /** Notes on the chart (issue #256): drawn where they're pinned, and a press and hold (or right-click) to add one. */
   notes?: ChartNotesLayer;
+  /** What's drawn before the rest when it opens (usePassesDrawn): what a screen may show; none of it, below another chart; all of it, above the one shown, which must not move. */
+  drawFirst?: "screen" | "all" | "none";
 }) {
   const { t } = useTranslation();
   const gestures = useNoteGestures(notes?.onAdd);
+  const drawn = usePassesDrawn(chart, drawFirst);
   if (chart.passes.length === 0) {
     return <p className="text-sm text-muted-foreground">{emptyText ?? t("chart.empty")}</p>;
   }
@@ -171,7 +197,7 @@ export function SongChart({
       data-testid="song-chart"
       {...gestures}
     >
-      {(foldRepeats ? foldRepeatedPasses(chart.passes, (a, b) => !notes?.passKey || notes.passKey(a) === notes.passKey(b)) : chart.passes.map((pass) => ({ pass, folded: [] as RenderedPass[] }))).map(({ pass, folded }) => {
+      {(foldRepeats ? foldRepeatedPasses(chart.passes, (a, b) => !notes?.passKey || notes.passKey(a) === notes.passKey(b)) : chart.passes.map((pass) => ({ pass, folded: [] as RenderedPass[] }))).map(({ pass, folded }, index) => {
         const heading = pass.section.showLabel === false ? null : labelFor(pass);
         const aside = passAside?.(pass) ?? null;
         const marks = notes?.marks?.(pass);
@@ -246,7 +272,9 @@ export function SongChart({
             ) : null}
             {/* A reminder's lines stay, hidden: the sung line still finds them. */}
             <div className="flex flex-col gap-1" hidden={reminder !== null}>
-              {pass.lines.map((line) => (
+              {/* Not drawn yet: about the room its lines take, so nothing below or beside it moves much. */}
+              {index >= drawn ? <div style={{ height: `${pass.lines.reduce((sum, line) => sum + (line.chords.length > 0 && !hideChords ? 2 : 1), 0) * 1.45}em` }} data-undrawn="" /> : null}
+              {(index < drawn ? pass.lines : []).map((line) => (
                 <Fragment key={line.id}>
                   <ChartLine
                     line={hideChords && line.kind !== "note" ? { ...line, chords: [] } : line}
@@ -401,61 +429,68 @@ function ChartLine({
           {/* A place the line may wrap, between words (never inside one). */}
           {w > 0 ? "​" : null}
           {/* Words of different heights (a second row, diagrams) line up by their lyrics, at the bottom. */}
-          <span className="inline-flex whitespace-pre align-bottom">
-            {word.map((cell, c) => {
-              const at = starts[w]![c]!;
-              const mainRow = rowOf(main, cell, true);
-              const secondRow = second && cell.chords.length > 0 ? rowOf(second, cell, false) : null;
-              // A chord wider than its text widens the cell, so the next chord stays over its own character (both rows' names).
-              const length = (row: RowLook, items: { label: string; id?: string }[]) => items.map((chord) => labelOf(row, chord.id, chord.label)).join(" ").length;
-              const mainLength = cell.chord ? length(main, cell.chords) : 0;
-              const secondLength = second && cell.chord ? length(second, cell.chords) * second.size : 0;
-              const side = second && (second.position === "beside" || second.position === "left" || second.position === "right");
-              // The gap is in em; a character about 0.6em.
-              const gapLength = second && side ? second.gap / 0.6 : 0;
-              const width = cell.chord ? (side ? mainLength + secondLength + gapLength : Math.max(mainLength, secondLength)) + 1 : 0;
-              const stretched = cell.midWord && width > cell.text.length;
-              const rowClass = (row: RowLook, shapes: boolean) =>
-                cn(row.font === "sans" && "font-sans", row.font === "mono" && "font-mono", row.weight === "bold" ? "font-bold" : "font-normal", shapes && "italic");
-              const gap = `${second?.gap ?? 0}em`;
-              const secondEl = secondRow ? (
-                <span
-                  className={rowClass(second!, secondRow.shapes)}
-                  style={{
-                    fontSize: secondRow.size,
-                    ...(second!.position === "below" && { marginTop: gap }),
-                    ...(second!.position === "above" && { marginBottom: gap }),
-                    ...((second!.position === "right" || second!.position === "beside") && { marginLeft: gap }),
-                    ...(second!.position === "left" && { marginRight: gap }),
-                  }}
-                  data-chord-second={cell.chord ?? undefined}
-                >
-                  {secondRow.items}
-                </span>
-              ) : null;
-              return (
-                <span key={c} data-cell={at} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
-                  {second?.position === "above" ? (secondEl ?? <span className="leading-none"> </span>) : null}
-                  <span className={rowClass(main, mainRow.shapes)} style={{ fontSize: mainRow.size }} data-chord={cell.chord ?? undefined}>
-                    {second?.position === "left" && secondEl ? secondEl : null}
-                    {cell.chords.length === 0 ? " " : mainRow.items}
-                    {second?.position === "right" && secondEl ? secondEl : null}
-                    {second?.position === "beside" && secondEl ? <sup className="align-super">{secondEl}</sup> : null}
+          {word.length === 1 && word[0]!.chords.length === 0 ? (
+            // No chord over it, as most words: two elements rather than five, on every song opened (issue #980).
+            <span data-cell={starts[w]![0]} data-plain="" className="inline-block whitespace-pre align-bottom">
+              <MarkedText text={word[0]!.text} start={starts[w]![0]!} marks={wordMarks} />
+            </span>
+          ) : (
+            <span className="inline-flex whitespace-pre align-bottom">
+              {word.map((cell, c) => {
+                const at = starts[w]![c]!;
+                const mainRow = rowOf(main, cell, true);
+                const secondRow = second && cell.chords.length > 0 ? rowOf(second, cell, false) : null;
+                // A chord wider than its text widens the cell, so the next chord stays over its own character (both rows' names).
+                const length = (row: RowLook, items: { label: string; id?: string }[]) => items.map((chord) => labelOf(row, chord.id, chord.label)).join(" ").length;
+                const mainLength = cell.chord ? length(main, cell.chords) : 0;
+                const secondLength = second && cell.chord ? length(second, cell.chords) * second.size : 0;
+                const side = second && (second.position === "beside" || second.position === "left" || second.position === "right");
+                // The gap is in em; a character about 0.6em.
+                const gapLength = second && side ? second.gap / 0.6 : 0;
+                const width = cell.chord ? (side ? mainLength + secondLength + gapLength : Math.max(mainLength, secondLength)) + 1 : 0;
+                const stretched = cell.midWord && width > cell.text.length;
+                const rowClass = (row: RowLook, shapes: boolean) =>
+                  cn(row.font === "sans" && "font-sans", row.font === "mono" && "font-mono", row.weight === "bold" ? "font-bold" : "font-normal", shapes && "italic");
+                const gap = `${second?.gap ?? 0}em`;
+                const secondEl = secondRow ? (
+                  <span
+                    className={rowClass(second!, secondRow.shapes)}
+                    style={{
+                      fontSize: secondRow.size,
+                      ...(second!.position === "below" && { marginTop: gap }),
+                      ...(second!.position === "above" && { marginBottom: gap }),
+                      ...((second!.position === "right" || second!.position === "beside") && { marginLeft: gap }),
+                      ...(second!.position === "left" && { marginRight: gap }),
+                    }}
+                    data-chord-second={cell.chord ?? undefined}
+                  >
+                    {secondRow.items}
                   </span>
-                  {second?.position === "below" ? (secondEl ?? <span> </span>) : null}
-                  <span className="flex">
-                    {/* Chords after the last letter: a blank under them, so they stay on the chords' row (not on a line of chords alone). */}
-                    {cell.text ? <MarkedText text={cell.text} start={at} marks={wordMarks} /> : <span>{lineHasText ? " " : null}</span>}
-                    {stretched ? (
-                      <span aria-hidden className="flex-1 text-center text-muted-foreground">
-                        -
-                      </span>
-                    ) : null}
+                ) : null;
+                return (
+                  <span key={c} data-cell={at} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
+                    {second?.position === "above" ? (secondEl ?? <span className="leading-none"> </span>) : null}
+                    <span className={rowClass(main, mainRow.shapes)} style={{ fontSize: mainRow.size }} data-chord={cell.chord ?? undefined}>
+                      {second?.position === "left" && secondEl ? secondEl : null}
+                      {cell.chords.length === 0 ? " " : mainRow.items}
+                      {second?.position === "right" && secondEl ? secondEl : null}
+                      {second?.position === "beside" && secondEl ? <sup className="align-super">{secondEl}</sup> : null}
+                    </span>
+                    {second?.position === "below" ? (secondEl ?? <span> </span>) : null}
+                    <span className="flex">
+                      {/* Chords after the last letter: a blank under them, so they stay on the chords' row (not on a line of chords alone). */}
+                      {cell.text ? <MarkedText text={cell.text} start={at} marks={wordMarks} /> : <span>{lineHasText ? " " : null}</span>}
+                      {stretched ? (
+                        <span aria-hidden className="flex-1 text-center text-muted-foreground">
+                          -
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
-                </span>
-              );
-            })}
-          </span>
+                );
+              })}
+            </span>
+          )}
         </Fragment>
       ))}
       {note}

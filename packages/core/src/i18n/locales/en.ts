@@ -10,6 +10,7 @@ const en = {
     clearDate: "Clear the date",
     noLanguage: "No language",
     loading: "Loading…",
+    updatingApp: "Updating {{app}}…",
     share: "Share…",
     tooManyRequests: "Too many requests, try again in a moment.",
     codeNotLoaded: "This part of the app couldn't be loaded. It may have been updated since you opened this page: reload the page, then try again.",

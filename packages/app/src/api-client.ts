@@ -56,7 +56,7 @@ export function forgetApiToken() {
  * server function — calling it works identically during SSR and from the
  * browser. `onChange` runs after each write (Songverse's offline copy).
  */
-export function createAppApiClient({ onChange }: { onChange?: () => void } = {}) {
+export function createAppApiClient({ onChange }: { onChange?: (path: string) => void } = {}) {
   return createApiClient({
     baseUrl: getApiUrl(),
     getToken,
