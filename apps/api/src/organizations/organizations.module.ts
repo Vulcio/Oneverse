@@ -16,5 +16,7 @@ import { OrganizationsService } from "./organizations.service.js";
   imports: [StorageModule, TeamEventsModule, NotificationsModule, LocationsModule],
   controllers: [OrganizationsController, OrganizationSignupController, TeamOrganizationController, AdminOrganizationsController, GroupsController, OrganizationEventsController],
   providers: [OrganizationsService, GroupsService, TeamsService, OrganizationEventsService],
+  // For AI apps' organisation tools (issue #957).
+  exports: [OrganizationsService, GroupsService, OrganizationEventsService],
 })
 export class OrganizationsModule {}

@@ -15,6 +15,7 @@ import { DAY_MS, dateText, isoDate, setAnswer, toolMaker } from "./tool-kit.js";
 import { McpWriteTools } from "./mcp-write-tools.js";
 import { McpPlanTools } from "./mcp-plan-tools.js";
 import { McpDeckTools } from "./mcp-deck-tools.js";
+import { McpOrganizationTools } from "./mcp-organization-tools.js";
 import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
 
 /** Who's asking, and through which app: the person, as the agent acts for them (issue #751). */
@@ -48,6 +49,7 @@ export class McpTools {
     private readonly writes: McpWriteTools,
     private readonly plan: McpPlanTools,
     private readonly deckTools: McpDeckTools,
+    private readonly organizationTools: McpOrganizationTools,
   ) {}
 
   register(server: McpServer, caller: AgentCaller): void {
@@ -58,10 +60,10 @@ export class McpTools {
     tool(
       "whoami",
       "Who you are",
-      "The person the agent acts for: their name, their teams and organisations (with their role in each), and the Oneverse apps they can open. Start here to know which teams' songs, sets and calendars they have.",
+      "The person the agent acts for: their name, their teams and organisations (with their role in each: an organisation's ADMIN plans its events), and the Oneverse apps they can open. Start here to know which teams' songs, sets and calendars they have.",
       z.strictObject({}),
       async () => {
-        const [person, memberships, apps] = await Promise.all([
+        const [person, memberships, apps, organizations] = await Promise.all([
           this.prisma.client.user.findUniqueOrThrow({ where: { id: user.id }, select: { id: true, displayName: true, locale: true } }),
           this.prisma.client.teamMembership.findMany({
             where: { userId: user.id },
@@ -69,6 +71,7 @@ export class McpTools {
             orderBy: { team: { name: "asc" } },
           }),
           this.users.listApps(user),
+          this.prisma.client.organizationMembership.findMany({ where: { userId: user.id }, select: { role: true, organization: { select: { id: true, name: true } } }, orderBy: { organization: { name: "asc" } } }),
         ]);
         return {
           id: person.id,
@@ -76,6 +79,8 @@ export class McpTools {
           language: person.locale,
           isServerAdmin: user.isGlobalAdmin,
           teams: memberships.map(({ role, team }) => ({ id: team.id, name: team.name, role, organization: team.organization, usesSongverse: team.usesSongverse, usesPlan: team.usesPlan })),
+          // Their role in each (ADMIN plans its events: get_organization, create_organization_event).
+          organizations: organizations.map(({ role, organization }) => ({ id: organization.id, name: organization.name, role })),
           apps: apps.filter((one) => !one.turnOn).map((one) => ({ app: one.app, url: one.url })),
         };
       },
@@ -264,6 +269,8 @@ export class McpTools {
     if (caller.scopes.includes(AGENT_WRITE_SCOPE)) this.writes.register(server, caller);
     // Oneverse Plan (step 4): its reads, and its writes when allowed.
     this.plan.register(server, caller);
+    // An organisation's calendar and, for its admins, its events and groups (issue #957).
+    this.organizationTools.register(server, caller);
     // Oneverse Slides (step 5), while Admin > Features keeps it to some (its routes' @Feature("slides")).
     if (caller.features.includes("slides")) this.deckTools.register(server, caller);
   }

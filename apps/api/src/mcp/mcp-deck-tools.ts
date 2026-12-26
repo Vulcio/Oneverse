@@ -47,9 +47,8 @@ import { AGENT_WRITE_SCOPE } from "../auth/oauth-clients.js";
 import type { AgentCaller } from "./mcp-tools.js";
 import { Exact } from "./compact.js";
 import { backgroundSchema, canvasLayout, lightSchema, overviewsSchema, placeSchema, slideChanges, slideSchema } from "./mcp-deck-schemas.js";
-import { READ_ONLY, REMOVES, WRITES, toolMaker } from "./tool-kit.js";
+import { id, READ_ONLY, REMOVES, toolMaker, WRITES } from "./tool-kit.js";
 
-const id = (what: string) => z.string().trim().min(1).max(100).describe(what);
 const revision = z.number().int().min(0).describe("get_deck's revision, or the last save's: refused if the deck was saved since");
 const slideNumber = z.number().int().min(1);
 

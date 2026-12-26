@@ -23,6 +23,7 @@ When an app named itself as it connected, without proof of where it comes from, 
 - List your songbooks and read one's songs.
 - List your sets, coming or all, and read one: its songs in order, with keys, and its other items.
 - Read your calendar: the dates you're in, your answers and positions, one date's line-up, and the open places you could take. If you run a team, every member's answer for a date.
+- Read your organisations: their teams and positions, their members (names only), venues and event types, and their [events](/organizations/#events)' dates with each team's line-up.
 - List your presentations and read one's slides, notes and movement, and the layouts a slide can be made from. Check a presentation: words too long for their place, things on top of each other, colours too close to read, slides overlapping on the canvas.
 - Read Bible passages from the Bibles your server has imported.
 
@@ -33,7 +34,8 @@ If you let it change things, it can also:
 - Make a set (your own, or a team's you're an admin of), rename it or move its date.
 - Add songs to a set in the key you want, slides of text, a presentation or a Bible passage; change a song's key, tempo or notes in the set; put the items in another order; take one out (the song stays in the library).
 - Answer a date for you (**Signed up**, **If needed** or **Can't make it**, with a note), accept or decline a place you were given, take an open place, or add days you're away.
-- For a team you run: make an event (once, or every few weeks, with the parts it needs), change it, cancel or move one date's time, and put members on a date's line-up or take them off. They're asked and told as when you do it. An organisation's event is still changed in the organisation.
+- For a team you run: make an event (once, or every few weeks, with the parts it needs), change it, cancel or move one date's time, and put members on a date's line-up or take them off. They're asked and told as when you do it.
+- For an organisation you're an admin of: make an [event](/organizations/#events) for several of its teams at once, with its host and what it asks of each team, change it, cancel a date or move it to another day for every team, and add a team. Its host can change their event the same way. Each team's line-up is filled as for a team you run. Members, roles and the organisation's settings stay in Oneverse.
 - Make a presentation in Oneverse Slides, in your team's brand: slides from the page layouts, or of its own design, with text, shapes and buttons that open another slide; topics laid out on one [canvas](/slides/#the-canvas) the view flies over; [animations and transitions](/slides/#animations-and-transitions). It checks its own work as it goes.
 - Change a presentation you may change: add slides, change or copy one, put them in another order, take some out, and change what's on them, their backgrounds and their movement. Everything stays editable in Oneverse Slides.
 - Find [free pictures](/slides/#free-pictures) and put them on slides, always with who took them. Pictures of your own you add in Oneverse Slides; it can then use them on the slides.
