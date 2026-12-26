@@ -97,6 +97,7 @@ export function RecordScreen({
   songTimeSignature,
   songBeats = null,
   songKey,
+  playedKey,
   setlist,
   cueSections = [],
   player = null,
@@ -119,6 +120,8 @@ export function RecordScreen({
   /** The version's own metronome pattern (issue #384); null: the player's. */
   songBeats?: BeatLevel[] | null;
   songKey: string;
+  /** The key it's practised in, when it isn't the song's (issue #965): a new recording's. */
+  playedKey?: string;
   /** Recording from a set's song page: a new multitrack can be that set's. */
   setlist?: { id: string; name: string } | null;
   /** The song's sections, to name the cue points. */
@@ -403,6 +406,7 @@ export function RecordScreen({
       : {
           multitrackId: freshMultitrack.current,
           ...(name.trim() ? { multitrackName: name.trim() } : {}),
+          ...(playedKey ? { recordingKey: playedKey } : {}),
           recordingTempo: tempoValue,
           recordingTimeSignature: signature,
           recordingFirstBeat: plan?.firstBeat ?? 0,
@@ -718,7 +722,7 @@ export function RecordScreen({
             </div>
             {multitrack ? (
               <p className="text-xs text-muted-foreground" data-testid="recorder-beat">
-                {[first?.recordingKey ?? (songKey || null), beat ? `${beat.tempo} BPM` : t("recorder.noTempo"), signature].filter(Boolean).join(" · ")}
+                {[first?.recordingKey ?? (playedKey || songKey || null), beat ? `${beat.tempo} BPM` : t("recorder.noTempo"), signature].filter(Boolean).join(" · ")}
                 {onPlayer ? ` · ${t("recorder.screen.overPlayer")}` : ""}
               </p>
             ) : null}

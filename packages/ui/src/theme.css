@@ -277,22 +277,22 @@
 
 [data-look="blocks"] > [data-pass] {
   position: relative;
-  margin-top: 0.75rem;
+  margin-top: calc(0.75rem * var(--scale, 1));
   margin-left: 0;
-  padding: 1.25rem 0.875rem 0.625rem;
+  padding: calc(1.25rem * var(--scale, 1)) calc(0.875rem * var(--scale, 1)) calc(0.625rem * var(--scale, 1));
   border: 1px solid var(--section-line);
   border-radius: 0.75rem;
   background: color-mix(in oklab, var(--section-tint) 55%, transparent);
 }
 [data-look="blocks"] > [data-pass] > [data-pass-heading] > p {
   position: absolute;
-  top: -0.75rem;
-  left: 0.75rem;
-  max-width: calc(100% - 1.5rem);
+  top: calc(-0.75rem * var(--scale, 1));
+  left: calc(0.75rem * var(--scale, 1));
+  max-width: calc(100% - 1.5rem * var(--scale, 1));
   border: 1px solid var(--section-line);
   border-radius: 0.75rem;
   background: var(--section-tag);
-  padding: 0.05rem 0.625rem;
+  padding: calc(0.05rem * var(--scale, 1)) calc(0.625rem * var(--scale, 1));
   color: var(--section-ink);
   font-weight: 700;
 }
@@ -313,19 +313,19 @@
 
 [data-look="rail"] > [data-pass] {
   margin-left: 0;
-  padding: 0.125rem 0 0.125rem 0.875rem;
+  padding: calc(0.125rem * var(--scale, 1)) 0 calc(0.125rem * var(--scale, 1)) calc(0.875rem * var(--scale, 1));
   border-left: 4px solid var(--section-line);
   border-radius: 2px;
 }
 [data-look="rail"] > [data-pass] > [data-pass-heading] > p {
   color: var(--section-ink);
-  font-size: 0.8125rem;
+  font-size: calc(0.8125rem * var(--scale, 1));
   font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: none;
 }
 [data-look="rail"] > [data-pass][data-section="chorus"] {
-  padding-left: 0.75rem;
+  padding-left: calc(0.75rem * var(--scale, 1));
   border-left-width: 9px;
 }
 [data-look="rail"]:not([data-look-current="off"]):has([data-sung]) > [data-pass]:has([data-sung]),

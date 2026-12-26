@@ -42,6 +42,8 @@ Chacun a **Mettre …** pour mettre l'accord suggéré, **Garder …** pour le l
 
 ## Les barres de mesure
 
+(Tant qu'un administrateur n'a pas ouvert **Mesures et temps** à tout le monde, seuls les administrateurs globaux voient les barres de mesure et les temps, voir [Administration](/fr/admin/#fonctionnalités).)
+
 Les barres de mesure marquent le début de chaque mesure, dans les paroles, comme sur une grille de jazz : `|Amazing |grace how |sweet the |sound`. La [ligne des mesures et la grille en mesures](/fr/metronome/#grille-en-mesures) les suivent, le clic aussi. Sans elles, les mesures viennent des accords (voir [Mesures](/fr/metronome/#mesures)).
 
 - **Barres de mesure**, dans la barre d'outils, les remplit d'après les accords - **Remplir cette section d'après ses accords** ou **Remplir tout le chant d'après ses accords** - pour partir de là, et les retire (**Retirer les barres de mesure de cette section**, **Retirer toutes les barres de mesure**).

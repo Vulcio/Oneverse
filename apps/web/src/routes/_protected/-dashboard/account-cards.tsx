@@ -7,9 +7,10 @@ import {
   type UserProfile,
 } from "@oneverse/core";
 import { TuningPicker } from "#/components/tuning-picker";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useBarsOpen } from "#/lib/bars-open";
 import { apiClient } from "#/lib/api-client";
 import { formatBytes } from "@oneverse/ui/lib/format-bytes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@oneverse/ui/components/card";
@@ -54,9 +55,8 @@ export function StorageCard({ storage }: { storage: StorageUsage }) {
 export function ChartDisplayCard({ profile }: { profile: Pick<UserProfile, "chordNotation" | "capoDisplayMode" | "liveView" | "chordDiagrams" | "chordColors" | "leftHanded" | "guitarTuning" | "ukuleleTuning" | "pianoSmooth" | "pianoHands" | "pianoNoteNames"> }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { session } = useRouteContext({ from: "/_protected" });
-  // The Grid view, while it's not open to everyone (Admin > Features), only for those it's open to, or who chose it before.
-  const gridShown = !!session.features?.includes("gridView") || profile.liveView === "GRID";
+  // The Grid view, only for those it's open to (Admin > Features).
+  const gridShown = useBarsOpen();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

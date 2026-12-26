@@ -27,6 +27,7 @@ import { resourceChoices, ResourcesField, useResources } from "./resources";
 import { BookingClashes } from "./bookings";
 import { MoveDateDialog } from "./move-date-dialog";
 import { RehearsalsSetting } from "./rehearsals";
+import { EmptyPlacesSetting } from "./empty-places-setting";
 import { useEditFromLink } from "../edit-link";
 import { HostLink, usePlanning } from "../host";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
@@ -453,6 +454,8 @@ export function TeamCalendar({
         {isAdmin && makesSets ? <SetsAhead teamId={teamId} onSaved={load} /> : null}
         {/* Whether the team rehearses (issue #635). */}
         {isAdmin ? <RehearsalsSetting teamId={teamId} onSaved={load} /> : null}
+        {/* Whether people are asked about its empty places (issue #950). */}
+        {isAdmin ? <EmptyPlacesSetting teamId={teamId} /> : null}
       </CardContent>
       {answersOf ? (
         <AnswersDialog

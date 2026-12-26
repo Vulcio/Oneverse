@@ -1,3 +1,4 @@
+import { useScale } from "@oneverse/ui/components/scaled";
 import type { NoteAnchor, NotePlacement } from "@oneverse/core";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -29,7 +30,7 @@ interface Placed {
   number?: number;
 }
 
-/** Room under each line for the notes beside its words (px, by `${passId}|${lineId}`), and the margin's width (0: it doesn't fit). */
+/** Room under each line for the notes beside its words (px, by `${passId}|${lineId}`), and the margin's width with the gap before it (0: it doesn't fit), as big as the text size makes them. */
 export interface OverlayLayout {
   room: Record<string, number>;
   margin: number;
@@ -39,7 +40,7 @@ export interface OverlayLayout {
 const MARGIN_WIDTH = 256;
 const MARGIN_MIN = 180;
 /** Between the chart and the margin. */
-export const MARGIN_GAP = 40;
+const MARGIN_GAP = 40;
 /** The chart keeps at least this much beside the margin; with less, notes meant for it go beside what they're on. */
 const MARGIN_MIN_CHART = 340;
 
@@ -91,6 +92,7 @@ export function NotesOverlay({
   // The room each line has now (measured lines include it).
   const lastRoom = useRef<Record<string, number>>({});
   const [margin, setMargin] = useState(0);
+  const scale = useScale();
   const [crowdedId] = useState(() => Symbol("chart"));
   useLayoutEffect(() => () => setCrowded(crowdedId, false), [crowdedId]);
 
@@ -108,15 +110,14 @@ export function NotesOverlay({
     const root = ref.current?.parentElement;
     if (!root) return;
     const rootRect = root.getBoundingClientRect();
-    // Zoomed (Practice's and Live's text size): what's measured is scaled, what's placed isn't.
-    const scale = root.offsetWidth > 0 ? rootRect.width / root.offsetWidth : 1;
+    // Worked out at the usual size, whatever the text size (Practice's and Live's): measured divided by it, placed times it.
     const local = (rect: DOMRect) => ({
       x: (rect.left - rootRect.left) / scale,
       y: (rect.top - rootRect.top) / scale,
       width: rect.width / scale,
       height: rect.height / scale,
     });
-    const width = root.offsetWidth;
+    const width = root.offsetWidth / scale;
     // As wide as it can be up to MARGIN_WIDTH, leaving the chart its room; too narrow, and the notes go beside what they're on.
     const marginWidth = Math.min(MARGIN_WIDTH, width - MARGIN_GAP - MARGIN_MIN_CHART);
     const marginFits = placement === "margin" && marginWidth >= MARGIN_MIN;
@@ -130,7 +131,7 @@ export function NotesOverlay({
     for (const note of notes) {
       const element = noteRefs.current.get(note.id);
       if (!element) continue;
-      const size = { width: element.offsetWidth, height: element.offsetHeight };
+      const size = { width: element.offsetWidth / scale, height: element.offsetHeight / scale };
       const pass = root.querySelector<HTMLElement>(`[data-pass="${CSS.escape(note.passId)}"]`);
       if (!pass) continue;
       const anchor = note.anchor;
@@ -187,7 +188,7 @@ export function NotesOverlay({
       let bottom = -Infinity;
       let number = 0;
       for (const item of marginQueue.sort((a, b) => a.y - b.y)) {
-        const height = noteRefs.current.get(item.id)?.offsetHeight ?? 0;
+        const height = (noteRefs.current.get(item.id)?.offsetHeight ?? 0) / scale;
         const y = Math.max(item.y, bottom + 6, 0);
         bottom = y + height;
         next[item.id] = { x: width - marginWidth + BADGE + 6, y, from: item.from, target: item.target, number: ++number };
@@ -197,18 +198,20 @@ export function NotesOverlay({
     setPlaced(next);
     const margin = marginFits ? marginWidth : 0;
     setMargin(margin);
-    const layout = JSON.stringify({ room, margin });
+    const reported = { room: Object.fromEntries(Object.entries(room).map(([key, height]) => [key, height * scale])), margin: margin ? (margin + MARGIN_GAP) * scale : 0 };
+    const layout = JSON.stringify(reported);
     if (layout !== last.current) {
       last.current = layout;
       lastRoom.current = room;
-      onLayoutRef.current({ room, margin });
+      onLayoutRef.current(reported);
     }
-  }, [notes, placement, tick, crowdedId]);
+  }, [notes, placement, tick, crowdedId, scale]);
 
   const hoveredPlace = hovered ? placed[hovered] : undefined;
   return (
     <div ref={ref} className="pointer-events-none absolute inset-0" data-notes-overlay={margin ? "margin" : "beside"} aria-hidden={false}>
       <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
+        <g transform={`scale(${scale})`}>
         {Object.entries(placed).map(([id, place]) =>
           place.from ? (
             <path
@@ -227,6 +230,7 @@ export function NotesOverlay({
         {hoveredPlace?.target ? (
           <rect x={hoveredPlace.target.x - 2} y={hoveredPlace.target.y - 1} width={hoveredPlace.target.width + 4} height={hoveredPlace.target.height + 2} rx={3} fill={color} fillOpacity={0.15} stroke={color} strokeOpacity={0.7} />
         ) : null}
+        </g>
       </svg>
       {/* In the margin, each note's number: beside it, and on what it's on. */}
       {Object.entries(placed).map(([id, place]) =>
@@ -248,10 +252,10 @@ export function NotesOverlay({
             }}
             className="pointer-events-auto absolute"
             style={{
-              left: place?.x ?? 0,
-              top: place?.y ?? 0,
+              left: (place?.x ?? 0) * scale,
+              top: (place?.y ?? 0) * scale,
               visibility: place ? "visible" : "hidden",
-              maxWidth: margin ? margin - BADGE - 6 : 256,
+              maxWidth: (margin ? margin - BADGE - 6 : MARGIN_WIDTH) * scale,
             }}
             onPointerEnter={() => setHovered(note.id)}
             onPointerLeave={() => setHovered((current) => (current === note.id ? null : current))}
@@ -335,10 +339,11 @@ function connector(from: { x: number; y: number }, to: { x: number; y: number })
 
 /** A margin note's number (issue #264): in its colour, bolder while the note is pointed at. */
 function Badge({ x, y, color, number, hovered, testId }: { x: number; y: number; color: string; number: number; hovered: boolean; testId: string }) {
+  const scale = useScale();
   return (
     <span
-      className="absolute flex items-center justify-center rounded-full font-sans text-[9px] leading-none font-bold text-white tabular-nums"
-      style={{ left: x, top: y, width: BADGE, height: BADGE, backgroundColor: color, opacity: hovered ? 1 : 0.85, boxShadow: hovered ? `0 0 0 2px ${color}55` : undefined }}
+      className="absolute flex items-center justify-center rounded-full font-sans text-[length:calc(9px*var(--scale,1))] leading-none font-bold text-white tabular-nums"
+      style={{ left: x * scale, top: y * scale, width: BADGE * scale, height: BADGE * scale, backgroundColor: color, opacity: hovered ? 1 : 0.85, boxShadow: hovered ? `0 0 0 2px ${color}55` : undefined }}
       data-testid={testId}
     >
       {number}

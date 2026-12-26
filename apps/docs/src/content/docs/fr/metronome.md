@@ -36,11 +36,13 @@ Utilisez un casque filaire ou le haut-parleur de l'appareil : un casque Bluetoot
 
 ## Au tempo d'un chant
 
-En [Live](/fr/sets/#jouer-un-déroulé-en-live), sur la page d'un chant dans un déroulé et sur la page d'un chant en mode Session, le bouton du métronome (sur la page d'un chant, il affiche son tempo : **76 BPM**, avec sa note quand ce n'est pas une noire : **71 BPM · 1/4.**) le démarre au tempo, à sa note et à la mesure du chant (ceux de sa version, quand le déroulé en joue une) en une pression ; appuyez à nouveau pour l'arrêter. Il utilise votre motif pour cette mesure, votre son et votre décompte de la page Métronome, et clignote avec le temps. Une version peut avoir son propre motif, un 7/8 senti 3+2+2 par exemple : choisissez-le dans son onglet **Infos**, sous **Plus de détails** > **Motif du métronome** (**En choisir un pour cette version**, puis cliquez sur les temps). Tout le monde entend alors celui-là pour le chant ; **Utiliser celui de chaque musicien** le retire. Un chant sans tempo ne peut pas le démarrer : ajoutez-en un dans son onglet **Infos**, avec **Tempo en** à côté quand il ne se compte pas dans la note d'habitude de sa mesure.
+En [Live](/fr/sets/#jouer-un-déroulé-en-live), sur la page d'un chant dans un déroulé et sur la page d'un chant en mode Session, le bouton du métronome (sur la page d'un chant, il affiche son tempo : **76 BPM**, avec sa note quand ce n'est pas une noire : **71 BPM · 1/4.**) le démarre au tempo, à sa note et à la mesure du chant (ceux de sa version, quand le déroulé en joue une) en une pression ; appuyez à nouveau pour l'arrêter. Il utilise votre motif pour cette mesure, votre son et votre décompte de la page Métronome, et clignote avec le temps. Une version peut avoir son propre motif, un 7/8 senti 3+2+2 par exemple : choisissez-le dans son onglet **Infos**, sous **Plus de détails** > **Motif du métronome** (**En choisir un pour cette version**, puis cliquez sur les temps). Tout le monde entend alors celui-là pour le chant ; **Utiliser celui de chaque musicien** le retire. Un chant sans tempo en demande d'abord un, avec une mesure, et les garde sur cet appareil jusqu'à ce qu'ils soient enregistrés dans le chant (voir [La bibliothèque](/fr/library/)) ; ou ajoutez-en un dans son onglet **Infos**, avec **Tempo en** à côté quand il ne se compte pas dans la note d'habitude de sa mesure.
 
 En jouant avec d'autres, le métronome du meneur peut être celui de chacun, en rythme : voir [Jouer synchronisé](/fr/sets/#jouer-synchronisé).
 
 ## Mesures
+
+Tant qu'un administrateur n'a pas ouvert **Mesures et temps** à tout le monde dans [Administration](/fr/admin/#fonctionnalités), seuls les administrateurs globaux voient la ligne des mesures, la grille en mesures et les mesures de l'éditeur.
 
 En haut d'un chant, en Session et en Live, la **ligne des mesures** place les accords du chant en mesures et en temps, avec le métronome :
 
@@ -59,7 +61,7 @@ La partition suit aussi, en Session et sur la page d'un chant dans un déroulé 
 
 ## Grille en mesures
 
-**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz. (Tant qu'un administrateur ne l'a pas ouverte à tout le monde dans [Administration](/fr/admin/#fonctionnalités), sous **Vue Mesures**, seuls les administrateurs globaux la voient, avec le mode **Mesures** de l'éditeur.)
+**Grille** / **Mesures** au-dessus d'un chant (en Session, sur sa page dans un déroulé et dans l'en-tête du Live) lit le chant en mesures plutôt que sa grille : les mêmes mesures, disposées comme sur une grille de jazz.
 
 ![Les mesures en Session, le clic lancé](../../../assets/screenshots/fr/chord-grid.jpg)
 

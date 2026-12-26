@@ -36,11 +36,13 @@ Use wired headphones or the device's speaker: Bluetooth headphones hear it a fra
 
 ## At a song's tempo
 
-In [Live](/sets/#playing-a-set-live), on a song's page in a set and on a song's page in Practice, the metronome button (on a song's page, it shows the song's tempo: **76 BPM**, with its note when it isn't a quarter: **71 BPM · 1/4.**) starts it at the song's tempo, its note and time signature (its version's, when the set plays one) in one press; press it again to stop. It uses your pattern for that time signature, sound and count-in from the Metronome page, and flashes with the beat. A version can have a pattern of its own, a 7/8 felt 3+2+2 for example: set it on its **Song info**, under **More details** > **Metronome pattern** (**Set one for this version**, then click the beats). Everyone then hears that one for the song; **Use each player's own** takes it away. A song without a tempo can't start it: add one on its **Song info**, with **Tempo in** under it when it isn't counted in the time signature's usual note.
+In [Live](/sets/#playing-a-set-live), on a song's page in a set and on a song's page in Practice, the metronome button (on a song's page, it shows the song's tempo: **76 BPM**, with its note when it isn't a quarter: **71 BPM · 1/4.**) starts it at the song's tempo, its note and time signature (its version's, when the set plays one) in one press; press it again to stop. It uses your pattern for that time signature, sound and count-in from the Metronome page, and flashes with the beat. A version can have a pattern of its own, a 7/8 felt 3+2+2 for example: set it on its **Song info**, under **More details** > **Metronome pattern** (**Set one for this version**, then click the beats). Everyone then hears that one for the song; **Use each player's own** takes it away. A song without a tempo asks for one first, with a time signature, and keeps them on this device until they're saved to the song (see [The library](/library/)); or add one on its **Song info**, with **Tempo in** under it when it isn't counted in the time signature's usual note.
 
 Playing with others, the leader's metronome can be everyone's, in time: see [Playing in sync](/sets/#playing-in-sync).
 
 ## Bars
+
+Until an admin opens **Bars and beats** to everyone in [Admin](/admin/#features), only global admins see the bars row, the chord grid, and the Editor's bars.
 
 At the top of a song in Practice and in Live, the **bars row** puts the song's chords in bars and beats, with the metronome:
 
@@ -59,7 +61,7 @@ The chart follows along too, in Practice and on a song's page in a set: while th
 
 ## Chord grid
 
-**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet. (Until an admin opens it to everyone in [Admin](/admin/#features), as **Grid view**, only global admins see it, and the Editor's **Bars** mode with it.)
+**Chart** / **Grid** above a song (in Practice, on its page in a set, and in Live's header) reads the song as a chord grid instead of its chart: the same bars, laid out like a lead sheet.
 
 ![The chord grid in Practice, the click playing](../../assets/screenshots/en/chord-grid.jpg)
 

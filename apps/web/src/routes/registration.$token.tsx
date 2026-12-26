@@ -3,10 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AuthPage } from "@oneverse/app/components/auth-page";
 import { LocaleProvider } from "@oneverse/app/components/locale-provider";
 import { MyRegistrationPage } from "@oneverse/app/components/registration-pages";
-import { ThemeSwitch } from "@oneverse/app/components/theme-switch";
 import { loadLocale } from "@oneverse/app/i18n";
 import { getSession, getVisitorLocale } from "@oneverse/app/server-auth";
 import { SongverseBrand } from "#/components/brand";
+import { SongverseThemeSwitch } from "#/components/theme-choice";
 import { apiClient } from "#/lib/api-client";
 
 /** Someone's registration (issue #593), from the link in its emails: seen, changed or cancelled without an account. */
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/registration/$token")({
     const { token } = Route.useParams();
     return (
       <LocaleProvider locale={locale}>
-        <AuthPage brand={<SongverseBrand />} actions={<ThemeSwitch />}>
+        <AuthPage brand={<SongverseBrand />} actions={<SongverseThemeSwitch />}>
           <MyRegistrationPage key={token} token={token} initial={registration} api={apiClient} registerHref={(publicId) => `/register/${publicId}`} />
         </AuthPage>
       </LocaleProvider>

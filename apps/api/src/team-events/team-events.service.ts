@@ -751,6 +751,9 @@ export class TeamEventsService {
         await tx.teamEventAssignment.updateMany({ where: at, data: now });
         await tx.teamEventFile.updateMany({ where: at, data: now });
         await tx.teamEventReminder.deleteMany({ where: { eventId: id, date: { in: [at.date, now.date] } } });
+        // Its empty places are asked about again, and the switches offered (issue #950) were for the other day.
+        await tx.placeAsk.deleteMany({ where: { eventId: id, date: { in: [at.date, now.date] } } });
+        await tx.placeSwitch.deleteMany({ where: { OR: [{ assignment: { eventId: id, date: now.date } }, { forAssignment: { eventId: id, date: now.date } }] } });
       }
       // Its rehearsals (issue #635): its own ones move as many days; the usual one's change for it and the replies follow it.
       const usual = rehearsals.map((one) => one.id);
@@ -927,13 +930,13 @@ export class TeamEventsService {
   }
 
   async calendarSettings(teamId: string) {
-    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { setsAheadWeeks: true, rehearsals: true } });
+    const team = await this.prisma.client.team.findUnique({ where: { id: teamId }, select: { setsAheadWeeks: true, rehearsals: true, askAheadWeeks: true } });
     if (!team) throw new NotFoundException("Team not found");
     return team;
   }
 
   async updateCalendarSettings(teamId: string, dto: UpdateTeamCalendarDto) {
-    const team = await this.prisma.client.team.update({ where: { id: teamId }, data: { setsAheadWeeks: dto.setsAheadWeeks, rehearsals: dto.rehearsals }, select: { setsAheadWeeks: true, rehearsals: true } });
+    const team = await this.prisma.client.team.update({ where: { id: teamId }, data: { setsAheadWeeks: dto.setsAheadWeeks, rehearsals: dto.rehearsals, askAheadWeeks: dto.askAheadWeeks }, select: { setsAheadWeeks: true, rehearsals: true, askAheadWeeks: true } });
     // Further ahead: made now. Nearer: the sets already made stay.
     const events = await this.prisma.client.teamEvent.findMany({ where: { teamId }, select: { id: true } });
     for (const { id } of events) await this.makeSets(id);

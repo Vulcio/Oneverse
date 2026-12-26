@@ -57,7 +57,7 @@ export interface SongPlaybackProps {
   /** Where the choice of multitrack is remembered (issue #127). */
   choiceKey?: string;
   /** What the stem player needs besides (issues #110, #127, #129). */
-  stems?: Pick<StemSong, "songKey" | "targetKey" | "cueSections" | "record">;
+  stems?: Pick<StemSong, "songKey" | "targetKey" | "extraSteps" | "cueSections" | "record">;
   /** False: nothing docked (Edit mode, say); the control still shows. */
   docked?: boolean;
   /** The control in the dock rather than the page's toolbar (Practice, issue #390): `control` is then null, and a dock always shows. */

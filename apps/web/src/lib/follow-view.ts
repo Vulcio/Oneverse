@@ -20,7 +20,7 @@ function listen() {
 }
 
 /** The docked player's height (`--stem-dock-height`, set by the app shell). */
-function dockHeight(): number {
+export function dockHeight(): number {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stem-dock-height")) || 0;
 }
 

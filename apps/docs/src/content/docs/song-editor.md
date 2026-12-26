@@ -42,6 +42,8 @@ Each one has **Use …** to put in the chord it suggests, **Keep …** to leave 
 
 ## Bar lines
 
+(Until an admin opens **Bars and beats** to everyone, only global admins see the bar lines and the beats, see [Admin](/admin/#features).)
+
 Bar lines mark where each bar starts, in the words, as on a lead sheet: `|Amazing |grace how |sweet the |sound`. The [bars row and the chord grid](/metronome/#chord-grid) follow them, the click too. Without any, the bars come from the chords (see [Bars](/metronome/#bars)).
 
 - **Bar lines** in the toolbar fills them in from the chords - **Fill in this section from its chords** or **Fill in the whole song from its chords** - to start from, and takes them away again (**Remove this section's bar lines**, **Remove all bar lines**).

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
 import { deleteChord, insertChord, nudgeChord, selectedChord, setChordSymbol } from "./extensions";
+import { useBarsOpen } from "#/lib/bars-open";
 import { BarLineTools, NewBarLine, useSelectedBar } from "./bar-tools";
 import { ChordCheckNotice } from "./chord-checks";
 
@@ -86,7 +87,9 @@ export function ChordBar({ editor, songKey, used, checks = [] }: { editor: Edito
   const selectedId = useEditorState({ editor, selector: ({ editor: current }) => (current ? ((selectedChord(current.state)?.node.attrs.id as string | undefined) ?? null) : null) });
   // A chord that seems out of place (issue #356): why, above the chords, with Use and Keep.
   const outOfPlace = selectedId ? checks.find((check) => check.chordId === selectedId) : undefined;
-  const bar = useSelectedBar(editor);
+  const barsOpen = useBarsOpen();
+  const selectedBar = useSelectedBar(editor);
+  const bar = barsOpen ? selectedBar : null;
   const inKey = diatonicChords(songKey);
   const others = used.filter((raw) => !inKey.some((chord) => chord.chord === raw));
   const root = selected ? /^\(?([A-G][#b]?)/.exec(selected)?.[1] : undefined;
@@ -203,8 +206,12 @@ export function ChordBar({ editor, songKey, used, checks = [] }: { editor: Edito
             </Button>
           </PopoverContent>
         </Popover>
-        <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden />
-        <NewBarLine editor={editor} large />
+        {barsOpen ? (
+          <>
+            <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden />
+            <NewBarLine editor={editor} large />
+          </>
+        ) : null}
       </div>
       )}
     </div>

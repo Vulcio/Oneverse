@@ -3,10 +3,10 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AuthPage } from "@oneverse/app/components/auth-page";
 import { LocaleProvider } from "@oneverse/app/components/locale-provider";
 import { RegisterPage } from "@oneverse/app/components/registration-pages";
-import { ThemeSwitch } from "@oneverse/app/components/theme-switch";
 import { loadLocale } from "@oneverse/app/i18n";
 import { getSession, getVisitorLocale } from "@oneverse/app/server-auth";
 import { SongverseBrand } from "#/components/brand";
+import { SongverseThemeSwitch } from "#/components/theme-choice";
 import { apiClient } from "#/lib/api-client";
 
 /** An event's registration page (issue #593): anyone with its link registers, signed in or not. */
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/register/$publicId")({
     const router = useRouter();
     return (
       <LocaleProvider locale={locale}>
-        <AuthPage brand={<SongverseBrand />} actions={<ThemeSwitch />}>
+        <AuthPage brand={<SongverseBrand />} actions={<SongverseThemeSwitch />}>
           <RegisterPage page={page} api={apiClient} signedIn={signedIn} onRegistered={(registration) => void router.navigate({ to: "/registration/$token", params: { token: registration.token! } })} />
         </AuthPage>
       </LocaleProvider>

@@ -13,6 +13,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Finding your way
 
+- Songverse's sidebar has a **×** to close it, on a phone too, where it now leaves more of the page beside it. **Add a song**, **New set**, **Create songbook** and **New team** are the first line of their lists. Light or dark is the same switch as in the other apps, in your account menu, and stays there in Live, which is always dark. See [Finding your way around](/getting-started/#finding-your-way-around).
 - Songverse has its own right-click menu, on songs, sets, what's in a set and songbooks, in lists, on cards and in the sidebar: open in a new tab, star, add to a set, reorder, remove or delete without opening the page first. Press and hold on a touch screen. See [Right-click menus](/getting-started/#right-click-menus).
 - The same sidebar in Oneverse, Oneverse Plan, Songverse, Slides and Screen, each in its own colour, so you always know which app you're in. The app's logo at its top opens the others, and pages use the whole width of the screen (see [Switching apps](/getting-started/#switching-apps)).
 - The rail keeps its names by grouping: **Library** (Songbooks in its panel), **Sets**, **My calendar**, **Community** (Teams, Organisations, People), **Tools** (Metronome, Tuner, Bible), **Screens** (the Operator), then **Review** and **Admin** for those who have them. Pin what you use most beside its group, from the group's panel; with a mouse, resting on a rail item shows its panel. **Help** is in your account menu (see [Finding your way around](/getting-started/#finding-your-way-around)).
@@ -31,6 +32,11 @@ What changed in each version, newest first. When your server is updated, its adm
 ### Teams that clash
 
 - On an organisation's event and its types, say which teams nobody serves in both the same day, such as Worship and Kids. People can't join the second one, and an admin can still put them on it by hand (see [Teams that clash](/teams/#teams-that-clash)).
+
+### Empty places and switching
+
+- **Ask people about empty places**: a team's admins turn it on, and the people who could take one are asked ahead of time, one at a time, then everyone in the last 5 days. The admins get one list a week of what's still empty (see [Empty places](/teams/#empty-places)).
+- **Switch with someone**: offer one person your place, for one of their dates or for nothing in return. Only the two of you see it until they accept (see [Line-up](/teams/#line-up)).
 
 ### Announcements
 
@@ -70,7 +76,12 @@ What changed in each version, newest first. When your server is updated, its adm
 
 - Pinch to zoom charts in Practice and Live, words and chords together.
 - Song views without a box around them; the sections bar folds repeats (Intro ×4) and counts them.
-- Autoscroll lets go while you scroll by hand, then eases back in.
+- Autoscroll moves smoothly, on into the next song when they follow on, and lets go while you scroll by hand. In Live and Practice, the song's time is beside it: tap it to change how long the page takes, and save it to the song if you like. See [Playing a set live](/sets/#playing-a-set-live).
+- Transpose a song in Practice: **−** and **+** are on either side of its key, and the stems follow. It's your key for practising, the song keeps its own; in a set, **Use in the set** gives it to everyone. See [The library](/library/).
+- The screen stays on while a song or a set is open, in every mode, and on the Metronome and the Tuner; on an iPad it could go to sleep mid-song.
+- Autoscroll ends with the song's end at the bottom of the screen, instead of scrolling further. See [Sets](/sets/).
+- More of Live in Practice, on your songs and in sets: **A−** and **A+** by the chart, autoscroll with its time on a slider, and the sections bar over the chart. A song without a tempo lets you pick one, and its time signature, from the metronome. **Add an intro** makes one from the chords you tap on the chart. See [The library](/library/).
+- The text size works on an iPad in Practice and Live, as it does everywhere else.
 - Recording on a phone: a slim bar while recording, Follow on or off, nothing else playing.
 - What plays first loads first, and audio stays ready when you switch songs.
 - Looks for the chart in Live: Plain, Blocks, Rail, High contrast, chosen by each player.

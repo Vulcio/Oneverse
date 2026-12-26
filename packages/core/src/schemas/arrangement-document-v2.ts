@@ -186,5 +186,7 @@ export const ChartPreferencesSchema = z.object({
   playback: z.enum(PLAYBACK_SOURCES).optional(),
   /** Their own tempo for it, practising (issue #382), in the song's tempo note; null or left out: the song's. */
   tempo: z.number().min(20).max(300).nullable().optional(),
+  /** The key they practise it in (issue #965), in semitones from the song's; null or left out: the song's. Practice's alone: a set and Live play their own. */
+  transposeSteps: z.number().int().min(-11).max(11).nullable().optional(),
 });
 export type ChartPreferences = z.infer<typeof ChartPreferencesSchema>;

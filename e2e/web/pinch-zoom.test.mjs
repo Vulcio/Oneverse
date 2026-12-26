@@ -26,7 +26,7 @@ page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await signIn(page, me);
 await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
 const chart = () => page.getByTestId("practice-chart");
-const zoomOf = (locator) => locator.evaluate((el) => Number(el.style.zoom));
+const zoomOf = (locator) => locator.evaluate((el) => Number(el.dataset.scale));
 const pinchOut = async (box, deltaY) => {
   await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 300));
   await page.keyboard.down("Control");
@@ -40,15 +40,18 @@ await step("Practice: a trackpad's pinch makes the chart a step bigger, the size
   if ((await zoomOf(chart())) !== 1) throw new Error(`starts at ${await zoomOf(chart())}`);
   await pinchOut(await chart().boundingBox(), -100);
   await page.getByTestId("pinch-zoom-size").filter({ hasText: "125%" }).waitFor();
-  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.style.zoom === "1.25");
+  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.dataset.scale === "1.25");
   await saved((found) => found.PRACTICE?.textSize === 1.25);
+  // By the text's own size, never CSS zoom: Safari on iPad undoes it on text (issue #962).
+  const drawn = await chart().evaluate((el) => ({ line: parseFloat(getComputedStyle(el.querySelector("[data-line]")).fontSize), zoomed: [el, ...el.querySelectorAll("*")].some((one) => getComputedStyle(one).zoom !== "1") }));
+  if (drawn.line !== 14 * 1.25 || drawn.zoomed) throw new Error(JSON.stringify(drawn));
   // The page itself isn't zoomed by the browser.
   if ((await page.evaluate(() => window.visualViewport?.scale ?? 1)) !== 1) throw new Error("the page zoomed");
 });
 
 await step("pinched in, a step smaller; the size goes away after", async () => {
   await pinchOut(await chart().boundingBox(), 100);
-  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.style.zoom === "1");
+  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.dataset.scale === "1");
   await page.getByTestId("pinch-zoom-size").waitFor({ state: "detached", timeout: 3000 });
   await saved((found) => found.PRACTICE?.textSize === 1);
 });
@@ -61,7 +64,7 @@ await step("the line under the pointer stays under it", async () => {
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
-  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.style.zoom === "1.25");
+  await page.waitForFunction(() => document.querySelector('[data-testid="practice-chart"]')?.dataset.scale === "1.25");
   await page.waitForTimeout(200);
   const after = await line.boundingBox();
   const moved = Math.abs(after.y + after.height / 2 - (before.y + before.height / 2));

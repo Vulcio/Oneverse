@@ -1,12 +1,15 @@
 import { songCredit, ApiError, cueSectionsOf, keptSetSong, onlineOrKept, transposeKey, type Attachment, type SetlistSongView, type SongLink } from "@oneverse/core";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Pencil } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Pencil } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MetronomeSongButton } from "#/components/metronome";
+import { PracticeAutoscroll } from "#/components/practice-autoscroll";
 import { PlayerChart, renderPlayerChart } from "#/components/player-chart";
+import { SongBeatPopover } from "#/components/song-beat-picker";
 import { TracksView } from "#/components/tracks-view";
 import { stemsOf } from "#/lib/stem-files";
+import { KeyControl, nearestSteps } from "#/components/key-control";
 import { TempoControl } from "#/components/tempo-control";
 import { SyncControl } from "#/components/sync-control";
 import { useSongPlayback } from "#/components/song-playback";
@@ -17,6 +20,7 @@ import { Badge } from "@oneverse/ui/components/badge";
 import { Button } from "@oneverse/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { apiClient } from "#/lib/api-client";
+import { displayModeOf, displaySeed, useDisplaySettings } from "#/lib/display-settings";
 import { useMode } from "#/lib/mode";
 import { deviceStorage, useKeepSet } from "#/lib/offline-data";
 import { setItemTitle, setlistTitle, transposeLabel } from "#/lib/setlists";
@@ -24,6 +28,7 @@ import { SetSongAfter } from "#/components/set-song-after";
 import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides, SetMediaSlides, slidesUrl, TurnIntoSlides } from "#/components/set-deck-item";
+import { useSongBeats, withSongBeat } from "#/lib/song-beats";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 
@@ -81,18 +86,37 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const arrangement = view.arrangement?.document.defaults;
   const songTempo = arrangement?.tempo ?? song?.tempo ?? null;
   // The set's own (issue #382), else the song's.
-  const tempo = item.tempoOverride ?? songTempo;
+  const ownTempo = item.tempoOverride ?? songTempo;
+  // One without any goes by the beat given to it here (issue #967).
+  const beatHere = useSongBeats()(song?.id);
+  const beat = ownTempo ? null : beatHere;
+  const tempo = ownTempo ?? beat?.tempo ?? null;
   const router = useRouter();
   // What's open to them (Admin > Features): Oneverse Slides, to turn a text into slides.
   const features = Route.useRouteContext().session?.features;
   const changeTempo = canEdit
     ? (tempoOverride: number | null) => void apiClient.updateSetlistItem(set.id, item.id, { tempoOverride }).then(() => router.invalidate())
     : null;
+  // The key the set plays it in: its arrangement's, with the set's own transposition on top.
+  const setKey = song?.key ? transposeKey(song.key, (arrangement?.transposeSteps ?? 0) + item.transposeSteps) : null;
+  // Another key for now (issue #965), on this screen: until the song is left, or the set's key changes.
+  const keyFor = `${item.id}:${item.arrangementId ?? ""}:${item.transposeSteps}`;
+  const [moved, setMoved] = useState({ for: keyFor, steps: 0 });
+  const extraSteps = moved.for === keyFor ? moved.steps : 0;
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const saveKey = () =>
+    apiClient
+      .updateSetlistItem(set.id, item.id, { transposeSteps: nearestSteps(item.transposeSteps + extraSteps) })
+      .then(() => router.invalidate())
+      .then(() => setKeyError(null))
+      .catch((err: unknown) => setKeyError(err instanceof Error ? err.message : String(err)));
+  const playedKey = setKey ? transposeKey(setKey, extraSteps) : null;
   // The note the song's tempo counts (issue #377), its time signature's default when it doesn't say.
   const tempoUnit = song?.document.defaults.tempoUnit ?? null;
   // The version's own metronome pattern (issue #384), else the player's.
   const metronomeBeats = song?.document.defaults.metronomeBeats ?? null;
-  const timeSignatureNow = arrangement?.timeSignature ?? song?.document.defaults.timeSignature ?? null;
+  const ownSignature = arrangement?.timeSignature ?? song?.document.defaults.timeSignature ?? null;
+  const timeSignature = beat ? { numerator: beat.numerator, denominator: beat.denominator } : ownSignature;
   const details = [
     t("sets.songOfSet", { position: item.position + 1, count: set.itemCount }),
     // The set's own transposition, from the arrangement's key.
@@ -106,7 +130,6 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const { mode } = useMode();
   const files = useSetSongFiles(song?.id ?? null, mode === "practice");
   const returnTo = `/sets/${set.id}/songs/${item.id}`;
-  const timeSignature = arrangement?.timeSignature ?? song?.document.defaults.timeSignature ?? null;
   const setName = setlistTitle(set, t, i18n.language);
   // What plays with it (issue #366): the person's choice for the song in this set, or the Sync play leader's for everyone.
   const playbackStore = useMemo(() => setPlaybackStore(set.id, item.id, view.view.preferences?.playback), [set.id, item.id]);
@@ -131,13 +154,18 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
     choiceKey: song ? `${song.id}@${set.id}` : undefined,
     stems: {
       songKey: song?.key,
-      // The key the set plays it in: its arrangement's, with the set's own transposition on top.
-      targetKey: song?.key ? transposeKey(song.key, (arrangement?.transposeSteps ?? 0) + item.transposeSteps) : null,
+      targetKey: setKey,
+      extraSteps,
       cueSections: files.cueSections,
-      record: files.offline ? undefined : { attachments: files.attachments, setlist: { id: set.id, name: setName }, onSaved: files.reload },
+      record: files.offline ? undefined : { songKey: song?.key ?? undefined, playedKey: playedKey && playedKey !== song?.key ? playedKey : undefined, attachments: files.attachments, setlist: { id: set.id, name: setName }, onSaved: files.reload },
     },
     docked: !!song && mode === "practice",
   });
+  // The chart, where autoscroll goes; its sizes, as the mode has them.
+  const chartArea = useRef<HTMLDivElement>(null);
+  const displayMode = displayModeOf(mode);
+  const display = useDisplaySettings(displayMode, displaySeed(view.view));
+  const played = useMemo(() => (song ? withSongBeat(renderPlayerChart(view, undefined, undefined, undefined, extraSteps), beatHere) : null), [view, song, extraSteps, beatHere]);
   // The next song's, fetched ahead while this one's open (issue #366).
   usePrefetchSetItem(set.id, view.nextItemId ?? null, mode === "practice");
 
@@ -160,10 +188,23 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
             {song ? (
               <>
                 {" · "}
-                <TempoControl tempo={tempo} songTempo={songTempo} tempoUnit={tempoUnit} timeSignature={timeSignatureNow} hint={t("tempo.setHint")} onChange={changeTempo} testId="set-tempo" />
+                <TempoControl tempo={ownTempo} songTempo={songTempo} tempoUnit={tempoUnit} timeSignature={ownSignature} hint={t("tempo.setHint")} onChange={changeTempo} testId="set-tempo" />
               </>
             ) : null}
           </p>
+          {/* Its key, there to be changed (issue #965): for oneself, or for everyone by those who change the set. */}
+          {song ? (
+            <div className="flex flex-wrap items-center gap-2 py-1">
+              <KeyControl songKey={setKey} steps={extraSteps} onChange={(steps) => setMoved({ for: keyFor, steps })} hint={t("transpose.setHint")} testId="set-key">
+                {canEdit ? (
+                  <Button type="button" variant="outline" className="h-9 rounded-full pointer-coarse:h-11" title={t("transpose.saveToSetHint")} onClick={() => void saveKey()} data-testid="set-key-save">
+                    {t("transpose.saveToSet")}
+                  </Button>
+                ) : null}
+              </KeyControl>
+              {keyError ? <p className="text-sm text-destructive" role="alert">{keyError}</p> : null}
+            </div>
+          ) : null}
           {reference ? (
             <a href={reference.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 self-start text-sm text-primary hover:underline" data-testid="version-reference">
               <ExternalLink className="size-3.5" />
@@ -179,20 +220,27 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
         <div className="flex flex-wrap items-center gap-2">
           <SyncControl
             setId={set.id}
-            song={song ? { songId: item.id, tempo, tempoUnit, timeSignature: arrangement?.timeSignature ?? song.document.defaults.timeSignature, metronomeBeats } : undefined}
+            song={song ? { songId: item.id, tempo, tempoUnit, timeSignature, metronomeBeats } : undefined}
             className="h-8"
           />
           {song && mode === "practice" ? playback.control : null}
           {song && !(mode === "practice" && playback.source === "METRONOME") ? (
             <MetronomeSongButton
               songId={item.id}
-              tempo={tempo}
+              songVersionId={song.id}
+              tempo={ownTempo}
               tempoUnit={tempoUnit}
-              timeSignature={arrangement?.timeSignature ?? song.document.defaults.timeSignature}
+              timeSignature={ownSignature}
               metronomeBeats={metronomeBeats}
               variant="button"
               className="h-8"
             />
+          ) : song && !ownTempo ? (
+            // The dock's metronome starts it; its beat, picked here, is changed here.
+            <SongBeatPopover songVersionId={song.id} metronomeId={item.id} beat={beat} timeSignature={ownSignature} trigger={<Button type="button" variant="outline" className="h-8 tabular-nums" data-testid="set-beat" />}>
+              {beat ? `${beat.tempo} BPM · ${beat.numerator}/${beat.denominator}` : t("songBeat.set")}
+              <ChevronDown className="opacity-60" />
+            </SongBeatPopover>
           ) : null}
           {/* Its own version for this set (issues #16, #752): for those who change the set, the song theirs to change or not. */}
           {song && view.inLibrary && canEdit ? <ChangeForSet setlistId={set.id} itemId={item.id} songVersionId={song.id} /> : null}
@@ -209,26 +257,30 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
 
       {song ? (
         // The chart, its chord grid (issue #238), its words (issue #416), the Drums view (issue #107) or the song's PDF (issue #152).
+        <div ref={chartArea}>
         <ChartOrPdf
           songVersionId={song.id}
+          display={{ mode: displayMode, settings: display }}
+          overlay={mode === "practice" && played ? <PracticeAutoscroll key={item.id} songVersionId={song.id} chart={played} document={song.document} area={chartArea} metronomeId={item.id} /> : undefined}
           defaultView={view.view.liveView ?? "CHART"}
           store={setSongViewStore(set.id, item.id, view.view.preferences)}
           // Its parts as lanes (issue #374), when it has stems.
           tracks={
-            mode === "practice" && stemsOf(files.attachments).length > 0 ? (
-              <TracksView songVersionId={song.id} chart={renderPlayerChart(view)} document={song.document} attachments={files.attachments} cueSections={files.cueSections?.sections ?? []} />
+            mode === "practice" && played && stemsOf(files.attachments).length > 0 ? (
+              <TracksView songVersionId={song.id} chart={played} document={song.document} attachments={files.attachments} cueSections={files.cueSections?.sections ?? []} />
             ) : undefined
           }
           grid={
-            <PlayerChart view={view} openNoteId={note} grid />
+            <PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} grid />
           }
           words={
-            <PlayerChart view={view} openNoteId={note} words />
+            <PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} words />
           }
-          drums={<PlayerChart view={view} openNoteId={note} drums />}
+          drums={<PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} drums />}
         >
-          <PlayerChart view={view} openNoteId={note} />
+          <PlayerChart view={view} extraSteps={extraSteps} openNoteId={note} />
         </ChartOrPdf>
+        </div>
       ) : view.text ? (
         // Slides of text (issue #305), as the screens show them.
         <Card>

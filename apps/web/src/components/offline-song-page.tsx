@@ -1,3 +1,4 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import { chartNotation, cueSectionsOf, inlineSafeType, keptFile, renderChart, type Attachment } from "@oneverse/core";
 import { Link } from "@tanstack/react-router";
 import { FileText, Mic } from "lucide-react";
@@ -6,6 +7,7 @@ import { useSungLine } from "#/lib/sung-line";
 import { useTranslation } from "react-i18next";
 import { DisplayPanel } from "#/components/display-panel";
 import { chartDisplayProps, displayModeOf, useDiagramPlayer, useDisplaySettings } from "#/lib/display-settings";
+import { KeyControl } from "#/components/key-control";
 import { ChartWithDiagrams } from "#/components/chord-diagrams";
 import { useChartNotes } from "#/components/notes";
 import { useSongNotes } from "#/lib/notes";
@@ -37,14 +39,19 @@ export function OfflineSongPage({ song }: { song: OfflineSong }) {
   });
   const player = useDiagramPlayer(song.player);
   const [keptFiles, setKeptFiles] = useState<Set<string>>(new Set());
+  // Another key for now (issue #965): kept only while it's open, without the network.
+  const [practised, setPractised] = useState({ song: song.songVersionId, steps: 0 });
+  const steps = practised.song === song.songVersionId ? practised.steps : 0;
+  const songKey = song.document.defaults.key ?? null;
   const chart = useMemo(
     () =>
       renderChart(song.document, null, {
+        transposeSteps: steps,
         notation: chartNotation(display.chordNotation),
         capoDisplay: display.capoDisplayMode === "FINGERED" ? "shapes" : "sounding",
         suggestedCapo: song.capo,
       }),
-    [song, display.chordNotation, display.capoDisplayMode],
+    [song, steps, display.chordNotation, display.capoDisplayMode],
   );
 
   // The notes kept with it (issue #256); new ones wait for the network.
@@ -73,7 +80,7 @@ export function OfflineSongPage({ song }: { song: OfflineSong }) {
     metronomeBeats: chart.metronomeBeats,
     timeSignature: chart.timeSignature,
     store: playbackStore,
-    stems: { cueSections: cueSectionsOf(song.document) },
+    stems: { songKey, extraSteps: steps, cueSections: cueSectionsOf(song.document) },
     docked: mode === "practice",
   });
 
@@ -109,15 +116,17 @@ export function OfflineSongPage({ song }: { song: OfflineSong }) {
         </div>
       </div>
 
+      <KeyControl songKey={songKey} steps={steps} onChange={(next) => setPractised({ song: song.songVersionId, steps: next })} hint={t("transpose.practiceHint")} testId="offline-key" />
+
       {/* Practice: what plays, of the files kept on the device, docked at the bottom. */}
       {playback.dock}
 
       {/* No box around the chart (issue #504), as on the song's own page. */}
       <div>
         {notes.top}
-        <div ref={chartArea} style={{ zoom: display.textSize }}>
+        <Scaled ref={chartArea} by={display.textSize}>
           <ChartWithDiagrams chart={chart} {...chartDisplayProps(display)} player={player} songVersionId={song.songVersionId} notes={notes.layer} />
-        </div>
+        </Scaled>
         {notes.dialogs}
       </div>
 

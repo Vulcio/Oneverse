@@ -61,22 +61,26 @@ export function useTrackName() {
   return (track: StemTrack) => track.partName || (track.part ? `${t(`stems.parts.${track.part}`)}${track.number ? ` ${track.number}` : ""}` : t("stems.fullMix"));
 }
 
+/** A transposition the player goes to, six semitones either way at most: the same key, an octave over when it's further. */
+const withinReach = (steps: number) => (steps > 6 ? steps - 12 : steps < -6 ? steps + 12 : steps);
+
 /**
  * The page's song as the dock plays it: transposed (issue #129) as chosen
  * for the song (in this set), else to the key the page plays it in, with
  * the parts moved when not as their part says (#135), and slower or faster
- * in its key (#139).
+ * in its key (#139). Practice's own key (#965) moves either.
  */
 function useDockSong(page: StemSong) {
   const store = page.choiceKey ?? page.songVersionId;
   const chosenTranspose = useChosenTranspose(store);
   const recordedKey = page.stems[0]?.recordingKey ?? page.songKey ?? null;
-  const defaultSteps = recordedKey && page.targetKey ? (semitonesBetween(recordedKey, page.targetKey) ?? 0) : 0;
-  const steps = chosenTranspose?.steps ?? defaultSteps;
+  const extraSteps = page.extraSteps ?? 0;
+  const defaultSteps = withinReach((recordedKey && page.targetKey ? (semitonesBetween(recordedKey, page.targetKey) ?? 0) : 0) + extraSteps);
+  const steps = chosenTranspose ? withinReach(chosenTranspose.steps + extraSteps) : defaultSteps;
   const transposeParts = chosenTranspose?.parts ?? NO_PARTS;
   const speed = useChosenSpeed(store);
   const song: StemSong = { ...page, transpose: steps, transposeParts, speed };
-  return { song, store, recordedKey, defaultSteps, steps, transposeParts, speed };
+  return { song, store, recordedKey, extraSteps, defaultSteps, steps, transposeParts, speed };
 }
 
 /** What the engine has of the dock's song: nothing until it's the one loaded (`active`). */
@@ -107,7 +111,7 @@ function dockView(engine: StemState, song: StemSong) {
  */
 function useHeardPitchAndSpeed(dock: ReturnType<typeof useDockSong>, engine: StemState, view: ReturnType<typeof dockView>) {
   const { t } = useTranslation();
-  const { store, steps, defaultSteps, transposeParts, recordedKey, speed } = dock;
+  const { store, steps, extraSteps, defaultSteps, transposeParts, recordedKey, speed } = dock;
   const { active, following } = view;
   const partsKey = JSON.stringify(transposeParts);
   useEffect(() => {
@@ -121,7 +125,7 @@ function useHeardPitchAndSpeed(dock: ReturnType<typeof useDockSong>, engine: Ste
   const transposedKey = recordedKey ? transposeKey(recordedKey, heardSteps) : null;
   const label = heardSteps === 0 ? (recordedKey ?? t("stems.transposeNone")) : transposedKey ? `${transposedKey} (${signed(heardSteps)})` : signed(heardSteps);
   const changeTranspose = (next: number, parts = transposeParts) =>
-    chooseStemTranspose(store, next === defaultSteps && Object.keys(parts).length === 0 ? undefined : { steps: Math.max(-6, Math.min(6, next)), parts });
+    chooseStemTranspose(store, next === defaultSteps && Object.keys(parts).length === 0 ? undefined : { steps: withinReach(Math.max(-6, Math.min(6, next)) - extraSteps), parts });
   const toggleTransposed = (track: StemTrack) => {
     const next = { ...transposeParts };
     const on = !isTransposed(heard, track);

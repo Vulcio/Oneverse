@@ -58,7 +58,7 @@ Les applications d'IA (Claude, ChatGPT, Codex…) que vous laissez utiliser votr
 Tout ce qu'on vous dit s'affiche sous la cloche en haut de chaque page (voir [Notifications](/fr/teams/#notifications)) : la cloche montre toujours tout. **Paramètres** > **Notifications** choisit ce qui vous arrive aussi sur vos appareils (**Appareils**) et par **E-mail**, par sections :
 
 - **Vos dates** - une date annulée, changée ou déplacée, la veille, son déroulé prêt.
-- **Programmes et réponses** - on vous place à un poste ou vous en retire, on demande vos réponses, quelqu'un cherche un remplaçant ou prend votre place.
+- **Programmes et réponses** - on vous place à un poste ou vous en retire, on demande vos réponses, quelqu'un cherche un remplaçant, prend votre place ou propose un échange, une équipe a une place libre que vous pourriez prendre.
 - **Les équipes que vous gérez** (seulement si vous administrez une équipe ou une organisation) - qui a refusé, proposé, rejoint ou demandé, et les réservations.
 - **Chants et déroulés** - chants et recueils partagés avec vous, réponses à vos notes, vos suggestions et propositions au catalogue relues, une partie enregistrée dans votre multipiste.
 - **Personnes et équipes** - une demande de connexion, votre rôle dans une équipe.

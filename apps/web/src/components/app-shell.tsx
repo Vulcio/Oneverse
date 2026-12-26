@@ -7,6 +7,7 @@ import { StemDockSlot } from "#/components/stem-dock-slot";
 import { SyncDetails } from "#/components/sync-details";
 import { stopMetronome, useMetronome } from "#/lib/metronome-engine";
 import { useRecordingClickBridge } from "#/lib/recording-click";
+import { useStayAwake } from "#/lib/stay-awake";
 import { useSyncBridge } from "#/lib/sync-client";
 import { unloadStems, useStems } from "#/lib/stem-engine";
 import { useYouTube } from "#/lib/youtube-player";
@@ -31,6 +32,8 @@ export function AppShell({
 }) {
   const fullScreen = useMatches({ select: (matches) => matches.some((match) => match.staticData.fullScreen) });
   const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
+  // The screen stays on over a song, a set, the metronome.
+  useStayAwake();
   // Sync play (issue #13): back on after a reload; the leader's metronome sent out.
   useSyncBridge();
   // The metronome with the recording (issue #100).

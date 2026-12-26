@@ -13,6 +13,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Se repérer
 
+- La barre latérale de Songverse a un **×** pour la fermer, sur téléphone aussi, où elle laisse maintenant plus de place à la page à côté. **Ajouter un chant**, **Nouveau déroulé**, **Créer un recueil** et **Nouvelle équipe** sont la première ligne de leur liste. Le choix clair ou sombre est le même que dans les autres applications, dans le menu de votre compte, et y reste en Live, toujours sombre. Voir [Se repérer](/fr/getting-started/#se-repérer).
 - Songverse a son propre menu du clic droit, sur les chants, les déroulés, ce qu'ils contiennent et les recueils, dans les listes, sur les cartes et dans la barre latérale : ouvrir dans un nouvel onglet, mettre en favori, ajouter à un déroulé, réordonner, retirer ou supprimer sans ouvrir la page d'abord. Sur un écran tactile, restez appuyé. Voir [Menus du clic droit](/fr/getting-started/#menus-du-clic-droit).
 - La même barre latérale dans Oneverse, Oneverse Plan, Songverse, Slides et Screen, chacune de sa couleur, pour que vous sachiez toujours dans quelle application vous êtes. Le logo de l'application, en haut, ouvre les autres, et les pages prennent toute la largeur de l'écran (voir [Changer d'application](/fr/getting-started/#changer-dapplication)).
 - La colonne garde ses noms en regroupant : **Bibliothèque** (les Recueils dans son panneau), **Déroulés**, **Mon calendrier**, **Communauté** (Équipes, Organisations, Personnes), **Outils** (Métronome, Accordeur, Bible), **Écrans** (l'Opérateur), puis **Relecture** et **Administration** pour qui les a. Épinglez ce dont vous vous servez le plus à côté de son groupe, depuis son panneau ; avec une souris, s'arrêter sur un élément de la colonne montre son panneau. Les listes de chants s'appellent maintenant des **déroulés**. L'**Aide** est dans le menu de votre compte (voir [Se repérer](/fr/getting-started/#se-repérer)).
@@ -31,6 +32,11 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 ### Équipes incompatibles
 
 - Sur l'événement d'une organisation et ses types, dites dans quelles équipes personne ne sert à la fois le même jour, comme la louange et les enfants. On ne peut pas rejoindre la seconde, et un administrateur peut toujours y ajouter quelqu'un à la main (voir [Équipes incompatibles](/fr/teams/#équipes-incompatibles)).
+
+### Places libres et échanges
+
+- **Demander pour les places libres** : les administrateurs d'une équipe l'activent, et les personnes qui pourraient en prendre une reçoivent une demande à l'avance, une à la fois, puis toutes les 5 derniers jours. Les administrateurs reçoivent une liste par semaine de ce qui manque encore (voir [Places libres](/fr/teams/#places-libres)).
+- **Échanger avec quelqu'un** : proposez votre place à une personne, contre une de ses dates ou sans rien en échange. Vous êtes seuls à le voir tant qu'elle n'a pas accepté (voir [Équipe du jour](/fr/teams/#équipe-du-jour)).
 
 ### Annonces
 
@@ -70,7 +76,12 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 - Pincez pour zoomer sur les grilles en Répétition et en Live, paroles et accords ensemble.
 - Les vues d'un chant sans cadre autour ; la barre des sections regroupe les reprises (Intro ×4) et les compte.
-- Le défilement automatique vous laisse faire quand vous faites défiler à la main, puis reprend en douceur.
+- Le défilement automatique avance en douceur, jusqu'au chant suivant quand ils s'enchaînent, et vous laisse faire quand vous faites défiler à la main. En Live et en Session, la durée du chant est à côté : touchez-la pour changer le temps que met la page, et enregistrez-la dans le chant si vous voulez. Voir [Jouer un déroulé en live](/fr/sets/#jouer-un-déroulé-en-live).
+- Transposez un chant en Session : **−** et **+** sont de chaque côté de sa tonalité, et les pistes suivent. C'est votre tonalité pour travailler, le chant garde la sienne ; dans un déroulé, **Utiliser dans le déroulé** la donne à tout le monde. Voir [La bibliothèque](/fr/library/).
+- L'écran reste allumé tant qu'un chant ou un déroulé est ouvert, dans tous les modes, et sur le Métronome et l'Accordeur ; sur un iPad, il pouvait s'éteindre en plein chant.
+- Le défilement s'arrête avec la fin du chant en bas de l'écran, au lieu de continuer plus loin. Voir [Les déroulés](/fr/sets/).
+- Plus de Live en Session, sur vos chants et dans les déroulés : **A−** et **A+** près de la grille, le défilement avec sa durée sur un curseur, et la barre des parties au-dessus de la grille. Un chant sans tempo vous laisse en choisir un, et sa mesure, depuis le métronome. **Ajouter une intro** en fait une avec les accords que vous touchez sur la grille. Voir [La bibliothèque](/fr/library/).
+- La taille du texte marche sur iPad en Session et en Live, comme partout ailleurs.
 - Enregistrer sur un téléphone : une barre fine pendant l'enregistrement, Suivre activé ou non, rien d'autre ne joue.
 - Ce qui joue en premier se charge en premier, et l'audio reste prêt quand vous changez de chant.
 - Des apparences pour la grille en Live : Simple, Blocs, Rail, Contraste élevé, au choix de chaque musicien.

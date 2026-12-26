@@ -39,10 +39,11 @@ import {
   UsersRound,
   Waypoints,
   Wrench,
+  X,
 } from "lucide-react";
 import { bibleTurnedOn } from "#/lib/bible";
 import { ReorderRows, useReorderRow } from "#/lib/reorder-rows";
-import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccountMenuContent } from "#/components/account-menu";
 import { useSetDrop, type SetDropTarget } from "#/components/set-drop";
@@ -222,7 +223,7 @@ export function NestedSidebar({
   setlists: SetlistSummary[];
 }) {
   const { t } = useTranslation();
-  const { isMobile, state, open, setOpen, openMobile } = useSidebar();
+  const { isMobile, state, open, setOpen, openMobile, setOpenMobile } = useSidebar();
   // A song opened from a songbook stays in the songbook (issue #80).
   const { section, fromSongbook, pathname } = useSidebarSection();
   const groups = useRailGroups(session, teams, pathname, fromSongbook);
@@ -272,11 +273,19 @@ export function NestedSidebar({
     setPreview(null);
     if (!isMobile && !open) setOpen(true);
   };
+  // Its own close button (issue #960): on a phone the whole menu, elsewhere the panel, the rail staying.
+  const close = () => {
+    setPreview(null);
+    if (isMobile) setOpenMobile(false);
+    else setOpen(false);
+  };
   const content = (
+    <PanelCloseContext.Provider value={close}>
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label={t("nav.panel", { section: titles[shown] })} data-testid="sidebar-panel" data-section={shown} onPointerMove={(event) => void (within.current = event.nativeEvent)}>
       <SectionPanel panel={shown} title={titles[shown]} pathname={pathname} fromSongbook={fromSongbook} teams={teams} songbooks={songbooks} setlists={setlists} setDrop={setDrop} groups={groups} phone={isMobile} onPick={pick} />
       {setDrop.dialog}
     </section>
+    </PanelCloseContext.Provider>
   );
   const rail = <Rail session={session} groups={groups} panel={shown} pathname={pathname} phone={isMobile} onPick={pick} onPreview={isMobile ? undefined : setPreview} />;
 
@@ -292,7 +301,8 @@ export function NestedSidebar({
 
   if (isMobile) {
     return (
-      <Sidebar className="w-[min(24rem,92vw)]">
+      // Enough of the page left beside it to see it's over the page, and to tap to close it (issue #960).
+      <Sidebar className="w-[min(24rem,calc(100vw-4.5rem))]">
         <div className="app-tint bg-app-panel flex h-full min-h-0">
           {rail}
           {/* Clear of a phone's home bar and rounded corners. */}
@@ -313,6 +323,7 @@ export function NestedSidebar({
       <div
         className={cn(overlay ? "absolute top-0 left-full z-40 h-full w-72 border-r bg-app-panel shadow-lg" : "overflow-hidden", !overlay && !fromOverlay && "transition-[width] duration-200 ease-linear", !overlay && (panelOpen ? "w-72" : "w-0"))}
         aria-hidden={!panelOpen && !overlay}
+        inert={!panelOpen && !overlay}
         data-testid={overlay ? "sidebar-overlay" : undefined}
       >
         <div className="flex h-full w-72 flex-col">{content}</div>
@@ -691,16 +702,19 @@ function PanelBack({ to, onBack, kind, children }: { to: string; onBack: () => v
   const { t } = useTranslation();
   return (
     <>
-      <button
-        type="button"
-        onClick={onBack}
-        className="-ml-1 flex h-8 items-center gap-1 self-start rounded-md pr-2 pl-1 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-        aria-label={t("nav.backTo", { list: to })}
-        data-testid="sidebar-panel-back"
-      >
-        <ChevronLeft className="size-4" />
-        {to}
-      </button>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="-ml-1 flex h-8 items-center gap-1 rounded-md pr-2 pl-1 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+          aria-label={t("nav.backTo", { list: to })}
+          data-testid="sidebar-panel-back"
+        >
+          <ChevronLeft className="size-4" />
+          {to}
+        </button>
+        <PanelClose />
+      </div>
       {kind ? <span className="px-1 text-[0.65rem] font-semibold tracking-wider text-muted-foreground uppercase" data-testid="sidebar-panel-kind">{kind}</span> : null}
       {children}
     </>
@@ -709,18 +723,37 @@ function PanelBack({ to, onBack, kind, children }: { to: string; onBack: () => v
 
 // --- the panel's parts
 
+/** Closes the panel, or on a phone the menu it's in. */
+const PanelCloseContext = createContext<() => void>(() => {});
+
+/** The panel's close button, at its top right whatever it lists (issue #960). */
+function PanelClose() {
+  const { t } = useTranslation();
+  const close = useContext(PanelCloseContext);
+  return (
+    <button
+      type="button"
+      onClick={close}
+      aria-label={t("nav.closeSidebar")}
+      title={t("nav.closeSidebar")}
+      data-testid="sidebar-close"
+      className="-mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-10 [&>svg]:size-5"
+    >
+      <X />
+    </button>
+  );
+}
+
 function PanelHeader({
   title,
   filter,
   onFilter,
-  newItem,
   back,
   children,
 }: {
   title: string;
   filter?: string;
   onFilter?: (value: string) => void;
-  newItem?: ReactNode;
   /** Back to the group it's in (issue #672: Teams to Community…). */
   back?: { to: string; onBack: () => void };
   children?: ReactNode;
@@ -731,7 +764,7 @@ function PanelHeader({
       {back ? <PanelBack to={back.to} onBack={back.onBack} /> : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-base font-medium text-foreground" data-testid="sidebar-panel-title">{title}</p>
-        {newItem}
+        {back ? null : <PanelClose />}
       </div>
       {onFilter ? <Input value={filter} onChange={(event) => onFilter(event.target.value)} placeholder={t("nav.filter")} aria-label={t("nav.filter")} className="h-8 bg-background" /> : null}
       {children}
@@ -739,11 +772,19 @@ function PanelHeader({
   );
 }
 
-function NewLink({ to, label }: { to: "/sets/new" | "/songbooks/new" | "/teams/new" | "/library/new"; label: string }) {
+/** What a panel's list can be added to, as its first line (issue #960): a song, a set, a songbook, a team. */
+function NewRow({ to, label }: { to: "/sets/new" | "/songbooks/new" | "/teams/new" | "/library/new"; label: string }) {
+  const active = useRouterState({ select: (s) => s.location.pathname === to });
   return (
-    <Link to={to} aria-label={label} title={label} className="flex size-7 items-center justify-center rounded-md hover:bg-sidebar-accent [&>svg]:size-4">
-      <Plus />
-    </Link>
+    <ul className="shrink-0 border-b">
+      <PanelRow icon={<Plus />} label={label} active={active} testId="sidebar-new">
+        {(className, content) => (
+          <Link to={to} className={className} aria-current={active ? "page" : undefined}>
+            {content}
+          </Link>
+        )}
+      </PanelRow>
+    </ul>
   );
 }
 
@@ -955,7 +996,8 @@ function LibraryListsPanel({ title, pathname, songbooks, songbookCount, phone, o
   );
   return (
     <>
-      <PanelHeader title={title} newItem={<NewLink to="/library/new" label={t("nav.new")} />} />
+      <PanelHeader title={title} />
+      <NewRow to="/library/new" label={t("songEditor.createTitle")} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ul data-testid="library-sections">
           {row("home", <LayoutDashboard />, t("nav.libraryHome"), pathname === "/library", { to: "/library" })}
@@ -1151,13 +1193,14 @@ function SetsPanel({ title, pathname, setlists, setDrop }: { title: string; path
   const quickShown = !filter && (!!quick?.songs.length || setDrop.dragging || pathname === "/quick-selection");
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} newItem={<NewLink to="/sets/new" label={t("nav.new")} />}>
+      <PanelHeader title={title} filter={filter} onFilter={setFilter}>
         {setDrop.dragging ? (
           <p className="text-xs text-muted-foreground" data-testid="set-drop-hint">
             {t("sets.dropOnSet.title")}
           </p>
         ) : null}
       </PanelHeader>
+      <NewRow to="/sets/new" label={t("sets.newSet")} />
       <RowMenu
         testId="set-menu"
         items={(id) => {
@@ -1511,7 +1554,8 @@ function SongbooksPanel({ title, pathname, songbooks, fromSongbook, back }: { ti
   const shown = songbooks.filter((book) => fold(`${book.name} ${book.abbreviation ?? ""}`).includes(fold(filter.trim())));
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} newItem={<NewLink to="/songbooks/new" label={t("nav.new")} />} />
+      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} />
+      <NewRow to="/songbooks/new" label={t("songbooks.createSongbook")} />
       <RowMenu
         testId="songbook-menu"
         items={(id) => {
@@ -1636,7 +1680,8 @@ function TeamsPanel({ title, pathname, teams, back }: { title: string; pathname:
   const shown = teams.filter((team) => fold(team.name).includes(fold(filter.trim())));
   return (
     <>
-      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} newItem={<NewLink to="/teams/new" label={t("nav.new")} />} />
+      <PanelHeader title={title} filter={filter} onFilter={setFilter} back={back} />
+      <NewRow to="/teams/new" label={t("teams.newTeam")} />
       <PanelList empty={filter ? undefined : t("nav.noTeams")}>
         {shown.map((team) => (
           <PanelEntry key={team.id} active={pathname === `/teams/${team.id}`} title={team.name} detail={team.description} leading={<EntityAvatar name={team.name} color={team.color} avatarUrl={team.avatarUrl} size={28} />}>

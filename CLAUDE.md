@@ -157,6 +157,8 @@ It's source only: the apps compile it (`@oneverse/ui/components/button`,
 `@oneverse/ui/theme.css` after Tailwind, then sets its own looks by
 overriding the tokens (Songverse's modes in `apps/web/src/styles/app.css`).
 Add a new primitive there, not in an app.
+Something drawn bigger or smaller as a whole (a chart at its text size) goes in `Scaled`
+(`@oneverse/ui/components/scaled`, issue #962), never CSS `zoom`: Safari on iPad undoes it on text.
 
 What every web app needs to sign people in and reach the API lives in
 `packages/app` (`@oneverse/app`, also source only): the API's address

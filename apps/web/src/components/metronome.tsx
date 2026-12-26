@@ -2,11 +2,14 @@ import { BEAT_GROUPINGS, beatsFromGrouping, defaultBeats, metronomeForSong, NEXT
 import { tempoText } from "#/lib/tempo-unit";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Metronome, Square } from "lucide-react";
+import { cloneElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { startMetronome, stopMetronome, useMetronome, useMetronomeBeat, type MetronomeBeat } from "#/lib/metronome-engine";
 import { unlockSyncAudio } from "#/lib/sync-client";
 import { cn } from "@oneverse/ui/lib/utils";
+import { SongBeatPopover } from "#/components/song-beat-picker";
+import { useSongBeats } from "#/lib/song-beats";
 
 /** A dot's size per level (issue #384): accent biggest, then medium, then small; off hollow. */
 const DOT_SIZE: Record<"large" | "small", Record<BeatLevel, string>> = {
@@ -128,18 +131,24 @@ export function PatternEditor({
  * The metronome at a song's tempo and time signature (Live, Practice, a
  * song's page): one press starts it, the next stops it; the pattern, sound
  * and the rest are the player's, from the Metronome page. Playing for
- * another song (or changed since), a press switches it to this one.
+ * another song (or changed since), a press switches it to this one. A song
+ * without a tempo has one picked first (issue #967), and again whenever it's
+ * stopped, to change it.
  */
 export function MetronomeSongButton({
   songId,
-  tempo,
+  songVersionId,
+  tempo: ownTempo,
   tempoUnit,
-  timeSignature,
+  timeSignature: ownSignature,
   metronomeBeats,
   variant = "icon",
   className,
 }: {
   songId: string;
+  /** The song, to pick a beat for when it has none; left out, there's nothing to start then. */
+  songVersionId?: string;
+  /** Its own, not the one given to it here. */
   tempo: number | null | undefined;
   /** The note the tempo counts (issue #377); null: the time signature's default. */
   tempoUnit?: TempoUnit | null;
@@ -153,14 +162,18 @@ export function MetronomeSongButton({
   const metronome = useMetronome();
   const beat = useMetronomeBeat();
   const mine = metronome.playing && metronome.songId === songId;
+  const beatHere = useSongBeats()(songVersionId);
+  const picked = ownTempo ? null : beatHere;
+  const tempo = ownTempo ?? picked?.tempo;
+  const timeSignature = picked ?? ownSignature;
   // Following Sync play's leader (issue #13): theirs; a press only lets the browser make sound.
   const following = metronome.following;
   const label = following
     ? t("sync.followingShort", { name: following })
-    : !tempo
-      ? t("metronome.noTempo")
-      : mine
-        ? t("metronome.songStop")
+    : mine
+      ? t("metronome.songStop")
+      : !tempo
+        ? t(songVersionId ? "songBeat.pick" : "metronome.noTempo")
         : t("metronome.songStart", { tempo });
   const press = () => {
     if (following) return unlockSyncAudio();
@@ -169,19 +182,23 @@ export function MetronomeSongButton({
   };
   // The beat, on the button, whatever started it: a flash on each, stronger on the first of the bar.
   const flash = metronome.playing && beat ? (beat.beat === 0 ? "bg-primary text-primary-foreground" : "bg-primary/30") : null;
-  if (variant === "button") {
-    return (
-      <Button type="button" variant="outline" onClick={press} disabled={!tempo && !following} aria-pressed={mine} title={label} className={cn(flash, className)} data-testid="metronome-song">
+  const picks = !ownTempo && !!songVersionId && !following && !mine;
+  const content =
+    variant === "button" ? (
+      <>
         <Metronome />
         {mine ? t("metronome.stop") : tempo ? tempoText(tempo, tempoUnit, timeSignature) : t("metronome.title")}
-      </Button>
+      </>
+    ) : (
+      <Metronome />
     );
-  }
-  return (
+  const button = variant === "button" ? (
+    <Button type="button" variant="outline" onClick={picks ? undefined : press} disabled={!tempo && !following && !picks} aria-pressed={mine} title={label} className={cn(flash, className)} data-testid="metronome-song" />
+  ) : (
     <button
       type="button"
-      onClick={press}
-      disabled={!tempo && !following}
+      onClick={picks ? undefined : press}
+      disabled={!tempo && !following && !picks}
       aria-label={label}
       aria-pressed={mine}
       title={label}
@@ -192,10 +209,16 @@ export function MetronomeSongButton({
         flash,
         className,
       )}
-    >
-      <Metronome />
-    </button>
+    />
   );
+  if (picks) {
+    return (
+      <SongBeatPopover songVersionId={songVersionId} metronomeId={songId} beat={picked} timeSignature={ownSignature} trigger={button}>
+        {content}
+      </SongBeatPopover>
+    );
+  }
+  return cloneElement(button, undefined, content);
 }
 
 /** While it plays, off the Metronome page and Live: its tempo and beat at the bottom, back to its page, and stop. */

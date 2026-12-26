@@ -1,6 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
-import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
+import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, ASK_AHEAD_WEEKS, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
 import { ENTITY_COLORS } from "../constants/index.js";
 import { EVENT_DURATION_DAYS_MAX } from "../calendar/registration.js";
 import { clearableText, optional, requiredText } from "./fields.js";
@@ -245,6 +245,14 @@ export const UpdateTeamCalendarSchema = z.strictObject({
       .min(SETS_AHEAD_WEEKS.min)
       .max(SETS_AHEAD_WEEKS.max),
   ).describe("How many weeks ahead each date's set is made, 1 to 52"),
+  askAheadWeeks: z
+    .number()
+    .int()
+    .min(ASK_AHEAD_WEEKS.min)
+    .max(ASK_AHEAD_WEEKS.max)
+    .nullable()
+    .optional()
+    .describe("How many weeks before a date people are asked about its empty places (issue #950), 1 to 12; null: they aren't"),
   rehearsals: optional(z.boolean()).describe("Whether the team rehearses (issue #635): its dates' leaders plan rehearsals. Off, its rehearsals are kept but not shown"),
 });
 export type UpdateTeamCalendarRequest = z.input<typeof UpdateTeamCalendarSchema>;
@@ -379,6 +387,20 @@ export const RequestSwapSchema = z.strictObject({
   note: clearableText(300),
 });
 export type RequestSwapRequest = z.input<typeof RequestSwapSchema>;
+
+/** Offering one's place to one person (issue #950): theirs on another date in return, or none. */
+export const OfferSwitchSchema = z.strictObject({
+  userId: z.string().trim().min(1).max(64).describe("Who it's offered to"),
+  forAssignmentId: optional(z.string().trim().min(1).max(64)).describe("Their place, taken in return; left out: they just take one's own"),
+  note: clearableText(300),
+});
+export type OfferSwitchRequest = z.input<typeof OfferSwitchSchema>;
+
+/** The person asked to switch answers. */
+export const AnswerSwitchSchema = z.strictObject({
+  accept: z.boolean(),
+});
+export type AnswerSwitchRequest = z.input<typeof AnswerSwitchSchema>;
 
 /** What an organisation's event needs from one of its groups (issue #241): the group, and the parts it asks it for. */
 const NeedSchema = z.strictObject({

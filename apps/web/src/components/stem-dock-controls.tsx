@@ -257,6 +257,7 @@ export function DockRecorder({
       songTimeSignature={song.timeSignature ? `${song.timeSignature.numerator}/${song.timeSignature.denominator}` : ""}
       songBeats={song.metronomeBeats}
       songKey={record.songKey ?? ""}
+      playedKey={record.playedKey}
       setlist={record.setlist}
       cueSections={cueSections}
       onClose={onClose}
