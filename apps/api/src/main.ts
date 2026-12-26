@@ -55,7 +55,9 @@ async function bootstrap() {
   // request when Access-Control-Allow-Origin names the exact origin and
   // Access-Control-Allow-Credentials is true; a wildcard origin can't be
   // combined with credentials at all. Both web apps' (issue #241), named.
-  app.enableCors({ origin: webOrigins(), credentials: true });
+  // Remembered by the browser: without a max age it asks again after 5 seconds,
+  // a second trip before most calls (issue #980). Browsers cap it themselves.
+  app.enableCors({ origin: webOrigins(), credentials: true, maxAge: 7200 });
 
   // Mounted directly on the underlying Express app rather than as a Nest
   // controller: BetterAuth's handler wants to own the raw request/response

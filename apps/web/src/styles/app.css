@@ -108,6 +108,10 @@
 [data-selecting] button {
   cursor: text;
 }
+/* As tall as those with a chord, so what's selected is one band. */
+[data-selecting] [data-cell][data-plain] {
+  padding-top: calc(1lh * var(--chord-scale, 1));
+}
 [data-selecting] [data-cell][data-chosen] {
   background: color-mix(in oklab, var(--color-primary) 22%, transparent);
 }

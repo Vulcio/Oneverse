@@ -401,61 +401,68 @@ function ChartLine({
           {/* A place the line may wrap, between words (never inside one). */}
           {w > 0 ? "​" : null}
           {/* Words of different heights (a second row, diagrams) line up by their lyrics, at the bottom. */}
-          <span className="inline-flex whitespace-pre align-bottom">
-            {word.map((cell, c) => {
-              const at = starts[w]![c]!;
-              const mainRow = rowOf(main, cell, true);
-              const secondRow = second && cell.chords.length > 0 ? rowOf(second, cell, false) : null;
-              // A chord wider than its text widens the cell, so the next chord stays over its own character (both rows' names).
-              const length = (row: RowLook, items: { label: string; id?: string }[]) => items.map((chord) => labelOf(row, chord.id, chord.label)).join(" ").length;
-              const mainLength = cell.chord ? length(main, cell.chords) : 0;
-              const secondLength = second && cell.chord ? length(second, cell.chords) * second.size : 0;
-              const side = second && (second.position === "beside" || second.position === "left" || second.position === "right");
-              // The gap is in em; a character about 0.6em.
-              const gapLength = second && side ? second.gap / 0.6 : 0;
-              const width = cell.chord ? (side ? mainLength + secondLength + gapLength : Math.max(mainLength, secondLength)) + 1 : 0;
-              const stretched = cell.midWord && width > cell.text.length;
-              const rowClass = (row: RowLook, shapes: boolean) =>
-                cn(row.font === "sans" && "font-sans", row.font === "mono" && "font-mono", row.weight === "bold" ? "font-bold" : "font-normal", shapes && "italic");
-              const gap = `${second?.gap ?? 0}em`;
-              const secondEl = secondRow ? (
-                <span
-                  className={rowClass(second!, secondRow.shapes)}
-                  style={{
-                    fontSize: secondRow.size,
-                    ...(second!.position === "below" && { marginTop: gap }),
-                    ...(second!.position === "above" && { marginBottom: gap }),
-                    ...((second!.position === "right" || second!.position === "beside") && { marginLeft: gap }),
-                    ...(second!.position === "left" && { marginRight: gap }),
-                  }}
-                  data-chord-second={cell.chord ?? undefined}
-                >
-                  {secondRow.items}
-                </span>
-              ) : null;
-              return (
-                <span key={c} data-cell={at} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
-                  {second?.position === "above" ? (secondEl ?? <span className="leading-none"> </span>) : null}
-                  <span className={rowClass(main, mainRow.shapes)} style={{ fontSize: mainRow.size }} data-chord={cell.chord ?? undefined}>
-                    {second?.position === "left" && secondEl ? secondEl : null}
-                    {cell.chords.length === 0 ? " " : mainRow.items}
-                    {second?.position === "right" && secondEl ? secondEl : null}
-                    {second?.position === "beside" && secondEl ? <sup className="align-super">{secondEl}</sup> : null}
+          {word.length === 1 && word[0]!.chords.length === 0 ? (
+            // No chord over it, as most words: two elements rather than five, on every song opened (issue #980).
+            <span data-cell={starts[w]![0]} data-plain="" className="inline-block whitespace-pre align-bottom">
+              <MarkedText text={word[0]!.text} start={starts[w]![0]!} marks={wordMarks} />
+            </span>
+          ) : (
+            <span className="inline-flex whitespace-pre align-bottom">
+              {word.map((cell, c) => {
+                const at = starts[w]![c]!;
+                const mainRow = rowOf(main, cell, true);
+                const secondRow = second && cell.chords.length > 0 ? rowOf(second, cell, false) : null;
+                // A chord wider than its text widens the cell, so the next chord stays over its own character (both rows' names).
+                const length = (row: RowLook, items: { label: string; id?: string }[]) => items.map((chord) => labelOf(row, chord.id, chord.label)).join(" ").length;
+                const mainLength = cell.chord ? length(main, cell.chords) : 0;
+                const secondLength = second && cell.chord ? length(second, cell.chords) * second.size : 0;
+                const side = second && (second.position === "beside" || second.position === "left" || second.position === "right");
+                // The gap is in em; a character about 0.6em.
+                const gapLength = second && side ? second.gap / 0.6 : 0;
+                const width = cell.chord ? (side ? mainLength + secondLength + gapLength : Math.max(mainLength, secondLength)) + 1 : 0;
+                const stretched = cell.midWord && width > cell.text.length;
+                const rowClass = (row: RowLook, shapes: boolean) =>
+                  cn(row.font === "sans" && "font-sans", row.font === "mono" && "font-mono", row.weight === "bold" ? "font-bold" : "font-normal", shapes && "italic");
+                const gap = `${second?.gap ?? 0}em`;
+                const secondEl = secondRow ? (
+                  <span
+                    className={rowClass(second!, secondRow.shapes)}
+                    style={{
+                      fontSize: secondRow.size,
+                      ...(second!.position === "below" && { marginTop: gap }),
+                      ...(second!.position === "above" && { marginBottom: gap }),
+                      ...((second!.position === "right" || second!.position === "beside") && { marginLeft: gap }),
+                      ...(second!.position === "left" && { marginRight: gap }),
+                    }}
+                    data-chord-second={cell.chord ?? undefined}
+                  >
+                    {secondRow.items}
                   </span>
-                  {second?.position === "below" ? (secondEl ?? <span> </span>) : null}
-                  <span className="flex">
-                    {/* Chords after the last letter: a blank under them, so they stay on the chords' row (not on a line of chords alone). */}
-                    {cell.text ? <MarkedText text={cell.text} start={at} marks={wordMarks} /> : <span>{lineHasText ? " " : null}</span>}
-                    {stretched ? (
-                      <span aria-hidden className="flex-1 text-center text-muted-foreground">
-                        -
-                      </span>
-                    ) : null}
+                ) : null;
+                return (
+                  <span key={c} data-cell={at} className="inline-flex flex-col justify-end" style={width ? { minWidth: `calc(${Math.round(width * 100) / 100}ch * var(--chord-scale, 1))` } : undefined}>
+                    {second?.position === "above" ? (secondEl ?? <span className="leading-none"> </span>) : null}
+                    <span className={rowClass(main, mainRow.shapes)} style={{ fontSize: mainRow.size }} data-chord={cell.chord ?? undefined}>
+                      {second?.position === "left" && secondEl ? secondEl : null}
+                      {cell.chords.length === 0 ? " " : mainRow.items}
+                      {second?.position === "right" && secondEl ? secondEl : null}
+                      {second?.position === "beside" && secondEl ? <sup className="align-super">{secondEl}</sup> : null}
+                    </span>
+                    {second?.position === "below" ? (secondEl ?? <span> </span>) : null}
+                    <span className="flex">
+                      {/* Chords after the last letter: a blank under them, so they stay on the chords' row (not on a line of chords alone). */}
+                      {cell.text ? <MarkedText text={cell.text} start={at} marks={wordMarks} /> : <span>{lineHasText ? " " : null}</span>}
+                      {stretched ? (
+                        <span aria-hidden className="flex-1 text-center text-muted-foreground">
+                          -
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
-                </span>
-              );
-            })}
-          </span>
+                );
+              })}
+            </span>
+          )}
         </Fragment>
       ))}
       {note}

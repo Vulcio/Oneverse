@@ -11,6 +11,7 @@ import { deviceStorage, useKeepSet } from "#/lib/offline-data";
 import { setMode } from "#/lib/mode";
 import { markCurrent, markPlayed } from "#/lib/set-progress";
 import { setItemTitle, setlistTitle } from "#/lib/setlists";
+import { useNeighboursReady } from "#/lib/neighbours";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 import { useStackSegues } from "#/lib/live-stack";
@@ -139,6 +140,8 @@ function SetLiveView({ views, readings }: { views: SetlistSongView[]; readings: 
   useSyncSong(set.id, currentId, (itemId) => {
     if (!control.current?.goTo(itemId)) goTo(itemId)?.();
   });
+
+  useNeighboursReady("/sets/$setlistId/live/$itemId", set.id, [views.at(-1)!.nextItemId, views[0]!.previousItemId]);
 
   const songs: LiveSong[] = views.map((view, i) => {
     const { item, song } = view;

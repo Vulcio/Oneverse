@@ -21,6 +21,8 @@ const NETWORK_TIMEOUT_MS = 8_000;
 
 /** How long the browser reuses the session and sidebar lists when nothing has changed. */
 const FRESH_MS = 60_000;
+/** Past that and up to this, they're still used at once, and read again behind: a page change doesn't wait for them. */
+const USABLE_MS = 10 * 60_000;
 /** Offline, how long before trying the network again (going back online retries at once). */
 const OFFLINE_RETRY_MS = 15_000;
 
@@ -70,7 +72,7 @@ export function keepAppDataOffline(data: AppData): void {
 /**
  * The signed-in user's session and the sidebar's teams, songbooks and
  * sets (null when signed out). Every page change needs them, so in the
- * browser they're kept for a minute - until anything is changed through
+ * browser they're kept for a minute (then read again behind the page) - until anything is changed through
  * the API (see markAppDataStale), which reloads them on the next page.
  * Server rendering always loads them fresh.
  */
@@ -80,7 +82,15 @@ export function loadAppData(): Promise<AppData | null> {
   if (cached && cached.version === version && Date.now() - cached.at < (cached.data.offline ? OFFLINE_RETRY_MS : FRESH_MS)) {
     return Promise.resolve(cached.data);
   }
-  if (pending && pending.version === version) return pending.promise;
+  const usable = cached && cached.version === version && !cached.data.offline && Date.now() - cached.at < USABLE_MS ? cached.data : null;
+  const fresh = pending && pending.version === version ? pending.promise : loadFresh(version);
+  if (!usable) return fresh;
+  // Refused or failing, the next page change says so.
+  fresh.catch(() => {});
+  return Promise.resolve(usable);
+}
+
+function loadFresh(version: number): Promise<AppData | null> {
   const promise = load().then((data) => {
     cached = data ? { data, at: Date.now(), version } : null;
     return data;

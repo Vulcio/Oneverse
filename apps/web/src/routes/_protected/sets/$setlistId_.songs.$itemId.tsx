@@ -30,6 +30,7 @@ import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides, SetMediaSlides, slidesUrl, TurnIntoSlides } from "#/components/set-deck-item";
 import { useSongBeats, withSongBeat } from "#/lib/song-beats";
+import { useNeighboursReady } from "#/lib/neighbours";
 import { useSongView } from "#/lib/song-views";
 import { useSyncSong } from "#/lib/sync-client";
 
@@ -177,6 +178,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
   const displayMode = displayModeOf(mode);
   const display = useDisplaySettings(displayMode, displaySeed(view.view));
   const played = useMemo(() => (song ? withSongBeat(renderPlayerChart(view, undefined, undefined, undefined, extraSteps), beatHere) : null), [view, song, extraSteps, beatHere]);
+  useNeighboursReady("/sets/$setlistId/songs/$itemId", set.id, [view.nextItemId, view.previousItemId]);
   // The next song's, fetched ahead while this one's open (issue #366).
   usePrefetchSetItem(set.id, view.nextItemId ?? null, mode === "practice");
 
