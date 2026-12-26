@@ -1533,6 +1533,18 @@ const en = {
       NONE: "Nothing",
     },
   },
+  transpose: {
+    title: "Transpose",
+    key: "Key",
+    pick: "Choose the key",
+    down: "Down a semitone",
+    up: "Up a semitone",
+    reset: "Back to {{key}}",
+    practiceHint: "The key you practise it in: only yours, the song keeps its own.",
+    setHint: "Only on your screen, until you leave the song. The set keeps its key.",
+    saveToSet: "Use in the set",
+    saveToSetHint: "The set plays the song in this key, for everyone",
+  },
   tempo: {
     title: "Tempo",
     none: "No tempo",

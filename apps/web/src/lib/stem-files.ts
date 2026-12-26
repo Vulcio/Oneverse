@@ -49,6 +49,8 @@ export interface StemSong {
   songKey?: string | null;
   /** The key the page plays the song in (a set's): with nothing chosen, the stems are transposed to it. */
   targetKey?: string | null;
+  /** The page's own transposition on top (Practice's key, issue #965): it moves whatever was chosen for the stems. */
+  extraSteps?: number;
   /** What plays (issue #366): the master, the stems, or the stems with the takes - shared with Sync play's followers. Left out: as the files say. */
   source?: "MASTER" | "STEMS" | "TAKES";
   /** Switches what plays (issue #366) from the player's own list: to the master, or to the stems (with the takes when the song has them). */
@@ -65,6 +67,8 @@ export interface StemSong {
   record?: {
     attachments: Attachment[];
     songKey?: string;
+    /** The key it's practised in, when it isn't the song's (issue #965): what a new recording is in. */
+    playedKey?: string;
     setlist?: { id: string; name: string } | null;
     onSaved: () => void;
   };

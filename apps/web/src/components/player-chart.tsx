@@ -29,7 +29,7 @@ export function renderPlayerChart(
   preferences: ChartPreferences = view.view.preferences ?? EMPTY,
   notation: ChordNotationValue = view.view.chordNotation,
   capoDisplay: CapoDisplayModeValue = view.view.capoDisplayMode,
-  /** Live's last-minute transpose, on top of the set's (issue #68). */
+  /** The player's own transpose for now, on top of the set's: Live's (issue #68), Practice's (#965). */
   extraSteps = 0,
 ): RenderedChart {
   const song = view.song!;
@@ -53,7 +53,7 @@ export function renderPlayerChart(
  * `words`: its words laid out for singers (issue #416); `drums`: what a
  * drummer needs (issue #107).
  */
-export function PlayerChart({ view, openNoteId, grid = false, words = false, drums = false }: { view: SetlistSongView; /** A note's thread to open (a notification's link). */ openNoteId?: string; grid?: boolean; words?: boolean; drums?: boolean }) {
+export function PlayerChart({ view, extraSteps = 0, openNoteId, grid = false, words = false, drums = false }: { view: SetlistSongView; /** Semitones on top of the set's key, for now (issue #965). */ extraSteps?: number; /** A note's thread to open (a notification's link). */ openNoteId?: string; grid?: boolean; words?: boolean; drums?: boolean }) {
   const { t } = useTranslation();
   const song = view.song!;
   const [preferences, setPreferences] = useState<ChartPreferences>(view.view.preferences ?? EMPTY);
@@ -73,7 +73,7 @@ export function PlayerChart({ view, openNoteId, grid = false, words = false, dru
     setError(null);
   }, [view.item.id, view.item.arrangementId]);
 
-  const chart = useMemo(() => renderPlayerChart(view, preferences, notation, capoDisplay), [view, preferences, notation, capoDisplay]);
+  const chart = useMemo(() => renderPlayerChart(view, preferences, notation, capoDisplay, extraSteps), [view, preferences, notation, capoDisplay, extraSteps]);
 
   function savePreferences(next: ChartPreferences) {
     setPreferences(next);

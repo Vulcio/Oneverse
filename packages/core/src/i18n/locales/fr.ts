@@ -1531,6 +1531,18 @@ const fr: Messages = {
       NONE: "Rien",
     },
   },
+  transpose: {
+    title: "Transposer",
+    key: "Tonalité",
+    pick: "Choisir la tonalité",
+    down: "Un demi-ton plus bas",
+    up: "Un demi-ton plus haut",
+    reset: "Revenir à {{key}}",
+    practiceHint: "La tonalité dans laquelle vous le travaillez : la vôtre seulement, le chant garde la sienne.",
+    setHint: "Seulement sur votre écran, jusqu'à ce que vous quittiez le chant. Le déroulé garde sa tonalité.",
+    saveToSet: "Utiliser dans le déroulé",
+    saveToSetHint: "Le déroulé joue le chant dans cette tonalité, pour tout le monde",
+  },
   tempo: {
     title: "Tempo",
     none: "Pas de tempo",

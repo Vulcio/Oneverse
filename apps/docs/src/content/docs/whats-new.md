@@ -72,6 +72,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Pinch to zoom charts in Practice and Live, words and chords together.
 - Song views without a box around them; the sections bar folds repeats (Intro ×4) and counts them.
 - Autoscroll moves smoothly, on into the next song when they follow on, and lets go while you scroll by hand. In Live and Practice, the song's time is beside it: tap it to change how long the page takes, and save it to the song if you like. See [Playing a set live](/sets/#playing-a-set-live).
+- Transpose a song in Practice: **−** and **+** are on either side of its key, and the stems follow. It's your key for practising, the song keeps its own; in a set, **Use in the set** gives it to everyone. See [The library](/library/).
 - The text size works on an iPad in Practice and Live, as it does everywhere else.
 - Recording on a phone: a slim bar while recording, Follow on or off, nothing else playing.
 - What plays first loads first, and audio stays ready when you switch songs.

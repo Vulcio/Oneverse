@@ -4,6 +4,7 @@ import { CapoBadge } from "#/components/capo-badge";
 import { Link, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { PresenceChip } from "#/components/presence";
 import { useSongPresence, watchSong } from "#/lib/live-notes";
+import { KeyControl, nearestSteps } from "#/components/key-control";
 import { TempoControl } from "#/components/tempo-control";
 import { ChevronDown, ListPlus, Metronome, Mic, MoreHorizontal, Pencil, RefreshCw, Share } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -102,12 +103,21 @@ export function PracticeSongPage({
   const player = useDiagramPlayer(accountPlayer);
   // Their own tempo for it, practising (issue #382): kept with their chart preferences, the song's own untouched.
   const [practiceTempo, setPracticeTempo] = useState<number | null>(null);
+  // And their own key (issue #965): changed before the kept one arrives, theirs now wins.
+  const [practiceSteps, setPracticeSteps] = useState(0);
+  const keyTouched = useRef(false);
   useEffect(() => {
     setPracticeTempo(null);
+    setPracticeSteps(0);
+    keyTouched.current = false;
     let current = true;
     apiClient
       .getChartPreferences(version.id)
-      .then((preferences) => current && setPracticeTempo(preferences.tempo ?? null))
+      .then((preferences) => {
+        if (!current) return;
+        setPracticeTempo(preferences.tempo ?? null);
+        if (!keyTouched.current) setPracticeSteps(nearestSteps(preferences.transposeSteps ?? 0));
+      })
       .catch(() => {});
     return () => {
       current = false;
@@ -117,14 +127,31 @@ export function PracticeSongPage({
     setPracticeTempo(tempo);
     void apiClient.saveChartPreferences(version.id, null, { tempo }).catch(() => {});
   };
+  // Saved a moment after the last tap, or as the song is left.
+  const keySave = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null);
+  const saveKeyNow = () => {
+    if (!keySave.current) return;
+    clearTimeout(keySave.current.timer);
+    keySave.current.save();
+    keySave.current = null;
+  };
+  useEffect(() => saveKeyNow, [version.id]);
+  const changeKey = (steps: number) => {
+    keyTouched.current = true;
+    setPracticeSteps(steps);
+    if (keySave.current) clearTimeout(keySave.current.timer);
+    const save = () => void apiClient.saveChartPreferences(version.id, null, { transposeSteps: steps || null }).catch(() => {});
+    keySave.current = { save, timer: setTimeout(saveKeyNow, 400) };
+  };
   const written = useMemo(
     () =>
       renderChart(version.documentJson, null, {
+        transposeSteps: practiceSteps,
         notation: chartNotation(display.chordNotation),
         capoDisplay: display.capoDisplayMode === "FINGERED" ? "shapes" : "sounding",
         suggestedCapo: version.capo,
       }),
-    [version, display.chordNotation, display.capoDisplayMode],
+    [version, practiceSteps, display.chordNotation, display.capoDisplayMode],
   );
   // Played at their tempo: the metronome, the bars and the grid's click.
   const chart = useMemo(() => (practiceTempo ? { ...written, tempo: practiceTempo } : written), [written, practiceTempo]);
@@ -146,6 +173,7 @@ export function PracticeSongPage({
     return watchSong({ songVersionId: version.id }, { onSaved: (saved) => setChanged(saved.revision > revision) });
   }, [version.id, revision]);
   const cueSections = useMemo(() => cueSectionsOf(version.documentJson), [version]);
+  const songKey = version.documentJson.defaults.key ?? null;
   const youtubeId = version.identifiers.find((identifier) => identifier.type === "YOUTUBE")?.value ?? null;
   const returnTo = `/library/${version.id}`;
   // What plays with it (issue #366): one control, its choice docked at the bottom.
@@ -164,7 +192,8 @@ export function PracticeSongPage({
     metronomeBeats: chart.metronomeBeats,
     timeSignature: chart.timeSignature,
     store: playbackStore,
-    stems: { songKey: chart.key, cueSections, record: { attachments, songKey: chart.key ?? undefined, onSaved: () => void router.invalidate() } },
+    // The stems go with the chart's key (issue #965).
+    stems: { songKey, extraSteps: practiceSteps, cueSections, record: { attachments, songKey: songKey ?? undefined, playedKey: practiceSteps ? (chart.key ?? undefined) : undefined, onSaved: () => void router.invalidate() } },
     // What plays is picked in the dock, and the metronome is the tempo pill's (issue #390).
     controlInDock: true,
     clickInPage: true,
@@ -217,7 +246,7 @@ export function PracticeSongPage({
   );
 
   const guessedSeconds = useMemo(() => chartSeconds(written, null, version.documentJson), [written, version.documentJson]);
-  const details = [...references, chart.key].filter(Boolean);
+  const details = references.filter(Boolean);
   const recordingTake = useRecordingTake();
 
   return (
@@ -281,6 +310,8 @@ export function PracticeSongPage({
         </div>
         {/* While a take records on a phone, the chart gets the room (issue #501). */}
         <div className={cn("flex flex-wrap items-center gap-2", recordingTake && "max-sm:hidden")} data-testid="practice-pills">
+          {/* Its key, there to be changed (issue #965): first, the one thing here a singer needs most. */}
+          <KeyControl songKey={songKey} steps={practiceSteps} onChange={changeKey} hint={t("transpose.practiceHint")} testId="practice-key" />
           {details.length > 0 ? <span className={PILL}>{details.join(" · ")}</span> : null}
           {/* How long it lasts, or "~" the guess autoscroll goes by (issue #414). */}
           <SongTimeButton songVersionId={version.id} time={songTime} guessed={guessedSeconds} className={cn(PILL, "text-muted-foreground tabular-nums hover:text-foreground")} side="bottom" testId="practice-length" />

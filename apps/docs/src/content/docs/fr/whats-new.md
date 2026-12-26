@@ -72,6 +72,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Pincez pour zoomer sur les grilles en Répétition et en Live, paroles et accords ensemble.
 - Les vues d'un chant sans cadre autour ; la barre des sections regroupe les reprises (Intro ×4) et les compte.
 - Le défilement automatique avance en douceur, jusqu'au chant suivant quand ils s'enchaînent, et vous laisse faire quand vous faites défiler à la main. En Live et en Session, la durée du chant est à côté : touchez-la pour changer le temps que met la page, et enregistrez-la dans le chant si vous voulez. Voir [Jouer un déroulé en live](/fr/sets/#jouer-un-déroulé-en-live).
+- Transposez un chant en Session : **−** et **+** sont de chaque côté de sa tonalité, et les pistes suivent. C'est votre tonalité pour travailler, le chant garde la sienne ; dans un déroulé, **Utiliser dans le déroulé** la donne à tout le monde. Voir [La bibliothèque](/fr/library/).
 - La taille du texte marche sur iPad en Session et en Live, comme partout ailleurs.
 - Enregistrer sur un téléphone : une barre fine pendant l'enregistrement, Suivre activé ou non, rien d'autre ne joue.
 - Ce qui joue en premier se charge en premier, et l'audio reste prêt quand vous changez de chant.
