@@ -1,4 +1,4 @@
-import { addDays, AVAILABILITY_ANSWERS, isTimeOfDay, isTimeZone, localDate, localTime, zonedInstant, type AvailabilityAnswer } from "../calendar/index.js";
+import { addDays, AVAILABILITY_ANSWERS, isTimeOfDay, isTimeZone, LEAD, localDate, localTime, zonedInstant, type AvailabilityAnswer } from "../calendar/index.js";
 import type { Messages } from "../i18n/index.js";
 
 /**
@@ -51,6 +51,17 @@ export const NOTIFICATION_KINDS = [
   "SWAP_OFFERED",
   // Someone took the place of the one who asked (to them, and the team's admins).
   "SWAP_TAKEN",
+  // Someone offers one their place (issue #950), for one's own on another date or for nothing in return: accept or decline.
+  "SWITCH_OFFERED",
+  // The one asked accepted, or declined (to the one who offered).
+  "SWITCH_ACCEPTED",
+  "SWITCH_DECLINED",
+  // Two people switched places (to the team's admins).
+  "SWITCH_MADE",
+  // A date has places empty that one could take (issue #950).
+  "PLACE_ASKED",
+  // The places still empty in the coming weeks (issue #950, to the team's admins): one list a week.
+  "PLACES_EMPTY",
   // One is made the host of an organisation's event (issue #241).
   "HOSTING",
   // A team's admin asks for one of its events to become the organisation's (issue #549, to its admins): accept or decline.
@@ -164,8 +175,8 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  */
 export const NOTIFICATION_SECTIONS = [
   { key: "dates", kinds: ["EVENT_DATE_CANCELLED", "EVENT_DATE_CHANGED", "EVENT_DATE_MOVED", "EVENT_CANCELLED", "REHEARSAL_PLANNED", "REHEARSAL_CHANGED", "REHEARSAL_CANCELLED", "EVENT_TOMORROW", "SET_READY", "HOSTING", "SERIES_ACCEPTED", "SERIES_DECLINED"] },
-  { key: "lineups", kinds: ["SCHEDULED", "UNSCHEDULED", "ANSWERS_REQUESTED", "ANSWER_DEADLINE", "ANSWERED_FOR_YOU", "SWAP_OFFERED", "SWAP_TAKEN", "OFFER_CONFIRMED", "JOIN_TO_CONFIRM", "JOIN_CONFIRMED", "JOIN_DECLINED"] },
-  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "OFFER_TO_CONFIRM", "SPEAKER_FILES", "TEAM_JOINED", "TEAM_INVITATION_ACCEPTED", "TEAM_INVITATION_DECLINED", "TEAM_JOINED_OPEN", "TEAM_JOIN_REQUESTED", "SONGBOOK_ACCESS_REQUESTED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_REQUESTED", "SONG_REQUEST_NEW", "SONG_REQUEST_TO_REVIEW", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED", "SCREEN_REQUESTED", "SCREEN_REQUEST_APPROVED", "SCREEN_REQUEST_DECLINED"] },
+  { key: "lineups", kinds: ["SCHEDULED", "UNSCHEDULED", "ANSWERS_REQUESTED", "ANSWER_DEADLINE", "ANSWERED_FOR_YOU", "SWAP_OFFERED", "SWAP_TAKEN", "SWITCH_OFFERED", "SWITCH_ACCEPTED", "SWITCH_DECLINED", "PLACE_ASKED", "OFFER_CONFIRMED", "JOIN_TO_CONFIRM", "JOIN_CONFIRMED", "JOIN_DECLINED"] },
+  { key: "running", kinds: ["SCHEDULE_DECLINED", "VOLUNTEERED", "VOLUNTEER_WITHDREW", "SWITCH_MADE", "PLACES_EMPTY", "OFFER_TO_CONFIRM", "SPEAKER_FILES", "TEAM_JOINED", "TEAM_INVITATION_ACCEPTED", "TEAM_INVITATION_DECLINED", "TEAM_JOINED_OPEN", "TEAM_JOIN_REQUESTED", "SONGBOOK_ACCESS_REQUESTED", "SET_JOINED", "SET_EDIT_REQUESTED", "SONG_REQUESTED", "SONG_REQUEST_NEW", "SONG_REQUEST_TO_REVIEW", "SONG_OFFERED", "EVENT_TRANSFER_REQUESTED", "EVENT_TRANSFER_ACCEPTED", "EVENT_TRANSFER_DECLINED", "SERIES_REQUESTED", "BOOKING_ASKED", "BOOKING_REQUESTED", "BOOKING_APPROVED", "BOOKING_DECLINED", "SCREEN_REQUESTED", "SCREEN_REQUEST_APPROVED", "SCREEN_REQUEST_DECLINED"] },
   { key: "songs", kinds: ["SONG_SHARED", "SONGBOOK_SHARED", "SET_SHARED", "DECK_SHARED", "SONGBOOK_ACCESS_GRANTED", "SONGBOOK_ACCESS_DECLINED", "NOTE_REPLY", "PART_RECORDED", "RECORDING_ASKED", "RECORDING_ASK_ACCEPTED", "RECORDING_ASK_DECLINED", "SUGGESTION_ACCEPTED", "SUGGESTION_DECLINED", "SUGGESTION_RECEIVED", "SUBMISSION_PUBLISHED", "SUBMISSION_RETURNED", "SET_EDIT_GRANTED", "SET_EDIT_DECLINED", "SONG_REQUEST_ADDED", "SONG_REQUEST_DECLINED", "SONG_REQUEST_FULFILLED", "SONG_REQUEST_REFUSED", "SONG_REQUEST_SENT_BACK"] },
   { key: "people", kinds: ["CONNECTION_REQUESTED", "CONNECTION_ACCEPTED", "TEAM_ROLE_CHANGED", "TEAM_JOIN_ACCEPTED", "TEAM_JOIN_DECLINED", "TEAM_INVITED"] },
   { key: "organizations", kinds: ["ORGANIZATION_REQUESTED", "ORGANIZATION_APPROVED", "ORGANIZATION_DECLINED"] },
@@ -180,6 +191,9 @@ export function notificationSectionsFor(who: { runsTeams: boolean; serverAdmin: 
     kinds: (section.kinds as readonly NotificationKind[]).filter((kind) => kind !== "ORGANIZATION_REQUESTED" || who.serverAdmin),
   }));
 }
+
+/** A part as a notification names it: an instrument or role key, or its own name. */
+export type NotificationPart = Pick<NotificationData, "part" | "partName">;
 
 /** A notification's details: what its words are made of. */
 export interface NotificationData {
@@ -205,6 +219,12 @@ export interface NotificationData {
   part?: string;
   /** A part's own name (a team's, or an admin's custom instrument), when its key has none. */
   partName?: string;
+  /** Several parts (issue #950): what a date still needs. */
+  parts?: NotificationPart[];
+  /** The one two people switched with (issue #950). */
+  with?: string;
+  /** Dates with places still empty (issue #950), the first few. */
+  dates?: { event: string; date: string; parts: NotificationPart[] }[];
   /** A song's title, a songbook's or a set's name (issue #149). */
   song?: string;
   songbook?: string;
@@ -277,7 +297,8 @@ export function notificationDate(date: string, locale: string): string {
 }
 
 /** A part in words: its instrument or role in the reader's language, else its own name. */
-function partWords(data: NotificationData, messages: Messages): string {
+function partWords(data: NotificationPart, messages: Messages): string {
+  if (data.part === LEAD) return messages.eventTeams.leading;
   if (data.part) {
     const roles = messages.roles as { instrument: Record<string, string>; techRole: Record<string, string> };
     const known = roles.instrument[data.part] ?? roles.techRole[data.part];
@@ -290,6 +311,7 @@ function partWords(data: NotificationData, messages: Messages): string {
 export function notificationText(kind: NotificationKind, data: NotificationData, messages: Messages, locale: string): { title: string; body: string } {
   const words = messages.notifications.kinds[kind];
   const answers = messages.notifications.answers;
+  const partsWords = (parts: readonly NotificationPart[] | undefined) => (parts ?? []).map((part) => partWords(part, messages)).filter(Boolean).join(", ");
   const values = {
     event: data.event ?? "",
     date: data.date ? notificationDate(data.date, locale) : "",
@@ -305,6 +327,13 @@ export function notificationText(kind: NotificationKind, data: NotificationData,
     call: data.callTime ? ` · ${fill(messages.notifications.callTime, { time: data.callTime })}` : "",
     count: data.count === undefined ? "" : String(data.count),
     part: partWords(data, messages),
+    // After the team: "Worship team · Drums, Bass".
+    parts: data.parts?.length ? ` · ${partsWords(data.parts)}` : "",
+    with: data.with ?? "",
+    // A switch (issue #950): what's given in return, after the team.
+    inReturn: data.to ? ` · ${fill(messages.notifications.inReturn, { date: notificationDate(data.to, locale) })}` : "",
+    // "Sun, Oct 12: Drums, Bass; Sun, Oct 19: Greeter".
+    list: (data.dates ?? []).map((one) => `${notificationDate(one.date, locale)}${one.parts.length ? `: ${partsWords(one.parts)}` : ""}`).join("; "),
     song: data.song ?? "",
     songbook: data.songbook ?? "",
     deck: data.deck ?? "",

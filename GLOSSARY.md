@@ -225,6 +225,17 @@ _Avoid_: proposal, change request, pull request
 **Open place**:
 A position of an event date that members of other teams may take.
 
+**Empty place**:
+A place a date still needs someone for: a position not filled, no leader, or fewer people than the team wants. Its team may have people asked about it ahead of time.
+_Avoid_: gap, vacancy
+
+**Switch**:
+Someone on a line-up offering one person their place, for that person's own on another date or for nothing in return; only the two of them see it until it's accepted.
+_Avoid_: swap (the code's word for a replacement), trade
+
+**Replacement**:
+Someone to take one's place on a line-up, looked for among everyone who could.
+
 **Registration**:
 Someone signed up for an event date, with or without an account: the places they take, their answers, and what it costs. An event's registration is set up once and each date has its own list.
 _Avoid_: booking (that's a room's or resource's), signup, RSVP (that's a member's answer), ticket (a QR code for one place, later)

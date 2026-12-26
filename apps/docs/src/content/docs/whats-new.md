@@ -32,6 +32,11 @@ What changed in each version, newest first. When your server is updated, its adm
 
 - On an organisation's event and its types, say which teams nobody serves in both the same day, such as Worship and Kids. People can't join the second one, and an admin can still put them on it by hand (see [Teams that clash](/teams/#teams-that-clash)).
 
+### Empty places and switching
+
+- **Ask people about empty places**: a team's admins turn it on, and the people who could take one are asked ahead of time, one at a time, then everyone in the last 5 days. The admins get one list a week of what's still empty (see [Empty places](/teams/#empty-places)).
+- **Switch with someone**: offer one person your place, for one of their dates or for nothing in return. Only the two of you see it until they accept (see [Line-up](/teams/#line-up)).
+
 ### Announcements
 
 - News from your server's admins - a new version, new features - and from your organisations' and teams' admins now arrives with your notifications: under the bell and on your devices. Choose how they reach you in your account's [notification settings](/account/#notifications).

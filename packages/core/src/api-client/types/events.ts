@@ -354,6 +354,38 @@ export interface LineupPlace {
   /** A replacement looked for (a swap), and whether the viewer could take the place. */
   swap: { requestedAt: string; note: string | null } | null;
   canTake: boolean;
+  /** Offered to one person (issue #950), shown to the two of them only. Left out: it isn't, or the viewer isn't one of them. */
+  switch?: PlaceSwitch;
+}
+
+/** One's place offered to one person (issue #950), for theirs on another date or for nothing in return. */
+export interface PlaceSwitch {
+  to: { userId: string; displayName: string };
+  /** Their place taken in return; null: none. */
+  for: SwitchPlace | null;
+  note: string | null;
+  /** The viewer is the one asked: they accept or decline. */
+  toMe: boolean;
+}
+
+/** A place on a coming date, as someone offering a switch picks it (issue #950). */
+export interface SwitchPlace {
+  assignmentId: string;
+  eventId: string;
+  date: string;
+  startsAt: string;
+  timeZone: string;
+  title: string;
+  partKey: string;
+  part: EventPart;
+}
+
+/** Someone who could take one's place (issue #950), and their own places one could take in return. */
+export interface SwitchOption {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  places: SwitchPlace[];
 }
 
 export interface MyEventDate extends EventDate {
@@ -449,6 +481,8 @@ export interface TeamCalendarSettings {
   setsAheadWeeks: number;
   /** Whether the team rehearses (issue #635): its dates' leaders plan rehearsals. */
   rehearsals: boolean;
+  /** How many weeks before a date people are asked about its empty places (issue #950); null: they aren't. Left out by older servers. */
+  askAheadWeeks?: number | null;
 }
 
 /** One rehearsal of an event date (issue #635), as its date's Rehearsals card shows it. */

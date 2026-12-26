@@ -50,7 +50,7 @@ import { calendarFeed } from "../calendar/ical.js";
 import { isPushEndpoint, notificationEmail, notificationPush, notificationPreferences, notificationUrl, quietHoursEnd, notificationText, withNotificationChanges, type NotificationData, type NotificationKind } from "../notifications/index.js";
 import enMessages from "../i18n/locales/en.js";
 import frMessages from "../i18n/locales/fr.js";
-import { type AssignmentStatus, type EventPart, coversPart, teamsClash, withTeamsClash, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
+import { type AssignmentStatus, type EventPart, coversPart, teamsClash, withTeamsClash, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, emptyPlaces, placeAskOrder, placeAsking, emptyPlacesListDue, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
 import { notePasses, notePresetOf, resolveNoteAnchor, shownNotes } from "../notes/index.js";
 import { CreateNoteSchema, UpdateNoteSchema } from "../requests/notes.js";
 import type { z } from "zod";
@@ -2970,6 +2970,12 @@ export const CONFORMANCE: ConformanceArea[] = [
           { name: "tomorrow, with a place", args: ["EVENT_TOMORROW", { event: "Morning service", date: "2026-10-18", team: "Worship team", startTime: "10:00", place: "Main hall" }, "en"] },
           { name: "tomorrow, without one", args: ["EVENT_TOMORROW", { event: "Morning service", date: "2026-10-18", team: "Worship team", startTime: "10:00" }, "en"] },
           { name: "scheduled, in French: the part in their words", args: ["SCHEDULED", { event: "Culte", date: "2026-10-18", team: "Louange", part: "DRUMS" }, "fr"] },
+          { name: "a switch offered, for a date in return (issue #950)", args: ["SWITCH_OFFERED", { event: "Morning service", date: "2026-10-18", to: "2026-10-25", team: "Worship team", part: "DRUMS", by: "Sam" }, "en"] },
+          { name: "a switch offered, for nothing, in French", args: ["SWITCH_OFFERED", { event: "Culte", date: "2026-10-18", team: "Louange", part: "DRUMS", by: "Sam" }, "fr"] },
+          { name: "two people switched", args: ["SWITCH_MADE", { event: "Morning service", date: "2026-10-18", to: "2026-10-25", team: "Worship team", part: "DRUMS", by: "Ana", with: "Sam" }, "en"] },
+          { name: "asked about empty places", args: ["PLACE_ASKED", { event: "Morning service", date: "2026-10-18", team: "Worship team", parts: [{ part: "LEAD" }, { part: "DRUMS" }, { partName: "Slides" }] }, "en"] },
+          { name: "asked to help, no position in particular", args: ["PLACE_ASKED", { event: "Morning service", date: "2026-10-18", team: "Welcome", parts: [] }, "en"] },
+          { name: "the week's list, in French", args: ["PLACES_EMPTY", { team: "Louange", count: 3, dates: [{ event: "Culte", date: "2026-10-18", parts: [{ part: "DRUMS" }, { partName: "Accueil" }] }, { event: "Culte", date: "2026-10-25", parts: [] }] }, "fr"] },
           { name: "a place offered", args: ["SWAP_OFFERED", { event: "Morning service", date: "2026-10-18", team: "Worship team", part: "BACKING_VOCALS", by: "Sam" }, "en"] },
           { name: "a part with its own name", args: ["SCHEDULE_DECLINED", { event: "Morning service", date: "2026-10-18", team: "Worship team", partName: "Slides", by: "Sam" }, "en"] },
           { name: "the set is ready", args: ["SET_READY", { event: "Morning service", date: "2026-10-18", team: "Worship team", count: 6 }, "en"] },
@@ -3173,6 +3179,67 @@ export const CONFORMANCE: ConformanceArea[] = [
         run: partsFromNeeds,
         cases: [
           { name: "each part from its team", args: [[{ teamId: "t_worship", parts: [{ part: "DRUMS", count: 1 }, { part: "HOST", count: 1, openTo: ["t_presidency"] }] }, { teamId: "t_welcome", parts: [{ name: "Greeter", count: 2 }] }, { teamId: "t_tech" }]] },
+        ],
+      },
+      emptyPlaces: {
+        about: "A date's empty places (issue #950): its positions with places left, those who joined without a position filling one they'd like or cover, and the people the team is still short of (PEOPLE).",
+        params: ["parts", "team", "joined", "lineup"],
+        run: emptyPlaces,
+        cases: [
+          { name: "a leader and a drummer missing", args: [[{ part: "LEAD", count: 1, openTo: ["t"] }, { part: "DRUMS", count: 1 }, { part: "BASS", count: 1 }], { peopleMin: null }, [], [{ userId: "a", partKey: "BASS", status: "PENDING" }, { userId: "b", partKey: "DRUMS", status: "DECLINED" }]] },
+          { name: "someone who joined fills what they cover, never the lead", args: [[{ part: "LEAD", count: 1, openTo: ["t"] }, { part: "DRUMS", count: 1 }], { peopleMin: 2 }, [{ userId: "a", instruments: ["DRUMS"], techRoles: [], wishes: [] }], []] },
+          { name: "what they'd like, before what others cover", args: [[{ part: "DRUMS", count: 1 }, { part: "BASS", count: 1 }], null, [{ userId: "a", instruments: ["DRUMS", "BASS"], techRoles: [], wishes: [] }, { userId: "b", instruments: ["DRUMS", "BASS"], techRoles: [], wishes: ["DRUMS"] }], []] },
+          { name: "four people wanted, one joined: three more", args: [[], { peopleMin: 4 }, [{ userId: "a", instruments: [], techRoles: [], wishes: [] }], []] },
+          { name: "the leading place counts among the people wanted", args: [[{ part: "LEAD", count: 1, openTo: ["t"] }], { peopleMin: 3 }, [], []] },
+          { name: "nothing missing", args: [[{ part: "DRUMS", count: 1 }], { peopleMin: 1 }, [], [{ userId: "a", partKey: "DRUMS", status: "ACCEPTED" }]] },
+        ],
+      },
+      placeAskOrder: {
+        about: "Who's asked to take an empty place, in turn (issue #950): those who cover it and could, first those who joined, then If needed, then the others; those who serve least first.",
+        params: ["part", "members", "lineup"],
+        run: placeAskOrder,
+        cases: [
+          {
+            name: "drums",
+            args: [
+              { part: "DRUMS", count: 1 },
+              [
+                { userId: "often", instruments: ["DRUMS"], techRoles: [], answer: null, serving: 5 },
+                { userId: "seldom", instruments: ["DRUMS"], techRoles: [], answer: null, serving: 1 },
+                { userId: "maybe", instruments: ["DRUMS"], techRoles: [], answer: "IF_NEEDED", serving: 9 },
+                { userId: "joined", instruments: ["DRUMS"], techRoles: [], answer: "AVAILABLE", serving: 9 },
+                { userId: "cant", instruments: ["DRUMS"], techRoles: [], answer: "UNAVAILABLE", serving: 0 },
+                { userId: "keys", instruments: ["PIANO"], techRoles: [], answer: null, serving: 0 },
+                { userId: "declined", instruments: ["DRUMS"], techRoles: [], answer: null, serving: 0 },
+              ],
+              [{ userId: "declined", partKey: "DRUMS", status: "DECLINED" }],
+            ],
+          },
+          { name: "anyone not on the date yet", args: [null, [{ userId: "on", instruments: [], techRoles: [], answer: null, serving: 0 }, { userId: "joined", instruments: [], techRoles: [], answer: "AVAILABLE", serving: 0 }, { userId: "free", instruments: [], techRoles: [], answer: null, serving: 0 }], [{ userId: "on", partKey: "LEAD", status: "ACCEPTED" }]] },
+        ],
+      },
+      placeAsking: {
+        about: "How a date's empty places are asked about (issue #950): not yet, one person at a time, or everyone in the last five days.",
+        params: ["date", "today", "weeks"],
+        run: placeAsking,
+        cases: [
+          { name: "too far ahead", args: ["2026-02-01", "2026-01-10", 3] },
+          { name: "the first day it's asked", args: ["2026-02-01", "2026-01-11", 3] },
+          { name: "five days before: everyone", args: ["2026-02-01", "2026-01-27", 3] },
+          { name: "over", args: ["2026-02-01", "2026-02-02", 3] },
+        ],
+      },
+      emptyPlacesListDue: {
+        about: "Whether a team's admins are due their list of empty places (issue #950): once turned on, then every Monday from 9:00, by day only.",
+        params: ["lastSentAt", "timeZone", "now"],
+        run: emptyPlacesListDue,
+        cases: [
+          { name: "never sent", args: [null, "Europe/Paris", "2026-01-07T10:00:00Z"] },
+          { name: "never sent, but it's night there", args: [null, "Europe/Paris", "2026-01-07T21:30:00Z"] },
+          { name: "sent on Monday: not on Tuesday", args: ["2026-01-05T08:10:00Z", "Europe/Paris", "2026-01-06T10:00:00Z"] },
+          { name: "the next Monday at 9:00 there", args: ["2026-01-05T08:10:00Z", "Europe/Paris", "2026-01-12T08:00:00Z"] },
+          { name: "…not at 8:59", args: ["2026-01-05T08:10:00Z", "Europe/Paris", "2026-01-12T07:59:00Z"] },
+          { name: "a Monday missed is made up for on Wednesday", args: ["2026-01-05T08:10:00Z", "Europe/Paris", "2026-01-14T10:00:00Z"] },
         ],
       },
       swapCandidates: {
