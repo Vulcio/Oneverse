@@ -1,5 +1,5 @@
 import { prettyChord, TRANSPOSE_STEP_OPTIONS, transposeKey } from "@oneverse/core";
-import { ChevronsUpDown, Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -45,7 +45,6 @@ export function KeyControl({ songKey, steps, onChange, hint, testId, children }:
             {key ?? signed(steps)}
           </span>
           {key ? <span className="min-w-4.5 text-xs text-primary tabular-nums">{steps !== 0 ? signed(steps) : null}</span> : null}
-          <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <select className="absolute inset-0 cursor-pointer text-base opacity-0" value={steps} onChange={(event) => onChange(Number(event.target.value))} aria-label={t("transpose.pick")} data-testid={`${testId}-select`}>
             {TRANSPOSE_STEP_OPTIONS.map((by) => {
               const name = nameOf(by);
