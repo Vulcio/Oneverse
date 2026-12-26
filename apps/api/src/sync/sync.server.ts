@@ -114,7 +114,7 @@ export class SyncServer implements OnModuleDestroy {
       }
       else if (channel === QUIZ_CHANNEL) this.quizChanged(id);
       else if (channel === POINT_CHANNEL) this.sets.pointed(id);
-      else if (channel === PHONES_CHANNEL) void this.phones.linkChanged(id).catch((err: unknown) => this.logger.warn(`Phones of ${id} not told: ${String(err)}`));
+      else if (channel === PHONES_CHANNEL) void this.phones.linkChanged(id).then(() => this.phones.setChanged(id)).catch((err: unknown) => this.logger.warn(`Phones of ${id} not told: ${String(err)}`));
       else {
         this.sets.queueBroadcast(id);
         void this.phones.changed(id);

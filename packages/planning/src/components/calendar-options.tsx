@@ -1,4 +1,4 @@
-import { DECK_CALENDAR_LIMITS, DECK_CALENDAR_WHEN, type DeckCalendar, type DeckCalendarLeftOut } from "@oneverse/core";
+import { DECK_CALENDAR_LIMITS, DECK_CALENDAR_SECONDS, DECK_CALENDAR_WHEN, type DeckCalendar, type DeckCalendarLeftOut } from "@oneverse/core";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
@@ -69,9 +69,12 @@ export function CalendarOptions({ calendar, onChange }: { calendar: DeckCalendar
           <option value="list">{t("slidesApp.calendar.layouts.list")}</option>
           <option value="week">{t("slidesApp.calendar.layouts.week")}</option>
           <option value="ticker">{t("slidesApp.calendar.layouts.ticker")}</option>
+          <option value="one">{t("slidesApp.calendar.layouts.one")}</option>
         </NativeSelect>
       </Field>
       {layout === "list" ? <Check label={t("slidesApp.calendar.byType")} checked={!!calendar.byType} onChange={(on) => change({ byType: on })} testId="calendar-by-type" /> : null}
+      {layout === "list" ? <Check label={t("slidesApp.calendar.pictures")} checked={!!calendar.pictures} onChange={(on) => change({ pictures: on })} testId="calendar-pictures" /> : null}
+      {layout === "one" ? <Whole label={t("slidesApp.calendar.seconds")} value={calendar.seconds ?? DECK_CALENDAR_SECONDS} min={3} max={DECK_CALENDAR_LIMITS.seconds} onChange={(seconds) => change({ seconds }, "calendar-seconds")} testId="calendar-seconds" /> : null}
       <Field label={t("slidesApp.calendar.when")}>
         <NativeSelect compact value={when} onChange={(event) => change({ when: event.target.value as DeckCalendar["when"] })} data-testid="calendar-when">
           {(week ? (["week", "next-week"] as const) : DECK_CALENDAR_WHEN).map((one) => (

@@ -342,13 +342,14 @@ Every screen using the template shows its widgets, each in its cells. Widgets th
 
 The **Calendar** widget shows the events made in [Oneverse Plan](/plan/) or on a team's calendar: beside the words, along the bottom, or alone on a screen in a lobby between services. It's in **Add a widget** once you're in a team or an organisation, and shows without anything being presented. Pick it to choose whose events it shows, which ones and how - the same choices as a [calendar on a slide](/slides/#calendars) - and **24 hours** or **12 hours (AM/PM)**:
 
-- **A list, day by day**, or the same **Under each type of event** (services, youth…);
+- **A list, day by day**, or the same **Under each type of event** (services, youth…), with small **Pictures** beside the events if you like;
 - **A week, in seven columns**, for a widget over the whole screen;
-- **One line going by**: the widget moves to the bottom of the screen, over its whole width, and the events go by without end.
+- **One line going by**: the widget moves to the bottom of the screen, over its whole width, and the events go by without end;
+- **One event at a time**: its [picture](/teams/#an-events-picture) large and whole, its day, time and place beside it, then the next one. **Seconds each** says how long each stays (10 by default). It suits a lobby screen.
 
-Only events marked **Shown on screens** appear, with their title, time and place; the ones left out are listed under the choices, with **Show** beside those you may show. Give each [event type](/teams/#event-types) a **Colour on screens** to tell them apart at a glance.
+Only events marked **Shown on screens** appear, with their title, picture, time and place; the ones left out are listed under the choices, with **Show** beside those you may show. Give each [event type](/teams/#event-types) a **Colour on screens** to tell them apart at a glance.
 
-A screen follows as soon as an event is added, changed or cancelled. Without the internet it keeps the events it had, and still drops each one when it ends.
+A screen follows as soon as an event is added, changed or cancelled. Without the internet it keeps the events it had, with the pictures it has shown, and still drops each one when it ends.
 
 ## The media operator
 

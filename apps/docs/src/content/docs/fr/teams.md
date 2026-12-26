@@ -29,7 +29,7 @@ Dans **Nouvel événement**, **Type** en choisit un : l'événement prend son no
 
 **Créer un déroulé pour chaque date**, dans la fenêtre d'un événement, est activé par défaut (désactivé dans une équipe qui ne fait que planifier) ; avec lui, **Les responsables modifient le déroulé** dit si les responsables de l'équipe ce jour-là changent son déroulé, ou seulement les administrateurs de l'équipe (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)). Un événement d'une organisation choisit les deux dans les Événements de l'organisation. Un déroulé n'est pas fait que de chants : il réunit ce que la date projette et joue - passages bibliques, diapositives, annonces. Désactivez-le pour un événement qui n'en a pas besoin - une réunion : ses dates n'ont ni déroulé ni **Préparer le déroulé**. Le désactiver sur un événement existant supprime ses déroulés à venir encore vides (un déroulé qui contient quelque chose reste) ; le réactiver les recrée.
 
-**Montré sur les écrans** permet à un calendrier sur un [écran](/fr/screens/#un-calendrier-des-événements-à-venir) ou une [diapositive](/fr/slides/#calendriers) de montrer l'événement : son titre, son heure et son lieu, jamais les personnes ni les notes. C'est désactivé tant que vous ne l'activez pas ; un type d'événement qui l'a l'active pour les événements créés à partir de lui. La **Couleur sur les écrans** du type y repère ses événements, ceux déjà créés aussi.
+**Montré sur les écrans** permet à un calendrier sur un [écran](/fr/screens/#un-calendrier-des-événements-à-venir) ou une [diapositive](/fr/slides/#calendriers) de montrer l'événement : son titre, son image, son heure et son lieu, jamais les personnes ni les notes. C'est désactivé tant que vous ne l'activez pas ; un type d'événement qui l'a l'active pour les événements créés à partir de lui. La **Couleur sur les écrans** du type y repère ses événements, ceux déjà créés aussi.
 
 ### Disponibilités
 
@@ -49,6 +49,12 @@ Les postes choisis avec **Rejoindre** sont ce que vous aimeriez jouer ce jour-l�
 Un événement d'une organisation qui a besoin de plusieurs de vos équipes n'apparaît qu'une fois, sur **Mon calendrier** et dans **Vos prochaines dates** de Oneverse, avec vos équipes côte à côte, chacune avec sa ligne de réponse, et l'**Équipe du jour** de chacune dessous.
 
 Les administrateurs de l'équipe voient, à côté de chaque date, combien de membres sont inscrits, viennent si besoin, pas disponibles, et n'ont pas répondu. Un clic ouvre **Qui peut jouer** : la réponse de chacun, avec ses notes et ses absences. Un administrateur peut y répondre pour un membre qui n'utilise pas Songverse ; c'est marqué comme répondu par lui.
+
+### L'image d'un événement
+
+Une affiche ou une photo rend un événement facile à reconnaître, sur sa page et sur les calendriers montrés sur les [écrans](/fr/screens/#un-calendrier-des-événements-à-venir) et les [diapositives](/fr/slides/#calendriers). Sur [la page de la date](/fr/teams/#la-page-dune-date), les administrateurs de l'événement choisissent **Ajouter une image**, puis **Choisir une photo** ou **Depuis la médiathèque** (voir [Médiathèque](/fr/media/)). Pour un événement qui se répète, **Pour** dit si elle vaut pour **Tous les événements** ou **Cet événement seulement**.
+
+Un événement sans image montre celle de sa [série](/fr/teams/#séries), et à défaut celle de son [type d'événement](/fr/teams/#types-dévénement) : elle se choisit dans la fenêtre du type, sous **Image**. Pour un événement de l'organisation, ce sont ses administrateurs et son organisateur qui choisissent l'image, pour toutes ses équipes.
 
 ### La page d'une date
 

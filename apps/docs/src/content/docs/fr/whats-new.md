@@ -45,7 +45,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Partagez une présentation avec des personnes, des équipes ou des organisations par leur nom, en lecture ou en modification, sans envoyer de lien (voir [Partager une présentation](/fr/slides/#partager-une-présentation)).
 - Montrez une présentation à des personnes sans compte : un lien public ouvre ses diapositives, en plein écran aussi, jusqu'au jour de votre choix ou jusqu'à ce que vous le désactiviez (voir [Un lien public](/fr/slides/#un-lien-public)).
 - **Afficher sur un écran**, sur la page d'un déroulé et dans Live, met le déroulé sur un écran déjà associé, d'un geste. Un écran associé à plusieurs personnes passe à votre association, en demandant d'abord si quelqu'un y présente. Le déroulé du jour de votre propre écran comprend maintenant ceux de vos équipes (voir [Afficher sur un écran](/fr/screens/#afficher-sur-un-écran)).
-- Le **Lien public** d'un déroulé : quiconque l'a lit tout le déroulé sur son téléphone, sans compte - paroles en grand, passages, diapositives - et il suit quand vous présentez, quiz compris. Réservé aux administrateurs pour l'instant (voir [Avec un lien public](/fr/sets/#avec-un-lien-public)).
+- Le **Lien public** d'un déroulé : quiconque l'a lit tout le déroulé sur son téléphone, sans compte - paroles en grand, passages, diapositives - et il suit quand vous présentez, quiz compris, sans montrer ce qui vient sauf si vous le permettez. Réservé aux administrateurs pour l'instant (voir [Avec un lien public](/fr/sets/#avec-un-lien-public)).
 - Inscriptions aux événements : des places par type avec leurs limites et leurs prix, vos propres questions, une liste d'attente, une page publique où l'on s'inscrit sans compte, et des e-mails avec un lien pour modifier ou annuler (voir [Inscriptions](/fr/teams/#inscriptions)). Un nouveau droit de rôle, **Gérer les inscriptions**. Un événement peut maintenant durer plusieurs jours : un week-end est une seule date.
 
 - La page d'un set est un déroulé : un tableau sur ordinateur, une ligne par chant sur téléphone, avec les réglages de chaque chant dans un panneau.
@@ -60,6 +60,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Pour un événement où vous choisissez qui participe, **Rejoindre attend une confirmation** : chacun demande à rejoindre, et un administrateur de l'équipe ou un des responsables de la date confirme (voir [Rejoindre avec confirmation](/fr/teams/#rejoindre-avec-confirmation)).
 - Un orateur sans compte vous envoie ses diapositives, ses notes ou ses lectures par un lien que vous lui envoyez depuis l'équipe du jour ; vous êtes prévenu, et son PowerPoint, son PDF ou sa présentation HTML devient une présentation, que l'orateur peut vérifier avant le jour J (voir [Fichiers d'un orateur](/fr/teams/#fichiers-dun-orateur)).
 - Planiverse s'appelle maintenant [Oneverse Plan](/fr/plan/), à plan.oneverse.top : même application, mêmes pages, sous le nom Oneverse. Les anciens liens planiverse.top y mènent.
+- Une image pour un événement, pour une de ses dates ou pour un type d'événement : sur sa page, et sur les calendriers montrés sur les écrans et les diapositives (voir [L'image d'un événement](/fr/teams/#limage-dun-événement)).
 
 ### Chants et jeu
 
@@ -75,7 +76,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Écrans et Bible
 
-- Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, ou en une ligne qui défile en bas. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
+- Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, en une ligne qui défile en bas, ou un événement à la fois avec son image en grand. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
 - Un premier écran prêt en quelques minutes ; des modèles aux effets intégrés plus calmes, des paroles plus grandes et des réglages qui se cachent quand ils n'ont pas d'effet.
 - Les écrans continuent quand le réseau tombe, et leurs touches peuvent faire avancer les diapositives pour tout le monde.
 - Empruntez un écran pour un set depuis la console de l'opérateur ; le déroulé peut être à gauche, en haut ou masqué.

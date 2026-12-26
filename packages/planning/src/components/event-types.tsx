@@ -15,6 +15,7 @@ import { usePlanning } from "../host";
 import { LocationField, useLocations } from "./locations";
 import { resourceChoices, ResourcesField, useResources } from "./resources";
 import { DEFAULT_START, useOpenToTeams } from "./team-calendar";
+import { PictureField, type ChosenPicture } from "./event-picture";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, teamPartBody, type EventTeamInfo, type TeamOnEvent } from "./event-teams";
 import { DurationField } from "./duration-field";
 import { UsualSegmentsField } from "./set-segments";
@@ -274,6 +275,10 @@ function EventTypeDialog({
   const [onScreens, setOnScreens] = useState(type?.onScreens ?? false);
   // Their colour there (issue #291); "": none.
   const [color, setColor] = useState<EntityColor | "">(type?.color ?? "");
+  // Their picture when they have none (issue #947), sent once the type is saved; undefined: as it was.
+  const [picture, setPicture] = useState<ChosenPicture | null | undefined>(undefined);
+  // A type just made whose picture couldn't be sent: saved again, it's that one.
+  const [made, setMade] = useState<string | null>(null);
   // The segments its dates' sets start with (issue #887).
   const [segments, setSegments] = useState<UsualSegment[]>(type?.segments ?? []);
   // Where its events usually are (issue #559): one of the owner's locations.
@@ -293,8 +298,10 @@ function EventTypeDialog({
     setError(null);
     const body = { name, startTime: startTime || null, durationMinutes: duration ? Number(duration) : null, callMinutes: call ? Number(call) : null, parts: teams.flatMap((team) => team.parts.map((part) => teamPartBody(part, team.teamId === OWN_TEAM && "teamId" in owner ? owner.teamId : team.teamId))), teams: teams.map((team) => ({ teamId: team.teamId, ...eventTeamBody(team) })), withSet, onScreens, color: color || null, segments, ...("organizationId" in owner ? { editingTeamIds: teams.filter((team) => team.editsSet).map((team) => team.teamId) } : {}), ...(locationId ? { locationId, roomIds } : type?.locationId ? { locationId: null } : {}), resources: resourceUses };
     try {
-      if (type) await calls.update(type.id, body);
-      else await calls.create(body);
+      const typeId = type?.id ?? made;
+      const saved = typeId ? await calls.update(typeId, body) : await calls.create(body);
+      setMade(saved.id);
+      if (picture !== undefined) await api.setEventTypePicture(saved.id, picture?.picture ?? null);
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -349,6 +356,11 @@ function EventTypeDialog({
               </NativeSelect>
             </div>
             <p className="text-xs text-muted-foreground">{t("teamCalendar.typeColorHint")}</p>
+          </div>
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <p className="text-sm font-medium">{t("teamCalendar.picture.title")}</p>
+            <PictureField api={api} shown={picture === undefined ? (type?.picture?.small ?? null) : (picture?.shown ?? null)} busy={busy} {...("teamId" in owner ? { teamId: owner.teamId } : { organizationId: owner.organizationId })} onChoose={setPicture} onRemove={() => setPicture(null)} />
+            <p className="text-xs text-muted-foreground">{t("teamCalendar.picture.typeHint")}</p>
           </div>
           {/* The teams it needs (issue #605), as an event's. */}
           <EventTeamsSection

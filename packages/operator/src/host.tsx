@@ -71,6 +71,8 @@ export interface OperatorHost {
 export interface PhoneSharing {
   load: () => Promise<{ link: PhoneLink | null }>;
   start: () => Promise<{ link: PhoneLink }>;
+  /** Whether people read ahead of what's presented (issue #937). */
+  setReadAhead: (readAhead: boolean) => Promise<{ link: PhoneLink }>;
   stop: () => Promise<void>;
 }
 

@@ -10,6 +10,7 @@ import { EntityAvatar } from "@oneverse/ui/components/entity-avatar";
 import { FieldError } from "@oneverse/ui/components/field";
 import { formatSetDate } from "@oneverse/ui/lib/dates";
 import { TeamAnswerLines } from "../components/team-answer";
+import { DatePicture } from "../components/event-picture";
 import { EventAnswer } from "../components/event-answer";
 import { JoinRequests } from "../components/join-requests";
 import { LineupDialog, LineupLine, usePartLabel } from "../components/lineup";
@@ -178,6 +179,7 @@ export function EventDatePage({ eventId, date: day }: { eventId: string; date: s
           </HostLink>
         ) : null}
         {/* Its series (issue #612): a theme it shares with other events. */}
+        {!date.rehearsalFor ? <DatePicture eventId={date.eventId} date={date.date} /> : null}
         {!date.rehearsalFor ? <DateSeries eventId={date.eventId} date={date.date} /> : null}
         {date.note ? <p className="text-sm whitespace-pre-line">{date.note}</p> : null}
       </div>

@@ -1,11 +1,15 @@
-import { Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Patch, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { UpdatePhoneLinkSchema } from "@oneverse/core";
 import { Public } from "../common/decorators/public.decorator.js";
 import { SignedIn } from "../common/decorators/signed-in.decorator.js";
 import { Feature } from "../common/guards/feature.guard.js";
+import { zodDto } from "../common/zod-validation.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { PhonesService } from "./phones.service.js";
+
+class UpdatePhoneLinkDto extends zodDto(UpdatePhoneLinkSchema) {}
 
 /** A set's public link (issue #818), for whoever edits it or runs its screens. */
 @ApiTags("sets")
@@ -16,7 +20,7 @@ export class SetPhonesController {
   constructor(private readonly phones: PhonesService) {}
 
   @Get()
-  @ApiOperation({ summary: "A set's public link", description: "`link`, null when it has none: its page's address and how many phones have it open now. For who edits the set or runs its screens." })
+  @ApiOperation({ summary: "A set's public link", description: "`link`, null when it has none: its page's address, how many phones have it open now, and whether people read ahead of what's presented. For who edits the set or runs its screens." })
   get(@Param("setlistId") setlistId: string, @SignedIn() user: AuthenticatedUser): ReturnType<PhonesService["get"]> {
     return this.phones.get(user, setlistId);
   }
@@ -25,6 +29,12 @@ export class SetPhonesController {
   @ApiOperation({ summary: "Turns a set's public link on", description: "Whoever has it then sees the set's words and slides, without an account, following what's presented, until it's turned off. Already on: the same link." })
   start(@Param("setlistId") setlistId: string, @SignedIn() user: AuthenticatedUser): ReturnType<PhonesService["start"]> {
     return this.phones.start(user, setlistId);
+  }
+
+  @Patch()
+  @ApiOperation({ summary: "Whether a set's public link lets people read ahead", description: "`readAhead`: while someone presents, the page has what's coming too. Without it, the default, it has only what's been presented so far. With nobody presenting it always has the whole set." })
+  update(@Param("setlistId") setlistId: string, @SignedIn() user: AuthenticatedUser, @Body() body: UpdatePhoneLinkDto): ReturnType<PhonesService["update"]> {
+    return this.phones.update(user, setlistId, body);
   }
 
   @Delete()

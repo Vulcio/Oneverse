@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EntityColor } from "../constants/index.js";
 import { addDays, localDate, weekdayOf } from "../calendar/index.js";
 import type { DeckDocument, DeckElement } from "./index.js";
+import type { MediaFocus } from "./media-use.js";
 
 /**
  * The calendar a slide shows (issue #650), or a screen's template (issue
@@ -15,12 +16,14 @@ import type { DeckDocument, DeckElement } from "./index.js";
 export const DECK_CALENDAR_WHEN = ["upcoming", "today", "week", "next-week", "month", "days"] as const;
 export type DeckCalendarWhen = (typeof DECK_CALENDAR_WHEN)[number];
 
-/** How it's laid out: the events under each day, a week's seven columns, or one line going by (issue #291). */
-export const DECK_CALENDAR_LAYOUTS = ["list", "week", "ticker"] as const;
+/** How it's laid out: the events under each day, a week's seven columns, one line going by (issue #291), or one event at a time, its picture large (issue #947). */
+export const DECK_CALENDAR_LAYOUTS = ["list", "week", "ticker", "one"] as const;
+/** How long each event stays, one at a time, when it isn't said. */
+export const DECK_CALENDAR_SECONDS = 10;
 
 /** How far ahead events are read. */
 export const DECK_CALENDAR_DAYS_AHEAD = 120;
-export const DECK_CALENDAR_LIMITS = { count: 20, days: 60, types: 30 } as const;
+export const DECK_CALENDAR_LIMITS = { count: 20, days: 60, types: 30, seconds: 120 } as const;
 
 const id = z.string().trim().min(1).max(64);
 
@@ -45,10 +48,21 @@ export const DeckCalendarSchema = z.strictObject({
   hidePlaces: z.boolean().optional(),
   /** A list's events under their types' names (issue #291), instead of day by day. */
   byType: z.boolean().optional(),
+  /** A small picture beside each of a list's events (issue #947). One at a time, they always have theirs. */
+  pictures: z.boolean().optional(),
+  /** One at a time: how long each stays; DECK_CALENDAR_SECONDS when left out. */
+  seconds: z.number().int().min(3).max(DECK_CALENDAR_LIMITS.seconds).optional(),
   /** Whose each event is, beside it. */
   showTeams: z.boolean().optional(),
 });
 export type DeckCalendar = z.infer<typeof DeckCalendarSchema>;
+
+/** An event's picture (issue #947), at two sizes; `focus`, what stays in view when its edges are cut. */
+export interface EventPicture {
+  small: string;
+  large: string;
+  focus?: MediaFocus;
+}
 
 /** One date of an event, as a slide may show it: never its note, line-up or a private address. */
 export interface DeckCalendarEvent {
@@ -64,6 +78,8 @@ export interface DeckCalendarEvent {
   team: string | null;
   /** Its type, with the colour its owner gave it (issue #291); null without one. Left out by an older API. */
   type?: { id: string; name: string; color: EntityColor | null } | null;
+  /** Its picture (issue #947): the date's own, its event's, its series' or its type's; null without any. Left out by an older API. */
+  picture?: EventPicture | null;
 }
 
 /** The events read with a deck, by `deckCalendarKey`. */
@@ -148,6 +164,13 @@ export function deckCalendarDays(calendar: DeckCalendar, events: readonly DeckCa
   // One that started before the first day and isn't over is still on.
   const shown = sorted.filter((event) => !event.over && (to === null || event.date <= to) && (from === null || when !== "next-week" || event.date >= from)).slice(0, count);
   return [...new Set(shown.map((event) => event.date))].map((date) => ({ date, events: shown.filter((event) => event.date === date) }));
+}
+
+/** The event shown now, one at a time (issue #947), and the one after it: by the clock, so every screen shows the same. */
+export function deckCalendarTurn<T>(events: readonly T[], seconds: number | undefined, now: number): { event: T; next: T } | null {
+  if (events.length === 0) return null;
+  const at = Math.floor(now / 1000 / (seconds ?? DECK_CALENDAR_SECONDS)) % events.length;
+  return { event: events[at]!, next: events[(at + 1) % events.length]! };
 }
 
 /** A list's days under each type of event (issue #291), the type of the soonest event first; events without one last. */

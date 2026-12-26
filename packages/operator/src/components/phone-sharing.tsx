@@ -63,6 +63,20 @@ export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sha
       setBusy(false);
     }
   };
+  const setReadAhead = async (readAhead: boolean) => {
+    if (!link) return;
+    setBusy(true);
+    setFailed(false);
+    setLink({ ...link, readAhead });
+    try {
+      setLink((await sharing.setReadAhead(readAhead)).link);
+    } catch {
+      setLink(link);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   const url = link?.url;
   const qr = useMemo(() => (url ? renderSVG(url, { pixelSize: 8, whiteColor: "#ffffff", blackColor: "#000000" }) : ""), [url]);
   // As people read it out and type it.
@@ -123,6 +137,13 @@ export function PhoneSharingDialog({ sharing, title, open, onOpenChange }: { sha
                   {t("screens.phones.enlarge")}
                 </Button>
               </div>
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={link.readAhead} disabled={busy} onChange={(event) => void setReadAhead(event.target.checked)} data-testid="phones-read-ahead" />
+                <span>
+                  <span className="font-medium">{t("screens.phones.readAhead")}</span>
+                  <span className="block text-muted-foreground">{t("screens.phones.readAheadHint")}</span>
+                </span>
+              </label>
               <p className="text-sm text-muted-foreground">{t("screens.phones.rights")}</p>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <p className="flex items-center gap-2 text-sm font-medium" role="status" data-testid="phones-followers" data-count={link.followers}>

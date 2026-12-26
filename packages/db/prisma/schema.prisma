@@ -1741,6 +1741,8 @@ model SetPhoneLink {
   setlistId       String   @id
   /// Long enough not to be guessed (`newCode()` in phones.service.ts).
   code            String   @unique
+  /// While someone presents, what's coming is on the page too (issue #937).
+  readAhead       Boolean  @default(false)
   createdByUserId String
   createdAt       DateTime @default(now())
 
@@ -1800,6 +1802,9 @@ model TeamEvent {
   editsSet                  Boolean   @default(true)
   // A calendar on a slide may show it (issue #650), on a public link too.
   onScreens                 Boolean   @default(false)
+  // Its picture (issue #947), a stored object, and what's shown of one from Media ({crop?, focus?}); an organisation's event has its own.
+  pictureStorageKey String?
+  pictureUse Json?
   // What it asks of the team besides positions (issue #605): how many lead it each date (their
   // line-up key is LEAD; 0, nobody leads), whether one of its admins confirms or names them, the
   // people it needs at least and at most (leaders and positions included), whether a date misses
@@ -1876,6 +1881,9 @@ model OrganizationEvent {
   withSet          Boolean   @default(true)
   // A calendar on a slide may show it (issue #650).
   onScreens        Boolean   @default(false)
+  // Its picture (issue #947), as TeamEvent's.
+  pictureStorageKey String?
+  pictureUse Json?
   // The organisation's type it was made from (issue #650), for a calendar of some types only.
   typeId           String?
   createdByUserId  String?
@@ -1999,6 +2007,9 @@ model TeamEventType {
   onScreens       Boolean  @default(false)
   // Their colour on a calendar shown there (issue #291), a key of ENTITY_COLORS; null: none.
   color           String?
+  // The picture of its events without one (issue #947), as TeamEvent's.
+  pictureStorageKey String?
+  pictureUse Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -2179,6 +2190,9 @@ model TeamEventDate {
   // event: the same on every group's date that day.
   seriesId     String?
   seriesPart   String?
+  // This date's own picture (issue #947), before its event's. An organisation's event: the same on every group's date that day.
+  pictureStorageKey String?
+  pictureUse Json?
   // A usual rehearsal's date (issue #635), keyed by the date it's for: replaced by one planned
   // for that date only (hidden), or cancelled (shown cancelled).
   replaced     Boolean   @default(false)

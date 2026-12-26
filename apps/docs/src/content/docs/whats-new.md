@@ -45,7 +45,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - Share a presentation with people, teams or organisations by name, to view or to edit, without sending a link (see [Sharing a presentation](/slides/#sharing-a-presentation)).
 - Show a presentation to people without an account: a public link opens its slides, full screen too, until a day you choose or until you turn it off (see [A public link](/slides/#a-public-link)).
 - **Show on a screen**, on a set's page and in Live, puts the set on a screen you've already paired, with one tap. A screen paired by several people switches to yours, asking first if someone is presenting on it. The day's set on your own screen now includes your teams' sets (see [Show on a screen](/screens/#show-on-a-screen)).
-- A set's **Public link**: anyone who has it reads the whole set on their phone, without an account - words in large type, passages, slides - and it follows along when you present, quizzes included. Admins only for now (see [With a public link](/sets/#with-a-public-link)).
+- A set's **Public link**: anyone who has it reads the whole set on their phone, without an account - words in large type, passages, slides - and it follows along when you present, quizzes included, without showing what's coming unless you let it. Admins only for now (see [With a public link](/sets/#with-a-public-link)).
 - Registration for events: places by kind with their limits and prices, your own questions, a waiting list, a public page anyone can register on without an account, and emails with a link to change or cancel (see [Registration](/teams/#registration)). A new role right, **Manage registrations**. An event can now last several days: a weekend is one date.
 
 - The set page is a running order: a table on a computer, one line per song on a phone, with each song's settings in a sheet.
@@ -60,6 +60,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - For an event where you choose who takes part, **Joining waits for confirmation**: people ask to join, and a team admin or one of the date's leaders confirms them (see [Joining that waits](/teams/#joining-that-waits)).
 - A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint, PDF or HTML presentation becomes a presentation they can check before the day (see [Files from a speaker](/teams/#files-from-a-speaker)).
 - Planiverse is now [Oneverse Plan](/plan/), at plan.oneverse.top: same app, same pages, under the Oneverse name. Old planiverse.top links lead there.
+- A picture for an event, for one of its dates or for a type of event: on its page, and on the calendars shown on screens and slides (see [An event's picture](/teams/#an-events-picture)).
 
 ### Songs and playing
 
@@ -75,7 +76,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Screens and the Bible
 
-- Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, or one line going by along the bottom. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
+- Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, one line going by along the bottom, or one event at a time with its picture large. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
 - Set up a first screen in minutes; templates with calmer built-in effects, bigger words and settings that hide when they have no effect.
 - Screens keep going when the network drops, and their keys can move the slides for everyone.
 - Borrow a screen for a set from the operator's console; the running order can sit on the left, along the top or out of the way.

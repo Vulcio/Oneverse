@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { phoneItems, phonePlace } from "../phones/index.js";
+import { phoneChanges, phoneItems, phonePlace, phoneShownKey, withPhoneChanges } from "../phones/index.js";
 import { slideKey, setItemSlides, type SetItemPassage } from "../screens/index.js";
 import { readDeckDocument } from "../slides/index.js";
 import { songDocumentFromText } from "../song-document/text.js";
@@ -44,7 +44,7 @@ describe("a set's public page (issues #818, #933)", () => {
     if (deck.kind !== "slides") throw new Error(deck.kind);
     expect(deck.document.slides.map((slide) => [slide.id, slide.notes])).toEqual([["sld_1", ""], ["sld_2", ""]]);
     expect(deck.files.map((file) => [file.id, file.filename])).toEqual([["one", ""], ["two", ""]]);
-    const opened = phoneItems(items, credits, "sld_3")[2]!;
+    const opened = phoneItems(items, credits, { openedSlide: "sld_3" })[2]!;
     expect(opened.kind === "slides" && opened.document.slides.map((slide) => slide.id)).toEqual(["sld_1", "sld_2", "sld_3"]);
   });
 
@@ -70,6 +70,29 @@ describe("a set's public page (issues #818, #933)", () => {
     const page = (projection: boolean) => phoneItems([{ ...none, item: { id: "bible" }, passage: { ...passage, projection } }], {})[0];
     expect(page(true)).toMatchObject({ kind: "words", title: "John 11:35 (WEB)", credit: ["Public domain"], slides: [{}] });
     expect(page(false)).toMatchObject({ slides: [] });
+  });
+
+  it("has only what's been presented so far, when told: a presentation slide by slide, the rest in full (issue #937)", () => {
+    const shown = (...keys: [string, number][]) => phoneItems(items, credits, { shown: new Set(keys.map(([id, slide]) => phoneShownKey(id, slide))) });
+    expect(shown()).toEqual([]);
+    expect(shown(["text", 0])).toMatchObject([{ id: "text", slides: [{ lines: ["Good morning"] }, { lines: ["Coffee after"] }] }]);
+    const talk = shown(["text", 0], ["deck", 0])[1]!;
+    expect(talk.kind === "slides" && [talk.document.slides.map((slide) => slide.id), talk.files.map((file) => file.id)]).toEqual([["sld_1"], ["one"]]);
+    expect(JSON.stringify(talk)).not.toContain("sld_2");
+  });
+
+  it("sends what changed: a presentation's next slide, not the ones there already", () => {
+    const at = (...slides: number[]) => phoneItems(items, credits, { shown: new Set([phoneShownKey("song", 0), ...slides.map((slide) => phoneShownKey("deck", slide))]) });
+    const whole = phoneItems(items, credits);
+    for (const [before, after] of [[at(), at(0)], [at(0), at(0, 1)], [at(1), at(0, 1)], [at(0, 1), whole], [whole, at(1)], [whole, []], [[], whole]] as const) expect(withPhoneChanges(before, phoneChanges(before, after)).map((item) => (item.kind === "slides" ? { ...item, files: [] } : item))).toEqual(after.map((item) => (item.kind === "slides" ? { ...item, files: [] } : item)));
+    const next = phoneChanges(at(0), at(0, 1));
+    expect(next).toMatchObject({ order: ["song", "deck"], items: [{ kind: "more-slides", order: ["sld_1", "sld_2"], slides: [{ id: "sld_2" }], files: [{ id: "two" }] }] });
+    expect(next.items).toHaveLength(1);
+    const kept = at(0);
+    expect(withPhoneChanges(kept, phoneChanges(kept, at(0, 1)))[0]).toBe(kept[0]);
+    // Renamed: sent again.
+    const renamed = phoneItems([{ ...items[2]!, deck: { ...items[2]!.deck!, name: "Sermon" } }], credits);
+    expect(phoneChanges(whole, renamed).items).toMatchObject([{ kind: "slides", title: "Sermon" }]);
   });
 
   it("is nowhere while nothing is on the screens", () => {

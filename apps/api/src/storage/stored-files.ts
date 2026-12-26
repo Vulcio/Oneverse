@@ -27,6 +27,7 @@ interface CountedFiles {
 }
 
 const PICTURE = "A small picture the server makes itself";
+const EVENT_PICTURE = "Made small by the server, or counted in the Media it was picked from";
 
 /** A deck's or a quiz's file that its team, or its person, keeps in Media too (issue #910) counts there, once. */
 const NOT_IN_MEDIA = `NOT EXISTS (SELECT 1 FROM "MediaFile" m WHERE m."storageKey" = f."storageKey" AND (m."ownerTeamId" = p."ownerTeamId" OR (p."ownerTeamId" IS NULL AND m."ownerTeamId" IS NULL AND m."uploadedByUserId" = f."uploadedByUserId")))`;
@@ -48,6 +49,11 @@ export const STORED_FILES: StoredFileKind[] = [
   { table: "Team", keys: ["avatarStorageKey"], counts: PICTURE },
   { table: "Songbook", keys: ["avatarStorageKey"], counts: PICTURE },
   { table: "EventSeries", keys: ["avatarStorageKey"], counts: PICTURE },
+  // Events', their dates' and their types' (issue #947).
+  { table: "TeamEvent", keys: ["pictureStorageKey"], counts: EVENT_PICTURE },
+  { table: "OrganizationEvent", keys: ["pictureStorageKey"], counts: EVENT_PICTURE },
+  { table: "TeamEventDate", keys: ["pictureStorageKey"], counts: EVENT_PICTURE },
+  { table: "TeamEventType", keys: ["pictureStorageKey"], counts: EVENT_PICTURE },
   // Screen parts' pictures, videos, shaders and fonts (issue #194), and those of a template made before parts.
   {
     table: "ScreenThemeAsset",

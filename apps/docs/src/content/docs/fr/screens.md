@@ -342,13 +342,14 @@ Chaque écran qui utilise le modèle affiche ses widgets, chacun dans ses cases.
 
 Le widget **Calendrier** montre les événements créés dans [Oneverse Plan](/fr/plan/) ou dans le calendrier d'une équipe : à côté des paroles, en bas de l'écran, ou seul sur un écran dans un hall entre deux cultes. Il est dans **Ajouter un widget** dès que vous êtes dans une équipe ou une organisation, et s'affiche sans que rien ne soit présenté. Choisissez-le pour dire de qui il montre les événements, lesquels et comment - les mêmes choix qu'un [calendrier sur une diapositive](/fr/slides/#calendriers) - et **24 heures** ou **12 heures (AM/PM)** :
 
-- **Une liste, jour par jour**, ou la même **Sous chaque type d'événement** (cultes, jeunes…) ;
+- **Une liste, jour par jour**, ou la même **Sous chaque type d'événement** (cultes, jeunes…), avec **Les images** en petit à côté des événements au besoin ;
 - **Une semaine, en sept colonnes**, pour un widget sur tout l'écran ;
-- **Une ligne qui défile** : le widget se place en bas de l'écran, sur toute sa largeur, et les événements passent sans fin.
+- **Une ligne qui défile** : le widget se place en bas de l'écran, sur toute sa largeur, et les événements passent sans fin ;
+- **Un événement à la fois** : son [image](/fr/teams/#limage-dun-événement) en grand et en entier, son jour, son heure et son lieu à côté, puis le suivant. **Secondes pour chacun** dit combien de temps chacun reste (10 par défaut). Idéal pour l'écran d'un hall.
 
-Seuls les événements marqués **Montré sur les écrans** apparaissent, avec leur titre, leur heure et leur lieu ; ceux laissés de côté sont listés sous les choix, avec **Montrer** à côté de ceux que vous pouvez montrer. Donnez à chaque [type d'événement](/fr/teams/#types-dévénement) une **Couleur sur les écrans** pour les distinguer d'un coup d'œil.
+Seuls les événements marqués **Montré sur les écrans** apparaissent, avec leur titre, leur image, leur heure et leur lieu ; ceux laissés de côté sont listés sous les choix, avec **Montrer** à côté de ceux que vous pouvez montrer. Donnez à chaque [type d'événement](/fr/teams/#types-dévénement) une **Couleur sur les écrans** pour les distinguer d'un coup d'œil.
 
-Un écran suit dès qu'un événement est ajouté, changé ou annulé. Sans internet, il garde les événements qu'il avait, et retire toujours chacun quand il se termine.
+Un écran suit dès qu'un événement est ajouté, changé ou annulé. Sans internet, il garde les événements qu'il avait, avec les images qu'il a montrées, et retire toujours chacun quand il se termine.
 
 ## L'opérateur média
 

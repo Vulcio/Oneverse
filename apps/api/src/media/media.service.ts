@@ -318,14 +318,38 @@ export class MediaService {
     const [rows, looked] = await Promise.all([this.prisma.client.mediaFile.findMany({ where, select: { id: true, storageKey: true, youtubeId: true } }), this.lookedAt(user)]);
     const keys = rows.flatMap((row) => row.storageKey ?? []);
     const videos = rows.flatMap((row) => row.youtubeId ?? []);
-    const [decks, quizzes, played] = await Promise.all([
+    const [decks, quizzes, events, played] = await Promise.all([
       this.prisma.client.deckFile.findMany({ where: { storageKey: { in: keys }, deck: looked.deck }, select: { storageKey: true }, distinct: ["storageKey"] }),
       this.prisma.client.quizFile.findMany({ where: { storageKey: { in: keys }, quiz: looked.quiz }, select: { storageKey: true }, distinct: ["storageKey"] }),
+      this.picturing(user, keys),
       this.showingYouTube(looked.deck, videos),
     ]);
-    const used = new Set([...decks, ...quizzes].map((file) => file.storageKey));
+    const used = new Set([...decks, ...quizzes, ...events].map((file) => file.storageKey));
     const watched = new Set(played.map((one) => one.video));
     return rows.filter((row) => (row.storageKey ? used.has(row.storageKey) : watched.has(row.youtubeId!))).map((row) => row.id);
+  }
+
+  /** The events, one date's own among them, and the types of event with these as their picture (issue #947): those of their teams and organisations. */
+  private async picturing(user: AuthenticatedUser, keys: string[]): Promise<{ id: string; name: string; storageKey: string }[]> {
+    if (keys.length === 0) return [];
+    const db = this.prisma.client;
+    const pictureStorageKey = { in: keys };
+    const organization: Prisma.OrganizationWhereInput = user.isGlobalAdmin ? {} : { memberships: { some: { userId: user.id } } };
+    const team: Prisma.TeamWhereInput = user.isGlobalAdmin ? {} : { OR: [{ memberships: { some: { userId: user.id } } }, { organization: { memberships: { some: { userId: user.id, role: "ADMIN" } } } }] };
+    const [events, planned, dates, types] = await Promise.all([
+      db.teamEvent.findMany({ where: { pictureStorageKey, team }, select: { id: true, title: true, pictureStorageKey: true } }),
+      db.organizationEvent.findMany({ where: { pictureStorageKey, organization }, select: { id: true, title: true, pictureStorageKey: true } }),
+      db.teamEventDate.findMany({ where: { pictureStorageKey, event: { team } }, select: { title: true, pictureStorageKey: true, event: { select: { id: true, title: true, organizationEventId: true } } } }),
+      db.teamEventType.findMany({ where: { pictureStorageKey, OR: [{ team }, { organization }] }, select: { id: true, name: true, pictureStorageKey: true } }),
+    ]);
+    const all = [
+      ...events.map((row) => ({ id: row.id, name: row.title, storageKey: row.pictureStorageKey! })),
+      ...planned.map((row) => ({ id: row.id, name: row.title, storageKey: row.pictureStorageKey! })),
+      // An organisation's event is on several groups' dates: once.
+      ...dates.map((row) => ({ id: row.event.organizationEventId ?? row.event.id, name: row.title || row.event.title, storageKey: row.pictureStorageKey! })),
+      ...types.map((row) => ({ id: row.id, name: row.name, storageKey: row.pictureStorageKey! })),
+    ];
+    return [...new Map(all.map((one) => [`${one.id} ${one.storageKey}`, one])).values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** The presentations with these YouTube videos on their slides, a set's own among them. */
@@ -348,7 +372,8 @@ export class MediaService {
       this.prisma.client.deck.findMany({ where: { AND: [looked.deck, shows ?? { id: { in: watched } }] }, select: { id: true, name: true, setMedia: true, ...owned }, orderBy: { name: "asc" } }),
       shows ? this.prisma.client.quiz.findMany({ where: { AND: [looked.quiz, shows] }, select: { id: true, name: true, ...owned }, orderBy: { name: "asc" } }) : [],
     ]);
-    const [seenDecks, seenQuizzes] = await Promise.all([
+    const [events, seenDecks, seenQuizzes] = await Promise.all([
+      this.picturing(user, row.storageKey ? [row.storageKey] : []),
       Promise.all(decks.map(async (deck) => !deck.setMedia && (await this.policy.canSeeDeck(user, deck)))),
       Promise.all(quizzes.map((quiz) => this.policy.canSeeQuiz(user, quiz))),
     ]);
@@ -356,6 +381,7 @@ export class MediaService {
       ...(await this.setsWith(user, { OR: [{ deckId: { in: decks.map((deck) => deck.id) } }, { quizId: { in: quizzes.map((quiz) => quiz.id) } }] })),
       decks: decks.filter((_deck, index) => seenDecks[index]).map(({ id, name }) => ({ id, name })),
       quizzes: quizzes.filter((_quiz, index) => seenQuizzes[index]).map(({ id, name }) => ({ id, name })),
+      events: events.map(({ id, name }) => ({ id, name })),
     };
   }
 

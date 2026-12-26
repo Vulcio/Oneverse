@@ -16,7 +16,7 @@ export const screenBorrowing = (setId: string, all = false): ScreenBorrowing => 
 export function usePhoneSharing(setId: string): PhoneSharing | undefined {
   const { session } = useRouteContext({ from: "/_protected" });
   const open = !!session.features?.includes("phones");
-  return useMemo(() => (open ? { load: () => apiClient.getPhoneLink(setId), start: () => apiClient.startPhoneLink(setId), stop: () => apiClient.stopPhoneLink(setId) } : undefined), [open, setId]);
+  return useMemo(() => (open ? { load: () => apiClient.getPhoneLink(setId), start: () => apiClient.startPhoneLink(setId), setReadAhead: (readAhead: boolean) => apiClient.updatePhoneLink(setId, { readAhead }), stop: () => apiClient.stopPhoneLink(setId) } : undefined), [open, setId]);
 }
 
 const hosts = new Map<string, OperatorHost>();

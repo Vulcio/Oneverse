@@ -2,7 +2,7 @@ import type { BrandAssetKind } from "../../brands/index.js";
 import type { CreateBrandRequest, UpdateBrandRequest } from "../../requests/brands.js";
 import type { z } from "zod";
 import type { YouVersionSearchQuerySchema } from "../../requests/scriptures.js";
-import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
+import type { AskScreenRequest, BorrowScreenRequest, DeclineScreenRequestRequest, ConfirmScreenPairingRequest, CreateScreenPartRequest, CreateScreenThemeRequest, SaveScreenWidgetDefaultRequest, UpdatePhoneLinkRequest, UpdateScreenPartRequest, UpdateScreenRequest, UpdateScreenThemeRequest } from "../../requests/screens.js";
 import type { ScreenWidgetKind } from "../../screens/theme.js";
 import type { ScreenPartKind } from "../../screens/parts.js";
 import type { BiblePassage, BibleVersionBook, ImportedBible, YouVersionBible, YouVersionPassage, YouVersionSearchResult } from "../types/bibles.js";
@@ -16,6 +16,7 @@ export function screensEndpoints({ request }: EndpointContext) {
     getPhoneLink: (setlistId: string) => request<{ link: PhoneLink | null }>(`/setlists/${encodeURIComponent(setlistId)}/phones`),
     /** Turns a set's public link on, or gives the one it has. */
     startPhoneLink: (setlistId: string) => request<{ link: PhoneLink }>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "PUT" }),
+    updatePhoneLink: (setlistId: string, data: UpdatePhoneLinkRequest) => request<{ link: PhoneLink }>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "PATCH", body: JSON.stringify(data) }),
     /** Stopped at once, for good: shared again, it has another code. */
     stopPhoneLink: (setlistId: string) => request<void>(`/setlists/${encodeURIComponent(setlistId)}/phones`, { method: "DELETE" }),
     /** What a phone's code opens, without an account. */

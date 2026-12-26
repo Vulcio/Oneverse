@@ -38,7 +38,7 @@ Ouvrez-en un pour le voir en plus grand, avec sa taille, sa durée et qui l'a aj
 
 - changer son **Nom** ;
 - choisir sa **Présentation habituelle** : le recadrage et le point d'intérêt d'une photo, ou le début et la fin d'une vidéo ou d'un son. Chaque nouvelle utilisation part de là et peut la changer. Les déroulés où il est déjà ne changent pas, le fichier non plus ;
-- voir où il est **Utilisé dans**, et ouvrir ces déroulés, présentations et quiz ;
+- voir où il est **Utilisé dans**, et ouvrir ces déroulés, présentations et quiz ; les événements dont c'est l'[image](/fr/teams/#limage-dun-événement) y sont aussi ;
 - le **Télécharger**.
 
 ## Collections

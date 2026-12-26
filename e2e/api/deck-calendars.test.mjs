@@ -6,7 +6,9 @@
 // someone else's calendar on a slide.
 import { API, api, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 
-const plus = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+// From when it starts, so a run over midnight keeps its dates.
+const started = Date.now();
+const plus = (days) => new Date(started + days * 86400000).toISOString().slice(0, 10);
 const admin = await user("Deckcal global admin");
 sql(`update "User" set "isGlobalAdmin"=true where id='${admin.id}'`);
 const alice = await user("Deckcal alice");
@@ -43,7 +45,7 @@ const same = (is, wanted) => JSON.stringify(is) === JSON.stringify(wanted);
 // --- which events
 let r = await preview(alice, { teamId: youth.id });
 check("a team's calendar has its events shown on screens, each date, and its part of the organisation's", r.status === 200 && same(titles(r.body.events), ["Youth night", "Christmas lunch", "Youth night"]), JSON.stringify(r.body));
-check("…with when and where, and whose", same(Object.keys(r.body.events[0]).sort(), ["date", "endsAt", "id", "place", "startsAt", "team", "timeZone", "title", "type"]) && r.body.events[0].place === "The hall" && r.body.events[0].team === youth.name && r.body.events[1].team === null, JSON.stringify(r.body.events));
+check("…with when and where, and whose", same(Object.keys(r.body.events[0]).sort(), ["date", "endsAt", "id", "picture", "place", "startsAt", "team", "timeZone", "title", "type"]) && r.body.events[0].place === "The hall" && r.body.events[0].team === youth.name && r.body.events[1].team === null, JSON.stringify(r.body.events));
 check("…and what it leaves out, to mark; never a rehearsal", same(r.body.leftOut.map((one) => [one.title, one.canShow]), [["Leaders' meeting", true]]), JSON.stringify(r.body.leftOut));
 r = await preview(member, { teamId: youth.id });
 check("a member is told, but can't mark it", same(r.body.leftOut.map((one) => [one.title, one.canShow]), [["Leaders' meeting", false]]) && (await call(member, "PATCH", `/teams/${youth.id}/events/${meeting.id}`, { onScreens: true })).status === 403, JSON.stringify(r.body));

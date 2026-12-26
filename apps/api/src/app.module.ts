@@ -47,6 +47,7 @@ import { RegistrationsModule } from "./registrations/registrations.module.js";
 import { TeamsModule } from "./teams/teams.module.js";
 import { OrganizationsModule } from "./organizations/organizations.module.js";
 import { SeriesModule } from "./series/series.module.js";
+import { EventPicturesModule } from "./event-pictures/event-pictures.module.js";
 import { UsersModule } from "./users/users.module.js";
 import { WorksModule } from "./works/works.module.js";
 import { PublishingModule } from "./publishing/publishing.module.js";
@@ -91,6 +92,7 @@ import { LookupsModule } from "./lookups/lookups.module.js";
     TeamsModule,
     OrganizationsModule,
     SeriesModule,
+    EventPicturesModule,
     TeamEventsModule,
     RegistrationsModule,
     NotificationsModule,

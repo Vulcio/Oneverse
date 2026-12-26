@@ -29,7 +29,7 @@ In **New event**, **Type** picks one: the event takes its name as its title (unl
 
 **Make a set for each date**, in an event's dialog, is on by default (off in a team that only plans); with it, the team's **Leaders edit the set** says whether its leaders that date change its set, or only the team's admins (see [Who edits a date's set](/sets/#who-edits-a-dates-set)). An organisation's event chooses both on the organisation's Events. A set isn't only songs: it holds whatever the date shows and plays - Bible passages, slides, announcements. Turn it off for an event that needs none - a meeting: its dates get no set and no **Plan the set**. Turning it off on an existing event deletes its coming sets that are still empty (a set with something in it stays); turning it back on makes them again.
 
-**Shown on screens** lets a calendar on a [screen](/screens/#a-calendar-of-coming-events) or a [slide](/slides/#calendars) show the event: its title, time and place, never its people or its notes. It's off until you turn it on; an event type that has it turns it on for the events made from it. The type's **Colour on screens** marks its events there, those already made too.
+**Shown on screens** lets a calendar on a [screen](/screens/#a-calendar-of-coming-events) or a [slide](/slides/#calendars) show the event: its title, picture, time and place, never its people or its notes. It's off until you turn it on; an event type that has it turns it on for the events made from it. The type's **Colour on screens** marks its events there, those already made too.
 
 ### Availability
 
@@ -49,6 +49,12 @@ The positions you picked with **Join** are what you'd like to play that date - t
 An organisation's event that needs several of your teams shows once, on **My calendar** and in Oneverse's **Your next dates**, with your teams side by side: each with its own answer line, and each team's **Line-up** under it.
 
 The team's admins see, beside each date, how many members signed up, answered if needed, can't make it, and haven't answered. Clicking it opens **Who can play**: everyone's answer, with their notes and days away. An admin can answer there for a member who doesn't use Songverse; it shows as answered by them.
+
+### An event's picture
+
+A poster or a photo makes an event easy to recognise, on its page and on the calendars shown on [screens](/screens/#a-calendar-of-coming-events) and [slides](/slides/#calendars). On [the date's page](/teams/#a-dates-page), the event's admins press **Add a picture**, then **Choose a photo** or **From Media** (see [Media](/media/)). On a repeating event, **For** says whether it's for **All events** or **This event only**.
+
+An event without a picture shows its [series](/teams/#series)' picture, and failing that its [event type](/teams/#event-types)'s: set that one in the type's dialog, under **Picture**. On an organisation's event, the organisation's admins and its organiser choose the picture, for all its teams.
 
 ### A date's page
 

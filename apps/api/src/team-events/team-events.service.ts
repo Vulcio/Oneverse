@@ -9,6 +9,7 @@ import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations
 import { BookingsService } from "../locations/bookings.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { eventPictureKeys } from "../event-pictures/event-picture.js";
 import { announceCalendars } from "../screens/calendar-screens.js";
 import { leadersOn, signedUpFor, signupKey } from "./signups.js";
 import type { CreateTeamEventDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
@@ -570,8 +571,9 @@ export class TeamEventsService {
     const empty = event.dates.filter((row) => dateText(row.date) >= today && row.setlist && row.setlist._count.items === 0).map((row) => row.setlist!.id);
     // What speakers sent for its dates (issue #526) goes with it.
     const sent = await this.prisma.client.teamEventFile.findMany({ where: { eventId }, select: { storageKey: true } });
+    const pictures = await eventPictureKeys(this.prisma.client, { eventId });
     await this.prisma.client.teamEvent.delete({ where: { id: eventId } });
-    await this.storage.deleteUnreferenced(sent.map((file) => file.storageKey));
+    await this.storage.deleteUnreferenced([...sent.map((file) => file.storageKey), ...pictures]);
     await this.releaseSets(empty);
     if (event.onScreens) await announceCalendars(this.prisma.client, { teamId });
     // Those signed up for a coming date of it are told, once each.
@@ -585,7 +587,8 @@ export class TeamEventsService {
 
   /** A date's row and, while it has no songs, its set. */
   private async dropDate(rowId: string, setlist: { id: string; _count: { items: number } } | null) {
-    await this.prisma.client.teamEventDate.delete({ where: { id: rowId } });
+    const { pictureStorageKey } = await this.prisma.client.teamEventDate.delete({ where: { id: rowId }, select: { pictureStorageKey: true } });
+    if (pictureStorageKey) await this.storage.deleteUnreferenced([pictureStorageKey]);
     if (setlist) await this.releaseSets([setlist.id]);
   }
 

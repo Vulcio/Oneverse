@@ -6,9 +6,19 @@ import type { AddSeriesDatesRequest, CreateSeriesRequest, DecideSeriesRequestReq
 import type { DateRehearsals, EventFiles, SpeakerLink, SpeakerSlides, SpeakerUploadPage, LineupPlace, MemberEventAnswer, MyEventAnswer, OrganizationEvent, OrganizationEventDate, OrganizationEventTransfer, TeamAnswerRequest, TeamCalendarSettings, TeamEvent, TeamEventDateSummary, TeamEventType } from "../types/events.js";
 import type { Booking, BookingRequest, EventLocation, Resource } from "../types/places.js";
 import type { EventRegistration, MyRegistration, PublicRegistrationPage, RegistrationEntry, RegistrationForm, RegistrationList } from "../types/registrations.js";
-import type { EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary } from "../types/series.js";
+import type { EventPicture } from "../../slides/calendar.js";
+import type { EventDatePicture, EventDateSeries, EventSeriesCandidate, EventSeriesList, EventSeriesPage, EventSeriesSummary } from "../types/series.js";
 import type { TeamPosition } from "../types/teams.js";
 import type { EndpointContext } from "./context.js";
+
+/** An image sent, one of Media's named, or none (issue #947). */
+function pictureRequest(path: string, picture: Blob | string | null, query = ""): [string, RequestInit] {
+  if (picture === null) return [`${path}${query}`, { method: "DELETE" }];
+  if (typeof picture === "string") return [`${path}/from-media${query}`, { method: "PUT", body: JSON.stringify({ mediaId: picture }) }];
+  const form = new FormData();
+  form.append("file", picture, "picture");
+  return [`${path}${query}`, { method: "PUT", body: form }];
+}
 
 export function planningEndpoints({ request, baseUrl, getToken, failed }: EndpointContext) {
   return {
@@ -22,6 +32,12 @@ export function planningEndpoints({ request, baseUrl, getToken, failed }: Endpoi
     deleteSeries: (seriesId: string) => request<void>(`/series/${seriesId}`, { method: "DELETE" }),
     listSeriesCandidates: (seriesId: string) => request<EventSeriesCandidate[]>(`/series/${seriesId}/candidates`),
     addSeriesDates: (seriesId: string, data: AddSeriesDatesRequest) => request<EventSeriesPage>(`/series/${seriesId}/dates`, { method: "POST", body: JSON.stringify(data) }),
+    /** The picture a date of an event shows (issue #947), and what one may change of it. */
+    getDatePicture: (eventId: string, date: string) => request<EventDatePicture>(`/event-dates/${eventId}/${date}/picture`),
+    /** The date's own, or `whole`: its event's, every date of it. An image, one of Media's by its id, or null for none. */
+    setDatePicture: (eventId: string, date: string, picture: Blob | string | null, whole: boolean) => request<EventDatePicture>(...pictureRequest(`/event-dates/${eventId}/${date}/picture`, picture, `?whole=${whole}`)),
+    /** An event type's: its events' without one. */
+    setEventTypePicture: (typeId: string, picture: Blob | string | null) => request<{ picture: EventPicture | null }>(...pictureRequest(`/event-types/${typeId}/picture`, picture)),
     getDateSeries: (eventId: string, date: string) => request<EventDateSeries>(`/event-dates/${eventId}/${date}/series`),
     setDateSeries: (eventId: string, date: string, data: SetDateSeriesRequest) => request<EventDateSeries>(`/event-dates/${eventId}/${date}/series`, { method: "PUT", body: JSON.stringify(data) }),
     requestSeries: (eventId: string, date: string, data: RequestSeriesRequest) => request<{ id: string; name: string }>(`/event-dates/${eventId}/${date}/series-requests`, { method: "POST", body: JSON.stringify(data) }),

@@ -17,6 +17,7 @@ import { dateText, day, eventTeamOf, seriesTag, storedParts, TeamEventsService }
 import type { CreateTeamEventTypeDto, UpdateTeamEventTypeDto } from "../team-events/dto/team-events.dto.js";
 import type { CreateOrganizationEventDto, UpdateOrganizationEventDto } from "./dto/organization-events.dto.js";
 import { announceCalendars } from "../screens/calendar-screens.js";
+import { StorageService } from "../storage/storage.service.js";
 import { OrganizationsService } from "./organizations.service.js";
 
 type Viewer = Pick<AuthenticatedUser, "id" | "isGlobalAdmin">;
@@ -54,6 +55,7 @@ export class OrganizationEventsService {
     private readonly feeds: CalendarFeedService,
     private readonly bookings: BookingsService,
     private readonly access: AccessPolicyService,
+    private readonly storage: StorageService,
   ) {}
 
   /** The viewer's role in the organisation; not in it: not found. */
@@ -421,6 +423,7 @@ export class OrganizationEventsService {
     if ((await this.role(viewer, organizationId)) !== "ADMIN") throw new ForbiddenException("Only the organisation's admins delete its events");
     for (const part of event.teamEvents) await this.events.remove(part.teamId, part.id, viewer.id, true);
     await this.prisma.client.organizationEvent.delete({ where: { id: eventId } });
+    if (event.pictureStorageKey) await this.storage.deleteUnreferenced([event.pictureStorageKey]);
     if (event.onScreens) await announceCalendars(this.prisma.client, { organizationId });
   }
 
