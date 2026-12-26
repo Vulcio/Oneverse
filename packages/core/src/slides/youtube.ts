@@ -19,6 +19,11 @@ export function deckYouTubeLink(input: string): { video: string; start?: number 
   return { video: link.value, ...(link.startSeconds ? { start: link.startSeconds } : {}) };
 }
 
+/** The same among words searched for (issue #997): only an address, since a word of eleven letters could be an ID. */
+export function searchedYouTubeLink(query: string): { video: string; start?: number } | null {
+  return /youtu/i.test(query) ? deckYouTubeLink(query) : null;
+}
+
 /** The address a screen plays it from: YouTube's privacy-enhanced player, without its controls, as the slide says. `origin`: the page that runs it (issue #995), through YouTube's own API; `waits`: not started until that page does. */
 export function deckYouTubeEmbed(element: Pick<YouTube, "video" | "start" | "end" | "loop" | "muted">, { origin, waits = false }: { origin?: string; waits?: boolean } = {}): string {
   const query = new URLSearchParams({ autoplay: waits ? "0" : "1", controls: "0", playsinline: "1", rel: "0", disablekb: "1", iv_load_policy: "3", mute: element.muted ? "1" : "0" });

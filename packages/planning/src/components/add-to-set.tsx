@@ -4,7 +4,10 @@ import {
   ApiError,
   foldSearchWords,
   formatSongbookReference,
+  searchedYouTubeLink,
   songCredit,
+  deckVideoTime,
+  deckYouTubePicture,
   defaultPassageBooks, suggestPassages,
   versesReference,
   type ApiClient,
@@ -103,7 +106,9 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const shows = (kind: Kind) => filter === "all" || filter === kind;
 
   // Songs (issues #328, #621): the library's search, among those that can go in this set.
-  const { q, songs, entries, lyrics, searching } = useSongSearch({ api }, shows("songs") ? query : "", { inLyrics: true, addableTo: set.id, limit: SONG_LIMIT });
+  // A YouTube link pasted among the words (issue #997): its video.
+  const tube = useMemo(() => searchedYouTubeLink(query), [query]);
+  const { q, songs, entries, lyrics, searching } = useSongSearch({ api }, shows("songs") && !tube ? query : "", { inLyrics: true, addableTo: set.id, limit: SONG_LIMIT });
   const [recent, setRecent] = useState<FoundSong[]>([]);
   // One's own song going into a team's set: shared with the team or moved to it first (issue #331).
   const [asking, setAsking] = useState<{ id: string; title: string } | null>(null);
@@ -273,9 +278,27 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
   const words = query.trim();
   const canSearchWords = shows("bible") && !!youversion && !passage && !missing && !verses && words.length >= WORDS_MIN;
   const groups: { key: string; heading: string; rows: ReactNode[] }[] = [
+    {
+      key: "youtube",
+      heading: t("sets.addTo.video"),
+      rows: tube
+        ? [
+            <Row
+              key="youtube"
+              icon={ICONS.video}
+              picture={deckYouTubePicture(tube.video)}
+              label={t("sets.media.youtubeName")}
+              detail={tube.start ? t("sets.addTo.youtubeFrom", { time: deckVideoTime(tube.start) }) : t("sets.media.youtubeHint")}
+              disabled={busy}
+              testId="set-add-youtube"
+              onSelect={() => void add({ media: { name: t("sets.media.youtubeName"), shown: { kind: "video", youtube: tube.video, ...(tube.start && { start: tube.start }) } } }, t("sets.media.youtubeName"))}
+            />,
+          ]
+        : [],
+    },
     // A passage named in full comes first; a book that only starts so, after the songs.
     { key: "passage", heading: t("sets.addTo.bible"), rows: passage || filter === "bible" ? passageRows : [] },
-    { key: "songs", heading: q ? t("sets.addTo.songs") : t("sets.addTo.recentSongs"), rows: titled },
+    { key: "songs", heading: q ? t("sets.addTo.songs") : t("sets.addTo.recentSongs"), rows: tube ? [] : titled },
     { key: "lyrics", heading: t("search.lyrics"), rows: worded },
     { key: "books", heading: t("sets.addTo.bible"), rows: passage || filter === "bible" ? [] : passageRows },
     { key: "verses", heading: t("biblePage.searchVerses"), rows: (verses?.found ?? []).map((verse) => <Row key={verse.id} icon={BookOpen} label={verse.reference} detail={version?.name ?? null} disabled={busy} testId="set-add-verse" onSelect={() => addPassage(verse.reference)} />) },
@@ -286,7 +309,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
       heading: t("sets.addTo.more"),
       rows: [
         ...(canSearchWords ? [<Row key="words" icon={Search} label={t("sets.addTo.searchBible", { query: words })} detail={version?.name ?? null} hint={null} disabled={busy} testId="set-add-search-bible" onSelect={() => void searchWords()} />] : []),
-        ...(filter === "all" && words ? [<Row key="text" icon={Text} label={t("sets.addTo.writeText", { title: words })} detail={t("sets.text.addHint")} hint={null} disabled={busy} testId="set-add-write" onSelect={() => setFilter("text")} />] : []),
+        ...(filter === "all" && words && !tube ? [<Row key="text" icon={Text} label={t("sets.addTo.writeText", { title: words })} detail={t("sets.text.addHint")} hint={null} disabled={busy} testId="set-add-write" onSelect={() => setFilter("text")} />] : []),
       ],
     },
   ].filter((group) => group.rows.length > 0);
@@ -445,7 +468,7 @@ function AddPanel({ set, features, onAdded, segmentId, onClose }: AddToSetProps 
         ) : null}
         {error && !asking && !askingDeck ? <FieldError>{error}</FieldError> : null}
         {/* A song that isn't there is asked for (issue #621). */}
-        {limits && filter !== "text" && shows("songs") && words && !passage && !missing ? (
+        {limits && !tube && filter !== "text" && shows("songs") && words && !passage && !missing ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground" data-testid="set-add-requests-left">
               {requestsLeft === null ? t("songRequests.notFound") : requestsLeft === 0 ? t("songRequests.noneLeft") : t("songRequests.left", { count: requestsLeft })}
@@ -510,7 +533,7 @@ function CloseKey() {
 }
 
 /** One result: what it is, what it says of itself, and what picking it does (adds it, unless said otherwise). */
-function Row({ icon: Icon, label, detail, hint, disabled, testId, onSelect }: { icon: LucideIcon; label: string; detail: string | null; hint?: string | null; disabled: boolean; testId: string; onSelect: () => void }) {
+function Row({ icon: Icon, picture, label, detail, hint, disabled, testId, onSelect }: { icon: LucideIcon; picture?: string; label: string; detail: string | null; hint?: string | null; disabled: boolean; testId: string; onSelect: () => void }) {
   const { t } = useTranslation();
   return (
     <CommandItem
@@ -520,7 +543,7 @@ function Row({ icon: Icon, label, detail, hint, disabled, testId, onSelect }: { 
       className="group/row"
       data-testid={testId}
     >
-      <Icon />
+      {picture ? <img src={picture} alt="" className="aspect-video w-20 shrink-0 rounded bg-muted object-cover" /> : <Icon />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{label}</span>
         {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}

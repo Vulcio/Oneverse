@@ -6058,6 +6058,7 @@ const fr: Messages = {
       notInVersion: "{{reference}} n'est pas dans {{version}}. Choisissez une autre version.",
       searchBible: "Rechercher « {{query}} » dans la Bible",
       writeText: "Écrire un texte : « {{title}} »",
+      youtubeFrom: "YouTube, à partir de {{time}}",
       added: "{{name}} est dans le déroulé.",
       staysOpen: "Reste ouvert, pour en ajouter plusieurs.",
       done: "Terminé",
@@ -6838,6 +6839,8 @@ const fr: Messages = {
     retry: "Réessayer",
   },
   search: {
+    youtube: "Ajouter cette vidéo YouTube à un déroulé",
+    youtubeNoSet: "C'est une vidéo YouTube. Vous n'avez aucun déroulé à venir que vous pouvez modifier pour l'y mettre.",
     lyrics: "Dans les paroles",
     inLyrics: "Dans les paroles",
     lyricsTooShort: "Trois lettres au moins pour chercher dans les paroles",

@@ -6058,6 +6058,7 @@ const en = {
       notInVersion: "{{version}} doesn't have {{reference}}. Pick another version.",
       searchBible: "Search the Bible for “{{query}}”",
       writeText: "Write a text: “{{title}}”",
+      youtubeFrom: "YouTube, from {{time}}",
       added: "{{name}} is in the set.",
       staysOpen: "Stays open, to add several.",
       done: "Done",
@@ -6839,6 +6840,8 @@ const en = {
     retry: "Try again",
   },
   search: {
+    youtube: "Add this YouTube video to a set",
+    youtubeNoSet: "That's a YouTube video. You have no coming set you can change to put it in.",
     lyrics: "In the lyrics",
     inLyrics: "In lyrics",
     lyricsTooShort: "Three letters at least to search the lyrics",

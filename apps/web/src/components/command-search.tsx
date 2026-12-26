@@ -1,6 +1,6 @@
-import { defaultPassageBooks, foldSearchWords, formatSongbookReference, partialEntryDigits, SONGBOOK_HIT_LIMITS, suggestPassages, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
+import { deckYouTubePicture, defaultPassageBooks, foldSearchWords, formatSongbookReference, partialEntryDigits, searchedYouTubeLink, SONGBOOK_HIT_LIMITS, suggestPassages, type LyricsMatch, type SongbookEntryHit } from "@oneverse/core";
 import { useNavigate, useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
-import { BookOpen, BookText, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, BookText, Hash, LayoutGrid, ListEnd, ListMusic, ListPlus, Music, Quote, RadioTower, Search, Users, Video, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMyOrganizations } from "@oneverse/planning/organizations";
@@ -23,7 +23,7 @@ const OTHER_LIMIT = 5;
 // Songbook references beside a song: the first two, then "+2".
 const SHOWN_REFERENCES = 2;
 
-type Kind = "live" | "passages" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "sets" | "songbooks" | "teams" | "apps";
+type Kind = "youtube" | "live" | "passages" | "entries" | "entriesPrefix" | "entriesContains" | "songs" | "lyrics" | "sets" | "songbooks" | "teams" | "apps";
 interface Result {
   kind: Kind;
   id: string;
@@ -39,7 +39,7 @@ interface Result {
   /** Found in the lyrics: the line, shown under the title. */
   lyrics?: LyricsMatch;
 }
-const ICONS: Record<Kind, LucideIcon> = { live: RadioTower, passages: BookText, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
+const ICONS: Record<Kind, LucideIcon> = { youtube: Video, live: RadioTower, passages: BookText, entries: Hash, entriesPrefix: Hash, entriesContains: Hash, songs: Music, lyrics: Quote, sets: ListMusic, songbooks: BookOpen, teams: Users, apps: LayoutGrid };
 
 
 /**
@@ -140,13 +140,15 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   // In the songs' words too (issue #221): off unless turned on, remembered on the device.
   const [inLyrics, setInLyrics] = useInLyrics();
   // The songs: the same search as a set's Add songs (issue #328).
-  const { q, lyricsQuery, songs, entries, lyrics, searching } = useSongSearch(query, { inLyrics, moreEntries, limit: SONG_LIMIT });
+  // A YouTube link (issue #997): the sets its video can go in, and nothing else.
+  const youtube = useMemo(() => searchedYouTubeLink(query), [query]);
+  const { q, lyricsQuery, songs, entries, lyrics, searching } = useSongSearch(youtube ? "" : query, { inLyrics, moreEntries, limit: SONG_LIMIT });
   // Another search: the first of each group of numbers again.
   useEffect(() => setMoreEntries(false), [q]);
 
   // "Exode 14" (issue #803): the Bible opens there, for those it's turned on for.
   const hasBible = bibleTurnedOn(teams, useMyOrganizations());
-  const passages = useMemo(() => (hasBible ? suggestPassages(query, defaultPassageBooks(i18n.language.startsWith("fr") ? "fr" : "en")) : []), [hasBible, query, i18n.language]);
+  const passages = useMemo(() => (hasBible && !youtube ? suggestPassages(query, defaultPassageBooks(i18n.language.startsWith("fr") ? "fr" : "en")) : []), [hasBible, youtube, query, i18n.language]);
 
   const results = useMemo(() => {
     const go = (open: () => void) => () => {
@@ -179,6 +181,35 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
               .finally(() => setAdding(false));
           }
         : undefined;
+    if (youtube) {
+      const today = todayIso();
+      const name = t("sets.media.youtubeName");
+      const put = (setId: string) => () => {
+        if (adding) return;
+        setAdding(true);
+        setAddError(null);
+        apiClient
+          .addSetlistItem(setId, { media: { name, shown: { kind: "video", youtube: youtube.video, ...(youtube.start && { start: youtube.start }) } } })
+          .then(async () => {
+            onDone();
+            // In Live, one stays where one is.
+            if (mode !== "live") await navigate({ to: "/sets/$setlistId", params: { setlistId: setId } });
+            await router.invalidate();
+          })
+          .catch((error: unknown) => setAddError(error instanceof Error ? error.message : String(error)))
+          .finally(() => setAdding(false));
+      };
+      return sortSets(setlists, "")
+        .filter((set) => set.canEdit && (set.id === onSet || !set.eventDate || set.eventDate >= today))
+        .sort((a, b) => Number(b.id === onSet) - Number(a.id === onSet))
+        .map((set): Result => ({
+          kind: "youtube",
+          id: set.id,
+          label: setlistTitle(set, t, i18n.language),
+          detail: [set.name && set.eventDate ? formatSetDate(set.eventDate, i18n.language, "short") : null, set.teamName].filter(Boolean).join(" · ") || null,
+          open: put(set.id),
+        }));
+    }
     const syncOn = !!syncSet && sync.setId === syncSet.id && sync.status !== "off";
     const liveActions: { id: string; label: string; run: () => void; shown: boolean }[] = syncSet
       ? [
@@ -275,7 +306,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         : []),
     ];
     return byKind;
-  }, [passages, entries, songs, lyrics, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
+  }, [youtube, onSet, adding, passages, entries, songs, lyrics, setlists, songbooks, teams, apps, appName, q, mode, t, i18n.language, navigate, router, onDone, liveSet, playingItemId, syncSet, sync.setId, sync.status, sync.leading]);
 
   function onKeyDown(event: ReactKeyboardEvent) {
     // Alt+L: in the lyrics too, or not (by the key's place: a Mac's Option+L types "¬").
@@ -284,7 +315,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
     event.preventDefault();
   }
 
-  const groups = (["live", "passages", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "sets", "songbooks", "teams", "apps"] as const)
+  const groups = (["youtube", "live", "passages", "entries", "entriesPrefix", "entriesContains", "songs", "lyrics", "sets", "songbooks", "teams", "apps"] as const)
     .map((kind) => ({ kind, items: results.filter((result) => result.kind === kind) }))
     .filter((group) => group.items.length > 0);
 
@@ -315,6 +346,12 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         <CommandDialogClose className="rounded border px-1.5 text-xs text-muted-foreground hover:text-foreground">Esc</CommandDialogClose>
       </CommandInput>
       <CommandList aria-label={t("search.label")}>
+        {youtube ? (
+          <div className="flex items-center gap-3 px-2 py-2" data-testid="search-youtube-video">
+            <img src={deckYouTubePicture(youtube.video)} alt="" className="aspect-video w-24 shrink-0 rounded-md bg-muted object-cover" />
+            <p className="text-sm">{results.length ? t("sets.media.youtubeName") : t("search.youtubeNoSet")}</p>
+          </div>
+        ) : null}
         {groups.map((group) => (
           <CommandGroup
             key={group.kind}

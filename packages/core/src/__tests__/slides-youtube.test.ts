@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DeckDocumentSchema, deckFillHolder, deckReadVideoTime, deckVideoTime, deckYouTubeEmbed, deckYouTubeLink } from "../index.js";
+import { DeckDocumentSchema, deckFillHolder, deckReadVideoTime, deckVideoTime, deckYouTubeEmbed, deckYouTubeLink, searchedYouTubeLink } from "../index.js";
 
 // YouTube videos on slides (issue #688).
 describe("deckYouTubeLink", () => {
@@ -9,6 +9,12 @@ describe("deckYouTubeLink", () => {
     expect(deckYouTubeLink("https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed")).toEqual({ video: "dQw4w9WgXcQ" });
     expect(deckYouTubeLink("https://youtube.com/shorts/dQw4w9WgXcQ")).toEqual({ video: "dQw4w9WgXcQ" });
     expect(deckYouTubeLink("  dQw4w9WgXcQ ")).toEqual({ video: "dQw4w9WgXcQ" });
+  });
+
+  it("in a search (issue #997), only from an address: a word of eleven letters isn't an ID", () => {
+    expect(searchedYouTubeLink(" https://youtu.be/dQw4w9WgXcQ?t=42 ")).toEqual({ video: "dQw4w9WgXcQ", start: 42 });
+    expect(searchedYouTubeLink("Hallelujahs")).toBeNull();
+    expect(searchedYouTubeLink("youtube")).toBeNull();
   });
 
   it("takes nothing else", () => {

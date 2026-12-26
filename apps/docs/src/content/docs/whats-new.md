@@ -45,6 +45,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Sets and planning
 
+- Paste a YouTube link in **Add to the set** or in the search box (Ctrl K) to put the video in a set (see [Songs in a set](/sets/#songs-in-a-set)).
 - Share a set with people, teams or organisations by name, to view or to edit, without sending a link: it shows in their sets (see [Sharing a set](/sets/#sharing-a-set)).
 - Segments in a set: headings such as Welcome, Announcements, Worship or Message, each with what's in it, moved together. An event type can keep its usual ones, so each new date's set starts with them, and a segment can belong to another team, which prepares that part alone (see [Segments](/sets/#segments)).
 - Photos, videos and audio straight into a set, without making a presentation: several photos make a gallery, iPhone photos (HEIC) included, with a time for each or for all, a crop and a point of interest for each photo, and styles (a slow zoom, prints on a canvas); a video is a file or a YouTube link; audio is one track or a playlist. Videos and tracks can start and stop where you choose (see [Photos, videos and audio](/sets/#photos-videos-and-audio)).

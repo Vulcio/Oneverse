@@ -296,6 +296,35 @@ try {
     }
   });
 
+  await step("a YouTube link pasted in Add to the set's search, then in the search box (issue #997)", async () => {
+    await page.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 204, body: "" }));
+    const tubes = async () => (await api(leader, "GET", `/setlists/${set.id}`)).items.filter((item) => item.deck?.media?.youtube);
+    const before = (await tubes()).length;
+    const panel = await addToSet(page);
+    await panel.getByTestId("set-add-search").fill("https://youtu.be/dQw4w9WgXcQ?t=42");
+    await panel.getByTestId("set-add-youtube").getByText("YouTube, from 0:42").waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/add-link.png` });
+    await page.keyboard.press("Enter");
+    await panel.getByTestId("set-add-status").getByText("YouTube video is in the set.").waitFor();
+    let now = await tubes();
+    if (now.length !== before + 1 || now.at(-1).deck.media.youtube !== "dQw4w9WgXcQ" || now.at(-1).deck.media.start !== 42) throw new Error(JSON.stringify(now.map((item) => item.deck)));
+    await closeAddToSet(page);
+    // From anywhere: the sets it can go in, not a search of its letters.
+    await page.goto(`${WEB}/library`);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await page.getByTestId("search-youtube-video").waitFor();
+    const choice = page.getByTestId("search-youtube").getByText(`Media web ${stamp}`);
+    await choice.waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/search-link.png` });
+    await choice.click();
+    await page.waitForURL(`${WEB}/sets/${set.id}`);
+    await row("YouTube video").nth(1).waitFor();
+    now = await tubes();
+    if (now.length !== before + 2) throw new Error(`${now.length}`);
+  });
+
   await step("a gallery turned into a presentation, to open in Oneverse Slides", async () => {
     await row("Camp").getByRole("link", { name: "Camp" }).click();
     await page.getByTestId("turn-into-slides").click();
