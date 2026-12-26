@@ -1,4 +1,4 @@
-import { clockOffset, LiveCommands, PulseDoor, resumeScreens, samePresenting, stageOnlyLayers, SYNC_PATH, syncDeviceId, type ClockSample, type SyncClientMessage, type SyncPresenting, type SyncServerMessage, type SyncSession, type SyncStageCommand } from "@oneverse/core";
+import { clockOffset, followPlayed, LiveCommands, PulseDoor, resumeScreens, samePresenting, stageOnlyLayers, SYNC_PATH, syncDeviceId, type ClockSample, type SyncClientMessage, type SyncPresenting, type SyncServerMessage, type SyncSession, type SyncStageCommand } from "@oneverse/core";
 import { useSyncExternalStore } from "react";
 import type { OperatorHost, OperatorLive } from "../host";
 
@@ -145,6 +145,10 @@ export function createLiveClient({ apiUrl, token, pass }: { apiUrl: string; toke
       // One of the set's quizzes changed (issue #709).
       case "quiz":
         emit({ quizChanged: (state.quizChanged ?? 0) + 1 });
+        return;
+      // Where a screen has its slide's video (issue #995).
+      case "played":
+        emit({ played: followPlayed(state.played, message) });
         return;
       case "pass":
         if (message.setId !== setId) return;

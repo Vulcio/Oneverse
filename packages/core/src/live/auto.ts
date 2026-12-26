@@ -1,5 +1,6 @@
 import type { SetAutoNext, SetlistItemTimer } from "../requests/sets.js";
 import { slideKey, stepSlide, type ScreenSlide } from "../screens/index.js";
+import { playbackOn } from "../sync/playback.js";
 import { stageTimers, SYNC_MAIN_TIMER, type SyncAuto, type SyncPresenting, type SyncStage } from "../sync/index.js";
 
 /**
@@ -60,7 +61,7 @@ export function countdownEndsAt(stage: SyncStage | null): number | null {
 /**
  * The timing for what's presented, at `now` (server time, ms), from what it
  * was (`before`): when the next move comes, and to what. Null: nothing here
- * moves on by itself. Held or black, the time stops, and goes on from there.
+ * moves on by itself. Held, black or its video paused, the time stops, and goes on from there.
  * `item`: the one presented; `next`: the one that follows it (autoFollowing,
  * the first with something to show), null at the end.
  */
@@ -68,32 +69,39 @@ export function autoTiming({ presenting, item, next, endsAt, before, now }: { pr
   const here = before?.itemId === presenting.itemId ? before : null;
   // Hold is for the item it was pressed on: moving to another lifts it.
   const held = here?.held === true;
-  const paused = held || presenting.black;
+  const shown = item.slides?.[presenting.slide];
+  // Its video paused by whoever presents (issue #995): the set waits with it.
+  const playback = playbackOn(presenting, shown);
+  const paused = held || presenting.black || playback?.playing === false;
   const sameSlide = here?.slide === presenting.slide;
   // The time it stood still isn't counted: taken off as it goes on, or as another slide is shown meanwhile.
   const settled = here?.pausedAt !== undefined && (!paused || !sameSlide);
   const still = settled ? now - here!.pausedAt! : 0;
   const since = here ? here.since + still : now;
-  const slideSince = here && sameSlide ? here.slideSince + still : now;
+  const pausedAt = settled ? now : (here?.pausedAt ?? now);
 
   const slides = item.slides;
   const further = slides ? stepSlide(slides, presenting.slide, 1) : null;
   const step = further ?? (slides?.length && item.loops && autoNextOf(item)?.when !== "finished" ? 0 : null);
-  const seconds = item.autoplay ? slides?.[presenting.slide]?.deck?.advance : undefined;
+  const seconds = item.autoplay ? shown?.deck?.advance : undefined;
+  // A slide whose video was moved or whose speed was changed lasts from where that put it.
+  const asked = playback && playback.from === playback.to && seconds !== undefined ? playback : null;
+  const played = asked ? (asked.position - (shown?.deck?.plays?.start ?? 0)) / asked.speed : 0;
+  const slideSince = asked ? (asked.playing ? asked.at : pausedAt) - played * 1000 : here && sameSlide ? here.slideSince + still : now;
+  const slideEnds = slideSince + ((seconds ?? 0) / (asked?.speed ?? 1)) * 1000;
   const moves: { at: number | null; to: SyncPresenting; item: boolean }[] = [];
-  if (step !== null && seconds !== undefined) moves.push({ at: slideSince + seconds * 1000, to: presents(item, step), item: false });
+  if (step !== null && seconds !== undefined) moves.push({ at: slideEnds, to: presents(item, step), item: false });
   const autoNext = autoNextOf(item);
   if (autoNext && next) {
     const to = presents(next, 0);
     if (autoNext.when === "after") moves.push({ at: since + autoNext.seconds * 1000, to, item: true });
     else if (item.timer?.kind === "countdown") moves.push({ at: endsAt, to, item: true });
-    else if (step === null && seconds !== undefined) moves.push({ at: slideSince + seconds * 1000, to, item: true });
+    else if (step === null && seconds !== undefined) moves.push({ at: slideEnds, to, item: true });
   }
   // One slide shown again and again is that slide staying.
   const real = moves.filter((move) => move.to.itemId !== presenting.itemId || move.to.slide !== presenting.slide);
   if (real.length === 0) return null;
   const move = real.reduce((first, one) => (one.at !== null && (first.at === null || one.at < first.at) ? one : first));
-  const pausedAt = settled ? now : (here?.pausedAt ?? now);
   const waits = autoWaitsForTimer(item);
   return {
     itemId: presenting.itemId,

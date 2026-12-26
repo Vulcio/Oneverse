@@ -23,6 +23,7 @@ import { setlistTitle } from "@oneverse/screen/lib/set-items";
 import { useLive, useOperatorHost } from "../host";
 import { PhoneSharingButton } from "./phone-sharing";
 import { ContinueOnPulse } from "./continue-on-pulse";
+import { MediaControls } from "./media-controls";
 import { MovesOn } from "./moves-on";
 import { Rundown, useOperatorItems, type OperatorItem } from "./operator-rundown";
 import { MessageCard, OperatorPresetsProvider, TimersCard } from "./operator-stage";
@@ -82,7 +83,7 @@ export function OperatorConsole({
 }) {
   const { t, i18n } = useTranslation();
   const sync = useLive();
-  const { sendStage: send, phones } = useOperatorHost();
+  const { sendStage: send, phones, present } = useOperatorHost();
   const [drawer, setDrawer] = useState(false);
   const items = useOperatorItems(copy);
   const [screensChanged, setScreensChanged] = useState(0);
@@ -135,6 +136,7 @@ export function OperatorConsole({
       ) : (
         <OperatorPresetsProvider>
           <ControlBar items={items} expected={expected} onScreens={() => setDrawer(true)} />
+          <MediaControls slides={items.find((one) => one.itemId === sync.session?.presenting?.itemId)?.slides ?? []} presenting={sync.session?.presenting ?? null} onPresent={present} />
           <MovesOn titleOf={(id) => items.find((one) => one.itemId === id)?.title} />
           {/* The slides first (issue #358): the running order down the left, along the top or hidden (Display options), and the timers and messages a tab away. */}
           <div className={cn("grid items-start gap-5", rundown === "left" && "grid-cols-[13rem_minmax(0,1fr)]")} data-testid="operator-columns" data-rundown={rundown ?? "off"}>

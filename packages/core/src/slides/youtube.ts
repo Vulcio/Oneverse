@@ -19,15 +19,19 @@ export function deckYouTubeLink(input: string): { video: string; start?: number 
   return { video: link.value, ...(link.startSeconds ? { start: link.startSeconds } : {}) };
 }
 
-/** The address a screen plays it from: YouTube's privacy-enhanced player, without its controls, as the slide says. */
-export function deckYouTubeEmbed(element: Pick<YouTube, "video" | "start" | "end" | "loop" | "muted">): string {
-  const query = new URLSearchParams({ autoplay: "1", controls: "0", playsinline: "1", rel: "0", disablekb: "1", iv_load_policy: "3", mute: element.muted ? "1" : "0" });
+/** The address a screen plays it from: YouTube's privacy-enhanced player, without its controls, as the slide says. `origin`: the page that runs it (issue #995), through YouTube's own API; `waits`: not started until that page does. */
+export function deckYouTubeEmbed(element: Pick<YouTube, "video" | "start" | "end" | "loop" | "muted">, { origin, waits = false }: { origin?: string; waits?: boolean } = {}): string {
+  const query = new URLSearchParams({ autoplay: waits ? "0" : "1", controls: "0", playsinline: "1", rel: "0", disablekb: "1", iv_load_policy: "3", mute: element.muted ? "1" : "0" });
   if (element.start) query.set("start", String(element.start));
   if (element.end) query.set("end", String(element.end));
   // YouTube loops one video only as a playlist of itself.
   if (element.loop) {
     query.set("loop", "1");
     query.set("playlist", element.video);
+  }
+  if (origin) {
+    query.set("enablejsapi", "1");
+    query.set("origin", origin);
   }
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(element.video)}?${query}`;
 }

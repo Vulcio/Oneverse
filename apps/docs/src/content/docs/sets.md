@@ -141,6 +141,8 @@ A file is an MP4, MOV or WebM, 300 MB at most unless your organisation or server
 
 A browser plays no sound on a page nobody has clicked yet. On a new screen, click once or press a key, or videos play without their sound and audio isn't heard.
 
+While one is on the screens, whoever runs them can pause it, move in it, change its speed, turn its sound off or pick YouTube's subtitles (see [Running a video or a sound](/screens/#running-a-video-or-a-sound)).
+
 The pencil button (**Edit** and its name) changes all of this later: photos or tracks added, moved or taken out, another video, another name. Screens showing the set take the change in a moment. With [Moving on by itself](#moving-on-by-itself), the next item starts once the last photo's time is over, or the video or the last track has played to its end; for a YouTube video, someone moves on, or pick a time. Where Oneverse Slides is open to you, **Turn into a presentation** on the item's page makes it one of your presentations, to add words and more.
 
 ### Presentations

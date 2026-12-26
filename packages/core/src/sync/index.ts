@@ -1,3 +1,4 @@
+import type { MediaPlayback, MediaPlayed, ScreenPlayed } from "./playback.js";
 import type { SyncPointed } from "./pointing.js";
 import type { SyncNamedTimer, SyncTimer } from "../screens/timers.js";
 import { SCREEN_SWITCHABLE_LAYERS, type ScreenSwitchableLayer } from "../screens/theme.js";
@@ -105,6 +106,8 @@ export interface SyncPresenting {
    * (`to`), so a command that only moves on needn't say it again.
    */
   pressed?: { slide: string; from: number; to: number; list: DeckPress[] };
+  /** The slide's video or sound, run by whoever presents (issue #995); kept as `pressed` is. Left out: it plays by itself. */
+  playback?: MediaPlayback;
 }
 
 /** A screen as it's told what it is (issue #186). */
@@ -552,6 +555,8 @@ export type SyncClientMessage =
   | { type: "present"; presenting: SyncPresenting | null; basedOn?: number }
   /** Pointing at the presentation's slide on the screens (issue #890), from anyone who may present: passed on, never kept. Unanswered. */
   | ({ type: "point" } & SyncPointed)
+  /** From a screen: where the video of the slide it shows is (issue #995), as it changes and every couple of seconds. */
+  | ({ type: "played" } & MediaPlayed)
   /** `played`: the set's songs the leader played (issue #200), all of them, in place of the session's. */
   | { type: "update"; metronome?: SyncMetronome | null; stems?: SyncStems | null; itemId?: string | null; presenting?: SyncPresenting | null; presentingBasedOn?: number; playback?: Record<string, PlaybackSource | null>; played?: string[] }
   /** Someone who moves the screens lets another person in the set move them too, live, or stops them (issues #305, #561). */
@@ -680,6 +685,8 @@ export type SyncServerMessage =
   | { type: "watching-set"; setId: string }
   /** What someone presenting points at (issue #890), as they do: for the set's screens to draw, on that slide only. */
   | ({ type: "pointed" } & SyncPointed)
+  /** Where a screen's video is (issue #995), to whoever may present. */
+  | ({ type: "played" } & ScreenPlayed)
   /** One's notifications changed (one came, or was read elsewhere): the bell reads its count again (issue #27). */
   | { type: "notifications" }
   /** A watched song's notes changed (added, edited, resolved, deleted, replied to): read them again - with one's own rights, the signal carries nothing. */

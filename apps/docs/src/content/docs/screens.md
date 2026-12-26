@@ -137,6 +137,19 @@ An item can start the next one, a presentation can play by its slides' times and
 
 Moving the screens by hand never breaks anything: the time starts again for the slide you chose. The leader's Live goes to each item with the screens. In a room that runs on [Pulse](/screens/#when-the-internet-goes-continue-on-pulse) without internet, slides still move on by their times, but the next item waits for someone.
 
+### Running a video or a sound
+
+While a video or a sound is on the screens, a file's or YouTube's, the operator's view and Live's present panel have its controls:
+
+- **Play** and **Pause**; **Stop** goes back to its beginning and waits there; **Start again** plays it from its beginning.
+- The bar shows the time played, and on its right the time left. Drag it to go anywhere, playing or paused.
+- **Speed**, from 0.5× to 2×, and **Without its sound**.
+- For a YouTube video, its subtitles: **Subtitles off**, or one of the languages the video has them in. They're off until you pick one.
+
+It plays on the screens, not on your device, and every screen keeps to the same place, one that comes on late too. The screens say where they are: until one does, there's no bar. "Playing without its sound" means nobody has clicked that screen's page since it opened: click it once, or press a key of its remote. In a set that moves on by itself, the time waits while the video is paused, and follows where you move it. What you changed lasts until another slide is shown.
+
+The language a YouTube video is heard in can't be picked: YouTube keeps that for its own site and plays the video's original. A slide with several videos has the controls of the first. A screen that runs on [Pulse](/screens/#when-the-internet-goes-continue-on-pulse) itself doesn't follow them yet.
+
 ### When a screen loses the network
 
 A screen keeps its set on the device: every song's words and chords, its template, and the template's pictures, videos and fonts. When the network drops, it goes on showing the slide it had, with a small sign in a corner, and the keys on the screen itself move the slides meanwhile: a TV remote, a keyboard or a presenter clicker.

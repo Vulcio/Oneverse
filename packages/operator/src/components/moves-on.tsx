@@ -25,6 +25,8 @@ export function MovesOn({ titleOf, disabled = false, className }: { titleOf?: (i
     ? t("screens.movesOn.black")
     : auto.held
       ? t("screens.movesOn.held")
+      : presenting.playback?.playing === false && time === null
+        ? t("screens.movesOn.paused")
       : time === null
         ? t("screens.movesOn.waiting")
         : auto.item

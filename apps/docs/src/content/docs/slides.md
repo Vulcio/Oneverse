@@ -185,7 +185,7 @@ With a picture chosen, **Slow zoom (Ken Burns)** on the right makes it come slow
 
 Chosen, the right side has its **YouTube address**, where it **Starts at** and **Ends at** (as 1:05; empty, it plays from the start to the end), its **Sound** and whether it plays in a **Loop**, and **Open on YouTube**.
 
-It plays in YouTube's own player, as YouTube's terms ask: on screens and in **Play** that are online, while its slide is shown, with YouTube's name on it and sometimes an ad, and it may take a moment to start. It's never kept with the presentation, so a screen without the internet, Oneverse Pulse included, shows its picture instead, with the network crossed out. In the editor, the operator's previews and the presenter's view, its picture shows too, so it plays and sounds once, on the screens people watch. For a video that must play offline or exactly on time, upload the file instead.
+It plays in YouTube's own player, as YouTube's terms ask: on screens and in **Play** that are online, while its slide is shown, with YouTube's name on it and sometimes an ad, and it may take a moment to start. It's never kept with the presentation, so a screen without the internet, Oneverse Pulse included, shows its picture instead, with the network crossed out. In the editor, the operator's previews and the presenter's view, its picture shows too, so it plays and sounds once, on the screens people watch. For a video that must play offline or exactly on time, upload the file instead. On the screens, whoever presents can pause it, move in it and pick its subtitles (see [Running a video or a sound](/screens/#running-a-video-or-a-sound)).
 
 ### Sounds
 

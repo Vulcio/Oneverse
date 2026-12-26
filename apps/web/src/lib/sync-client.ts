@@ -13,7 +13,7 @@ import {
   type SyncClientMessage,
   type SyncMember,
   type SyncServerMessage,
-  type SyncPointed, type SyncPresenting,
+  followPlayed, type ScreenPlayed, type SyncPointed, type SyncPresenting,
   type SyncSession,
   type SyncStage,
   type SyncStageCommand,
@@ -103,6 +103,8 @@ export interface SyncState {
   pulseLink?: string | null;
   /** Goes up each time one of the set's quizzes changes (issue #709). */
   quizChanged?: number;
+  /** Where a screen has its slide's video (issue #995), as it last said. */
+  played?: ScreenPlayed | null;
 }
 
 let state: SyncState = { setId: null, status: "off", session: null, members: [], leading: false, canLead: false, error: null, offset: null, stage: null, screensMine: false, canPresent: false, canOperate: false };
@@ -316,6 +318,10 @@ function receive(message: SyncServerMessage) {
     // One of the set's quizzes changed (issue #709): its console and Live read them again.
     case "quiz":
       emit({ quizChanged: (state.quizChanged ?? 0) + 1 });
+      return;
+    // Where a screen has its slide's video (issue #995).
+    case "played":
+      emit({ played: followPlayed(state.played, message) });
       return;
     case "ack":
       if (commands.receive(message)) emit({});

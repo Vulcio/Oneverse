@@ -1243,6 +1243,350 @@
           }
         },
         {
+          "name": "whoever presents pauses the slide's video (issue #995)",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 1
+                }
+              },
+              "basedOn": 4
+            },
+            1000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 1
+                }
+              },
+              "presentingRev": 5,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
+          "name": "a video played 5 times as fast is refused",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_p",
+              "name": "Pia",
+              "device": "i:4",
+              "canLead": false,
+              "canOperate": false
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 5
+                }
+              }
+            },
+            1000
+          ],
+          "expected": {
+            "ok": false,
+            "code": "bad-request",
+            "message": "Invalid presenting"
+          }
+        },
+        {
+          "name": "the slide's next step: what was asked of its video is kept",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 1
+                }
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_o",
+              "name": "Olu",
+              "device": "i:3",
+              "canLead": false,
+              "canOperate": true
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 3,
+                "black": false
+              }
+            },
+            1000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 3,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 1
+                }
+              },
+              "presentingRev": 5,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
+          "name": "another slide: what was asked of the video goes",
+          "args": [
+            {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 7,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 2,
+                "black": false,
+                "playback": {
+                  "slide": "sld_a",
+                  "from": 2,
+                  "to": 3,
+                  "element": "el_video",
+                  "playing": false,
+                  "position": 12.5,
+                  "at": 900,
+                  "speed": 1
+                }
+              },
+              "presentingRev": 4,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            },
+            {
+              "userId": "u_o",
+              "name": "Olu",
+              "device": "i:3",
+              "canLead": false,
+              "canOperate": true
+            },
+            {
+              "kind": "present",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 4,
+                "black": false
+              }
+            },
+            1000
+          ],
+          "expected": {
+            "ok": true,
+            "changed": true,
+            "session": {
+              "sessionId": "ls_1",
+              "epoch": 0,
+              "rev": 8,
+              "leader": {
+                "id": "u_a",
+                "name": "Ana",
+                "device": "i:1"
+              },
+              "metronome": null,
+              "stems": null,
+              "itemId": "item_1",
+              "presenting": {
+                "itemId": "item_1",
+                "slide": 4,
+                "black": false
+              },
+              "presentingRev": 5,
+              "presenters": [
+                {
+                  "id": "u_p",
+                  "name": "Pia"
+                }
+              ],
+              "screens": null
+            }
+          }
+        },
+        {
           "name": "Next pressed twice from the same slide: the second is stale",
           "args": [
             {

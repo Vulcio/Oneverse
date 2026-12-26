@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand, SyncPointedSchema, type SyncPointed } from "@oneverse/core";
+import { applyLiveOp, autoDue, samePresenting, applyStageCommand, LIVE_SCREENS_GRACE_MS, LiveHandbackSchema, liveHandedBack, liveSessionAt, mayCue, mayPresent, mayRoute, readItemTimer, readScreenReport, SCREEN_REPORT_MIN_GAP_MS, stageOnlyLayers, SYNC_DEVICE_ID, LIVE_COMMAND_ID, type LiveActor, type LiveOp, type LiveOpContext, type LiveResult, type LiveSessionState, type SyncClientMessage, type SyncMember, type SyncPresenting, type SyncSession, type SyncStage, type SyncStageCommand, SyncPointedSchema, type SyncPointed, MediaPlayedSchema, type ScreenPlayed } from "@oneverse/core";
 import { randomUUID } from "node:crypto";
 import { redis } from "../jobs/redis.js";
 import { keepShown } from "../phones/phone-channel.js";
@@ -20,6 +20,8 @@ import { ACCESS_RECHECK_MS, membersKey, PRESENCE_MS, SESSION_TTL_S, sessionKey, 
 export const CHANNEL = "songverse:sync:changed";
 /** Something pointed at on a set's slides (issue #890), with it: passed on by every instance to its screens in the set. */
 export const POINT_CHANNEL = "oneverse:sync:point";
+/** Where a set's screen has its video (issue #995), with it: passed on by every instance to whoever may present. */
+export const PLAYED_CHANNEL = "oneverse:sync:played";
 /** The commands applied to a set's session (issue #247), by id: the revision each left it at, to acknowledge a resend without applying it again. */
 const commandsKey = (setId: string) => `songverse:sync:commands:${setId}`;
 /**
@@ -341,6 +343,24 @@ export class SetSessions {
   pointed(raw: string) {
     const { setId, slide, point } = JSON.parse(raw) as { setId: string } & SyncPointed;
     for (const connection of this.hub.connections()) if (connection.setId === setId && connection.screen) this.hub.send(connection, { type: "pointed", slide, point });
+  }
+
+  /** Where a screen has its slide's video (issue #995): passed on to whoever may present, never kept. */
+  async played(connection: Connection, message: unknown) {
+    const { setId, screen } = connection;
+    const played = MediaPlayedSchema.safeParse(message);
+    if (!setId || !screen || !played.success) return;
+    const said: ScreenPlayed = { ...played.data, screen: screen.id, at: Date.now() };
+    await redis().publish(PLAYED_CHANNEL, JSON.stringify({ setId, said }));
+  }
+
+  /** What a set's screen plays (PLAYED_CHANNEL): to this instance's devices in it that may present. */
+  async heardPlayed(raw: string) {
+    const { setId, said } = JSON.parse(raw) as { setId: string; said: ScreenPlayed };
+    const here = [...this.hub.connections()].filter((connection) => connection.setId === setId && connection.user);
+    if (here.length === 0) return;
+    const session = await this.read(setId);
+    for (const connection of here) if (mayPresent(session, this.actor(connection))) this.hub.send(connection, { type: "played", ...said });
   }
 
   /** The leader hands presenting to someone in the set, or takes it back (issue #305): someone in the set now, by the name they're there with. */

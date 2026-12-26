@@ -732,8 +732,30 @@ function cutSlide(document: { quizzes?: DeckQuizzes }, slide: DeckSlide, index: 
   }
   const steps = deckSlideSteps(slide);
   const advance = typeof slide.seconds === "number" ? { advance: slide.seconds } : {};
-  if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance } }];
-  return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}) } }));
+  const played = deckPlayed(slide);
+  const plays = played ? { plays: played } : {};
+  if (steps === 1) return [{ ...one, part: 0, deck: { slideId: slide.id, ...advance, ...plays } }];
+  return Array.from({ length: steps }, (_, step) => ({ ...one, part: step, deck: { slideId: slide.id, step, ...(step === steps - 1 ? advance : {}), ...plays } }));
+}
+
+/** What's played on a slide, as its controls need it (issue #995). */
+export interface DeckPlayed {
+  /** The element's. */
+  id: string;
+  kind: "video" | "youtube" | "sound";
+  start?: number;
+  end?: number;
+  loop?: true;
+  muted?: true;
+}
+
+/** The video or the sound of a slide whoever presents runs (issue #995): its first video, one that isn't only there to move behind the words before one that is, else its first sound. */
+export function deckPlayed(slide: Pick<DeckSlide, "elements">): DeckPlayed | null {
+  const media = slide.elements.filter((element) => element.kind === "video" || element.kind === "youtube" || element.kind === "sound");
+  const behind = (element: (typeof media)[number]) => element.loop && element.kind !== "sound" && element.muted;
+  const element = media.find((one) => one.kind !== "sound" && !behind(one)) ?? media.find((one) => one.kind === "sound") ?? media[0];
+  if (!element) return null;
+  return { id: element.id, kind: element.kind, ...(element.start && { start: element.start }), ...(element.end && { end: element.end }), ...(element.loop && { loop: true as const }), ...(element.kind !== "sound" && element.muted && { muted: true as const }) };
 }
 
 /** The slides a slide's elements go to when pressed (issue #768), by the element: only those the deck has, hidden ones too (issue #844). */

@@ -23,7 +23,7 @@ import { CoEditing } from "./co-editing.js";
 import { DOC_CHANNEL } from "./doc-room.js";
 import { SET_CHANNEL } from "../setlists/set-announce.js";
 import { PhoneFollowers } from "./phone-followers.js";
-import { CHANNEL, POINT_CHANNEL, SetSessions } from "./set-sessions.js";
+import { CHANNEL, PLAYED_CHANNEL, POINT_CHANNEL, SetSessions } from "./set-sessions.js";
 import { PRESENCE_CHANNEL, SongWatch } from "./song-watch.js";
 import { PRESENCE_MS, type Connection, type SyncHub } from "./sync-connection.js";
 
@@ -100,7 +100,7 @@ export class SyncServer implements OnModuleDestroy {
       this.wss!.handleUpgrade(request, socket, head, (ws) => this.connected(ws));
     });
     this.subscriber = redis().duplicate();
-    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL, QUIZ_CHANNEL, POINT_CHANNEL, PHONES_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
+    this.subscriber.subscribe(CHANNEL, SCREEN_CHANNEL, NOTES_CHANNEL, SONG_CHANNEL, PRESENCE_CHANNEL, NOTIFICATIONS_CHANNEL, DOC_CHANNEL, SET_CHANNEL, QUIZ_CHANNEL, POINT_CHANNEL, PLAYED_CHANNEL, PHONES_CHANNEL).catch((err: unknown) => this.logger.error(`Can't listen for sync changes: ${String(err)}`));
     this.subscriber.on("message", (channel, id: string) => {
       if (channel === SCREEN_CHANNEL) void (id.startsWith("pair:") ? this.sets.screenPairAgain(id.slice(5)) : id.startsWith("show:") ? this.sets.showPairing(id.slice(5)) : this.sets.screenChanged(id));
       else if (channel === NOTES_CHANNEL) this.songs.notesChanged(id);
@@ -114,6 +114,7 @@ export class SyncServer implements OnModuleDestroy {
       }
       else if (channel === QUIZ_CHANNEL) this.quizChanged(id);
       else if (channel === POINT_CHANNEL) this.sets.pointed(id);
+      else if (channel === PLAYED_CHANNEL) void this.sets.heardPlayed(id).catch(() => undefined);
       else if (channel === PHONES_CHANNEL) void this.phones.linkChanged(id).then(() => this.phones.setChanged(id)).catch((err: unknown) => this.logger.warn(`Phones of ${id} not told: ${String(err)}`));
       else {
         this.sets.queueBroadcast(id);
@@ -207,6 +208,7 @@ export class SyncServer implements OnModuleDestroy {
     if (message.type === "hello") return this.signIn(connection, message.token);
     if (message.type === "screen") return this.sets.signInScreen(connection, message.token, message.others);
     if (message.type === "report") return this.sets.report(connection, message.report);
+    if (message.type === "played") return this.sets.played(connection, message);
     // A phone in a quiz run (issue #700) needs no account: it only hears that the run changed.
     if (message.type === "quiz-watch") return this.watchQuiz(connection, message.runId);
     if (message.type === "phone-watch") return this.phones.watch(connection, message.code);

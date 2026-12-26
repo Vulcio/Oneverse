@@ -1,3 +1,4 @@
+import { loadYouTubeApi, YT_PLAYING, type YTNamespace, type YTPlayer } from "@oneverse/screen/lib/youtube-api";
 import { useSyncExternalStore } from "react";
 import { otherPlayers, pauseStems } from "#/lib/stem-engine";
 import { refusedWhileRecording } from "#/lib/recording-lock";
@@ -33,48 +34,12 @@ export interface YouTubeState {
   docked: { songVersionId: string; anchor: HTMLElement } | null;
 }
 
-// The parts of YouTube's IFrame API used here.
-interface YTPlayer {
-  playVideo(): void;
-  pauseVideo(): void;
-  seekTo(seconds: number, allowSeekAhead: boolean): void;
-  getCurrentTime(): number;
-  getDuration(): number;
-  setPlaybackRate(rate: number): void;
-  getPlaybackRate(): number;
-  cueVideoById(video: { videoId: string; startSeconds?: number }): void;
-  loadVideoById(video: { videoId: string; startSeconds?: number }): void;
-  destroy(): void;
-}
-interface YTNamespace {
-  Player: new (
-    element: HTMLElement,
-    options: {
-      videoId: string;
-      width: string;
-      height: string;
-      host?: string;
-      playerVars?: Record<string, number | string>;
-      events: { onReady?: () => void; onStateChange?: (event: { data: number }) => void; onPlaybackRateChange?: (event: { data: number }) => void; onError?: () => void };
-    },
-  ) => YTPlayer;
-}
-declare global {
-  interface Window {
-    YT?: YTNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-const PLAYING = 1;
-
 const EMPTY: YouTubeState = { video: null, status: "idle", playing: false, position: 0, duration: 0, speed: 1, docked: null };
 // The speed asked for, set again on each video (YouTube starts each at 100%).
 let wanted = 1;
 
 let state: YouTubeState = EMPTY;
 const listeners = new Set<() => void>();
-let api: Promise<YTNamespace> | null = null;
 let player: YTPlayer | null = null;
 let playerVideo: string | null = null;
 let ready = false;
@@ -84,26 +49,6 @@ let timer: ReturnType<typeof setInterval> | null = null;
 function set(change: Partial<YouTubeState>) {
   state = { ...state, ...change };
   for (const listener of listeners) listener();
-}
-
-function loadApi(): Promise<YTNamespace> {
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  api ??= new Promise<YTNamespace>((resolve, reject) => {
-    const before = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      before?.();
-      if (window.YT) resolve(window.YT);
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = () => {
-      api = null;
-      reject(new Error("YouTube couldn't be reached"));
-    };
-    document.head.append(script);
-  });
-  return api;
 }
 
 function poll() {
@@ -133,7 +78,7 @@ async function ensurePlayer(video: YouTubeVideo, autoplay: boolean) {
   set({ status: "loading" });
   let yt: YTNamespace;
   try {
-    yt = await loadApi();
+    yt = await loadYouTubeApi();
   } catch {
     set({ status: "error" });
     return;
@@ -159,8 +104,8 @@ async function ensurePlayer(video: YouTubeVideo, autoplay: boolean) {
       },
       onStateChange: ({ data }) => {
         // Played from the video itself while a take records: it waits (issue #501).
-        if (data === PLAYING && refusedWhileRecording()) return player?.pauseVideo();
-        const playing = data === PLAYING;
+        if (data === YT_PLAYING && refusedWhileRecording()) return player?.pauseVideo();
+        const playing = data === YT_PLAYING;
         if (playing) {
           // One thing plays at a time: the stems stop.
           pauseStems();

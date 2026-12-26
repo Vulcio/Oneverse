@@ -8,6 +8,7 @@ import { dialogOpen } from "@oneverse/ui/lib/open-dialog";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useLive, useOperatorHost } from "../host";
 import { useDeckAdvance } from "../lib/deck-advance";
+import { MediaControls } from "./media-controls";
 import { MovesOn } from "./moves-on";
 
 /** After a step back past a song's first slide: the previous song opens on its last. */
@@ -140,6 +141,7 @@ export function PresentControls({
     <section className="flex shrink-0 flex-col gap-2 border-t-2 border-t-primary bg-card px-2 py-2 sm:px-4" aria-label={t("screens.presenting")} data-testid="present-panel" data-slide={slide} data-black={String(presenting.black)} data-sending={String(!!sync.sending)}>
       {locked ? <LockedNotice alone={lockedAlone} /> : null}
       <MovesOn disabled={locked} />
+      {presenting.itemId === itemId ? <MediaControls slides={slides} presenting={presenting} disabled={locked} onPresent={show} /> : null}
       <fieldset disabled={locked} className="contents">
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" size="icon" className="size-12 shrink-0" onClick={() => go(-1)} aria-label={t("screens.previousSlide")} data-testid="present-previous">

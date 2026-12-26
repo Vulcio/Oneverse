@@ -1,4 +1,4 @@
-import { SCREEN_REPORT_EVERY_MS, SYNC_PATH, slideKey, stepPresenting, type QuizRunView, type ScreenCurrent, type ScreenStep, type SyncMetronome, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
+import { SCREEN_REPORT_EVERY_MS, SYNC_PATH, slideKey, stepPresenting, type QuizRunView, type ScreenCurrent, type ScreenStep, type SyncMetronome, type MediaPlayed, type SyncPresenting, type SyncServerMessage, type SyncStage } from "@oneverse/core";
 import { createPointing } from "./pointing";
 import { useEffect, useRef, useState } from "react";
 import { getApiUrl } from "@oneverse/app/public-env";
@@ -64,6 +64,8 @@ export type ScreenDisplayState =
        * for everyone, as Next slide in Live.
        */
       step: (step: ScreenStep) => void;
+      /** Says where the slide's video is (issue #995), to whoever presents. */
+      played: (played: MediaPlayed) => void;
       /** Its set's quizzes played from Live (issue #709), by quiz: their codes and answers on its Quiz slides. */
       quizRuns: Record<string, QuizRunView>;
     }
@@ -393,8 +395,11 @@ export function useScreenDisplay(): ScreenDisplayState {
       void keepPresenting(kept, next);
       show();
     };
+    const played = (said: MediaPlayed) => {
+      if (online && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "played", ...said }));
+    };
     const show = () => {
-      if (current) setState({ kind: "showing", current, presenting: presenting.current, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step, quizRuns });
+      if (current) setState({ kind: "showing", current, presenting: presenting.current, online, stage: stage.current, offset: offset.current, music: music.current, keys: !online || remoteKeys, step, played, quizRuns });
     };
     async function load() {
       // Its own day and time: a screen following its owner's schedule shows the set of the day (issue #274).

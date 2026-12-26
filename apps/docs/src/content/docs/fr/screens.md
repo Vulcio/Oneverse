@@ -137,6 +137,19 @@ Un élément peut lancer le suivant, une présentation peut défiler selon les d
 
 Faire avancer les écrans à la main ne casse rien : le temps repart pour la diapositive choisie. Le Live de qui mène va à chaque élément avec les écrans. Dans une salle qui tourne sur [Pulse](/fr/screens/#quand-internet-tombe--continuer-sur-pulse) sans Internet, les diapositives avancent encore selon leurs durées, mais l'élément suivant attend quelqu'un.
 
+### Piloter une vidéo ou un son
+
+Quand une vidéo ou un son est à l'écran, d'un fichier ou de YouTube, la vue de l'opérateur et le panneau de présentation de Live ont ses commandes :
+
+- **Lire** et **Mettre en pause** ; **Arrêter** revient au début et y attend ; **Recommencer** la relance depuis le début.
+- La barre montre le temps écoulé et, à droite, le temps restant. Faites-la glisser pour aller n'importe où, en lecture comme en pause.
+- La **Vitesse**, de 0,5× à 2×, et **Sans le son**.
+- Pour une vidéo YouTube, ses sous-titres : **Sans sous-titres**, ou l'une des langues dans lesquelles la vidéo en a. Il n'y en a pas tant que vous n'en choisissez pas.
+
+Elle passe sur les écrans, pas sur votre appareil, et tous les écrans restent au même endroit, même celui qui arrive en retard. Ce sont les écrans qui disent où ils en sont : tant qu'aucun ne l'a dit, il n'y a pas de barre. « Lecture sans le son » veut dire que personne n'a cliqué sur la page de cet écran depuis son ouverture : cliquez-y une fois, ou appuyez sur une touche de sa télécommande. Dans un déroulé qui avance tout seul, le temps attend pendant que la vidéo est en pause, et suit l'endroit où vous la placez. Vos changements durent jusqu'à la diapositive suivante.
+
+La langue dans laquelle on entend une vidéo YouTube ne se choisit pas : YouTube garde cela pour son propre site et passe la version originale. Une diapositive avec plusieurs vidéos a les commandes de la première. Un écran que [Pulse](/fr/screens/#quand-internet-tombe--continuer-sur-pulse) fait tourner lui-même ne les suit pas encore.
+
 ### Quand un écran perd le réseau
 
 Un écran garde son déroulé sur l'appareil : les paroles et les accords de chaque chant, son modèle, et les images, vidéos et polices du modèle. Quand le réseau tombe, il continue d'afficher sa diapositive, avec un petit signe dans un coin, et les touches de l'écran lui-même font avancer les diapositives en attendant : une télécommande de télé, un clavier ou une télécommande de présentation.

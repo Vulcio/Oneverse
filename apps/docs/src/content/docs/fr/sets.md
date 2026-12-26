@@ -141,6 +141,8 @@ Un fichier est un MP4, un MOV ou un WebM, de 300 Mo maximum sauf si votre organi
 
 Un navigateur ne joue aucun son sur une page où personne n'a encore cliqué. Sur un nouvel écran, cliquez une fois ou appuyez sur une touche, sinon les vidéos sont lues sans son et l'audio ne s'entend pas.
 
+Pendant qu'elle est à l'écran, la personne qui pilote les écrans peut mettre la vidéo ou le son en pause, s'y déplacer, changer sa vitesse, couper le son ou choisir les sous-titres de YouTube (voir [Piloter une vidéo ou un son](/fr/screens/#piloter-une-vidéo-ou-un-son)).
+
 Le bouton crayon (**Modifier** et son nom) change tout cela plus tard : photos ou pistes ajoutées, déplacées ou retirées, autre vidéo, autre nom. Les écrans qui affichent le déroulé prennent le changement en un instant. Avec [Avancer tout seul](#avancer-tout-seul), l'élément suivant commence une fois la durée de la dernière photo écoulée, ou la vidéo ou la dernière piste lue jusqu'au bout ; pour une vidéo YouTube, quelqu'un passe à la suite, ou choisissez une durée. Quand Oneverse Slides vous est ouvert, **Transformer en présentation** sur la page de l'élément en fait une de vos présentations, pour y ajouter du texte et plus.
 
 ### Présentations

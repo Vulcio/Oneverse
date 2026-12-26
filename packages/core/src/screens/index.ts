@@ -1,4 +1,4 @@
-import { deckSlides, type DeckDocument, type SetItemDeck } from "../slides/index.js";
+import { deckSlides, type DeckDocument, type DeckPlayed, type SetItemDeck } from "../slides/index.js";
 import type { DeckQuizzes } from "../quizzes/index.js";
 import type { RenderedChart, RenderedChord } from "../song-document/render.js";
 import { barAt, lineAtPosition, type BeatPlace, type ChartBar } from "../song-document/bars.js";
@@ -51,6 +51,8 @@ export interface ScreenSlide {
     step?: number;
     /** On a slide's last step: the seconds after which it moves on by itself (its `seconds`, PowerPoint's "After"). */
     advance?: number;
+    /** The video or the sound whoever presents runs on it (issue #995): `deckPlayed`. */
+    plays?: DeckPlayed;
   };
   /**
    * On a deck's hidden slide a button opens (issue #844): it comes after the

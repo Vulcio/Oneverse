@@ -1,4 +1,4 @@
-import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, PhoneLink, OperatorPresetsRequest, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
+import type { HideQuizWordRequest, MoveQuizRunRequest, QuizClockRequest, QuizJoiningRequest, OperatorPresets, PhoneLink, OperatorPresetsRequest, ScreenPlayed, QuizRunView, ScreenSummary, SetScreenLooks, SyncMember, SyncPointed, SyncPresenting, SyncSession, SyncStage, SyncStageCommand } from "@oneverse/core";
 import { createContext, useContext, type ReactNode } from "react";
 
 /**
@@ -34,6 +34,8 @@ export interface OperatorLive {
   pulseLink?: string | null;
   /** Goes up each time one of the set's quizzes changes (issue #709): the console reads them again. Left out: never. */
   quizChanged?: number;
+  /** Where a screen has its slide's video (issue #995), as it last said; null or left out: nothing said yet. */
+  played?: ScreenPlayed | null;
 }
 
 export interface OperatorHost {

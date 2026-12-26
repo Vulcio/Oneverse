@@ -1,4 +1,4 @@
-import { screenShowsChart, screenStepKey, composeBuiltInTemplate, type ScreenStep, type QuizRunView, metronomePositionAt, type SyncMetronome, formatScreenCode, screenBuiltInTemplate, type ScreenCurrent, type ScreenTheme, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { screenShowsChart, screenStepKey, composeBuiltInTemplate, type ScreenStep, type MediaPlayed, playbackOn, type QuizRunView, metronomePositionAt, type SyncMetronome, formatScreenCode, screenBuiltInTemplate, type ScreenCurrent, type ScreenTheme, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { ChevronLeft, Music2, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { ScreenSetPicker } from "./screen-set-picker";
 import { ScreenStage } from "./screen-stage";
 import { DeckHtmlHere, DeckPressesHeard } from "./deck-html";
 import { DeckPointingHere } from "./deck-pointing";
+import { MediaPlaybackHere, type MediaHere } from "../lib/media-playback";
 import { screenPointing, stopPairingAgain, useScreenDisplay } from "../lib/screen-display";
 import { setlistTitle } from "../lib/set-items";
 import { useStageShowing } from "../lib/stage-showing";
@@ -32,7 +33,7 @@ export function ScreenDisplay({ pairUrl, pinnedTheme }: { pairUrl: string; pinne
     <div className="fixed inset-0 cursor-none overflow-hidden bg-black text-white select-none" data-testid="screen-display" data-state={state.kind}>
       {state.kind === "pairing" ? <Pairing code={state.code} pairUrl={pairUrl} adding={state.adding} /> : null}
       {state.kind === "showing" ? (
-        <Showing current={state.current} presenting={state.presenting} online={state.online} keys={state.keys} step={state.step} stage={state.stage} offset={state.offset} music={state.music} theme={(pinned && composeBuiltInTemplate(pinned, { effects: state.current.screen.effects !== false })) || state.current.theme} itemThemes={pinned ? undefined : state.current.itemThemes} quizRuns={state.quizRuns} />
+        <Showing current={state.current} presenting={state.presenting} online={state.online} keys={state.keys} step={state.step} played={state.played} stage={state.stage} offset={state.offset} music={state.music} theme={(pinned && composeBuiltInTemplate(pinned, { effects: state.current.screen.effects !== false })) || state.current.theme} itemThemes={pinned ? undefined : state.current.itemThemes} quizRuns={state.quizRuns} />
       ) : null}
     </div>
   );
@@ -90,6 +91,7 @@ function Showing({
   online,
   keys,
   step,
+  played,
   stage,
   offset,
   music,
@@ -103,6 +105,7 @@ function Showing({
   /** Its own keys move the slides (issue #195): offline, or online when its settings say so. */
   keys: boolean;
   step: (step: ScreenStep) => void;
+  played: (played: MediaPlayed) => void;
   stage: SyncStage | null;
   offset: number;
   music?: { metronome: SyncMetronome | null; itemId: string | null };
@@ -116,6 +119,13 @@ function Showing({
   const actsKey = JSON.stringify(presenting?.acts ?? []);
   const htmlControl = useMemo(() => ({ acts: presenting?.acts ?? [] }), [actsKey]);
   const { look, song, live, presented } = useStageShowing({ set, credits: set?.credits, presenting, stage, offset, screen: current.screen, theme, itemThemes, calendars: current.calendars, quizRuns });
+  // The slide's video, run by whoever presents (issue #995).
+  const shownSlide = song?.slides[presenting?.slide ?? 0];
+  const slideId = shownSlide?.deck?.slideId;
+  const element = shownSlide?.deck?.plays?.id;
+  const playback = playbackOn(presenting, shownSlide);
+  const playbackKey = JSON.stringify(playback);
+  const media = useMemo<MediaHere | null>(() => (slideId && element ? { slide: slideId, element, playback, offset, report: played } : null), [slideId, element, playbackKey, offset]);
   // Where the music is (issue #395), for a template following it: the leader's click, while it plays for the song on screen.
   const metronome = music?.metronome ?? null;
   const position = useMemo(() => {
@@ -223,6 +233,7 @@ function Showing({
       <DeckHtmlHere.Provider value={htmlControl}>
       <DeckPressesHeard slideId={song?.slides[presenting?.slide ?? 0]?.deck?.slideId} presenting={presenting}>
       <DeckPointingHere.Provider value={POINTED}>
+      <MediaPlaybackHere.Provider value={media}>
       <ScreenStage
         className="size-full"
         theme={look}
@@ -236,6 +247,7 @@ function Showing({
         position={position}
         videoInput
       />
+      </MediaPlaybackHere.Provider>
       </DeckPointingHere.Provider>
       </DeckPressesHeard>
       </DeckHtmlHere.Provider>
