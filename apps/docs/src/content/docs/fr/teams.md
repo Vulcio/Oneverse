@@ -129,6 +129,8 @@ Ceux qui ont rejoint sans poste sont sous **Inscrits, sans poste pour l'instant*
 
 **Un empêchement ?** À côté de votre place, **Chercher un remplaçant**, avec un mot si vous voulez, puis **Demander**. Les membres qui tiennent ce poste - pas déjà dessus, ni absents ou indisponibles ce jour-là - sont prévenus, et voient **Prendre Batterie à la place de Alex** dans le calendrier de l'équipe et **Mon calendrier** - d'abord ceux qui ont répondu **Si besoin** pour cette date : les autres ne sont sollicités que si aucun d'eux ne la prend dans la journée (deux heures quand la date est dans moins de deux jours), ou tout de suite quand personne n'a répondu **Si besoin**. Le premier qui la prend a la place, acceptée (et **Je m'inscris** ce jour-là) ; vous et les administrateurs de l'équipe êtes prévenus. D'ici là la place reste la vôtre, marquée **Cherche un remplaçant** ; **Annuler** retire la demande.
 
+**Échanger avec une personne.** À côté de votre place, **Échanger avec quelqu'un** : choisissez **Avec qui**, puis ce que vous prenez **En échange** - une de ses dates dans cette équipe, ou **Rien : on prend simplement ma place** - avec un mot si vous voulez, et **Proposer**. Seules les personnes qui pourraient prendre votre place ce jour-là sont listées, avec leurs dates que vous pourriez prendre. Vous êtes seuls tous les deux à voir la proposition : la personne est prévenue, et choisit **Accepter** ou **Décliner** sur cette date, ici ou dans **Mon calendrier**. Dès qu'elle accepte, les deux équipes du jour changent et les administrateurs de l'équipe sont prévenus ; personne n'a à l'approuver, mais un événement où rejoindre ou mener attend une confirmation la demande toujours. D'ici là la place reste la vôtre, et **Annuler** retire la proposition.
+
 **Qui est inscrit à une date** : les personnes de son équipe du jour - sollicitées ou ayant accepté, pas celles qui ont décliné - et toutes celles qui se sont inscrites, qu'elles y aient un poste ou non ; celles qui ont demandé à rejoindre, une fois confirmées. Ce sont eux qui voient son déroulé dans leur barre latérale, la trouvent dans leur lien de calendrier, et reçoivent rappels et notifications.
 
 ### Fichiers d'un orateur
@@ -211,6 +213,17 @@ Le déroulé d'une date s'affiche dans votre barre latérale quand vous y êtes 
 - **Dire que le déroulé est prêt** (administrateurs, dans le menu **…** d'une date, une fois son déroulé créé) : les personnes inscrites sont prévenues, et la date affiche **Déroulé prêt**. **Le redire** après d'autres changements.
 
 Comme toutes les notifications, ils s'affichent sous la cloche, et par e-mail ou sur vos appareils selon vos choix (voir [Notifications](/fr/account/#notifications)).
+
+### Places libres
+
+Une équipe peut laisser Oneverse chercher des personnes, plutôt que d'écrire à tout le monde au dernier moment. Dans son calendrier, ses administrateurs cochent **Demander pour les places libres** et choisissent quand **Commencer**, de 1 à 12 semaines avant chaque date. C'est désactivé tant qu'ils ne le font pas.
+
+- **Une personne à la fois** : quelqu'un qui pourrait prendre la place reçoit la demande, et a deux jours avant qu'on demande à la personne suivante ; répondre **Indisponible** passe la main plus tôt. D'abord ceux qui ont rejoint sans poste, puis ceux qui ont répondu **Si besoin**, puis les autres, en commençant par ceux qui servent le moins.
+- **Tout le monde les 5 derniers jours** : tous ceux qui pourraient la prendre.
+- **Jamais** : quelqu'un d'absent, qui a répondu **Indisponible**, qui est à un autre événement à ce moment-là ou dans une [équipe incompatible](/fr/teams/#équipes-incompatibles), ou qui ne tient pas ce poste. Personne n'est cherché pour la **Présidence** ni comme **Orateur** : c'est vous qui choisissez.
+- **Une liste par semaine** pour les administrateurs de l'équipe, le lundi, de ce qui manque encore dans les semaines à venir ; la première arrive quand vous l'activez.
+
+Les demandes partent entre 9:00 et 20:00 dans le fuseau horaire de l'événement, et on y répond sur la page de la date. Une place est libre quand un poste n'est pas pourvu, que l'équipe n'a pas de responsable, ou qu'elle a moins de personnes que **Personnes au moins**.
 
 ### Notifications
 

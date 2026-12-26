@@ -8,7 +8,7 @@ import { TeamAdminGuard } from "../common/guards/team-admin.guard.js";
 import { TeamMemberGuard } from "../common/guards/team-member.guard.js";
 import { TeamReaderGuard } from "../common/guards/team-reader.guard.js";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
+import { AnswerEventDateDto, AssignPartDto, CreateAnswerRequestDto, RequestSwapDto, OfferSwitchDto, AnswerSwitchDto, RespondAssignmentDto, CreateTeamEventDto, CreateTeamEventTypeDto, TeamEventDatesQueryDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, MoveEventDateDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamEventDto, UpdateTeamEventTypeDto } from "./dto/team-events.dto.js";
 import { RateLimit } from "../security/rate-limit.decorator.js";
 import { AccessPolicyService } from "../access/access-policy.service.js";
 import { AvailabilityService } from "./availability.service.js";
@@ -16,6 +16,7 @@ import { CalendarFeedService } from "./calendar-feed.service.js";
 import { EventFilesService } from "./event-files.service.js";
 import { EventTypesService } from "./event-types.service.js";
 import { JoinsService } from "./joins.service.js";
+import { SwitchesService } from "./switches.service.js";
 import { LineupService } from "./lineup.service.js";
 import { RemindersService } from "./reminders.service.js";
 import { TeamEventsService } from "./team-events.service.js";
@@ -38,6 +39,7 @@ export class TeamEventsController {
     private readonly events: TeamEventsService,
     private readonly availability: AvailabilityService,
     private readonly reminders: RemindersService,
+    private readonly switches: SwitchesService,
     private readonly lineup: LineupService,
     private readonly joins: JoinsService,
     private readonly files: EventFilesService,
@@ -306,6 +308,31 @@ export class TeamEventsController {
   @UseGuards(TeamMemberGuard)
   takeSwap(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
     return this.lineup.takeSwap(teamId, eventId, dateParam(date), assignmentId, user.id);
+  }
+
+  /** Who one could offer one's place to (issue #950), and what they could give in return. */
+  @Get("events/:eventId/dates/:date/lineup/:assignmentId/switch-options")
+  switchOptions(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
+    return this.switches.options(teamId, eventId, dateParam(date), assignmentId, user.id);
+  }
+
+  /** One's place offered to one person (issue #950), for theirs on another date or nothing in return: only the two of them see it. */
+  @Post("events/:eventId/dates/:date/lineup/:assignmentId/switch")
+  offerSwitch(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string, @Body() dto: OfferSwitchDto) {
+    return this.switches.offer(teamId, eventId, dateParam(date), assignmentId, user.id, dto);
+  }
+
+  @Delete("events/:eventId/dates/:date/lineup/:assignmentId/switch")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  cancelSwitch(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string) {
+    return this.switches.cancel(teamId, eventId, dateParam(date), assignmentId, user.id);
+  }
+
+  /** The one it's offered to accepts or declines (the service checks it's them). */
+  @Put("events/:eventId/dates/:date/lineup/:assignmentId/switch")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  answerSwitch(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string, @Param("assignmentId") assignmentId: string, @Body() dto: AnswerSwitchDto) {
+    return this.switches.answer(teamId, eventId, dateParam(date), assignmentId, user.id, dto.accept);
   }
 
   /** The set for a date is ready: the people signed up for it are told (issue #235). */

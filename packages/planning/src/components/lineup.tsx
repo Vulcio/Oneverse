@@ -8,6 +8,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { SpeakerLinkButton } from "./speaker-files";
+import { SwitchDialog, SwitchOffer } from "./place-switch";
 import { ClashWarning, useClashWarning } from "./clash-warning";
 import { usePlanning } from "../host";
 import { useInstrumentLabel } from "../instruments";
@@ -83,11 +84,14 @@ export function LineupLine({
   const [busy, setBusy] = useState(false);
   // The place one's asking a replacement for, with its note being written.
   const [asking, setAsking] = useState<{ id: string; note: string } | null>(null);
+  // The place one's offering to one person (issue #950).
+  const [switching, setSwitching] = useState<LineupPlace | null>(null);
   // Under the team's line, what that line says already isn't said again: one's lead, and one's positions once joined (listed as "You").
   const saidAbove = (place: LineupPlace) => inTeam && place.mine && (place.partKey === LEAD || answered) && !(place.status === "PENDING" && !place.volunteered);
   const shown = lineup.filter((place) => place.status !== "DECLINED" && !(inTeam && place.mine && !(answered && place.partKey !== LEAD)));
   const mine = lineup.filter((place) => place.mine);
-  const takeable = lineup.filter((place) => place.canTake);
+  const offeredToMe = lineup.filter((place) => place.switch?.toMe);
+  const takeable = lineup.filter((place) => place.canTake && !place.switch?.toMe);
   if (lineup.length === 0 && missing.length === 0 && volunteerOptions.length === 0) return null;
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -180,10 +184,29 @@ export function LineupLine({
                 {t("teamCalendar.swapCancel")}
               </button>
             </span>
+          ) : place.switch ? (
+            // Offered to one person (issue #950): only the two of them see it.
+            <>
+              <Badge variant="outline" data-testid="lineup-switch-offered">
+                <ArrowLeftRight />
+                {t("placeSwitch.offered", { name: place.switch.to.displayName })}
+              </Badge>
+              <button type="button" className={actionClass} disabled={busy} onClick={() => run(() => api.cancelTeamEventSwitch(teamId, eventId, date, place.id))} data-testid="lineup-switch-cancel">
+                {t("teamCalendar.swapCancel")}
+              </button>
+            </>
           ) : (
-            <button type="button" className={actionClass} disabled={busy} onClick={() => setAsking({ id: place.id, note: "" })} data-testid="lineup-swap-ask">
-              {t("teamCalendar.swapAsk")}
-            </button>
+            <>
+              {/* An offer an admin hasn't confirmed isn't one's to give yet. */}
+              {!(place.volunteered && place.status === "PENDING") ? (
+                <button type="button" className={actionClass} disabled={busy} onClick={() => setSwitching(place)} data-testid="lineup-switch">
+                  {t("placeSwitch.ask")}
+                </button>
+              ) : null}
+              <button type="button" className={actionClass} disabled={busy} onClick={() => setAsking({ id: place.id, note: "" })} data-testid="lineup-swap-ask">
+                {t("teamCalendar.swapAsk")}
+              </button>
+            </>
           )
         ) : null}
       </div>
@@ -210,6 +233,10 @@ export function LineupLine({
         </div>
       ) : null}
       {mine.filter((place) => !(inTeam && saidAbove(place))).map(placeRow)}
+      {offeredToMe.map((place) => (
+        <SwitchOffer key={place.id} of={{ teamId, eventId, date }} place={place} part={partLabel(partOf(parts, place.partKey))} onAnswered={onChanged} />
+      ))}
+      {switching ? <SwitchDialog of={{ teamId, eventId, date }} place={switching} partLabel={partLabel} onClose={() => setSwitching(null)} onSent={onChanged} /> : null}
       {takeable.map((place) => (
         <div key={place.id} className="flex flex-wrap items-center gap-2 text-sm" data-swap-offered={place.id}>
           <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => run(() => api.takeTeamEventSwap(teamId, eventId, date, place.id))} data-testid="lineup-swap-take">
