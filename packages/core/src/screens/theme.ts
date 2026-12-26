@@ -1,5 +1,6 @@
 import "../zod-config.js";
 import { z } from "zod";
+import { DeckCalendarSchema } from "../slides/calendar.js";
 import { SHADER_COLORS_MAX } from "./shader-spec.js";
 
 /**
@@ -258,6 +259,7 @@ export const SCREEN_WIDGET_KINDS = [
   "song-title",
   "credits",
   "notes",
+  "calendar",
 ] as const;
 export type ScreenWidgetKind = (typeof SCREEN_WIDGET_KINDS)[number];
 /** Where a timer's time comes from: the media operator (issue #269), a length from when the set item came on, a time of day, the song on screen. */
@@ -352,6 +354,8 @@ function screenWidgetSchema(strict: boolean) {
         password: z.string().max(64).default(""),
         security: z.enum(["WPA", "WEP", "nopass"]).default("WPA"),
       }).prefault({}),
+      /** Calendar (issue #291): whose events, which ones and how, as a slide's. */
+      calendar: DeckCalendarSchema.optional(),
     }).prefault({}),
     style: object({
       /** The template's font, or another. */

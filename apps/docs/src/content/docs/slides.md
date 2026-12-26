@@ -212,14 +212,18 @@ Widgets run on the screens, in **Play** and on a [public link](/slides/#a-public
 **Calendar**, in **Widgets**, shows the events made in [Oneverse Plan](/plan/) and keeps itself up to date: a notices slide made once is right every week. A new one starts with the events of the team or organisation the presentation belongs to. On the right, choose:
 
 - **Whose events** - an organisation's own events, with or without **With its teams' events**; or a team's, with or without **With its sub-teams' events**;
-- **Shown as** - **A list, day by day**, or **A week, in seven columns**;
+- **Shown as** - **A list, day by day**, **A week, in seven columns**, or **One line going by**, for a band along the bottom. A list can put its events **Under each type of event** instead, with **Other events** last;
 - **When** - **The next events**, **Today**, **This week**, **Next week**, **The rest of this month** or **The next days**, and in a list how many **Events at most**. A week's columns are this week or next week, starting on the day you choose;
 - **Only these types of event** - some of its [event types](/teams/#event-types), or none ticked for every event;
 - whether **Times**, **Places** and **Whose event it is** show.
 
 A slide can end up on any screen or on a [public link](/slides/#a-public-link), so a calendar shows only the events marked **Shown on screens**. No event is until someone who runs its calendar says so: in the event's dialog in Plan, or in its event type's for the events made from it. The calendar's panel also lists the events it leaves out, and **Show** marks one from there; when you can't, it says whose admins to ask. A calendar shows an event's title, time, place and team: never rehearsals, line-ups, notes, or the address of an event held at someone's home. An organisation's teams hidden from its members aren't in **With its teams' events**.
 
-An event leaves a list when it ends; in a week's columns it stays, dimmed. Screens read a calendar's events again every two minutes, **Play** and public links every five.
+Events whose [type](/teams/#event-types) has a **Colour on screens** are marked with it.
+
+An event leaves a list when it ends; in a week's columns it stays, dimmed. A screen shows a change to an event as soon as it's made; **Play** and public links read the events again every five minutes.
+
+A screen can also show a calendar around everything else, or on its own in a lobby: it's one of a screen template's [widgets](/screens/#a-calendar-of-coming-events) too.
 
 ### Bible passages
 

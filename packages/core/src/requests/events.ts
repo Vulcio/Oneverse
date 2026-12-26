@@ -1,6 +1,7 @@
 import "../zod-config.js";
 import { z } from "zod";
 import { ASSIGNMENT_STATUSES, DATE_ASKS_LIMIT, EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, OWN_TEAM, isEventOnlyPart, OPEN_TO_LIMIT, AVAILABILITY_ANSWERS, CALL_MINUTES_MAX, EVENT_PART_COUNT_MAX, REHEARSAL_DAYS_BEFORE_MAX, EVENT_PARTS_LIMIT, isCalendarDate, isTimeOfDay, isTimeZone, partKey, SETS_AHEAD_WEEKS, WISHES_LIMIT } from "../calendar/index.js";
+import { ENTITY_COLORS } from "../constants/index.js";
 import { EVENT_DURATION_DAYS_MAX } from "../calendar/registration.js";
 import { clearableText, optional, requiredText } from "./fields.js";
 import { EventResourcesSchema } from "./locations.js";
@@ -150,6 +151,7 @@ export const CreateTeamEventTypeSchema = z.strictObject({
   parts: optional(eventParts),
   teams: optional(eventTypeTeams),
   onScreens: optional(z.boolean()).describe("Whether its events start shown on screens (issue #650); false when left out"),
+  color: z.enum(ENTITY_COLORS).nullable().optional().describe("Its events' colour on a calendar shown on a screen or a slide (issue #291); left out or null: none"),
   withSet: optional(z.boolean()).describe("Whether its events' dates get a set; true when left out"),
   segments: optional(UsualSegmentsSchema).describe("The segments each of those sets starts with (issue #887)"),
   editingTeamIds: optional(z.array(z.string().trim().min(1).max(64)).max(30)).describe("An organisation's type (issue #578): the groups that edit its events' sets. Left out or empty: every group that uses Songverse"),
@@ -168,6 +170,7 @@ export const UpdateTeamEventTypeSchema = z.strictObject({
   parts: eventParts.optional(),
   teams: eventTypeTeams.optional(),
   onScreens: z.boolean().optional(),
+  color: z.enum(ENTITY_COLORS).nullable().optional(),
   withSet: z.boolean().optional(),
   segments: UsualSegmentsSchema.optional(),
   editingTeamIds: z.array(z.string().trim().min(1).max(64)).max(30).optional(),

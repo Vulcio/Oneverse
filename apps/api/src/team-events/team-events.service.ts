@@ -9,6 +9,7 @@ import { AWAITING_APPROVAL, awaitingApproval, syncApprovals } from "../locations
 import { BookingsService } from "../locations/bookings.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { StorageService } from "../storage/storage.service.js";
+import { announceCalendars } from "../screens/calendar-screens.js";
 import { leadersOn, signedUpFor, signupKey } from "./signups.js";
 import type { CreateTeamEventDto, SetTeamEventDateAsksDto, SetTeamEventDateTeamDto, UpdateTeamCalendarDto, UpdateTeamEventDateDto, UpdateTeamEventDto } from "./dto/team-events.dto.js";
 
@@ -96,24 +97,6 @@ export async function refuseWhenFull(client: Prisma.TransactionClient, event: Pi
   const already = !waiting && (answers.some((one) => one.userId === userId) || lineup.some((one) => one.userId === userId && one.status !== "DECLINED"));
   if (!already && teamFull(team, peopleOn(answers, lineup))) throw new ConflictException("The team has all the people it takes that date");
 }
-
-/**
- * Someone's groups and the groups above them (issue #549): a place open to
- * "Tech" is open to the members of Media, Sound and Lights under it.
- */
-export async function withGroupsAbove(prisma: PrismaClientLike, teamIds: Iterable<string>): Promise<Set<string>> {
-  const reach = new Set(teamIds);
-  let next = [...reach];
-  // Groups nest a few levels at most; the guard stops a loop.
-  for (let depth = 0; next.length > 0 && depth < 10; depth++) {
-    const parents = (await prisma.team.findMany({ where: { id: { in: next }, parentId: { not: null } }, select: { parentId: true } })).map((row) => row.parentId!).filter((id) => !reach.has(id));
-    parents.forEach((id) => reach.add(id));
-    next = parents;
-  }
-  return reach;
-}
-
-type PrismaClientLike = { team: { findMany: (args: { where: { id: { in: string[] }; parentId: { not: null } }; select: { parentId: true } }) => Promise<{ parentId: string | null }[]> } };
 
 /** What a date asks for besides its event's parts (issue #549). */
 export function asksOn(event: { dates?: { date: Date; asks?: Prisma.JsonValue }[] }, date: string): EventPart[] {
@@ -458,6 +441,7 @@ export class TeamEventsService {
     // A usual rehearsal (issue #635): the team rehearses.
     if (parent) await this.prisma.client.team.update({ where: { id: teamId }, data: { rehearsals: true } });
     await this.makeSets(event.id);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { teamId });
     return this.summary(await this.find(teamId, event.id));
   }
 
@@ -543,6 +527,8 @@ export class TeamEventsService {
     await this.makeSets(eventId);
     const fresh = await this.find(teamId, eventId);
     await this.notifyDates(before, fresh, signedUp, by);
+    // An organisation's event is told of once, by it (OrganizationEventsService).
+    if (before.onScreens || fresh.onScreens) await announceCalendars(this.prisma.client, { teamId });
     return this.summary(fresh);
   }
 
@@ -587,6 +573,7 @@ export class TeamEventsService {
     await this.prisma.client.teamEvent.delete({ where: { id: eventId } });
     await this.storage.deleteUnreferenced(sent.map((file) => file.storageKey));
     await this.releaseSets(empty);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { teamId });
     // Those signed up for a coming date of it are told, once each.
     const team = await this.teamName(teamId);
     const people = [...new Set(signedUp.map((one) => one.userId))];
@@ -723,6 +710,7 @@ export class TeamEventsService {
     const fresh = await this.find(teamId, eventId);
     const signedUp = date >= localDate(new Date(), event.timeZone) ? (await this.signedUp(eventId, date)).filter((one) => one.date === date) : [];
     await this.notifyDates(event, fresh, signedUp, by);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { teamId });
     const [shown] = eventDates(timingOf(fresh), date, date, changesOf(fresh));
     return this.dateSummary(fresh, shown!, fresh.dates.find((one) => dateText(one.date) === date));
   }
@@ -775,6 +763,7 @@ export class TeamEventsService {
       refuseClashes((await eventClashes(tx, { teamEventId: eventId })).filter((clash) => clash.date === to));
     });
     const fresh = await this.find(teamId, eventId);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { teamId });
     const [shown] = eventDates(timingOf(fresh), to, to, changesOf(fresh));
     if (signedUp.length > 0 && shown && !shown.cancelled) {
       const team = await this.teamName(teamId);

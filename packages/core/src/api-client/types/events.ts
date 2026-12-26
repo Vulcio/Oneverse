@@ -1,4 +1,5 @@
 import type { AssignmentStatus, AvailabilityAnswer, EventDate, EventPart, EventRepeat, EventTeam, EventTypeTeam, PartCoverage } from "../../calendar/index.js";
+import type { EntityColor } from "../../constants/index.js";
 import type { UsualSegment } from "../../requests/sets.js";
 import type { DeckDocument, DeckFileView, DeckLeftOut } from "../../slides/index.js";
 import type { EventResourceUse, EventRoom } from "./places.js";
@@ -101,6 +102,8 @@ export interface TeamEventType {
   teams?: EventTypeTeam[];
   /** Whether its events start shown on screens (issue #650); left out by an older API. */
   onScreens?: boolean;
+  /** Its events' colour on a calendar shown on a screen or a slide (issue #291); null: none. Left out by an older API. */
+  color?: EntityColor | null;
   withSet: boolean;
   /** The segments each date's set starts with (issue #887); left out by an older API. */
   segments?: UsualSegment[];

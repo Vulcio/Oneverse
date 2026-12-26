@@ -6,6 +6,7 @@ import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { capabilitiesIn, capabilitiesOf, screenManagerScope } from "../roles/capabilities.js";
 import { bookingsOf } from "../locations/bookings.js";
+import { DeckCalendarsService } from "../decks/deck-calendars.service.js";
 import { SetlistAccessService } from "../setlists/setlist-access.service.js";
 import { SetlistsService } from "../setlists/setlists.service.js";
 
@@ -150,6 +151,7 @@ export class ScreensService {
     private readonly setlists: SetlistsService,
     private readonly themes: ScreenThemesService,
     private readonly quizRunsService: QuizRunsService,
+    private readonly calendars: DeckCalendarsService,
   ) {}
 
   /** The quizzes its set plays from Live (issue #709): what its Quiz slides show of them. */
@@ -282,7 +284,9 @@ export class ScreensService {
     const items = await this.itemLooks(set?.songs ?? [], { effects: shown.effects, scripture: scripture?.theme ?? null, slides: slides?.theme ?? null });
     const assets = [...look.assets];
     for (const asset of [...(scripture?.assets ?? []), ...(slides?.assets ?? []), ...items.assets]) if (!assets.some((one) => one.id === asset.id)) assets.push(asset);
-    return { screen: present(screen), theme: look.theme, assets, itemThemes: items.themes, set };
+    // Their calendars' events (issue #291).
+    const calendars = await this.calendars.forThemes([look.theme, ...Object.values(items.themes)]);
+    return { screen: present(screen), theme: look.theme, assets, itemThemes: items.themes, calendars, set };
   }
 
   /**
@@ -316,7 +320,8 @@ export class ScreensService {
       keep(items.assets);
       looks.push({ id: screen.id, theme: look.theme, template: { name: screen.theme?.name ?? null, builtIn: screen.theme ? null : (screen.themeTemplate ?? "classic") }, effects: screen.effects, itemThemes: items.themes, hiddenLayers: screen.hiddenLayers.filter((layer): layer is ScreenSwitchableLayer => (SCREEN_SWITCHABLE_LAYERS as readonly string[]).includes(layer)), blackOut: screen.blackOut });
     }
-    return { screens: looks, assets, credits: await this.credits(copy.songs.flatMap((song) => (song.song ? [song.song.id] : []))) };
+    const calendars = await this.calendars.forThemes(looks.flatMap((look) => [look.theme, ...Object.values(look.itemThemes)]));
+    return { screens: looks, assets, calendars, credits: await this.credits(copy.songs.flatMap((song) => (song.song ? [song.song.id] : []))) };
   }
 
   /** The looks of a set's items that have a template of their own (issue #310), and the files they refer to. */

@@ -119,7 +119,7 @@ await step("someone who only views it has Open but no Remove", async () => {
   await other.goto(`${WEB}/songbooks/${book.id}`);
   const theirs = other.getByTestId("songbook-song-row").filter({ hasText: `Oceans ${stamp}` });
   await theirs.getByTestId("songbook-song-menu").click();
-  await other.getByRole("menuitem", { name: "Open" }).waitFor();
+  await other.getByRole("menuitem", { name: "Open", exact: true }).waitFor();
   if (await other.getByTestId("songbook-remove-song").count()) throw new Error("a viewer can remove");
   await other.close();
 });

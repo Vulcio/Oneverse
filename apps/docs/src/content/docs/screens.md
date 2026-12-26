@@ -323,6 +323,7 @@ A template can place widgets on a grid: a stage display shows the singers the sl
 - **Date** - today's date, **Written as** **Sunday 20 October**, **20 Oct 2026**, **20/10/2026**, **2026-10-20** or the weekday alone, **With the time** if you like.
 - **Slide count** - which slide is on screen, as 3 / 12: **Count** **The song's slides** or **The whole set's slides**, with a **Progress bar** (**Thin**, **Thick** or **None**) under it.
 - **QR code** - a code people scan with their phone. **It holds** **A web address**, **An event** (its title, start, end and place, added to their calendar), **A contact card** (name, phone, email, organisation) or **The Wi-Fi** (the network's name and password, to join it in one tap). Its label is written under it.
+- **Calendar** - the coming events of an organisation or a team ([below](/screens/#a-calendar-of-coming-events)).
 
 Each one plays live in **Templates** > **Widgets**, with a sample song (**Notes** with a sample presentation). **Customize** sets its default look - its options, font, colour, size, panel and corners - which it gets when it's added to a template: **Save as default** for yourself, or, with **For**, for a team you're an admin of. A team's template takes the team's look, else yours, else the built-in one; **Back to the built-in look** forgets yours. A template that already has the widget keeps its own.
 
@@ -336,6 +337,18 @@ In the template editor, **Layout and widgets** places them:
 ![The template editor's grid](../../assets/screenshots/en/screen-widgets.jpg)
 
 Every screen using the template shows its widgets, each in its cells. Widgets the media operator runs - their countdowns and messages - come from the set being presented.
+
+### A calendar of coming events
+
+The **Calendar** widget shows the events made in [Oneverse Plan](/plan/) or on a team's calendar: beside the words, along the bottom, or alone on a screen in a lobby between services. It's in **Add a widget** once you're in a team or an organisation, and shows without anything being presented. Pick it to choose whose events it shows, which ones and how - the same choices as a [calendar on a slide](/slides/#calendars) - and **24 hours** or **12 hours (AM/PM)**:
+
+- **A list, day by day**, or the same **Under each type of event** (services, youth…);
+- **A week, in seven columns**, for a widget over the whole screen;
+- **One line going by**: the widget moves to the bottom of the screen, over its whole width, and the events go by without end.
+
+Only events marked **Shown on screens** appear, with their title, time and place; the ones left out are listed under the choices, with **Show** beside those you may show. Give each [event type](/teams/#event-types) a **Colour on screens** to tell them apart at a glance.
+
+A screen follows as soon as an event is added, changed or cancelled. Without the internet it keeps the events it had, and still drops each one when it ends.
 
 ## The media operator
 

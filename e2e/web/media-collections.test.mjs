@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { API, ONEVERSE, WEB, addToSet, api, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, WEB, addToSet, api, dragFiles, finish, signIn, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 const tmp = mkdtempSync("/tmp/collections-web-");
 const shade = (stamp % 0xffffff).toString(16).padStart(6, "0");
@@ -75,6 +75,24 @@ try {
     await named("collection-item", "Cross").dragTo(named("collection-item", "Arrival"));
     await until(held, "Cross,Arrival,Lake,Pad");
     await until(order, "Cross,Arrival,Lake,Pad");
+  });
+
+  await step("a file dropped on it goes in the team's Media and in it (issue #943)", async () => {
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `gradients=size=640x360:c0=0x${shade}:c1=white`, "-frames:v", "1", `${tmp}/Tents.png`]);
+    const files = [{ name: "Tents.png", mime: "image/png", base64: readFileSync(`${tmp}/Tents.png`).toString("base64") }];
+    await dragFiles(page, "dragover", files);
+    await page.getByTestId("drop-cover").getByText("They'll also be in the collection Camp 2026.").waitFor();
+    await shot("drop-collection");
+    await dragFiles(page, "drop", files);
+    await until(held, "Cross,Arrival,Lake,Pad,Tents");
+    await until(order, "Cross,Arrival,Lake,Tents,Pad");
+    // Taken out again: the steps below count the others.
+    await named("collection-item", "Tents").getByTestId("collection-take-out").click();
+    await until(held, "Cross,Arrival,Lake,Pad");
+    await page.getByTestId("collection-back").click();
+    await named("media-item", "Tents").waitFor();
+    await named("collection-card", "Camp 2026").click();
+    await page.getByTestId("collection-gallery").waitFor();
   });
 
   await step("how sets show it at first", async () => {

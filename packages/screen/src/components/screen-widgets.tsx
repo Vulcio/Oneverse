@@ -1,9 +1,10 @@
-import { formatTimer, nextPassSlide, slidesInOrder, stepSlide, placeScreenWidget, screenWidgetShows, readScreenTimer, SCREEN_FONT_FAMILIES, screenQrPayload, screenSlideCount, timerColors, type ScreenSlide, type ScreenTheme, type ScreenWidget, type ScreenLayersShown, type SyncTimer, type SyncNamedTimer } from "@oneverse/core";
+import { deckCalendarKey, formatTimer, nextPassSlide, slidesInOrder, stepSlide, placeScreenWidget, screenWidgetShows, readScreenTimer, SCREEN_FONT_FAMILIES, screenQrPayload, screenSlideCount, timerColors, type ScreenSlide, type ScreenTheme, type ScreenWidget, type ScreenLayersShown, type SyncTimer, type SyncNamedTimer, type DeckCalendars } from "@oneverse/core";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
 import { formatScreenDate } from "../lib/screen-date.js";
+import { CalendarBody } from "./deck-calendar.js";
 import { DeckPlaysOnline, DeckSlideView } from "./deck-slide";
 import type { StageSong } from "./screen-text";
 
@@ -27,6 +28,8 @@ export interface StageLive {
   /** All the operator's timers (issue #358): a widget picks one by its name. */
   timers?: SyncNamedTimer[];
   message?: string | null;
+  /** Its templates' calendars' events (issue #291), by `deckCalendarKey`. */
+  calendars?: DeckCalendars;
   /** ms to add to the device's clock for the server's. */
   offset?: number;
   /** In the template editor: an empty message shows what it would look like. */
@@ -70,7 +73,7 @@ export function ScreenGrid({
   live: StageLive;
   words: ReactNode;
 }) {
-  const timed = grid.widgets.some((one) => one.kind === "clock" || one.kind === "analog-clock" || one.kind === "countdown" || one.kind === "count-up" || one.kind === "date");
+  const timed = grid.widgets.some((one) => one.kind === "clock" || one.kind === "analog-clock" || one.kind === "countdown" || one.kind === "count-up" || one.kind === "date" || one.kind === "calendar");
   const now = useNow(timed);
   const margin = theme.layout.margin;
   return (
@@ -380,6 +383,13 @@ export function WidgetBody({ widget, theme, slides, index, live, now, words, dec
         "widget-date",
         day.length,
         time ? 1.6 : 1,
+      );
+    }
+    case "calendar": {
+      // The coming events (issue #291), as a slide draws them.
+      const calendar = options.calendar ?? {};
+      return now === null ? null : (
+        <CalendarBody calendar={calendar} events={live.calendars?.[deckCalendarKey(calendar) ?? ""]} now={now} label={label} hour12={options.format === "12h"} size={widget.style.size === "auto" ? undefined : `${widget.style.size}cqh`} align={widget.style.align} sample={!!live.preview} />
       );
     }
     case "slide-count": {

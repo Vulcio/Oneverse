@@ -444,6 +444,8 @@ export const DeckBackgroundSchema = z.strictObject({
   fit: z.enum(["cover", "contain"]).default("cover"),
   /** What changes how its picture or video looks (issue #327). */
   filter: DeckFilterSchema.optional(),
+  /** How much of its picture or video shows over its colour, when not all (a PowerPoint's see-through one, issue #935). */
+  opacity: z.number().min(0).max(1).optional(),
 });
 export type DeckBackground = z.infer<typeof DeckBackgroundSchema>;
 

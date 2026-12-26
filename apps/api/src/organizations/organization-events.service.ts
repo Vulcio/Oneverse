@@ -16,6 +16,7 @@ import { EventTypesService } from "../team-events/event-types.service.js";
 import { dateText, day, eventTeamOf, seriesTag, storedParts, TeamEventsService } from "../team-events/team-events.service.js";
 import type { CreateTeamEventTypeDto, UpdateTeamEventTypeDto } from "../team-events/dto/team-events.dto.js";
 import type { CreateOrganizationEventDto, UpdateOrganizationEventDto } from "./dto/organization-events.dto.js";
+import { announceCalendars } from "../screens/calendar-screens.js";
 import { OrganizationsService } from "./organizations.service.js";
 
 type Viewer = Pick<AuthenticatedUser, "id" | "isGlobalAdmin">;
@@ -222,6 +223,7 @@ export class OrganizationEventsService {
       return made;
     });
     await tell("EVENT_TRANSFER_ACCEPTED");
+    if (row.onScreens) await announceCalendars(this.prisma.client, { organizationId });
     return this.summary(await this.find(organizationId, event.id), viewer, role);
   }
 
@@ -293,6 +295,7 @@ export class OrganizationEventsService {
     }
     await this.bookings.tellManagers(booked.requested, viewer.id);
     await this.tellHost(event, viewer.id);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { organizationId });
     return this.summary(await this.find(organizationId, event.id), viewer, role);
   }
 
@@ -388,6 +391,7 @@ export class OrganizationEventsService {
     await this.cancelDates(eventId, booked.skipped, viewer.id);
     await this.bookings.tellManagers(booked.requested, viewer.id);
     if (after.hostUserId !== before.hostUserId) await this.tellHost(after, viewer.id);
+    if (before.onScreens || after.onScreens) await announceCalendars(this.prisma.client, { organizationId });
     return this.summary(await this.find(organizationId, eventId), viewer, role);
   }
 
@@ -417,6 +421,7 @@ export class OrganizationEventsService {
     if ((await this.role(viewer, organizationId)) !== "ADMIN") throw new ForbiddenException("Only the organisation's admins delete its events");
     for (const part of event.teamEvents) await this.events.remove(part.teamId, part.id, viewer.id, true);
     await this.prisma.client.organizationEvent.delete({ where: { id: eventId } });
+    if (event.onScreens) await announceCalendars(this.prisma.client, { organizationId });
   }
 
   /** A date cancelled, or back, for every group (by its admins or its host). */
@@ -426,6 +431,7 @@ export class OrganizationEventsService {
     const timing = { date: dateText(event.date), startTime: event.startTime, durationMinutes: event.durationMinutes, timeZone: event.timeZone, repeat: event.repeatEveryWeeks ? { everyWeeks: event.repeatEveryWeeks, until: event.repeatUntil ? dateText(event.repeatUntil) : null } : null };
     if (!eventFallsOn(timing, date)) throw new NotFoundException("The event isn't on that date");
     for (const part of event.teamEvents) await this.events.updateDate(part.teamId, part.id, date, { cancelled }, viewer.id, true);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { organizationId });
   }
 
   /**
@@ -457,6 +463,7 @@ export class OrganizationEventsService {
     await this.assertManager(viewer, organizationId, event);
     if (event.teamEvents.length === 0) throw new BadRequestException(["This event needs a team before its dates can move"]);
     for (const part of event.teamEvents) await this.events.moveDate(part.teamId, part.id, date, to, viewer.id, true);
+    if (event.onScreens) await announceCalendars(this.prisma.client, { organizationId });
   }
 
   /**

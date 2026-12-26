@@ -18,6 +18,7 @@ import { FieldError } from "@oneverse/ui/components/field";
 import { Input } from "@oneverse/ui/components/input";
 import { Spinner } from "@oneverse/ui/components/spinner";
 import { apiClient } from "#/lib/api-client";
+import { AddMediaDialog, MediaDrop } from "./-media-add";
 import { Part, UsedIn, useSetLabel } from "./-media-detail";
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -71,7 +72,7 @@ export function NewCollectionDialog({ library, onClose, onMade }: { library: Med
 }
 
 /** One collection open: what it holds, in order, how sets show or play it at first, and the sets it's in. */
-export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: string; onBack: () => void; onChanged: () => void; onDeleted: () => void }) {
+export function CollectionView({ id, libraries, onBack, onChanged, onUploaded, onDeleted }: { id: string; libraries: MediaLibrary[]; onBack: () => void; onChanged: () => void; /** Files dropped here are in its Media too. */ onUploaded: () => void; onDeleted: () => void }) {
   const { t } = useTranslation();
   const size = useCollectionSize();
   const { sets } = usePlanning();
@@ -83,6 +84,7 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [dropped, setDropped] = useState<File[] | null>(null);
   const dragged = useRef<string | null>(null);
   const live = useRef(true);
   useEffect(() => {
@@ -132,6 +134,7 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
       </div>
     );
   const { canEdit, owner, shown } = collection;
+  const library = libraries.find((one) => one.scope === owner.scope && one.id === owner.id);
   const has = (part: CollectionPart) => items.some((item) => COLLECTION_PARTS[item.kind] === part);
   const order = (next: MediaItem[]) => {
     setItems(next);
@@ -320,6 +323,18 @@ export function CollectionView({ id, onBack, onChanged, onDeleted }: { id: strin
             />
           </DialogContent>
         </Dialog>
+      ) : null}
+      <MediaDrop library={library} collection={canEdit ? collection.name : undefined} paused={picking || adding || !!dropped} onFiles={setDropped} />
+      {dropped && library ? (
+        <AddMediaDialog
+          library={library}
+          files={dropped}
+          onClose={() => setDropped(null)}
+          onAdded={(added) => {
+            onUploaded();
+            if (canEdit) void change({ add: added.map((item) => item.id) });
+          }}
+        />
       ) : null}
       {adding ? <AddToSetDialog collection={collection} onClose={() => setAdding(false)} onAdded={() => void apiClient.getMediaCollection(id).then((found) => live.current && setCollection(found), () => undefined)} /> : null}
     </div>

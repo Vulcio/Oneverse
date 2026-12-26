@@ -3,8 +3,8 @@ import { QrFields } from "@oneverse/screen/components/qr-fields";
 import { useTranslation } from "react-i18next";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
-import { CalendarOptions } from "#/components/calendar-options";
-import { Check, Field, Whole } from "#/components/option-fields";
+import { CalendarOptions } from "@oneverse/planning/components/calendar-options";
+import { Check, Field, Whole } from "@oneverse/planning/components/option-fields";
 
 const NO_QR = ScreenWidgetSchema.parse({ id: "qr", kind: "qr-code", x: 0, y: 0, w: 1, h: 1 }).options.qr;
 /** A countdown that warns turns amber under this many seconds. */

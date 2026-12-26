@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type CreateTeamEventTypeRequest, type EventTypeTeam, type UpdateTeamEventTypeRequest, type UsualSegment } from "@oneverse/core";
+import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type CreateTeamEventTypeRequest, type EntityColor, type EventTypeTeam, type UpdateTeamEventTypeRequest, type UsualSegment } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { eventResources, RESOURCES_TAKEN, resourcesOnCreate, resourcesOnUpdate, resourcesTaken } from "../locations/resources.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { announceCalendars } from "../screens/calendar-screens.js";
 import { storedParts, TeamEventsService } from "./team-events.service.js";
 
 const withCount = { _count: { select: { events: true } }, organization: { select: { name: true } }, rooms: { select: { id: true }, orderBy: { name: "asc" } }, ...RESOURCES_TAKEN } as const;
@@ -43,6 +44,7 @@ export class EventTypesService {
       teams: Array.isArray(type.teams) ? (type.teams as unknown as EventTypeTeam[]) : [],
       withSet: type.withSet,
       onScreens: type.onScreens,
+      color: type.color as EntityColor | null,
       segments: readUsualSegments(type.segments),
       editingTeamIds: type.editingTeamIds,
       locationId: type.locationId,
@@ -129,7 +131,7 @@ export class EventTypesService {
     const resources = resourcesOnCreate(await eventResources(this.prisma, owner, dto.resources));
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.create({
-        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, onScreens: dto.onScreens ?? false, segments: segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
+        data: { ...owner, name: dto.name, startTime: dto.startTime ?? null, durationMinutes: dto.durationMinutes ?? null, callMinutes: dto.callMinutes ?? null, parts, teams, withSet: dto.withSet ?? true, onScreens: dto.onScreens ?? false, color: dto.color ?? null, segments: segments ?? [], editingTeamIds, locationId: location?.id ?? null, rooms, resources },
         include: withCount,
       }),
     );
@@ -148,10 +150,12 @@ export class EventTypesService {
     const type = await this.saving(() =>
       this.prisma.client.teamEventType.update({
         where: { id: typeId },
-        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, onScreens: dto.onScreens, segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
+        data: { name: dto.name, startTime: dto.startTime, durationMinutes: dto.durationMinutes, callMinutes: dto.callMinutes, parts, teams, withSet: dto.withSet, onScreens: dto.onScreens, color: dto.color, segments, editingTeamIds, locationId: dto.locationId === undefined ? undefined : (location?.id ?? null), rooms, resources },
         include: withCount,
       }),
     );
+    // Its name and colour show on calendars (issue #291).
+    if (type.name !== before.name || type.color !== before.color) await announceCalendars(this.prisma.client, owner);
     return this.summary(type);
   }
 
@@ -159,5 +163,6 @@ export class EventTypesService {
   async remove(owner: EventTypeOwner, typeId: string) {
     await this.find(owner, typeId);
     await this.prisma.client.teamEventType.delete({ where: { id: typeId } });
+    await announceCalendars(this.prisma.client, owner);
   }
 }

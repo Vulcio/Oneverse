@@ -1,7 +1,7 @@
 // Offline, step 2 (issue #50): a set opened while online opens again with
 // no network - its page, its songs, and Live - and catches up when it's
 // opened online again. Search finds the songs of kept sets offline.
-import { API, WEB, api, call, check, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
+import { API, WEB, api, call, check, chooseMode, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
 // Playwright's offline mode doesn't reach a service worker's own requests;
 // with this, routing does (see offline.test.mjs).
@@ -89,7 +89,7 @@ await step("offline: a song of the set opens, with its chords", async () => {
 
 await step("offline: the set plays in Live, song to song", async () => {
   await page.goto(`${WEB}/sets/${set.id}`);
-  await page.getByRole("link", { name: "Live", exact: true }).click();
+  await chooseMode(page, "Live");
   await page.waitForURL(`**/sets/${set.id}/live/${first.id}`);
   await page.getByTestId("live-view").waitFor();
   await page.locator('[data-chord="D"]').first().waitFor();

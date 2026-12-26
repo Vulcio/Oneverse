@@ -1,10 +1,11 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { addDays, DECK_CALENDAR_DAYS_AHEAD, deckCalendarKey, deckCalendarRefs, eventDates, wherePlace, type DeckCalendar, type DeckCalendarEvent, type DeckCalendarLeftOut, type DeckCalendars, type DeckCalendarSources, type DeckDocument } from "@oneverse/core";
+import { addDays, DECK_CALENDAR_DAYS_AHEAD, deckCalendarKey, deckCalendarRefs, eventDates, screenCalendarRefs, wherePlace, type DeckCalendar, type DeckCalendarEvent, type DeckCalendarLeftOut, type DeckCalendars, type DeckCalendarSources, type DeckDocument, type EntityColor, type ScreenTheme } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { changesOf, dateText, timingOf, withDates } from "../team-events/team-events.service.js";
 
+type ThemeWithWidgets = Parameters<typeof screenCalendarRefs>[0][number];
 type Viewer = Pick<AuthenticatedUser, "id" | "isGlobalAdmin">;
 
 /** A calendar holds this many dates at most, the soonest. */
@@ -15,13 +16,14 @@ const MOST_LEFT_OUT = 30;
 const WITH_OWNER = {
   ...withDates,
   team: { select: { id: true, name: true } },
+  type: { select: { id: true, name: true, color: true } },
   location: { select: { home: true } },
-  organizationEvent: { select: { id: true, onScreens: true, typeId: true, hostUserId: true, organization: { select: { id: true, name: true } } } },
+  organizationEvent: { select: { id: true, onScreens: true, typeId: true, type: { select: { id: true, name: true, color: true } }, hostUserId: true, organization: { select: { id: true, name: true } } } },
 } as const;
 type Row = Prisma.TeamEventGetPayload<{ include: typeof WITH_OWNER }>;
 
 /**
- * The calendars slides show (issue #650): an organisation's or a team's
+ * The calendars slides show (issue #650), and screens' templates (issue #291): an organisation's or a team's
  * coming events, those marked "Shown on screens" only, whoever looks - a
  * slide may be on a public link. Rehearsals never are, nor an event's note,
  * line-up, or where it is when that's someone's home.
@@ -32,8 +34,17 @@ export class DeckCalendarsService {
 
   /** A deck's calendars, read with it. */
   async read(document: Pick<DeckDocument, "slides">): Promise<DeckCalendars> {
+    return this.events(deckCalendarRefs(document));
+  }
+
+  /** The calendars of screens' templates (issue #291), read with them. */
+  forThemes(themes: readonly ScreenTheme[]): Promise<DeckCalendars> {
+    return this.events(screenCalendarRefs(themes));
+  }
+
+  private async events(refs: ReturnType<typeof deckCalendarRefs>): Promise<DeckCalendars> {
     const calendars: DeckCalendars = {};
-    for (const { key, calendar } of deckCalendarRefs(document)) calendars[key] = datesOf((await this.rows(calendar)).filter(isShown));
+    for (const { key, calendar } of refs) calendars[key] = datesOf((await this.rows(calendar)).filter(isShown));
     return calendars;
   }
 
@@ -87,6 +98,15 @@ export class DeckCalendarsService {
     return calendarsSeen(this.prisma.client, user);
   }
 
+  /** Calendars are put on a template (issue #291) by someone who sees whose they are; the ones it had stay, whoever saves. */
+  async assertThemeCalendars(user: Viewer, theme: ThemeWithWidgets, before?: ThemeWithWidgets): Promise<void> {
+    const had = new Set(screenCalendarRefs([before]).map((ref) => ref.key));
+    const added = screenCalendarRefs([theme]).filter((ref) => !had.has(ref.key));
+    if (added.length === 0) return;
+    const seen = await this.seen(user);
+    if (added.some((ref) => !seen(ref.calendar))) throw new NotFoundException("Calendar not found");
+  }
+
   /** The events of a calendar's filter, shown or not: each team's, an organisation's once per team it needs. Rehearsals left out. */
   private async rows(calendar: DeckCalendar): Promise<Row[]> {
     const { teamId, organizationId, subTeams } = calendar;
@@ -136,6 +156,11 @@ const teamsSeen = (userId: string): Prisma.TeamWhereInput => ({
   ],
 });
 
+function typeOf(row: Row): DeckCalendarEvent["type"] {
+  const type = row.organizationEvent ? row.organizationEvent.type : row.type;
+  return type && { ...type, color: type.color as EntityColor | null };
+}
+
 /** The coming dates of some events, cancelled ones left out; an organisation's once, on while one of its teams' parts is. */
 function datesOf(rows: Row[]): DeckCalendarEvent[] {
   const today = new Date().toISOString().slice(0, 10);
@@ -149,7 +174,7 @@ function datesOf(rows: Row[]): DeckCalendarEvent[] {
       const id = `${row.organizationEvent?.id ?? row.id}-${date.date}`;
       if (date.cancelled || dates.has(id)) continue;
       const own = row.dates.find((one) => dateText(one.date) === date.date)?.title;
-      dates.set(id, { id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, timeZone: row.timeZone, title: own || row.title, place, team: row.organizationEvent ? null : row.team.name });
+      dates.set(id, { id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, timeZone: row.timeZone, title: own || row.title, place, team: row.organizationEvent ? null : row.team.name, type: typeOf(row) });
     }
   }
   return [...dates.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, MOST_DATES);

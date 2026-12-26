@@ -14,17 +14,20 @@ import {
   screenWidgetLayer,
   type ScreenTheme,
   type ScreenWidget,
+  type ScreenWidgetInput,
   type ScreenWidgetKind,
   type ScreenWidgetLook,
 } from "@oneverse/core";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useContext, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
+import { CalendarsContext, firstCalendar, type CalendarOwner } from "@oneverse/planning/calendars";
+import { CalendarOptions } from "@oneverse/planning/components/calendar-options";
 import { QrFields } from "@oneverse/screen/components/qr-fields";
 import { Choices } from "#/components/screen-editor-fields";
 import { groupText } from "@oneverse/ui/lib/texts";
@@ -66,6 +69,7 @@ const SIZES: Record<ScreenWidgetKind, [number, number]> = {
   "song-title": [12, 1],
   credits: [12, 1],
   notes: [4, 6],
+  calendar: [6, 6],
 };
 
 /** A new Song title shows on a song's first slide, new Credits on its first and last (issue #398), as the content theme's did. */
@@ -83,6 +87,7 @@ export function LayoutSettings({
   onSelect,
   lookFor,
   madeFor = [],
+  owner = {},
 }: {
   grid: Grid | null;
   onGrid: (grid: Grid | null) => void;
@@ -90,12 +95,17 @@ export function LayoutSettings({
   onSelect: (id: string | null) => void;
   /** What the template is made for (issue #402): only widgets for that are offered; none, every one. */
   madeFor?: readonly ScreenContentKind[];
+  /** Whose the template is: a new calendar's events are theirs (issue #291). */
+  owner?: CalendarOwner;
   /** A kind's default look (issue #273), put on a widget as it's added. */
   lookFor?: (kind: ScreenWidgetKind) => ScreenWidgetLook | null;
 }) {
   const { t } = useTranslation();
   const widget = grid?.widgets.find((one) => one.id === selected) ?? null;
-  const change = (id: string, update: (widget: ScreenWidget) => ScreenWidget) => grid && onGrid({ ...grid, widgets: grid.widgets.map((one) => (one.id === id ? update(one) : one)) });
+  const change = (id: string, update: (widget: ScreenWidget) => ScreenWidget) => grid && onGrid({ ...grid, widgets: grid.widgets.map((one) => (one.id === id ? placed(one, update(one), grid) : one)) });
+  // A calendar is offered to someone with a team or an organisation to show the events of (issue #291).
+  const { sources } = useContext(CalendarsContext);
+  const offered = SCREEN_WIDGET_KINDS.filter((kind) => kind !== "calendar" || !!(sources?.organizations.length || sources?.teams.length));
 
   function add(kind: ScreenWidgetKind) {
     const base: Grid = grid ?? { columns: 12, rows: 12, gap: 1, black: "all", widgets: [newScreenWidget("stage", { x: 0, y: 0, w: 12, h: 12 }, "stage")] };
@@ -103,7 +113,9 @@ export function LayoutSettings({
     const h = Math.max(1, Math.round((SIZES[kind][1] * base.rows) / 12));
     const id = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
     const when = FIRST_WHEN[kind];
-    onGrid({ ...base, widgets: [...base.widgets, newScreenWidget(kind, { ...freeSpot(base, w, h), w, h }, id, lookFor?.(kind) ?? (when ? { options: { when } } : {}))] });
+    const look: Omit<ScreenWidgetInput, "id" | "kind" | "x" | "y" | "w" | "h"> = lookFor?.(kind) ?? (when ? { options: { when } } : {});
+    if (kind === "calendar" && sources) look.options = { ...look.options, calendar: look.options?.calendar ?? firstCalendar(sources, owner) };
+    onGrid({ ...base, widgets: [...base.widgets, newScreenWidget(kind, { ...freeSpot(base, w, h), w, h }, id, look)] });
     onSelect(id);
   }
 
@@ -173,7 +185,7 @@ export function LayoutSettings({
           <option value="">{t("screens.editor.addWidgetPick")}</option>
           {/* Grouped by what they're for (issue #402): those for everything, then each kind the template is made for. */}
           {(["all", ...SCREEN_CONTENT_KINDS.filter((kind) => !madeFor.length || madeFor.includes(kind))] as const).map((group) => {
-            const kinds = SCREEN_WIDGET_KINDS.filter((kind) => (SCREEN_WIDGETS_FOR[kind] ?? "all") === group);
+            const kinds = offered.filter((kind) => (SCREEN_WIDGETS_FOR[kind] ?? "all") === group);
             return kinds.length ? (
               <optgroup key={group} label={t(`screens.editor.addWidgetFor.${group}`)}>
                 {kinds.map((kind) => (
@@ -224,6 +236,15 @@ export function LayoutSettings({
       {widget ? <WidgetSettings key={widget.id} widget={widget} onChange={(update) => change(widget.id, update)} layered /> : grid ? <p className="text-xs text-muted-foreground">{t("screens.editor.pickWidget")}</p> : null}
     </div>
   );
+}
+
+/** A calendar made a line going by (issue #291) takes the bottom of the screen, its whole width; back to a list, the size of a new one. */
+function placed(before: ScreenWidget, after: ScreenWidget, grid: Grid): ScreenWidget {
+  const ticker = (widget: ScreenWidget) => widget.options.calendar?.layout === "ticker";
+  if (after.kind !== "calendar" || ticker(before) === ticker(after)) return after;
+  const h = Math.max(1, Math.round((grid.rows * (ticker(after) ? 1 : SIZES.calendar[1])) / 12));
+  const w = ticker(after) ? grid.columns : Math.max(1, Math.round((SIZES.calendar[0] * grid.columns) / 12));
+  return { ...after, x: 0, y: grid.rows - h, w, h };
 }
 
 /** The picked widget's options (what it shows) and look. */
@@ -343,6 +364,19 @@ export function WidgetSettings({ widget, onChange, layered = false }: { widget: 
           </Field>
         </>
       ) : null}
+      {kind === "calendar" ? (
+        <>
+          <CalendarOptions calendar={widget.options.calendar ?? {}} onChange={(calendar) => options({ calendar })} />
+          {widget.options.calendar?.hideTimes ? null : (
+            <Field label={t("screens.editor.clockFormat")}>
+              <NativeSelect value={widget.options.format} onChange={(e) => options({ format: e.target.value as "24h" | "12h" })} data-testid="theme-widget-format">
+                <option value="24h">{t("screens.editor.clock24")}</option>
+                <option value="12h">{t("screens.editor.clock12")}</option>
+              </NativeSelect>
+            </Field>
+          )}
+        </>
+      ) : null}
       {kind === "qr-code" ? <QrFields qr={widget.options.qr} onChange={(change) => options({ qr: { ...widget.options.qr, ...change } })} /> : null}
       {kind === "song-title" || kind === "credits" ? (
         <Field label={t("screens.editor.widgetWhen")}>
@@ -356,7 +390,7 @@ export function WidgetSettings({ widget, onChange, layered = false }: { widget: 
       {timer ? <Breakpoints kind={kind} points={widget.options.breakpoints} onChange={(breakpoints) => options({ breakpoints })} /> : null}
       {kind !== "stage" ? (
         <Field label={t("screens.editor.widgetLabel")}>
-          <Input value={widget.options.label} maxLength={60} placeholder={t("screens.editor.widgetLabelHint")} onChange={(e) => options({ label: e.target.value })} data-testid="theme-widget-label" />
+          <Input value={widget.options.label} maxLength={60} placeholder={t(kind === "calendar" ? "slidesApp.calendar.labelHint" : "screens.editor.widgetLabelHint")} onChange={(e) => options({ label: e.target.value })} data-testid="theme-widget-label" />
         </Field>
       ) : null}
 

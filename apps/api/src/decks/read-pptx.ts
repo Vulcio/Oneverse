@@ -619,7 +619,9 @@ class SlideDrawer {
     if (fill?.kind === "picture") {
       const file = fill.ref ? this.fileOf(fill.ref) : undefined;
       if (!file) this.count("pictures");
-      return { color: file ? "#000000" : "#ffffff", fit: "cover", ...(file ? { file, kind: "picture" } : {}) };
+      // A see-through one shows white through it, as PowerPoint draws it.
+      const opacity = fill.alpha < 1 ? Math.round(Math.max(0, fill.alpha) * 100) / 100 : undefined;
+      return { color: file && opacity === undefined ? "#000000" : "#ffffff", fit: "cover", ...(file ? { file, kind: "picture" as const, ...(opacity !== undefined ? { opacity } : {}) } : {}) };
     }
     if (fill?.kind === "gradient") return { color: solidOf(fill.gradient), gradient: fill.gradient, fit: "cover" };
     return { color: fill?.kind === "solid" && fill.color.alpha > 0 ? fill.color.color : "#ffffff", fit: "cover" };

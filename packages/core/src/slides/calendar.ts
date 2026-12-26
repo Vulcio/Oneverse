@@ -1,10 +1,11 @@
 import { z } from "zod";
+import type { EntityColor } from "../constants/index.js";
 import { addDays, localDate, weekdayOf } from "../calendar/index.js";
 import type { DeckDocument, DeckElement } from "./index.js";
 
 /**
- * The calendar a slide shows (issue #650): the coming events of an
- * organisation or a team, filtered. The slide keeps the filter only; the
+ * The calendar a slide shows (issue #650), or a screen's template (issue
+ * #291): the coming events of an organisation or a team, filtered. It keeps the filter only; the
  * events are read with it, those marked "Shown on screens" alone, and each
  * device picks the ones to show by its own clock, so "next week" is right
  * whenever it's looked at.
@@ -14,8 +15,8 @@ import type { DeckDocument, DeckElement } from "./index.js";
 export const DECK_CALENDAR_WHEN = ["upcoming", "today", "week", "next-week", "month", "days"] as const;
 export type DeckCalendarWhen = (typeof DECK_CALENDAR_WHEN)[number];
 
-/** How it's laid out: the events under each day, or a week's seven columns. */
-export const DECK_CALENDAR_LAYOUTS = ["list", "week"] as const;
+/** How it's laid out: the events under each day, a week's seven columns, or one line going by (issue #291). */
+export const DECK_CALENDAR_LAYOUTS = ["list", "week", "ticker"] as const;
 
 /** How far ahead events are read. */
 export const DECK_CALENDAR_DAYS_AHEAD = 120;
@@ -42,6 +43,8 @@ export const DeckCalendarSchema = z.strictObject({
   weekStart: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(),
   hideTimes: z.boolean().optional(),
   hidePlaces: z.boolean().optional(),
+  /** A list's events under their types' names (issue #291), instead of day by day. */
+  byType: z.boolean().optional(),
   /** Whose each event is, beside it. */
   showTeams: z.boolean().optional(),
 });
@@ -59,6 +62,8 @@ export interface DeckCalendarEvent {
   place: string | null;
   /** The team whose event it is; null for the organisation's. */
   team: string | null;
+  /** Its type, with the colour its owner gave it (issue #291); null without one. Left out by an older API. */
+  type?: { id: string; name: string; color: EntityColor | null } | null;
 }
 
 /** The events read with a deck, by `deckCalendarKey`. */
@@ -91,6 +96,25 @@ export function deckCalendarKey(calendar: DeckCalendar): string | null {
   return owner && [owner, calendar.subTeams ? "all" : "own", ...[...new Set(calendar.typeIds ?? [])].sort()].join("|");
 }
 
+/** What's read of a template, as it's kept or as it's sent. */
+interface ThemeGrid {
+  grid?: { widgets?: readonly { kind: string; options?: { calendar?: DeckCalendar } }[] } | null;
+}
+
+/** The calendars widgets of screens' templates show (issue #291), each filter once. */
+export function screenCalendarRefs(themes: readonly (ThemeGrid | null | undefined)[]): { key: string; calendar: DeckCalendar }[] {
+  return eachOnce(themes.flatMap((theme) => theme?.grid?.widgets?.flatMap((widget) => (widget.kind === "calendar" && widget.options?.calendar) || []) ?? []));
+}
+
+function eachOnce(calendars: readonly DeckCalendar[]): { key: string; calendar: DeckCalendar }[] {
+  const refs = new Map<string, DeckCalendar>();
+  for (const calendar of calendars) {
+    const key = deckCalendarKey(calendar);
+    if (key && !refs.has(key)) refs.set(key, calendar);
+  }
+  return [...refs].map(([key, calendar]) => ({ key, calendar }));
+}
+
 /** The calendar of a slide's element, if it is one. */
 export function deckCalendarOf(element: DeckElement): DeckCalendar | null {
   return element.kind === "widget" && element.widget === "calendar" ? (element.options.calendar ?? {}) : null;
@@ -98,14 +122,7 @@ export function deckCalendarOf(element: DeckElement): DeckCalendar | null {
 
 /** The calendars a deck's slides show, each filter once. */
 export function deckCalendarRefs(document: Pick<DeckDocument, "slides">): { key: string; calendar: DeckCalendar }[] {
-  const refs = new Map<string, DeckCalendar>();
-  for (const slide of document.slides)
-    for (const element of slide.elements) {
-      const calendar = deckCalendarOf(element);
-      const key = calendar && deckCalendarKey(calendar);
-      if (key && !refs.has(key)) refs.set(key, calendar);
-    }
-  return [...refs].map(([key, calendar]) => ({ key, calendar }));
+  return eachOnce(document.slides.flatMap((slide) => slide.elements.flatMap((element) => deckCalendarOf(element) ?? [])));
 }
 
 export interface DeckCalendarDay {
@@ -131,6 +148,15 @@ export function deckCalendarDays(calendar: DeckCalendar, events: readonly DeckCa
   // One that started before the first day and isn't over is still on.
   const shown = sorted.filter((event) => !event.over && (to === null || event.date <= to) && (from === null || when !== "next-week" || event.date >= from)).slice(0, count);
   return [...new Set(shown.map((event) => event.date))].map((date) => ({ date, events: shown.filter((event) => event.date === date) }));
+}
+
+/** A list's days under each type of event (issue #291), the type of the soonest event first; events without one last. */
+export function deckCalendarByType(days: readonly DeckCalendarDay[]): { type: NonNullable<DeckCalendarEvent["type"]> | null; days: DeckCalendarDay[] }[] {
+  const types = new Map<string, NonNullable<DeckCalendarEvent["type"]>>();
+  for (const day of days) for (const event of day.events) if (event.type && !types.has(event.type.id)) types.set(event.type.id, event.type);
+  return [...types.values(), null]
+    .map((type) => ({ type, days: days.map((day) => ({ ...day, events: day.events.filter((event) => (event.type?.id ?? null) === (type?.id ?? null)) })).filter((day) => day.events.length > 0) }))
+    .filter((group) => group.days.length > 0);
 }
 
 function monthEnd(date: string): string {

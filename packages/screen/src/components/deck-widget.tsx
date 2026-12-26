@@ -49,7 +49,7 @@ export function DeckWidgetElement({ element, slideId, place, text, color, sample
       data-widget={element.widget}
     >
       {calendar ? (
-        now === null ? null : <CalendarBody calendar={calendar} events={calendars?.[deckCalendarKey(calendar) ?? ""]} now={now} label={element.options.label?.trim() ?? ""} hour12={element.options.format === "12h"} size={element.size} align={element.align ?? "left"} sample={sample} />
+        now === null ? null : <CalendarBody calendar={calendar} events={calendars?.[deckCalendarKey(calendar) ?? ""]} now={now} label={element.options.label?.trim() ?? ""} hour12={element.options.format === "12h"} size={element.size === undefined ? undefined : `${element.size}px`} align={element.align ?? "left"} sample={sample} still={here === null || here === "print"} />
       ) : written !== null ? (
         <WidgetBody {...NOTHING} widget={{ ...shown, kind: "text", options: { ...shown.options, text: written } }} live={{}} now={now} />
       ) : (

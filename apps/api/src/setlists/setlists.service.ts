@@ -169,7 +169,10 @@ export class SetlistsService {
         itemCount: set._count.items,
         songCount: songCounts.get(set.id) ?? 0,
         canEdit: access.get(set.id)?.canEdit ?? false,
+        // What its menu in a list offers (issue #942), as findOne says it.
+        canManage: access.get(set.id)?.canManage ?? false,
         isGuest,
+        canLeave: isGuest && set.guests.length + set.shares.length > 0,
         ...(date && {
           signedUp: set.eventDates.some((d) => {
             const key = signupKey(d.eventId, d.date.toISOString().slice(0, 10));

@@ -1999,6 +1999,8 @@ model TeamEventType {
   locationId      String?
   // Whether its events start shown on screens (issue #650).
   onScreens       Boolean  @default(false)
+  // Their colour on a calendar shown there (issue #291), a key of ENTITY_COLORS; null: none.
+  color           String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

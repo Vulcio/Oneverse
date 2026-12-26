@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { toast } from "@oneverse/ui/components/toast";
-import { CalendarsContext } from "#/lib/calendars";
-import { Check, Field, Whole } from "#/components/option-fields";
+import { CalendarsContext } from "../calendars";
+import { Check, Field, Whole } from "./option-fields";
 
-/** What a calendar on a slide shows (issue #650): whose events, which, when, and how; and those it leaves out until they're marked "Shown on screens". */
+/** What a calendar on a slide shows (issue #650), or a screen's template (issue #291): whose events, which, when, and how; and those it leaves out until they're marked "Shown on screens". */
 export function CalendarOptions({ calendar, onChange }: { calendar: DeckCalendar; onChange: (calendar: DeckCalendar, field?: string) => void }) {
   const { t } = useTranslation();
   const { sources, leftOut } = useContext(CalendarsContext);
@@ -65,11 +65,13 @@ export function CalendarOptions({ calendar, onChange }: { calendar: DeckCalendar
       {organizationId && !teamId ? <Check label={t("slidesApp.calendar.withTeams")} checked={!!calendar.subTeams} onChange={(on) => change({ subTeams: on })} testId="calendar-sub-teams" /> : null}
       {team?.hasSubTeams || (teamId && calendar.subTeams) ? <Check label={t("slidesApp.calendar.withSubTeams")} checked={!!calendar.subTeams} onChange={(on) => change({ subTeams: on })} testId="calendar-sub-teams" /> : null}
       <Field label={t("slidesApp.calendar.layout")}>
-        <NativeSelect compact value={layout} onChange={(event) => change({ layout: event.target.value === "week" ? "week" : undefined })} data-testid="calendar-layout">
+        <NativeSelect compact value={layout} onChange={(event) => change({ layout: event.target.value === "list" ? undefined : (event.target.value as DeckCalendar["layout"]) })} data-testid="calendar-layout">
           <option value="list">{t("slidesApp.calendar.layouts.list")}</option>
           <option value="week">{t("slidesApp.calendar.layouts.week")}</option>
+          <option value="ticker">{t("slidesApp.calendar.layouts.ticker")}</option>
         </NativeSelect>
       </Field>
+      {layout === "list" ? <Check label={t("slidesApp.calendar.byType")} checked={!!calendar.byType} onChange={(on) => change({ byType: on })} testId="calendar-by-type" /> : null}
       <Field label={t("slidesApp.calendar.when")}>
         <NativeSelect compact value={when} onChange={(event) => change({ when: event.target.value as DeckCalendar["when"] })} data-testid="calendar-when">
           {(week ? (["week", "next-week"] as const) : DECK_CALENDAR_WHEN).map((one) => (

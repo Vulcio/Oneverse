@@ -245,6 +245,10 @@ present is the set's editors, a role's `canOperateScreens`, and whoever the lead
 (`presenter`); the session is changed under a per-set Redis lock in `sync.server.ts`.
 The player never gets a stage of its own; what it needs goes in here.
 
+A calendar of coming events (issues #650, #291) is one thing on slides and templates: its filter `DeckCalendar` (core
+`slides/calendar.ts`), its events read by `DeckCalendarsService`, drawn by `CalendarBody`, set up with `CalendarOptions` and
+`useCalendars` (`@oneverse/planning`). A new way of changing an event or its type calls `announceCalendars()`, so screens follow at once.
+
 ## Song content
 
 `SongVersion.documentJson` is a SongDocument v2 (`docs/song-document-v2.md`):

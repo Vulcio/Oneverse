@@ -7,6 +7,7 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
 
 const SET_SONG = /^\/sets\/([^/]+)\/(songs|live)\/([^/]+)\/?$/;
+const SET_PAGE = /^\/sets\/([^/]+)\/?$/;
 const LIBRARY_LIVE = /^\/library\/([^/]+)\/live\/?$/;
 
 /**
@@ -24,11 +25,16 @@ export function ModeSwitch({ className, picker = false, named = false }: { class
   const { t } = useTranslation();
   const { mode } = useMode();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const overview = useRouterState({ select: (s) => !!(s.location.search as { overview?: true }).overview });
   const navigate = useNavigate();
 
   function choose(next: AppMode) {
-    if (next === mode) return;
+    // The set's page, opened by its name in Live (?overview, issue #939): Live, chosen already or not, goes to the song from it.
+    const setPage = SET_PAGE.exec(pathname);
+    const toSong = setPage && next === "live" && overview;
+    if (next === mode && !toSong) return;
     setMode(next);
+    if (toSong) void navigate({ to: "/sets/$setlistId", params: { setlistId: setPage[1]! }, replace: true });
     const setSong = SET_SONG.exec(pathname);
     if (setSong && (next === "live" || mode === "live")) {
       const params = { setlistId: setSong[1]!, itemId: setSong[3]! };

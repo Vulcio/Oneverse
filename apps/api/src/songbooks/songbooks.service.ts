@@ -127,7 +127,7 @@ export class SongbooksService {
   }
 
   async findVisibleToUser(user: AuthenticatedUser) {
-    const [songbooks, accessOf] = await Promise.all([
+    const [songbooks, accessOf, shares] = await Promise.all([
       this.prisma.client.songbook.findMany({
         where: await this.access.songbooksVisibleTo(user),
         orderBy: { name: "asc" },
@@ -135,8 +135,11 @@ export class SongbooksService {
         include: { _count: { select: { entries: { where: { songVersion: { deletedAt: null } } } } } },
       }),
       this.accessChecker(user),
+      // Theirs to leave, from its menu in the list (issue #942).
+      this.prisma.client.songbookShare.findMany({ where: { userId: user.id }, select: { songbookId: true } }),
     ]);
-    return songbooks.map(({ _count, ...songbook }) => ({ ...songbook, access: accessOf(songbook), songCount: _count.entries }));
+    const sharedWithMe = new Set(shares.map((share) => share.songbookId));
+    return songbooks.map(({ _count, ...songbook }) => ({ ...songbook, access: accessOf(songbook), sharedWithMe: sharedWithMe.has(songbook.id), songCount: _count.entries }));
   }
 
   /**

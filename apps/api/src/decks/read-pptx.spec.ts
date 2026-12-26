@@ -62,6 +62,14 @@ describe("PowerPoint slides into a deck's (#647)", () => {
     expect(pptxFiles((await deck.slide(1))!)).toEqual([]);
   });
 
+  it("keeps a see-through background picture see-through, over white (issue #935)", async () => {
+    const ground = (blip: string) => bg(`<a:blipFill><a:blip r:embed="photo">${blip}</a:blip><a:stretch/></a:blipFill>`);
+    const { slides } = await readSample({ slides: [cSld("", ground('<a:alphaModFix amt="46000"/>')), cSld("", ground("<a:alphaModFix/>"))], files, rels });
+    expect(slides[0]!.background).toMatchObject({ color: "#ffffff", kind: "picture", opacity: 0.46 });
+    expect(slides[1]!.background).toMatchObject({ color: "#000000", kind: "picture" });
+    expect(slides[1]!.background).not.toHaveProperty("opacity");
+  });
+
   it("keeps a picture whose name in the package is a long one", async () => {
     const name = "ppt/media/a-picture-with-a-name-much-longer-than-the-id-of-a-file-in-a-deck.png";
     const bullet = '<a:pPr><a:buBlip><a:blip r:embed="long"/></a:buBlip></a:pPr>';

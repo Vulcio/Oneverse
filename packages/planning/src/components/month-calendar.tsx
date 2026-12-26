@@ -1,4 +1,4 @@
-import { addDays, entityColor, localDate, type CustomInstrument, type EntityColor, type MyEventDate, type OrganizationEventDate, type TeamEventDateSummary } from "@oneverse/core";
+import { addDays, ENTITY_COLOR_HEX, entityColor, localDate, type CustomInstrument, type MyEventDate, type OrganizationEventDate, type TeamEventDateSummary } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { Check, ChevronLeft, ChevronRight, CircleHelp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -31,22 +31,8 @@ export interface MonthItem {
   cancelled: boolean;
 }
 
-/** The entity colours as CSS, the 600 shades the avatars use (issue #161). */
-const COLOR: Record<EntityColor, string> = {
-  red: "#dc2626",
-  orange: "#ea580c",
-  amber: "#d97706",
-  lime: "#65a30d",
-  green: "#16a34a",
-  teal: "#0d9488",
-  sky: "#0284c7",
-  blue: "#2563eb",
-  violet: "#7c3aed",
-  pink: "#db2777",
-};
-
 /** A team's or an organisation's colour: the chosen one, else one from its name. */
-export const entityHex = (color: string | null | undefined, name: string) => COLOR[entityColor(color, name)];
+export const entityHex = (color: string | null | undefined, name: string) => ENTITY_COLOR_HEX[entityColor(color, name)];
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 

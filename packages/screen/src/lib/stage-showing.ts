@@ -1,4 +1,4 @@
-import { chartBars, composeBuiltInTemplate, passageCredit, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
+import { chartBars, composeBuiltInTemplate, passageCredit, screenLayers, setItemDeck, slideKey, slidesInOrder, stageTimers, type DeckCalendars, type ScreenSwitchableLayer, type ScreenTheme, type QuizRunView, type SetlistOfflineCopy, type SyncPresenting, type SyncStage } from "@oneverse/core";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StageSong } from "../components/screen-stage";
@@ -23,6 +23,7 @@ export function useStageShowing({
   screen,
   theme,
   itemThemes,
+  calendars,
   quizRuns,
 }: {
   set: SetlistOfflineCopy | null;
@@ -35,6 +36,8 @@ export function useStageShowing({
   screen: { id: string; hiddenLayers?: readonly ScreenSwitchableLayer[] | null };
   theme: ScreenTheme | null | undefined;
   itemThemes?: Record<string, ScreenTheme>;
+  /** Their calendars' events (issue #291). */
+  calendars?: DeckCalendars;
   /** Its set's quizzes played from Live (issue #709), by quiz. */
   quizRuns?: Record<string, QuizRunView>;
 }): { look: ScreenTheme; song: StageSong | null; live: StageLive; presented: boolean } {
@@ -90,8 +93,9 @@ export function useStageShowing({
       title: set ? { title: setlistTitle(set.set, t, i18n.language), subtitle: set.set.teamName ?? null } : null,
       setSlides: at >= 0 ? { counts: slideCounts, item: at } : null,
       message: stage?.message?.text ?? null,
+      calendars,
       offset,
     };
-  }, [set, view, song, itemStartedAt, slideStarts, stage, presenting, screen.id, hidden, offset, slideCounts, t, i18n.language]);
+  }, [set, view, song, itemStartedAt, slideStarts, stage, presenting, screen.id, hidden, calendars, offset, slideCounts, t, i18n.language]);
   return { look, song, live, presented: !!presenting && !!view };
 }

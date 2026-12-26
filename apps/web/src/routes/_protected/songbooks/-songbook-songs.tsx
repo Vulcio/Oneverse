@@ -1,16 +1,18 @@
 import { compareEntryCodes, formatDuration, resolveTranslation, type LocaleValue, type SongbookEntry, type SongbookSong } from "@oneverse/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Column, ColumnDef } from "@tanstack/react-table";
-import { ArrowUpDown, ExternalLink, ListPlus, MoreHorizontal, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ArrowUpDown, MoreHorizontal, Trash2 } from "lucide-react";
+import { useMemo, useRef, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
 import { DataTable } from "@oneverse/ui/components/data-table";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
-import { AddToSetIconButton, AddToSetPopover } from "#/components/add-to-set";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { RowMenu, menuRow, type MenuPlace } from "@oneverse/ui/components/row-menu";
+import { AddToSetIconButton } from "#/components/add-to-set";
 import { ColumnsMenu } from "#/components/columns-menu";
 import { FavoriteButton } from "#/components/favorite-button";
 import { SongCover } from "#/components/library-home";
+import { useSongMenu } from "#/components/row-menus";
 import { songCredit } from "@oneverse/core";
 import { columnPrefsStore, tableColumns, type ColumnPrefs } from "#/lib/column-prefs";
 import { songDragProps } from "#/lib/song-drag";
@@ -68,7 +70,8 @@ const sortMissingLast = { sortUndefined: "last" as const };
 /**
  * A songbook's songs as a table (issue #440): its number and the title, the
  * columns chosen on this device, and on each row a star, Add to set and a
- * "…" menu with Open and, for whoever edits the songbook, Remove.
+ * "…" menu, a right click's too: open it, gather it and, for whoever edits
+ * the songbook, take it out.
  */
 export function SongbookSongs({
   songbookId,
@@ -92,9 +95,23 @@ export function SongbookSongs({
   const locale = i18n.language as LocaleValue;
   const navigate = useNavigate();
   const [prefs, setPrefs] = useColumnPrefs();
+  const menu = useSongMenu();
+  const itemsOf = ({ entry, song }: SongbookRow, at: MenuPlace) =>
+    menu.items(
+      song ?? { id: entry.songVersionId, title: entry.songVersionTitle ?? "" },
+      { to: "/library/$songVersionId", params: { songVersionId: entry.songVersionId }, search: { songbook: songbookId } },
+      at,
+      // Never deletes the song from here, beside what only takes it out of the songbook.
+      canEdit ? (
+        <DropdownMenuItem variant="destructive" onClick={() => onRemove(entry.id)} data-testid="songbook-remove-song">
+          <Trash2 />
+          {t("songbooks.removeSong")}
+        </DropdownMenuItem>
+      ) : undefined,
+    );
   // The columns stay the same objects while the page renders again, so a row's open menu or popover stays open.
-  const removeRef = useRef(onRemove);
-  removeRef.current = onRemove;
+  const itemsRef = useRef(itemsOf);
+  itemsRef.current = itemsOf;
 
   // A songbook without sections has no Section column to offer.
   const offered = useMemo<ColumnPrefs<SongbookColumn>>(() => ({ columns: prefs.columns.filter((column) => hasSections || column.id !== "section") }), [prefs, hasSections]);
@@ -243,10 +260,10 @@ export function SongbookSongs({
         id: "actions",
         enableSorting: false,
         header: () => null,
-        cell: ({ row }) => <RowActions row={row.original} songbookId={songbookId} canEdit={canEdit} onRemove={(entryId) => removeRef.current(entryId)} />,
+        cell: ({ row }) => <RowActions row={row.original} items={(of, at) => itemsRef.current(of, at)} />,
       },
     ],
-    [t, locale, songbookId, canEdit],
+    [t, locale, songbookId],
   );
 
   return (
@@ -255,26 +272,34 @@ export function SongbookSongs({
         {filter ?? <span />}
         <ColumnsMenu prefs={offered} onChange={setOffered} labels={LABELS} testId="songbook-columns" />
       </div>
+      <RowMenu
+        testId="song-menu"
+        items={(entryId, at) => {
+          const row = rows.find((one) => one.entry.id === entryId);
+          return row ? itemsOf(row, at) : null;
+        }}
+      >
       <DataTable
           columns={columns}
           data={rows}
           columnVisibility={columnVisibility}
           columnOrder={columnOrder}
           emptyMessage={t("songbooks.noEntriesYet")}
-          rowProps={(row) => ({ ...songDragProps({ id: row.entry.songVersionId, title: row.song?.title ?? row.entry.songVersionTitle ?? "" }), "data-testid": "songbook-song-row" }) as ComponentProps<"tr">}
+          rowProps={(row) => ({ ...songDragProps({ id: row.entry.songVersionId, title: row.song?.title ?? row.entry.songVersionTitle ?? "" }), ...menuRow(row.entry.id), "data-testid": "songbook-song-row" }) as ComponentProps<"tr">}
           onRowClick={(row) => void navigate({ to: "/library/$songVersionId", params: { songVersionId: row.entry.songVersionId }, search: { songbook: songbookId } })}
         />
+      </RowMenu>
+      {menu.dialogs}
     </div>
   );
 }
 
-/** A row's star, Add to set, and "…" (Open; Remove for whoever edits the songbook). On a phone, Add to set is in "…", for room. */
-function RowActions({ row, songbookId, canEdit, onRemove }: { row: SongbookRow; songbookId: string; canEdit: boolean; onRemove: (entryId: string) => void }) {
+/** A row's star, Add to set, and "…", which says what a right click on the row does (issue #942). */
+function RowActions({ row, items }: { row: SongbookRow; items: (row: SongbookRow, at: MenuPlace) => ReactNode }) {
   const { t } = useTranslation();
   const { entry, song } = row;
   const title = song?.title ?? entry.songVersionTitle ?? "";
   const menuButton = useRef<HTMLButtonElement>(null);
-  const [addingToSet, setAddingToSet] = useState(false);
   return (
     // Clicks here stay here, rather than opening the song (React carries them out of the menu's portal).
     <span className="flex items-center justify-end sm:gap-1" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
@@ -288,29 +313,10 @@ function RowActions({ row, songbookId, canEdit, onRemove }: { row: SongbookRow; 
         <DropdownMenuTrigger render={<Button ref={menuButton} type="button" variant="ghost" size="icon" className="size-8" aria-label={t("songbooks.songActions", { title })} title={t("songbooks.songActions", { title })} data-testid="songbook-song-menu" />}>
           <MoreHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuLinkItem render={<Link to="/library/$songVersionId" params={{ songVersionId: entry.songVersionId }} search={{ songbook: songbookId }} />}>
-            <ExternalLink />
-            {t("songbooks.openSong")}
-          </DropdownMenuLinkItem>
-          {song ? (
-            <DropdownMenuItem className="sm:hidden" onClick={() => setAddingToSet(true)}>
-              <ListPlus />
-              {t("sets.addToSet.button")}
-            </DropdownMenuItem>
-          ) : null}
-          {canEdit ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={() => onRemove(entry.id)} data-testid="songbook-remove-song">
-                <Trash2 />
-                {t("songbooks.remove")}
-              </DropdownMenuItem>
-            </>
-          ) : null}
+        <DropdownMenuContent align="end" className="min-w-48 [&_svg]:size-4">
+          {items(row, { getBoundingClientRect: () => menuButton.current?.getBoundingClientRect() ?? new DOMRect() })}
         </DropdownMenuContent>
       </DropdownMenu>
-      {song ? <AddToSetPopover songVersionId={song.id} songTitle={title} open={addingToSet} onOpenChange={setAddingToSet} anchor={menuButton} /> : null}
     </span>
   );
 }

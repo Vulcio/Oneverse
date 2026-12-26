@@ -32,7 +32,8 @@ import { deckChecks, settleChecks, unsettleChecks, useSettledChecks } from "#/li
 import { ContrastCheck, ContrastNotice, deckContrastIssues, usePictureSampler } from "#/components/contrast-check";
 import { SlideCanvas } from "#/components/slide-canvas";
 import { AnimatePanel, AnimationPreview, animationBadges, type DeckPreview } from "#/components/animate-panel";
-import { CalendarsContext, useDeckCalendars } from "#/lib/calendars";
+import { CalendarsContext } from "@oneverse/planning/calendars";
+import { useDeckCalendars } from "#/lib/calendars";
 import { SlideList } from "#/components/slide-list";
 import { CanvasEditor, newOverview } from "#/components/canvas-editor";
 import { SlideGrid } from "#/components/slide-grid";

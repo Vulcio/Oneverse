@@ -1,7 +1,7 @@
 import { ApiError, editableSegments, keptSetDetail, onlineOrKept, type SetlistDetail, type TeamSummary } from "@oneverse/core";
 import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Mic, MonitorPlay, RotateCcw } from "lucide-react";
+import { MonitorPlay, RotateCcw } from "lucide-react";
 import { watchSet } from "@oneverse/app/set-watch";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Label } from "@oneverse/ui/components/label";
 import { apiClient } from "#/lib/api-client";
 import { deviceStorage, useKeepSet } from "#/lib/offline-data";
-import { setMode, useMode } from "#/lib/mode";
+import { useMode } from "#/lib/mode";
 import { clearSetProgress, resumeItemOf, setProgressOf } from "#/lib/set-progress";
 import { useShownSetProgress } from "#/lib/sync-client";
 import { announceSetChanged, formatSetDate, setOwnerLabel, setlistTitle } from "#/lib/setlists";
@@ -35,6 +35,8 @@ import { SetRehearsals } from "@oneverse/planning/components/rehearsals";
 import { AskToEditSet, SetEditRequestsCard } from "@oneverse/planning/components/set-edit-requests";
 
 export const Route = createFileRoute("/_protected/sets/$setlistId")({
+  // `?overview=true`: the set's own page, in Live too (issue #939), where opening a set otherwise goes to its song.
+  validateSearch: (search: Record<string, unknown>): { overview?: true } => (search.overview === true ? { overview: true } : {}),
   // Null when the set doesn't exist or isn't visible to this user (the API
   // doesn't tell the two apart).
   // Offline, the copy kept on the device (issue #50).
@@ -67,11 +69,12 @@ function SetRoute() {
   return <SetOrLive loaded={offline ? { ...loaded, canEdit: false, segments: loaded.segments?.map((segment) => ({ ...segment, canEdit: false })) } : loaded} />;
 }
 
-/** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first. */
+/** In Live, a set opens straight into Live (issue #153): at the song last played there, else its first - unless its page was asked for, by its name. */
 function SetOrLive({ loaded }: { loaded: SetlistDetail }) {
   const { mode } = useMode();
   const navigate = useNavigate();
-  const live = mode === "live" && loaded.items.length > 0;
+  const { overview } = Route.useSearch();
+  const live = mode === "live" && !overview && loaded.items.length > 0;
   useEffect(() => {
     // Read here, from the device: straight after hydration the hook's value may not have caught up yet.
     const itemId = resumeItemOf(setProgressOf(loaded.id), loaded.items.map((item) => item.id));
@@ -91,8 +94,6 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
   // Where it got to in Live (issue #153): Live picks up there.
   // Following the leader in a session: the songs they played, and only they start from the top (issue #200).
   const { progress, shared: playedShared } = useShownSetProgress(set.id);
-  const resumeAt = resumeItemOf(progress, set.items.map((item) => item.id));
-  const resuming = !!progress && resumeAt !== set.items[0]?.id;
 
   // Re-sync after navigating to another set or a router.invalidate().
   useEffect(() => setSet(loaded), [loaded]);
@@ -165,12 +166,6 @@ function SetPage({ loaded }: { loaded: SetlistDetail }) {
             <Button variant="outline" onClick={() => clearSetProgress(set.id)} data-testid="set-progress-clear">
               <RotateCcw />
               {t("sets.fromTheTop")}
-            </Button>
-          ) : null}
-          {resumeAt ? (
-            <Button onClick={() => setMode("live")} render={<Link to="/sets/$setlistId/live/$itemId" params={{ setlistId: set.id, itemId: resumeAt }} />} data-testid="set-live">
-              <Mic />
-              {resuming ? t("live.resume") : t("live.start")}
             </Button>
           ) : null}
           {/* On a screen paired before, with one tap (issue #786). */}

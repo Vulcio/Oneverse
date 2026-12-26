@@ -13,6 +13,11 @@ export function deckWidgetStill(element: DeckWidget, now: Date, language: string
     const calendar = element.options.calendar ?? {};
     const lines = calendarLines(calendar, calendars[deckCalendarKey(calendar) ?? ""] ?? [], now, language, element.options.format === "12h");
     if (lines.length === 0) return null;
+    // A line going by, as one that stands.
+    if (calendar.layout === "ticker") {
+      const line = lines.join("  •  ");
+      return { text: line, size: element.size ?? Math.min(element.h * 0.46, (element.w * 1.7) / line.length) };
+    }
     return { text: lines.join("\n"), size: element.size ?? Math.min((element.h * 0.75) / lines.length / 1.2, (element.w * 1.7) / Math.max(...lines.map((line) => line.length)), element.h * 0.11) };
   }
   const { options, style } = deckScreenWidget(element);

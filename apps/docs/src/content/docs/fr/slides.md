@@ -212,14 +212,18 @@ Les widgets fonctionnent sur les écrans, dans **Lire** et sur un [lien public](
 **Calendrier**, dans **Widgets**, montre les événements créés dans [Oneverse Plan](/fr/plan/) et se tient à jour tout seul : une diapositive d'annonces faite une fois est juste chaque semaine. Un nouveau calendrier commence avec les événements de l'équipe ou de l'organisation à qui est la présentation. À droite, choisissez :
 
 - **Les événements de** - les événements propres à une organisation, avec ou sans **Avec ceux de ses équipes** ; ou ceux d'une équipe, avec ou sans **Avec ceux de ses sous-équipes** ;
-- **Présentation** - **Une liste, jour par jour**, ou **Une semaine, en sept colonnes** ;
+- **Présentation** - **Une liste, jour par jour**, **Une semaine, en sept colonnes**, ou **Une ligne qui défile**, pour une bande en bas. Une liste peut ranger ses événements **Sous chaque type d'événement**, avec **Autres événements** à la fin ;
 - **Quand** - **Les prochains événements**, **Aujourd'hui**, **Cette semaine**, **La semaine prochaine**, **Le reste du mois** ou **Les prochains jours**, et dans une liste le nombre d'**Événements au plus**. Les colonnes d'une semaine sont cette semaine ou la prochaine, à partir du jour que vous choisissez ;
 - **Seulement ces types d'événement** - certains de ses [types d'événement](/fr/teams/#types-dévénement), ou aucun coché pour tous les événements ;
 - si **Les heures**, **Les lieux** et **À qui est l'événement** s'affichent.
 
 Une diapositive peut se retrouver sur n'importe quel écran ou sur un [lien public](/fr/slides/#un-lien-public) : un calendrier ne montre donc que les événements marqués **Montré sur les écrans**. Aucun ne l'est tant qu'une personne qui gère son calendrier ne le dit pas : dans la fenêtre de l'événement dans Plan, ou dans celle de son type d'événement pour ceux créés à partir de lui. Le panneau du calendrier liste aussi les événements qu'il laisse de côté, et **Montrer** en marque un de là ; quand vous ne pouvez pas, il dit aux admins de qui le demander. Un calendrier montre le titre, l'heure, le lieu et l'équipe d'un événement : jamais les répétitions, les personnes prévues, les notes, ni l'adresse d'un événement qui se tient chez quelqu'un. Les équipes d'une organisation cachées à ses membres ne sont pas dans **Avec ceux de ses équipes**.
 
-Un événement quitte une liste quand il se termine ; dans les colonnes d'une semaine il reste, estompé. Les écrans relisent les événements d'un calendrier toutes les deux minutes, **Lire** et les liens publics toutes les cinq.
+Les événements dont le [type](/fr/teams/#types-dévénement) a une **Couleur sur les écrans** en portent la marque.
+
+Un événement quitte une liste quand il se termine ; dans les colonnes d'une semaine il reste, estompé. Un écran montre un changement dès qu'il est fait ; **Lire** et les liens publics relisent les événements toutes les cinq minutes.
+
+Un écran peut aussi montrer un calendrier autour du reste, ou tout seul dans un hall : c'est aussi un des [widgets](/fr/screens/#un-calendrier-des-événements-à-venir) d'un modèle d'écran.
 
 ### Passages bibliques
 
