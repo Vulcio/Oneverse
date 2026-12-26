@@ -114,8 +114,8 @@ function ModeButton({ active, label, onClick, children }: { active: boolean; lab
       )}
     >
       {children}
-      {/* Icons only on a phone, where the header is narrow. */}
-      <span className="sr-only sm:not-sr-only">{label}</span>
+      {/* Icons only where the header is narrow: a phone, an upright iPad with the sidebar open. */}
+      <span className="sr-only @xl:not-sr-only">{label}</span>
     </button>
   );
 }

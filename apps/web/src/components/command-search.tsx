@@ -94,7 +94,7 @@ export function CommandSearch({ look = "box" }: { look?: "box" | "icon" | "hidde
               className={cn(
                 "flex h-8 shrink-0 items-center gap-2 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-4",
                 // A search box on a wide screen, a magnifying glass on a phone.
-                look === "box" && "w-8 justify-center md:w-56 md:justify-start md:border md:bg-background md:px-2.5 md:shadow-xs",
+                look === "box" && "w-8 justify-center md:w-56 md:min-w-0 md:shrink md:justify-start md:border md:bg-background md:px-2.5 md:shadow-xs",
                 look === "icon" && "size-10 justify-center [&_svg]:size-5",
                 look === "hidden" && "hidden",
               )}

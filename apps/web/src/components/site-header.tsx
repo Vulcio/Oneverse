@@ -23,13 +23,14 @@ export function SiteHeader({ admin }: { admin: boolean }) {
   return (
     // Always in view at the top, as the page scrolls under it.
     <header className={cn("sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b-2", beat ? "bg-background/40 backdrop-blur-sm" : "bg-background", mode !== "edit" && "border-b-primary")}>
-      <div className="flex w-full min-w-0 items-center gap-2 px-4">
+      {/* A container: what fits goes by the room the sidebar leaves, not the screen's width (an upright iPad). */}
+      <div className="@container flex w-full min-w-0 items-center gap-2 px-4">
         <SidebarTrigger className="-ml-1" />
         {/* On a phone the sidebar's a sheet: which app this is, and the others, here (issue #855). */}
         <div className="flex min-w-0 md:hidden">
           <AppSwitcher current="songverse" api={apiClient} admin={admin} home="/library" bar />
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-2">
           <CommandSearch />
           <NotificationBell />
           <ModeSwitch />

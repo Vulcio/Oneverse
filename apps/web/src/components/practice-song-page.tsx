@@ -270,11 +270,11 @@ export function PracticeSongPage({
                 </span>
               </Button>
             ) : null}
-            <DisplayPanel mode="PRACTICE" settings={display} player={player} tracks={hasTracks} className="h-9 max-sm:w-9 max-sm:px-0" labelClassName="max-sm:hidden" />
+            <DisplayPanel mode="PRACTICE" settings={display} player={player} tracks={hasTracks} className="h-9 @max-2xl:w-9 @max-2xl:px-0" labelClassName="@max-2xl:hidden" />
             {notes.button}
-            {/* Into one of one's sets (issue #330), and Edit: buttons where there's room, in the menu on a phone. */}
-            <AddToSetButton songVersionId={version.id} songTitle={version.title} className="max-sm:hidden" />
-            <Button variant="outline" className="max-sm:hidden" onClick={() => setMode("edit")}>
+            {/* Into one of one's sets (issue #330), and Edit: buttons where the page has room, and in the menu, all there is where it hasn't. */}
+            <AddToSetButton songVersionId={version.id} songTitle={version.title} className="@max-2xl:hidden" />
+            <Button variant="outline" className="@max-2xl:hidden" onClick={() => setMode("edit")}>
               <Pencil />
               {t("practice.edit")}
             </Button>
@@ -283,11 +283,11 @@ export function PracticeSongPage({
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem className="sm:hidden" onClick={() => setAddingToSet(true)} data-testid="practice-menu-add-to-set">
+                <DropdownMenuItem onClick={() => setAddingToSet(true)} data-testid="practice-menu-add-to-set">
                   <ListPlus />
                   {t("sets.addToSet.button")}
                 </DropdownMenuItem>
-                <DropdownMenuItem className="sm:hidden" onClick={() => setMode("edit")} data-testid="practice-menu-edit">
+                <DropdownMenuItem onClick={() => setMode("edit")} data-testid="practice-menu-edit">
                   <Pencil />
                   {t("practice.edit")}
                 </DropdownMenuItem>

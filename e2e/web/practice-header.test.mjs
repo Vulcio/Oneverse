@@ -69,5 +69,24 @@ await step("the other version, from the version pill", async () => {
   await page.getByTestId("practice-version").locator("span", { hasText: "Acoustic" }).first().waitFor();
 });
 
+await step("an upright iPad with the sidebar open: nothing off the screen, and the title there (#973)", async () => {
+  const set = await api(me, "POST", "/setlists", { name: `Upright ${stamp}` });
+  const { items } = await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: song.id });
+  const phone = page;
+  page = await browser.newPage({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true });
+  await signIn(page, me);
+  await page.evaluate(() => localStorage.setItem("songverse.mode", "practice"));
+  for (const path of [`/library/${song.id}`, `/sets/${set.id}/songs/${items[0].id}`]) {
+    await page.goto(`${WEB}${path}`);
+    await page.waitForLoadState("networkidle");
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (width > 820) throw new Error(`${path} is ${width}px wide`);
+    const title = await page.getByRole("heading", { level: 1, name: `Morning ${stamp}` }).boundingBox();
+    if (!title || title.width < 100) throw new Error(`${path}: the title is ${JSON.stringify(title)}`);
+  }
+  await page.close();
+  page = phone;
+});
+
 await browser.close();
 finish();
