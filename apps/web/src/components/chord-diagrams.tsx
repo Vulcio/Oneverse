@@ -1,3 +1,4 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import {
   findTuning,
   sectionChords,
@@ -325,11 +326,11 @@ function PassDiagrams({ chords, setup, notation }: { chords: string[]; setup: Se
   const up = useRef(false);
   if (chords.length === 0) return null;
   return (
-    <div className="-mx-1 flex w-full gap-0.5 overflow-x-auto px-1 font-sans sm:w-auto sm:max-w-[65%] sm:flex-wrap sm:justify-end" style={{ zoom: 0.75 }} data-testid="pass-diagrams">
+    <Scaled by={0.75} className="-mx-1 flex w-full gap-0.5 overflow-x-auto px-1 font-sans sm:w-auto sm:max-w-[65%] sm:flex-wrap sm:justify-end" data-testid="pass-diagrams">
       {chords.map((chord) => (
         <DiagramButton key={chord} chord={chord} setup={setup} notation={notation} up={up} />
       ))}
-    </div>
+    </Scaled>
   );
 }
 
@@ -479,9 +480,10 @@ function ChordCard({ chord, setup, notation, also = null }: { chord: string; set
                   data-shape={one.text}
                   data-chosen={one.text === chosen ? "" : undefined}
                 >
-                  <span className="block" style={{ zoom: 0.7 }}>
+                  {/* In the card, which the chart's text size doesn't reach. */}
+                  <Scaled by={0.7} alone>
                     <OptionDiagram option={one} setup={setup} chord={chord} name={name} notation={notation} />
-                  </span>
+                  </Scaled>
                 </button>
               ))}
             </div>
@@ -598,9 +600,9 @@ export function ChartWithDiagrams({
   return (
     <div ref={root} className="flex flex-col gap-3">
       {setup && diagramsPosition === "top" ? (
-        <div style={props.chordScale && props.chordScale !== 1 ? { zoom: props.chordScale } : undefined}>
+        <Scaled by={props.chordScale ?? 1}>
           <ChordStrip chords={chords} chart={chart} setup={setup} notation={notation} />
-        </div>
+        </Scaled>
       ) : null}
       <SongChart
         chart={chart}

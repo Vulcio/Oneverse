@@ -112,7 +112,6 @@ export function WordsView({
   document,
   settings,
   currentPass,
-  zoom = 1,
   live = false,
   emptyText,
 }: {
@@ -122,8 +121,6 @@ export function WordsView({
   settings: WordsSettings;
   /** The pass being read, by the page's scroll (for the next section's cue) when the music doesn't say. */
   currentPass?: string | null;
-  /** The zoom the view is already under (Live's text size): its own size replaces it. */
-  zoom?: number;
   /** In Live: its cue sits at the bottom of Live's scroll, not over a docked player. */
   live?: boolean;
   emptyText: string;
@@ -210,7 +207,7 @@ export function WordsView({
   const scrolled = currentPass ? chart.passes.findIndex((pass) => pass.id === currentPass) : -1;
   const currentBlock = at >= 0 ? model.items[at]!.block : scrolled >= 0 ? (model.shownIn[scrolled] ?? 0) : 0;
   const next = model.blocks.slice(currentBlock + 1).find((block) => block.kind !== "instrumental" || settings.instrumental) ?? null;
-  const style = { fontSize: `${(1.125 * settings.size) / zoom}rem` } as CSSProperties;
+  const style = { fontSize: `${1.125 * settings.size}rem` } as CSSProperties;
   const state = (index: number) => (at < 0 ? undefined : index < at ? "sung" : index === at ? "now" : "coming");
 
   const label = (block: WordsBlock) =>

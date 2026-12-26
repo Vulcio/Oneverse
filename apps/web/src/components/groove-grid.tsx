@@ -60,7 +60,7 @@ export function GrooveGrid({ grooves, bars, beat, current, nextPass }: { grooves
         ) : null}
       </div>
       {groove ? (
-        <div className="grid items-center gap-x-1 gap-y-1.5" style={{ gridTemplateColumns: `minmax(1.5rem, max-content) repeat(${steps.length}, minmax(0, 1fr))` }} aria-hidden="true">
+        <div className="grid items-center gap-x-1 gap-y-1.5" style={{ gridTemplateColumns: `minmax(calc(1.5rem * var(--scale, 1)), max-content) repeat(${steps.length}, minmax(0, 1fr))` }} aria-hidden="true">
           {rows.map((row) => (
             <div key={row.label} className="contents">
               <span className="truncate pr-1 text-xs font-semibold text-muted-foreground">{row.label}</span>

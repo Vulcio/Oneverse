@@ -159,17 +159,20 @@ await step("the chart is big: bigger text, smaller text", async () => {
   await page.getByRole("button", { name: "Smaller text" }).click();
 });
 
-await step("autoscroll: Space starts and pauses it, faster nudges it", async () => {
+await step("autoscroll: Space starts and pauses it, in the time beside it", async () => {
   const scrollTop = () => page.getByTestId("live-scroll").evaluate((el) => el.scrollTop);
-  await page.getByRole("button", { name: "Faster" }).click();
-  await page.getByTestId("live-speed").getByText("110%").waitFor();
+  await page.getByTestId("live-song-time").click();
+  await page.getByRole("button", { name: "Longer" }).click();
+  await page.getByTestId("live-song-time").getByText(/^\d+:\d[05]$/).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("song-time").waitFor({ state: "detached" });
   await page.locator("body").click({ position: { x: 640, y: 400 } });
   await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Pause scrolling" }).waitFor();
+  await page.getByRole("button", { name: "Pause autoscroll" }).waitFor();
   await page.waitForTimeout(1500);
   if ((await scrollTop()) <= 0) throw new Error("didn't scroll");
   await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Start scrolling" }).waitFor();
+  await page.getByRole("button", { name: "Start autoscroll" }).waitFor();
   const paused = await scrollTop();
   await page.waitForTimeout(500);
   if ((await scrollTop()) !== paused) throw new Error("still scrolling after pausing");

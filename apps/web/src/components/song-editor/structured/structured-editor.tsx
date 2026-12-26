@@ -1,3 +1,4 @@
+import { Scaled } from "@oneverse/ui/components/scaled";
 import {
   flowItemId,
   uniquePass,
@@ -558,7 +559,7 @@ function EditPreview({ chart, withPanel = false }: { chart: ReturnType<typeof ch
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {withPanel ? <DisplayPanel mode="EDIT" settings={display} className="self-end" /> : null}
-      <div style={{ zoom: display.textSize }}>
+      <Scaled by={display.textSize}>
         <SongChart
           chart={chart}
           emptyText={t("songEditor.previewEmpty")}
@@ -569,7 +570,7 @@ function EditPreview({ chart, withPanel = false }: { chart: ReturnType<typeof ch
           foldRepeats={display.chartRepeats === "once"}
           colors={display.chordColors}
         />
-      </div>
+      </Scaled>
     </div>
   );
 }

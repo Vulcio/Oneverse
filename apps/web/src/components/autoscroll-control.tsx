@@ -1,85 +1,84 @@
-import { ChevronsDown, Pause, Rabbit, Turtle } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
-
-/** Autoscroll's speeds, as a share of the song's own pace. */
-export const AUTOSCROLL_SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-
-/** The next speed up or down, kept within the list. */
-export function stepAutoscrollSpeed(speed: number, step: 1 | -1): number {
-  const at = AUTOSCROLL_SPEEDS.indexOf(speed);
-  return AUTOSCROLL_SPEEDS[Math.min(AUTOSCROLL_SPEEDS.length - 1, Math.max(0, (at === -1 ? AUTOSCROLL_SPEEDS.indexOf(1) : at) + step))]!;
-}
+import { ChevronsDown, Pause } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 /** Autoscroll's own icon (issue #414): the page going down, a pause while it does - never Play, which is for sound. */
-export function AutoscrollIcon({ playing }: { playing: boolean }) {
+function AutoscrollIcon({ playing }: { playing: boolean }) {
   return playing ? <Pause /> : <ChevronsDown />;
 }
 
 /**
- * Practice's autoscroll (issue #414): a round button at the bottom right,
- * above whatever is docked there; slower and faster beside it once it runs.
+ * Autoscroll's control, in Live and in Practice (issue #963): one pill saying
+ * what it does, with the time the song takes beside it (`SongTimeButton`),
+ * which is how fast the page goes. While the music plays, the page goes with
+ * it, and the pill says so instead of a time.
  */
-export function FloatingAutoscroll({
+export function AutoscrollControl({
   playing,
   onToggle,
-  onHide,
-  speed,
-  onSpeed,
   disabled,
-  following,
+  following = false,
+  time,
+  stacked = false,
+  className,
+  testId,
 }: {
   playing: boolean;
   onToggle: () => void;
-  /** It's gone (another view): autoscroll stops. */
-  onHide?: () => void;
-  speed: number;
-  onSpeed: (speed: number) => void;
   disabled?: boolean;
   /** The music plays: autoscroll follows it, at its pace. */
   following?: boolean;
+  /** The song's time, a button that changes it; `className` is how it's drawn here. */
+  time?: (className: string) => ReactNode;
+  /** One over the other, for controls along the side of the screen. */
+  stacked?: boolean;
+  className?: string;
+  testId: string;
 }) {
   const { t } = useTranslation();
-  const hide = useRef(onHide);
-  hide.current = onHide;
-  useEffect(() => () => hide.current?.(), []);
-  const round = "flex size-11 items-center justify-center rounded-full border bg-background/95 text-muted-foreground shadow-md backdrop-blur hover:bg-accent hover:text-accent-foreground disabled:opacity-40 [&_svg]:size-5";
+  const side = "flex items-center justify-center text-sm font-medium tabular-nums";
   return (
     <div
-      className="fixed right-4 z-30 flex items-center gap-1.5 sm:right-6"
-      style={{ bottom: "calc(var(--stem-dock-height, 0px) + 1rem)" }}
+      className={cn("flex shrink-0 overflow-hidden rounded-full border bg-card text-card-foreground", stacked ? "w-16 flex-col rounded-3xl" : "h-11", className)}
       role="group"
       aria-label={t("live.autoscroll")}
-      data-testid="practice-autoscroll"
+      data-testid={testId}
+      data-playing={playing ? "" : undefined}
     >
-      {playing && !following ? (
-        <>
-          <button type="button" className={round} aria-label={t("live.slower")} title={t("live.slower")} onClick={() => onSpeed(stepAutoscrollSpeed(speed, -1))} disabled={speed === AUTOSCROLL_SPEEDS[0]}>
-            <Turtle />
-          </button>
-          <button type="button" className={round} aria-label={t("live.faster")} title={t("live.faster")} onClick={() => onSpeed(stepAutoscrollSpeed(speed, 1))} disabled={speed === AUTOSCROLL_SPEEDS.at(-1)}>
-            <Rabbit />
-          </button>
-        </>
-      ) : null}
       <button
         type="button"
         onClick={onToggle}
         disabled={disabled}
         aria-label={playing ? t("live.pause") : t("live.play")}
-        title={playing ? t("live.pause") : t("live.play")}
+        title={playing ? t("live.pause") : t("live.autoscrollHint")}
         aria-pressed={playing}
         className={cn(
-          "flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium shadow-md disabled:opacity-40 [&_svg]:size-5",
-          playing ? "bg-primary text-primary-foreground" : "border bg-background/95 backdrop-blur hover:bg-accent hover:text-accent-foreground",
+          "flex items-center justify-center font-medium disabled:opacity-40 [&_svg]:size-5 [&_svg]:shrink-0",
+          stacked ? "flex-col gap-0.5 px-1 pt-2.5 pb-1.5 text-[0.65rem] leading-tight" : "gap-1.5 pr-3 pl-3.5 text-sm",
+          playing ? "bg-primary text-primary-foreground" : "hover:bg-accent hover:text-accent-foreground",
         )}
       >
         <AutoscrollIcon playing={playing} />
-        <span className="tabular-nums" data-testid="practice-autoscroll-label">
-          {playing ? (following ? t("live.withTheMusic") : `${Math.round(speed * 100)}%`) : t("live.autoscroll")}
-        </span>
+        <span>{playing ? t("live.pauseShort") : t("live.autoscroll")}</span>
       </button>
+      {playing && following ? (
+        <span className={cn(side, "text-muted-foreground", stacked ? "px-1 py-2 text-center text-[0.65rem] leading-tight" : "border-l px-3")}>{t("live.withTheMusic")}</span>
+      ) : (
+        time?.(cn(side, "hover:bg-accent hover:text-accent-foreground", stacked ? "border-t py-2.5" : "border-l pr-3.5 pl-3"))
+      )}
+    </div>
+  );
+}
+
+/** Practice's: at the bottom right, above whatever is docked there. */
+export function FloatingAutoscroll({ onHide, ...control }: Omit<Parameters<typeof AutoscrollControl>[0], "stacked" | "className" | "testId"> & { /** It's gone (another view): autoscroll stops. */ onHide?: () => void }) {
+  const hide = useRef(onHide);
+  hide.current = onHide;
+  useEffect(() => () => hide.current?.(), []);
+  return (
+    <div className="fixed right-4 z-30 sm:right-6" style={{ bottom: "calc(var(--stem-dock-height, 0px) + 1rem)" }}>
+      <AutoscrollControl {...control} className="bg-background/95 shadow-md backdrop-blur" testId="practice-autoscroll" />
     </div>
   );
 }

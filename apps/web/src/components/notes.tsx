@@ -1,3 +1,4 @@
+import { useScale } from "@oneverse/ui/components/scaled";
 import type { TFunction } from "i18next";
 import {
   NOTE_PRESETS,
@@ -27,7 +28,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@oneverse/ui/components/textarea";
 import { cn } from "@oneverse/ui/lib/utils";
 import { passLabel, type ChartNotesLayer, type PassMarks } from "@oneverse/screen/components/song-chart";
-import { MARGIN_GAP, NotesOverlay, type OverlayLayout, type OverlayNote } from "#/components/notes-overlay";
+import { NotesOverlay, type OverlayLayout, type OverlayNote } from "#/components/notes-overlay";
 import { noteBody, notePlace, useNewNotes, type NotesContext, type SongNotesState } from "#/lib/notes";
 import { usePresence, useSongPresence } from "#/lib/live-notes";
 import { PresenceChip } from "#/components/presence";
@@ -114,7 +115,7 @@ const NOTE_COLOR_CLASSES: Record<NoteColor, Record<NoteLook, string> & { value: 
     value: "#71717a",
   },
 };
-const NOTE_SIZE_CLASSES: Record<NoteSize, string> = { S: "text-[0.7rem]", M: "text-xs", L: "text-base" };
+const NOTE_SIZE_CLASSES: Record<NoteSize, string> = { S: "text-[length:calc(0.7rem*var(--scale,1))]", M: "text-xs", L: "text-base" };
 
 /** A note's colour, for what it marks and the lines leading to it (issue #264). */
 export const noteColorValue = (color: NoteColor) => NOTE_COLOR_CLASSES[color].value;
@@ -139,6 +140,7 @@ export function NoteChip({
   color?: NoteColor;
 }) {
   const { t } = useTranslation();
+  const scale = useScale();
   return (
     <button
       type="button"
@@ -160,7 +162,7 @@ export function NoteChip({
       data-note-place={note.place}
       data-note-new={isNew ? "" : undefined}
     >
-      {look === "card" ? <PersonAvatar name={note.author.displayName} avatarUrl={note.author.avatarUrl} size={16} className="mt-px" /> : null}
+      {look === "card" ? <PersonAvatar name={note.author.displayName} avatarUrl={note.author.avatarUrl} size={16 * scale} className="mt-px" /> : null}
       {isNew ? <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" role="img" aria-label={t("songNotes.new")} title={t("songNotes.new")} /> : null}
       {label ? <span className="shrink-0 font-semibold">{label}</span> : null}
       <span className="line-clamp-2 min-w-0 break-words whitespace-pre-wrap">{note.content}</span>
@@ -316,7 +318,7 @@ export function useChartNotes({
         />
       ),
       lineRoom: (pass: RenderedPass, lineId: string) => layout.room[`${pass.id}|${lineId}`] ?? 0,
-      reserveRight: layout.margin ? layout.margin + MARGIN_GAP : 0,
+      reserveRight: layout.margin,
     }),
     ...(marks && {
       marks: (pass: RenderedPass): PassMarks => ({
