@@ -1,11 +1,13 @@
 import { Scaled } from "@oneverse/ui/components/scaled";
 import { chartBars, chartNotation, renderChart, structureOf, type ChartPreferences, type RenderedChart, type ChordNotationValue, type CapoDisplayModeValue, type SetlistSongView } from "@oneverse/core";
 import { EyeOff, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSungLine } from "#/lib/sung-line";
 import { useTranslation } from "react-i18next";
 import { DisplayPanel } from "#/components/display-panel";
-import { chartDisplayProps, displayModeOf, displaySeed, useDiagramPlayer, useDisplaySettings } from "#/lib/display-settings";
+import { changeDisplaySettings, chartDisplayProps, displayModeOf, displaySeed, useDiagramPlayer, stepChartSizes, useDisplaySettings } from "#/lib/display-settings";
+import { PinchZoomLabel, usePinchZoom } from "#/lib/pinch-zoom";
+import { useSongBeats, withSongBeat } from "#/lib/song-beats";
 import { useMode } from "#/lib/mode";
 import { ChartWithDiagrams } from "#/components/chord-diagrams";
 import { ChordGrid } from "#/components/chord-grid";
@@ -73,7 +75,8 @@ export function PlayerChart({ view, extraSteps = 0, openNoteId, grid = false, wo
     setError(null);
   }, [view.item.id, view.item.arrangementId]);
 
-  const chart = useMemo(() => renderPlayerChart(view, preferences, notation, capoDisplay, extraSteps), [view, preferences, notation, capoDisplay, extraSteps]);
+  const beat = useSongBeats()(song.id);
+  const chart = useMemo(() => withSongBeat(renderPlayerChart(view, preferences, notation, capoDisplay, extraSteps), beat), [view, preferences, notation, capoDisplay, extraSteps, beat]);
 
   function savePreferences(next: ChartPreferences) {
     setPreferences(next);
@@ -90,7 +93,24 @@ export function PlayerChart({ view, extraSteps = 0, openNoteId, grid = false, wo
   // The line sung as the music plays (issue #365).
   const chartArea = useRef<HTMLDivElement>(null);
   useSungLine(chartArea, song.id, chart, song.document);
-  // The sections bar over the grid and the words (issue #416).
+  // Pinch to zoom (issue #508), as on the song's own page and in Live.
+  const zoom = usePinchZoom({
+    enabled: !drums,
+    onStep: (step) => {
+      const next = stepChartSizes(display, words, step);
+      if (next) changeDisplaySettings(displayMode, next.change);
+      return next?.size ?? null;
+    },
+  });
+  const zoomRef = zoom.ref;
+  const chartRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      chartArea.current = element;
+      zoomRef(element);
+    },
+    [zoomRef],
+  );
+  // The sections bar over the chart, the grid and the words (issue #416).
   const steps = useMemo(() => structureOf(chart), [chart]);
   const [currentPass, pickPass] = usePagePass(chartArea, steps, 56 + 48);
   const bars = useMemo(() => chartBars(chart, song.document), [chart, song.document]);
@@ -145,12 +165,12 @@ export function PlayerChart({ view, extraSteps = 0, openNoteId, grid = false, wo
         </FieldError>
       ) : null}
       {notes.top}
-      {(grid || words) && display.structureBar && steps.length > 0 ? <StructureBar steps={steps} chart={chart} current={currentPass} onPick={pickPass} music={{ bars, position: music.position }} className="sticky top-14 z-20 -mx-4 px-4 sm:px-4" /> : null}
+      {!drums && display.structureBar && steps.length > 0 ? <StructureBar steps={steps} chart={chart} current={currentPass} onPick={pickPass} music={{ bars, position: music.position }} className="sticky top-14 z-20 -mx-4 px-4 sm:px-4" /> : null}
       {/* The metronome's beat as the player chose (issue #443). */}
       <SongBeatDisplay songId={song.id} chart={chart} document={song.document} settings={display.metronome} />
       <SongGroove songId={song.id} chart={chart} document={song.document} />
       {drums ? <DrumsView songId={song.id} chart={chart} document={song.document} settings={display} /> : null}
-      <Scaled ref={chartArea} by={display.textSize} hidden={drums}>
+      <Scaled ref={chartRef} by={display.textSize} hidden={drums}>
         {drums ? null : words ? (
           <WordsView songId={song.id} chart={chart} document={song.document} settings={display.words} currentPass={currentPass} emptyText={t("sets.noChart")} />
         ) : grid ? (
@@ -169,6 +189,7 @@ export function PlayerChart({ view, extraSteps = 0, openNoteId, grid = false, wo
         )}
       </Scaled>
       {notes.dialogs}
+      <PinchZoomLabel label={zoom.label} />
     </div>
   );
 }

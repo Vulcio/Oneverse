@@ -1,11 +1,13 @@
-import type { Attachment, ChartPreferences, LiveViewValue } from "@oneverse/core";
-import { AudioLines, ChevronDown, Drum, FileText, LayoutGrid, MicVocal, Music, type LucideIcon } from "lucide-react";
+import type { AppModeValue, Attachment, ChartPreferences, EffectiveDisplaySettings, LiveViewValue } from "@oneverse/core";
+import { AArrowDown, AArrowUp, AudioLines, ChevronDown, Drum, FileText, LayoutGrid, MicVocal, Music, type LucideIcon } from "lucide-react";
 import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@oneverse/ui/components/card";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@oneverse/ui/components/dropdown-menu";
+import { Button } from "@oneverse/ui/components/button";
 import { apiClient } from "#/lib/api-client";
+import { changeDisplaySettings, stepChartSizes } from "#/lib/display-settings";
 import { useBarsOpen } from "#/lib/bars-open";
 import { loadPdfjs, pdfjsWasmUrl } from "#/lib/pdfjs";
 import { fileLoader, songFiles } from "#/lib/song-files";
@@ -261,6 +263,7 @@ export function ChartOrPdf({
   structure,
   tracks,
   overlay,
+  display,
   children,
 }: {
   songVersionId: string;
@@ -273,12 +276,14 @@ export function ChartOrPdf({
   words?: ReactNode;
   /** What a drummer needs (issue #107): its own sections and beat, so no sections bar over it. */
   drums?: ReactNode;
-  /** The sections bar (issue #416), over the grid and the words. */
+  /** The sections bar (issue #416), over the chart, the grid and the words. */
   structure?: ReactNode;
   /** Its parts as lanes (issue #374), where the song has stems. */
   tracks?: ReactNode;
   /** Shown with the chart, the grid or the PDF, not with the tracks: Practice's autoscroll (issue #414). */
   overlay?: ReactNode;
+  /** The mode's display settings: A− and A+ change its sizes, in reach as in Live (issue #967). */
+  display?: { mode: AppModeValue; settings: EffectiveDisplaySettings };
   children: ReactNode;
 }) {
   const reading = useReadingView(songVersionId, attachments, defaultView, store);
@@ -297,6 +302,8 @@ export function ChartOrPdf({
       <div className="flex items-center gap-2">
         <ViewSwitch reading={switching} tracks={tracks ? { shown: onTracks, show: () => setOnTracks(true) } : undefined} />
         <span ref={setAside} className="ml-auto flex items-center" />
+        {/* The drums fill the page, a PDF is zoomed by the browser, the tracks have their own zoom. */}
+        {display && !shown && !(reading.drums && drums) && !(tracks && onTracks) ? <ChartSizes {...display} words={reading.words && !!words} /> : null}
       </div>
       {/* On a phone, out to the screen's edges (the page's gutter, --gutter). */}
       {tracks && onTracks ? null : overlay}
@@ -317,8 +324,28 @@ export function ChartOrPdf({
           {words}
         </>
       ) : (
-        children
+        <>
+          {structure}
+          {children}
+        </>
       )}
+    </div>
+  );
+}
+
+/** The chart smaller or bigger, a step at a time: its text and chords, or the Words view's own size. */
+function ChartSizes({ mode, settings, words }: { mode: AppModeValue; settings: EffectiveDisplaySettings; words: boolean }) {
+  const { t } = useTranslation();
+  const smaller = stepChartSizes(settings, words, -1);
+  const bigger = stepChartSizes(settings, words, 1);
+  return (
+    <div className="flex shrink-0 items-center" data-testid="chart-sizes">
+      <Button type="button" variant="ghost" size="icon" className="pointer-coarse:size-11 [&_svg]:size-5" disabled={!smaller} onClick={() => smaller && changeDisplaySettings(mode, smaller.change)} aria-label={t("live.smaller")} title={t("live.smaller")} data-testid="chart-smaller">
+        <AArrowDown />
+      </Button>
+      <Button type="button" variant="ghost" size="icon" className="pointer-coarse:size-11 [&_svg]:size-5" disabled={!bigger} onClick={() => bigger && changeDisplaySettings(mode, bigger.change)} aria-label={t("live.bigger")} title={t("live.bigger")} data-testid="chart-bigger">
+        <AArrowUp />
+      </Button>
     </div>
   );
 }

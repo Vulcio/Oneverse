@@ -1,5 +1,5 @@
 import { Scaled } from "@oneverse/ui/components/scaled";
-import { barSeconds, chartBars, chartSeconds, chartNotation, cueSectionsOf, structureOf, getLanguageDisplayName, metronomeForSong, playsFiles, renderChart, type PlaybackSource, type Attachment, type CapoDisplayModeValue, type ChordDiagramsValue, type DiagramPlayer, type ChordNotationValue, type LiveViewValue, type SavedDisplaySettings, type SongVersionDetail } from "@oneverse/core";
+import { chartBars, chartSeconds, chartNotation, cueSectionsOf, structureOf, getLanguageDisplayName, metronomeForSong, playsFiles, renderChart, withIntro, type PlaybackSource, type Attachment, type CapoDisplayModeValue, type ChordDiagramsValue, type DiagramPlayer, type ChordNotationValue, type LiveViewValue, type SavedDisplaySettings, type SongVersionDetail } from "@oneverse/core";
 import { CapoBadge } from "#/components/capo-badge";
 import { Link, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { PresenceChip } from "#/components/presence";
@@ -44,12 +44,14 @@ import { useSungLine } from "#/lib/sung-line";
 import { TracksView } from "#/components/tracks-view";
 import { useStems } from "#/lib/stem-engine";
 import { stemsOf } from "#/lib/stem-files";
-import { useAutoscroll } from "#/lib/autoscroll";
 import { SongTimeButton } from "#/components/song-time";
 import { useSongTimes } from "#/lib/song-times";
 import { useBarsOpen } from "#/lib/bars-open";
 import { useBarsClock } from "#/lib/bars-clock";
-import { FloatingAutoscroll } from "#/components/autoscroll-control";
+import { IntroPicker } from "#/components/intro-picker";
+import { PracticeAutoscroll } from "#/components/practice-autoscroll";
+import { SongBeatPopover } from "#/components/song-beat-picker";
+import { useSongBeats, withSongBeat, type SongBeat } from "#/lib/song-beats";
 import { useRecordingTake } from "#/lib/recording-lock";
 
 /**
@@ -102,6 +104,7 @@ export function PracticeSongPage({
   // The Words view (issue #416): no bars row over it either, its words are all there is.
   const wordsOnScreen = useWordsOnScreen();
   const drumsOnScreen = useDrumsOnScreen();
+  const barsRow = barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen;
   const player = useDiagramPlayer(accountPlayer);
   // Their own tempo for it, practising (issue #382): kept with their chart preferences, the song's own untouched.
   const [practiceTempo, setPracticeTempo] = useState<number | null>(null);
@@ -145,19 +148,31 @@ export function PracticeSongPage({
     const save = () => void apiClient.saveChartPreferences(version.id, null, { transposeSteps: steps || null }).catch(() => {});
     keySave.current = { save, timer: setTimeout(saveKeyNow, 400) };
   };
+  // Without a tempo of its own, the beat they gave it here (issue #967) - or the tempo they once practised it at.
+  const ownTempo = version.documentJson.defaults.tempo ?? null;
+  const [pickingBeat, setPickingBeat] = useState(false);
+  const ownSignature = version.documentJson.defaults.timeSignature ?? null;
+  const beatHere = useSongBeats()(version.id);
+  const songBeat = useMemo<SongBeat | null>(
+    () => (ownTempo ? null : (beatHere ?? (practiceTempo ? { tempo: practiceTempo, numerator: ownSignature?.numerator ?? 4, denominator: ownSignature?.denominator ?? 4 } : null))),
+    [ownTempo, ownSignature, beatHere, practiceTempo],
+  );
+  // Its intro being picked (issue #968): the chart without the one it had.
+  const [pickingIntro, setPickingIntro] = useState(false);
+  const shownDocument = useMemo(() => (pickingIntro ? { ...version.documentJson, ...withIntro(version.documentJson, null) } : version.documentJson), [version.documentJson, pickingIntro]);
   const written = useMemo(
     () =>
-      renderChart(version.documentJson, null, {
+      withSongBeat(renderChart(shownDocument, null, {
         transposeSteps: practiceSteps,
         notation: chartNotation(display.chordNotation),
         capoDisplay: display.capoDisplayMode === "FINGERED" ? "shapes" : "sounding",
         suggestedCapo: version.capo,
-      }),
-    [version, practiceSteps, display.chordNotation, display.capoDisplayMode],
+      }), songBeat),
+    [shownDocument, version.capo, practiceSteps, display.chordNotation, display.capoDisplayMode, songBeat],
   );
   // Played at their tempo: the metronome, the bars and the grid's click.
-  const chart = useMemo(() => (practiceTempo ? { ...written, tempo: practiceTempo } : written), [written, practiceTempo]);
-  // The sections bar over the grid and the words (issue #416), under the page's header (h-14) and the bar's own height.
+  const chart = useMemo(() => (practiceTempo && ownTempo ? { ...written, tempo: practiceTempo } : written), [written, practiceTempo, ownTempo]);
+  // The sections bar over the chart, the grid and the words (issue #416), under the page's header (h-14) and the bar's own height.
   const steps = useMemo(() => structureOf(chart), [chart]);
   // Where the chart, grid or words are (autoscroll's too, issue #414).
   const reading = useRef<HTMLDivElement>(null);
@@ -208,27 +223,9 @@ export function PracticeSongPage({
   // The line sung as the stems or the click play (issue #365): read along, while recording a part too.
   const chartArea = useRef<HTMLDivElement>(null);
   useSungLine(chartArea, version.id, chart, version.documentJson);
-  // Autoscroll (issue #414): the song's bars in its duration - at their own tempo, the same share of it - or with the music while it plays.
   const bars = useMemo(() => chartBars(chart, version.documentJson), [chart, version.documentJson]);
   const songTime = useSongTimes()(version.id, version.documentJson.defaults.durationSeconds);
-  const songDuration = songTime.seconds;
-  const duration = songDuration && practiceTempo && written.tempo ? (songDuration * written.tempo) / practiceTempo : songDuration;
-  const barTimes = useMemo(() => barSeconds(chart, bars, duration), [chart, bars, duration]);
   const music = useBarsClock(version.id, bars);
-  const [autoscrolling, setAutoscrolling] = useState(false);
-  useEffect(() => setAutoscrolling(false), [version.id]);
-  useAutoscroll({
-    scroller: () => document.scrollingElement as HTMLElement | null,
-    songs: () => [{ element: reading.current, bars, seconds: barTimes }],
-    playing: autoscrolling,
-    music: music.position ? { song: 0, position: music.position } : null,
-    // A third of the way down what the header (h-14) and the docked player leave.
-    readingLine: () => {
-      const dock = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stem-dock-height")) || 0;
-      return 56 + (window.innerHeight - 56 - dock) / 3;
-    },
-    onEnd: () => setAutoscrolling(false),
-  });
   // Pinch to zoom (issue #508): the chart and the grid by their text size (chords with it), the Words view by its own.
   const zoomStep = (words: boolean) => (step: 1 | -1) => {
     const next = stepChartSizes(display, words, step);
@@ -319,13 +316,23 @@ export function PracticeSongPage({
           <SongTimeButton songVersionId={version.id} time={songTime} guessed={guessedSeconds} className={cn(PILL, "text-muted-foreground tabular-nums hover:text-foreground")} side="bottom" testId="practice-length" />
           {/* The metronome, the tempo and the time signature, one pill: the page's only metronome (issue #390). */}
           <span className={cn(PILL, "gap-0 overflow-hidden p-0")}>
-            <PracticeMetronome songId={version.id} chart={chart} source={playback.source} />
-            <TempoControl tempo={chart.tempo} songTempo={written.tempo} tempoUnit={chart.tempoUnit} timeSignature={chart.timeSignature} hint={t("tempo.practiceHint")} onChange={changeTempo} testId="practice-tempo" className={cn("h-8 pl-1.5 no-underline", chart.timeSignature ? "pr-1.5" : "pr-3")} />
-            {chart.timeSignature ? (
-              <span className="pr-3 text-muted-foreground tabular-nums" data-testid="practice-time-signature">
-                · {chart.timeSignature.numerator}/{chart.timeSignature.denominator}
-              </span>
-            ) : null}
+            <PracticeMetronome songId={version.id} chart={chart} source={playback.source} onPick={songBeat || ownTempo ? undefined : () => setPickingBeat(true)} />
+            {ownTempo ? (
+              <>
+                <TempoControl tempo={chart.tempo} songTempo={written.tempo} tempoUnit={chart.tempoUnit} timeSignature={chart.timeSignature} hint={t("tempo.practiceHint")} onChange={changeTempo} testId="practice-tempo" className={cn("h-8 pl-1.5 no-underline", chart.timeSignature ? "pr-1.5" : "pr-3")} />
+                {chart.timeSignature ? (
+                  <span className="pr-3 text-muted-foreground tabular-nums" data-testid="practice-time-signature">
+                    · {chart.timeSignature.numerator}/{chart.timeSignature.denominator}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              // No tempo of its own: the speed and time signature picked together, changed the same way.
+              <SongBeatPopover songVersionId={version.id} metronomeId={version.id} beat={songBeat} timeSignature={ownSignature} open={pickingBeat} onOpenChange={setPickingBeat} trigger={<button type="button" className="flex h-8 items-center gap-1 pr-2.5 pl-1.5 tabular-nums hover:text-foreground" data-testid="practice-beat" />}>
+                {songBeat ? `${songBeat.tempo} BPM · ${songBeat.numerator}/${songBeat.denominator}` : t("songBeat.set")}
+                <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+              </SongBeatPopover>
+            )}
           </span>
           <RelatedSongsPill songVersionId={version.id} workId={version.workId} versionName={version.versionName} />
           {/* The capo, hard to miss (issue #219). */}
@@ -336,7 +343,7 @@ export function PracticeSongPage({
 
       {/* The bars (issue #238): the chords in bars and beats, with the metronome, kept in view as the page scrolls - under the header (h-14), never behind it. */}
       {/* Not over the chord grid (issue #408): it shows the same bars. */}
-      {barsOpen && display.bars && !gridOnScreen && !wordsOnScreen && !drumsOnScreen ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
+      {barsRow ? <BarsRow songId={version.id} chart={chart} document={version.documentJson} chordColors={display.chordColors} metronome={false} className={cn("sticky top-14 z-20 -mx-4 rounded-none sm:mx-0 sm:rounded-lg sm:border", recordingTake && "max-sm:hidden")} /> : null}
 
       {/* The metronome's beat as the player chose (issue #443): beat blocks, the count big, or the background in columns. */}
       <SongBeatDisplay songId={version.id} chart={chart} document={version.documentJson} settings={display.metronome} />
@@ -349,7 +356,8 @@ export function PracticeSongPage({
         attachments={attachments}
         defaultView={liveView}
         store={songViewStore(version.id)}
-        structure={display.structureBar && steps.length > 0 ? <StructureBar steps={steps} chart={chart} current={currentPass} onPick={pickPass} music={{ bars, position: music.position }} className="sticky top-14 z-20 -mx-4 px-4 sm:px-4" /> : undefined}
+        // Kept in view, in the bars row's place when it isn't there; the intro being picked takes it.
+        structure={display.structureBar && steps.length > 0 && !pickingIntro && !barsRow ? <StructureBar steps={steps} chart={chart} current={currentPass} onPick={pickPass} music={{ bars, position: music.position }} className="sticky top-14 z-20 -mx-4 px-4 sm:px-4" /> : undefined}
         words={
           <div ref={wordsZoom.ref}>
             <WordsView songId={version.id} chart={chart} document={version.documentJson} settings={display.words} currentPass={currentPass} emptyText={t("sets.noChart")} />
@@ -357,16 +365,8 @@ export function PracticeSongPage({
         }
         drums={<DrumsView songId={version.id} chart={chart} document={version.documentJson} settings={display} />}
         // Autoscroll, over the chart, the grid or the PDF; the tracks have their own playhead.
-        overlay={
-          <FloatingAutoscroll
-            playing={autoscrolling}
-            onToggle={() => setAutoscrolling(!autoscrolling)}
-            onHide={() => setAutoscrolling(false)}
-            disabled={bars.length === 0}
-            following={!!music.position}
-            time={(className) => <SongTimeButton songVersionId={version.id} time={songTime} guessed={guessedSeconds} className={className} testId="practice-autoscroll-time" />}
-          />
-        }
+        overlay={<PracticeAutoscroll key={version.id} songVersionId={version.id} chart={chart} document={version.documentJson} area={reading} songTempo={written.tempo} />}
+        display={{ mode: "PRACTICE", settings: display }}
         // Its parts as lanes, as in a DAW (issue #374), when it has stems.
         tracks={hasTracks ? <TracksView songVersionId={version.id} chart={chart} document={version.documentJson} attachments={attachments} cueSections={cueSections.sections} /> : undefined}
         grid={
@@ -397,6 +397,7 @@ export function PracticeSongPage({
         {/* No box around it (the page's beat shows through behind it). */}
         <div className="flex flex-col gap-3">
             {notes.top}
+            {version.canEdit ? <IntroPicker key={version.id} songVersionId={version.id} document={version.documentJson} chart={chart} area={chartArea} picking={pickingIntro} onPicking={setPickingIntro} onSaved={() => router.invalidate()} /> : null}
             <Scaled ref={chartRef} by={display.textSize} data-testid="practice-chart">
               <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} player={player} songVersionId={version.id} notes={notes.layer} />
             </Scaled>
@@ -421,7 +422,7 @@ const PILL = "inline-flex h-8 items-center gap-1.5 rounded-full bg-muted px-3 te
  * song's own metronome, at its tempo, time signature and pattern - which
  * hands over to their click when they start.
  */
-function PracticeMetronome({ songId, chart, source }: { songId: string; chart: Pick<RenderedChartLike, "tempo" | "tempoUnit" | "timeSignature" | "metronomeBeats">; source: PlaybackSource }) {
+function PracticeMetronome({ songId, chart, source, onPick }: { songId: string; chart: Pick<RenderedChartLike, "tempo" | "tempoUnit" | "timeSignature" | "metronomeBeats">; source: PlaybackSource; /** A song without a tempo (issue #967): picks one. */ onPick?: () => void }) {
   const { t } = useTranslation();
   const metronome = useMetronome();
   const click = useRecordingClick();
@@ -442,13 +443,14 @@ function PracticeMetronome({ songId, chart, source }: { songId: string; chart: P
     if (metronome.following) return unlockSyncAudio();
     if (mine) return stopMetronome();
     if (tempo) startMetronome(metronomeForSong(metronome.settings, { tempo, tempoUnit: chart.tempoUnit, timeSignature: chart.timeSignature, beats: chart.metronomeBeats }), songId);
+    else onPick?.();
   };
-  const label = withFiles ? t("stems.clickWith") : on ? t("metronome.songStop") : tempo ? t("metronome.songStart", { tempo }) : t("metronome.noTempo");
+  const label = withFiles ? t("stems.clickWith") : on ? t("metronome.songStop") : tempo ? t("metronome.songStart", { tempo }) : t(onPick ? "songBeat.pick" : "metronome.noTempo");
   return (
     <button
       type="button"
       onClick={press}
-      disabled={!tempo && !withFiles && !metronome.following}
+      disabled={!tempo && !withFiles && !metronome.following && !onPick}
       aria-pressed={on}
       aria-label={label}
       title={label}

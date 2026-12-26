@@ -48,6 +48,7 @@ import { useBarsClock } from "#/lib/bars-clock";
 import { songLengthText, useAutoscroll } from "#/lib/autoscroll";
 import { AutoscrollControl } from "#/components/autoscroll-control";
 import { SongTimeButton } from "#/components/song-time";
+import { useSongBeats, withSongBeat } from "#/lib/song-beats";
 import { useSongTimes } from "#/lib/song-times";
 import { passSelector } from "@oneverse/screen/components/song-chart";
 
@@ -173,7 +174,11 @@ export function LiveView({
 
   // The last-minute transpose (issue #68): each song, here, until it's left.
   const [extra, setExtra] = useState<Record<string, number>>({});
-  const charts = useMemo(() => songs.map((one) => one.chartFor(extra[one.id] ?? 0)), [songs, extra]);
+  // A song without a tempo goes by the beat given to it here (issue #967).
+  const beatOf = useSongBeats();
+  const ownCharts = useMemo(() => songs.map((one) => one.chartFor(extra[one.id] ?? 0)), [songs, extra]);
+  const charts = useMemo(() => ownCharts.map((one, i) => withSongBeat(one, beatOf(songs[i]!.songVersionId))), [ownCharts, songs, beatOf]);
+  const own = ownCharts[at] ?? null;
   const chart = charts[at] ?? null;
   // Where the music is in the song's bars: what Follow the music moves the screens' slides with (issue #238).
   const bars = useMemo(() => (chart ? chartBars(chart, song.notes?.document) : []), [chart, song.notes?.document]);
@@ -520,7 +525,7 @@ export function LiveView({
         ) : null}
         {/* The song's tempo and time signature, one press (issue #2); the rest on the Metronome page. */}
         {song.setId ? <SyncControl setId={song.setId} itemId={song.id} song={{ songId: song.id, tempo: chart?.tempo, tempoUnit: chart?.tempoUnit, timeSignature: chart?.timeSignature, metronomeBeats: chart?.metronomeBeats }} compact /> : null}
-        {shows("metronome") ? <MetronomeSongButton songId={song.id} tempo={chart?.tempo} tempoUnit={chart?.tempoUnit} timeSignature={chart?.timeSignature} metronomeBeats={chart?.metronomeBeats} /> : null}
+        {shows("metronome") ? <MetronomeSongButton songId={song.id} songVersionId={chart ? song.songVersionId : undefined} tempo={own?.tempo} tempoUnit={own?.tempoUnit} timeSignature={own?.timeSignature} metronomeBeats={chart?.metronomeBeats} /> : null}
         {/* On a phone, Search is at the end of the view menu. */}
         <CommandSearch look={headerRoom === "narrow" && song.reading ? "hidden" : "icon"} />
         <DisplayPanel mode="LIVE" settings={display} player={head.player} compact className="size-10 border-0 text-muted-foreground [&_svg]:size-5" />

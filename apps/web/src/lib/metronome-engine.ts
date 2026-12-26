@@ -649,8 +649,8 @@ function halt() {
   if (state.playing) emit({ playing: false, anchor: null });
 }
 
-/** New settings, kept; while it plays, from the next beat (or, for a new bar length, a new bar there). */
-export function updateMetronome(change: Partial<MetronomeSettings>) {
+/** New settings, kept; while it plays, from the next beat (or, for a new bar length, a new bar there). `songId`: the song it was started for, when they're that song's; else it's no song's any more. */
+export function updateMetronome(change: Partial<MetronomeSettings>, songId: string | null = null) {
   load();
   const previous = state.settings;
   // Playing a timeline it was given (the recording's beat, a leader's it took over): only the change is this device's own.
@@ -698,7 +698,7 @@ export function updateMetronome(change: Partial<MetronomeSettings>) {
     anchorPosition = newCount + (Math.floor((nextBeat - oldCount) / previous.numerator) + 1) * next.numerator;
   }
   scheduledUntil = anchorPosition;
-  emit({ settings: next, songId: null, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
+  emit({ settings: next, songId, anchor: { time: anchorTime, position: anchorPosition, epoch: anchorEpoch } });
   schedule();
 }
 

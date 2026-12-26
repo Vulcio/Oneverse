@@ -95,6 +95,25 @@
 }
 
 
+/* The intro being picked on the chart (components/intro-picker.tsx): chords to tap, with a finger's room around them, and the ones it has. */
+[data-intro-picking] [data-line-id] {
+  cursor: pointer;
+}
+[data-intro-picking] [data-chord-ref] {
+  position: relative;
+  border-radius: 0.25rem;
+}
+[data-intro-picking] [data-chord-ref]::after {
+  content: "";
+  position: absolute;
+  inset: -0.35em -0.3em;
+}
+[data-intro-picking] [data-chord-ref][data-intro] {
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 0.15em var(--color-primary);
+}
+
 /* The structured song editor (components/song-editor/structured): chords
    drawn above the character they're pinned to, as the chart shows them. */
 .sv-editor .ProseMirror {
