@@ -128,8 +128,8 @@ export class TeamEventsController {
   /** Every member's answer for a date, with their notes: for the team's admins. */
   @Get("events/:eventId/dates/:date/answers")
   @UseGuards(TeamAdminGuard)
-  answers(@Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string) {
-    return this.availability.answersFor(teamId, eventId, dateParam(date));
+  answers(@SignedIn() user: AuthenticatedUser, @Param("teamId") teamId: string, @Param("eventId") eventId: string, @Param("date") date: string) {
+    return this.availability.answersFor(teamId, eventId, dateParam(date), user.id);
   }
 
   /** An admin answering for a member (who doesn't use the app, say): marked as answered by them. */

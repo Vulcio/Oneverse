@@ -102,7 +102,7 @@ export class McpPlanTools {
       z.strictObject(eventDate),
       async ({ eventId, date }) => {
         const teamId = await asRunner(await teamOf(eventId));
-        return { eventId, date, members: await this.availability.answersFor(teamId, eventId, date), url: dateUrl(eventId, date) };
+        return { eventId, date, members: await this.availability.answersFor(teamId, eventId, date, user.id), url: dateUrl(eventId, date) };
       },
     );
 
@@ -249,7 +249,7 @@ export class McpPlanTools {
     tool(
       "assign_part",
       "Put someone on the line-up",
-      "For those who run its team: puts a member (get_date_answers) on one of the date's parts. They're asked, and told, unless accepted is true. Someone without an account comes by name and email.",
+      "For those who run its team: puts a member (get_date_answers) on one of the date's parts. They're asked, and told, unless accepted is true. Someone on a team that clashes with this one that day (`clash` in get_date_answers) is refused: ask the person before trying again with anyway. Someone without an account comes by name and email.",
       z.strictObject({
         ...eventDate,
         part: z.string().trim().min(1).max(80).describe("The part's key, from get_event_date's parts (LEAD: leading the team)"),
@@ -257,6 +257,7 @@ export class McpPlanTools {
         guestName: z.string().trim().min(1).max(80).optional().describe("Or someone without an account: their name, with guestEmail"),
         guestEmail: z.string().trim().max(320).optional(),
         accepted: z.boolean().optional().describe("Put them on without asking (they can still decline)"),
+        anyway: z.boolean().optional().describe("Put them on though they're on a team that clashes that day"),
       }),
       async ({ eventId, date, ...rest }) => {
         const teamId = await asRunner(await teamOf(eventId));

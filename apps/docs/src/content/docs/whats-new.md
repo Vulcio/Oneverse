@@ -28,6 +28,10 @@ What changed in each version, newest first. When your server is updated, its adm
 
 - Oneverse is what's yours, Oneverse Plan is for organising. Your days away and your calendar link are now on Oneverse's **Calendar** and in its settings; Plan is listed only when you run a team or an organisation, and opens on what you run (see [Who has it](/plan/#who-has-it)).
 
+### Teams that clash
+
+- On an organisation's event and its types, say which teams nobody serves in both the same day, such as Worship and Kids. People can't join the second one, and an admin can still put them on it by hand (see [Teams that clash](/teams/#teams-that-clash)).
+
 ### Announcements
 
 - News from your server's admins - a new version, new features - and from your organisations' and teams' admins now arrives with your notifications: under the bell and on your devices. Choose how they reach you in your account's [notification settings](/account/#notifications).

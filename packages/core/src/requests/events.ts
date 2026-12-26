@@ -69,6 +69,12 @@ const eventTeamChanges = {
   takesGuests: z.boolean().optional(),
 };
 
+/** The teams of an event one person can't serve in as well as in this one, the same day (issue #949). */
+const clashesWith = z
+  .array(z.string().trim().min(1).max(64))
+  .max(30)
+  .describe("Other teams the event needs that one person can't serve in as well that day (issue #949). Saying it on one of the two is enough; a team the event doesn't need is left out");
+
 /** A team an event type needs (issue #605): one of the organisation's groups, or the team using a team's own type ("own"). */
 const EventTypeTeamSchema = z.strictObject({
   teamId: z.string().trim().min(1).max(64).describe(`A group of the organisation, or "${OWN_TEAM}" for the team using a team's own type`),
@@ -80,6 +86,7 @@ const EventTypeTeamSchema = z.strictObject({
   peopleMax: people("peopleMax").nullable(),
   required: z.boolean(),
   takesGuests: z.boolean(),
+  clashesWith: optional(clashesWith),
 });
 const eventTypeTeams = z
   .array(EventTypeTeamSchema)
@@ -285,6 +292,7 @@ export const AnswerEventDateSchema = z.strictObject({
   wishes: optional(z.array(z.string().trim().min(1).max(200)).max(WISHES_LIMIT)).describe(
     "The parts they'd like to play that date (issue #520), by key: the date's parts, or, when its event lists none, their own instruments and roles. Left out, kept; dropped on UNAVAILABLE",
   ),
+  anyway: optional(z.boolean()).describe("An admin answering for someone who's on a team that clashes with this one that day (issue #949): kept anyway. Ignored on one's own answer"),
 });
 export type AnswerEventDateRequest = z.input<typeof AnswerEventDateSchema>;
 
@@ -330,6 +338,7 @@ export const AssignPartSchema = z
     guestEmail: optional(z.string().trim().toLowerCase().max(320).pipe(z.email())),
     part: z.string().trim().min(1).max(80).describe("The part's key: its instrument or role, position: and a position's ID, or name: and its name"),
     accepted: optional(z.boolean()).describe("Put them on without asking (issue #627): accepted at once, they can still decline; left out, they're asked"),
+    anyway: optional(z.boolean()).describe("Put them on though they're on a team that clashes with this one that day (issue #949); left out, it's refused with TEAMS_CLASH"),
   })
   .refine((place) => !!place.userId !== !!place.guestName, "Each place needs either userId or guestName, not both")
   .refine((place) => !place.guestEmail || !!place.guestName, "guestEmail is only for someone without an account (guestName)")
@@ -377,6 +386,7 @@ const NeedSchema = z.strictObject({
   parts: optional(eventParts),
   callMinutes: optional(callMinutes).describe("When the group is to be there: minutes before it starts"),
   editsSet: optional(z.boolean()).describe("Whether the group edits the set of each date (issues #578, #605): its admins and its leaders that date. Left out: true for a group that uses Songverse, false for one that only plans. Every group needed views it"),
+  clashesWith: optional(clashesWith),
   ...eventTeamFields,
 });
 const needs = z

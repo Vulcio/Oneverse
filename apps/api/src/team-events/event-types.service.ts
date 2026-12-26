@@ -13,6 +13,12 @@ const withCount = { _count: { select: { events: true } }, organization: { select
 
 type TypeRow = Prisma.TeamEventTypeGetPayload<{ include: typeof withCount }>;
 
+/** The teams a type's team clashes with (issue #949), of those the type needs. */
+function clashesAmong(team: { teamId: string; clashesWith?: string[] | null }, needed: readonly string[]): { clashesWith?: string[] } {
+  const clashesWith = [...new Set(team.clashesWith ?? [])].filter((id) => id !== team.teamId && needed.includes(id));
+  return clashesWith.length > 0 ? { clashesWith } : {};
+}
+
 /** Whose types: a team's own, or (issue #528) an organisation's, offered to all its groups. */
 export type EventTypeOwner = { teamId: string } | { organizationId: string };
 
@@ -111,7 +117,7 @@ export class EventTypesService {
     } else if (ids.length > 0 && (await this.prisma.client.team.count({ where: { organizationId: owner.organizationId, id: { in: ids } } })) !== ids.length) {
       throw new BadRequestException(["teams must be groups of the organisation"]);
     }
-    return teams.map((team) => ({ teamId: team.teamId, leaders: team.leaders, leadSupervised: team.leadSupervised, joinSupervised: team.joinSupervised ?? false, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests }));
+    return teams.map((team) => ({ teamId: team.teamId, leaders: team.leaders, leadSupervised: team.leadSupervised, joinSupervised: team.joinSupervised ?? false, peopleMin: team.peopleMin, peopleMax: team.peopleMax, required: team.required, takesGuests: team.takesGuests, ...clashesAmong(team, ids) }));
   }
 
   private partsOwner = (owner: EventTypeOwner) => ("teamId" in owner ? owner.teamId : owner);

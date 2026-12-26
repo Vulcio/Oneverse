@@ -6,6 +6,7 @@ import type { EventPicture } from "../../slides/calendar.js";
 import type { EventResourceUse, EventRoom } from "./places.js";
 import type { SeriesTag } from "./series.js";
 import type { TeamRole } from "./teams.js";
+import { ApiError } from "../error.js";
 
 /** A team's event (issue #235). */
 export interface TeamEvent {
@@ -135,6 +136,8 @@ export interface OrganizationEventNeed extends Partial<EventTeam> {
   callMinutes: number | null;
   /** Whether the group edits each date's set (issues #578, #605): its admins and its leaders that date. Every group views it. */
   editsSet: boolean;
+  /** The other teams one person can't serve in as well that day (issue #949); left out by older servers. */
+  clashesWith?: string[];
 }
 
 /** An organisation's event (issue #241): its host, its timing, the groups it needs. */
@@ -204,7 +207,8 @@ export interface OrganizationEventDate {
     parts: EventPart[];
     /** For its admins and the event's host. */
     coverage: PartCoverage[] | null;
-    lineup: { displayName: string; partKey: string; status: AssignmentStatus }[];
+    /** `clash`: a team that clashes with the group they're on as well (issue #949), "" for one the viewer doesn't see. */
+    lineup: { displayName: string; partKey: string; status: AssignmentStatus; clash?: string }[];
   }[];
 }
 
@@ -249,6 +253,8 @@ export interface TeamEventDateSummary extends EventDate {
   missing?: string[];
   /** The open places (issue #528) the viewer may take, by part key. */
   volunteerOptions?: string[];
+  /** The team the viewer is on that day that clashes with this one (issue #949), by name: they can't join it too. Null or left out: none. */
+  clash?: string | null;
   /** Who's on which part (issue #235, phase 7). */
   lineup: LineupPlace[];
   /** Who asked to join and waits (issue #788), when the viewer may confirm them; left out by older servers. */
@@ -319,6 +325,8 @@ export interface MemberEventAnswer {
   wishes?: string[];
   /** Asked to join (issue #788), waiting to be confirmed. */
   waiting?: boolean;
+  /** On a team that clashes with this one that day (issue #949): its name, "" for one the viewer doesn't see. Left out: none. */
+  clash?: string;
 }
 
 /** A date of one of someone's teams, on their own calendar. */
@@ -340,7 +348,9 @@ export interface LineupPlace {
   /** A place they took themselves (issue #528): they may give it up. */
   volunteered?: boolean;
   note: string | null;
-  conflicts: ("AWAY" | "UNAVAILABLE" | "ELSEWHERE")[];
+  /** CLASH: on a team that clashes with this one that day too (issue #949), named by `clash` ("" for one the viewer doesn't see). */
+  conflicts: ("AWAY" | "UNAVAILABLE" | "ELSEWHERE" | "CLASH")[];
+  clash?: string;
   /** A replacement looked for (a swap), and whether the viewer could take the place. */
   swap: { requestedAt: string; note: string | null } | null;
   canTake: boolean;
@@ -380,6 +390,8 @@ export interface MyEventDate extends EventDate {
   asking?: EventJoinRequest[];
   /** The team that date (issue #605): its leaders and people; left out by older servers and for a rehearsal. */
   team?: EventTeamOnDateSummary | null;
+  /** The team they're on that day that clashes with this one (issue #949), by name: they can't join it too. Null or left out: none. */
+  clash?: string | null;
   /** On another team's line-up, as a guest. */
   guest: boolean;
   rehearsalFor: RehearsalFor | null;
@@ -551,4 +563,15 @@ export interface EventFile {
 
 export interface EventFiles {
   files: EventFile[];
+}
+
+/**
+ * Someone refused on a date because they're on a team that clashes with it
+ * that day (issue #949): that team's name ("" when the viewer doesn't see
+ * it); null for any other error. An admin may put them on `anyway`.
+ */
+export function teamsClashError(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.code !== "TEAMS_CLASH") return null;
+  const team = error.details?.team;
+  return typeof team === "string" ? team : "";
 }

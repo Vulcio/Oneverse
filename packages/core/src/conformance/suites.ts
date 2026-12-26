@@ -50,7 +50,7 @@ import { calendarFeed } from "../calendar/ical.js";
 import { isPushEndpoint, notificationEmail, notificationPush, notificationPreferences, notificationUrl, quietHoursEnd, notificationText, withNotificationChanges, type NotificationData, type NotificationKind } from "../notifications/index.js";
 import enMessages from "../i18n/locales/en.js";
 import frMessages from "../i18n/locales/fr.js";
-import { type AssignmentStatus, type EventPart, coversPart, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
+import { type AssignmentStatus, type EventPart, coversPart, teamsClash, withTeamsClash, missingRequired, leadPart, leadingWaits, peopleOn, teamFull, peopleShort, teamOnDate, eventTeamProblem, teamsFromNeeds, withAsks, volunteerOptions, partCoverage, signedUpPeople, swapCandidates, wishOptions, setLeaders, setLeadingKeys, setRight, setEditors, needsFromParts, partsFromNeeds, dayBeforeReminderDue, deadlineReminderDue, effectiveAnswer, eventDates, rehearsalDates, setListing, isPastDate, localDate, zonedInstant, canMoveDate } from "../calendar/index.js";
 import { notePasses, notePresetOf, resolveNoteAnchor, shownNotes } from "../notes/index.js";
 import { CreateNoteSchema, UpdateNoteSchema } from "../requests/notes.js";
 import type { z } from "zod";
@@ -3332,6 +3332,27 @@ export const CONFORMANCE: ConformanceArea[] = [
         run: teamsFromNeeds,
         cases: [
           { name: "said and left out", args: [[{ teamId: "t_worship", leaders: 2, leadSupervised: true, joinSupervised: true, peopleMin: 5, peopleMax: 8, required: true }, { teamId: "t_welcome" }]] },
+          { name: "teams that clash", args: [[{ teamId: "t_worship", clashesWith: ["t_kids"] }, { teamId: "t_kids", clashesWith: [] }]] },
+        ],
+      },
+      teamsClash: {
+        about: "Whether two teams of an event clash (issue #949): one person can't serve in both the same day. Said by either, it holds for both.",
+        params: ["a", "b"],
+        run: teamsClash,
+        cases: [
+          { name: "said by the first", args: [{ teamId: "t_worship", clashesWith: ["t_kids"] }, { teamId: "t_kids" }] },
+          { name: "said by the second", args: [{ teamId: "t_worship" }, { teamId: "t_kids", clashesWith: ["t_worship"] }] },
+          { name: "with another team only", args: [{ teamId: "t_worship", clashesWith: ["t_welcome"] }, { teamId: "t_kids" }] },
+          { name: "never with itself", args: [{ teamId: "t_worship", clashesWith: ["t_worship"] }, { teamId: "t_worship", clashesWith: ["t_worship"] }] },
+        ],
+      },
+      withTeamsClash: {
+        about: "An event's teams with two of them clashing, or no longer (issue #949): said on both sides, the others as they were.",
+        params: ["teams", "a", "b", "clash"],
+        run: (teams: { teamId: string; clashesWith?: string[] }[], a: string, b: string, clash: boolean) => withTeamsClash(teams, a, b, clash),
+        cases: [
+          { name: "clashing", args: [[{ teamId: "t_worship" }, { teamId: "t_kids", clashesWith: ["t_welcome"] }, { teamId: "t_welcome", clashesWith: ["t_kids"] }], "t_worship", "t_kids", true] },
+          { name: "no longer, said on one side only", args: [[{ teamId: "t_worship", clashesWith: ["t_kids"] }, { teamId: "t_kids" }], "t_kids", "t_worship", false] },
         ],
       },
       missingRequired: {

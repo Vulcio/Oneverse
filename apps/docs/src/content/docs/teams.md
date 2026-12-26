@@ -95,6 +95,16 @@ The team's admins then see, beside each coming date, what's short: **Short: Drum
 
 A position is open to the members who cover it - who play that instrument, or ticked that position: they see **I'll do it: Drums** beside the date and put themselves on it, accepted at once (unless their team has [offers confirmed](/organizations/#teams)), while places are left; the team's admins are told. In a team of an organisation, a position can be open to its other teams too: their members find the place under **Open places** on **My calendar**, and taking it makes them a guest of that date (they see its set). A place open to a team is open to the teams under it too: open to Tech, it's open to Media, Sound and Lights. Someone who took a place this way can **Give it up**; it's open again and the admins are told.
 
+### Teams that clash
+
+Nobody can lead worship and look after the children at the same service. When an organisation's event needs several teams, each team's line under **Teams** has **Clashes with**: pick the teams nobody serves in as well that day. Said on one team, it holds for both. An organisation's [event type](/organizations/#event-types) keeps it, so every event made from it starts with it.
+
+- Someone on one of those teams that day can't **Lead** or **Join** the other: its date says "You're on Worship that day, so you can't join Kids too". Its open places aren't offered to them, nor are replacements, and they get no reminder to answer. **Can't** stays there to say so.
+- An admin who puts them on the other team is warned first, and decides with **Put them on anyway**. The person is then asked as usual, and may accept.
+- The line-up and the organisation's **Calendar** show admins who is on both.
+
+It counts who has joined, accepted or been asked, on the same date of the same event. A team the admin can't see isn't named. People who were already on both when the clash was set stay on both, marked.
+
 ### Joining that waits
 
 With **Joining waits for confirmation**, those who asked are listed under the date on the team's calendar, **My calendar** and the date's page - **Asked to join**, with what they'd play - for the people who can answer them: **Confirm** or **Decline**. Everyone who can answer is told that someone asked; one answer settles it.
@@ -109,7 +119,7 @@ With **Joining waits for confirmation**, those who asked are listed under the da
 
 Once a date's positions are set, its admins choose who plays what: **Line-up** beside the date lists each position with the people on it, and **Add someone** puts a member on it - those who play it first, with their answer, then the others. Each person is told and answers on the team's calendar or **My calendar**: **You're on Drums**, **Accept** or **Decline** (an admin putting themselves on a position is accepted at once, and so is anyone put on with **Without asking them** ticked: they're told, and can still decline). Accepting also answers **Sign up** for that date; declining tells the team's admins. An admin can take someone off a position; they're told.
 
-The line-up flags what clashes: someone **Away**, who **Said they can't make it**, or **Playing elsewhere then** - on another event at the same time, of any of their teams. Each position shows how many it has of how many it needs, and **Short** counts those on the line-up once a date has one.
+The line-up flags what clashes: someone **Away**, who **Said they can't make it**, or **Playing elsewhere then** - on another event at the same time, of any of their teams - or on a [team that clashes](/teams/#teams-that-clash) with this one that day. Each position shows how many it has of how many it needs, and **Short** counts those on the line-up once a date has one.
 
 The team's leaders that date - its leading places on the line-up, not declining - can change that date's set - its songs, passages and texts - like the team's admins, unless the team's **Leaders edit the set** is off (see [Who edits a date's set](/sets/#who-edits-a-dates-set)). They can't delete the set or give it to someone else. The line-up's others view it. A leader is a member of the team or of its organisation, unless the team **Takes guests**.
 

@@ -8,6 +8,7 @@ import { Input } from "@oneverse/ui/components/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@oneverse/ui/components/dialog";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { SpeakerLinkButton } from "./speaker-files";
+import { ClashWarning, useClashWarning } from "./clash-warning";
 import { usePlanning } from "../host";
 import { useInstrumentLabel } from "../instruments";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -299,9 +300,17 @@ export function LineupDialog({
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  const clash = useClashWarning();
+  const clashWord = (team: string | undefined) => (team ? t("eventTeams.onTeam", { team }) : t("eventTeams.onClashingTeam"));
   const answerWord = (member: MemberEventAnswer) =>
-    member.away ? t("teamCalendar.conflictAway") : member.waiting ? t("eventTeams.askedToJoin") : member.answer === "AVAILABLE" ? t("teamCalendar.answerSignedUp") : member.answer === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : member.answer === "UNAVAILABLE" ? t("teamCalendar.answerUnavailable") : "–";
+    member.clash !== undefined ? clashWord(member.clash) : member.away ? t("teamCalendar.conflictAway") : member.waiting ? t("eventTeams.askedToJoin") : member.answer === "AVAILABLE" ? t("teamCalendar.answerSignedUp") : member.answer === "IF_NEEDED" ? t("teamCalendar.answerIfNeeded") : member.answer === "UNAVAILABLE" ? t("teamCalendar.answerUnavailable") : "–";
   const conflictWord = { AWAY: t("teamCalendar.conflictAway"), UNAVAILABLE: t("teamCalendar.conflictUnavailable"), ELSEWHERE: t("teamCalendar.conflictElsewhere") } as const;
+  // On a clashing team as well (issue #949): as the line-up says it, or the answers (a date's own page).
+  const conflictsOf = (place: LineupPlace) => {
+    const team = place.clash ?? (place.status === "DECLINED" ? undefined : members.find((member) => member.userId === place.userId)?.clash);
+    const others = place.conflicts.filter((conflict) => conflict !== "CLASH").map((conflict) => ({ conflict: conflict as string, word: conflictWord[conflict as keyof typeof conflictWord] }));
+    return team === undefined ? others : [...others, { conflict: "CLASH", word: clashWord(team) }];
+  };
   // Only members lead, unless the team takes guests (issue #605).
   const membersOnly = (key: string) => isMembersOnlyPart(key) && !(key === LEAD && takesGuests);
   // Who joined with no place yet, and who'd come if needed (issue #605): the leaders place them.
@@ -360,10 +369,10 @@ export function LineupDialog({
                         </Badge>
                       ) : null}
                       {place.guest !== "external" ? <span className="text-xs text-muted-foreground">{statusWord[place.status]}</span> : null}
-                      {place.conflicts.map((conflict) => (
+                      {conflictsOf(place).map(({ conflict, word }) => (
                         <Badge key={conflict} variant="warning" data-conflict={conflict}>
                           <AlertTriangle />
-                          {conflictWord[conflict]}
+                          {word}
                         </Badge>
                       ))}
                       {place.swap ? (
@@ -436,7 +445,10 @@ export function LineupDialog({
                   onChange={(event) => {
                     const userId = event.target.value;
                     if (userId === "__outside") setNaming({ part: key, name: "", email: "" });
-                    else if (userId) void run(() => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key, ...(withoutAsking && { accepted: true }) }));
+                    else if (userId) {
+                      const name = members.find((member) => member.userId === userId)?.displayName ?? people.find((person) => person.id === userId)?.displayName ?? "";
+                      void run(() => clash.put(key, name, (anyway) => api.assignTeamEventPart(teamId, eventId, date, { userId, part: key, ...(withoutAsking && { accepted: true }), ...anyway })));
+                    }
                   }}
                   data-testid="lineup-add"
                 >
@@ -471,6 +483,7 @@ export function LineupDialog({
                   ) : null}
                   {!membersOnly(key) ? <option value="__outside">{t("teamCalendar.lineupOutside")}</option> : null}
                 </NativeSelect>
+                {clash.refused?.at === key ? <ClashWarning refused={clash.refused} onAnyway={(work) => void run(work)} onCancel={clash.clear} /> : null}
               </li>
             );
           })}

@@ -4,6 +4,7 @@ import { Prisma } from "@oneverse/db";
 import { NotificationsService, type NotificationInput } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { signedUpFor, signupKey } from "./signups.js";
+import { teamClashesOn } from "./team-clashes.js";
 import { changesOf, dateText, day, rehearsalDatesOf, SHOWN_REHEARSALS, TeamEventsService, timingOf, withDates } from "./team-events.service.js";
 
 type RequestRow = Prisma.TeamAnswerRequestGetPayload<{ include: { createdBy: { select: { displayName: true } } } }>;
@@ -30,7 +31,8 @@ export class RemindersService {
 
   /**
    * For each member, how many of the team's dates from `from` to `to` they
-   * haven't answered - not cancelled, not over, not in days they're away.
+   * haven't answered - not cancelled, not over, not in days they're away,
+   * nor when they're on a team that clashes (issue #949).
    */
   private async unanswered(teamId: string, from: string, to: string): Promise<Map<string, number>> {
     const members = (await this.prisma.client.teamMembership.findMany({ where: { teamId }, select: { userId: true } })).map((member) => member.userId);
@@ -39,14 +41,15 @@ export class RemindersService {
     const now = new Date();
     const dates = (await this.events.dates(teamId, from, to)).filter((date) => !date.cancelled && !date.rehearsalFor && date.date >= localDate(now, date.timeZone));
     if (dates.length === 0) return counts;
-    const [answers, away] = await Promise.all([
+    const [answers, away, clashOf] = await Promise.all([
       this.prisma.client.teamEventAnswer.findMany({ where: { event: { teamId }, date: { gte: day(from), lte: day(to) } }, select: { eventId: true, date: true, userId: true } }),
       this.prisma.client.userAway.findMany({ where: { userId: { in: members }, from: { lte: day(to) }, to: { gte: day(from) } }, select: { userId: true, from: true, to: true } }),
+      teamClashesOn(this.prisma.client, dates, members),
     ]);
     const answered = new Set(answers.map((answer) => `${answer.userId}|${answer.eventId}|${dateText(answer.date)}`));
     for (const userId of members) {
       const ranges = away.filter((range) => range.userId === userId).map((range) => ({ from: dateText(range.from), to: dateText(range.to) }));
-      const missing = dates.filter((date) => !answered.has(`${userId}|${date.eventId}|${date.date}`) && !ranges.some((range) => range.from <= date.date && date.date <= range.to));
+      const missing = dates.filter((date) => !answered.has(`${userId}|${date.eventId}|${date.date}`) && !ranges.some((range) => range.from <= date.date && date.date <= range.to) && !clashOf(date.eventId, date.date, userId));
       counts.set(userId, missing.length);
     }
     return counts;

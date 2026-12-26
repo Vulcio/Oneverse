@@ -9,6 +9,7 @@ import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@oneverse/ui/components/card";
 import { cn } from "@oneverse/ui/lib/utils";
 import { HostLink, usePlanning } from "../host";
+import { ClashWarning, useClashWarning } from "./clash-warning";
 import { answerLabel } from "./event-answer";
 import { partOf, usePartLabel } from "./lineup";
 import { partBody, PartsEditor } from "./team-calendar";
@@ -170,6 +171,7 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
   const [error, setError] = useState<string | null>(null);
   // Asking is the default; an admin may put them on at once (issue #627).
   const [withoutAsking, setWithoutAsking] = useState(false);
+  const clash = useClashWarning();
   const places = data.lineup.filter((place) => place.partKey === key && place.status !== "DECLINED");
   const count = data.parts.find((part) => partKey(part) === key)?.count ?? 0;
   // Not those who declined it either: they're on it already.
@@ -192,7 +194,7 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
   };
   const option = (member: MemberEventAnswer) => (
     <option key={member.userId} value={member.userId}>
-      {member.displayName} · {member.away ? t("teamCalendar.away") : answerLabel(member.answer, t)}
+      {member.displayName} · {member.clash !== undefined ? (member.clash ? t("eventTeams.onTeam", { team: member.clash }) : t("eventTeams.onClashingTeam")) : member.away ? t("teamCalendar.away") : answerLabel(member.answer, t)}
     </option>
   );
 
@@ -227,7 +229,8 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
             className="h-7 max-w-xs text-xs"
             onChange={(event) => {
               const userId = event.target.value;
-              if (userId) void run(() => api.assignTeamEventPart(data.teamId, data.eventId, data.date, { userId, part: key, ...(withoutAsking && { accepted: true }) }));
+              const name = data.members.find((member) => member.userId === userId)?.displayName ?? "";
+              if (userId) void run(() => clash.put(key, name, (anyway) => api.assignTeamEventPart(data.teamId, data.eventId, data.date, { userId, part: key, ...(withoutAsking && { accepted: true }), ...anyway })));
             }}
             data-testid="set-leader-choose"
           >
@@ -243,6 +246,7 @@ function ChooseLeader({ data, partKey: key, label, onChanged }: { data: SetAvail
           </label>
         ) : null}
       </div>
+      {clash.refused ? <ClashWarning refused={clash.refused} onAnyway={(work) => void run(work)} onCancel={clash.clear} /> : null}
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );

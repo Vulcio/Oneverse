@@ -8,6 +8,7 @@ import { DatePicker } from "@oneverse/ui/components/date-picker";
 import { EventAnswer } from "./event-answer";
 import { EventTypesDialog, OnScreensField, WithSetField } from "./event-types";
 import { JoinRequests } from "./join-requests";
+import { ClashWarning, useClashWarning } from "./clash-warning";
 import { TeamAnswerLines } from "./team-answer";
 import { eventTeamBody, EventTeamsSection, newTeamOnEvent, peopleText, Stepper, teamPartBody, type TeamOnEvent } from "./event-teams";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -579,6 +580,7 @@ function AnswersDialog({ teamId, date, title, partLabel, onClose }: { teamId: st
   const { api } = usePlanning();
   const { t } = useTranslation();
   const [members, setMembers] = useState<MemberEventAnswer[] | null>(null);
+  const clash = useClashWarning();
   const load = useCallback(() => api.listTeamEventDateAnswers(teamId, date.eventId, date.date).then(setMembers), [teamId, date]);
   useEffect(() => {
     void load();
@@ -630,9 +632,11 @@ function AnswersDialog({ teamId, date, title, partLabel, onClose }: { teamId: st
               <EventAnswer
                 value={{ answer: member.answer, away: member.away, note: member.note, byAdmin: false }}
                 label={t("teamCalendar.answerFor", { name: member.displayName })}
-                onAnswer={(answer, note) => api.answerTeamEventDateFor(teamId, date.eventId, date.date, member.userId, { answer, ...(note !== undefined && { note }) }).then(load)}
+                onAnswer={(answer, note) => clash.put(member.userId, member.displayName, (anyway) => api.answerTeamEventDateFor(teamId, date.eventId, date.date, member.userId, { answer, ...(note !== undefined && { note }), ...anyway })).then(load)}
                 onClear={() => api.clearTeamEventDateAnswerFor(teamId, date.eventId, date.date, member.userId).then(load)}
               />
+              {member.clash !== undefined ? <p className="text-xs text-warning" data-testid="answers-clash">{member.clash ? t("eventTeams.onTeam", { team: member.clash }) : t("eventTeams.onClashingTeam")}</p> : null}
+              {clash.refused?.at === member.userId ? <ClashWarning refused={clash.refused} onAnyway={(work) => void work().then(load)} onCancel={clash.clear} /> : null}
               {member.away && member.note ? <p className="text-xs text-muted-foreground">{member.note}</p> : null}
             </li>
           ))}

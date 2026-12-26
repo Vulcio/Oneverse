@@ -4293,6 +4293,206 @@
               "takesGuests": false
             }
           ]
+        },
+        {
+          "name": "teams that clash",
+          "args": [
+            [
+              {
+                "teamId": "t_worship",
+                "clashesWith": [
+                  "t_kids"
+                ]
+              },
+              {
+                "teamId": "t_kids",
+                "clashesWith": []
+              }
+            ]
+          ],
+          "expected": [
+            {
+              "teamId": "t_worship",
+              "leaders": 1,
+              "leadSupervised": false,
+              "joinSupervised": false,
+              "peopleMin": 1,
+              "peopleMax": null,
+              "required": false,
+              "takesGuests": false,
+              "clashesWith": [
+                "t_kids"
+              ]
+            },
+            {
+              "teamId": "t_kids",
+              "leaders": 1,
+              "leadSupervised": false,
+              "joinSupervised": false,
+              "peopleMin": 1,
+              "peopleMax": null,
+              "required": false,
+              "takesGuests": false
+            }
+          ]
+        }
+      ]
+    },
+    "teamsClash": {
+      "about": "Whether two teams of an event clash (issue #949): one person can't serve in both the same day. Said by either, it holds for both.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "cases": [
+        {
+          "name": "said by the first",
+          "args": [
+            {
+              "teamId": "t_worship",
+              "clashesWith": [
+                "t_kids"
+              ]
+            },
+            {
+              "teamId": "t_kids"
+            }
+          ],
+          "expected": true
+        },
+        {
+          "name": "said by the second",
+          "args": [
+            {
+              "teamId": "t_worship"
+            },
+            {
+              "teamId": "t_kids",
+              "clashesWith": [
+                "t_worship"
+              ]
+            }
+          ],
+          "expected": true
+        },
+        {
+          "name": "with another team only",
+          "args": [
+            {
+              "teamId": "t_worship",
+              "clashesWith": [
+                "t_welcome"
+              ]
+            },
+            {
+              "teamId": "t_kids"
+            }
+          ],
+          "expected": false
+        },
+        {
+          "name": "never with itself",
+          "args": [
+            {
+              "teamId": "t_worship",
+              "clashesWith": [
+                "t_worship"
+              ]
+            },
+            {
+              "teamId": "t_worship",
+              "clashesWith": [
+                "t_worship"
+              ]
+            }
+          ],
+          "expected": false
+        }
+      ]
+    },
+    "withTeamsClash": {
+      "about": "An event's teams with two of them clashing, or no longer (issue #949): said on both sides, the others as they were.",
+      "params": [
+        "teams",
+        "a",
+        "b",
+        "clash"
+      ],
+      "cases": [
+        {
+          "name": "clashing",
+          "args": [
+            [
+              {
+                "teamId": "t_worship"
+              },
+              {
+                "teamId": "t_kids",
+                "clashesWith": [
+                  "t_welcome"
+                ]
+              },
+              {
+                "teamId": "t_welcome",
+                "clashesWith": [
+                  "t_kids"
+                ]
+              }
+            ],
+            "t_worship",
+            "t_kids",
+            true
+          ],
+          "expected": [
+            {
+              "teamId": "t_worship",
+              "clashesWith": [
+                "t_kids"
+              ]
+            },
+            {
+              "teamId": "t_kids",
+              "clashesWith": [
+                "t_welcome",
+                "t_worship"
+              ]
+            },
+            {
+              "teamId": "t_welcome",
+              "clashesWith": [
+                "t_kids"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no longer, said on one side only",
+          "args": [
+            [
+              {
+                "teamId": "t_worship",
+                "clashesWith": [
+                  "t_kids"
+                ]
+              },
+              {
+                "teamId": "t_kids"
+              }
+            ],
+            "t_kids",
+            "t_worship",
+            false
+          ],
+          "expected": [
+            {
+              "teamId": "t_worship",
+              "clashesWith": []
+            },
+            {
+              "teamId": "t_kids",
+              "clashesWith": []
+            }
+          ]
         }
       ]
     },

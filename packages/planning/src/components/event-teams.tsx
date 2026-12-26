@@ -1,6 +1,6 @@
-import { EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, EVENT_TEAM_DEFAULTS, INSTRUMENTS, leadingWaits, partKey, type CustomInstrument, type EventPart, type EventTeam, type TeamPosition } from "@oneverse/core";
+import { EVENT_LEADERS_MAX, EVENT_PEOPLE_MAX, EVENT_TEAM_DEFAULTS, INSTRUMENTS, leadingWaits, partKey, teamsClash, withTeamsClash, type CustomInstrument, type EventPart, type EventTeam, type TeamPosition } from "@oneverse/core";
 import type { TFunction } from "i18next";
-import { ChevronDown, ChevronUp, Minus, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@oneverse/ui/components/badge";
@@ -15,16 +15,17 @@ import { usePlanning } from "../host";
 /**
  * A team on an event as its editor holds it (issue #605): its leaders and
  * people, the positions asked of it, its call time (minutes before, blank:
- * none) and whether it edits the dates' sets.
+ * none), whether it edits the dates' sets, and the event's teams that clash
+ * with it (issue #949).
  */
-export type TeamOnEvent = EventTeam & { teamId: string; parts: EventPart[]; call: string; editsSet: boolean };
+export type TeamOnEvent = EventTeam & { teamId: string; parts: EventPart[]; call: string; editsSet: boolean; clashesWith: string[] };
 
 /** A team the editor can show: its name and looks, its positions, and whether it plays music (instruments offered). */
 export type EventTeamInfo = { id: string; name: string; color?: string | null; avatarUrl?: string | null; positions: readonly TeamPosition[]; usesSongverse?: boolean };
 
 /** A team just added (issue #605): from the type when it names it, else one leader and one person. */
 export function newTeamOnEvent(teamId: string, from?: Partial<TeamOnEvent> | null): TeamOnEvent {
-  return { ...EVENT_TEAM_DEFAULTS, parts: [], call: "", editsSet: true, ...from, teamId };
+  return { ...EVENT_TEAM_DEFAULTS, parts: [], call: "", editsSet: true, clashesWith: [], ...from, teamId };
 }
 
 /** The team's numbers as the API takes them. */
@@ -90,7 +91,9 @@ export function EventTeamsSection({
             open={open === team.teamId}
             onToggle={() => setOpen(open === team.teamId ? null : team.teamId)}
             onChange={(changes) => change(team.teamId, changes)}
-            onRemove={removable ? () => onChange(teams.filter((one) => one.teamId !== team.teamId)) : null}
+            onRemove={removable ? () => onChange(teams.filter((one) => one.teamId !== team.teamId).map((one) => ({ ...one, clashesWith: one.clashesWith.filter((id) => id !== team.teamId) }))) : null}
+            others={teams.filter((one) => one.teamId !== team.teamId).map((one) => ({ id: one.teamId, name: infoOf(one.teamId)?.name ?? "?", clash: teamsClash(team, one) }))}
+            onClash={(other, clash) => onChange(withTeamsClash(teams, team.teamId, other, clash))}
             showEditsSet={showEditsSet}
             showCall={showCall}
             customInstruments={customInstruments}
@@ -155,6 +158,8 @@ function TeamLine({
   onToggle,
   onChange,
   onRemove,
+  others,
+  onClash,
   showEditsSet,
   showCall,
   customInstruments,
@@ -166,6 +171,9 @@ function TeamLine({
   onToggle: () => void;
   onChange: (changes: Partial<TeamOnEvent>) => void;
   onRemove: (() => void) | null;
+  /** The event's other teams, and whether each clashes with this one (issue #949). */
+  others: { id: string; name: string; clash: boolean }[];
+  onClash: (teamId: string, clash: boolean) => void;
   showEditsSet: boolean;
   showCall: boolean;
   customInstruments: readonly CustomInstrument[];
@@ -174,6 +182,7 @@ function TeamLine({
   const { t } = useTranslation();
   const summary = useTeamSummary(partLabel, showEditsSet);
   const name = info?.name ?? "?";
+  const clashing = others.filter((other) => other.clash).map((other) => other.name);
   const id = `event-team-${team.teamId}`;
   // People includes its leaders: the min follows them up.
   const setLeaders = (leaders: number) => onChange({ leaders, ...(team.peopleMin !== null && team.peopleMin < leaders ? { peopleMin: leaders } : {}), ...(team.peopleMax !== null && team.peopleMax < leaders ? { peopleMax: leaders } : {}) });
@@ -193,7 +202,7 @@ function TeamLine({
           </span>
           {!open ? (
             <span className="truncate text-xs text-muted-foreground" data-testid="event-team-summary">
-              {summary(team)}
+              {[summary(team), ...(clashing.length > 0 ? [t("eventTeams.clashesSummary", { teams: clashing.join(", ") })] : [])].join(" · ")}
             </span>
           ) : null}
         </span>
@@ -243,6 +252,28 @@ function TeamLine({
               {t("eventTeams.takesGuests")}
             </label>
           </div>
+          {/* Teams one person can't serve in as well that day (issue #949). */}
+          {others.length > 0 ? (
+            <div className="flex flex-col gap-1.5" role="group" aria-label={t("eventTeams.clashesWith")} data-testid="event-team-clashes">
+              <span className="text-sm text-muted-foreground">{t("eventTeams.clashesWith")}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {others.map((other) => (
+                  <button
+                    key={other.id}
+                    type="button"
+                    aria-pressed={other.clash}
+                    onClick={() => onClash(other.id, !other.clash)}
+                    className={cn("flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors [&_svg]:size-3", other.clash ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
+                    data-clash-team={other.name}
+                  >
+                    {other.clash ? <Check aria-hidden /> : null}
+                    {other.name}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">{t("eventTeams.clashesHint")}</span>
+            </div>
+          ) : null}
           {showCall ? (
             <div className="flex items-center gap-2">
               <Label htmlFor={`${id}-call`} className="text-xs font-normal text-muted-foreground">

@@ -259,6 +259,10 @@ _Avoid_: reservation
 A booking refused because the room or resource is already booked then; the person is told by which event.
 _Avoid_: conflict, double booking
 
+**Teams that clash**:
+Two teams of an organisation's event nobody serves in both of on the same date, said on the event or its type; an admin may still put someone on both by hand.
+_Avoid_: incompatible team, conflicting team (a room already booked is a plain clash)
+
 **Manager** (of a room or resource):
 Whoever confirms its bookings when it requires approval; until then a booking is requested.
 _Avoid_: owner, approver

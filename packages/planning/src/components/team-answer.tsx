@@ -10,7 +10,7 @@ import { AnswerNote } from "./event-answer";
 import { partOf } from "./lineup";
 
 /** What a team's line needs of a date: one's answer, its line-up and parts, what one may take and wish for, and the team. */
-export type TeamAnswerDate = Pick<MyEventDate, "teamId" | "teamName" | "teamColor" | "teamAvatarUrl" | "eventId" | "date" | "myAnswer" | "lineup" | "parts" | "wishOptions" | "volunteerOptions" | "team" | "isAdmin">;
+export type TeamAnswerDate = Pick<MyEventDate, "teamId" | "teamName" | "teamColor" | "teamAvatarUrl" | "eventId" | "date" | "myAnswer" | "lineup" | "parts" | "wishOptions" | "volunteerOptions" | "team" | "isAdmin" | "clash">;
 
 /** Where someone stands with a team on a date (issue #605): leading (or asked to), joined (or asked to, issue #788), if needed, can't, or not yet. */
 type Standing = "LEAD" | "LEAD_ASKED" | "JOINED" | "JOIN_ASKED" | "IF_NEEDED" | "UNAVAILABLE" | null;
@@ -73,6 +73,8 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
   const leadOpen = (date.volunteerOptions ?? []).includes(LEAD);
   // Full: only those on it already join; the others can be there if needed.
   const full = !!team?.full && standing !== "JOINED" && standing !== "JOIN_ASKED" && standing !== "LEAD" && standing !== "LEAD_ASKED";
+  // On a team that clashes with this one that day (issue #949): it isn't offered, and says why.
+  const clash = date.clash ?? null;
   const joined = standing === "JOINED" || standing === "JOIN_ASKED";
   // Whoever runs the team, or is on its line-up already, joins without asking.
   const joinLabel = team?.joinSupervised && !date.isAdmin && standing !== "JOINED" && mine.every((place) => place.volunteered && place.status === "PENDING") ? t("eventTeams.askToJoin") : t("eventTeams.join");
@@ -152,7 +154,7 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
               ...(leadOpen || standing === "LEAD" || standing === "LEAD_ASKED"
                 ? [{ key: "lead", label: team && leadingWaits(team) && !date.isAdmin && standing !== "LEAD" ? t("eventTeams.askToLead") : t("eventTeams.lead"), icon: Star, pressed: standing === "LEAD" || standing === "LEAD_ASKED", on: "border-violet-600 bg-violet-600 text-white", onClick: lead }]
                 : []),
-              ...(!full ? [{ key: "join", label: joinLabel, icon: Plus, pressed: joined, on: "border-emerald-600 bg-emerald-600 text-white", onClick: () => (joined ? run(() => clear().then(done)) : setJoining(true)) }] : []),
+              ...(!full && clash === null ? [{ key: "join", label: joinLabel, icon: Plus, pressed: joined, on: "border-emerald-600 bg-emerald-600 text-white", onClick: () => (joined ? run(() => clear().then(done)) : setJoining(true)) }] : []),
               { key: "if-needed", label: full ? t("eventTeams.backup") : t("teamCalendar.answerIfNeeded"), icon: CircleHelp, pressed: standing === "IF_NEEDED", on: "border-amber-500 bg-amber-500 text-white", onClick: ifNeeded },
               { key: "cant", label: leaving ? t("eventTeams.cantSure") : t("eventTeams.cant"), icon: X, pressed: standing === "UNAVAILABLE", on: "border-rose-600 bg-rose-600 text-white", onClick: cant },
             ].map(({ key, label, icon: Icon, pressed, on, onClick }, index, all) => (
@@ -185,6 +187,11 @@ function TeamAnswerLine({ date, partLabel, act, named }: { date: TeamAnswerDate;
           <Plane className="size-3" aria-hidden />
           {t("teamCalendar.away")}
         </span>
+      ) : null}
+      {clash !== null && !folded ? (
+        <p className="text-xs text-muted-foreground" data-testid="team-answer-clash">
+          {t("eventTeams.youClash", { team: clash, other: date.teamName })}
+        </p>
       ) : null}
       {joining ? <JoinPicker date={date} label={joinLabel} partLabel={partLabel} busy={busy} onCancel={() => setJoining(false)} onJoin={(positions, extras) => run(async () => {
         // Joined first (an extra they play is a wish), then offered for the positions asked.

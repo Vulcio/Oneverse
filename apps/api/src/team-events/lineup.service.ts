@@ -9,11 +9,12 @@ import { JoinsService } from "./joins.service.js";
 import { offerWaits } from "./signups.js";
 import { changesOf, comingDate, dateText, day, partsOf, refuseWhenFull, timingOf, titleOn, withDates, type EventRow, type EventWithTeam } from "./team-events.service.js";
 import { withGroupsAbove } from "./groups-above.js";
+import { refuseTeamsClash, teamClashesOn } from "./team-clashes.js";
 
 type Client = PrismaService["client"];
 
-/** Why someone scheduled on a date might not be able to: away, said Not available, or on another event then. */
-export type LineupConflict = "AWAY" | "UNAVAILABLE" | "ELSEWHERE";
+/** Why someone scheduled on a date might not be able to: away, said Not available, on another event then, or on a team of the same event that clashes (issue #949). */
+export type LineupConflict = "AWAY" | "UNAVAILABLE" | "ELSEWHERE" | "CLASH";
 
 /**
  * Of these people's line-up places, the ones that clash with another place
@@ -115,6 +116,8 @@ export class LineupService {
       }
       if (guest && !fromItsTeam && !membersOnly && !(await this.connected(by, dto.userId))) throw new BadRequestException(["userId isn't a member of the team or one of your People"]);
     }
+    // On a team that clashes with this one that day (issue #949): only when the admin says so.
+    if (dto.userId && !dto.anyway) await refuseTeamsClash(this.prisma.client, this.access, event, date, dto.userId, by);
     // A team admin may put someone on without asking (issue #627); asking is the default.
     const accepted = !dto.userId || dto.userId === by || dto.accepted === true;
     let row;
@@ -179,6 +182,8 @@ export class LineupService {
       const waits = row.partKey === LEAD ? leadingWaits(event) && !(await this.joins.runs(userId, teamId)) : await this.joins.waits(event, date, userId);
       if (waits) throw new ForbiddenException("An admin confirms your offer");
     }
+    // Declined, then on a team that clashes (issue #949): a place an admin put them on stands.
+    if (dto.status === "ACCEPTED") await refuseTeamsClash(this.prisma.client, this.access, event, date, userId);
     const updated = await this.prisma.client.teamEventAssignment.update({
       where: { id: row.id },
       data: { status: dto.status, note: dto.note === undefined ? undefined : dto.note, respondedAt: new Date() },
@@ -212,17 +217,18 @@ export class LineupService {
 
   /**
    * Who a place on a date could go to (swapCandidates): the members who
-   * play its part, not on it already and not unavailable or away that
-   * date, with their answers.
+   * play its part, not on it already, not unavailable or away that date nor
+   * on a team that clashes (issue #949), with their answers.
    */
   private async swapCandidatesFor(teamId: string, eventId: string, date: string, part: EventPart, userId: string) {
-    const [members, answers, away, lineup] = await Promise.all([
+    const [members, answers, away, lineup, clashOf] = await Promise.all([
       this.prisma.client.teamMembership.findMany({ where: { teamId }, select: { userId: true, positionIds: true, user: { select: { instruments: true, techRoles: true } } } }),
       this.prisma.client.teamEventAnswer.findMany({ where: { eventId, date: day(date) }, select: { userId: true, answer: true } }),
       this.prisma.client.userAway.findMany({ where: { user: { teamMemberships: { some: { teamId } } }, from: { lte: day(date) }, to: { gte: day(date) } }, select: { userId: true, from: true, to: true } }),
       this.prisma.client.teamEventAssignment.findMany({ where: { eventId, date: day(date), userId: { not: null } }, select: { userId: true, partKey: true, status: true } }),
+      teamClashesOn(this.prisma.client, [{ eventId, date }]),
     ]);
-    const answered = members.map(({ userId: member, user, positionIds }) => {
+    const answered = members.filter((member) => !clashOf(eventId, date, member.userId)).map(({ userId: member, user, positionIds }) => {
       const own = answers.find((answer) => answer.userId === member)?.answer ?? null;
       const ranges = away.filter((range) => range.userId === member).map((range) => ({ from: dateText(range.from), to: dateText(range.to) }));
       return { userId: member, ...user, positionIds, answer: effectiveAnswer(own, ranges, date).answer };
@@ -308,6 +314,7 @@ export class LineupService {
     if (!row.swapWidenedAt && !(await this.swapCandidatesFor(teamId, eventId, date, part, row.userId!)).some((one) => one.userId === userId && one.answer === "IF_NEEDED")) {
       throw new BadRequestException(["It's offered to those who answered If needed first"]);
     }
+    await refuseTeamsClash(this.prisma.client, this.access, event, date, userId);
     const waits = await this.joins.waits(event, date, userId);
     const confirm = waits || (row.partKey === LEAD && event.joinSupervised && !(await this.joins.runs(userId, teamId)));
     let created;
@@ -355,7 +362,8 @@ export class LineupService {
   /**
    * The open places someone may take (issue #528), from `from` to `to`:
    * parts open to one of their teams, with places left, on coming dates
-   * not cancelled, that they aren't on already.
+   * not cancelled, that they aren't on already - nor on a team that clashes
+   * with it that day (issue #949).
    */
   async openPlaces(userId: string, from: string, to: string) {
     if (to < from) throw new BadRequestException(["to must not be before from"]);
@@ -396,7 +404,8 @@ export class LineupService {
         }
       }
     }
-    return places.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.title.localeCompare(b.title));
+    const clashOf = await teamClashesOn(this.prisma.client, places, [userId]);
+    return places.filter((place) => !clashOf(place.eventId, place.date, userId)).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.title.localeCompare(b.title));
   }
 
   /**
@@ -421,6 +430,7 @@ export class LineupService {
       ]);
       if (!user || !coversPart({ ...user, positionIds: membership?.positionIds ?? [] }, part)) throw new BadRequestException(["You don't play that part"]);
     }
+    await refuseTeamsClash(this.prisma.client, this.access, event, date, userId);
     // Leading waits for an admin when the event says so (issue #605); a position, when the team has its members' offers confirmed (issue #559).
     const through = part.openTo.filter((id) => reach.has(id));
     // Joining may wait too (issue #788), for whoever isn't on the date yet; a team admin leads without asking.

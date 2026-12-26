@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { eventFallsOn, type EventTeam } from "@oneverse/core";
+import { eventFallsOn, teamsClash, type EventTeam } from "@oneverse/core";
 import { Prisma } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
@@ -27,7 +27,7 @@ const withGroups = {
   rooms: { select: { id: true, name: true }, orderBy: { name: "asc" } },
   ...RESOURCES_TAKEN,
   ...AWAITING_APPROVAL,
-  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, leaders: true, leadSupervised: true, joinSupervised: true, peopleMin: true, peopleMax: true, required: true, takesGuests: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
+  teamEvents: { select: { id: true, teamId: true, parts: true, callMinutes: true, withSet: true, editsSet: true, clashesWith: true, leaders: true, leadSupervised: true, joinSupervised: true, peopleMin: true, peopleMax: true, required: true, takesGuests: true, team: { select: { name: true, color: true, avatarUrl: true, usesSongverse: true } } }, orderBy: { team: { name: "asc" } } },
 } as const;
 type Row = Prisma.OrganizationEventGetPayload<{ include: typeof withGroups }>;
 
@@ -102,7 +102,7 @@ export class OrganizationEventsService {
       withSet: event.withSet,
       onScreens: event.onScreens,
       typeId: event.typeId,
-      needs: event.teamEvents.map((one) => ({ teamId: one.teamId, teamName: one.team.name, color: one.team.color, avatarUrl: one.team.avatarUrl, teamEventId: one.id, parts: storedParts(one), ...eventTeamOf(one), callMinutes: one.callMinutes, editsSet: one.editsSet })),
+      needs: event.teamEvents.map((one) => ({ teamId: one.teamId, teamName: one.team.name, color: one.team.color, avatarUrl: one.team.avatarUrl, teamEventId: one.id, parts: storedParts(one), ...eventTeamOf(one), callMinutes: one.callMinutes, editsSet: one.editsSet, clashesWith: event.teamEvents.filter((other) => teamsClash(one, other)).map((other) => other.teamId) })),
       canManage: role === "ADMIN" || event.hostUserId === viewer.id,
     };
   }
@@ -124,6 +124,17 @@ export class OrganizationEventsService {
     const out = needs.map((need) => ({ ...need, editsSet: need.editsSet ?? songverse.get(need.teamId) ?? true, usesSongverse: songverse.get(need.teamId) ?? true }));
     const rank = (need: (typeof out)[number]) => (need.editsSet && need.usesSongverse ? 0 : need.usesSongverse ? 1 : 2);
     return out.sort((a, b) => rank(a) - rank(b));
+  }
+
+  /**
+   * The teams that clash with each need (issue #949), kept on the group's
+   * part; left out, as they were. Teams the event doesn't need are dropped.
+   */
+  private async saveClashes(eventId: string, needs: readonly { teamId: string; clashesWith?: string[] }[]) {
+    const needed = new Set(needs.map((need) => need.teamId));
+    for (const { teamId, clashesWith } of needs) {
+      if (clashesWith) await this.prisma.client.teamEvent.updateMany({ where: { organizationEventId: eventId, teamId }, data: { clashesWith: [...new Set(clashesWith)].filter((id) => id !== teamId && needed.has(id)) } });
+    }
   }
 
   /** Its type (issue #650): one of the organisation's. */
@@ -288,6 +299,7 @@ export class OrganizationEventsService {
     try {
       for (const need of await this.withEditors(dto.needs))
         await this.events.create(need.teamId, viewer.id, { ...this.timing(event), ...(dto.roomIds?.length ? { roomIds: dto.roomIds } : {}), parts: need.parts, ...teamOfNeed(need), callMinutes: need.callMinutes, withSet: event.withSet, editsSet: need.editsSet }, event.id);
+      await this.saveClashes(event.id, dto.needs);
       // Its clashing dates, cancelled for every group.
       await this.cancelDates(event.id, booked.skipped, viewer.id);
     } catch (error) {
@@ -390,6 +402,7 @@ export class OrganizationEventsService {
       if (!before.teamEvents.some((part) => part.teamId === need.teamId))
         await this.events.create(need.teamId, viewer.id, { ...this.timing(after), roomIds: (await this.find(organizationId, eventId)).rooms.map((room) => room.id), parts: need.parts, ...teamOfNeed(need), callMinutes: need.callMinutes, withSet: after.withSet, editsSet: need.editsSet }, eventId);
     }
+    if (dto.needs) await this.saveClashes(eventId, dto.needs);
     await this.cancelDates(eventId, booked.skipped, viewer.id);
     await this.bookings.tellManagers(booked.requested, viewer.id);
     if (after.hostUserId !== before.hostUserId) await this.tellHost(after, viewer.id);
@@ -510,7 +523,7 @@ export class OrganizationEventsService {
             // Its leaders and people that date (issue #605), and how many it has.
             team: date.team,
             coverage: date.coverage,
-            lineup: date.lineup.map((place) => ({ displayName: place.displayName, partKey: place.partKey, status: place.status })),
+            lineup: date.lineup.map((place) => ({ displayName: place.displayName, partKey: place.partKey, status: place.status, ...(place.clash !== undefined && { clash: place.clash }) })),
           });
           out.set(key, entry);
         }

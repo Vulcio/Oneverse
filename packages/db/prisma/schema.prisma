@@ -1800,6 +1800,9 @@ model TeamEvent {
   // Whether the team edits its dates' sets (issue #578): its admins and its people on a date's line-up.
   // A team's own event: always; a group's part of an organisation's event: as the organisation chose. Every group views them.
   editsSet                  Boolean   @default(true)
+  // A group's part of an organisation's event: the event's other teams one person can't serve in as well
+  // the same day (issue #949), by ID. Said on either of the two, it holds for both.
+  clashesWith               String[]  @default([])
   // A calendar on a slide may show it (issue #650), on a public link too.
   onScreens                 Boolean   @default(false)
   // Its picture (issue #947), a stored object, and what's shown of one from Media ({crop?, focus?}); an organisation's event has its own.
@@ -1994,7 +1997,7 @@ model TeamEventType {
   // [{ part, position, name, count }], as TeamEvent.parts.
   parts           Json
   // The teams it needs (issue #605): [{ teamId, leaders, leadSupervised, joinSupervised, peopleMin,
-  // peopleMax, required, takesGuests }], teamId "own" for the team using a team's own type.
+  // peopleMax, required, takesGuests, clashesWith }], teamId "own" for the team using a team's own type.
   teams           Json     @default("[]")
   withSet         Boolean  @default(true)
   // The segments each date's set starts with (issue #887): [{ name: "Welcome" }, { name: "Worship" }].

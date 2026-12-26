@@ -441,6 +441,23 @@ export interface EventTypeTemplate {
 /** A team an event type needs (issue #605): which (OWN_TEAM for the team using a team's own type), and what of it. */
 export interface EventTypeTeam extends EventTeam {
   teamId: string;
+  /** The teams of the event one person can't serve in as well that day (issue #949); left out: none. */
+  clashesWith?: string[];
+}
+
+/** Whether two teams of an event clash (issue #949): one person can't serve in both the same day. Said by either, it holds for both. */
+export function teamsClash(a: { teamId: string; clashesWith?: readonly string[] }, b: { teamId: string; clashesWith?: readonly string[] }): boolean {
+  return a.teamId !== b.teamId && (!!a.clashesWith?.includes(b.teamId) || !!b.clashesWith?.includes(a.teamId));
+}
+
+/** An event's teams with two of them clashing, or no longer (issue #949): said on both sides. */
+export function withTeamsClash<T extends { teamId: string; clashesWith?: readonly string[] }>(teams: readonly T[], a: string, b: string, clash: boolean): T[] {
+  return teams.map((team) => {
+    const other = team.teamId === a ? b : team.teamId === b ? a : null;
+    if (!other) return team;
+    const rest = (team.clashesWith ?? []).filter((id) => id !== other);
+    return { ...team, clashesWith: clash ? [...rest, other] : rest };
+  });
 }
 
 /** The most types a team keeps. */
@@ -456,6 +473,8 @@ export const OWN_TEAM = "own";
 export interface TeamNeed extends Partial<EventTeam> {
   teamId: string;
   parts: EventPart[];
+  /** The other teams one person can't serve in as well that day (issue #949). */
+  clashesWith?: string[];
 }
 
 /**
@@ -487,7 +506,7 @@ export function partsFromNeeds(needs: readonly { teamId: string; parts?: readonl
 }
 
 /** An event type's teams from what an organisation's event needs (issue #605): each team, with its leaders and people. */
-export function teamsFromNeeds(needs: readonly (Partial<EventTeam> & { teamId: string })[]): EventTypeTeam[] {
+export function teamsFromNeeds(needs: readonly (Partial<EventTeam> & { teamId: string; clashesWith?: string[] })[]): EventTypeTeam[] {
   return needs.map((need) => ({
     teamId: need.teamId,
     leaders: need.leaders ?? EVENT_TEAM_DEFAULTS.leaders,
@@ -497,6 +516,7 @@ export function teamsFromNeeds(needs: readonly (Partial<EventTeam> & { teamId: s
     peopleMax: need.peopleMax ?? null,
     required: need.required ?? false,
     takesGuests: need.takesGuests ?? false,
+    ...(need.clashesWith?.length ? { clashesWith: need.clashesWith } : {}),
   }));
 }
 

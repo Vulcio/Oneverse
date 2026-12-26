@@ -1,6 +1,6 @@
-import { addDays, bookingClashes, type BookingRefusal, localDate, needsFromParts, partsFromNeeds, type CustomInstrument, type EventPart, type OrganizationDetail, type OrganizationEvent, type OrganizationEventDate, type TeamEventType, type OrganizationEventTransfer, type OrganizationMember, type OrganizationTeam } from "@oneverse/core";
+import { addDays, bookingClashes, type BookingRefusal, localDate, needsFromParts, partsFromNeeds, teamsFromNeeds, type CustomInstrument, type EventPart, type OrganizationDetail, type OrganizationEvent, type OrganizationEventDate, type TeamEventType, type OrganizationEventTransfer, type OrganizationMember, type OrganizationTeam } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Ban, CalendarArrowUp, CalendarDays, CircleCheck, ExternalLink, MapPin, MoreHorizontal, Pencil, PencilLine, Repeat, RotateCcw, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, CalendarArrowUp, CalendarDays, CircleCheck, ExternalLink, MapPin, MoreHorizontal, Pencil, PencilLine, Repeat, RotateCcw, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton } from "@oneverse/ui/components/confirm-button";
@@ -37,6 +37,13 @@ import { EventSeriesField, SeriesChip, useEventSeriesField } from "../components
 
 const SHOWN_WEEKS = 8;
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/** The people on a group's line-up who are on a team that clashes with it too (issue #949), by that team. */
+function clashesOf(lineup: OrganizationEventDate["groups"][number]["lineup"]): { team: string; names: string }[] {
+  const byTeam = new Map<string, Set<string>>();
+  for (const place of lineup) if (place.clash !== undefined) byTeam.set(place.clash, (byTeam.get(place.clash) ?? new Set()).add(place.displayName));
+  return [...byTeam].map(([team, names]) => ({ team, names: [...names].join(", ") }));
+}
 
 /**
  * An organisation's events (issue #241): each coming date with its host and
@@ -240,6 +247,13 @@ export function OrganizationEventsPage({
                                 {t("organizations.allSet")}
                               </Badge>
                             ) : null}
+                            {/* Who's on a team that clashes as well (issue #949): put there by an admin all the same. */}
+                            {group.cancelled ? null : clashesOf(group.lineup).map(({ team, names }) => (
+                              <Badge key={team} variant="warning" data-testid="org-group-clash">
+                                <AlertTriangle />
+                                {team ? t("eventTeams.alsoOn", { team, names }) : t("eventTeams.alsoOnHidden", { names })}
+                              </Badge>
+                            ))}
                             {group.callAt && !group.cancelled ? (
                               <span className="text-xs text-muted-foreground" data-testid="org-group-call">
                                 {t("teamCalendar.callAt", { time: timeFormat(date.timeZone).format(new Date(group.callAt)) })}
@@ -548,7 +562,7 @@ function OrganizationEventDialog({
   const seriesField = useEventSeriesField({ organizationId: organization.id }, event && !event.repeat ? { eventId: event.id, date: event.date } : null);
   const [hostUserId, setHostUserId] = useState(event?.host?.id ?? "");
   // Each group (issue #605): its leaders and people, the positions asked of it, when it's to be there (issue #240: minutes before; blank, none), whether it edits the sets.
-  const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, joinSupervised: !!need.joinSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true })) ?? []);
+  const [needs, setNeeds] = useState<TeamOnEvent[]>(event?.needs.map((need) => newTeamOnEvent(need.teamId, { ...(need.leaders !== undefined && eventTeamBody({ leaders: need.leaders, leadSupervised: !!need.leadSupervised, joinSupervised: !!need.joinSupervised, peopleMin: need.peopleMin ?? null, peopleMax: need.peopleMax ?? null, required: !!need.required, takesGuests: !!need.takesGuests })), parts: need.parts, call: need.callMinutes ? String(need.callMinutes) : "", editsSet: need.editsSet ?? true, clashesWith: need.clashesWith ?? [] })) ?? []);
   // One set per date for all its teams (issue #578); each team edits it or views it.
   const [withSet, setWithSet] = useState(event?.withSet ?? true);
   // Whether calendars on slides may show it, and the type it was made from, which they filter by (issue #650).
@@ -578,7 +592,7 @@ function OrganizationEventDialog({
     // Its teams (issue #605), each with its leaders, people and positions.
     setNeeds(needsFromParts(type.parts, type.teams ?? []).filter((need) => teamOf(need.teamId)).map(({ teamId, parts, ...numbers }) => newTeamOnEvent(teamId, { ...numbers, parts, call: type.callMinutes ? String(type.callMinutes) : "", editsSet: edits(teamId) })));
   };
-  const needsBody = () => needs.map((need) => ({ teamId: need.teamId, ...eventTeamBody(need), parts: need.parts.map((part) => teamPartBody(part, need.teamId)), ...(need.call ? { callMinutes: Number(need.call) } : {}), editsSet: need.editsSet }));
+  const needsBody = () => needs.map((need) => ({ teamId: need.teamId, ...eventTeamBody(need), parts: need.parts.map((part) => teamPartBody(part, need.teamId)), ...(need.call ? { callMinutes: Number(need.call) } : {}), editsSet: need.editsSet, clashesWith: need.clashesWith }));
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -773,6 +787,7 @@ function OrganizationEventDialog({
                     ...(locationId ? { locationId, roomIds } : {}),
                     resources: resourceUses,
                     parts: partsFromNeeds(needsBody()),
+                    teams: teamsFromNeeds(needsBody()),
                   }),
                 )
               }

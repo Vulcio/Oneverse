@@ -95,6 +95,16 @@ Les administrateurs de l'équipe voient alors, à côté de chaque date à venir
 
 Un poste est ouvert aux membres qui le couvrent - qui jouent cet instrument, ou ont coché ce poste : ils voient **Je m'en charge : Batterie** à côté de la date et s'y placent eux-mêmes, acceptés aussitôt (sauf si leur équipe fait [confirmer les propositions](/fr/organizations/#équipes)), tant qu'il reste des places ; les administrateurs de l'équipe sont prévenus. Dans une équipe d'une organisation, un poste peut aussi être ouvert à ses autres équipes : leurs membres trouvent la place sous **Postes ouverts** dans **Mon calendrier**, et la prendre fait d'eux des invités de cette date (ils voient son déroulé). Une place ouverte à une équipe l'est aussi aux équipes en dessous : ouverte à Technique, elle l'est à Projection, Sono et Lumières. Qui a pris une place ainsi peut **Y renoncer** ; elle est de nouveau ouverte et les administrateurs sont prévenus.
 
+### Équipes incompatibles
+
+Personne ne peut mener la louange et s'occuper des enfants au même culte. Quand l'événement d'une organisation a besoin de plusieurs équipes, la ligne de chaque équipe, sous **Équipes**, a **Incompatible avec** : choisissez les équipes où personne ne sert en plus ce jour-là. Dit pour une équipe, cela vaut pour les deux. Un [type d'événement](/fr/organizations/#types-dévénement) de l'organisation le garde, si bien que chaque événement créé à partir de lui le reprend.
+
+- Quelqu'un qui est dans l'une de ces équipes ce jour-là ne peut ni **Mener** ni **Rejoindre** l'autre : sa date dit pourquoi, en nommant l'équipe. Ses places libres ne lui sont pas proposées, les remplacements non plus, et aucun rappel ne lui demande de répondre. **Indisponible** reste là pour le dire.
+- Un administrateur qui l'ajoute à l'autre équipe est d'abord averti, et décide avec **L'ajouter quand même**. La personne reçoit alors la demande comme d'habitude, et peut l'accepter.
+- L'équipe du jour et le **Calendrier** de l'organisation montrent aux administrateurs qui est dans les deux.
+
+Comptent ceux qui ont rejoint, accepté ou reçu une demande, à la même date du même événement. Une équipe que l'administrateur ne peut pas voir n'est pas nommée. Ceux qui étaient déjà dans les deux au moment de le régler y restent, signalés.
+
 ### Rejoindre avec confirmation
 
 Avec **Rejoindre attend une confirmation**, ceux qui ont demandé sont listés sous la date dans le calendrier de l'équipe, **Mon calendrier** et la page de la date - **Demande à rejoindre**, avec ce qu'ils joueraient - pour ceux qui peuvent leur répondre : **Confirmer** ou **Refuser**. Tous ceux qui peuvent répondre sont prévenus de la demande ; une seule réponse suffit.
@@ -109,7 +119,7 @@ Avec **Rejoindre attend une confirmation**, ceux qui ont demandé sont listés s
 
 Une fois les postes d'une date fixés, ses administrateurs choisissent qui tient quoi : **Équipe du jour** à côté de la date liste chaque poste avec les personnes placées, et **Ajouter quelqu'un** y place un membre - ceux qui le tiennent d'abord, avec leur réponse, puis les autres. Chacun est prévenu et répond dans le calendrier de l'équipe ou **Mon calendrier** : **Prévu : Batterie**, **Accepter** ou **Décliner** (un administrateur qui se place lui-même est accepté d'emblée, comme toute personne placée avec **Sans le lui demander** coché : elle est prévenue et peut encore décliner). Accepter répond aussi **Je m'inscris** pour cette date ; décliner prévient les administrateurs de l'équipe. Un administrateur peut retirer quelqu'un d'un poste ; il est prévenu.
 
-L'équipe du jour signale ce qui coince : quelqu'un **Absent**, qui **A répondu pas disponible**, ou qui **Joue ailleurs à ce moment-là** - sur un autre événement en même temps, de n'importe laquelle de ses équipes. Chaque poste montre combien il en a sur combien il en faut, et **Manque** compte ceux de l'équipe du jour une fois qu'elle existe.
+L'équipe du jour signale ce qui coince : quelqu'un **Absent**, qui **A répondu pas disponible**, ou qui **Joue ailleurs à ce moment-là** - sur un autre événement en même temps, de n'importe laquelle de ses équipes - ou qui est ce jour-là dans une [équipe incompatible](/fr/teams/#équipes-incompatibles) avec celle-ci. Chaque poste montre combien il en a sur combien il en faut, et **Manque** compte ceux de l'équipe du jour une fois qu'elle existe.
 
 Les responsables de l'équipe ce jour-là - ses places de responsable dans l'équipe du jour, sans avoir décliné - peuvent modifier le déroulé de cette date - ses chants, passages et textes - comme les administrateurs de l'équipe, sauf si **Les responsables modifient le déroulé** est désactivé pour l'équipe (voir [Qui modifie le déroulé d'une date](/fr/sets/#qui-modifie-le-déroulé-dune-date)). Ils ne peuvent ni supprimer le déroulé ni le donner à quelqu'un d'autre. Les autres de l'équipe du jour le consultent. Un responsable est un membre de l'équipe ou de son organisation, sauf si l'équipe **Accepte des invités**.
 

@@ -38,7 +38,7 @@ export class SetAvailabilityService {
     const date = dateText(row.date);
     const teamId = row.event.teamId;
     const [members, lineup] = await Promise.all([
-      this.availability.answersFor(teamId, row.eventId, date),
+      this.availability.answersFor(teamId, row.eventId, date, user.id),
       this.prisma.client.teamEventAssignment.findMany({
         where: { eventId: row.eventId, date: row.date },
         select: { id: true, userId: true, guestName: true, partKey: true, status: true, assignedByUserId: true, user: { select: { displayName: true } } },
@@ -61,8 +61,8 @@ export class SetAvailabilityService {
       canAsk: isAdmin || lineup.some((place) => place.userId === user.id && place.partKey === LEAD && place.status !== "DECLINED" && !offerWaits(place)),
       // They choose its leaders on the set's page (issue #627).
       canPlace: isAdmin,
-      // Their notes are for the team's admins.
-      members: isAdmin ? members : members.map((member) => ({ ...member, note: null })),
+      // Their notes, and the other teams they're on, are for the team's admins.
+      members: isAdmin ? members : members.map((member) => ({ ...member, note: null, clash: undefined })),
       lineup: places,
       leaders: setLeaders(places, setLeadingKeys(partsOf({ ...row.event, dates: [row] }, date))),
       leadingParts: setLeadingKeys(partsOf({ ...row.event, dates: [row] }, date)),

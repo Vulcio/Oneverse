@@ -28,6 +28,10 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 - Oneverse, c'est ce qui est à vous ; Oneverse Plan, c'est pour organiser. Vos absences et votre lien de calendrier sont maintenant dans le **Calendrier** d'Oneverse et dans ses paramètres ; Plan n'est listé que si vous gérez une équipe ou une organisation, et s'ouvre sur ce que vous gérez (voir [Qui l'a](/fr/plan/#qui-la)).
 
+### Équipes incompatibles
+
+- Sur l'événement d'une organisation et ses types, dites dans quelles équipes personne ne sert à la fois le même jour, comme la louange et les enfants. On ne peut pas rejoindre la seconde, et un administrateur peut toujours y ajouter quelqu'un à la main (voir [Équipes incompatibles](/fr/teams/#équipes-incompatibles)).
+
 ### Annonces
 
 - Les nouvelles des administrateurs de votre serveur - une nouvelle version, de nouvelles fonctionnalités - et des administrateurs de vos organisations et équipes arrivent maintenant avec vos notifications : sous la cloche et sur vos appareils. Choisissez comment elles vous parviennent dans les [réglages de notifications](/fr/account/#notifications) de votre compte.
