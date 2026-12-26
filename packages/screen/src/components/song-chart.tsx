@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { chordRowLabel, prettyChord, chordRowShowsShapes, layoutChordLine, type ChartCell, type ChordRow as ChordRowSettings, type SecondChordRow, renderChart, type RenderedChart, type RenderedChord, type ChordFamily, type RenderedLine, type RenderedPass, type SectionInstance, type SectionV2, type NoteAnchor, passName } from "@oneverse/core";
 import { AlertTriangle } from "lucide-react";
-import { Fragment, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useDeferredValue, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChartColumns } from "../lib/chart-columns";
 import type { ChartChorusAgainValue, ChartCurrentValue, ChartLookValue, ChartSectionColorsValue, DisplayFontValue, DisplaySpacingValue } from "@oneverse/core";
@@ -58,6 +58,28 @@ export function chartOfSections(sections: SectionV2[], flow: SectionInstance[] =
   return renderChart({ $schema: "song-document/v2", revision: 0, defaults: { key }, sections, flow }, null);
 }
 
+/** About a line with its chords, for how many a screen may show. */
+const LINE_PX = 44;
+const never = () => () => {};
+
+/**
+ * How many passes to draw in full now (issue #982): on a song just opened in
+ * the browser, those the screen may show, then all of them straight after, in
+ * a render a tap can interrupt - a long chart held an old tablet up for as
+ * long as it took to draw. The server's page has them all.
+ */
+function usePassesDrawn(chart: RenderedChart, drawFirst: "screen" | "all" | "none"): number {
+  const fromServer = useSyncExternalStore(never, () => false, () => true);
+  const [first] = useState(() => {
+    if (fromServer || drawFirst === "all") return Infinity;
+    if (drawFirst === "none") return 0;
+    let room = Math.ceil(window.innerHeight / LINE_PX);
+    const fit = chart.passes.findIndex((pass) => (room -= pass.lines.length + 1) <= 0);
+    return fit === -1 ? Infinity : fit + 1;
+  });
+  return useDeferredValue(Infinity, first);
+}
+
 /**
  * Read-only chord chart, drawn from renderChart() (so it's the song as the
  * arrangement plays it and this player reads it): chords above the
@@ -90,6 +112,7 @@ export function SongChart({
   current = "off",
   chorusAgain = "written",
   currentPass = null,
+  drawFirst = "screen",
 }: {
   chart: RenderedChart;
   /** How it looks (issue #226): plain, each section a tinted block, a bar down each section's side, high contrast. */
@@ -125,9 +148,12 @@ export function SongChart({
   passAside?: (pass: RenderedPass) => ReactNode;
   /** Notes on the chart (issue #256): drawn where they're pinned, and a press and hold (or right-click) to add one. */
   notes?: ChartNotesLayer;
+  /** What's drawn before the rest when it opens (usePassesDrawn): what a screen may show; none of it, below another chart; all of it, above the one shown, which must not move. */
+  drawFirst?: "screen" | "all" | "none";
 }) {
   const { t } = useTranslation();
   const gestures = useNoteGestures(notes?.onAdd);
+  const drawn = usePassesDrawn(chart, drawFirst);
   if (chart.passes.length === 0) {
     return <p className="text-sm text-muted-foreground">{emptyText ?? t("chart.empty")}</p>;
   }
@@ -171,7 +197,7 @@ export function SongChart({
       data-testid="song-chart"
       {...gestures}
     >
-      {(foldRepeats ? foldRepeatedPasses(chart.passes, (a, b) => !notes?.passKey || notes.passKey(a) === notes.passKey(b)) : chart.passes.map((pass) => ({ pass, folded: [] as RenderedPass[] }))).map(({ pass, folded }) => {
+      {(foldRepeats ? foldRepeatedPasses(chart.passes, (a, b) => !notes?.passKey || notes.passKey(a) === notes.passKey(b)) : chart.passes.map((pass) => ({ pass, folded: [] as RenderedPass[] }))).map(({ pass, folded }, index) => {
         const heading = pass.section.showLabel === false ? null : labelFor(pass);
         const aside = passAside?.(pass) ?? null;
         const marks = notes?.marks?.(pass);
@@ -246,7 +272,9 @@ export function SongChart({
             ) : null}
             {/* A reminder's lines stay, hidden: the sung line still finds them. */}
             <div className="flex flex-col gap-1" hidden={reminder !== null}>
-              {pass.lines.map((line) => (
+              {/* Not drawn yet: about the room its lines take, so nothing below or beside it moves much. */}
+              {index >= drawn ? <div style={{ height: `${pass.lines.reduce((sum, line) => sum + (line.chords.length > 0 && !hideChords ? 2 : 1), 0) * 1.45}em` }} data-undrawn="" /> : null}
+              {(index < drawn ? pass.lines : []).map((line) => (
                 <Fragment key={line.id}>
                   <ChartLine
                     line={hideChords && line.kind !== "note" ? { ...line, chords: [] } : line}

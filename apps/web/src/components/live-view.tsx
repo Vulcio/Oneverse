@@ -4,7 +4,7 @@ import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides } from "#/components/set-deck-item";
 import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Shrink } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type Ref, type TouchEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type MutableRefObject, type ReactNode, type Ref, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
@@ -579,6 +579,7 @@ export function LiveView({
               followed={i < songs.length - 1}
               display={display}
               currentPass={i === at ? current : null}
+              drawFirst={i < at ? "all" : i > at ? "none" : "screen"}
               extraSteps={extra[one.id] ?? 0}
               nextSteps={songs[i + 1] ? (extra[songs[i + 1]!.id] ?? 0) : 0}
               onTranspose={shows("transpose") ? (steps) => setExtra((before) => ({ ...before, [one.id]: steps })) : null}
@@ -664,8 +665,10 @@ export function LiveView({
   );
 }
 
+type DrawFirst = ComponentProps<typeof ChartWithDiagrams>["drawFirst"];
+
 /** A Live song's chart with its notes (issue #256): the song's own above it, the rest where they're pinned, as Live's Display setting shows them. */
-function LiveChartWithNotes({ song, notes: source, chart, display, currentPass }: { song: LiveSong; notes: NonNullable<LiveSong["notes"]>; chart: RenderedChart; display: EffectiveDisplaySettings; currentPass: string | null }) {
+function LiveChartWithNotes({ song, notes: source, chart, display, currentPass, drawFirst }: { song: LiveSong; notes: NonNullable<LiveSong["notes"]>; chart: RenderedChart; display: EffectiveDisplaySettings; currentPass: string | null; drawFirst: DrawFirst }) {
   const { t } = useTranslation();
   // Someone else's new notes: held behind a button, unless Live's Display says at once (issue #263).
   const notes = useChartNotes({ state: useSongNotes(source.context, { hold: display.newNotes === "HOLD" }), chart, document: source.document, show: display.notes, marks: display.noteMarks, style: display.noteStyle, context: source.context });
@@ -679,7 +682,7 @@ function LiveChartWithNotes({ song, notes: source, chart, display, currentPass }
           {notes.incoming ? <div className="absolute top-full right-0 z-10 mt-1.5 whitespace-nowrap shadow-sm">{notes.incoming}</div> : null}
         </div>
       </div>
-      <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} player={song.player} songVersionId={song.songVersionId} notes={notes.layer} />
+      <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} drawFirst={drawFirst} player={song.player} songVersionId={song.songVersionId} notes={notes.layer} />
       {notes.dialogs}
     </>
   );
@@ -700,6 +703,7 @@ function LiveSongSection({
   followed,
   display,
   currentPass,
+  drawFirst,
   extraSteps,
   nextSteps,
   onTranspose,
@@ -716,6 +720,8 @@ function LiveSongSection({
   display: EffectiveDisplaySettings;
   /** The pass being read (the structure bar's): the Words view's cue of the next section, the chart's current section (issue #226). */
   currentPass: string | null;
+  /** Stacked, a song under the one played is drawn after it, one above it at once (issue #982). */
+  drawFirst: DrawFirst;
   extraSteps: number;
   /** The next song's last-minute transpose, when it's stacked under this one. */
   nextSteps: number;
@@ -780,9 +786,9 @@ function LiveSongSection({
           // Its words laid out for singers (issue #416), at their own size.
           <WordsView songId={song.id} chart={chart} document={song.notes?.document} settings={display.words} currentPass={currentPass} live emptyText={t("sets.noChart")} />
         ) : chart && song.notes ? (
-          <LiveChartWithNotes song={song} notes={song.notes} chart={chart} display={display} currentPass={currentPass} />
+          <LiveChartWithNotes song={song} notes={song.notes} chart={chart} display={display} currentPass={currentPass} drawFirst={drawFirst} />
         ) : chart ? (
-          <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} player={song.player} songVersionId={song.songVersionId} />
+          <ChartWithDiagrams chart={chart} emptyText={t("sets.noChart")} {...chartDisplayProps(display)} currentPass={currentPass} drawFirst={drawFirst} player={song.player} songVersionId={song.songVersionId} />
         ) : song.text ? (
           <TextItemSlides text={song.text} />
         ) : song.passage ? (

@@ -25,6 +25,8 @@ const open = async (who, { mode = "practice", viewport = { width: 1280, height: 
   await page.goto(`${WEB}/library/${song.id}`);
   await page.waitForLoadState("networkidle");
   await page.getByTestId("song-chart").waitFor();
+  // A right-click before the page runs its code is the browser's.
+  await page.waitForFunction(() => window.__appReady?.toString().length < 20);
 };
 const chart = () => page.getByTestId("song-chart");
 const addNote = async (text, place) => {

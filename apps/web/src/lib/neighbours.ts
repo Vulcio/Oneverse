@@ -20,3 +20,27 @@ export function useNeighboursReady(to: "/sets/$setlistId/live/$itemId" | "/sets/
     return () => clearTimeout(timer);
   }, [router, to, setlistId, wanted]);
 }
+
+/** The app just opened comes first: its page, its first taps. */
+const PAGES_AFTER_MS = 2500;
+const PAGES = ["/_protected/library/$songVersionId", "/_protected/sets/$setlistId", "/_protected/sets/$setlistId_/songs/$itemId", "/_protected/sets/$setlistId_/live/$itemId"] as const;
+
+/** The code of the pages a song or a set opens on, loaded once the app has settled, one page at a time: a tap waits only for the song (issue #982). Not from Live (`off`): it already has what it needs, and its first swipe comes first. */
+export function usePagesReady(off: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (off) return;
+    let over = false;
+    const timer = setTimeout(async () => {
+      for (const id of PAGES) {
+        if (over) return;
+        await Promise.resolve(router.loadRouteChunk(router.routesById[id])).catch(() => {});
+        await new Promise((done) => setTimeout(done, 700));
+      }
+    }, PAGES_AFTER_MS);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
+  }, [router, off]);
+}

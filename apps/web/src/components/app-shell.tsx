@@ -6,6 +6,7 @@ import { SiteHeader } from "#/components/site-header";
 import { StemDockSlot } from "#/components/stem-dock-slot";
 import { SyncDetails } from "#/components/sync-details";
 import { stopMetronome, useMetronome } from "#/lib/metronome-engine";
+import { usePagesReady } from "#/lib/neighbours";
 import { useRecordingClickBridge } from "#/lib/recording-click";
 import { useStayAwake } from "#/lib/stay-awake";
 import { useSyncBridge } from "#/lib/sync-client";
@@ -34,6 +35,7 @@ export function AppShell({
   const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
   // The screen stays on over a song, a set, the metronome.
   useStayAwake();
+  usePagesReady(fullScreen);
   // Sync play (issue #13): back on after a reload; the leader's metronome sent out.
   useSyncBridge();
   // The metronome with the recording (issue #100).

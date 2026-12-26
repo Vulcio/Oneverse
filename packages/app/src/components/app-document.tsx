@@ -47,7 +47,8 @@ export function usePageLocale(): string {
 }
 
 // For notifications on this device (push), and Songverse's offline pages.
-const REGISTER_SW_SCRIPT = `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js')})}`;
+/** Registered, then asked for a new version on coming back to the app and each hour it stays open: its code is fetched before the next opening needs it (issue #982). */
+const REGISTER_SW_SCRIPT = `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').then(function(r){var at=Date.now();function look(){if(document.visibilityState==='visible'&&Date.now()-at>600000){at=Date.now();r.update().catch(function(){})}}document.addEventListener('visibilitychange',look);setInterval(look,3600000)}).catch(function(){})})}`;
 
 /** Each app as the switcher knows it: its colours are the theme's (`data-app`, issue #855). */
 const APP_KEYS: Record<ReportingApp, AppKey> = { web: "songverse", planiverse: "plan", oneverse: "oneverse", screen: "screen", slides: "slides" };

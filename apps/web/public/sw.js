@@ -21,8 +21,28 @@ const NAVIGATION_TIMEOUT_MS = 6000;
 
 self.addEventListener("install", (event) => {
   if (!ENABLED) return;
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([SHELL, ...PRECACHE])));
+  event.waitUntil(keepAll([SHELL, ...PRECACHE]));
 });
+
+// A few files at a time: the page open meanwhile needs the network too (issue
+// #982). What an earlier build kept is copied, not downloaded again, and an
+// install cut short goes on from where it was.
+const AT_ONCE = 4;
+
+async function keepAll(paths) {
+  const cache = await caches.open(CACHE);
+  const left = [...paths];
+  const next = async () => {
+    for (let path = left.shift(); path; path = left.shift()) {
+      if (await cache.match(path)) continue;
+      const kept = path.startsWith("/assets/") ? await caches.match(path) : undefined;
+      const response = kept ?? (await fetch(path));
+      if (!response.ok) throw new Error(`${path}: ${response.status}`);
+      await cache.put(path, response);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -52,11 +72,13 @@ async function page(request) {
 }
 
 async function cached(request) {
-  const hit = await caches.match(request, { cacheName: CACHE });
+  // Content-hashed: any build's copy is the right one. A page just updated finds the
+  // code the next service worker, still waiting, has already fetched (issue #982).
+  const asset = new URL(request.url).pathname.startsWith("/assets/");
+  const hit = await caches.match(request, asset ? undefined : { cacheName: CACHE });
   if (hit) return hit;
   const response = await fetch(request);
-  // Content-hashed, so a copy never goes stale.
-  if (response.ok && new URL(request.url).pathname.startsWith("/assets/")) {
+  if (response.ok && asset) {
     const cache = await caches.open(CACHE);
     await cache.put(request, response.clone());
   }

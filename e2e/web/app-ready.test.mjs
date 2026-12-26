@@ -3,7 +3,8 @@
 // message says it's loading, or updating when the code changed, and a button
 // tapped too early is pressed once it can be. In a set, the next song is
 // loaded before it's asked for, and reading songs doesn't load the session
-// and the sidebar's lists again.
+// and the sidebar's lists again. A song's page is ready before the tap, its first screen drawn
+// before the rest, and an update's code taken from where it was fetched ahead (issue #982).
 import { chromium } from "playwright";
 import { WEB, api, finish, signIn, stamp, stepper, user } from "../lib/harness.mjs";
 
@@ -92,6 +93,50 @@ await step("…and a change to the set still shows", async () => {
   await page.waitForTimeout(500);
   await page.getByTestId("live-next").click();
   await page.locator(`[data-testid="live-song"][data-item="${items[3].id}"]`).getByText("A", { exact: true }).first().waitFor({ timeout: 10000 });
+});
+
+await step("a song's page is ready before a song is tapped", async () => {
+  const code = [];
+  page.on("request", (request) => code.push(new URL(request.url()).pathname));
+  const ahead = page.waitForRequest((request) => /_songVersionId-[^/]*\.js$/.test(request.url()), { timeout: 15000 });
+  await page.goto(`${WEB}/library`);
+  await ahead;
+  await page.waitForTimeout(1500);
+  code.length = 0;
+  await page.locator('main a[href^="/library/"], [data-slot="sidebar-inset"] a[href^="/library/"]').filter({ hasText: "Swift" }).first().click();
+  await page.locator('[data-testid="song-chart"]').first().waitFor();
+  const late = code.filter((path) => /_songVersionId-/.test(path));
+  if (late.length > 0) throw new Error(`still loaded on the tap: ${late}`);
+});
+
+await step("a chart opened from the app is drawn whole, its end just after its start", async () => {
+  const long = await api(me, "POST", "/song-versions", { title: `Long ${stamp}`, language: "en", artists: ["Band"], content: Array.from({ length: 12 }, (_, v) => `{start_of_verse}\n${Array.from({ length: 6 }, (_, l) => `[G]Line ${l} of the [C]verse ${v}`).join("\n")}\n{end_of_verse}\n`).join("\n"), contentFormat: "CHORDPRO" });
+  await page.goto(`${WEB}/library`);
+  await page.waitForFunction(() => window.__appReady?.toString().length < 20);
+  await page.evaluate(() => {
+    window.held = 0;
+    new MutationObserver(() => (window.held = Math.max(window.held, document.querySelectorAll("[data-undrawn]").length))).observe(document, { childList: true, subtree: true });
+  });
+  await page.locator(`a[href^="/library/${long.id}"]`).first().click();
+  await page.getByText("Line 5 of the verse 11").or(page.locator('[data-testid="song-chart"] [data-line]').nth(71)).first().waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => !document.querySelector("[data-undrawn]"));
+  if ((await page.evaluate(() => window.held)) === 0) throw new Error("all drawn at once");
+});
+await context.close();
+
+await step("after an update, the code the new version already fetched is used", async () => {
+  // With the service worker: another build's copies, as the one waiting to take over keeps them.
+  const kept = await browser.newContext();
+  page = await kept.newPage();
+  await signIn(page, me);
+  await page.goto(`${WEB}/library`);
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller), null, { timeout: 60000 });
+  const answer = await page.evaluate(async () => {
+    const next = await caches.open("songverse-app-next");
+    await next.put("/assets/next-build.js", new Response("kept"));
+    return (await fetch("/assets/next-build.js")).text();
+  });
+  if (answer !== "kept") throw new Error("asked the network");
 });
 
 await browser.close();
