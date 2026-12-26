@@ -117,6 +117,36 @@ await step("a song without a tempo, given one in the set: the way back is there,
   await api(me, "PATCH", `/setlists/${set.id}/items/${plainItem.id}`, { tempoOverride: 104 });
 });
 
+await step("the picker stays put while a tempo goes from two digits to three (#979), on a phone too", async () => {
+  const other = await api(me, "POST", "/song-versions", { title: `Still ${stamp}`, language: "en", artists: ["Band"], content: "[G]One two\n", contentFormat: "CHORDPRO" });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, open, id] of [[`/library/${other.id}`, "practice-beat", "song-beat"], [`/library/${song.id}`, "practice-tempo", "practice-tempo"], [`/sets/${set.id}/songs/${item.id}`, "set-tempo", "set-tempo"]]) {
+      await page.goto(`${WEB}${path}`);
+      await page.waitForLoadState("networkidle");
+      await page.getByTestId(open).click();
+      const tap = page.getByTestId(`${id}-tap`);
+      await tap.waitFor();
+      await page.waitForTimeout(400);
+      const place = async () => JSON.stringify(await tap.evaluate((one) => { const { x, y } = one.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y) }; }));
+      const before = await place();
+      for (const tempo of ["98", "102", "77", "140"]) {
+        await page.getByTestId(`${id}-slider`).fill(tempo);
+        await page.waitForTimeout(120);
+        if ((await place()) !== before) throw new Error(`${open} at ${width}: ${before} -> ${await place()} at ${tempo}`);
+      }
+      // Once saved too, the page behind it read again.
+      await page.waitForTimeout(900);
+      if ((await place()) !== before) throw new Error(`${open} at ${width}, saved: ${before} -> ${await place()}`);
+      await page.screenshot({ path: `${process.env.SP ?? "/tmp"}/tempo-still-${id}-${width}.png` });
+      if (await page.getByTestId(`${id}-reset`).count()) await page.getByTestId(`${id}-reset`).click();
+      await page.waitForTimeout(500);
+    }
+    await page.evaluate(() => localStorage.removeItem("songverse.songBeats"));
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
 await step("…and one picked in the Library since, only on this device: said so, saved to the song and used in one press", async () => {
   await page.goto(`${WEB}/library/${plain.id}`);
   await page.waitForLoadState("networkidle");

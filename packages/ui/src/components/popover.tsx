@@ -1,4 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { useMemo, useRef } from "react";
 import { cn } from "../lib/utils";
 
 function Popover(props: PopoverPrimitive.Root.Props) {
@@ -33,4 +34,24 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverTrigger, PopoverContent };
+/**
+ * Keeps a popover where it opened (issue #979), for one that changes its own
+ * trigger - a tempo tapped, "98" becoming "102" - which would move it under
+ * the finger. `trigger` is the PopoverTrigger's ref, `anchor` the content's.
+ */
+function useStillPopover(open: boolean) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const anchor = useMemo(() => {
+    let opened: DOMRect | null = null;
+    return {
+      getBoundingClientRect: () => {
+        const now = opened ?? trigger.current?.getBoundingClientRect() ?? new DOMRect();
+        if (open) opened = now;
+        return now;
+      },
+    };
+  }, [open]);
+  return { trigger, anchor };
+}
+
+export { Popover, PopoverTrigger, PopoverContent, useStillPopover };

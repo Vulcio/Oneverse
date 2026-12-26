@@ -6,6 +6,7 @@ import { PresenceChip } from "#/components/presence";
 import { useSongPresence, watchSong } from "#/lib/live-notes";
 import { KeyControl, nearestSteps } from "#/components/key-control";
 import { TempoControl } from "#/components/tempo-control";
+import { TempoText } from "#/components/tempo-fields";
 import { ChevronDown, ListPlus, Metronome, Mic, MoreHorizontal, Pencil, RefreshCw, Share } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -329,7 +330,7 @@ export function PracticeSongPage({
             ) : (
               // No tempo of its own: the speed and time signature picked together, changed the same way.
               <SongBeatPopover songVersionId={version.id} metronomeId={version.id} beat={songBeat} timeSignature={ownSignature} open={pickingBeat} onOpenChange={setPickingBeat} trigger={<button type="button" className="flex h-8 items-center gap-1 pr-2.5 pl-1.5 tabular-nums hover:text-foreground" data-testid="practice-beat" />}>
-                {songBeat ? `${songBeat.tempo} BPM · ${songBeat.numerator}/${songBeat.denominator}` : t("songBeat.set")}
+                {songBeat ? <TempoText>{`${songBeat.tempo} BPM · ${songBeat.numerator}/${songBeat.denominator}`}</TempoText> : t("songBeat.set")}
                 {/* Theirs to save, and not yet: it reads as the song's otherwise (issue #978). */}
                 {songBeat && version.canEdit ? <span className="text-xs text-amber-700 dark:text-amber-400" data-testid="practice-beat-unsaved">{t("songBeat.unsaved")}</span> : null}
                 <ChevronDown className="size-3.5 opacity-60" aria-hidden />

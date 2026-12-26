@@ -11,6 +11,7 @@ import { TracksView } from "#/components/tracks-view";
 import { stemsOf } from "#/lib/stem-files";
 import { KeyControl, nearestSteps } from "#/components/key-control";
 import { TempoControl } from "#/components/tempo-control";
+import { TempoText } from "#/components/tempo-fields";
 import { SyncControl } from "#/components/sync-control";
 import { useSongPlayback } from "#/components/song-playback";
 import { setPlaybackStore, usePrefetchSetItem } from "#/lib/playback";
@@ -262,7 +263,7 @@ function SetSongPage({ view }: { view: SetlistSongView }) {
           ) : song && !ownTempo ? (
             // The dock's metronome starts it; its beat, picked here, is changed here.
             <SongBeatPopover songVersionId={song.id} metronomeId={item.id} beat={beat} timeSignature={ownSignature} trigger={<Button type="button" variant="outline" className="h-8 tabular-nums" data-testid="set-beat" />}>
-              {beat ? `${beat.tempo} BPM · ${beat.numerator}/${beat.denominator}` : t("songBeat.set")}
+              {beat ? <TempoText>{`${beat.tempo} BPM · ${beat.numerator}/${beat.denominator}`}</TempoText> : t("songBeat.set")}
               <ChevronDown className="opacity-60" />
             </SongBeatPopover>
           ) : null}

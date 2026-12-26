@@ -1,7 +1,7 @@
 import { formatDuration, parseDuration } from "@oneverse/core";
 import { Button } from "@oneverse/ui/components/button";
 import { Input } from "@oneverse/ui/components/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
+import { Popover, PopoverContent, PopoverTrigger, useStillPopover } from "@oneverse/ui/components/popover";
 import { ChevronsUpDown, Minus, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,15 +23,16 @@ const SLIDER = { min: 60, max: 480 };
 export function SongTimeButton({ songVersionId, time, guessed, className, testId, side = "top" }: { songVersionId: string; time: SongTime; /** What its bars and tempo make, in seconds; 0: nothing to go by. */ guessed: number; className?: string; testId: string; side?: "top" | "bottom" }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const still = useStillPopover(open);
   const text = time.seconds !== null ? formatDuration(time.seconds) : guessed > 0 ? `~${formatDuration(guessed)}` : null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={className} aria-label={text ? t("live.songTime.label", { time: text }) : t("live.songTime.set")} title={t("live.songTime.set")} data-testid={testId}>
+      <PopoverTrigger ref={still.trigger} className={className} aria-label={text ? t("live.songTime.label", { time: text }) : t("live.songTime.set")} title={t("live.songTime.set")} data-testid={testId}>
         {text ?? t("live.songTime.set")}
         {/* Something to change, not a clock. */}
         <ChevronsUpDown className="ml-1 size-3.5 shrink-0 opacity-60" aria-hidden />
       </PopoverTrigger>
-      <PopoverContent side={side} sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid="song-time">
+      <PopoverContent anchor={still.anchor} side={side} sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid="song-time">
         <SongTimePanel songVersionId={songVersionId} time={time} guessed={guessed} />
       </PopoverContent>
     </Popover>

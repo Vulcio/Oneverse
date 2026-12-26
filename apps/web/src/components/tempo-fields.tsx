@@ -58,6 +58,17 @@ export function TempoFields({ tempo, onChange, testId }: { tempo: number; onChan
   );
 }
 
+/** "98 BPM · 4/4" with room for three digits, so what's beside it doesn't move from 98 to 102 (issue #979). */
+export function TempoText({ children }: { children: string }) {
+  const [, number, rest] = /^(\d+)(.*)$/s.exec(children) ?? [null, "", children];
+  return (
+    <span className="whitespace-pre tabular-nums [text-decoration:inherit]">
+      {number ? <span className="inline-block min-w-[3ch] text-right [text-decoration:inherit]">{number}</span> : null}
+      {rest}
+    </span>
+  );
+}
+
 /** Tap in time to set it, and hear it: `-tap` and `-start`. */
 export function TempoTapStart({ playing, onTempo, onStart, testId }: { playing: boolean; onTempo: (tempo: number) => void; onStart: () => void; testId: string }) {
   const { t } = useTranslation();

@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "@oneverse/ui/components/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
+import { Popover, PopoverContent, PopoverTrigger, useStillPopover } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
-import { TempoFields, TempoTapStart } from "#/components/tempo-fields";
+import { TempoFields, TempoTapStart, TempoText } from "#/components/tempo-fields";
 import { apiClient } from "#/lib/api-client";
 import { startMetronome, stopMetronome, updateMetronome, useMetronome } from "#/lib/metronome-engine";
 import { setSongBeat, useSongBeats } from "#/lib/song-beats";
@@ -47,6 +47,7 @@ export function TempoControl({ onChange, className, testId = "tempo-control", ..
   const metronome = useMetronome();
   const mine = metronome.playing && metronome.songId === song.metronomeId;
   const [open, setOpen] = useState(false);
+  const still = useStillPopover(open);
   const without = song.versionTempo ?? song.songTempo;
   const [shown, setShown] = useState<number | null>(null);
   const current = shown ?? song.tempo;
@@ -83,6 +84,7 @@ export function TempoControl({ onChange, className, testId = "tempo-control", ..
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        ref={still.trigger}
         render={
           <button
             type="button"
@@ -94,10 +96,10 @@ export function TempoControl({ onChange, className, testId = "tempo-control", ..
           />
         }
       >
-        {label}
+        {current ? <TempoText>{label}</TempoText> : label}
         {changed ? <span className="size-1.5 rounded-full bg-primary" aria-hidden /> : null}
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid={`${testId}-panel`}>
+      <PopoverContent anchor={still.anchor} align="start" sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid={`${testId}-panel`}>
         <TempoPanel
           {...song}
           current={current}
@@ -194,17 +196,17 @@ function TempoPanel({
             </Button>
           </div>
         ) : null}
-        {changed ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onReset} data-testid={`${testId}-reset`}>
-            <RotateCcw />
-            {versionTempo ? t("tempo.resetVersion", { tempo: versionTempo }) : without ? t("tempo.reset", { tempo: without }) : t("tempo.remove")}
-          </Button>
-        ) : null}
-        {versionTempo && songTempo && onUseSongTempo && current !== songTempo ? (
+        {/* These rows keep their room, so nothing moves as the first change brings them (issue #979). */}
+        <Button type="button" variant="ghost" size="sm" className={cn(!changed && "invisible")} onClick={onReset} data-testid={`${testId}-reset`}>
+          <RotateCcw />
+          {versionTempo ? t("tempo.resetVersion", { tempo: versionTempo }) : without ? t("tempo.reset", { tempo: without }) : t("tempo.remove")}
+        </Button>
+        {versionTempo && songTempo && onUseSongTempo ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            className={cn(current === songTempo && "invisible")}
             onClick={() => {
               onLeave();
               if (playing) updateMetronome({ tempo: songTempo }, metronomeId);
@@ -216,10 +218,10 @@ function TempoPanel({
             {t("tempo.reset", { tempo: songTempo })}
           </Button>
         ) : null}
-        {canSave && current && current !== songTempo ? (
-          <Button type="button" variant="ghost" size="sm" disabled={saving === "saving"} title={t("tempo.saveHint")} onClick={() => void save(current, here ? `${here.numerator}/${here.denominator}` : undefined)} data-testid={`${testId}-save`}>
+        {canSave ? (
+          <Button type="button" variant="ghost" size="sm" className={cn((!current || current === songTempo) && "invisible")} disabled={saving === "saving"} title={t("tempo.saveHint")} onClick={() => void save(tempo, here ? `${here.numerator}/${here.denominator}` : undefined)} data-testid={`${testId}-save`}>
             <Save />
-            {t("tempo.save", { tempo: current })}
+            {t("tempo.save", { tempo })}
           </Button>
         ) : null}
       </div>

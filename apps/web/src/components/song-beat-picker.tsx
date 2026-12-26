@@ -1,6 +1,6 @@
 import { clampTempo, metronomeForSong } from "@oneverse/core";
 import { Button } from "@oneverse/ui/components/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@oneverse/ui/components/popover";
+import { Popover, PopoverContent, PopoverTrigger, useStillPopover } from "@oneverse/ui/components/popover";
 import { cn } from "@oneverse/ui/lib/utils";
 import { useRouter } from "@tanstack/react-router";
 import { useState, type ReactElement, type ReactNode } from "react";
@@ -34,10 +34,11 @@ export function SongBeatPopover({ trigger, children, open: shown, onOpenChange, 
   const [own, setOwn] = useState(false);
   const open = shown ?? own;
   const setOpen = onOpenChange ?? setOwn;
+  const still = useStillPopover(open);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={trigger}>{children}</PopoverTrigger>
-      <PopoverContent sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid="song-beat">
+      <PopoverTrigger ref={still.trigger} render={trigger}>{children}</PopoverTrigger>
+      <PopoverContent anchor={still.anchor} sideOffset={8} className="flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3" data-testid="song-beat">
         <SongBeatPanel {...picker} onStarted={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
