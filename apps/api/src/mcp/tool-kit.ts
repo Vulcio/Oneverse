@@ -1,7 +1,7 @@
 import { HttpException } from "@nestjs/common";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { transposeKey, type SetlistItem } from "@oneverse/core";
+import { INSTRUMENTS, transposeKey, type SetlistItem } from "@oneverse/core";
 import { songverseUrl } from "../common/utils/web-apps.js";
 import type { SetlistsService } from "../setlists/setlists.service.js";
 import { compact } from "./compact.js";
@@ -25,6 +25,20 @@ export const REMOVES: ToolHints = { readOnlyHint: false, destructiveHint: true, 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 export const dateText = (name: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `${name} must be a date: YYYY-MM-DD`);
+
+/** An id the agent read from another tool. */
+export const id = (what: string) => z.string().trim().min(1).max(100).describe(what);
+/** The parts an event needs, as create_event and create_organization_event take them. */
+export const partList = z
+  .array(
+    z.strictObject({
+      part: z.string().trim().min(1).max(64).optional().describe(`An instrument (${INSTRUMENTS.join(", ")}) or one of the team's own instruments, by its key`),
+      position: z.string().trim().min(1).max(64).optional().describe("One of the team's positions, by its id"),
+      name: z.string().trim().min(1).max(60).optional().describe("Or any name: Sound, Welcome"),
+      count: z.number().int().min(1).max(20).describe("How many people"),
+    }),
+  )
+  .max(30);
 
 function answer(value: Record<string, unknown>): ToolResult {
   const structured = compact(value) as Record<string, unknown>;

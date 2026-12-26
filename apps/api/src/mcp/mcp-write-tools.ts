@@ -10,9 +10,8 @@ import { AccessPolicyService } from "../access/access-policy.service.js";
 import { songverseAccess } from "../access/songverse-access.js";
 import { assertSongEditor } from "../common/guards/song-version-editor.guard.js";
 import type { AgentCaller } from "./mcp-tools.js";
-import { REMOVES, WRITES, dateText, setAnswer, toolMaker } from "./tool-kit.js";
+import { dateText, id, REMOVES, setAnswer, toolMaker, WRITES } from "./tool-kit.js";
 
-const id = (what: string) => z.string().trim().min(1).max(100).describe(what);
 /** add_to_set's deck, when Slides gives it the field. */
 const deckOf = (args: object): string | undefined => ("deckId" in args && typeof args.deckId === "string" ? args.deckId : undefined);
 const names = (what: string) => z.array(z.string().trim().min(1).max(200)).max(20).optional().describe(what);

@@ -1,6 +1,7 @@
 {
 "api/access": 2,
 "api/admin-roles": 2,
+"api/agent-organizations": 2,
 "api/agent-plan-slides": 4,
 "api/agent-writes": 4,
 "api/agents": 4,

@@ -16,7 +16,7 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 - A **song** is one version of a song with its chart (lyrics and chords, as ChordPro). Related songs - a translation, another version - share a work.
 - A **set** is the ordered list of songs and other items (Bible passages, text slides, decks, timers) for one service or rehearsal. Each song in it has the key it's played in.
 - A **songbook** is a collection of songs, often numbered (a hymn book).
-- A **team** owns songs and sets together; an **organisation** (a church) has teams, and may own songbooks.
+- A **team** owns songs and sets together; an **organisation** (a church) has teams (also called groups), and may own songbooks. An **organisation's event** is one event for several of its teams: each team has it on its own calendar (its `teamEventId`) with its own line-up, and each date has one set for all of them.
 - An **event date** is one date of a team's calendar; its **line-up** is who plays which **part** (an instrument, a position, LEAD for leading the team).
 - An **answer** for a date: AVAILABLE (shown as "Signed up"), IF_NEEDED, UNAVAILABLE ("Can't make it").
 - A **deck** is a slide deck (a "presentation" in the app); each slide is made from a **layout** with places (slots) for words, or holds **elements** you place yourself. Its **topics** (sections) can be laid out on one big **canvas** the view flies over.
@@ -38,6 +38,7 @@ The MCP server is the person's Oneverse API address followed by `/mcp` - `https:
 - **Change a key in a set**: `get_set` → `update_set_item` with `key` (the song's own chart stays as it is).
 - **My dates**: `get_calendar` → for unanswered dates, ask → `answer_event_date`. Days away: `add_days_away`.
 - **Fill a line-up** (team admins): `get_event_date` (parts, line-up) → `get_date_answers` → propose → `assign_part`.
+- **Plan an organisation's services** (its admins): `get_organization` (teams, positions, members, venues) → propose the event, its host and what each team gives → after a yes, `create_organization_event`; `get_organization_calendar` for its dates, `change_organization_event_date` to cancel or move one for every team; each team's line-up with `get_date_answers` / `assign_part` on its `teamEventId`.
 - **Make slides**: `list_slide_layouts` → outline (a layout and short words per slide, more in the notes) → after a yes, `create_deck`; later `add_slides` / `update_slide` with the deck's revision. Then pictures: `search_free_pictures` → `add_free_picture`.
 - **Make a presentation that moves**: see below.
 
