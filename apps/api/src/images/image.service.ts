@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable, UnsupportedMediaTypeException } from "@nestjs/common";
+import type { MediaCrop } from "@oneverse/core";
 import sharp, { type Metadata } from "sharp";
 
 export const AVATAR_MAX_SIZE = 512;
 export const ARTWORK_MAX_SIZE = 800;
+export const PICTURE_MAX_SIZE = 1920;
 
 /**
  * Widths a resized image can be requested at; any other request snaps up to
@@ -57,10 +59,17 @@ export class ImageService {
     return { body, contentType: "image/webp" };
   }
 
-  /** `requestedWidth` snaps up to the next RESIZE_WIDTHS entry; images are never enlarged. */
-  async resize(sourceKey: string, loadSource: () => Promise<Buffer>, requestedWidth: number): Promise<ProcessedImage> {
+  /** An event's picture (issue #947): whole, at most 1920 pixels on its longest side, as WebP; metadata stripped. */
+  async normalizePicture(input: Buffer): Promise<ProcessedImage> {
+    await this.orientedSize(input);
+    const body = await this.pipeline(input).resize({ width: PICTURE_MAX_SIZE, height: PICTURE_MAX_SIZE, fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
+    return { body, contentType: "image/webp" };
+  }
+
+  /** `requestedWidth` snaps up to the next RESIZE_WIDTHS entry; images are never enlarged. `crop`: the parts cut off first, from 0 to 1. */
+  async resize(sourceKey: string, loadSource: () => Promise<Buffer>, requestedWidth: number, crop?: MediaCrop): Promise<ProcessedImage> {
     const width = snapWidth(requestedWidth);
-    const cacheKey = `${sourceKey}:${width}`;
+    const cacheKey = `${sourceKey}:${width}${crop ? `:${crop.l},${crop.t},${crop.r},${crop.b}` : ""}`;
     const cached = this.cache.get(cacheKey);
     if (cached) {
       this.cache.delete(cacheKey);
@@ -69,8 +78,12 @@ export class ImageService {
     }
 
     const source = await loadSource();
-    await this.orientedSize(source);
-    const body = await this.pipeline(source).resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+    const size = await this.orientedSize(source);
+    const left = crop ? Math.floor(crop.l * size.width) : 0;
+    const top = crop ? Math.floor(crop.t * size.height) : 0;
+    const whole = this.pipeline(source);
+    const shown = crop ? whole.extract({ left, top, width: Math.max(1, Math.round((1 - crop.r) * size.width) - left), height: Math.max(1, Math.round((1 - crop.b) * size.height) - top) }) : whole;
+    const body = await shown.resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
     this.remember(cacheKey, body);
     return { body, contentType: "image/webp" };
   }

@@ -56,6 +56,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 - Pour un événement où vous choisissez qui participe, **Rejoindre attend une confirmation** : chacun demande à rejoindre, et un administrateur de l'équipe ou un des responsables de la date confirme (voir [Rejoindre avec confirmation](/fr/teams/#rejoindre-avec-confirmation)).
 - Un orateur sans compte vous envoie ses diapositives, ses notes ou ses lectures par un lien que vous lui envoyez depuis l'équipe du jour ; vous êtes prévenu, et son PowerPoint, son PDF ou sa présentation HTML devient une présentation, que l'orateur peut vérifier avant le jour J (voir [Fichiers d'un orateur](/fr/teams/#fichiers-dun-orateur)).
 - Planiverse s'appelle maintenant [Oneverse Plan](/fr/plan/), à plan.oneverse.top : même application, mêmes pages, sous le nom Oneverse. Les anciens liens planiverse.top y mènent.
+- Une image pour un événement, pour une de ses dates ou pour un type d'événement : sur sa page, et sur les calendriers montrés sur les écrans et les diapositives (voir [L'image d'un événement](/fr/teams/#limage-dun-événement)).
 
 ### Chants et jeu
 
@@ -71,7 +72,7 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Écrans et Bible
 
-- Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, ou en une ligne qui défile en bas. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
+- Les événements à venir sur un écran, autour des paroles ou seuls dans un hall : un widget **Calendrier** pour les modèles, en liste, en semaine, par type d'événement dans sa couleur, en une ligne qui défile en bas, ou un événement à la fois avec son image en grand. Il suit chaque changement aussitôt (voir [Un calendrier des événements à venir](/fr/screens/#un-calendrier-des-événements-à-venir)).
 - Un premier écran prêt en quelques minutes ; des modèles aux effets intégrés plus calmes, des paroles plus grandes et des réglages qui se cachent quand ils n'ont pas d'effet.
 - Les écrans continuent quand le réseau tombe, et leurs touches peuvent faire avancer les diapositives pour tout le monde.
 - Empruntez un écran pour un set depuis la console de l'opérateur ; le déroulé peut être à gauche, en haut ou masqué.

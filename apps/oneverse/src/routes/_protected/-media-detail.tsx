@@ -1,5 +1,5 @@
 import { deckReadVideoTime, deckVideoTime, MEDIA_BIN_DAYS, type MediaDetail, type MediaItem, type MediaUse, type MediaUses } from "@oneverse/core";
-import { Download, ListChecks, ListMusic, Presentation, Trash2, X } from "lucide-react";
+import { CalendarDays, Download, ListChecks, ListMusic, Presentation, Trash2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MediaThumb } from "@oneverse/planning/components/media-thumb";
@@ -213,7 +213,7 @@ export function UsedIn({ uses }: { uses: MediaUses }) {
         <span className="truncate">{name}</span>
       </span>
     );
-  if (!uses.sets.length && !uses.decks.length && !uses.quizzes.length && !uses.others.sets) return <p className="text-sm text-muted-foreground">{t("media.detail.notUsed")}</p>;
+  if (!uses.sets.length && !uses.decks.length && !uses.quizzes.length && !uses.events?.length && !uses.others.sets) return <p className="text-sm text-muted-foreground">{t("media.detail.notUsed")}</p>;
   return (
     <ul className="flex flex-col gap-1.5" data-testid="media-uses">
       {uses.sets.map((set) => (
@@ -233,6 +233,12 @@ export function UsedIn({ uses }: { uses: MediaUses }) {
       ))}
       {uses.quizzes.map((quiz) => (
         <li key={quiz.id}>{inSlides(`/quizzes/${quiz.id}`, quiz.name, <ListChecks className={icon} aria-hidden />)}</li>
+      ))}
+      {uses.events?.map((event) => (
+        <li key={event.id} className="flex min-w-0 items-center gap-2 text-sm" data-testid="media-use-event">
+          <CalendarDays className={icon} aria-hidden />
+          <span className="truncate">{event.name}</span>
+        </li>
       ))}
       {uses.others.sets ? <li className="text-sm text-muted-foreground">{t("media.detail.others", { count: uses.others.sets })}</li> : null}
     </ul>

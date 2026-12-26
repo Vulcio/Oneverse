@@ -1,4 +1,4 @@
-import { deckCalendarByType, deckCalendarDays, deckCalendarToday, ENTITY_COLOR_HEX, localTime, type DeckCalendar, type DeckCalendarDay, type DeckCalendarEvent } from "@oneverse/core";
+import { deckCalendarByType, deckCalendarDays, deckCalendarTurn, deckCalendarToday, ENTITY_COLOR_HEX, localTime, type DeckCalendar, type DeckCalendarDay, type DeckCalendarEvent, type EventPicture } from "@oneverse/core";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@oneverse/ui/lib/utils";
@@ -12,7 +12,7 @@ const TICKER_EMS_PER_S = 2.6;
 
 /**
  * A calendar on a slide (issue #650) or a screen (issue #291): the days it
- * shows now, as a list, a week's seven columns or a line going by, its text as
+ * shows now, as a list, a week's seven columns a line going by, or one event at a time, its text as
  * big as its box takes them unless it has a `size` (CSS). `sample`: in the
  * editor, where one with nothing to show says why. `still`: only looked at,
  * so its line stands.
@@ -41,7 +41,9 @@ export function CalendarBody({ calendar, events, now, label, hour12, size, align
     const end = calendarEventEnd(event, i18n.language);
     return `${calendarTime(localTime(event.startsAt, event.timeZone), hour12)}${end ? ` – ${end}` : ""}`;
   };
-  const fontSize = size ?? (layout === "ticker" ? "min(46cqh, 12cqw)" : week ? weekFit(days, details, !calendar.hideTimes, !!label) : listFit(groups?.flatMap((group) => group.days) ?? days, details, !!label, named ? groups!.length : 0));
+  // Small ones beside a list's events (issue #947).
+  const pictures = layout === "list" && !!calendar.pictures;
+  const fontSize = size ?? (layout === "one" ? "max(min(9cqh, 4cqw), min(4cqh, 7cqw))" : layout === "ticker" ? "min(46cqh, 12cqw)" : week ? weekFit(days, details, !calendar.hideTimes, !!label) : listFit(groups?.flatMap((group) => group.days) ?? days, details, !!label, named ? groups!.length : 0, pictures));
   const heading = label ? (
     <p className="mb-[0.9em] shrink-0 text-[0.8em] leading-none font-semibold tracking-wide uppercase opacity-70" data-testid="widget-label">
       {label}
@@ -71,6 +73,18 @@ export function CalendarBody({ calendar, events, now, label, hour12, size, align
         )}
       </Ticker>
     );
+  if (layout === "one") {
+    const turn = deckCalendarTurn(days.flatMap((day) => day.events), calendar.seconds, still ? 0 : now);
+    if (turn)
+      return (
+        <div className="absolute inset-0 flex flex-col p-[3cqmin]" style={{ fontSize }} data-testid="widget-calendar" data-layout="one">
+          {heading}
+          <OneEvent key={turn.event.id} event={turn.event} day={calendarDayLabel(turn.event.date, "long", i18n.language)} time={time(turn.event)} details={details(turn.event)} align={align} />
+          {/* The next one's picture, there when its turn comes. */}
+          {!still && turn.next.picture ? <img src={turn.next.picture.large} alt="" className="hidden" /> : null}
+        </div>
+      );
+  }
   if (week)
     return (
       <div className="absolute inset-0 flex flex-col p-[1cqw] text-left" style={{ fontSize }} data-testid="widget-calendar" data-layout="week">
@@ -99,12 +113,15 @@ export function CalendarBody({ calendar, events, now, label, hour12, size, align
       <p className="leading-[1.2] font-semibold whitespace-nowrap opacity-75 first-letter:uppercase">{calendarDayLabel(day.date, "short", i18n.language)}</p>
       <div className="flex min-w-0 flex-col gap-[0.4em]">
         {day.events.map((event) => (
-          <div key={event.id} className={cn("leading-[1.2]", coloured && "border-l-[0.25em] pl-[0.6em]")} style={{ borderColor: colorOf(event) }} data-color={event.type?.color ?? undefined} data-testid="calendar-event">
-            <p className="flex gap-[0.6em]">
-              {time(event) ? <span className="shrink-0 tabular-nums opacity-75">{time(event)}</span> : null}
-              <span className="truncate font-semibold">{event.title}</span>
-            </p>
-            {details(event) ? <p className="truncate text-[0.75em] opacity-75">{details(event)}</p> : null}
+          <div key={event.id} className={cn("leading-[1.2]", pictures && "flex items-center gap-[0.6em]", coloured && "border-l-[0.25em] pl-[0.6em]")} style={{ borderColor: colorOf(event) }} data-color={event.type?.color ?? undefined} data-testid="calendar-event">
+            {pictures ? <SmallPicture event={event} /> : null}
+            <div className="min-w-0">
+              <p className="flex gap-[0.6em]">
+                {time(event) ? <span className="shrink-0 tabular-nums opacity-75">{time(event)}</span> : null}
+                <span className="truncate font-semibold">{event.title}</span>
+              </p>
+              {details(event) ? <p className="truncate text-[0.75em] opacity-75">{details(event)}</p> : null}
+            </div>
           </div>
         ))}
       </div>
@@ -131,6 +148,41 @@ export function CalendarBody({ calendar, events, now, label, hour12, size, align
 }
 
 const colorOf = (event: DeckCalendarEvent) => (event.type?.color ? ENTITY_COLOR_HEX[event.type.color] : "transparent");
+
+/** An event's picture (issue #947) beside it in a list; without one, or without a network, a square of its type's colour keeps the words in line. */
+function SmallPicture({ event }: { event: DeckCalendarEvent }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const { picture } = event;
+  const box = "size-[2.3em] shrink-0 rounded-[0.3em]";
+  if (!picture || failed === picture.small) return <span className={cn(box, "opacity-25")} style={{ background: event.type?.color ? ENTITY_COLOR_HEX[event.type.color] : "currentColor" }} aria-hidden />;
+  return <img src={picture.small} alt="" className={cn(box, "object-cover")} style={{ objectPosition: focusOf(picture) }} onError={() => setFailed(picture.small)} data-testid="calendar-picture" />;
+}
+
+const focusOf = ({ focus }: EventPicture) => (focus ? `${focus.x * 100}% ${focus.y * 100}%` : undefined);
+
+/** One event with its picture whole beside it (issue #947): a poster's own words stay readable. */
+function OneEvent({ event, day, time, details, align }: { event: DeckCalendarEvent; day: string; time: string | null; details: string; align: "left" | "center" | "right" }) {
+  const [failed, setFailed] = useState(false);
+  const picture = failed ? null : event.picture;
+  return (
+    <div className="calendar-one flex min-h-0 flex-1 gap-[1.2em]" data-testid="calendar-event" data-color={event.type?.color ?? undefined}>
+      {picture ? (
+        <div className="relative min-h-0 min-w-0 flex-[1.2]">
+          <img src={picture.large} alt="" className="absolute inset-0 size-full object-contain" style={{ objectPosition: "var(--picture-at, center)" }} onError={() => setFailed(true)} data-testid="calendar-picture" />
+        </div>
+      ) : null}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-[0.5em] leading-[1.15]" style={{ textAlign: picture ? "left" : align }}>
+        <p className="flex flex-wrap gap-x-[0.6em] text-[0.9em] opacity-80">
+          <span className="first-letter:uppercase">{day}</span>
+          {time ? <span className="font-semibold whitespace-nowrap">{time}</span> : null}
+        </p>
+        <p className="line-clamp-4 text-[1.7em] leading-[1.1] font-semibold break-words">{event.title}</p>
+        {details ? <p className="line-clamp-2 opacity-80">{details}</p> : null}
+        {event.type?.color ? <span className="mt-[0.3em] h-[0.2em] w-[3em] shrink-0 rounded-full" style={{ background: colorOf(event), alignSelf: picture || align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center" }} aria-hidden /> : null}
+      </div>
+    </div>
+  );
+}
 
 /**
  * The coming events on one line going by without end (issue #291), for a band
@@ -171,18 +223,18 @@ function Ticker({ label, fontSize, still, children }: { label: string; fontSize:
 }
 
 /** A list's text size, with so many types' names over its events: its lines' heights against its box's, and a line's width. */
-function listFit(days: DeckCalendarDay[], details: (event: DeckCalendarEvent) => string, label: boolean, types: number): string {
+function listFit(days: DeckCalendarDay[], details: (event: DeckCalendarEvent) => string, label: boolean, types: number, pictures: boolean): string {
   let height = (label ? 1.6 : 0.1) + types * 1.95;
   let longest = 0;
   for (const day of days) {
     height += 0.6;
     for (const event of day.events) {
-      height += 1.25 + (details(event) ? 0.95 : 0);
+      height += Math.max(1.25 + (details(event) ? 0.95 : 0), pictures ? 2.7 : 0);
       longest = Math.max(longest, event.title.length);
     }
   }
   // The day and the time take about 10.5em, a letter a little over half of one; a very long title is cut short.
-  return `min(${(95 / height).toFixed(2)}cqh, ${LIST_MOST}cqh, ${(97 / (10.5 + Math.min(longest, 34) * 0.58)).toFixed(2)}cqw)`;
+  return `min(${(95 / height).toFixed(2)}cqh, ${LIST_MOST}cqh, ${(97 / ((pictures ? 13.4 : 10.5) + Math.min(longest, 34) * 0.58)).toFixed(2)}cqw)`;
 }
 
 /** A week's: its fullest column, its titles going over two or three lines. */

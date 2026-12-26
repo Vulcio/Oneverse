@@ -217,7 +217,7 @@ Widgets run on the screens, in **Play** and on a [public link](/slides/#a-public
 - **Only these types of event** - some of its [event types](/teams/#event-types), or none ticked for every event;
 - whether **Times**, **Places** and **Whose event it is** show.
 
-A slide can end up on any screen or on a [public link](/slides/#a-public-link), so a calendar shows only the events marked **Shown on screens**. No event is until someone who runs its calendar says so: in the event's dialog in Plan, or in its event type's for the events made from it. The calendar's panel also lists the events it leaves out, and **Show** marks one from there; when you can't, it says whose admins to ask. A calendar shows an event's title, time, place and team: never rehearsals, line-ups, notes, or the address of an event held at someone's home. An organisation's teams hidden from its members aren't in **With its teams' events**.
+A slide can end up on any screen or on a [public link](/slides/#a-public-link), so a calendar shows only the events marked **Shown on screens**. No event is until someone who runs its calendar says so: in the event's dialog in Plan, or in its event type's for the events made from it. The calendar's panel also lists the events it leaves out, and **Show** marks one from there; when you can't, it says whose admins to ask. A calendar shows an event's title, [picture](/teams/#an-events-picture), time, place and team: never rehearsals, line-ups, notes, or the address of an event held at someone's home. An organisation's teams hidden from its members aren't in **With its teams' events**.
 
 Events whose [type](/teams/#event-types) has a **Colour on screens** are marked with it.
 

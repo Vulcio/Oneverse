@@ -38,7 +38,7 @@ Open one to see it larger, with its size, its length and who added it. There you
 
 - change its **Name**;
 - choose **How it's usually shown**: the crop and point of interest of a photo, or where a video or a sound starts and stops. Each new use starts with this and can change it. Sets it's already in stay as they are, and so does the file;
-- see where it's **Used in**, and open those sets, presentations and quizzes;
+- see where it's **Used in**, and open those sets, presentations and quizzes; the events it's the [picture](/teams/#an-events-picture) of are listed too;
 - **Download** it.
 
 ## Collections

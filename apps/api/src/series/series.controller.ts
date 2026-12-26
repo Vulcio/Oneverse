@@ -86,7 +86,9 @@ export class SeriesController {
   async setPicture(@SignedIn() user: AuthenticatedUser, @Param("seriesId") seriesId: string, @UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException("A file is required");
     await this.series.assertManages(user, seriesId);
-    return this.pictures.set("series", seriesId, file.buffer);
+    const set = await this.pictures.set("series", seriesId, file.buffer);
+    await this.series.announce(seriesId);
+    return set;
   }
 
   @Delete("series/:seriesId/avatar")
@@ -94,6 +96,7 @@ export class SeriesController {
   async removePicture(@SignedIn() user: AuthenticatedUser, @Param("seriesId") seriesId: string): Promise<void> {
     await this.series.assertManages(user, seriesId);
     await this.pictures.remove("series", seriesId);
+    await this.series.announce(seriesId);
   }
 
   @Public()

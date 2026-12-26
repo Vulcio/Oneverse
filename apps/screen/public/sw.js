@@ -104,6 +104,22 @@ async function file(request, key) {
   return hit ?? fetch(request);
 }
 
+/** Events' pictures (issue #947) as calendars showed them, the latest ones: each address names its bytes, so a copy never goes stale. */
+const PICTURES = "oneverse-screen-pictures";
+const MOST_PICTURES = 80;
+async function picture(request) {
+  const cache = await caches.open(PICTURES);
+  const hit = await cache.match(request.url);
+  if (hit) return hit;
+  // Read in full, to be kept: an <img>'s own request is answered with nothing to see.
+  const response = await fetch(request.url, { mode: "cors", credentials: "omit" }).catch(() => null);
+  if (!response?.ok) return fetch(request);
+  await cache.put(request.url, response.clone()).catch(() => undefined);
+  const kept = await cache.keys();
+  for (const old of kept.slice(0, Math.max(0, kept.length - MOST_PICTURES))) await cache.delete(old);
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (!ENABLED || request.method !== "GET") return;
@@ -111,6 +127,10 @@ self.addEventListener("fetch", (event) => {
   // The API's template files (screen-theme-assets.ts) and decks' files (deck-files.ts, issue #646), at any origin.
   if (url.pathname.startsWith("/screen-themes/assets/") || url.pathname.startsWith("/decks/files/")) {
     event.respondWith(file(request, url.origin + url.pathname));
+    return;
+  }
+  if (url.pathname.startsWith("/event-pictures/") || /^\/series\/[^/]+\/avatar\//.test(url.pathname)) {
+    event.respondWith(picture(request));
     return;
   }
   if (url.origin !== self.location.origin) return;

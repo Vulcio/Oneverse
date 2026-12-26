@@ -3,6 +3,7 @@ import { eventDates, eventFallsOn, LEAD, localDate, SERIES_LIMIT, setLeadingKeys
 import { Prisma } from "@oneverse/db";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { announceCalendars } from "../screens/calendar-screens.js";
 import { offerWaits } from "../team-events/signups.js";
 import { changesOf, dateText, day, partsOf, seriesTag, TeamEventsService, timingOf, withDates, type EventRow } from "../team-events/team-events.service.js";
 
@@ -199,8 +200,9 @@ export class SeriesService {
 
   /** Its dates stay, in no series; its picture goes once nothing else has the same bytes. */
   async remove(viewer: Viewer, seriesId: string): Promise<string | null> {
-    await this.assertManages(viewer, seriesId);
+    const row = await this.assertManages(viewer, seriesId);
     const { avatarStorageKey } = await this.prisma.client.eventSeries.delete({ where: { id: seriesId }, select: { avatarStorageKey: true } });
+    if (avatarStorageKey) await announceCalendars(this.prisma.client, this.ownerOf(row));
     return avatarStorageKey;
   }
 
@@ -262,12 +264,12 @@ export class SeriesService {
    * The event a date's id names, with its organisation's event's groups (issue #241): all of their dates carry the series.
    * An organisation's event's own id names it too (its first group's), as its page has no group's.
    */
-  private async eventOf(eventId: string, date: string) {
+  async eventOf(eventId: string, date: string, onRehearsal = "A rehearsal follows its event: put that event's date in a series") {
     const event =
       (await this.prisma.client.teamEvent.findUnique({ where: { id: eventId }, include: eventWithTeam })) ??
       (await this.prisma.client.teamEvent.findFirst({ where: { organizationEventId: eventId }, orderBy: { createdAt: "asc" }, include: eventWithTeam }));
     if (!event) throw new NotFoundException("Event not found");
-    if (event.rehearsalForId) throw new BadRequestException(["A rehearsal follows its event: put that event's date in a series"]);
+    if (event.rehearsalForId) throw new BadRequestException([onRehearsal]);
     if (!eventFallsOn(timingOf(event), date)) throw new NotFoundException("The event isn't on that date");
     const parts = event.organizationEventId ? await this.prisma.client.teamEvent.findMany({ where: { organizationEventId: event.organizationEventId }, include: eventWithTeam }) : [event];
     const organizationEvent = event.organizationEventId
@@ -298,15 +300,23 @@ export class SeriesService {
 
   /** Who puts a date in a series: the event's admins (a team's for its own, the organisation's or its organiser for its event) and its set leaders. */
   private async canSet(viewer: Viewer, found: Awaited<ReturnType<SeriesService["eventOf"]>>, date: string) {
+    return (await this.runsEvent(viewer, found)) || this.leadsDate(viewer, found.parts, date);
+  }
+
+  /** An event's admins: a team's for its own, the organisation's or its organiser for its event. */
+  async runsEvent(viewer: Viewer, found: Pick<Awaited<ReturnType<SeriesService["eventOf"]>>, "event" | "organizationEvent">) {
     if (viewer.isGlobalAdmin) return true;
-    if (found.organizationEvent) {
-      if (found.organizationEvent.hostUserId === viewer.id || (await this.orgRole(viewer, found.organizationEvent.organizationId)) === "ADMIN") return true;
-    } else if ((await this.teamRole(viewer, found.event.teamId)) === "ADMIN") return true;
-    return this.leadsDate(viewer, found.parts, date);
+    if (found.organizationEvent) return found.organizationEvent.hostUserId === viewer.id || this.runsOwner(viewer, { organizationId: found.organizationEvent.organizationId });
+    return this.runsOwner(viewer, { teamId: found.event.teamId });
+  }
+
+  /** A team's admins (its organisation's too), or an organisation's. */
+  async runsOwner(viewer: Viewer, owner: SeriesOwner) {
+    return ("organizationId" in owner ? await this.orgRole(viewer, owner.organizationId) : await this.teamRole(viewer, owner.teamId)) === "ADMIN";
   }
 
   /** Who sees a date, and so may ask for a series for it: its team's members (any of its groups'), its organisation's for its event, and whoever's on its line-up. */
-  private async sees(viewer: Viewer, found: Awaited<ReturnType<SeriesService["eventOf"]>>, date: string) {
+  async sees(viewer: Viewer, found: Awaited<ReturnType<SeriesService["eventOf"]>>, date: string) {
     if (viewer.isGlobalAdmin) return true;
     const teamIds = found.parts.map((one) => one.teamId);
     if ((await this.prisma.client.teamMembership.count({ where: { userId: viewer.id, teamId: { in: teamIds } } })) > 0) return true;
@@ -362,6 +372,8 @@ export class SeriesService {
       const keep = part === undefined && dto.seriesId ? (await tx.teamEventDate.findFirst({ where: { eventId: { in: found.parts.map((one) => one.id) }, date: day(date), seriesId: dto.seriesId }, select: { seriesPart: true } }))?.seriesPart : null;
       await this.write(tx, found.parts, date, dto.seriesId, part === undefined ? (keep ?? null) : part);
     });
+    // Its picture may be its series' (issue #947).
+    await announceCalendars(this.prisma.client, this.requestOwner(found));
     return this.ofDate(viewer, eventId, date);
   }
 
@@ -383,7 +395,14 @@ export class SeriesService {
         await this.write(tx, one.parts, one.date, seriesId, had?.seriesPart ?? null);
       }
     });
+    await this.announce(seriesId);
     return this.page(viewer, seriesId);
+  }
+
+  /** Its events show its picture when they have none (issue #947): the calendars with them read it again. */
+  async announce(seriesId: string): Promise<void> {
+    const row = await this.prisma.client.eventSeries.findUnique({ where: { id: seriesId }, select: { organizationId: true, teamId: true } });
+    if (row) await announceCalendars(this.prisma.client, this.ownerOf(row));
   }
 
   /**

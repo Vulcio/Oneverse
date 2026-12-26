@@ -51,6 +51,8 @@ export interface MediaUses {
   sets: { id: string; name: string | null; eventDate: string | null; upcoming: boolean }[];
   decks: { id: string; name: string }[];
   quizzes: { id: string; name: string }[];
+  /** The events whose picture it is (issue #947), and the types of event; left out by an older API. */
+  events?: { id: string; name: string }[];
   /** Of its owner's, but not theirs to open: how many sets, and how many of those are still to come. */
   others: { sets: number; upcoming: number };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { emptyDeckDocument, type DeckDocument } from "../slides/index.js";
 import { newScreenWidget } from "../screens/theme.js";
-import { DeckCalendarSchema, deckCalendarByType, deckCalendarDays, deckCalendarKey, deckCalendarRefs, deckKeepCalendars, screenCalendarRefs, type DeckCalendar, type DeckCalendarEvent } from "../slides/calendar.js";
+import { DeckCalendarSchema, deckCalendarByType, deckCalendarDays, deckCalendarKey, deckCalendarRefs, deckCalendarTurn, deckKeepCalendars, screenCalendarRefs, type DeckCalendar, type DeckCalendarEvent } from "../slides/calendar.js";
 
 // Thursday 24 December 2026, 08:00 in UTC.
 const now = new Date("2026-12-24T08:00:00Z");
@@ -88,6 +88,16 @@ describe("whose events a calendar reads", () => {
     expect(deckCalendarRefs(deck).map((ref) => ref.calendar.teamId)).toEqual(["mine", "theirs"]);
     const kept = deckKeepCalendars(deck, (one) => one.teamId === "mine");
     expect(kept.slides[0]!.elements.map((element) => element.kind === "widget" && element.options.calendar)).toEqual([{ teamId: "mine" }, { when: "week" }, { teamId: "mine", count: 2 }]);
+  });
+
+  it("goes through its events by the clock, one at a time", () => {
+    const turn = (seconds: number | undefined, at: number) => deckCalendarTurn(["a", "b", "c"], seconds, at * 1000);
+    expect(turn(5, 0)).toEqual({ event: "a", next: "b" });
+    expect(turn(5, 14.9)).toEqual({ event: "c", next: "a" });
+    expect(turn(5, 15)).toEqual({ event: "a", next: "b" });
+    expect(turn(undefined, 10)).toEqual({ event: "b", next: "c" });
+    expect(deckCalendarTurn([], 5, 0)).toBeNull();
+    expect(DeckCalendarSchema.safeParse({ teamId: "a", layout: "one", seconds: 2 }).success).toBe(false);
   });
 
   it("refuses what it doesn't know", () => {

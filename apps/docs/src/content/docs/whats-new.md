@@ -56,6 +56,7 @@ What changed in each version, newest first. When your server is updated, its adm
 - For an event where you choose who takes part, **Joining waits for confirmation**: people ask to join, and a team admin or one of the date's leaders confirms them (see [Joining that waits](/teams/#joining-that-waits)).
 - A speaker without an account sends you their slides, notes or readings through a link you email them from the line-up; you're told when they do, and their PowerPoint, PDF or HTML presentation becomes a presentation they can check before the day (see [Files from a speaker](/teams/#files-from-a-speaker)).
 - Planiverse is now [Oneverse Plan](/plan/), at plan.oneverse.top: same app, same pages, under the Oneverse name. Old planiverse.top links lead there.
+- A picture for an event, for one of its dates or for a type of event: on its page, and on the calendars shown on screens and slides (see [An event's picture](/teams/#an-events-picture)).
 
 ### Songs and playing
 
@@ -71,7 +72,7 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Screens and the Bible
 
-- Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, or one line going by along the bottom. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
+- Coming events on a screen, around the words or alone in a lobby: a **Calendar** widget for templates, as a list, a week, by type of event in its colour, one line going by along the bottom, or one event at a time with its picture large. It follows each change at once (see [A calendar of coming events](/screens/#a-calendar-of-coming-events)).
 - Set up a first screen in minutes; templates with calmer built-in effects, bigger words and settings that hide when they have no effect.
 - Screens keep going when the network drops, and their keys can move the slides for everyone.
 - Borrow a screen for a set from the operator's console; the running order can sit on the left, along the top or out of the way.

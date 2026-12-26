@@ -1,3 +1,5 @@
+import type { EventPicture } from "../../slides/calendar.js";
+
 /** A date's series (issue #612), as calendars show it: which, its look, and the date's own part of it ("Week 2: Peace"). */
 export interface SeriesTag {
   id: string;
@@ -77,6 +79,21 @@ export interface EventSeriesCandidate {
   title: string;
   heldBy: string;
   series: SeriesTag | null;
+}
+
+/** A date's picture (issue #947): the one that shows, where it comes from, and what the viewer may change. */
+export interface EventDatePicture {
+  picture: EventPicture | null;
+  from: "date" | "event" | "series" | "type" | null;
+  /** This date's own, and its event's. */
+  date: EventPicture | null;
+  event: EventPicture | null;
+  /** It has several dates: one may have its own. */
+  repeats: boolean;
+  canSet: boolean;
+  /** Whose Media is looked in first. */
+  teamId: string | null;
+  organizationId: string | null;
 }
 
 /** A date's series and what the viewer may do with it (issue #612). */

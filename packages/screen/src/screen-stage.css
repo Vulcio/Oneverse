@@ -1191,6 +1191,30 @@
   }
 }
 
+/* One event at a time (issue #947): its picture beside its words, over them in a box taller than it's wide; each comes in softly. */
+.calendar-one {
+  animation: calendar-one 0.6s ease-out;
+}
+@container (max-aspect-ratio: 1/1) {
+  .calendar-one {
+    --picture-at: bottom;
+    flex-direction: column;
+  }
+  .calendar-one > :nth-child(2) {
+    justify-content: flex-start;
+  }
+}
+@keyframes calendar-one {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-one {
+    animation: none;
+  }
+}
+
 /* The coming events on one line, going by without end (issue #291): twice over, so half of it is a whole round. */
 .calendar-ticker {
   animation: calendar-ticker 60s linear infinite;

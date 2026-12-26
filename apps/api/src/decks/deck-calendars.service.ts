@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { addDays, DECK_CALENDAR_DAYS_AHEAD, deckCalendarKey, deckCalendarRefs, eventDates, screenCalendarRefs, wherePlace, type DeckCalendar, type DeckCalendarEvent, type DeckCalendarLeftOut, type DeckCalendars, type DeckCalendarSources, type DeckDocument, type EntityColor, type ScreenTheme } from "@oneverse/core";
 import type { Prisma } from "@oneverse/db";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
+import { ownPicture, PICTURE_SELECT, seriesPicture } from "../event-pictures/event-picture.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { changesOf, dateText, timingOf, withDates } from "../team-events/team-events.service.js";
 
@@ -13,12 +14,13 @@ const MOST_DATES = 300;
 /** Events a calendar's panel names as left out. */
 const MOST_LEFT_OUT = 30;
 
+const TYPE = { ...PICTURE_SELECT, name: true, color: true } as const;
 const WITH_OWNER = {
   ...withDates,
   team: { select: { id: true, name: true } },
-  type: { select: { id: true, name: true, color: true } },
+  type: { select: TYPE },
   location: { select: { home: true } },
-  organizationEvent: { select: { id: true, onScreens: true, typeId: true, type: { select: { id: true, name: true, color: true } }, hostUserId: true, organization: { select: { id: true, name: true } } } },
+  organizationEvent: { select: { id: true, onScreens: true, typeId: true, type: { select: TYPE }, pictureStorageKey: true, pictureUse: true, hostUserId: true, organization: { select: { id: true, name: true } } } },
 } as const;
 type Row = Prisma.TeamEventGetPayload<{ include: typeof WITH_OWNER }>;
 
@@ -158,7 +160,13 @@ const teamsSeen = (userId: string): Prisma.TeamWhereInput => ({
 
 function typeOf(row: Row): DeckCalendarEvent["type"] {
   const type = row.organizationEvent ? row.organizationEvent.type : row.type;
-  return type && { ...type, color: type.color as EntityColor | null };
+  return type && { id: type.id, name: type.name, color: type.color as EntityColor | null };
+}
+
+/** The picture of one date (issue #947): its own, its event's, its series', or its type's. */
+function pictureOf(row: Row, date: Row["dates"][number] | undefined): DeckCalendarEvent["picture"] {
+  const event = row.organizationEvent;
+  return ownPicture("dates", date) ?? (event ? ownPicture("organization-events", event) : ownPicture("events", row)) ?? seriesPicture(date?.series) ?? ownPicture("types", event ? event.type : row.type);
 }
 
 /** The coming dates of some events, cancelled ones left out; an organisation's once, on while one of its teams' parts is. */
@@ -173,8 +181,8 @@ function datesOf(rows: Row[]): DeckCalendarEvent[] {
     for (const date of eventDates(timingOf(row), from, to, changesOf(row))) {
       const id = `${row.organizationEvent?.id ?? row.id}-${date.date}`;
       if (date.cancelled || dates.has(id)) continue;
-      const own = row.dates.find((one) => dateText(one.date) === date.date)?.title;
-      dates.set(id, { id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, timeZone: row.timeZone, title: own || row.title, place, team: row.organizationEvent ? null : row.team.name, type: typeOf(row) });
+      const own = row.dates.find((one) => dateText(one.date) === date.date);
+      dates.set(id, { id, date: date.date, startsAt: date.startsAt, endsAt: date.endsAt, timeZone: row.timeZone, title: own?.title || row.title, place, team: row.organizationEvent ? null : row.team.name, type: typeOf(row), picture: pictureOf(row, own) });
     }
   }
   return [...dates.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, MOST_DATES);

@@ -3,8 +3,10 @@ import { EVENT_TYPES_LIMIT, eventTeamProblem, OWN_TEAM, readUsualSegments, type 
 import { Prisma } from "@oneverse/db";
 import { eventLocation, eventRooms, roomsOnCreate, roomsOnUpdate } from "../locations/locations.service.js";
 import { eventResources, RESOURCES_TAKEN, resourcesOnCreate, resourcesOnUpdate, resourcesTaken } from "../locations/resources.service.js";
+import { ownPicture } from "../event-pictures/event-picture.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { announceCalendars } from "../screens/calendar-screens.js";
+import { StorageService } from "../storage/storage.service.js";
 import { storedParts, TeamEventsService } from "./team-events.service.js";
 
 const withCount = { _count: { select: { events: true } }, organization: { select: { name: true } }, rooms: { select: { id: true }, orderBy: { name: "asc" } }, ...RESOURCES_TAKEN } as const;
@@ -27,6 +29,7 @@ export class EventTypesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: TeamEventsService,
+    private readonly storage: StorageService,
   ) {}
 
   private summary(type: TypeRow) {
@@ -45,6 +48,7 @@ export class EventTypesService {
       withSet: type.withSet,
       onScreens: type.onScreens,
       color: type.color as EntityColor | null,
+      picture: ownPicture("types", type),
       segments: readUsualSegments(type.segments),
       editingTeamIds: type.editingTeamIds,
       locationId: type.locationId,
@@ -161,8 +165,9 @@ export class EventTypesService {
 
   /** Its events stay, with no type. */
   async remove(owner: EventTypeOwner, typeId: string) {
-    await this.find(owner, typeId);
+    const type = await this.find(owner, typeId);
     await this.prisma.client.teamEventType.delete({ where: { id: typeId } });
+    if (type.pictureStorageKey) await this.storage.deleteUnreferenced([type.pictureStorageKey]);
     await announceCalendars(this.prisma.client, owner);
   }
 }

@@ -248,6 +248,7 @@ The player never gets a stage of its own; what it needs goes in here.
 A calendar of coming events (issues #650, #291) is one thing on slides and templates: its filter `DeckCalendar` (core
 `slides/calendar.ts`), its events read by `DeckCalendarsService`, drawn by `CalendarBody`, set up with `CalendarOptions` and
 `useCalendars` (`@oneverse/planning`). A new way of changing an event or its type calls `announceCalendars()`, so screens follow at once.
+An event's picture (issue #947, `apps/api/src/event-pictures/`) is its date's own, its event's, its series' or its type's, the first there is.
 
 ## Song content
 

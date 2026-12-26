@@ -11,5 +11,7 @@ import { SeriesService } from "./series.service.js";
   imports: [TeamEventsModule, NotificationsModule, ImagesModule, StorageModule],
   controllers: [SeriesController],
   providers: [SeriesService],
+  // An event's picture (issue #947) is seen and changed by the same people.
+  exports: [SeriesService],
 })
 export class SeriesModule {}

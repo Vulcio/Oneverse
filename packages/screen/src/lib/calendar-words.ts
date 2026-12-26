@@ -1,8 +1,8 @@
 import { deckCalendarDays, deckCalendarToday, localDate, localTime, type DeckCalendar, type DeckCalendarEvent } from "@oneverse/core";
 
-/** A day as a calendar on a slide writes it (issue #650): "Sun 3 Jan", or a week's column, "Sun". */
-export function calendarDayLabel(date: string, form: "short" | "weekday", language: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(language, { timeZone: "UTC", weekday: "short", ...(form === "short" && { day: "numeric", month: "short" }) });
+/** A day as a calendar on a slide writes it (issue #650): "Sun 3 Jan", a week's column, "Sun", or one event at a time, "Sunday 3 January". */
+export function calendarDayLabel(date: string, form: "short" | "weekday" | "long", language: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(language, { timeZone: "UTC", weekday: form === "long" ? "long" : "short", ...(form !== "weekday" && { day: "numeric", month: form }) });
 }
 
 /** "18:30", or "6:30 PM". */

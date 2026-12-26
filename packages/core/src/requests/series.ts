@@ -2,7 +2,7 @@ import "../zod-config.js";
 import { z } from "zod";
 import { isCalendarDate } from "../calendar/index.js";
 import { ENTITY_COLORS } from "../constants/index.js";
-import { clearableText, optional, requiredText } from "./fields.js";
+import { clearableText, optional, queryBoolean, requiredText } from "./fields.js";
 
 /**
  * Series (issue #612): a theme some events share - a sermon series, Advent -
@@ -40,6 +40,10 @@ export const SetDateSeriesSchema = z.strictObject({
   part,
 });
 export type SetDateSeriesRequest = z.input<typeof SetDateSeriesSchema>;
+
+/** Whether a picture (issue #947) is the whole event's, every date of it, or that date's alone. */
+export const EventPictureQuerySchema = z.strictObject({ whole: queryBoolean() });
+export type EventPictureQuery = z.input<typeof EventPictureQuerySchema>;
 
 /** Several dates put in a series at once, by its admins: any dates, ahead, not only in a row. */
 export const AddSeriesDatesSchema = z.strictObject({
