@@ -11,6 +11,9 @@ import { passSelector } from "@oneverse/screen/components/song-chart";
  * (`scrollPath`, issue #963). While the song's stems, its recording or its
  * metronome play, it follows them instead of its own clock.
  *
+ * It ends with the last song's end at the bottom of what's seen, not further
+ * (`endLine`, issue #972): the last lines are read where they are.
+ *
  * Anything that would make the page jump (the text size, a new time, the
  * music moved) is caught up with smoothly instead.
  *
@@ -41,6 +44,10 @@ export interface AutoscrollOptions {
   music: { song: number; position: () => number } | null;
   /** Where the line due now is kept, in pixels from the top of what's seen. */
   readingLine: (scroller: HTMLElement) => number;
+  /** Where the last song's end stops, in pixels from the top of what's seen: its bottom, above what floats over it. */
+  endLine: (scroller: HTMLElement) => number;
+  /** On its own clock, the song it's in now (its index): told as it changes. */
+  onSong?: (song: number) => void;
   /** The last song's end reached. */
   onEnd: () => void;
 }
@@ -91,7 +98,7 @@ export function useAutoscroll(options: AutoscrollOptions): void {
     const measure = (songs: readonly AutoscrollSong[]) => {
       timed = songs.map((song) => song.seconds);
       starts = songStarts(songs, from);
-      const next = pathPoints(scroller, songs, from, starts, latest.current.readingLine(scroller));
+      const next = pathPoints(scroller, songs, from, starts, latest.current.readingLine(scroller), latest.current.endLine(scroller));
       if (next.length === points.length && next.every((point, i) => Math.abs(point.y - points[i]!.y) < 0.5 && Math.abs(point.t - points[i]!.t) < 0.001)) return;
       points = next;
       path = scrollPath(points);
@@ -120,6 +127,9 @@ export function useAutoscroll(options: AutoscrollOptions): void {
     const before = paused.current;
     if (before && before.head === (opening[0]?.element ?? null) && before.clock.song >= from && Math.abs(before.position - position) <= 2) clock = before.clock;
     let last = performance.now();
+    // Where it started, or a hand left it: past the song's end, the page isn't brought back up to it.
+    let left = position;
+    let told = -1;
     // Where it's going (the path, on the screen), and how far off it the page still is.
     let goal = NaN;
     let pace = 0;
@@ -192,9 +202,13 @@ export function useAutoscroll(options: AutoscrollOptions): void {
           const seen = y >= scroller.clientHeight * SEEN_MARGIN && y <= scroller.clientHeight * (1 - SEEN_MARGIN);
           if (seen) {
             nudge = { song: played.song, by: y - line };
+            left = position;
             returnAt = 0;
           } else returnAt = now + LOOK_AHEAD_MS;
-        } else clock = clockHere(songs, position);
+        } else {
+          clock = clockHere(songs, position);
+          left = position;
+        }
       }
       if (played) {
         if (now < returnAt) {
@@ -205,6 +219,7 @@ export function useAutoscroll(options: AutoscrollOptions): void {
         if (returnAt) {
           returnAt = 0;
           returning = true;
+          left = 0;
         }
         // The music is in a song before the one it was started from: the whole page counts.
         if (played.song < from) {
@@ -214,10 +229,15 @@ export function useAutoscroll(options: AutoscrollOptions): void {
         clock = played;
       } else if (!following) clock = clockOf(songs, timeOf(songs, clock) + elapsed);
       if (played && nudge.song !== played.song) nudge = { song: played.song, by: 0 };
+      if (!following && clock.song !== told) {
+        told = clock.song;
+        latest.current.onSong?.(told);
+      }
       const time = timeOf(songs, clock);
       const distance = scroller.scrollHeight - scroller.clientHeight;
       const wanted = path.yAt(time) - line - (played ? nudge.by : 0);
-      const next = Math.max(0, Math.min(distance, wanted));
+      const end = path.yAt(path.duration) - line;
+      const next = !played && left > end ? Math.min(distance, left) : Math.max(0, Math.min(distance, Math.max(end, left), wanted));
       const speed = next === wanted ? path.speedAt(time) : 0;
       if (Number.isNaN(goal)) {
         // Starting: from where the page is, picking up speed.
@@ -294,11 +314,13 @@ function songStarts(songs: readonly AutoscrollSong[], from: number): number[] {
  * the song at `from`: a line's bars at the line, bars without words at their
  * pass. Never higher than the one before (columns), nor than the reading line
  * with that song's top at the top of what's seen (it starts there), nor lower
- * than the page can bring to the reading line. A song ends as the next one
- * starts; the last, at the bottom of its chart.
+ * than where the reading line is with the last song's end at `endLine`, or
+ * with the page at its bottom. A song ends as the next one starts; the last,
+ * at the bottom of its chart.
  */
-function pathPoints(scroller: HTMLElement, songs: readonly AutoscrollSong[], from: number, starts: readonly number[], line: number): PathPoint[] {
-  const lowest = scroller.scrollHeight - scroller.clientHeight + line;
+function pathPoints(scroller: HTMLElement, songs: readonly AutoscrollSong[], from: number, starts: readonly number[], line: number, endLine: number): PathPoint[] {
+  const end = songs.at(-1)?.element?.getBoundingClientRect().bottom;
+  const lowest = Math.min(scroller.scrollHeight - scroller.clientHeight, end === undefined ? Infinity : onPage(scroller, end) - endLine) + line;
   const head = songs[from]?.element;
   let floor = from > 0 && head ? topOf(scroller, head) + line : line;
   // It starts with the page as it is, the first line wherever that puts it, rather than rushing it up to the reading line.

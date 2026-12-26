@@ -4,7 +4,7 @@ import { TextItemSlides } from "#/components/set-text-item";
 import { PassageReading } from "#/components/set-passage-item";
 import { DeckItemSlides } from "#/components/set-deck-item";
 import { AArrowDown, AArrowUp, ArrowLeft, ChevronDown, ChevronUp, Search, Settings2, ChevronLeft, ChevronRight, Expand, Minus, Plus, Shrink } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type TouchEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type Ref, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { PdfPages, ViewSwitch, type ReadingView } from "#/components/chart-or-pdf";
@@ -221,11 +221,15 @@ export function LiveView({
     return () => cancelAnimationFrame(frame);
   }, [head.id]);
 
+  // The song autoscroll is in, and where the page was as it went into it; the controls floating at the bottom, over the page.
+  const autoscrolled = useRef<{ song: number; from: number } | null>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   // The song being played follows the scroll (issue #214): the last whose top has passed the upper third.
   useEffect(() => {
     const element = scroller.current;
     if (!element || songs.length < 2) return;
     let frame = 0;
+    autoscrolled.current = null;
     const measure = () => {
       frame = 0;
       const line = element.getBoundingClientRect().top + element.clientHeight / 3;
@@ -233,6 +237,10 @@ export function LiveView({
       sections.current.slice(0, songs.length).forEach((section, i) => {
         if (section && section.getBoundingClientRect().top <= line) found = i;
       });
+      // Autoscroll is in a short song at the end, whose top doesn't come up to the line: until the page is taken back up.
+      const auto = autoscrolled.current;
+      if (auto && element.scrollTop < auto.from - 8) autoscrolled.current = null;
+      else if (auto) found = Math.max(found, auto.song);
       setIndex(found);
     };
     const onScroll = () => {
@@ -274,6 +282,12 @@ export function LiveView({
     playing: playing && anySeconds,
     music: clock.position ? { song: at, position: clock.position } : null,
     readingLine: (element) => element.clientHeight / 3,
+    // Its bottom, or above the controls floating there.
+    endLine: (element) => (toolbar.current ? toolbar.current.getBoundingClientRect().top - element.getBoundingClientRect().top - 8 : element.clientHeight),
+    onSong: (i) => {
+      autoscrolled.current = { song: i, from: scroller.current?.scrollTop ?? 0 };
+      setIndex(Math.max(at, i));
+    },
     onEnd: () => setPlaying(false),
   });
 
@@ -288,7 +302,7 @@ export function LiveView({
     [pinchRef],
   );
 
-  // Played through (issue #153): scrolled to 95% of the way down, once it's been seen higher up
+  // Played through (issue #153): scrolled to 95% of the way down to its end, once it's been seen higher up
   // (the router's scroll restoration can put the last song's position back for a moment).
   // (A new function on each render: kept in a ref, so the count starts again only with another song.)
   const onPlayed = useRef(song.onPlayed);
@@ -300,7 +314,7 @@ export function LiveView({
     if (!element) return;
     let seenHigher = false;
     const check = () => {
-      const distance = element.scrollHeight - element.clientHeight;
+      const distance = songDistance(element);
       if (distance <= 8 || played.current) return;
       const through = element.scrollTop / distance;
       if (through < PLAYED_AT) seenHigher = true;
@@ -318,6 +332,7 @@ export function LiveView({
     const element = scroller.current;
     const section = sections.current[i];
     if (!element || !section) return;
+    autoscrolled.current = null;
     element.scrollTo({ top: section.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - 8, behavior: "smooth" });
   }
   if (control) control.current = { goTo: (songId) => {
@@ -329,7 +344,6 @@ export function LiveView({
 
   // Next: the next song of the stack, or past its end, the next page.
   // A chart that fits the screen has no end to scroll to: played once it's moved on from.
-  // (Its room below - the 40vh that lets the last line come up - isn't the song's: issue #199.)
   const leave = song.next;
   const next =
     at < songs.length - 1
@@ -337,9 +351,7 @@ export function LiveView({
       : leave
         ? () => {
             const element = scroller.current;
-            const content = element?.firstElementChild as HTMLElement | null | undefined;
-            const room = content ? parseFloat(getComputedStyle(content).paddingBottom) : 0;
-            if (element && element.scrollHeight - element.clientHeight - room <= 8 && !played.current) onPlayed.current?.();
+            if (element && songDistance(element) <= 8 && !played.current) onPlayed.current?.();
             leave();
           }
         : null;
@@ -618,6 +630,7 @@ export function LiveView({
         </footer>
       ) : (
         <FloatingControls
+          ref={layout === "floating" && display.controlsPosition !== "right" ? toolbar : undefined}
           layout={layout}
           position={layout === "hidden" ? "bottom-center" : display.controlsPosition}
           opacity={layout === "hidden" ? 1 : display.controlsOpacity}
@@ -934,6 +947,13 @@ function IconButton({
   );
 }
 
+/** How far the page goes to reach its songs' end: the room below them (the 40vh that lets the last line come up) isn't theirs (issue #199). */
+function songDistance(scroller: HTMLElement): number {
+  const content = scroller.firstElementChild;
+  const room = content ? parseFloat(getComputedStyle(content).paddingBottom) : 0;
+  return scroller.scrollHeight - scroller.clientHeight - room;
+}
+
 /** How long floating controls stay before fading, or hidden ones before going again. */
 const CONTROLS_AWAKE_MS = 4000;
 /** Faded floating controls: a faint outline, out of the way of the chart. */
@@ -946,7 +966,7 @@ const CONTROLS_FADED = 0.12;
  * screen brings them up for a moment. A faded button doesn't take the tap
  * that wakes it.
  */
-function FloatingControls({ layout, position, opacity, children }: { layout: "floating" | "hidden"; position: ControlsPositionValue; opacity: number; children: ReactNode }) {
+function FloatingControls({ ref, layout, position, opacity, children }: { ref?: Ref<HTMLDivElement>; layout: "floating" | "hidden"; position: ControlsPositionValue; opacity: number; children: ReactNode }) {
   const { t } = useTranslation();
   const [awake, setAwake] = useState(layout === "floating");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -983,6 +1003,7 @@ function FloatingControls({ layout, position, opacity, children }: { layout: "fl
       ) : null}
       {shown ? (
         <div
+          ref={ref}
           role="toolbar"
           aria-label={t("live.controls")}
           className={cn(

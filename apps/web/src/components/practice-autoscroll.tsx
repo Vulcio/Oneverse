@@ -4,6 +4,7 @@ import { FloatingAutoscroll } from "#/components/autoscroll-control";
 import { SongTimeButton } from "#/components/song-time";
 import { useAutoscroll } from "#/lib/autoscroll";
 import { useBarsClock } from "#/lib/bars-clock";
+import { dockHeight } from "#/lib/follow-view";
 import { useSongTimes } from "#/lib/song-times";
 
 /**
@@ -47,10 +48,9 @@ export function PracticeAutoscroll({
     playing,
     music: position ? { song: 0, position } : null,
     // A third of the way down what the header (h-14) and the docked player leave.
-    readingLine: () => {
-      const dock = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stem-dock-height")) || 0;
-      return 56 + (window.innerHeight - 56 - dock) / 3;
-    },
+    readingLine: () => 56 + (window.innerHeight - 56 - dockHeight()) / 3,
+    // Above the docked player and this control (FloatingAutoscroll: 1rem up, h-11), so the last line isn't under it.
+    endLine: () => window.innerHeight - dockHeight() - 16 - 44 - 8,
     onEnd: () => setPlaying(false),
   });
   return (

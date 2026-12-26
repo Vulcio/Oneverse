@@ -329,6 +329,8 @@ export function ChartOrPdf({
           {children}
         </>
       )}
+      {/* Room for the last line to come up above autoscroll's control, which floats at the bottom (issue #972). */}
+      {overlay && !(tracks && onTracks) ? <div aria-hidden className="h-9" /> : null}
     </div>
   );
 }

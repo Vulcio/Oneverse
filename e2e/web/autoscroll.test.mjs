@@ -47,7 +47,12 @@ await step("it goes through the song in its duration, line by line, then stops",
   await control().getByRole("button", { name: "Start autoscroll" }).waitFor({ timeout: 10000 });
   const took = (Date.now() - start) / 1000;
   if (took < 8 || took > 13) throw new Error(`ended after ${took}s`);
-  if ((await scrollY()) < (await bottom()) - 2) throw new Error("not at the end");
+  // The song's end is at the bottom of the screen, just above this control: no further (issue #972).
+  const gap = await page.evaluate(() => {
+    const last = [...document.querySelectorAll("[data-line-id]")].at(-1).getBoundingClientRect().bottom;
+    return document.querySelector('[data-testid="practice-autoscroll"]').getBoundingClientRect().top - last;
+  });
+  if (gap < 0 || gap > 120) throw new Error(`the last line ends ${gap}px above the control`);
 });
 
 await step("paused, it stays; started again, it carries on from there", async () => {
@@ -219,6 +224,37 @@ await step("Live: songs in segue, the page never leaps from one to the next", as
   });
   if (back > 1) throw new Error(`went back ${back}px`);
   if (fastest > average * 2) throw new Error(`up to ${Math.round(fastest)}px/s, ${Math.round(average)}px/s on average`);
+});
+
+await step("Live: it ends with the last song's end at the bottom, the last song current though it's short (#972)", async () => {
+  const body = (lines) => `{start_of_verse}\n${Array.from({ length: lines }, (_, i) => `[G]Line ${i + 1} of the [C]song`).join("\n")}\n{end_of_verse}\n`;
+  const set = await api(me, "POST", "/setlists", { name: `Short end ${stamp}` });
+  let items = [];
+  for (const [title, lines] of [["Long", 14], ["Short", 2]]) {
+    const { id } = await api(me, "POST", "/song-versions", { title: `${title} ${stamp}`, language: "en", artists: ["Band"], key: "G", tempo: 100, durationSeconds: 5, content: body(lines), contentFormat: "CHORDPRO" });
+    items = (await api(me, "POST", `/setlists/${set.id}/items`, { songVersionId: id })).items;
+  }
+  await api(me, "PATCH", `/setlists/${set.id}/items/${items[0].id}`, { transition: "SEGUE" });
+  await page.goto(`${WEB}/sets/${set.id}/live/${items[0].id}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Start autoscroll" }).click();
+  await page.waitForURL(`**/live/${items[1].id}**`, { timeout: 15000 });
+  await page.getByRole("button", { name: "Start autoscroll" }).waitFor({ timeout: 15000 });
+  const { gap, top } = await page.evaluate(() => {
+    const scroller = document.querySelector('[data-testid="live-scroll"]');
+    // The last song's end: its lines, then what comes next.
+    const last = [...scroller.querySelectorAll('[data-testid="live-song"]')].at(-1).getBoundingClientRect().bottom;
+    const controls = document.querySelector('[data-testid="live-controls"]').getBoundingClientRect().top;
+    return { gap: Math.min(controls, scroller.getBoundingClientRect().bottom) - last, top: scroller.scrollTop };
+  });
+  if (top <= 0) throw new Error("didn't scroll");
+  if (gap < -1 || gap > 20) throw new Error(`the song ends ${gap}px above the bottom`);
+  // Still the short song's a moment later, and by hand it goes further.
+  await page.waitForTimeout(500);
+  if (!page.url().includes(`/live/${items[1].id}`)) throw new Error(`back on ${page.url()}`);
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 150);
+  await page.waitForFunction((from) => document.querySelector('[data-testid="live-scroll"]').scrollTop > from + 100, top);
 });
 
 await browser.close();
