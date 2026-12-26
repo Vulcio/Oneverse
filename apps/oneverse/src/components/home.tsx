@@ -289,7 +289,7 @@ function FollowCard({ organization }: { organization: OrganizationSummary }) {
   );
 }
 
-/** Where one's settings are: the account here; notifications, the organisation and its brand in the apps for now (#540, #541). */
+/** Where one's settings are: the account, notifications, one's calendar and availability (issue #948) here; the organisation and its brand in the apps for now (#540, #541). */
 function SettingsCard({ organization }: { organization: OrganizationSummary | null }) {
   const { links } = usePlanning();
   const { t } = useTranslation();
@@ -297,6 +297,7 @@ function SettingsCard({ organization }: { organization: OrganizationSummary | nu
   const rows: { key: string; label: string; href: string; admins?: boolean }[] = [
     { key: "account", label: t("hub.profileSettings"), href: "/settings/account" },
     { key: "notifications", label: t("hub.notificationSettings"), href: links.notificationSettings },
+    { key: "calendar", label: t("hub.calendarSettings"), href: "/settings/calendar" },
     ...(organization && admin ? [{ key: "organization", label: t("hub.organizationSettings"), href: links.organization(organization.id), admins: true }] : []),
   ];
   return (

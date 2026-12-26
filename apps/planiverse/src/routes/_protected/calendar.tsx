@@ -5,11 +5,11 @@ import { apiClient } from "#/lib/api-client";
 
 /**
  * The Calendar section (issue #551): `of` picks the calendar - "me",
- * "team:<id>" or "organization:<id>" - and `tab` what of it is shown.
+ * "team:<id>" or "organization:<id>", or what one runs when it isn't said (issue #948) - and `tab` what of it is shown.
  */
 export const Route = createFileRoute("/_protected/calendar")({
   validateSearch: (search: Record<string, unknown>): { of?: string; tab?: string } => ({
-    of: typeof search.of === "string" && search.of !== "me" ? search.of : undefined,
+    of: typeof search.of === "string" ? search.of : undefined,
     tab: typeof search.tab === "string" && search.tab !== "dates" ? search.tab : undefined,
   }),
   loaderDeps: ({ search }) => ({ of: search.of }),

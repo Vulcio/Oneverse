@@ -55,8 +55,10 @@ try {
     await page.locator("#signin-email").waitFor();
   });
 
-  await step("signed in with the Songverse account: My calendar, the set opening in the Oneverse app", async () => {
+  await step("signed in with the Songverse account: what she runs (issue #948), then My calendar, the set opening in the Oneverse app", async () => {
     await signInHere(alice);
+    await page.locator(`[data-testid="calendar-section"][data-calendar="organization:${org.id}"]`).waitFor();
+    await page.goto(`${PLANIVERSE}/calendar?of=me`);
     const row = page.locator("[data-event-date]", { hasText: "Sunday service" }).first();
     await row.waitFor();
     const href = await row.getByRole("link", { name: /Open set/ }).getAttribute("href");
@@ -130,10 +132,10 @@ try {
     await page.getByTestId("nav-account").click();
     await page.waitForURL(`${PLANIVERSE}/settings/account`);
     await page.getByLabel("First name").waitFor();
-    // Oneverse Plan's own settings are here; Songverse's open in Songverse (issue #540).
-    await page.getByTestId("settings-tab-plan").click();
-    await page.waitForURL(`${PLANIVERSE}/settings/plan`);
-    await page.getByTestId("plan-settings").getByTestId("week-start").waitFor();
+    // One's calendar and availability are here as in every app (issue #948); Songverse's own open in Songverse (issue #540).
+    await page.getByTestId("settings-tab-calendar").click();
+    await page.waitForURL(`${PLANIVERSE}/settings/calendar`);
+    await page.getByTestId("calendar-settings").getByTestId("week-start").waitFor();
     await page.getByTestId("notification-bell").waitFor();
   });
 

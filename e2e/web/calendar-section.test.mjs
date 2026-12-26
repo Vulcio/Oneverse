@@ -63,9 +63,15 @@ const browser = await chromium.launch();
 try {
   page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, timezoneId: "UTC" });
 
-  await step("my calendar first: its dates, no events or types of its own", async () => {
+  await step("Plan opens on what one runs: the organisation (issue #948)", async () => {
     await signInHere(alice);
     await section().waitFor();
+    check("the organisation's", (await section().getAttribute("data-calendar")) === `organization:${org.id}`, await section().getAttribute("data-calendar"));
+  });
+
+  await step("my calendar, picked: its dates, no events or types of its own", async () => {
+    await pick("me");
+    check("in the address", new URL(page.url()).searchParams.get("of") === "me", page.url());
     check("mine", (await section().getAttribute("data-calendar")) === "me");
     check("its tabs", (await tabs()) === "dates,subscribe,availability", await tabs());
     await page.locator("[data-event-date]", { hasText: `Rehearsal ${stamp}` }).first().waitFor();
@@ -124,6 +130,7 @@ try {
   await step("a member: no event types, the links read only", async () => {
     page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
     await signInHere(bob);
+    check("running nothing: my calendar first", (await section().getAttribute("data-calendar")) === "me");
     await pick(`organization:${org.id}`);
     check("no types", (await tabs()) === "dates,events,subscribe,availability", await tabs());
     await page.getByTestId("calendar-tab-subscribe").click();

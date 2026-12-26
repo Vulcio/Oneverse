@@ -50,11 +50,21 @@ const browser = await chromium.launch();
 try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 }, timezoneId: "UTC" });
 
-  await step("the apps each one can open: deployed, and as their roles allow", async () => {
+  await step("the apps each one can open: deployed, and as what they run and their roles allow", async () => {
     check("a Songverse team's member: all five", (await appsOf(musician)) === "oneverse,plan,songverse,screen,slides", await appsOf(musician));
-    check("a group that only plans: Oneverse, Plan and Slides (issue #646)", (await appsOf(planner)) === "oneverse,plan,slides", await appsOf(planner));
+    check("a member of a group that only plans: Oneverse and Slides (issue #646), not Plan, where they run nothing (issue #948)", (await appsOf(planner)) === "oneverse,slides", await appsOf(planner));
+    sql(`update "TeamMembership" set role='ADMIN' where "teamId"='${kids.id}' and "userId"='${planner.id}'`);
+    check("…its admin: Plan too", (await appsOf(planner)) === "oneverse,plan,slides", await appsOf(planner));
+    sql(`update "Team" set "usesPlan"=false where id='${kids.id}'`);
+    check("…not when the team doesn't use Plan", (await appsOf(planner)) === "oneverse,slides", await appsOf(planner));
+    sql(`update "Team" set "usesPlan"=true where id='${kids.id}'`);
+    sql(`update "TeamMembership" set role='MEMBER' where "teamId"='${kids.id}' and "userId"='${planner.id}'`);
+    sql(`update "OrganizationMembership" set role='ADMIN' where "organizationId"='${org.id}' and "userId"='${planner.id}'`);
+    check("…the organisation's admin: Plan too", (await appsOf(planner)) === "oneverse,plan,slides", await appsOf(planner));
+    sql(`update "OrganizationMembership" set role='MEMBER' where "organizationId"='${org.id}' and "userId"='${planner.id}'`);
+    check("a global admin: Plan", (await appsOf(admin)).includes("plan"), await appsOf(admin));
     check("…Songverse offered to turn on", (await api(planner, "GET", "/users/me/apps")).some((link) => link.app === "songverse" && link.turnOn === true));
-    check("with a role that runs screens: the console too", (await appsOf(desk)) === "oneverse,plan,screen,slides", await appsOf(desk));
+    check("with a role that runs screens: the console too", (await appsOf(desk)) === "oneverse,screen,slides", await appsOf(desk));
     const [first] = await api(musician, "GET", "/users/me/apps");
     check("with their addresses", first.url === ONEVERSE, first.url);
   });

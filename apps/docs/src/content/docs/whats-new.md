@@ -20,9 +20,13 @@ What changed in each version, newest first. When your server is updated, its adm
 
 ### Settings
 
-- One **Settings** page, the same in every app: **Account** and **Notifications** for every app, then each app's own (**Songverse**, **Oneverse Plan**). Your name in two parts, light or dark kept on your account, a password you can change, and notifications in sections you turn on at once or one by one (see [Your account](/account/)).
+- One **Settings** page, the same in every app: **Account**, **Notifications** and **Calendar and availability** for every app, then Songverse's own. Your name in two parts, light or dark kept on your account, a password you can change, and notifications in sections you turn on at once or one by one (see [Your account](/account/)).
 - **Backups** are in your Oneverse settings, since they hold your presentations and quizzes as well as your songs (see [Backups](/backups/)).
 - **Admin** has moved from Songverse to Oneverse, one place for the whole server, its pages grouped. Open it from any app, under **Switch app** (see [Global admins](/admin/#global-admins)).
+
+### Oneverse and Oneverse Plan
+
+- Oneverse is what's yours, Oneverse Plan is for organising. Your days away and your calendar link are now on Oneverse's **Calendar** and in its settings; Plan is listed only when you run a team or an organisation, and opens on what you run (see [Who has it](/plan/#who-has-it)).
 
 ### Announcements
 

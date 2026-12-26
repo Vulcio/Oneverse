@@ -149,16 +149,16 @@ const PAGES = [
   S("09 Settings", "account", "/settings/account"),
   S("09 Settings", "notifications", "/settings/notifications"),
   S("09 Settings", "songverse", "/settings/songverse"),
-  S("09 Settings", "plan", "/settings/plan"),
+  S("09 Settings", "calendar", "/settings/calendar"),
   // Plan: organising.
-  P("10 Plan", "calendar", "/calendar"),
-  P("10 Plan", "calendar-month", "/calendar", { act: async (page) => { await page.getByTestId("calendar-view-month").click({ timeout: 5000 }); await page.waitForTimeout(800); } }),
+  P("10 Plan", "calendar", "/calendar?of=me"),
+  P("10 Plan", "calendar-month", "/calendar?of=me", { act: async (page) => { await page.getByTestId("calendar-view-month").click({ timeout: 5000 }); await page.waitForTimeout(800); } }),
   P("10 Plan", "calendar-team", `/calendar?of=${encodeURIComponent(`team:${team}`)}`),
   P("10 Plan", "calendar-team-events", `/calendar?of=${encodeURIComponent(`team:${team}`)}&tab=events`),
   P("10 Plan", "calendar-team-types", `/calendar?of=${encodeURIComponent(`team:${team}`)}&tab=types`),
   P("10 Plan", "calendar-organization", `/calendar?of=${encodeURIComponent(`organization:${organization}`)}`),
-  P("10 Plan", "availability", "/calendar?tab=availability"),
-  P("10 Plan", "subscribe", "/calendar?tab=subscribe"),
+  P("10 Plan", "availability", "/calendar?of=me&tab=availability"),
+  P("10 Plan", "subscribe", "/calendar?of=me&tab=subscribe"),
   P("10 Plan", "teams", "/teams"),
   P("10 Plan", "team", `/teams/${team}`),
   P("10 Plan", "team-welcome", `/teams/${welcome}`),
@@ -169,7 +169,7 @@ const PAGES = [
   // The same date's page, in Plan (its paths match Oneverse's).
   P("10 Plan", "event-date", null, { from: `${ONEVERSE}/`, link: 'a[href*="/events/"]', on: PLANIVERSE }),
   P("10 Plan", "notifications", "/notifications"),
-  P("10 Plan", "settings-plan", "/settings/plan"),
+  P("10 Plan", "settings-calendar", "/settings/calendar"),
   // Admin.
   ...ADMIN.map((section) => O("11 Admin", section || "overview", `/admin${section ? `/${section}` : ""}`)),
   // Signed out.

@@ -578,7 +578,7 @@ export class TeamEventsService {
     const team = await this.teamName(teamId);
     const people = [...new Set(signedUp.map((one) => one.userId))];
     await this.notifications.notify(
-      people.map((userId) => ({ userId, kind: "EVENT_CANCELLED", data: { event: event.title, team }, url: "/calendar", teamId })),
+      people.map((userId) => ({ userId, kind: "EVENT_CANCELLED", data: { event: event.title, team }, url: "/calendar?of=me", teamId })),
       by,
     );
   }

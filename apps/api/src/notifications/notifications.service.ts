@@ -4,7 +4,7 @@ import { ANNOUNCEMENT_KINDS, isPushEndpoint, notificationPreferences, quietHours
 import type { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import { NOTIFICATIONS_QUEUE } from "../jobs/jobs.constants.js";
-import { planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
+import { oneverseUrl, planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
 import { redis } from "../jobs/redis.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { getEffectiveNotificationSettings, getPushConfig, pushTestOrigins } from "./notification-settings.js";
@@ -16,6 +16,8 @@ export interface DeliverJob {
   webUrl: string;
   /** Planiverse's (issue #241), when it's deployed; jobs queued before it have none. */
   planiverseUrl?: string | null;
+  /** Oneverse's (issue #948): where an email of Plan's opens for someone who doesn't have Plan. */
+  oneverseUrl?: string | null;
 }
 
 /** A batch it didn't reach everyone with is tried again for the others (issue #776): after 30 s, then 1, 2 and 4 minutes. */
@@ -78,7 +80,7 @@ export class NotificationsService {
     // Their bells, live (issue #27).
     await announceNotifications([...new Set(sent.map((one) => one.userId))]);
     // Already in the bell; the email can wait for the queue, but a queue that's down mustn't fail the change.
-    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: songverseUrl(), planiverseUrl: planiverseUrl() } satisfies DeliverJob, DELIVER_OPTIONS).catch((error: unknown) => {
+    await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: songverseUrl(), planiverseUrl: planiverseUrl(), oneverseUrl: oneverseUrl() } satisfies DeliverJob, DELIVER_OPTIONS).catch((error: unknown) => {
       this.logger.warn(`Notifications not queued for email: ${error instanceof Error ? error.message : String(error)}`);
     });
     return sent.length;

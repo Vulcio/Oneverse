@@ -443,7 +443,7 @@ export function LanguageCard({ api, locale, theme, applyTheme = setThemeChoice }
   );
 }
 
-/** Calendars' first day of the week (issue #235), in Plan's settings (issue #540): Automatic follows the language. */
+/** Calendars' first day of the week (issue #235), in Settings' Calendar and availability (issue #948): Automatic follows the language. */
 export function WeekStartCard({ api, weekStartsOn, description }: { api: ApiClient; weekStartsOn: 0 | 1 | 6 | null; description?: string }) {
   const { t } = useTranslation();
   const router = useRouter();

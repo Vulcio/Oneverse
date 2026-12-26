@@ -9,12 +9,11 @@ import { cn } from "@oneverse/ui/lib/utils";
 import { loadApps } from "../apps";
 import { oneverseUrl } from "../public-env";
 
-/** A section of Settings (issue #540): the account's and notifications, in every app, then each app's. */
-export type SettingsSectionKey = "account" | "notifications" | "backups" | "songverse" | "plan";
+/** A section of Settings (issue #540): the account's, notifications and one's calendar, in every app, then each app's. */
+export type SettingsSectionKey = "account" | "notifications" | "calendar" | "backups" | "songverse";
 
 const APP_SECTIONS: { key: SettingsSectionKey; app: AppKey }[] = [
   { key: "songverse", app: "songverse" },
-  { key: "plan", app: "plan" },
 ];
 
 export type SettingsItem = { key: SettingsSectionKey; group: "every" | "apps"; href: string; external: boolean };
@@ -24,7 +23,7 @@ export const settingsApp = (t: TFunction, item: SettingsItem) => (item.key === "
 
 /**
  * The sections an app's Settings lists (issue #540): Account,
- * Notifications and Backups, then the settings of each app they can open - this app's
+ * Notifications, Calendar and availability, and Backups, then the settings of each app they can open - this app's
  * shown here (`here`), another's opening in that app.
  */
 export function useSettingsSections(api: { listMyApps(): Promise<{ app: AppKey; url: string }[]> }, here: readonly SettingsSectionKey[]): SettingsItem[] {
@@ -35,6 +34,8 @@ export function useSettingsSections(api: { listMyApps(): Promise<{ app: AppKey; 
   const items: SettingsItem[] = [
     { key: "account", group: "every", href: "/settings/account", external: false },
     { key: "notifications", group: "every", href: "/settings/notifications", external: false },
+    // One's own (issue #948): days away, the calendar.
+    { key: "calendar", group: "every", href: "/settings/calendar", external: false },
     // They hold what one has in every app: Oneverse's (issue #849).
     { key: "backups", group: "every", href: here.includes("backups") ? "/settings/backups" : `${oneverseUrl()}/settings/backups`, external: !here.includes("backups") },
   ];

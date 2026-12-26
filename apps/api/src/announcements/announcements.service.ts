@@ -4,7 +4,7 @@ import type { AnnouncementTexts, CreateAnnouncementRequest, SaveOrganizationAnno
 import { Prisma } from "@oneverse/db";
 import type { Queue } from "bullmq";
 import type { AuthenticatedUser } from "../common/types/authenticated-request.js";
-import { planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
+import { oneverseUrl, planiverseUrl, songverseUrl } from "../common/utils/web-apps.js";
 import { serverVersion } from "../common/version.js";
 import { NOTIFICATIONS_QUEUE } from "../jobs/jobs.constants.js";
 import { announceNotifications } from "../notifications/notifications.service.js";
@@ -20,6 +20,7 @@ export interface AnnounceJob {
   announcementId: string;
   webUrl: string;
   planiverseUrl?: string | null;
+  oneverseUrl?: string | null;
 }
 
 /** The docs' What's new page, where a release's draft leads (issue #536). */
@@ -167,7 +168,7 @@ export class AnnouncementsService implements OnModuleInit {
       // Only the first send wins, even two at once.
       const { count } = await this.prisma.client.announcement.updateMany({ where: { id, sentAt: null }, data: { sentAt: new Date(), recipients } });
       if (count === 1) {
-        await this.queue.add("announce", { announcementId: id, webUrl: songverseUrl(), planiverseUrl: planiverseUrl() } satisfies AnnounceJob, { removeOnComplete: 100, removeOnFail: 100, attempts: 3, backoff: { type: "exponential", delay: 10_000 } });
+        await this.queue.add("announce", { announcementId: id, webUrl: songverseUrl(), planiverseUrl: planiverseUrl(), oneverseUrl: oneverseUrl() } satisfies AnnounceJob, { removeOnComplete: 100, removeOnFail: 100, attempts: 3, backoff: { type: "exponential", delay: 10_000 } });
       }
     }
     return this.summary(await this.find(id));

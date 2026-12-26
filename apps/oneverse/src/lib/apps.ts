@@ -24,8 +24,8 @@ export function appAddresses() {
 }
 
 /** The paths Plan has (as planiverse's planning-host.ts): a notification's path that isn't one opens in Songverse. */
-/** The home's own pages a notification opens here: a date's (issue #575), a set's running order (issue #521), Admin's (issue #850). */
-const HOME_PATHS = /^\/(admin(\/|$|[?#])|events\/|series\/|teams(\/|$|[?#])|requests(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
+/** The home's own pages a notification opens here: one's calendar (issue #948), a date's (issue #575), a set's running order (issue #521), Admin's (issue #850). */
+const HOME_PATHS = /^\/(calendar(\/|$|[?#])|admin(\/|$|[?#])|events\/|series\/|teams(\/|$|[?#])|requests(\/|$|[?#])|sets\/[^/?#]+($|[?#]))/;
 
 const PLAN_PATHS = /^\/(calendar|teams|organizations|account|notifications)(\/|$|[?#])/;
 
@@ -47,7 +47,7 @@ export function planningHost(): PlanningHost {
       organizations: `${planning}/organizations`,
       team: (teamId) => `/teams/${teamId}`,
       // A calendar is Plan's Calendar section, where Plan is deployed.
-      ...(plan ? { calendar: (of: string) => (of === "me" ? `${plan}/calendar` : `${plan}/calendar?of=${encodeURIComponent(of)}`) } : {}),
+      ...(plan ? { calendar: (of: string) => `${plan}/calendar?of=${encodeURIComponent(of)}` } : {}),
       // A team's events and event types are made in Plan where it's deployed (issue #551), here otherwise.
       manageEvents: (of) => (plan ? `${plan}/calendar?of=${encodeURIComponent(of)}&tab=events` : null),
       // Teams are run in Plan where it's deployed (issue #633): Oneverse is "me", Plan is "organising".

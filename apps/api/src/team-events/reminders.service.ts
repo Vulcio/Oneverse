@@ -77,7 +77,7 @@ export class RemindersService {
     const team = await this.teamName(teamId);
     const sent: NotificationInput[] = [...counts]
       .filter(([, count]) => count > 0)
-      .map(([userId, count]) => ({ userId, kind: "ANSWERS_REQUESTED", data: { team, by: row.createdBy?.displayName ?? "", deadline: dto.deadline, count }, url: "/calendar", teamId }));
+      .map(([userId, count]) => ({ userId, kind: "ANSWERS_REQUESTED", data: { team, by: row.createdBy?.displayName ?? "", deadline: dto.deadline, count }, url: "/calendar?of=me", teamId }));
     const notified = await this.notifications.notify(sent, by);
     return { ...this.summary(row), notified };
   }
@@ -170,7 +170,7 @@ export class RemindersService {
       const from = dateText(request.from);
       const counts = await this.unanswered(request.teamId, from > today ? from : today, dateText(request.to));
       deadlines += await this.notifications.notify(
-        [...counts].filter(([, missing]) => missing > 0).map(([userId, missing]) => ({ userId, kind: "ANSWER_DEADLINE", data: { team: request.team.name, deadline, count: missing }, url: "/calendar", teamId: request.teamId })),
+        [...counts].filter(([, missing]) => missing > 0).map(([userId, missing]) => ({ userId, kind: "ANSWER_DEADLINE", data: { team: request.team.name, deadline, count: missing }, url: "/calendar?of=me", teamId: request.teamId })),
       );
     }
     if (dayBefore + deadlines > 0) this.logger.log(`Reminders: ${dayBefore} for tomorrow, ${deadlines} for answers due`);

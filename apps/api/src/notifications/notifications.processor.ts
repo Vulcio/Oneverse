@@ -11,6 +11,7 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { getEffectiveNotificationSettings, getPushConfigOrError, type PushConfig } from "./notification-settings.js";
 import { announceNotifications, DELIVER_OPTIONS, type DeliverJob, type TestPushJob } from "./notifications.service.js";
 import { pushSubject, sendPush, type PushPayload } from "./push-sender.js";
+import { planShown } from "../access/plan-access.js";
 import { announcementApp, announcementFrom, announcementKind, announcementRecipients } from "../announcements/announcement-recipients.js";
 import type { AnnounceJob } from "../announcements/announcements.service.js";
 
@@ -42,6 +43,9 @@ type Rows = Awaited<ReturnType<NotificationsProcessor["load"]>>;
 function appUrl(job: DeliverJob, app: string | null): string {
   return app === "planiverse" && job.planiverseUrl ? job.planiverseUrl : job.webUrl;
 }
+
+/** The pages Oneverse has as Plan does (issue #948): one's calendar, a date, a series, a team, a set's running order. */
+const ONEVERSE_PATHS = /^\/(calendar|events|series|teams|sets)(\/|$|[?#])/;
 
 /**
  * Notifications sent out (issue #236), each batch made together:
@@ -129,7 +133,7 @@ export class NotificationsProcessor extends WorkerHost {
       });
       made += rows.length;
       await announceNotifications(users.map((user) => user.id));
-      await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, DELIVER_OPTIONS);
+      await this.queue.add("deliver", { ids: rows.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null, oneverseUrl: job.oneverseUrl ?? null } satisfies DeliverJob, DELIVER_OPTIONS);
       if (users.length < ANNOUNCE_BATCH) break;
     }
     const total = await this.prisma.client.notification.count({ where: { announcementId: announcement.id } });
@@ -142,7 +146,7 @@ export class NotificationsProcessor extends WorkerHost {
     return this.prisma.client.notification.findMany({
       where: { id: { in: ids }, ...where },
       orderBy: { createdAt: "asc" },
-      include: { user: { select: { email: true, emailVerified: true, locale: true, notificationSettings: true } } },
+      include: { user: { select: { email: true, emailVerified: true, isGlobalAdmin: true, locale: true, notificationSettings: true } } },
     });
   }
 
@@ -188,13 +192,16 @@ export class NotificationsProcessor extends WorkerHost {
       // One link: the first one's (they're about the same thing), else My calendar - in its app (issue #241).
       const linkFor = (row: (typeof wanted)[number]) => notificationUrl({ kind: row.kind as NotificationKind, data: row.data as NotificationData, url: row.url }, user.locale);
       const first = wanted.find((row) => linkFor(row)) ?? wanted[0]!;
-      const path = linkFor(first) ?? "/calendar";
+      const path = linkFor(first) ?? "/calendar?of=me";
+      const plans = first.app === "planiverse" && !!job.planiverseUrl;
+      // Someone who runs nothing in Plan (issue #948) reads it in Oneverse, where their dates are.
+      const own = plans && job.oneverseUrl && ONEVERSE_PATHS.test(path) && !(await planShown(this.prisma.client, { id: first.userId, isGlobalAdmin: user.isGlobalAdmin })) ? job.oneverseUrl : null;
       await sendNotificationEmail(user.email, {
         ...email,
-        open: messages.notifications.email.open.replace("{{app}}", first.app === "planiverse" && job.planiverseUrl ? "Oneverse Plan" : first.app === "slides" && first.url ? "Oneverse Slides" : "Songverse"),
-        url: linkOf(job, first.app, path),
+        open: messages.notifications.email.open.replace("{{app}}", own ? "Oneverse" : plans ? "Oneverse Plan" : first.app === "slides" && first.url ? "Oneverse Slides" : "Songverse"),
+        url: own ? `${own}${path}` : linkOf(job, first.app, path),
         why: messages.notifications.email.why,
-        settingsUrl: `${appUrl(job, first.app)}/settings/notifications`,
+        settingsUrl: `${own ?? appUrl(job, first.app)}/settings/notifications`,
       });
     }
     await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { emailedAt: new Date() } });
@@ -236,14 +243,14 @@ export class NotificationsProcessor extends WorkerHost {
       if (end) {
         // Quiet hours: held until they end, then looked at again (they may have changed).
         // Named after this job, so its next try doesn't hold them twice.
-        await this.queue.add("push", { ids: list.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null } satisfies DeliverJob, { delay: Math.max(0, Date.parse(end) - Date.now()), jobId: `held-${jobId}-${list[0]!.id}`, ...DELIVER_OPTIONS });
+        await this.queue.add("push", { ids: list.map((row) => row.id), webUrl: job.webUrl, planiverseUrl: job.planiverseUrl ?? null, oneverseUrl: job.oneverseUrl ?? null } satisfies DeliverJob, { delay: Math.max(0, Date.parse(end) - Date.now()), jobId: `held-${jobId}-${list[0]!.id}`, ...DELIVER_OPTIONS });
         return false;
       }
       const messages = MESSAGES[user.locale] ?? en;
       const text = notificationPush(wanted.map((row) => ({ kind: row.kind as NotificationKind, data: row.data as NotificationData })), messages, user.locale);
       // The number on the app's icon (issue #407), as the bell counts it.
       const unread = await this.prisma.client.notification.count({ where: { userId: list[0]!.userId, readAt: null } });
-      const sent = await this.toDevices(devices, { ...text, url: (first && linkFor(first)) ?? "/calendar", tag: wanted.length === 1 ? wanted[0]!.id : undefined, unread }, config!, job.webUrl);
+      const sent = await this.toDevices(devices, { ...text, url: (first && linkFor(first)) ?? "/calendar?of=me", tag: wanted.length === 1 ? wanted[0]!.id : undefined, unread }, config!, job.webUrl);
       reached = sent.sent > 0;
     }
     await this.prisma.client.notification.updateMany({ where: { id: { in: list.map((row) => row.id) } }, data: { pushedAt: new Date() } });

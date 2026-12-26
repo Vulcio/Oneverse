@@ -1,10 +1,11 @@
 // Notifications to the right app (issue #241): one about a group that only
 // plans, or an organisation's event, is Planiverse's - its email links to
-// Planiverse, its push goes to the devices turned on in Planiverse; one
+// Planiverse for those who run something there and to Oneverse for the others
+// (issue #948), its push goes to the devices turned on in Planiverse; one
 // about a Songverse team stays Songverse's. Someone with no device of that
 // app gets it on the ones they have.
 import { existsSync, readFileSync } from "node:fs";
-import { API, PLANIVERSE, WEB, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
+import { API, ONEVERSE, PLANIVERSE, WEB, call, check, finish, sql, stamp, user } from "../lib/harness.mjs";
 import { startFakePush } from "../lib/fake-push.mjs";
 
 const WORKER_LOG = process.env.E2E_WORKER_LOG ?? "/tmp/worker.log";
@@ -62,7 +63,8 @@ try {
   check("a date of a group that only plans cancelled: Planiverse's", await until(() => sql(`select count(*) from "Notification" where "userId"='${singer.id}' and app='planiverse'`) === "1"));
   check("…pushed to the device turned on in Planiverse, not the other", (await until(() => push.for(phone).length === 1)) && push.for(laptop).length === 0, `${push.for(phone).length} ${push.for(laptop).length}`);
   // The date's page there (issue #575).
-  check("…its email opens Planiverse", await until(() => workerLog().includes(`Open in Oneverse Plan: ${PLANIVERSE}${welcomeDate.replace(/^\/teams\/[^/]+/, "").replace("/dates/", "/")}`)), workerLog().slice(-600));
+  // A member who runs nothing in Plan reads it in Oneverse (issue #948).
+  check("…its email opens Oneverse", await until(() => workerLog().includes(`Open in Oneverse: ${ONEVERSE}${welcomeDate.replace(/^\/teams\/[^/]+/, "").replace("/dates/", "/")}`)), workerLog().slice(-600));
   check("someone with only a Songverse device gets it there", await until(() => push.for(usherLaptop).length === 1));
 
   await call(admin, "PATCH", musicDate, { cancelled: true });

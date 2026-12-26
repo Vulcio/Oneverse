@@ -5,8 +5,8 @@ description: Settings - your profile, language and appearance, sign-in, notifica
 
 Everything about you is under **Settings**: choose your picture at the bottom of the sidebar, then **Settings**. It's the same page in every app. On a computer its sections are listed down the side; on a phone, pick one from the list at the top.
 
-- **Every app**: **Account** and **Notifications** - the same wherever you change them - and **Backups**, at Oneverse.
-- **App settings**: **Songverse** and **Oneverse Plan**, each app's own. The app you're in shows its own; another app's opens in that app.
+- **Every app**: **Account**, **Notifications** and **Calendar and availability** - the same wherever you change them - and **Backups**, at Oneverse.
+- **App settings**: **Songverse**, Songverse's own. From another app, it opens in Songverse.
 
 Links to the old pages (the Dashboard's settings, **Account settings**) bring you here.
 
@@ -51,7 +51,7 @@ The AI apps (Claude, ChatGPT, Codex…) you let use your Oneverse, with the addr
 
 ## Summaries
 
-**Account** also sums up the rest: how many notification sections reach you, and your quiet hours (**Open** goes to **Notifications**), and your coming days away (**Change** goes to the **Oneverse Plan** settings).
+**Account** also sums up the rest: how many notification sections reach you, and your quiet hours (**Open** goes to **Notifications**), and your coming days away (**Change** goes to **Calendar and availability**).
 
 ## Notifications
 
@@ -101,10 +101,10 @@ They're where every mode starts: the [Display](/display/) panel changes them for
 
 Files you upload to your own songs (PDFs, audio, ChordPro files), presentations, quizzes and screen templates count toward your storage limit; what you add to a team's counts toward the team's pool instead. Over your limit, you keep every file but can't add more until you're under it. The **Storage** card shows how much you use. Ask an admin if you need more: they give storage tiers as roles.
 
-## Oneverse Plan
+## Calendar and availability
 
-**Settings** > **Oneverse Plan**, in Oneverse Plan and in Songverse:
+**Settings** > **Calendar and availability**, in Oneverse, Oneverse Plan and Songverse:
 
-- **Availability** - your days away, for all your teams: every date in them reads **Can't make it** unless you answer it (see [Availability](/teams/#availability)). **My calendar** keeps its own **Availability** too.
-- **First day of the week** - where every calendar's weeks start: **Automatic (from the language)** - Sunday in English, Monday in French - or always **Monday**, **Sunday** or **Saturday**. Songverse's calendar follows it too.
+- **Availability** - your days away, for all your teams: every date in them reads **Can't make it** unless you answer it (see [Availability](/teams/#availability)). The same list is under the month on Oneverse's **Calendar**, where **Days away** leads, and on **My calendar**.
+- **First day of the week** - where every calendar's weeks start: **Automatic (from the language)** - Sunday in English, Monday in French - or always **Monday**, **Sunday** or **Saturday**.
 - **Calendar link** - your dates in another calendar app (see [Your calendar link](/teams/#your-calendar-link)).

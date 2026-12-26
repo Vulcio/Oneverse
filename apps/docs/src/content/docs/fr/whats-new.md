@@ -20,9 +20,13 @@ Ce qui a changé à chaque version, de la plus récente à la plus ancienne. Qua
 
 ### Paramètres
 
-- Une seule page **Paramètres**, la même dans toutes les applications : **Compte** et **Notifications** pour toutes, puis ceux de chaque application (**Songverse**, **Oneverse Plan**). Votre nom en deux parties, le clair ou le sombre gardé sur votre compte, un mot de passe que vous pouvez changer, et des notifications par sections, à activer d'un coup ou une par une (voir [Votre compte](/fr/account/)).
+- Une seule page **Paramètres**, la même dans toutes les applications : **Compte**, **Notifications** et **Calendrier et disponibilités** pour toutes, puis ceux de Songverse. Votre nom en deux parties, le clair ou le sombre gardé sur votre compte, un mot de passe que vous pouvez changer, et des notifications par sections, à activer d'un coup ou une par une (voir [Votre compte](/fr/account/)).
 - Les **Sauvegardes** sont dans vos paramètres Oneverse, puisqu'elles contiennent vos présentations et vos quiz autant que vos chants (voir [Sauvegardes](/fr/backups/)).
 - L'**administration** passe de Songverse à Oneverse, un seul endroit pour tout le serveur, ses pages regroupées. Ouvrez-la depuis n'importe quelle application, sous **Changer d'application** (voir [Administrateurs globaux](/fr/admin/#administrateurs-globaux)).
+
+### Oneverse et Oneverse Plan
+
+- Oneverse, c'est ce qui est à vous ; Oneverse Plan, c'est pour organiser. Vos absences et votre lien de calendrier sont maintenant dans le **Calendrier** d'Oneverse et dans ses paramètres ; Plan n'est listé que si vous gérez une équipe ou une organisation, et s'ouvre sur ce que vous gérez (voir [Qui l'a](/fr/plan/#qui-la)).
 
 ### Annonces
 

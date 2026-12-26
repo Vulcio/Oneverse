@@ -36,7 +36,7 @@ export function awayWords(range: AwayDays, t: TFunction, locale: string): string
   return range.from === range.to ? t("settings.awayDay", { from }) : t("settings.awayRange", { from, to: formatSetDate(range.to, locale) });
 }
 
-/** On the Account settings (issue #540): the coming days away, with a way to change them in Plan's settings. */
+/** On the Account settings (issue #540): the coming days away, with a way to change them in Calendar and availability. */
 export function AvailabilitySummaryCard({ href }: { href: string }) {
   const { api } = usePlanning();
   const { t, i18n } = useTranslation();

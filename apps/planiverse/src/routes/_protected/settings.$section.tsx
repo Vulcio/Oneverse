@@ -3,10 +3,10 @@ import { OneverseAccountCard, WeekStartCard } from "@oneverse/app/components/acc
 import { SettingsPage, settingsSection } from "@oneverse/app/components/settings-page";
 import { NotificationSettingsCard } from "@oneverse/planning/components/notification-settings-card";
 import { AvailabilitySummaryCard, NotificationsSummaryCard } from "@oneverse/planning/components/settings-summaries";
-import { PlanSettings } from "@oneverse/planning/pages/plan-settings";
+import { CalendarSettings } from "@oneverse/planning/pages/calendar-settings";
 import { apiClient } from "#/lib/api-client";
 
-/** One's settings, in Plan (issue #540): the account's and notifications, and Plan's own (availability, the calendar). */
+/** One's settings, in Plan (issue #540): the account's, notifications, one's calendar and availability. */
 export const Route = createFileRoute("/_protected/settings/$section")({
   loader: () => apiClient.getMe(),
   component: SettingsRoute,
@@ -20,13 +20,14 @@ function SettingsRoute() {
       api={apiClient}
       profile={profile}
       section={settingsSection(section)}
-      apps={{ plan: <PlanSettings weekStart={<WeekStartCard api={apiClient} weekStartsOn={profile.weekStartsOn} />} /> }}
+      apps={{}}
       signIn={<OneverseAccountCard email={profile.email} />}
       notifications={<NotificationSettingsCard />}
+      calendar={<CalendarSettings weekStart={<WeekStartCard api={apiClient} weekStartsOn={profile.weekStartsOn} />} />}
       summaries={
         <>
           <NotificationsSummaryCard href="/settings/notifications" />
-          <AvailabilitySummaryCard href="/settings/plan" />
+          <AvailabilitySummaryCard href="/settings/calendar" />
         </>
       }
     />

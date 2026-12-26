@@ -1,17 +1,16 @@
-import type { AwayDays, TeamEventType } from "@oneverse/core";
+import type { TeamEventType } from "@oneverse/core";
 import { CalendarDays, Link2, Plane, Repeat, Shapes } from "lucide-react";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@oneverse/ui/components/button";
-import { FieldError } from "@oneverse/ui/components/field";
 import { Label } from "@oneverse/ui/components/label";
 import { NativeSelect } from "@oneverse/ui/components/native-select";
 import { cn } from "@oneverse/ui/lib/utils";
-import { AwayDaysCard } from "../components/away-days-card";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { EventTypesDialog } from "../components/event-types";
 import { usePartLabel } from "../components/lineup";
 import { MyMonthCalendar, OrganizationMonthCalendar, TeamMonthCalendar, monthOrNow } from "../components/month-calendar";
+import { MyAwayDays } from "../components/my-away-days";
 import { TeamCalendar } from "../components/team-calendar";
 import { createDeviceStore } from "@oneverse/ui/lib/device-store";
 import { usePlanning } from "../host";
@@ -167,7 +166,10 @@ export function CalendarSection({ data, tab: asked, onChange }: { data: Calendar
           ) : tab === "subscribe" ? (
             <CalendarFeedCard owner={chosen.kind === "me" ? null : chosen.kind === "team" ? { teamId: chosen.team.id } : { organizationId: chosen.data.organization.id }} canManage={chosen.kind === "me" || isAdmin} />
           ) : tab === "availability" ? (
-            <Availability />
+            <>
+              <p className="text-sm text-muted-foreground">{t("calendarSection.availabilityHint")}</p>
+              <MyAwayDays />
+            </>
           ) : chosen.kind === "me" ? (
             <MyCalendarPage section />
           ) : chosen.kind === "team" ? (
@@ -192,41 +194,6 @@ export function CalendarSection({ data, tab: asked, onChange }: { data: Calendar
         </div>
       </div>
     </div>
-  );
-}
-
-/** One's away days (issue #235): every date in them that isn't answered says Not available. */
-function Availability() {
-  const { api } = usePlanning();
-  const { t } = useTranslation();
-  const [away, setAway] = useState<AwayDays[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => setAway(await api.listMyAway()), []);
-  useEffect(() => {
-    void load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [load]);
-  const act = async (work: () => Promise<unknown>) => {
-    setError(null);
-    try {
-      await work();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  };
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">{t("calendarSection.availabilityHint")}</p>
-      {error ? <FieldError>{error}</FieldError> : null}
-      {away ? (
-        <AwayDaysCard
-          away={away}
-          onAdd={(range) => act(() => api.addMyAway(range))}
-          onUpdate={(id, range) => act(() => api.updateMyAway(id, range))}
-          onRemove={(id) => act(() => api.removeMyAway(id))}
-        />
-      ) : null}
-    </>
   );
 }
 

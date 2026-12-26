@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmailCard, PasskeysCard, PasswordCard } from "@oneverse/app/components/account-cards";
+import { EmailCard, PasskeysCard, PasswordCard, WeekStartCard } from "@oneverse/app/components/account-cards";
 import { ArchivesCard } from "@oneverse/app/components/archives-card";
 import { ConnectedAppsCard } from "@oneverse/app/components/connected-apps-card";
 import { AwaitingApprovalCard } from "@oneverse/app/components/awaiting-approval";
 import { SettingsPage, settingsSection } from "@oneverse/app/components/settings-page";
 import { NotificationSettingsCard } from "@oneverse/planning/components/notification-settings-card";
-import { NotificationsSummaryCard } from "@oneverse/planning/components/settings-summaries";
+import { AvailabilitySummaryCard, NotificationsSummaryCard } from "@oneverse/planning/components/settings-summaries";
+import { CalendarSettings } from "@oneverse/planning/pages/calendar-settings";
 import { apiClient } from "#/lib/api-client";
 
 /**
  * One's settings at Oneverse (issues #303, #540): the account - with its
  * email, password, passkeys and connected AI apps (issue #751),
- * Oneverse's - and notifications; each app's
+ * Oneverse's - notifications, and one's calendar and
+ * availability (issue #948); each app's
  * own open in that app. Backups (issue #849) hold what one has in every app, so they're here. Waiting for an organisation's approval (issue
  * #533), where it stands comes first.
  */
@@ -40,8 +42,16 @@ function SettingsRoute() {
         </>
       }
       notifications={<NotificationSettingsCard />}
+      calendar={<CalendarSettings weekStart={<WeekStartCard api={apiClient} weekStartsOn={profile.weekStartsOn} />} />}
       backups={<ArchivesCard api={apiClient} owner={{ scope: "user" }} />}
-      summaries={waiting ? null : <NotificationsSummaryCard href="/settings/notifications" />}
+      summaries={
+        waiting ? null : (
+          <>
+            <NotificationsSummaryCard href="/settings/notifications" />
+            <AvailabilitySummaryCard href="/settings/calendar" />
+          </>
+        )
+      }
     />
   );
 }

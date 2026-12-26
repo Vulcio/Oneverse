@@ -38,7 +38,7 @@ Vous vous connectez sur Oneverse, puis revenez dans l'application ouverte. Une f
 
 ## Votre propre Songverse
 
-Sur un serveur sans organisations, Songverse est à tout le monde. Avec des organisations, il est à vous quand vous êtes dans une équipe qui l'utilise, quand vous êtes l'administrateur du serveur, ou quand vous activez le vôtre : vos chants et grilles, et les recueils de votre organisation à lire. Sans lui, Songverse affiche **Songverse n'est pas encore à vous** avec **Activer mon Songverse** ; l'app Oneverse et Plan sont à vous dans tous les cas, tout comme le déroulé d'un déroulé - pour chercher les chants que vous pouvez lire et demander ceux que vous ne trouvez pas (voir [Demander un chant](/fr/sets/#demander-un-chant)).
+Sur un serveur sans organisations, Songverse est à tout le monde. Avec des organisations, il est à vous quand vous êtes dans une équipe qui l'utilise, quand vous êtes l'administrateur du serveur, ou quand vous activez le vôtre : vos chants et grilles, et les recueils de votre organisation à lire. Sans lui, Songverse affiche **Songverse n'est pas encore à vous** avec **Activer mon Songverse** ; l'app Oneverse est à vous dans tous les cas, tout comme le déroulé d'un déroulé - pour chercher les chants que vous pouvez lire et demander ceux que vous ne trouvez pas (voir [Demander un chant](/fr/sets/#demander-un-chant)).
 
 **Mon Songverse**, dans **Paramètres** > **Compte** de chaque application, dit comment vous l'avez et active ou désactive le vôtre. Désactivé, vos chants restent : vous les rouvrez en le réactivant, ou via une équipe qui utilise Songverse. Tous ceux qui avaient déjà leurs propres chants, ou n'étaient dans aucune équipe, l'ont activé.
 
@@ -48,14 +48,14 @@ Quand vous vous connectez vous-même sur Oneverse (pas depuis une application), 
 
 ![L'accueil d'Oneverse](../../../assets/screenshots/fr/home.jpg)
 
-- **Vos applications** : [Oneverse Plan](/fr/plan/) quand votre serveur l'a ; Songverse quand il est à vous (ci-dessous), ou **Activer mon Songverse** quand il ne l'est pas encore ; et **Screen** (la console qui pilote les écrans, voir [Écrans](/fr/screens/)) quand votre serveur l'a et que vous utilisez Songverse ou que votre rôle pilote les écrans.
+- **Vos applications** : [Oneverse Plan](/fr/plan/) quand votre serveur l'a et que vous gérez une équipe ou une organisation (voir [Qui l'a](/fr/plan/#qui-la)) ; Songverse quand il est à vous (ci-dessous), ou **Activer mon Songverse** quand il ne l'est pas encore ; et **Screen** (la console qui pilote les écrans, voir [Écrans](/fr/screens/)) quand votre serveur l'a et que vous utilisez Songverse ou que votre rôle pilote les écrans.
 - **Vos prochaines dates** : les dates à venir de vos équipes, auxquelles vous répondez sur place - Je m'inscris, Si besoin, Pas disponible - comme dans [Mon calendrier](/fr/teams/#calendrier) ; le titre d'une date ouvre [sa page](/fr/teams/#la-page-dune-date). **Ouvrir le calendrier** les montre toutes.
-- **Calendrier**, dans la barre latérale : les dates de vos équipes, un mois à la fois (voir [Le mois](#le-mois)).
+- **Calendrier**, dans la barre latérale : les dates de vos équipes, un mois à la fois, et vos absences (voir [Le mois](#le-mois)).
 - **Postes ouverts** : les parties qu'un autre groupe de votre organisation a ouvertes au vôtre (voir [Organisations](/fr/organizations/)), à prendre d'ici.
 - **Nouvelles** : les annonces qui vous ont été envoyées - de votre organisation, de vos équipes, de votre serveur. **Toutes les notifications** ouvre le reste. La cloche en haut liste tout, de toutes les applications.
 - **Vos équipes** : chacune ouvre sa page ici, pour voir qui en fait partie, la rejoindre ou la quitter ; **Toutes vos équipes** (ou **Équipes** dans la barre latérale) les liste toutes. Les équipes se créent et se gèrent dans [Oneverse Plan](/fr/plan/) quand votre serveur l'a : **Nouvelle équipe dans Plan** et, pour les administrateurs d'une équipe, **La gérer dans Plan** (voir [Équipes](/fr/teams/#créer-une-équipe-et-inviter)).
 - **Suivre** : le site web, les réseaux sociaux et les groupes WhatsApp de votre organisation, tirés de sa marque (voir [Marques](/fr/brands/)). Seuls ses membres les voient.
-- **Réglages** : votre profil, votre photo, votre langue et vos clés d'accès (aussi **Paramètres**, sous votre photo en bas de la barre latérale), et la façon dont les notifications vous parviennent (voir [Votre compte](/fr/account/)).
+- **Réglages** : votre profil, votre photo, votre langue et vos clés d'accès (aussi **Paramètres**, sous votre photo en bas de la barre latérale), la façon dont les notifications vous parviennent, et votre calendrier et vos disponibilités (voir [Votre compte](/fr/account/)).
 
 Dans plusieurs organisations, la liste en haut choisit celle que montre l'accueil : ses équipes, ses nouvelles et ses liens. Cet appareil s'en souvient.
 
@@ -64,6 +64,8 @@ Oneverse, c'est ce qui est à vous - vos dates, vos réponses, vos équipes et v
 ### Le mois
 
 **Calendrier**, dans la barre latérale d'Oneverse, montre un mois en grille : chaque date est une pastille sur son jour, à la couleur de son équipe, marquée de votre réponse - **Vous y êtes**, **Inscrit**, **Si besoin**, **Pas disponible** ou **Attend votre réponse**. Les flèches changent de mois et **Aujourd'hui** revient à celui-ci ; l'adresse le garde. Choisissez un jour et ses dates s'affichent à côté du mois, avec vos réponses comme sur l'accueil ; le titre d'une date ouvre sa page. Quand des dates attendent votre réponse, une barre au-dessus du mois dit combien, et **Répondre** choisit la première. Avec plusieurs équipes, **Équipes affichées** masque ou montre les dates de chacune sur cet appareil. Sur un téléphone, le mois est petit, un point pour chaque date, et les dates du jour sont en dessous.
+
+Sous le mois, **Absences** (aussi un bouton en haut) garde les jours où vous ne pouvez pas servir, pour toutes vos équipes : chaque date pendant celles-ci indique **Pas disponible**, sauf si vous y répondez (voir [Disponibilités](/fr/teams/#disponibilités)). À côté, votre [lien de calendrier](/fr/teams/#votre-lien-de-calendrier).
 
 ## Changer d'application
 

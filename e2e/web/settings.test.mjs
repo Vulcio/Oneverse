@@ -30,7 +30,7 @@ try {
     await account.getByTestId("notifications-summary").waitFor();
     await account.getByTestId("availability-summary").waitFor();
     // Every app's, then this app's own.
-    for (const key of ["account", "notifications", "songverse", "plan"]) await page.getByTestId(`settings-tab-${key}`).waitFor();
+    for (const key of ["account", "notifications", "calendar", "songverse"]) await page.getByTestId(`settings-tab-${key}`).waitFor();
     if ((await page.getByTestId("settings-tab-account").getAttribute("aria-current")) !== "page") throw new Error("Account not marked");
     await page.screenshot({ path: `${SP}/settings-account.png`, fullPage: true });
   });
@@ -82,15 +82,15 @@ try {
     await page.screenshot({ path: `${SP}/settings-notifications.png`, fullPage: true });
   });
 
-  await step("Songverse's and Oneverse Plan's own", async () => {
+  await step("Songverse's own, and Calendar and availability in every app (issue #948)", async () => {
     await page.getByTestId("settings-tab-songverse").click();
     await page.waitForURL(`${WEB}/settings/songverse`);
     await page.getByTestId("songverse-settings").waitFor();
     // Backups (issue #849) are Oneverse's: what one has in every app is in them.
     if ((await page.getByTestId("settings-tab-backups").getAttribute("href")) !== `${ONEVERSE}/settings/backups`) throw new Error("Backups should open Oneverse");
-    await page.getByTestId("settings-tab-plan").click();
-    await page.waitForURL(`${WEB}/settings/plan`);
-    await page.getByTestId("plan-settings").getByTestId("week-start").waitFor();
+    await page.getByTestId("settings-tab-calendar").click();
+    await page.waitForURL(`${WEB}/settings/calendar`);
+    await page.getByTestId("calendar-settings").getByTestId("week-start").waitFor();
   });
 
   await step("a phone: the sections in a list at the top", async () => {
@@ -106,13 +106,13 @@ try {
     await page.screenshot({ path: `${SP}/settings-phone.png`, fullPage: true });
   });
 
-  await step("Oneverse Plan: the same page, with its own section", async () => {
+  await step("Oneverse Plan: the same page; the old address of its section opens Calendar and availability", async () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${PLANIVERSE}/account`);
     await page.waitForURL(`${PLANIVERSE}/settings/account`);
     await page.getByTestId("settings-account").waitFor();
     await page.goto(`${PLANIVERSE}/settings/plan`);
-    await page.getByTestId("plan-settings").waitFor();
+    await page.getByTestId("calendar-settings").waitFor();
   });
 
   await step("no page errors", async () => {

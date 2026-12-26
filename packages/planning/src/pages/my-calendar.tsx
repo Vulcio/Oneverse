@@ -1,8 +1,8 @@
-import { addDays, localDate, type AwayDays, type CustomInstrument, type MyEventDate, type OpenPlace } from "@oneverse/core";
+import { addDays, localDate, type CustomInstrument, type MyEventDate, type OpenPlace } from "@oneverse/core";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AwayDaysCard } from "../components/away-days-card";
+import { MyAwayDays } from "../components/my-away-days";
 import { CalendarFeedCard } from "../components/calendar-feed-card";
 import { OpenPlacesCard } from "../components/open-places-card";
 import { EventDateRow, eventDatesKey, groupEventDates } from "../components/event-date-row";
@@ -29,7 +29,6 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
   const router = useRouter();
   const [weeks, setWeeks] = useState(SHOWN_WEEKS);
   const [dates, setDates] = useState<MyEventDate[][] | null>(null);
-  const [away, setAway] = useState<AwayDays[]>([]);
   // Open places in other groups one may take (issue #528).
   const [openPlaces, setOpenPlaces] = useState<OpenPlace[]>([]);
   const [taking, setTaking] = useState(false);
@@ -44,9 +43,8 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
 
   const load = useCallback(async () => {
     const today = addDays(localDate(new Date(), browserZone()), -1);
-    const [found, ranges, open, teams] = await Promise.all([
+    const [found, open, teams] = await Promise.all([
       api.listMyEventDates(today, addDays(today, weeks * 7)),
-      api.listMyAway(),
       api.listOpenPlaces(today, addDays(today, weeks * 7)).catch(() => []),
       // Songverse's teams only (issue #551): a group that only plans isn't in them, its dates are in Plan.
       songverseTeamsOnly ? api.listTeams() : planTeamsOnly ? api.listTeams(true).then((teams) => teams.filter((team) => team.usesPlan !== false)) : null,
@@ -57,7 +55,6 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
     const now = Date.now();
     // An organisation's event once for all one's groups in it.
     setDates(groupEventDates(found.filter((date) => Date.parse(date.endsAt) >= now - 12 * 3600_000 && kept(date.teamId))));
-    setAway(ranges);
   }, [weeks]);
 
   useEffect(() => {
@@ -119,12 +116,7 @@ export function MyCalendarPage({ section = false }: { section?: boolean } = {}) 
           {section ? null : (
             <>
               <CalendarFeedCard />
-              <AwayDaysCard
-                away={away}
-                onAdd={(range) => act(() => api.addMyAway(range))}
-                onUpdate={(id, range) => act(() => api.updateMyAway(id, range))}
-                onRemove={(id) => act(() => api.removeMyAway(id))}
-              />
+              <MyAwayDays onChanged={() => void load()} />
             </>
           )}
         </div>

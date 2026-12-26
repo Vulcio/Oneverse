@@ -1,12 +1,13 @@
 // The month (issue #632): Oneverse's Calendar shows one's teams' dates as a
 // grid, each a chip in its team's colour with one's answer on it; a date that
 // waits for an answer is counted and picked from the bar, answered from the
-// day beside the month, and its mark follows. Arrows and Today change the
+// day beside the month, and its mark follows. One's days away, under it, are
+// read on it too (issue #948). Arrows and Today change the
 // month; the teams shown are chosen with chips. On a phone, the month is
 // small with a dot per date, the day under it. Plan's Calendar has the month
 // beside its list.
 import { chromium } from "playwright";
-import { ONEVERSE, PLANIVERSE, api, check, finish, sql, stamp, stepper, user } from "../lib/harness.mjs";
+import { ONEVERSE, PLANIVERSE, api, check, finish, pickDay, sql, stamp, stepper, user } from "../lib/harness.mjs";
 
 let page;
 const step = stepper(() => page);
@@ -60,6 +61,21 @@ try {
     check("waiting for his answer", (await chip(`Rehearsal ${stamp}`).getAttribute("data-mark")) === "ask");
     check("only his teams' dates", (await chip(`Kids club ${stamp}`).count()) === 0);
     await page.getByTestId("month-waiting").waitFor();
+  });
+
+  await step("days away, under the month (issue #948): the date reads Can't make it, until they're removed", async () => {
+    await page.getByTestId("calendar-away").click();
+    const away = page.getByTestId("away-card");
+    await away.getByTestId("away-add-open").click();
+    // One day: picked once.
+    await pickDay(away, day);
+    await away.getByTestId("away-save").click();
+    await away.locator(`[data-away-range="${day}/${day}"]`).waitFor();
+    const marked = (mark) => page.locator(`[data-testid="month-chip"][data-mark="${mark}"]`).filter({ hasText: `Rehearsal ${stamp}` }).waitFor();
+    await marked("no");
+    await away.getByTestId("away-remove").click();
+    await marked("ask");
+    await page.getByTestId("calendar-feed").waitFor();
   });
 
   await step("the bar picks the date; answered beside the month, its mark follows", async () => {
@@ -139,6 +155,8 @@ try {
     // Plan's pages in the menu (issue #855).
     await page.goto(`${PLANIVERSE}/calendar`);
     await page.waitForLoadState("networkidle");
+    const opened = await page.getByTestId("calendar-section").getAttribute("data-calendar");
+    check("in no organisation, Plan opens on a team she runs (issue #948)", [music.id, kids.id].some((id) => opened === `team:${id}`), opened);
     await page.getByTestId("app-menu-open").click();
     await page.getByTestId("app-menu").getByRole("link", { name: "Teams", exact: true }).click();
     await page.waitForURL(`${PLANIVERSE}/teams`);

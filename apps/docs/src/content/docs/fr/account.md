@@ -5,8 +5,8 @@ description: Les paramètres - votre profil, la langue et l'apparence, la connex
 
 Tout ce qui vous concerne se trouve dans **Paramètres** : choisissez votre photo en bas de la barre latérale, puis **Paramètres**. C'est la même page dans toutes les applications. Sur un ordinateur, ses sections sont listées sur le côté ; sur un téléphone, choisissez-en une dans la liste en haut.
 
-- **Toutes les applications** : **Compte** et **Notifications** - les mêmes où que vous les changiez - et **Sauvegardes**, sur Oneverse.
-- **Paramètres des applications** : **Songverse** et **Oneverse Plan**, ceux de chaque application. Celle où vous êtes montre les siens ; ceux d'une autre s'ouvrent dans celle-ci.
+- **Toutes les applications** : **Compte**, **Notifications** et **Calendrier et disponibilités** - les mêmes où que vous les changiez - et **Sauvegardes**, sur Oneverse.
+- **Paramètres des applications** : **Songverse**, ceux qui lui sont propres. Depuis une autre application, ils s'ouvrent dans Songverse.
 
 Les liens vers les anciennes pages (les réglages du tableau de bord, **Paramètres du compte**) mènent ici.
 
@@ -51,7 +51,7 @@ Les applications d'IA (Claude, ChatGPT, Codex…) que vous laissez utiliser votr
 
 ## Résumés
 
-**Compte** résume aussi le reste : combien de sections de notifications vous arrivent, et vos heures calmes (**Ouvrir** mène à **Notifications**), et vos prochaines absences (**Modifier** mène aux paramètres d'**Oneverse Plan**).
+**Compte** résume aussi le reste : combien de sections de notifications vous arrivent, et vos heures calmes (**Ouvrir** mène à **Notifications**), et vos prochaines absences (**Modifier** mène à **Calendrier et disponibilités**).
 
 ## Notifications
 
@@ -101,10 +101,10 @@ C'est le point de départ de chaque mode : le panneau [Affichage](/fr/display/) 
 
 Les fichiers que vous ajoutez à vos propres chants (PDF, audio, fichiers ChordPro), présentations, quiz et modèles d'écran comptent dans votre limite de stockage ; ce que vous ajoutez à ceux d'une équipe compte plutôt dans l'espace de l'équipe. Au-dessus de votre limite, vous gardez tous vos fichiers, mais ne pouvez plus en ajouter tant que vous n'êtes pas repassé dessous. La carte **Stockage** montre ce que vous utilisez. Demandez à un administrateur s'il vous en faut plus : il donne des paliers de stockage sous forme de rôles.
 
-## Oneverse Plan
+## Calendrier et disponibilités
 
-**Paramètres** > **Oneverse Plan**, dans Oneverse Plan et dans Songverse :
+**Paramètres** > **Calendrier et disponibilités**, dans Oneverse, Oneverse Plan et Songverse :
 
-- **Disponibilités** - vos absences, pour toutes vos équipes : chaque date pendant celles-ci indique **Pas disponible**, sauf si vous y répondez (voir [Disponibilités](/fr/teams/#disponibilités)). **Mon calendrier** garde aussi ses **Disponibilités**.
-- **Premier jour de la semaine** - le début des semaines de tous les calendriers : **Automatique (selon la langue)** - le dimanche en anglais, le lundi en français - ou toujours **Lundi**, **Dimanche** ou **Samedi**. Le calendrier de Songverse le suit aussi.
+- **Disponibilités** - vos absences, pour toutes vos équipes : chaque date pendant celles-ci indique **Pas disponible**, sauf si vous y répondez (voir [Disponibilités](/fr/teams/#disponibilités)). La même liste est sous le mois du **Calendrier** d'Oneverse, où mène **Absences**, et dans **Mon calendrier**.
+- **Premier jour de la semaine** - le début des semaines de tous les calendriers : **Automatique (selon la langue)** - le dimanche en anglais, le lundi en français - ou toujours **Lundi**, **Dimanche** ou **Samedi**.
 - **Lien de calendrier** - vos dates dans une autre application de calendrier (voir [Votre lien de calendrier](/fr/teams/#votre-lien-de-calendrier)).

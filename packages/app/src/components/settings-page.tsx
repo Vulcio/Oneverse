@@ -8,17 +8,18 @@ import { LanguageCard, ProfileCard } from "./account-cards";
 import { MySongverseCard } from "./my-songverse";
 import { settingsApp, SettingsShell, useSettingsSections, type SettingsItem, type SettingsSectionKey } from "./settings-shell";
 
-export const SETTINGS_SECTIONS: readonly SettingsSectionKey[] = ["account", "notifications", "backups", "songverse", "plan"];
+export const SETTINGS_SECTIONS: readonly SettingsSectionKey[] = ["account", "notifications", "calendar", "backups", "songverse"];
 
-/** A route's `$section` as a section, else Account. */
+/** A route's `$section` as a section, else Account; "plan" is where Calendar and availability was before (issue #948). */
 export function settingsSection(value: string): SettingsSectionKey {
+  if (value === "plan") return "calendar";
   return (SETTINGS_SECTIONS as readonly string[]).includes(value) ? (value as SettingsSectionKey) : "account";
 }
 
 /**
  * One's Settings (issue #540), the same page in every app: the account
  * (profile, language and appearance, sign-in, and summaries of the rest)
- * and notifications in every app, backups at Oneverse, then each app's own - those this app
+ * notifications, and the calendar with one's availability in every app, backups at Oneverse, then each app's own - those this app
  * has (`apps`) shown here, the others opening in their app. Each app gives
  * what's its own: how one signs in from it, its planning parts, its
  * settings.
@@ -30,6 +31,7 @@ export function SettingsPage({
   apps,
   signIn,
   notifications,
+  calendar,
   backups,
   summaries,
   before,
@@ -39,10 +41,12 @@ export function SettingsPage({
   profile: UserProfile;
   section: SettingsSectionKey;
   /** This app's own sections. */
-  apps: Partial<Record<"songverse" | "plan", ReactNode>>;
+  apps: Partial<Record<"songverse", ReactNode>>;
   /** Email, password and passkeys: Oneverse's, a link to them elsewhere. */
   signIn: ReactNode;
   notifications: ReactNode;
+  /** One's days away, first day of the week and calendar link (issue #948). */
+  calendar: ReactNode;
   /** One's backups (issue #849): Oneverse's, a link to them elsewhere. */
   backups?: ReactNode;
   /** Notifications' and availability's, on Account. */
@@ -72,6 +76,8 @@ export function SettingsPage({
         </>
       ) : section === "notifications" ? (
         notifications
+      ) : section === "calendar" ? (
+        calendar
       ) : (
         ((section === "backups" ? backups : apps[section]) ?? <Elsewhere item={items.find((item) => item.key === section)} />)
       )}

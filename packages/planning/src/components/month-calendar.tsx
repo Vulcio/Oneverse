@@ -280,7 +280,7 @@ const rangeOf = (days: readonly string[]) => [days[0]!, addDays(days[days.length
  * One's own month (issue #632): every date of one's teams, answered from the
  * day picked with My calendar's rows. Oneverse's Calendar, Plan's for "me".
  */
-export function MyMonthCalendar({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
+export function MyMonthCalendar({ month, onMonth, changed = 0 }: { month: string; onMonth: (month: string) => void; /** Counts what changed beside the month (days away): the dates are read again. */ changed?: number }) {
   const { api, songverseTeamsOnly, planTeamsOnly } = usePlanning();
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -309,7 +309,7 @@ export function MyMonthCalendar({ month, onMonth }: { month: string; onMonth: (m
   }, [month, weekStartsOn]);
   useEffect(() => {
     void load().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [load]);
+  }, [load, changed]);
   const act = async (work: () => Promise<unknown>) => {
     setError(null);
     try {

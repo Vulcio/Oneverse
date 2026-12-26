@@ -82,13 +82,13 @@ try {
     };
     // English: Sunday first.
     if (!/sunday/i.test(await firstWeekday())) throw new Error("not Sunday by default in English");
-    // Settings > Oneverse Plan (issue #540).
-    await page.goto(`${WEB}/settings/plan`);
+    // Settings > Calendar and availability (issue #948).
+    await page.goto(`${WEB}/settings/calendar`);
     await page.getByTestId("week-start").selectOption("1");
     await page.waitForFunction(() => document.querySelector('[data-testid="week-start"]')?.value === "1");
     await page.waitForTimeout(500);
     if (!/monday/i.test(await firstWeekday())) throw new Error("not Monday once chosen");
-    await page.goto(`${WEB}/settings/plan`);
+    await page.goto(`${WEB}/settings/calendar`);
     await page.getByTestId("week-start").selectOption("auto");
     await page.waitForTimeout(500);
   });

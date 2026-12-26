@@ -3,7 +3,7 @@ import { OneverseAccountCard, WeekStartCard } from "@oneverse/app/components/acc
 import { SettingsPage, settingsSection } from "@oneverse/app/components/settings-page";
 import { NotificationSettingsCard } from "@oneverse/planning/components/notification-settings-card";
 import { AvailabilitySummaryCard, NotificationsSummaryCard } from "@oneverse/planning/components/settings-summaries";
-import { PlanSettings } from "@oneverse/planning/pages/plan-settings";
+import { CalendarSettings } from "@oneverse/planning/pages/calendar-settings";
 import { apiClient } from "#/lib/api-client";
 import { setThemeChoice } from "#/lib/mode";
 import { ChartDisplayCard, StorageCard } from "./-dashboard/account-cards";
@@ -11,9 +11,8 @@ import { RolesCard } from "./-dashboard/roles-card";
 
 /**
  * One's settings, in Songverse (issue #540): the account's and
- * notifications, Songverse's own - what one plays or does, how charts
- * read, storage and backups - and Plan's (availability, the calendar),
- * whose screens Songverse has too.
+ * notifications, one's calendar and availability, and Songverse's own: what one plays or does,
+ * how charts read, and storage.
  */
 export const Route = createFileRoute("/_protected/settings/$section")({
   loader: async () => {
@@ -42,14 +41,14 @@ function SettingsRoute() {
             </div>
           </div>
         ),
-        plan: <PlanSettings weekStart={<WeekStartCard api={apiClient} weekStartsOn={profile.weekStartsOn} />} />,
       }}
       signIn={<OneverseAccountCard email={profile.email} />}
       notifications={<NotificationSettingsCard />}
+      calendar={<CalendarSettings weekStart={<WeekStartCard api={apiClient} weekStartsOn={profile.weekStartsOn} />} />}
       summaries={
         <>
           <NotificationsSummaryCard href="/settings/notifications" />
-          <AvailabilitySummaryCard href="/settings/plan" />
+          <AvailabilitySummaryCard href="/settings/calendar" />
         </>
       }
     />

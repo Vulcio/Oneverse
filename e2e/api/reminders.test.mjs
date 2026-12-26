@@ -56,7 +56,7 @@ r = await call(admin, "POST", `/teams/${team.id}/answer-requests`, ask);
 const request = r.body;
 check("answers asked for: the members missing some told, not the one away", r.status === 201 && request.notified === 2 && request.createdBy === "rem admin", JSON.stringify(r.body));
 const asked = (await notes(drummer, "ANSWERS_REQUESTED"))[0];
-check("…by whom, by when, how many", asked?.data.by === "rem admin" && asked.data.deadline === utcToday && asked.data.count === 3 && asked.data.team === team.name && asked.url === "/calendar", JSON.stringify(asked));
+check("…by whom, by when, how many", asked?.data.by === "rem admin" && asked.data.deadline === utcToday && asked.data.count === 3 && asked.data.team === team.name && asked.url === "/calendar?of=me", JSON.stringify(asked));
 check("…the singer, for the two they haven't answered", (await notes(singer, "ANSWERS_REQUESTED"))[0]?.data.count === 2);
 check("…not the one away, not the asker", (await notes(bassist, "ANSWERS_REQUESTED")).length === 0 && (await notes(admin, "ANSWERS_REQUESTED")).length === 0);
 r = await call(singer, "GET", `/teams/${team.id}/answer-requests`);

@@ -1,4 +1,4 @@
-import type { ApiClient } from "@oneverse/core";
+import type { ApiClient, OrganizationSummary, TeamSummary } from "@oneverse/core";
 
 /**
  * What the planning pages load (issue #343), kept apart from the pages: a route's loader is in the
@@ -51,13 +51,16 @@ export async function loadOrganizationEventsPage(api: ApiClient, organizationId:
  * organisations to pick from, and the chosen calendar's own - a team's
  * (positions, instruments, whether it's in an organisation) or an
  * organisation's events and types. `of`: "me", "team:<id>" or
- * "organization:<id>"; one that isn't theirs falls back to My calendar.
+ * "organization:<id>"; one that isn't theirs falls back to My calendar. None
+ * asked for: the first organisation one runs, else the first team, else My
+ * calendar (issue #948) - Plan is where people organise, one's own dates are
+ * in Oneverse too.
  * In Plan (`planOnly`, issue #622), a team that doesn't use Plan isn't one.
  */
 export async function loadCalendarSection(api: ApiClient, of: string | undefined, planOnly = false) {
   const [all, organizations] = await Promise.all([api.listTeams(true), api.listMyOrganizations().catch(() => null)]);
   const teams = planOnly ? all.filter((team) => team.usesPlan !== false) : all;
-  const [kind, id] = (of ?? "me").split(":") as [string, string | undefined];
+  const [kind, id] = (of ?? whatTheyRun(teams, organizations?.organizations ?? [])).split(":") as [string, string | undefined];
   if (kind === "team" && id && teams.some((one) => one.id === id)) {
     const [team, positions, customInstruments] = await Promise.all([api.getTeam(id), api.listTeamPositions(id), api.listCustomInstruments()]);
     return { teams, organizations, chosen: { kind: "team" as const, team, positions, customInstruments } };
@@ -67,4 +70,13 @@ export async function loadCalendarSection(api: ApiClient, of: string | undefined
     if (data) return { teams, organizations, chosen: { kind: "organization" as const, data } };
   }
   return { teams, organizations, chosen: { kind: "me" as const } };
+}
+
+/** The calendar Plan opens on (issue #948): what they run, a main team before its sub-teams. */
+export function whatTheyRun(teams: readonly Pick<TeamSummary, "id" | "currentUserRole" | "parentId">[], organizations: readonly Pick<OrganizationSummary, "id" | "currentUserRole">[]): string {
+  const organization = organizations.find((one) => one.currentUserRole === "ADMIN");
+  if (organization) return `organization:${organization.id}`;
+  const run = teams.filter((one) => one.currentUserRole === "ADMIN");
+  const team = run.find((one) => !run.some((other) => other.id === one.parentId)) ?? run[0];
+  return team ? `team:${team.id}` : "me";
 }

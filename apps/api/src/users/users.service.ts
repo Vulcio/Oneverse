@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { planShown } from "../access/plan-access.js";
 import { songverseAccess } from "../access/songverse-access.js";
 import { hasFeature, openFeatures } from "../features/features.js";
 import { ConfigService } from "@nestjs/config";
@@ -87,15 +88,17 @@ export class UsersService {
 
   /**
    * The apps they can open (issue #552), for the hub's tiles and every app's
-   * switcher: those deployed (their address set here), Oneverse and Plan for
-   * everyone; Songverse with songverseAccess (issue #622), else offered to turn on; the
+   * switcher: those deployed (their address set here), Oneverse for
+   * everyone; Plan for those who run something in it (planShown, issue #948);
+   * Songverse with songverseAccess (issue #622), else offered to turn on; the
    * screens' console with Songverse (a set's editors present it) or a role
    * that runs screens, on any team. A global admin, all of them.
    */
   async listApps(user: { id: string; isGlobalAdmin: boolean }): Promise<AppLink[]> {
     const db = this.prisma.client;
-    const [access, operates] = await Promise.all([
+    const [access, plan, operates] = await Promise.all([
       songverseAccess(db, user),
+      planShown(db, user),
       db.roleAssignment.count({ where: { role: { canOperateScreens: true }, OR: [{ userId: user.id }, { team: { memberships: { some: { userId: user.id } } } }] } }),
     ]);
     const songverse = access.has;
@@ -105,7 +108,7 @@ export class UsersService {
     // Songverse not theirs yet (issue #622): its tile offers to turn it on, the switcher leaves it out.
     const addresses: [AppLink["app"], string | null, boolean, boolean][] = [
       ["oneverse", oneverseUrl(), true, false],
-      ["plan", planiverseUrl(), true, false],
+      ["plan", planiverseUrl(), plan, false],
       ["songverse", songverseUrl(), true, !songverse],
       ["screen", screenUrl(), screen, false],
       // Oneverse Slides (issue #646): anyone it's open to makes decks of their own.

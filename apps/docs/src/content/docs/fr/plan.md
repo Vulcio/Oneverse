@@ -9,7 +9,7 @@ Oneverse Plan (appelé Planiverse avant), c'est la planification de Songverse à
 
 ## Se connecter
 
-C'est le même compte que celui de Songverse, votre compte Oneverse : Oneverse Plan vous envoie sur Oneverse pour vous connecter (voir [Se connecter](/fr/getting-started/#se-connecter)), puis vous ramène. S'inscrire depuis là crée un compte qui marche dans les deux : le lien de l'e-mail vous ramène dans Oneverse Plan. **Paramètres**, dans le menu sous votre photo, est la même page que dans toutes les applications (voir [Votre compte](/fr/account/)) : votre nom, votre photo, votre langue et l'apparence, vos notifications, et ceux d'**Oneverse Plan** - vos disponibilités, le premier jour de la semaine et votre lien de calendrier ; **Changer sur Oneverse** change votre adresse e-mail, votre mot de passe et vos clés d'accès ; **Aide** ouvre cette page.
+C'est le même compte que celui de Songverse, votre compte Oneverse : Oneverse Plan vous envoie sur Oneverse pour vous connecter (voir [Se connecter](/fr/getting-started/#se-connecter)), puis vous ramène. S'inscrire depuis là crée un compte qui marche dans les deux : le lien de l'e-mail vous ramène dans Oneverse Plan. **Paramètres**, dans le menu sous votre photo, est la même page que dans toutes les applications (voir [Votre compte](/fr/account/)) : votre nom, votre photo, votre langue et l'apparence, vos notifications, et **Calendrier et disponibilités** ; **Changer sur Oneverse** change votre adresse e-mail, votre mot de passe et vos clés d'accès ; **Aide** ouvre cette page.
 
 ## Ce qu'on y trouve
 
@@ -18,7 +18,9 @@ C'est le même compte que celui de Songverse, votre compte Oneverse : Oneverse P
 - **Organisations** : celles dont vous faites partie, leurs équipes, membres et événements, comme dans Songverse (voir [Organisations](/fr/organizations/)).
 - La page d'une équipe : **Calendrier**, qui ouvre son calendrier là-bas, puis son calendrier, ses membres et leurs postes, et pour ses administrateurs les mêmes outils que dans Songverse - événements, réponses demandées, équipe du jour, liens d'invitation - et la gestion de l'équipe : sa couleur, son image et sa description, ses membres et invitations, sa suppression. **Nouvelle équipe**, sur **Équipes**, en crée une. Une équipe qui utilise Songverse a **Ouvrir dans Songverse** pour ce que seul Songverse a.
 
-Plan, c'est là où l'on organise ; [Oneverse](/fr/getting-started/#laccueil-doneverse), c'est ce qui est à vous - vos dates un mois à la fois, vos réponses, vos équipes et votre compte.
+## Qui l'a
+
+Plan, c'est là où l'on organise : il figure donc parmi vos applications quand vous avez quelque chose à gérer. C'est le cas si vous êtes administrateur d'une équipe qui l'utilise ou d'une organisation, si vous accueillez un événement d'une organisation, ou si vous administrez le serveur. Créer une équipe avec **Nouvelle équipe dans Plan** compte aussi. Il n'est jamais fermé aux autres : un lien vers lui s'ouvre pour qui peut voir ce à quoi il mène. [Oneverse](/fr/getting-started/#laccueil-doneverse), c'est ce qui est à vous - vos dates un mois à la fois, vos réponses, vos équipes et votre compte.
 
 Une date qui a un déroulé le montre - une équipe qui ne fait que planifier en a aussi, pour les passages bibliques, diapositives et chants du catalogue que sa date projette : **Ouvrir le déroulé** ouvre son [déroulé](/fr/sets/#le-déroulé-dans-oneverse) dans l'app Oneverse, avec ou sans Songverse : ses chants, textes et passages, à ajouter et déplacer si vous le modifiez. **Préparer le déroulé**, sur une date qui n'en a pas encore, le crée et l'ouvre là-bas.
 
@@ -26,7 +28,7 @@ Un lien d'invitation à une organisation ou à une équipe, ouvert dans Oneverse
 
 ## Calendrier
 
-**Calendrier** montre d'abord **Mon calendrier** : les prochaines dates de toutes vos équipes, avec vos réponses, équipe par équipe - Mener, Rejoindre, Si besoin, Indisponible. **Calendrier**, en haut de son menu, en choisit un autre : celui d'une de vos organisations, ou d'une de vos équipes. Le menu à côté (des onglets en haut sur un téléphone) montre ce que ce calendrier contient :
+**Calendrier** s'ouvre sur ce que vous gérez : le calendrier de votre organisation, ou celui de votre équipe. **Calendrier**, en haut de son menu, en choisit un autre : celui d'une de vos organisations, d'une de vos équipes, ou **Mon calendrier** - les prochaines dates de toutes vos équipes, avec vos réponses, équipe par équipe - Mener, Rejoindre, Si besoin, Indisponible. Si vous ne gérez rien, il s'ouvre sur **Mon calendrier**. Le menu à côté (des onglets en haut sur un téléphone) montre ce que ce calendrier contient :
 
 - **Dates** : ses prochaines dates - pour une équipe, avec réponses et équipe du jour comme sur sa page ; pour une organisation, les dates de ses événements et les places encore à pourvoir. **Liste** et **Mois** passent de la liste à une grille du mois (la même que [celle d'Oneverse](/fr/getting-started/#le-mois)) : le mois d'une équipe ou d'une organisation montre ses dates sur leurs jours, et les dates d'un jour, à côté, ouvrent leurs pages. Cet appareil s'en souvient.
 - **Événements** : ses événements, à créer et modifier avec **Nouvel événement**, pour ses administrateurs.
@@ -38,4 +40,4 @@ Un lien d'invitation à une organisation ou à une équipe, ouvert dans Oneverse
 
 ## Notifications
 
-La cloche à côté de votre photo liste vos notifications, comme dans Songverse. **Paramètres** > **Notifications** choisit comment chaque type vous parvient, et les active pour l'appareil sur lequel vous êtes. Les notifications d'une équipe qui ne fait que planifier, ou d'un événement que vous accueillez, sont celles de Oneverse Plan : leurs e-mails ouvrent Oneverse Plan, et elles vont aux appareils activés dans Oneverse Plan (aux autres s'il n'y en a pas). Les autres sont celles de Songverse : appuyer sur l'une d'elles qui concerne un chant ou vos personnes l'ouvre dans Songverse, et une qui concerne un déroulé ouvre son déroulé dans l'app Oneverse. **Tout voir** ouvre la page **Notifications**.
+La cloche à côté de votre photo liste vos notifications, comme dans Songverse. **Paramètres** > **Notifications** choisit comment chaque type vous parvient, et les active pour l'appareil sur lequel vous êtes. Les notifications d'une équipe qui ne fait que planifier, ou d'un événement que vous accueillez, sont celles de Oneverse Plan : leurs e-mails ouvrent Oneverse Plan (ou Oneverse, si vous n'avez rien à gérer dans Plan), et elles vont aux appareils activés dans Oneverse Plan (aux autres s'il n'y en a pas). Les autres sont celles de Songverse : appuyer sur l'une d'elles qui concerne un chant ou vos personnes l'ouvre dans Songverse, et une qui concerne un déroulé ouvre son déroulé dans l'app Oneverse. **Tout voir** ouvre la page **Notifications**.

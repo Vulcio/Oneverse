@@ -23,7 +23,7 @@ Songverse turned on for one person (`User.personalSongverse`, issue #622): their
 _Avoid_: personal account, Songverse licence
 
 **Oneverse Plan**:
-The planning app: calendars, events, line-ups and organisations' groups, on its own at plan.oneverse.top.
+The planning app, for those who organise: calendars, events, line-ups and organisations' groups, on its own at plan.oneverse.top. Listed among someone's apps when they run a team or an organisation, or host one of its events (issue #948).
 _Avoid_: Planiverse (its name until 2026-11-20)
 
 **Oneverse Slides**:

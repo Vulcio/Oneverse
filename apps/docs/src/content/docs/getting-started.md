@@ -38,7 +38,7 @@ You sign in at Oneverse, then come back to the app you opened. Once you're signe
 
 ## Your own Songverse
 
-On a server without organisations, Songverse is everyone's. With organisations, it's yours when you're in a team that uses it, when you're the server's admin, or when you turn on your own: your songs and charts, and your organisation's songbooks to read. Without it, Songverse shows **Songverse isn't yours yet** with **Turn on my Songverse**; the Oneverse app and Plan are yours either way, and so is a set's running order - searching the songs you can read and asking for those you can't find (see [Requesting a song](/sets/#requesting-a-song)).
+On a server without organisations, Songverse is everyone's. With organisations, it's yours when you're in a team that uses it, when you're the server's admin, or when you turn on your own: your songs and charts, and your organisation's songbooks to read. Without it, Songverse shows **Songverse isn't yours yet** with **Turn on my Songverse**; the Oneverse app is yours either way, and so is a set's running order - searching the songs you can read and asking for those you can't find (see [Requesting a song](/sets/#requesting-a-song)).
 
 **My Songverse**, on **Settings** > **Account** in every app, says how you have it and turns your own on or off. Turned off, your songs stay: you open them again by turning it back on, or through a team that uses Songverse. Everyone who already had songs of their own, or was in no team, has it on.
 
@@ -48,14 +48,14 @@ Signing in at Oneverse yourself (not from an app) lands you on its home, at the 
 
 ![Oneverse's home](../../assets/screenshots/en/home.jpg)
 
-- **Your apps**: [Oneverse Plan](/plan/) when your server has it; Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
+- **Your apps**: [Oneverse Plan](/plan/) when your server has it and you run a team or an organisation (see [Who has it](/plan/#who-has-it)); Songverse when it's yours (below), or **Turn on my Songverse** when it isn't yet; and **Screen** (the console that runs the screens, see [Screens](/screens/)) when your server has it and you use Songverse or your role runs screens.
 - **Your next dates**: the coming dates of your teams, answered right there - Sign up, If needed, Can't make it - as in [My calendar](/teams/#calendar); a date's title opens [its page](/teams/#a-dates-page). **Open the calendar** shows them all.
-- **Calendar**, in the sidebar: your teams' dates a month at a time (see [The month](#the-month)).
+- **Calendar**, in the sidebar: your teams' dates a month at a time, and your days away (see [The month](#the-month)).
 - **Open places**: parts another group of your organisation opened to yours (see [Organisations](/organizations/)), taken from here.
 - **News**: the announcements you were sent - your organisation's, your teams', your server's. **All notifications** opens the rest. The bell at the top lists everything, from every app.
 - **Your teams**: each opens its page here, to see who's in it, join or leave; **All your teams** (or **Teams** in the sidebar) lists them all. Teams are made and run in [Oneverse Plan](/plan/) when your server has it: **New team in Plan** and, for a team's admins, **Run it in Plan** (see [Teams](/teams/#creating-a-team-and-inviting-people)).
 - **Follow**: your organisation's website, social networks and WhatsApp groups, from its brand (see [Brands](/brands/)). Only its members see them.
-- **Settings**: your profile, picture, language and passkeys (also **Settings**, under your picture at the foot of the sidebar), and how notifications reach you (see [Your account](/account/)).
+- **Settings**: your profile, picture, language and passkeys (also **Settings**, under your picture at the foot of the sidebar), how notifications reach you, and your calendar and availability (see [Your account](/account/)).
 
 In several organisations, the list at the top picks the one the home shows: its teams, news and links. This device remembers it.
 
@@ -64,6 +64,8 @@ Oneverse is what's yours - your dates, answers, teams and account; [Oneverse Pla
 ### The month
 
 **Calendar**, in Oneverse's sidebar, shows a month as a grid: each date is a chip on its day, in its team's colour, marked with your answer - **You're on**, **Signed up**, **If needed**, **Can't make it**, or **Waiting for your answer**. The arrows change the month and **Today** comes back to this one; the address keeps it. Pick a day and its dates show beside the month, answered there as on the home; a date's title opens its page. When dates wait for your answer, a bar above the month says how many, and **Answer** picks the first. With several teams, **Teams shown** hides or shows each one's dates on this device. On a phone the month is small, a dot for each date, and the day's dates are under it.
+
+Under the month, **Days away** (also a button at the top) keeps when you can't serve, for all your teams: every date in them reads **Can't make it** unless you answer it (see [Availability](/teams/#availability)). Beside it, your [calendar link](/teams/#your-calendar-link).
 
 ## Switching apps
 
