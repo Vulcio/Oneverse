@@ -249,6 +249,8 @@ await step("Live: it ends with the last song's end at the bottom, the last song 
   });
   if (top <= 0) throw new Error("didn't scroll");
   if (gap < -1 || gap > 20) throw new Error(`the song ends ${gap}px above the bottom`);
+  // Reached its end: the page counts as played.
+  await page.waitForFunction((id) => JSON.parse(localStorage.getItem(`songverse.sets.progress.${id}`) ?? "{}").played?.length >= 2, set.id);
   // Still the short song's a moment later, and by hand it goes further.
   await page.waitForTimeout(500);
   if (!page.url().includes(`/live/${items[1].id}`)) throw new Error(`back on ${page.url()}`);

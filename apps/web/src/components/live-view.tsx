@@ -302,19 +302,21 @@ export function LiveView({
     [pinchRef],
   );
 
-  // Played through (issue #153): scrolled to 95% of the way down to its end, once it's been seen higher up
+  // Played through (issue #153): scrolled to 95% of the way down - of the way to its songs' end with autoscroll, which stops there (issue #972) - once it's been seen higher up
   // (the router's scroll restoration can put the last song's position back for a moment).
   // (A new function on each render: kept in a ref, so the count starts again only with another song.)
   const onPlayed = useRef(song.onPlayed);
   onPlayed.current = song.onPlayed;
   const played = useRef(false);
+  const scrolling = useRef(playing);
+  scrolling.current = playing;
   useEffect(() => {
     played.current = false;
     const element = scroller.current;
     if (!element) return;
     let seenHigher = false;
     const check = () => {
-      const distance = songDistance(element);
+      const distance = scrolling.current ? songDistance(element) : element.scrollHeight - element.clientHeight;
       if (distance <= 8 || played.current) return;
       const through = element.scrollTop / distance;
       if (through < PLAYED_AT) seenHigher = true;
